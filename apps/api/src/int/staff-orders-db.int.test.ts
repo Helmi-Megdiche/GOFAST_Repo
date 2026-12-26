@@ -324,6 +324,7 @@ describe("BO-03 R105 GH-221: getOrder, the staff block and the actor of each eve
     const byPhone = await newOrder({ createdBy: staffIds.agent });
     const byWeb = await newOrder();
     expect((await orders.get(as("agent"), byPhone.id))?.staff).toEqual({
+      recurring_order: null,
       channel: "phone",
       hold_reasons: [],
       driver: null,
@@ -335,6 +336,7 @@ describe("BO-03 R105 GH-221: getOrder, the staff block and the actor of each eve
       const o = await newOrder();
       const m = await mission(o.id, driver1, status);
       expect((await orders.get(as("operations"), o.id))?.staff).toEqual({
+        recurring_order: null,
         channel: "web",
         hold_reasons: [],
         driver: { id: driver1, name: "Livreur Test Un", phone: "+21620555001" },

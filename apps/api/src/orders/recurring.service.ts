@@ -10,6 +10,7 @@ import type { Actor } from "../http/session.ts";
 import type { OrderOut, OrdersPort, OrdersService } from "./orders.service.ts";
 import { orderCopyOf } from "./order-copy.ts";
 import { orderBodyOf, usableCopy, verifiedPhone } from "./recurring-body.ts";
+import { CONFIRM_ROLES, isStaffRole } from "./staff-search.ts";
 import {
   agreedOf,
   RecurringGone,
@@ -30,6 +31,21 @@ const conflict = (name: string, reason: string) =>
 /** R205: the next days are priced with no code, so a price with one is never agreed to. */
 const promoRefused = () => refuse("promo_code", "notRepeatable");
 
+/** DR02, DR14: the refusals that tell a customer's debts, credit or contract. */
+const DEBT_REASONS: ReadonlySet<string> = new Set([
+  "returnFeeDue",
+  "invoiceOverdue",
+  "creditLimitExceeded",
+  "contractRequired",
+]);
+const masked = <T extends string | null>(reason: T) =>
+  reason !== null && DEBT_REASONS.has(reason) ? "paymentRefused" : reason;
+const withoutDebts = (r: RecurringOut): RecurringOut => ({
+  ...r,
+  waiting: r.waiting.map((d) => ({ ...d, reason: masked(d.reason) })),
+  recent_days: r.recent_days.map((d) => ({ ...d, reason: masked(d.reason) })),
+});
+
 /** CMD-11, R205: the recurring orders of a customer. The worker makes the orders (recurring-orders-job.ts). */
 export class RecurringService {
   constructor(
@@ -45,8 +61,15 @@ export class RecurringService {
     return this.d.now?.() ?? new Date();
   }
 
-  async list(actor: Actor): Promise<{ items: RecurringOut[] }> {
-    return { items: await this.d.repo.list(actor, this.now()) };
+  /** A customer lists their own; BO-10, DR03: staff list those of the one customer they name. */
+  async list(actor: Actor, customerRecordId?: string): Promise<{ items: RecurringOut[] }> {
+    const staff = isStaffRole(actor.role);
+    if (staff !== (customerRecordId !== undefined))
+      throw new ApiError("VALIDATION_FAILED", [
+        { name: "customer_record_id", reason: staff ? "required" : "staffOnly" },
+      ]);
+    const items = await this.d.repo.list(actor, this.now(), customerRecordId);
+    return { items: staff && !CONFIRM_ROLES.has(actor.role) ? items.map(withoutDebts) : items };
   }
 
   async get(actor: Actor, id: string): Promise<RecurringDetailOut> {

@@ -32,6 +32,9 @@ export const STAFF_READ_ROLES: readonly string[] = [
 /** An order is read as staff by the roles that the database lets read every order. */
 export const isStaffRole = (role: string): boolean => STAFF_READ_ROLES.includes(role);
 
+/** DR05: the staff roles that confirm an order, as `core.assert_order_actor` holds them. They alone read why it is held (DR02, DR14). */
+export const CONFIRM_ROLES: ReadonlySet<string> = new Set(["agent", "operations", "admin"]);
+
 const TRACKING_TEMPLATE = "FG-XXXX-XXXX";
 /** A tracking number or the start of one: `F`, `FG-7K`, `FG-7K4M-2Q`... (R203: FG-XXXX-XXXX, A-Z and 0-9). */
 const isTrackingPrefix = (text: string): boolean =>

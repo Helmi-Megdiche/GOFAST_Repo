@@ -1551,7 +1551,14 @@ const DEFS: Record<string, Def> = {
   },
   listRecurringOrders: {
     success: 200,
-    prepare: async () => ({ method: "GET", url: "/v1/recurring-orders" }),
+    // staff name the customer, a customer must not
+    prepare: async (actor) => ({
+      method: "GET",
+      url:
+        actor.role === "individual" || actor.role === "merchant"
+          ? "/v1/recurring-orders"
+          : `/v1/recurring-orders?customer_record_id=${actors.individual!.id}`,
+    }),
   },
   getRecurringOrder: {
     success: 200,

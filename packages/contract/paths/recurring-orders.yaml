@@ -1,13 +1,23 @@
 get:
   operationId: listRecurringOrders
-  summary: List my recurring orders
+  summary: List my recurring orders, or those of one customer (staff)
   description: >-
-    CMD-11. An individual lists the account's, a merchant the company's. The live ones first, then the stopped ones; at most 50, no cursor.
+    CMD-11. An individual lists the account's, a merchant the company's. BO-10, DR03: staff read those of one customer and must name it
+    (`customer_record_id`, else 400 VALIDATION_FAILED `required`); they create, answer, skip and stop nothing. The live ones first, then
+    the stopped ones; at most 50, no cursor.
   tags: [orders]
-  x-roles: [individual, merchant]
+  x-roles: [individual, merchant, agent, operations, logistics, customer_service, admin]
   x-replay: none
   x-cahier: addition
   security: [{ sessionCookie: [] }, { customerBearer: [] }]
+  parameters:
+    - name: customer_record_id
+      in: query
+      description: >-
+        Staff only, and required for them: a customer who sends it gets 400 VALIDATION_FAILED `staffOnly`. The `id` of a customer record
+        (A11): this private customer or this company. An unknown id answers an empty list.
+      x-cahier: addition
+      schema: { $ref: "../schemas/common.yaml#/ResourceId" }
   responses:
     "200":
       description: The recurring orders.

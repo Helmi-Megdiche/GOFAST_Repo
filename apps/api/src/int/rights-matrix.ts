@@ -145,6 +145,8 @@ export const ROWS: Row[] = [
       read("getOrder"),
       read("getOrderSlip"),
       read("listOrderNotes"),
+      // CMD-11, BO-10: what a customer repeats, read only.
+      read("listRecurringOrders"),
     ],
   },
   {

@@ -1,13 +1,17 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { randomUUID } from "node:crypto";
+import { sql, type SQL } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   recurringServices,
   runRecurringOrders,
   type RecurringServices,
 } from "../orders/recurring-orders-job.ts";
+import type { Tx } from "../db/index.ts";
+import type { Actor } from "../http/session.ts";
 import { runRecurringSms } from "../orders/recurring-sms.ts";
 import { startOrderWorld, type OrderWorld, type Who } from "./order-mail-setup.ts";
+import { expectDbError } from "./harness.ts";
 import { addPriceList, removePriceLists } from "./price-grid.ts";
 
 // CMD-11, R205, R206: the recurring orders over HTTP and the worker's job, on a real database, with a moved clock. All data is fake.
@@ -514,7 +518,7 @@ describe("CMD-11: recurring orders", () => {
       expect((await ok(call(other, "GET", "/v1/recurring-orders"))).items).toEqual([]);
     }
     await ok(call(null, "GET", "/v1/recurring-orders"), 401);
-    await ok(call(await world.account("operations"), "GET", "/v1/recurring-orders"), 403);
+    await ok(call(await world.account("accountant"), "GET", "/v1/recurring-orders"), 403);
     expect((await read(who, r.id)).stopped_at).toBeNull();
   });
 
@@ -868,4 +872,229 @@ describe("CMD-11: recurring orders", () => {
     });
     expect(await count("core.recurring_orders where owner_account_id = $1", [who.id])).toBe(20);
   }, 60_000);
+});
+
+describe("CMD-11 BO-10 DR03: staff read a customer's recurring orders, read only", () => {
+  const DR03 = ["agent", "operations", "logistics", "customer_service", "admin"] as const;
+  const companyOf = async (who: Who) =>
+    (
+      await world.q("select company_id as c from core.company_members where account_id = $1", [
+        who.id,
+      ])
+    ).rows[0].c as string;
+  const listOf = (who: Who | null, recordId?: string) =>
+    call(who, "GET", `/v1/recurring-orders${recordId ? `?customer_record_id=${recordId}` : ""}`);
+  const idsOf = async (who: Who, recordId?: string) =>
+    (await ok(listOf(who, recordId))).items.map((x: any) => x.id);
+
+  it("DR03: each role reads an individual's and a company's by customer_record_id", async () => {
+    const who = await world.account("individual");
+    const shop = await world.account("merchant");
+    const mine = await recurring(who);
+    const theirs = await recurring(shop);
+    const company = await companyOf(shop);
+    for (const role of DR03) {
+      const staff = await world.account(role);
+      expect((await ok(listOf(staff, who.id))).items, role).toEqual([mine]);
+      expect((await ok(listOf(staff, company))).items, role).toEqual([theirs]);
+      // an unknown id, and a merchant's account id (the record of a company is the company)
+      expect(await idsOf(staff, randomUUID()), role).toEqual([]);
+      expect(await idsOf(staff, shop.id), role).toEqual([]);
+    }
+  });
+
+  it("DR02 DR03: management, accountant and cashier get 403 (the driver: rights matrix), no session 401", async () => {
+    const who = await world.account("individual");
+    await recurring(who);
+    for (const role of ["management", "accountant", "cashier"])
+      await ok(listOf(await world.account(role), who.id), 403);
+    await ok(listOf(null, who.id), 401);
+  });
+
+  it("DR03: staff must name the customer, a customer cannot", async () => {
+    const who = await world.account("individual");
+    const shop = await world.account("merchant");
+    const fields = async (res: ReturnType<typeof call>) => (await ok(res, 400)).error.fields;
+    expect(await fields(listOf(await world.account("agent")))).toEqual([
+      { name: "customer_record_id", reason: "required" },
+    ]);
+    for (const [caller, id] of [
+      [who, who.id],
+      [shop, await companyOf(shop)],
+    ] as const)
+      expect(await fields(listOf(caller, id))).toEqual([
+        { name: "customer_record_id", reason: "staffOnly" },
+      ]);
+  });
+
+  it("R202: a customer still sees only their own", async () => {
+    const [a, b] = [await world.account("individual"), await world.account("individual")];
+    const [c, d] = [await world.account("merchant"), await world.account("merchant")];
+    for (const who of [a, b, c, d]) {
+      const made = await recurring(who);
+      expect(await idsOf(who)).toEqual([made.id]);
+    }
+    for (const who of [a, b, c, d]) expect(await idsOf(who)).toHaveLength(1);
+  });
+
+  it("DR02 DR14: who does not confirm orders reads paymentRefused for debts, credit and contract", async () => {
+    const who = await world.account("individual");
+    const r = await recurring(who);
+    const reasons = [
+      "returnFeeDue",
+      "invoiceOverdue",
+      "creditLimitExceeded",
+      "contractRequired",
+      "accountSuspended",
+    ];
+    for (const [i, why] of reasons.entries()) {
+      // the Wednesdays after D1
+      const startAt = new Date(Date.parse(D1.start_at) + (i + 1) * 7 * 24 * HOUR).toISOString();
+      await world.q(
+        `insert into core.recurring_order_days (recurring_order_id, day, start_at, end_at, state, reason, created_at)
+           values ($1, $2, $3, $3::timestamptz + interval '2 hours', 'waiting', $4, $3)`,
+        [r.id, startAt.slice(0, 10), startAt, why],
+      );
+    }
+    const read = async (staff: Who) => {
+      const item = (await ok(listOf(staff, who.id))).items[0];
+      return {
+        waiting: item.waiting.map((d: any) => d.reason),
+        recent: item.recent_days.map((d: any) => d.reason).reverse(),
+      };
+    };
+    const masked = [...Array<string>(4).fill("paymentRefused"), "accountSuspended"];
+    for (const role of DR03) {
+      const expected = ["logistics", "customer_service"].includes(role) ? masked : reasons;
+      expect(await read(await world.account(role)), role).toEqual({
+        waiting: expected,
+        recent: expected,
+      });
+    }
+    const own = (await ok(call(who, "GET", "/v1/recurring-orders"))).items[0];
+    expect(own.waiting.map((d: any) => d.reason)).toEqual(reasons);
+  });
+
+  it("DR03: staff read, create, stop, skip and order nothing else", async () => {
+    const who = await world.account("individual");
+    const order = await source(who);
+    const r = await recurring(who, { sourceId: order.id });
+    const body = await createBody(who, order.id);
+    const day = `/v1/recurring-orders/${r.id}/days/${D1.day}`;
+    for (const role of DR03) {
+      const staff = await world.account(role);
+      await ok(call(staff, "GET", `/v1/recurring-orders/${r.id}`), 403);
+      await ok(call(staff, "POST", "/v1/recurring-orders", body), 403);
+      await ok(call(staff, "POST", `/v1/recurring-orders/${r.id}/stop`), 403);
+      await ok(call(staff, "POST", `${day}/skip`), 403);
+      await ok(
+        call(staff, "POST", `${day}/order`, {
+          quote_id: body.quote_id,
+          accepted_total_millimes: 1,
+        }),
+        403,
+      );
+    }
+    expect((await read(who, r.id)).stopped_at).toBeNull();
+    expect((await read(who, r.id)).recent_days).toEqual([]);
+  });
+
+  const staffBlockOf = async (staff: Who, orderId: string) =>
+    (await ok(call(staff, "GET", `/v1/orders/${orderId}`))).staff;
+
+  it("BO-10: the order the worker placed is marked, the source order is not, the owner gets no staff block", async () => {
+    const who = await world.account("individual");
+    const order = await source(who);
+    const r = await recurring(who, { sourceId: order.id });
+    clock = due(D1);
+    await job();
+    const placed = (await read(who, r.id)).recent_days[0].order_id as string;
+    for (const role of DR03) {
+      const staff = await world.account(role);
+      expect((await staffBlockOf(staff, placed)).recurring_order, role).toEqual({
+        id: r.id,
+        customer_record_id: who.id,
+      });
+      expect((await staffBlockOf(staff, order.id)).recurring_order, role).toBeNull();
+    }
+    expect((await ok(call(who, "GET", `/v1/orders/${placed}`))).staff).toBeNull();
+  });
+
+  it("BO-10: an order placed after the customer's yes is marked with the company", async () => {
+    const shop = await world.account("merchant");
+    const r = await recurring(shop);
+    clock = due(D1);
+    await newGrid(19000);
+    await job();
+    const order = await ok(sayYes(shop, r.id, D1), 201);
+    expect((await staffBlockOf(await world.account("agent"), order.id)).recurring_order).toEqual({
+      id: r.id,
+      customer_record_id: await companyOf(shop),
+    });
+  });
+
+  it("DR03: in the database too, a staff role writes and locks nothing", async () => {
+    const who = await world.account("individual");
+    const r = await recurring(who);
+    await world.q(
+      `insert into core.recurring_order_days (recurring_order_id, day, start_at, end_at, state, reason, created_at)
+         values ($1, $2, $3, $3::timestamptz + interval '2 hours', 'waiting', 'priceChanged', $3)`,
+      [r.id, D1.day, D1.start_at],
+    );
+    const actor = (w: Who, role: string) =>
+      ({ userId: w.id, accountId: w.id, role }) as unknown as Actor;
+    const rows = async () =>
+      (
+        await world.q(
+          `select to_jsonb(o) as o, (select jsonb_agg(to_jsonb(d) order by d.day) from core.recurring_order_days d
+                                      where d.recurring_order_id = o.id) as days,
+                  (select count(*) from core.recurring_orders) as n
+             from core.recurring_orders o where o.id = $1`,
+          [r.id],
+        )
+      ).rows;
+    // each one succeeds for the owner, so a refusal is due to the role
+    const insertOrder = (
+      by: string,
+    ) => sql`insert into core.recurring_orders (owner_account_id, source_order_id, weekdays, pickup_start,
+        pickup_end, payment_mode, freight_payer_accepted, agreed_total_millimes, agreed_retry_fee_millimes, agreed_return_fee_millimes,
+        agreed_travel_fee_millimes, agreed_by, agreed_at, next_day, next_start_at, created_at)
+      values (${who.id}::uuid, ${r.source_order_id}::uuid, array[5]::smallint[], '10:00', '12:00', 'cashPickup', false, 1, 1, 1, 1,
+        ${by}::uuid, now(), '2027-03-05', '2027-03-05T09:00:00Z', now())`;
+    const insertDay = sql`insert into core.recurring_order_days (recurring_order_id, day, start_at, end_at, state, created_at)
+      values (${r.id}::uuid, ${D2.day}::date, ${D2.start_at}::timestamptz, ${D2.start_at}::timestamptz, 'skipped', now())`;
+    const updates: SQL[] = [
+      sql`update core.recurring_orders set stopped_at = now() where id = ${r.id}::uuid`,
+      sql`update core.recurring_order_days set state = 'skipped', reason = null where recurring_order_id = ${r.id}::uuid`,
+    ];
+    const locks: SQL[] = [
+      sql`select 1 from core.recurring_orders where id = ${r.id}::uuid for update`,
+      sql`select 1 from core.recurring_order_days where recurring_order_id = ${r.id}::uuid for update`,
+    ];
+    const count = (a: Actor, q: SQL) =>
+      world.appDb.withActor(a, async (tx: Tx) => (await tx.execute(q)).rowCount);
+    const before = await rows();
+
+    for (const role of DR03) {
+      const staff = await world.account(role);
+      const a = actor(staff, role);
+      // the role does read them
+      expect(
+        await count(a, sql`select 1 from core.recurring_orders where id = ${r.id}::uuid`),
+      ).toBe(1);
+      await expectDbError(count(a, insertOrder(staff.id)), /row-level security/);
+      await expectDbError(count(a, insertDay), /row-level security/);
+      for (const q of [...updates, ...locks]) expect(await count(a, q), role).toBe(0);
+      for (const table of [sql`core.recurring_orders`, sql`core.recurring_order_days`])
+        await expectDbError(count(a, sql`delete from ${table}`), /permission denied/);
+    }
+    expect(await rows()).toEqual(before);
+
+    const owner = actor(who, "individual");
+    const changed: (number | null)[] = [];
+    for (const q of [insertOrder(who.id), insertDay, ...updates, ...locks])
+      changed.push(await count(owner, q));
+    // one recurring order, and by then its two days
+    expect(changed).toEqual([1, 1, 1, 2, 1, 2]);
+  });
 });

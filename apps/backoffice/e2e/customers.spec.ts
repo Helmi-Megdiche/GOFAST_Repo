@@ -3,10 +3,14 @@ import {
   AMEL_ID,
   NEW_ID,
   NOUR_ID,
+  RECURRING_ORDER_ID,
   SALMA_ID,
   YASMINE_ID,
   customerRecord,
   customersApi,
+  past,
+  recurring,
+  recurringOfYasmine,
 } from "./customers-fixtures";
 import { merchantApi } from "./merchant-fixtures";
 import { LOCALES, VIEWPORTS, apiError, checkPage, fakeApi, me } from "./helpers";
@@ -349,7 +353,12 @@ test("DR03 DR12 A11: the tabs live in the address, the orders are the customer's
   const { fake } = await signIn(page, "agent");
   await page.goto(`/fr/clients/${YASMINE_ID}`);
   const tabs = page.getByRole("tablist", { name: "Rubriques de la fiche" }).getByRole("tab");
-  await expect(tabs).toHaveText(["Commandes", "Réclamations (1)", "Adresses et utilisateurs"]);
+  await expect(tabs).toHaveText([
+    "Commandes",
+    "Commandes récurrentes",
+    "Réclamations (1)",
+    "Adresses et utilisateurs",
+  ]);
   const table = page.getByRole("table", { name: "Commandes du client" });
   await expect(table.getByRole("link", { name: "FG-R9XT-4MLA" })).toHaveAttribute(
     "href",
@@ -361,7 +370,7 @@ test("DR03 DR12 A11: the tabs live in the address, the orders are the customer's
   // An agent reads no money: no tile of it and no such read.
   await expect(page.locator("main").getByText("Encours", { exact: true })).toHaveCount(0);
   await expect(page.locator("main").getByText("Chiffre d'affaires 30 j")).toHaveCount(0);
-  await tabs.nth(2).click();
+  await tabs.nth(3).click();
   await expect(page).toHaveURL(/onglet=adresses$/);
   await expect(page.getByRole("heading", { name: "Utilisateurs" })).toBeVisible();
   await expect(page.getByRole("link", { name: "+216 20 123 456" })).toBeVisible();
@@ -369,7 +378,7 @@ test("DR03 DR12 A11: the tabs live in the address, the orders are the customer's
   await expect(tabs.nth(0)).toHaveAttribute("aria-selected", "true");
   await page.goForward();
   await page.reload();
-  await expect(tabs.nth(2)).toHaveAttribute("aria-selected", "true");
+  await expect(tabs.nth(3)).toHaveAttribute("aria-selected", "true");
   expect(fake.calls.filter((c) => /contracts|credit-balance|cod-/.test(c.path))).toEqual([]);
   expect(fake.unexpected).toEqual([]);
 });
@@ -418,7 +427,7 @@ for (const locale of LOCALES) {
       await expect(page.locator("main tbody tr")).toHaveCount(ITEMS.length);
       await settled(page);
       await checkPage(page, locale);
-      // A company: four tiles and six tabs.
+      // A company: four tiles and seven tabs.
       await page.goto(`/${locale.code}/clients/${YASMINE_ID}`);
       await expect(page.locator("main tbody tr")).toHaveCount(ITEMS.length);
       await settled(page);
@@ -918,6 +927,7 @@ test("BO-10 DR25 DR26 A11: which tabs each role has, and which lists it reads", 
 }) => {
   const all = [
     "Commandes",
+    "Commandes récurrentes",
     "Factures et règlements",
     "Réclamations (1)",
     "Adresses et utilisateurs",
@@ -925,16 +935,16 @@ test("BO-10 DR25 DR26 A11: which tabs each role has, and which lists it reads", 
     "Reversements",
   ];
   const cases = [
-    { role: "management", tabs: all.slice(1), invoices: true, payments: false },
+    { role: "management", tabs: all.slice(2), invoices: true, payments: false },
     { role: "operations", tabs: all, invoices: true, payments: false },
     {
       role: "agent",
-      tabs: ["Commandes", "Réclamations (1)", "Adresses et utilisateurs"],
+      tabs: ["Commandes", "Commandes récurrentes", "Réclamations (1)", "Adresses et utilisateurs"],
       invoices: false,
       payments: false,
     },
-    { role: "customer_service", tabs: all.slice(0, 4), invoices: true, payments: false },
-    { role: "accountant", tabs: all.slice(1), invoices: true, payments: true },
+    { role: "customer_service", tabs: all.slice(0, 5), invoices: true, payments: false },
+    { role: "accountant", tabs: all.slice(2), invoices: true, payments: true },
     { role: "admin", tabs: all, invoices: true, payments: false },
   ];
   for (const c of cases) {
@@ -1039,7 +1049,7 @@ test("BO-10 DR21 A11: the claims views, their counts, the address, Back and relo
     "true",
   );
   // Leaving the tab drops the view; the count stays.
-  await tabsOf(page).filter({ hasText: "Commandes" }).click();
+  await page.getByRole("tab", { name: "Commandes", exact: true }).click();
   await expect(page).toHaveURL(/\?onglet=commandes$/);
   await expect(tabsOf(page).filter({ hasText: "Réclamations (1)" })).toBeVisible();
   // Opened on the claims tab: its own reads give the count, none of one claim.
@@ -1091,7 +1101,7 @@ test("BO-10 A11: the claims tab left before it could count: the count is read th
   await page.goto(`/fr/clients/${YASMINE_ID}?onglet=reclamations`);
   await expect(page.getByText("Impossible de charger les réclamations.")).toBeVisible();
   api.state.listReply = null;
-  await tabsOf(page).filter({ hasText: "Commandes" }).click();
+  await page.getByRole("tab", { name: "Commandes", exact: true }).click();
   await expect(tabsOf(page).filter({ hasText: "Réclamations" })).toHaveText("Réclamations (1)");
 });
 
@@ -1129,5 +1139,252 @@ for (const locale of LOCALES) {
         expect(fake.unexpected).toEqual([]);
       });
     }
+  }
+}
+
+// CMD-11 BO-10 DR03: the recurring orders of a customer, read only.
+
+const RECURRING = `/clients/${YASMINE_ID}?onglet=recurrentes`;
+const recurringTable = (page: Page) =>
+  page.getByRole("table", { name: "Commandes récurrentes du client" });
+const recurringRows = (page: Page) => page.locator("main tr[data-recurring]");
+const recurringCalls = (fake: Awaited<ReturnType<typeof signIn>>["fake"]) =>
+  fake.calls.filter((c) => c.path === "/v1/recurring-orders");
+const viewChip = (page: Page, name: string) =>
+  page
+    .getByRole("group", { name: "Filtrer les commandes récurrentes" })
+    .getByRole("button", { name });
+
+test("CMD-11 BO-10 DR03 A11: the tab is for the roles that read orders, and only for them", async ({
+  browser,
+}) => {
+  const cases = [
+    { role: "operations", tab: true },
+    { role: "agent", tab: true },
+    { role: "customer_service", tab: true },
+    { role: "admin", tab: true },
+    { role: "management", tab: false },
+    { role: "accountant", tab: false },
+  ];
+  for (const c of cases) {
+    for (const id of [YASMINE_ID, AMEL_ID]) {
+      const context = await browser.newContext();
+      const page = await context.newPage();
+      const { fake } = await signIn(page, c.role, customersApi(), [merchantApi().handler]);
+      await page.goto(`/fr/clients/${id}?onglet=recurrentes`);
+      const tab = page.getByRole("tab", { name: "Commandes récurrentes" });
+      await expect(page.getByRole("tab").first()).toBeVisible();
+      await expect(tab, c.role).toHaveCount(c.tab ? 1 : 0);
+      if (c.tab) {
+        await expect(tab).toHaveAttribute("aria-selected", "true");
+        await expect(page.getByRole("tab").nth(1)).toHaveText("Commandes récurrentes");
+        await expect.poll(() => recurringCalls(fake).length).toBe(1);
+        expect(new URLSearchParams(recurringCalls(fake)[0]!.search).get("customer_record_id")).toBe(
+          id,
+        );
+      }
+      await settled(page);
+      if (!c.tab) expect(recurringCalls(fake), c.role).toEqual([]);
+      expect(fake.unexpected, c.role).toEqual([]);
+      await context.close();
+    }
+  }
+});
+
+test("CMD-11 BO-10 DR03 A11: the columns, the waiting days and their reasons, no write", async ({
+  page,
+}) => {
+  const { fake } = await signIn(page, "operations", customersApi(), [merchantApi().handler]);
+  await page.goto(`/fr${RECURRING}`);
+  const table = recurringTable(page);
+  await expect(table.getByRole("columnheader")).toHaveText([
+    "Commande d'origine",
+    "Rythme",
+    "Prochain passage",
+    "Dernière commande passée",
+    "Prix convenu",
+    "État",
+  ]);
+  await expect(recurringRows(page)).toHaveCount(3);
+  const first = recurringRows(page).nth(0);
+  await expect(first.getByRole("link", { name: "FG-R9XT-4MLA" })).toHaveAttribute(
+    "href",
+    `/fr/commandes/${recurringOfYasmine()[0]!.source_order_id}`,
+  );
+  await expect(first).toContainText("Rim A.");
+  await expect(first).toContainText("Lundi, Mercredi");
+  await expect(first).toContainText("De 09\u00a0h\u00a000 à 11\u00a0h\u00a000");
+  await expect(first).toContainText("lundi 28 décembre");
+  await expect(first).toContainText("09\u00a0h\u00a000");
+  await expect(first.getByRole("link", { name: "FG-7K4M-2QXP" })).toHaveAttribute(
+    "href",
+    `/fr/commandes/${RECURRING_ORDER_ID}`,
+  );
+  await expect(first).toContainText("23 décembre 2026");
+  await expect(first).toContainText("8,500");
+  await expect(first).toContainText("Active");
+  const second = recurringRows(page).nth(1);
+  await expect(second).toContainText("Compte fermé");
+  await expect(second).toContainText("Samedi, Dimanche");
+  await expect(second).toContainText("Aucune pour l'instant");
+  await expect(second).toContainText("Attend l'accord du client");
+  await expect(second).toContainText("jeudi 24 décembre");
+  await expect(second).toContainText("Le prix ou les frais ont changé");
+  await expect(second).toContainText("vendredi 25 décembre");
+  await expect(second).toContainText("Le paiement a été refusé");
+  await expect(page.getByRole("tabpanel")).toContainText(
+    "Le client gère ses commandes récurrentes depuis son espace",
+  );
+  await viewChip(page, "Arrêtées").click();
+  await expect(recurringRows(page)).toHaveCount(1);
+  await expect(recurringRows(page)).toContainText("Arrêtée");
+  await expect(recurringRows(page)).toContainText("10 décembre 2026");
+  await expect(recurringRows(page)).toContainText("Aucune sur les 10 derniers jours prévus");
+  await expect(recurringRows(page).getByRole("cell").nth(2)).toContainText("–");
+  // Read only: the chips are the only buttons, and nothing but reads leaves the page.
+  await expect(page.getByRole("tabpanel").getByRole("button")).toHaveText([
+    "Toutes",
+    "En cours",
+    "Attend le client",
+    "Arrêtées",
+  ]);
+  expect(fake.calls.filter((c) => c.method !== "GET")).toEqual([]);
+  expect(fake.unexpected).toEqual([]);
+});
+
+test("CMD-11 BO-10 DR03 A11: the chips live in the address, Back works, one read", async ({
+  page,
+}) => {
+  const { fake } = await signIn(page, "agent");
+  await page.goto(`/fr${RECURRING}`);
+  await expect(viewChip(page, "Toutes")).toHaveAttribute("aria-pressed", "true");
+  await expect(recurringRows(page)).toHaveCount(3);
+  await viewChip(page, "En cours").click();
+  await expect(page).toHaveURL(/\?onglet=recurrentes&vue=live$/);
+  await expect(recurringRows(page)).toHaveCount(2);
+  await viewChip(page, "Attend le client").click();
+  await expect(page).toHaveURL(/\?onglet=recurrentes&vue=waiting$/);
+  await expect(recurringRows(page)).toHaveCount(1);
+  await viewChip(page, "Arrêtées").click();
+  await expect(page).toHaveURL(/\?onglet=recurrentes&vue=stopped$/);
+  await page.goBack();
+  await expect(viewChip(page, "Attend le client")).toHaveAttribute("aria-pressed", "true");
+  await page.goBack();
+  await expect(recurringRows(page)).toHaveCount(2);
+  await page.goBack();
+  await expect(page).toHaveURL(/\?onglet=recurrentes$/);
+  await expect(recurringRows(page)).toHaveCount(3);
+  expect(recurringCalls(fake)).toHaveLength(1);
+  await page.goForward();
+  await expect(recurringRows(page)).toHaveCount(2);
+  await page.goForward();
+  await page.reload();
+  await expect(viewChip(page, "Attend le client")).toHaveAttribute("aria-pressed", "true");
+  await expect(recurringRows(page)).toHaveCount(1);
+  expect(fake.unexpected).toEqual([]);
+});
+
+test("CMD-11 BO-10 A11: a failed read offers a retry, each empty view says so, 50 says so", async ({
+  page,
+}) => {
+  const api = customersApi();
+  api.state.recurringReply = apiError(500, "INTERNAL");
+  await signIn(page, "operations", api, [merchantApi().handler]);
+  await page.goto(`/fr${RECURRING}`);
+  await expect(page.getByRole("tabpanel")).toContainText(
+    "Impossible de charger les commandes récurrentes.",
+  );
+  api.state.recurringReply = null;
+  api.state.recurring[YASMINE_ID] = [];
+  await page.getByRole("button", { name: "Réessayer" }).click();
+  await expect(page.getByText("Aucune commande récurrente.", { exact: true })).toBeVisible();
+  await viewChip(page, "En cours").click();
+  await expect(page.getByText("Aucune commande récurrente en cours.")).toBeVisible();
+  await viewChip(page, "Attend le client").click();
+  await expect(page.getByText("Aucune commande récurrente n'attend le client.")).toBeVisible();
+  await viewChip(page, "Arrêtées").click();
+  await expect(page.getByText("Aucune commande récurrente arrêtée.")).toBeVisible();
+  const only = "Seules les 50 plus récentes sont listées.";
+  await expect(page.getByText(only)).toHaveCount(0);
+  api.state.recurring[YASMINE_ID] = Array.from({ length: 50 }, (_, i) =>
+    recurring({ id: `rec-${i}` }),
+  );
+  await page.reload();
+  await expect(page.getByText(only)).toBeVisible();
+});
+
+test("CMD-11 BO-10 A11: a day missed since the last order is told with its reason", async ({
+  page,
+}) => {
+  const api = customersApi();
+  const missed = (day: string, reason: string) => ({ ...past(day, "missed"), reason });
+  api.state.recurring[YASMINE_ID] = [
+    recurring({
+      id: "rec-1",
+      recent_days: [missed("2026-12-23", "accountSuspended"), missed("2026-12-21", "late")],
+    }),
+    recurring({ id: "rec-2", recent_days: [missed("2026-12-23", "late")] }),
+    recurring({
+      id: "rec-3",
+      recent_days: [
+        past("2026-12-23", "ordered", RECURRING_ORDER_ID),
+        missed("2026-12-21", "accountSuspended"),
+      ],
+    }),
+  ];
+  await signIn(page, "operations", api, [merchantApi().handler]);
+  await page.goto(`/fr${RECURRING}`);
+  await expect(recurringRows(page).nth(0)).toContainText("Jour manqué : mercredi 23 décembre");
+  await expect(recurringRows(page).nth(0)).toContainText("Le compte du client est suspendu.");
+  await expect(recurringRows(page).nth(1)).toContainText(
+    "La commande n'a pas pu être passée à temps.",
+  );
+  await expect(recurringRows(page).nth(2)).toContainText("Active");
+  await expect(recurringRows(page).nth(2)).not.toContainText("Jour manqué");
+});
+
+test("CMD-11 BO-10 A11: a closed customer has none running, although nobody stopped them", async ({
+  page,
+}) => {
+  const api = customersApi();
+  api.state.records.find((r) => r.id === YASMINE_ID)!.status = "closed";
+  await signIn(page, "customer_service", api, [merchantApi().handler]);
+  await page.goto(`/fr${RECURRING}`);
+  // The mark of an order leads here: every one of them is in the first view.
+  await expect(recurringRows(page)).toHaveCount(3);
+  await expect(recurringRows(page).getByText("Arrêtée", { exact: true })).toHaveCount(3);
+  await viewChip(page, "En cours").click();
+  await expect(page.getByText("Aucune commande récurrente en cours.")).toBeVisible();
+  await expect(page.getByRole("tabpanel")).not.toContainText("Attend l'accord du client");
+});
+
+for (const locale of LOCALES) {
+  for (const viewport of VIEWPORTS) {
+    test(`CMD-11 A11 recurrentes in ${locale.code} at ${viewport.width}px: no horizontal scroll, no cut column, axe`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      const { fake } = await signIn(page, "operations", customersApi(), [merchantApi().handler]);
+      await page.goto(`/${locale.code}${RECURRING}`);
+      await expect(recurringRows(page)).toHaveCount(3);
+      await settled(page);
+      for (const theme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme: theme });
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        await checkPage(page, locale);
+        const cut = await page
+          .locator("main table")
+          .evaluateAll((tables) =>
+            tables.map((table) => table.scrollWidth - table.parentElement!.clientWidth),
+          );
+        expect(Math.max(...cut), "table wider than its box, in px").toBeLessThanOrEqual(0);
+        if (SHOTS && locale.code !== "en" && (theme === "light" || viewport.width === 1440))
+          await page.screenshot({
+            path: `${SHOTS}/cmd11-a11-${locale.code}-${viewport.width}-${theme}.png`,
+            fullPage: true,
+          });
+      }
+      expect(fake.unexpected).toEqual([]);
+    });
   }
 }

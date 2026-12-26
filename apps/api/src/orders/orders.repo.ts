@@ -24,7 +24,7 @@ import type {
   ReadQuote,
   Settings,
 } from "../pricing/pricing.service.ts";
-import { eventActorOf, isStaffRole } from "./staff-search.ts";
+import { CONFIRM_ROLES, eventActorOf, isStaffRole } from "./staff-search.ts";
 import type { CopySource } from "./order-copy.ts";
 import {
   type CustomerOwner,
@@ -198,9 +198,6 @@ async function creditRefusal(tx: Tx, companyId: string | null, amountMillimes: n
   );
   return (r.rows[0] as { refusal: CreditRefusal | null }).refusal;
 }
-
-/** DR05: the staff roles that confirm an order, as `core.assert_order_actor` holds them. */
-const CONFIRM_ROLES: ReadonlySet<string> = new Set(["agent", "operations", "admin"]);
 
 /** The reads and writes of the order module. Every call runs under the actor, so the RLS decides who sees what. */
 export class OrdersRepo implements OrdersPort {
@@ -890,8 +887,20 @@ export class OrdersRepo implements OrdersPort {
       )
     ).rows as Raw[];
     const m = mission[0];
+    // BO-10: the recurrence that placed this order (the partial index of 0193). Its record is the company, else the private account.
+    const recurring = (
+      await tx.execute(
+        sql`select r.id, coalesce(r.owner_company_id, r.owner_account_id) as customer_record_id
+              from core.recurring_order_days d join core.recurring_orders r on r.id = d.recurring_order_id
+             where d.order_id = ${id}::uuid`,
+      )
+    ).rows as Raw[];
+    const made = recurring[0];
     return {
       channel: creator[0]?.creator_kind === "staff" ? "phone" : "web",
+      recurring_order: made
+        ? { id: made.id as string, customer_record_id: made.customer_record_id as string }
+        : null,
       // DR05: the reasons are for who confirms the order. The credit of a customer is not shown to the other roles (DR02, DR14).
       hold_reasons: CONFIRM_ROLES.has(role)
         ? ((creator[0]?.hold_reasons ?? []) as HoldReason[])

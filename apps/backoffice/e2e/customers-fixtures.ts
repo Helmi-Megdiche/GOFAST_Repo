@@ -229,6 +229,76 @@ export const paymentsOfRecords = () => [
   { record: RIM_ID, ...payment({ id: "pay-3", method: "cash", reference: "ESP-1" }) },
 ];
 
+type Recurring = components["schemas"]["RecurringOrder"];
+type Day = Recurring["recent_days"][number];
+const window = (day: string) => ({
+  day,
+  start_at: `${day}T08:00:00Z`,
+  end_at: `${day}T10:00:00Z`,
+});
+export const past = (day: string, state: Day["state"], order: string | null = null): Day => ({
+  day,
+  start_at: `${day}T08:00:00Z`,
+  state,
+  reason: null,
+  order_id: order,
+  tracking_number: order ? "FG-7K4M-2QXP" : null,
+});
+
+export const recurring = (over: Partial<Recurring> & { id: string }): Recurring => ({
+  source_order_id: "0196f000-0000-7000-8000-00000000a001",
+  tracking_number: "FG-R9XT-4MLA",
+  recipient_name: "Rim A.",
+  weekdays: [1, 3],
+  pickup_start: "09:00",
+  pickup_end: "11:00",
+  service: "standard",
+  payment_mode: "cashPickup",
+  agreed_total_millimes: 8500,
+  agreed_fees: { retry_fee_millimes: 3000, return_fee_millimes: 4000, travel_fee_millimes: 2000 },
+  next_day: window("2026-12-28"),
+  waiting: [],
+  recent_days: [],
+  created_at: "2026-12-01T09:00:00Z",
+  stopped_at: null,
+  ...over,
+});
+
+/** The last order placed by the first one. */
+export const RECURRING_ORDER_ID = "0196f000-0000-7000-8000-00000000a002";
+
+/** Yasmine's: one running, one that waits for her yes (two days, its recipient gone), one stopped. */
+export const recurringOfYasmine = (): Recurring[] => [
+  recurring({
+    id: "rec-1",
+    recent_days: [past("2026-12-23", "ordered", RECURRING_ORDER_ID), past("2026-12-21", "skipped")],
+  }),
+  recurring({
+    id: "rec-2",
+    tracking_number: "FG-2HDW-8PQC",
+    recipient_name: "",
+    weekdays: [1, 2, 3, 4, 5, 6, 7],
+    agreed_total_millimes: 12000,
+    next_day: window("2026-12-26"),
+    waiting: [
+      { ...window("2026-12-24"), reason: "priceChanged" },
+      { ...window("2026-12-25"), reason: "paymentRefused" },
+    ],
+    recent_days: [past("2026-12-25", "waiting"), past("2026-12-24", "waiting")],
+  }),
+  recurring({
+    id: "rec-3",
+    tracking_number: "FG-5NVA-3KTE",
+    recipient_name: "Sonia M.",
+    weekdays: [5],
+    next_day: null,
+    stopped_at: "2026-12-10T09:00:00Z",
+    recent_days: Array.from({ length: 10 }, (_, i) =>
+      past(`2026-11-${String(28 - i).padStart(2, "0")}`, "skipped"),
+    ),
+  }),
+];
+
 /** The rows of one record (every row without the parameter), a page at a time, as the API would. */
 function pageOf<T extends { record: string }>(rows: T[], query: URLSearchParams, size: number) {
   const id = query.get("customer_record_id");
@@ -256,6 +326,9 @@ export function customersApi(
     claims: claimsOfRecords(),
     invoices: invoicesOfRecords(),
     payments: paymentsOfRecords(),
+    /** CMD-11: the recurring orders, by customer record. */
+    recurring: { [YASMINE_ID]: recurringOfYasmine() } as Record<string, Recurring[]>,
+    recurringReply: null as Reply | null,
     /** While set, the queue, the invoices and the payments answer this instead. */
     listReply: null as Reply | null,
   };
@@ -285,6 +358,12 @@ export function customersApi(
   const handler = (call: Call): Reply | undefined => {
     const { method, path } = call;
     const query = new URLSearchParams(call.search);
+    if (method === "GET" && path === "/v1/recurring-orders") {
+      // Staff read one customer's: without the record the API refuses, so does the fake.
+      const id = query.get("customer_record_id");
+      if (!id) return error(400, "VALIDATION_FAILED");
+      return state.recurringReply ?? { status: 200, body: { items: state.recurring[id] ?? [] } };
+    }
     if (method === "GET" && /^\/v1\/(tickets\/queue|invoices|payments)$/.test(path)) {
       if (state.listReply) return state.listReply;
       if (path === "/v1/invoices")
