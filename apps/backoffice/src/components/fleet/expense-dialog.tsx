@@ -61,7 +61,7 @@ export function ExpenseDialog({
   const [created, setCreated] = useState<FleetExpense | null>(null);
   const write = useFleetWrite();
   const said = useFieldError(write.errors);
-  const receipt = useReceipt();
+  const receipt = useReceipt("expense_receipt");
   const change = (next: Partial<ExpenseForm>) => {
     setForm((f) => ({ ...f, ...next }));
     write.clear();
@@ -123,7 +123,7 @@ export function ExpenseDialog({
           <p className="text-ink">
             {t(`categories.${created.category}`)} · <Money millimes={created.amount_millimes} />
           </p>
-          <ReceiptPicker receipt={receipt} required />
+          <ReceiptPicker receipt={receipt} label={t("receipt")} required />
         </>
       ) : (
         <div className="grid items-start gap-4 sm:grid-cols-2">
@@ -229,7 +229,7 @@ export function ExpenseDialog({
           </Field>
           {item ? null : (
             <div className="sm:col-span-2">
-              <ReceiptPicker receipt={receipt} required={false} />
+              <ReceiptPicker receipt={receipt} label={t("receipt")} required={false} />
             </div>
           )}
         </div>

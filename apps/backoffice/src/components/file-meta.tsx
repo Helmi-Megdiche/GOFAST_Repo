@@ -27,7 +27,7 @@ export function FileIcon({ contentType }: { contentType: string }) {
   );
 }
 
-/** "PDF · 1,2 Mo": one catalog key, the format and the number kept left-to-right (RV-13). */
+/** "PDF · 1,2 Mo": one catalog key, the format and the number kept left-to-right (RV-13). The format alone when no size is known. */
 export function FileMeta({
   name,
   contentType,
@@ -35,10 +35,11 @@ export function FileMeta({
 }: {
   name: string;
   contentType: string;
-  bytes: number;
+  bytes?: number;
 }) {
   const t = useTranslations("backoffice.claims.files");
   const locale = useLocale() as Locale;
+  if (bytes === undefined) return <bdi dir="ltr">{formatOf(contentType, name)}</bdi>;
   const { unit, value } = fileSize(bytes);
   const size =
     unit === "kb" ? String(value) : value.toFixed(1).replace(".", locale === "fr" ? "," : ".");

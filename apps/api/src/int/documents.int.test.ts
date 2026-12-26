@@ -22,6 +22,7 @@ import { createApp } from "../app.ts";
 import { createRedis, type Redis } from "../auth/redis.ts";
 import { SessionStore } from "../auth/sessions.ts";
 import { authOptions } from "../auth/wiring.ts";
+import { claimsOptions } from "../claims/wiring.ts";
 import { fileOf, multipartForm } from "../contact/multipart-form.ts";
 import { Db } from "../db/index.ts";
 import { documentsOptions } from "../documents/wiring.ts";
@@ -30,10 +31,13 @@ import { driverApplicationsOptions } from "../driver-applications/wiring.ts";
 import { MemoryFileStore } from "../files/file-store.ts";
 import { SAMPLES } from "../files/samples.ts";
 import { EICAR, FakeScanner } from "../files/scan.ts";
+import { fleetOptions } from "../fleet/wiring.ts";
 import { DbIdempotencyStore } from "../http/idempotency-db.ts";
 import { bundledSpecPath } from "../http/spec.ts";
 import { invoicesOptions } from "../invoices/wiring.ts";
+import { merchantsOptions } from "../merchants/wiring.ts";
 import { runProofFileErasure } from "../orders/proof-erasure.ts";
+import { paymentsOptions } from "../payments/wiring.ts";
 import { mergeOptions } from "../pricing/wiring.ts";
 import { account, individual, seedMission, seedOrder } from "./cash-seed.ts";
 import { seedMerchants, startRedis, startTestDb, type TestDb } from "./harness.ts";
@@ -368,6 +372,88 @@ async function vehicleOf(driver: string, plate: string, name: string): Promise<s
   return row.id as string;
 }
 
+/** A claim with one message that holds one file, inserted by the owner. `internal`: an internal note's file. */
+async function claimFile(
+  orderId: string,
+  author: string,
+  o: { internal?: boolean; name?: string; category?: string; at?: string } = {},
+): Promise<{ id: string; ref: string; ticket: string }> {
+  const ticket = await one(
+    "insert into core.tickets (order_id, opened_by, category) values ($1, $2, $3) returning id, ref",
+    // a contact request has no order and no author
+    o.category === "contact" ? [null, null, "contact"] : [orderId, author, o.category ?? "damage"],
+  );
+  const message = await one(
+    `insert into core.ticket_messages (ticket_id, author_id, body, is_internal, author_kind, created_at)
+     values ($1, $2, 'texte', $3, 'staff', now()) returning id`,
+    [ticket.id, author, o.internal ?? false],
+  );
+  const id = await ticketFile(ticket.id as string, message.id as string, 1, o);
+  return { id, ref: ticket.ref as string, ticket: ticket.id as string };
+}
+
+async function ticketFile(
+  ticket: string,
+  message: string | null,
+  position: number | null,
+  o: { name?: string; at?: string } = {},
+): Promise<string> {
+  const file = await storedFile("claim", "application/pdf", pdf().bytes, o.at);
+  await q("update core.files set file_name = $2 where id = $1", [file.id, o.name ?? "constat.pdf"]);
+  await q(
+    "insert into core.ticket_files (ticket_id, file_id, message_id, position) values ($1, $2, $3, $4)",
+    [ticket, file.id, message, position],
+  );
+  return file.id;
+}
+
+/** A payment of the invoice with its proof. Returns the payment's id: the document's. */
+async function paymentProof(invoiceId: string, at?: string, canceled = false): Promise<string> {
+  const by = await account(testDb, "accountant");
+  const payment = await replica(() =>
+    one(
+      `insert into gestion.payments (invoice_id, amount_millimes, method, reference, paid_on, source, entered_by, entered_at,
+          canceled_at, canceled_by, cancel_reason)
+       values ($1, 100, 'transfer', 'R-FAKE', '2030-01-01', 'manual', $2, now(), case when $3 then now() end,
+          case when $3 then $2::uuid end, case when $3 then 'erreur' end) returning id`,
+      [invoiceId, by, canceled],
+    ),
+  );
+  const key = `payment-proofs/${randomUUID()}`;
+  const bytes = fileOf(SAMPLES["application/pdf"], 2_000);
+  await files.put(key, bytes, "application/pdf");
+  await q(
+    `insert into gestion.payment_proofs (payment_id, file_key, content_type, size_bytes, uploaded_at, uploaded_by)
+     values ($1, $2, 'application/pdf', $3, coalesce($4::timestamptz, now()), $5)`,
+    [payment.id, key, bytes.length, at ?? null, by],
+  );
+  return payment.id as string;
+}
+
+let weeks = 0;
+/** A prepared COD payout of the company, one Tuesday each. */
+async function codPayout(companyId: string, at?: string): Promise<{ id: string; day: string }> {
+  const by = await account(testDb, "accountant");
+  const row = await one(
+    `insert into gestion.cod_payouts (company_id, payout_on, period_from, period_to, status, collected_millimes, fees_millimes,
+        deducted_millimes, net_millimes, prepared_by, prepared_at)
+     values ($1, date '2025-01-07' + 7 * $3::int, date '2024-12-31' + 7 * $3::int, date '2025-01-06' + 7 * $3::int, 'prepared', 1000,
+        0, 0, 1000, $2, coalesce($4::timestamptz, now())) returning id, payout_on::text as day`,
+    [companyId, by, weeks++, at ?? null],
+  );
+  return { id: row.id as string, day: row.day as string };
+}
+
+async function purchase(supplier: string, reference: string | null, boughtOn = "2030-01-02") {
+  return (
+    await one(
+      `insert into gestion.supplier_purchases (supplier, reference, bought_on, amount_millimes, created_by, created_at)
+       values ($1, $2, $3, 1000, $4, now()) returning id`,
+      [supplier, reference, boughtOn, people.accountant.id],
+    )
+  ).id as string;
+}
+
 /** What each kind of upload is linked to in the world. */
 type Targets = Record<DocumentUploadKind, string>;
 type Doc = { source: string; id: string; kind: DocumentKind; paper?: boolean };
@@ -388,7 +474,9 @@ const added = async (who: Who, kind: DocumentUploadKind, link?: string, extra: o
   return r.json() as Json;
 };
 /** Who seeds a kind: hr for the papers of an HR file (DR36, admin has no right on them), else the admin. */
-const adderOf = (kind: DocumentKind): Who => (kind === "staff_document" ? people.hr : admin);
+const adderOf = (kind: DocumentKind): Who =>
+  // the proof of a payment is the accountant's alone (DR26)
+  kind === "staff_document" ? people.hr : kind === "payment_proof" ? people.accountant : admin;
 const list = async (who: Who, query = ""): Promise<Json[]> => {
   const r = await call("GET", `/v1/documents?limit=100${query}`, who);
   expect(r.statusCode, r.rawPayload.toString()).toBe(200);
@@ -418,6 +506,11 @@ beforeAll(async () => {
   const merged = mergeOptions(
     auth,
     invoicesOptions({ db }),
+    // the own routes of the three sources the library only reads
+    claimsOptions({ db, redis, attachments: { files, scanner } }),
+    paymentsOptions({ db, proofs: { files, scanner } }),
+    merchantsOptions({ db, redis }),
+    fleetOptions({ db }),
     driverOptions({ ...deps, photos: { files, scanner } }),
     driverApplicationsOptions({ ...deps, altchaHmacKey: "h".repeat(40), files, scanner }),
     documentsOptions({ db, files, scanner }),
@@ -452,6 +545,8 @@ beforeAll(async () => {
     contract: merchantCompany,
     driver_document: driver,
     vehicle_document: vehicle,
+    // GES-10: a supplier purchase, its invoice
+    purchase_document: await purchase("Fournisseur Fictif", "FF-1"),
     // GES-07: a fleet expense, its receipt
     expense_receipt: (
       await one(
@@ -475,6 +570,17 @@ beforeAll(async () => {
       id: papers.files.registration!,
       kind: "vehicle_document",
       paper: true,
+    },
+    {
+      source: "claim_file",
+      id: (await claimFile(order.id, people.admin.id)).id,
+      kind: "claim_file",
+    },
+    { source: "payment_proof", id: await paymentProof(bill.id), kind: "payment_proof" },
+    {
+      source: "cod_statement",
+      id: (await codPayout(merchantCompany)).id,
+      kind: "cod_statement",
     },
   ];
   for (const kind of DOCUMENT_UPLOAD_KINDS)
@@ -581,9 +687,10 @@ describe("DR31 GES-02: who reads, opens, adds and removes each kind", () => {
   it("DR31: the name and the bytes are those of the source", async () => {
     const items = await list(admin);
     const staffDocs = await list(people.hr, `&kind=staff_document`);
+    const proofs = await list(people.accountant, `&kind=payment_proof`);
     for (const doc of world) {
       const who = adderOf(doc.kind);
-      const item = [...items, ...staffDocs].find((i) => i.id === doc.id)!;
+      const item = [...items, ...staffDocs, ...proofs].find((i) => i.id === doc.id)!;
       const r = await call("GET", fileUrl(doc), who);
       expect(r.headers["content-type"], doc.kind).toBe(item.content_type);
       expect(r.headers["content-disposition"], doc.kind).toContain(`filename="${item.name}"`);
@@ -767,10 +874,11 @@ describe("DR31 GES-02: who reads, opens, adds and removes each kind", () => {
           (await tx.execute(sql`select * from core.document_uploads(${args})`)).rows.length,
           (await tx.execute(sql`select * from core.document_proofs(${args})`)).rows.length,
           (await tx.execute(sql`select * from core.document_papers(${args})`)).rows.length,
+          (await tx.execute(sql`select * from core.document_claim_files(${args})`)).rows.length,
         ];
       },
     );
-    expect(rows).toEqual([0, 0, 0]);
+    expect(rows).toEqual([0, 0, 0, 0]);
     await expect(
       db.withActor({ userId: admin.id, accountId: admin.id, role: "admin" }, (tx) =>
         tx.execute(sql`select 1 from core.documents`),
@@ -1199,9 +1307,9 @@ describe("DR31 GES-02: adding a document", () => {
     files.down = true;
     for (const doc of world) {
       const r = await call("GET", fileUrl(doc), adderOf(doc.kind));
-      // invoices and credit notes are made on each call: they need no store
+      // invoices, credit notes and COD statements are made on each call: they need no store
       expect(r.statusCode, doc.source).toBe(
-        doc.source === "invoice" || doc.source === "credit_note" ? 200 : 503,
+        ["invoice", "credit_note", "cod_statement"].includes(doc.source) ? 200 : 503,
       );
     }
   });
@@ -1270,8 +1378,10 @@ describe("DR31 GES-02: how long an upload is kept", () => {
         { actor_id: null, actor_role: null, entity: "document", details: { kind: "contract" } },
       ]);
     // each setting erases its own kind
-    // GES-07: a receipt has no setting (never erased, fleet.int.test.ts)
-    const withSetting = DOCUMENT_UPLOAD_KINDS.filter((kind) => kind !== "expense_receipt");
+    // GES-07, GES-10: a receipt and a purchase file have no setting (never erased)
+    const withSetting = DOCUMENT_UPLOAD_KINDS.filter(
+      (kind) => kind !== "expense_receipt" && kind !== "purchase_document",
+    );
     for (const [i, kind] of withSetting.entries()) {
       for (const column of COLUMNS) await set(column, null);
       const mine = await aged(kind, "3 years");
@@ -1430,5 +1540,284 @@ describe("DR31 GES-02: the cost of the list", () => {
     const page = await pagesOf(null, null, null);
     expect(page.rows).toBe(51);
     expect(page.pages).toBeLessThan(BOUND);
+  }, 60_000);
+});
+
+// ---- GES-10: the four new kinds -----------------------------------------------------------------------------------------------------
+
+describe("GES-10 GES-02 DR31: purchase files, claim files, payment proofs and COD statements", () => {
+  const ids = async (who: Who, query = "") => (await list(who, query)).map((i) => i.id as string);
+  const status = async (who: Who, source: string, id: string) =>
+    (await call("GET", fileUrl({ source, id }), who)).statusCode;
+
+  it("DR31 DR21 DR26 DR30: claim files, proofs and statements are read by exactly the staff their own route answers", async () => {
+    const seeded = await individual(testDb);
+    const owner = await signIn(seeded.owner, "individual");
+    const merchant = await person("merchant", "Marchand Fictif");
+    const { company_id } = await one(
+      "select company_id from core.company_members where account_id = $1",
+      [merchant.id],
+    );
+    const order = await seedOrder(testDb, merchants, seeded, { segment: "b2c" });
+    const claim = await claimFile(order.id, people.admin.id, { name: "Constat Client.pdf" });
+    const bill = await invoice({ customerId: owner.id });
+    const payment = await paymentProof(bill.id);
+    const payout = await codPayout(company_id as string);
+    const cases = [
+      {
+        source: "claim_file",
+        id: claim.id,
+        own: `/v1/tickets/${claim.ref}/attachments/${claim.id}`,
+        owner,
+      },
+      { source: "payment_proof", id: payment, own: `/v1/payments/${payment}/proof`, owner },
+      {
+        source: "cod_statement",
+        id: payout.id,
+        own: `/v1/cod-payouts/${payout.id}/pdf`,
+        owner: merchant,
+      },
+    ];
+    for (const c of cases) {
+      const staffOwn: Role[] = [];
+      const staffLibrary: Role[] = [];
+      for (const who of [...SIGNED_IN.map((role) => people[role]), owner, merchant]) {
+        const own = await call("GET", c.own, who);
+        const library = await call("GET", fileUrl(c), who);
+        if (!READ_ROUTE.includes(who.role)) {
+          expect((await call("GET", "/v1/documents", who)).statusCode).toBe(403);
+          expect(library.statusCode, `${who.role} ${c.source}`).toBe(403);
+          continue;
+        }
+        const listed = (await ids(who)).includes(c.id);
+        expect(library.statusCode, `${who.role} ${c.source}`).toBe(listed ? 200 : 404);
+        if (own.statusCode === 200) staffOwn.push(who.role);
+        if (!listed) continue;
+        staffLibrary.push(who.role);
+        const item = (await list(who, `&kind=${c.source}`)).find((i) => i.id === c.id)!;
+        expect(library.rawPayload.equals(own.rawPayload), c.source).toBe(true);
+        expect(library.headers["content-type"]).toBe(own.headers["content-type"]);
+        expect(library.headers["content-disposition"]).toContain(`filename="${item.name}"`);
+        // the route of a payment proof names no file of its own
+        if (c.source !== "payment_proof")
+          expect(own.headers["content-disposition"], c.source).toContain(`filename="${item.name}"`);
+      }
+      expect(staffLibrary.sort(), c.source).toEqual(staffOwn.sort());
+      expect(staffOwn.length, c.source).toBeGreaterThan(0);
+      // the owner reads it by its own route only
+      expect((await call("GET", c.own, c.owner)).statusCode, c.source).toBe(
+        c.source === "payment_proof" ? 403 : 200,
+      );
+    }
+    const items = await list(people.accountant);
+    const item = (id: string) => items.find((i) => i.id === id);
+    expect(item(claim.id)).toMatchObject({
+      name: "Constat Client.pdf",
+      content_type: "application/pdf",
+      link: { type: "claim", id: claim.ticket, label: claim.ref },
+      keep_months: null,
+      expires_on: null,
+      can_remove: false,
+    });
+    expect(item(payment)).toMatchObject({
+      name: `${bill.number}-payment.pdf`,
+      link: { type: "customer", id: owner.id, label: "Acheteur Fictif" },
+      keep_months: 120,
+      can_remove: false,
+    });
+    expect(item(payout.id)).toMatchObject({
+      name: `cod-${payout.day}.pdf`,
+      link: { type: "customer", id: company_id },
+      keep_months: 120,
+      can_remove: false,
+    });
+    // nothing of these is removed here
+    for (const c of cases)
+      expect((await call("DELETE", `/v1/documents/${c.id}`, admin)).statusCode, c.source).toBe(404);
+  }, 120_000);
+
+  it("DR31 DR21 T30: a contact file, an unsent upload and a refused file are no documents; an internal note's file is the staff's", async () => {
+    const seeded = await individual(testDb);
+    const owner = await signIn(seeded.owner, "individual");
+    const order = await seedOrder(testDb, merchants, seeded, { segment: "b2c" });
+    const note = await claimFile(order.id, admin.id, { internal: true });
+    const refused = await claimFile(order.id, admin.id);
+    await q("update core.files set scanned_at = null, refused_at = now() where id = $1", [
+      refused.id,
+    ]);
+    const form = await one(
+      "insert into core.tickets (order_id, opened_by, category) values (null, null, 'contact') returning id",
+    );
+    const contact = await ticketFile(form.id as string, null, null);
+    // a note on a contact request carries files too: still linked to no order
+    const noted = await claimFile(order.id, admin.id, { category: "contact" });
+    const unsent = await storedFile("claim", "application/pdf", pdf().bytes);
+    await q(
+      "insert into core.claim_uploads (file_id, account_id, created_at) values ($1, $2, now())",
+      [unsent.id, admin.id],
+    );
+    for (const who of [admin, people.accountant]) {
+      const seen = await ids(who, "&kind=claim_file");
+      expect(seen).toContain(note.id);
+      for (const id of [refused.id, contact, noted.id, unsent.id]) {
+        expect(seen).not.toContain(id);
+        expect(await status(who, "claim_file", id)).toBe(404);
+      }
+      expect(await status(who, "claim_file", note.id)).toBe(200);
+    }
+    expect(
+      (await call("GET", `/v1/tickets/${note.ref}/attachments/${note.id}`, owner)).statusCode,
+    ).toBe(404);
+  });
+
+  it("DR31 R608: the proof of a canceled payment stays", async () => {
+    const bill = await invoice({});
+    const payment = await paymentProof(bill.id, undefined, true);
+    expect(await ids(people.accountant, "&kind=payment_proof")).toContain(payment);
+    expect(await status(people.accountant, "payment_proof", payment)).toBe(200);
+  });
+
+  it("GES-10 XA10: a purchase file is added in a closed month, stays there, goes with its purchase and no period erases it", async () => {
+    const bought = await purchase("Imprimerie Fictive", "IF-9", "2029-03-04");
+    await q(
+      `insert into gestion.accounting_closings (month, closed_by, closed_at, open_cash_sessions, undecided_counts, ttn_pending)
+       values ('2029-03-01', $1, now(), 0, 0, 0)`,
+      [people.accountant.id],
+    );
+    const doc = await added(people.accountant, "purchase_document", bought);
+    expect(doc).toMatchObject({
+      can_remove: false,
+      keep_months: 120,
+      link: { type: "purchase", id: bought, label: "2029-03-04 · Imprimerie Fictive · IF-9" },
+    });
+    for (const who of [people.accountant, admin])
+      expect(errorOf(await call("DELETE", `/v1/documents/${doc.id}`, who))).toEqual([
+        409,
+        "STATE_CONFLICT",
+        field("id", "monthClosed"),
+      ]);
+    const onPurchase = async () =>
+      (await call("GET", `/v1/supplier-purchases/${bought}`, people.accountant)).json();
+    expect((await onPurchase()).documents).toEqual([
+      { id: doc.id, name: "piece.pdf", content_type: "application/pdf" },
+    ]);
+    for (const column of ["document_order_months", "document_vehicle_months"])
+      await q(`update core.pricing_settings set ${column} = 1`);
+    await q("update core.documents set created_at = now() - interval '50 years' where id = $1", [
+      doc.id,
+    ]);
+    await runProofFileErasure(workerDb, files);
+    expect(await count("core.documents where id = $1", [doc.id])).toBe(1);
+    for (const column of ["document_order_months", "document_vehicle_months"])
+      await q(`update core.pricing_settings set ${column} = null`);
+    // the guard of 0143 keeps the closings: the trigger is off for this throw-away row
+    await q("alter table gestion.accounting_closings disable trigger user");
+    await q("delete from gestion.accounting_closings where month = '2029-03-01'");
+    await q("alter table gestion.accounting_closings enable trigger user");
+
+    await q(
+      "update gestion.supplier_purchases set removed_at = now(), removed_by = $2 where id = $1",
+      [bought, people.accountant.id],
+    );
+    expect(await ids(admin, `&link_type=purchase&link_id=${bought}`)).toEqual([]);
+    expect(await status(admin, "upload", doc.id as string)).toBe(404);
+    expect((await call("DELETE", `/v1/documents/${doc.id}`, admin)).statusCode).toBe(404);
+    expect(errorOf(await upload(admin, { kind: "purchase_document", link_id: bought }))).toEqual([
+      422,
+      "RULE_REFUSED",
+      field("link_id", "linkNotFound"),
+    ]);
+  });
+
+  it("GES-10: a purchase to link to is found by supplier, number or day, newest first, 10 at most", async () => {
+    const found = async (text: string) =>
+      (
+        await call(
+          "GET",
+          `/v1/document-links?kind=purchase_document&q=${encodeURIComponent(text)}`,
+          people.accountant,
+        )
+      ).json().items as Json[];
+    const older = await purchase("Pneus Onyx", "PO-1", "2028-05-01");
+    const newer = await purchase("Pneus Onyx", null, "2028-06-01");
+    const gone = await purchase("Pneus Onyx", null, "2028-07-01");
+    await q(
+      "update gestion.supplier_purchases set removed_at = now(), removed_by = $2 where id = $1",
+      [gone, people.accountant.id],
+    );
+    expect(await found("onyx")).toEqual([
+      { id: newer, label: "2028-06-01 · Pneus Onyx" },
+      { id: older, label: "2028-05-01 · Pneus Onyx · PO-1" },
+    ]);
+    for (const text of ["po-1", "2028-05-01"])
+      expect(
+        (await found(text)).map((f) => f.id),
+        text,
+      ).toEqual([older]);
+    for (let i = 0; i < 12; i += 1) await purchase(`Dix ${i}`, null);
+    expect((await found("dix")).length).toBe(10);
+  });
+
+  it("DR31: search by tracking number, invoice number, supplier and company reaches the new sources", async () => {
+    const co = await company("Societe Recherche Fictive");
+    const order = await orderOf();
+    const claim = await claimFile(order.id, admin.id);
+    const bill = await invoice({ companyId: co, buyer: "Acheteur Recherche" });
+    const payment = await paymentProof(bill.id);
+    const payout = await codPayout(co);
+    const bought = await purchase("Papeterie Recherche", "REF-77");
+    const doc = (await added(admin, "purchase_document", bought)).id as string;
+    const search = async (text: string, who = people.accountant) =>
+      (await ids(who, `&q=${encodeURIComponent(text)}`)).sort();
+    expect(await search(order.tracking.toLowerCase())).toEqual([claim.id]);
+    expect(await search(claim.ref)).toEqual([claim.id]);
+    expect(await search(`${bill.number}-payment`)).toEqual([payment]);
+    expect(await search("acheteur recherche")).toEqual([bill.id, payment].sort());
+    expect(await search("societe recherche")).toEqual([payout.id]);
+    expect(await search("papeterie")).toEqual([doc]);
+    expect(await search("ref-77")).toEqual([doc]);
+    expect(await ids(people.accountant, `&link_type=claim&link_id=${claim.ticket}`)).toEqual([
+      claim.id,
+    ]);
+    expect((await ids(people.accountant, `&link_type=customer&link_id=${co}`)).sort()).toEqual(
+      [bill.id, payment, payout.id].sort(),
+    );
+    for (const kind of ["claim_file", "payment_proof", "cod_statement", "purchase_document"])
+      expect((await ids(people.accountant, `&q=zzzz&match_kind=${kind}`)).length).toBeGreaterThan(
+        0,
+      );
+  });
+
+  it("DR31: paged across the new sources with no gap and no double", async () => {
+    const at = (micro: number) => `2032-05-01T10:00:00.${String(micro).padStart(6, "0")}Z`;
+    const co = await company("Societe Pages Neuves");
+    const order = await orderOf();
+    const claim = await claimFile(order.id, admin.id, { at: at(1) });
+    const bill = await invoice({ companyId: co, at: at(2) });
+    const payment = await paymentProof(bill.id, at(3));
+    const payout = await codPayout(co, at(4));
+    const doc = (await added(admin, "purchase_document")).id as string;
+    await q("update core.documents set created_at = $2 where id = $1", [doc, at(5)]);
+    const late = await claimFile(order.id, admin.id, { at: at(6) });
+    const expected = [late.id, doc, payout.id, payment, bill.id, claim.id];
+    for (const limit of [1, 2, 100]) {
+      const seen: string[] = [];
+      let cursor: string | null = null;
+      do {
+        const r: Res = await call(
+          "GET",
+          `/v1/documents?limit=${limit}${cursor ? `&cursor=${cursor}` : ""}`,
+          people.accountant,
+        );
+        expect(r.statusCode).toBe(200);
+        seen.push(...r.json().items.map((i: Json) => i.id));
+        cursor = r.json().next_cursor;
+      } while (cursor);
+      expect(new Set(seen).size, String(limit)).toBe(seen.length);
+      expect(
+        seen.filter((id) => expected.includes(id)),
+        String(limit),
+      ).toEqual(expected);
+    }
   }, 60_000);
 });

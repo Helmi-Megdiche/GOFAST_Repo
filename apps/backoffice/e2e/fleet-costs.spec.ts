@@ -785,7 +785,11 @@ test("GES-07 DR31 A28 the receipts in the documents: chip, type, ten years, link
   await page.goto("/fr/documents");
   await page.getByRole("button", { name: "Justificatifs" }).click();
   await expect(rows(page)).toHaveCount(1);
-  expect(api.lists.at(-1)!.getAll("kind")).toEqual(["expense_receipt"]);
+  expect(api.lists.at(-1)!.getAll("kind")).toEqual([
+    "expense_receipt",
+    "purchase_document",
+    "payment_proof",
+  ]);
   await expect(rows(page)).toContainText("Justificatif de dépense");
   await expect(rows(page)).toContainText("10 ans");
   await expect(rows(page).getByRole("link")).toHaveAttribute("href", "/fr/flotte?vue=depenses");

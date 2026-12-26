@@ -616,7 +616,7 @@ function AttachDialog({
 }) {
   const t = useTranslations("backoffice.fleet.expenses");
   const actions = useTranslations("backoffice.fleet.actions");
-  const receipt = useReceipt();
+  const receipt = useReceipt("expense_receipt");
   async function submit() {
     if (await receipt.send(item.id)) onSent();
   }
@@ -637,7 +637,7 @@ function AttachDialog({
         {t(`categories.${item.category}`)} · <DateOnly value={item.spent_on} style="mediumDate" /> ·{" "}
         <Money millimes={item.amount_millimes} />
       </p>
-      <ReceiptPicker receipt={receipt} required />
+      <ReceiptPicker receipt={receipt} label={t("receipt")} required />
     </FormDialog>
   );
 }

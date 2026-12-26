@@ -1,25 +1,28 @@
 import { expect, test, type Page } from "@playwright/test";
+import { BLANK_PNG } from "./documents-fixtures";
 import { errorReply } from "./drivers-fixtures";
 import { LOCALES, VIEWPORTS, axe, checkPage, fakeApi, me, overflow } from "./helpers";
 import {
+  D_INVOICE,
   E_FUEL,
   E_OIL,
   E_TYRES,
-  NOW,
+  P_CLOSED,
   P_GARAGE,
+  purchaseFiles,
   purchasesFake,
 } from "./supplier-purchases-fixtures";
+import { TODAY, onToday } from "./today";
 
 // GES-10 (A35, DR02): the supplier purchases, against a faked /v1. The page clock is fixed.
 
-const TODAY = "2026-12-23";
-
 async function open(page: Page, role: string, path = "/fr/achats") {
   const fake = purchasesFake();
-  await page.clock.setFixedTime(new Date(NOW));
+  await onToday(page);
   const api = await fakeApi(page, { me: me(role), handlers: [fake.handler] });
+  const files = await purchaseFiles(page, fake);
   await page.goto(path);
-  return { api, state: fake.state };
+  return { api, state: fake.state, files };
 }
 
 const main = (page: Page) => page.locator("main");
@@ -525,6 +528,121 @@ test("GES-10 a correction whose answer was lost: a value put back is sent too", 
   await expect(row(page, "Papeterie")).toContainText("214,750 TND");
 });
 
+const png = { name: "bon-livraison.png", mimeType: "image/png", buffer: BLANK_PNG };
+const pick = (page: Page) => dialog(page).locator('input[type="file"]').setInputFiles(png);
+const attach = (page: Page, supplier: string) =>
+  row(page, supplier).getByRole("button", { name: /^Joindre un fichier/ });
+const tiles = (page: Page, supplier: string) =>
+  row(page, supplier).getByRole("button", { name: /\.(pdf|png)/ });
+const refusedByScan = {
+  status: 422,
+  body: {
+    error: {
+      code: "RULE_REFUSED",
+      message: "SERVER TEXT, never shown",
+      fields: [{ name: "file", reason: "infected" }],
+      trace_id: "tr-e2e",
+    },
+  },
+};
+
+for (const [month, supplier, id] of [
+  ["an open month", "Papeterie", P_GARAGE],
+  ["a closed month", "Emballages", P_CLOSED],
+] as const) {
+  test(`GES-10 DR31 the accountant attaches a file to a purchase of ${month}`, async ({ page }) => {
+    const { api, state, files } = await open(page, "accountant");
+    const before = id === P_GARAGE ? 1 : 0;
+    await expect(tiles(page, supplier)).toHaveCount(before);
+    const reads = state.reads.length;
+    await attach(page, supplier).click();
+    await inDialog(page, "Envoyer le fichier").click();
+    await expect(dialog(page)).toContainText("Choisissez un fichier.");
+    expect(files.uploads).toEqual([]);
+    await pick(page);
+    await inDialog(page, "Envoyer le fichier").click();
+    await expect(said(page, "Fichier ajouté.")).toBeFocused();
+    await expect(tiles(page, supplier)).toHaveCount(before + 1);
+    expect(state.reads.length).toBeGreaterThan(reads);
+    expect(files.uploads).toHaveLength(1);
+    expect(files.uploads[0]!.body).toContain("purchase_document");
+    expect(files.uploads[0]!.body).toContain(id);
+    expect(state.writes).toEqual([]);
+    expect(api.unexpected).toEqual([]);
+  });
+}
+
+test("GES-10 add with a file: the purchase first, then the file", async ({ page }) => {
+  const { state, files } = await open(page, "accountant");
+  await fill(page);
+  await pick(page);
+  await inDialog(page, "Ajouter").click();
+  await expect(said(page, "Achat ajouté.")).toBeFocused();
+  await expect(tiles(page, "Garage Ben Salah")).toHaveCount(1);
+  expect(state.writes).toHaveLength(1);
+  expect(files.uploads).toHaveLength(1);
+  expect(files.uploads[0]!.body).toContain(state.purchases.at(-1)!.id);
+});
+
+test("GES-10 the file refused by the scan is sent again, and the purchase is not created twice", async ({
+  page,
+}) => {
+  const { state, files } = await open(page, "accountant");
+  files.answers.push(refusedByScan);
+  await fill(page);
+  await pick(page);
+  await inDialog(page, "Ajouter").click();
+  await expect(dialog(page)).toContainText("L'achat est enregistré, mais le fichier");
+  await expect(field(page, /^Montant/)).toHaveCount(0);
+  await expect(rows(page)).toHaveCount(3);
+  await pick(page);
+  await inDialog(page, "Renvoyer le fichier").click();
+  await expect(said(page, "Achat ajouté.")).toBeFocused();
+  expect(state.writes).toHaveLength(1);
+  expect(files.uploads).toHaveLength(2);
+  await expect(tiles(page, "Garage Ben Salah")).toHaveCount(1);
+});
+
+test("GES-10 the file can be given up: the purchase stays, once", async ({ page }) => {
+  const { state, files } = await open(page, "accountant");
+  files.answers.push({ status: 503, body: {} });
+  await fill(page);
+  await pick(page);
+  await inDialog(page, "Ajouter").click();
+  await inDialog(page, "Terminer sans fichier").click();
+  await expect(said(page, "Achat ajouté sans fichier.")).toBeFocused();
+  await expect(rows(page)).toHaveCount(3);
+  expect(state.writes).toHaveLength(1);
+});
+
+test("GES-10 the correction form has no file field", async ({ page }) => {
+  await open(page, "accountant");
+  await row(page, "Papeterie")
+    .getByRole("button", { name: /^Modifier/ })
+    .click();
+  await expect(field(page, /^Montant/)).toBeVisible();
+  await expect(dialog(page).locator('input[type="file"]')).toHaveCount(0);
+});
+
+test("GES-10 DR31 operations opens the files, in the list and in the record, and attaches none", async ({
+  page,
+}) => {
+  const { api, files } = await open(page, "operations");
+  await expect(rows(page)).toHaveCount(2);
+  await expect(main(page).getByRole("button", { name: /^Joindre/ })).toHaveCount(0);
+  await expect(tiles(page, "Emballages")).toHaveCount(0);
+  expect(files.opened).toEqual([]);
+  // The API gives no size: the tile names the format alone, never a made-up one.
+  await expect(tiles(page, "Papeterie")).toHaveText("facture-el-amen.pdfPDF");
+  const first = page.waitForEvent("download");
+  await tiles(page, "Papeterie").click();
+  expect((await first).suggestedFilename()).toBe("facture-el-amen.pdf");
+  expect(files.opened).toEqual([`/v1/documents/upload/${D_INVOICE}/file`]);
+  await row(page, "Papeterie").getByRole("button", { name: /^Voir/ }).click();
+  await expect(dialog(page).getByRole("button", { name: /facture-el-amen\.pdf/ })).toBeVisible();
+  expect(api.unexpected).toEqual([]);
+});
+
 for (const locale of LOCALES.filter((l) => l.code !== "en")) {
   for (const size of VIEWPORTS) {
     test(`GES-10 ${locale.code} ${size.width}: the list, the form and the record pass axe without sideways scroll`, async ({
@@ -548,14 +666,28 @@ for (const locale of LOCALES.filter((l) => l.code !== "en")) {
       await expect(rows(page)).toHaveCount(2);
       await checkPage(page, locale);
       // The first button of the page is the add; in a row it is edit (open month) or view (closed).
-      await rows(page).first().getByRole("button").first().click();
+      await rows(page)
+        .first()
+        .getByRole("button", { name: /^(Modifier|Voir|تعديل|عرض)/ })
+        .click();
       await expect(boxes(page).first()).toBeVisible();
       expect(await axe(page), "axe violations in the form").toEqual([]);
       expect(await overflow(page)).toBeLessThanOrEqual(0);
       await page.keyboard.press("Escape");
-      await rows(page).nth(1).getByRole("button").first().click();
+      await rows(page)
+        .nth(1)
+        .getByRole("button", { name: /^(Modifier|Voir|تعديل|عرض)/ })
+        .click();
       await expect(dialog(page)).toBeVisible();
       expect(await axe(page), "axe violations in the record").toEqual([]);
+      expect(await overflow(page)).toBeLessThanOrEqual(0);
+      await page.keyboard.press("Escape");
+      await rows(page)
+        .first()
+        .getByRole("button", { name: /^(Joindre|إرفاق)/ })
+        .click();
+      await expect(dialog(page)).toBeVisible();
+      expect(await axe(page), "axe violations in the attach dialog").toEqual([]);
       expect(await overflow(page)).toBeLessThanOrEqual(0);
     });
   }

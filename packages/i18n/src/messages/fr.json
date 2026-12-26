@@ -892,19 +892,19 @@
     "app": {
       "title": "Dans l'application Android GOFAST",
       "open": "Ouvrez l'onglet {account}.",
-      "tap": "En bas de la page, touchez «\u00a0{close}\u00a0».",
-      "confirm": "Confirmez avec «\u00a0{confirm}\u00a0»."
+      "tap": "En bas de la page, touchez « {close} ».",
+      "confirm": "Confirmez avec « {confirm} »."
     },
     "site": {
       "title": "Sur le site GOFAST",
       "signIn": "Connectez-vous et ouvrez votre <link>{profile}</link>.",
-      "close": "Dans «\u00a0{section}\u00a0», cliquez sur «\u00a0{close}\u00a0».",
-      "confirm": "Confirmez avec «\u00a0{confirm}\u00a0».",
-      "appOnly": "Vous n'avez utilisé que l'application\u00a0? Choisissez d'abord un mot de passe avec votre numéro de téléphone, sur la page <link>{forgot}</link>."
+      "close": "Dans « {section} », cliquez sur « {close} ».",
+      "confirm": "Confirmez avec « {confirm} ».",
+      "appOnly": "Vous n'avez utilisé que l'application ? Choisissez d'abord un mot de passe avec votre numéro de téléphone, sur la page <link>{forgot}</link>."
     },
     "refused": {
       "title": "Quand la fermeture est refusée",
-      "intro": "Vous pourrez fermer votre compte quand\u00a0:",
+      "intro": "Vous pourrez fermer votre compte quand :",
       "orders": "vos commandes en cours seront terminées",
       "payment": "il ne restera rien à régler",
       "claims": "les réclamations sur vos commandes seront résolues"
@@ -926,8 +926,8 @@
       "feedback": "les étoiles et les mots choisis de vos évaluations, et vos demandes envoyées par le formulaire de contact"
     },
     "help": {
-      "title": "Besoin d'aide\u00a0?",
-      "text": "Vous n'arrivez pas à fermer votre compte, ou c'est le compte d'une entreprise\u00a0? Écrivez-nous avec le <link>formulaire de contact</link>."
+      "title": "Besoin d'aide ?",
+      "text": "Vous n'arrivez pas à fermer votre compte, ou c'est le compte d'une entreprise ? Écrivez-nous avec le <link>formulaire de contact</link>."
     }
   },
   "comingSoon": {
@@ -1135,7 +1135,7 @@
       }
     },
     "sender": {
-      "title": "D'où part le colis\u00a0?",
+      "title": "D'où part le colis ?",
       "address": "Adresse de collecte",
       "landmark": "Point de repère (facultatif)",
       "name": "Votre nom",
@@ -1168,7 +1168,7 @@
       "contactsFailed": "Impossible de lire ce contact."
     },
     "parcel": {
-      "title": "Que livrons-nous\u00a0?",
+      "title": "Que livrons-nous ?",
       "typeLegend": "Type d'envoi",
       "types": {
         "document": {
@@ -7443,7 +7443,9 @@
         "vehicules": "Véhicules",
         "autres": "Autres",
         "justificatifs": "Justificatifs",
-        "rh": "RH"
+        "rh": "RH",
+        "reclamations": "Réclamations",
+        "reversements": "Reversements"
       },
       "caption": "Documents",
       "listHeading": "Liste des documents",
@@ -7465,7 +7467,11 @@
         "driver_document": "Document livreur",
         "vehicle_document": "Document véhicule",
         "expense_receipt": "Justificatif de dépense",
-        "staff_document": "Document RH"
+        "staff_document": "Document RH",
+        "purchase_document": "Pièce d'achat",
+        "claim_file": "Pièce jointe de réclamation",
+        "payment_proof": "Preuve de paiement",
+        "cod_statement": "Relevé COD"
       },
       "noName": "Nom effacé",
       "empty": "Aucun document.",
@@ -7483,7 +7489,8 @@
         "years": "{count, plural, one {<n>#</n> an} other {<n>#</n> ans}}",
         "months": "{count, plural, one {<n>#</n> mois} other {<n>#</n> mois}}",
         "contract": "Durée du contrat",
-        "unset": "À fixer"
+        "unset": "À fixer",
+        "claim": "Durée de la réclamation"
       },
       "failure": {
         "gone": "Ce document n'est plus disponible : il a été retiré ou effacé.",
@@ -7500,7 +7507,8 @@
         "forbidden": "Vous n'avez pas le droit de retirer ce document.",
         "gone": "Ce document n'existe plus. Fermez cette fenêtre pour actualiser la liste.",
         "unavailable": "Le retrait n'a pas abouti. Réessayez.",
-        "lost": "Aucune réponse reçue : le document a peut-être été retiré. Fermez cette fenêtre pour relire la liste."
+        "lost": "Aucune réponse reçue : le document a peut-être été retiré. Fermez cette fenêtre pour relire la liste.",
+        "monthClosed": "Le mois est clôturé en comptabilité : ce document ne peut plus être retiré."
       },
       "form": {
         "title": "Ajouter un document",
@@ -7512,7 +7520,8 @@
           "driver": "Livreur (nom)",
           "vehicle": "Véhicule (immatriculation, nom ou livreur)",
           "expense": "Dépense (fournisseur, véhicule ou jour AAAA-MM-JJ)",
-          "staff": "Personne (nom)"
+          "staff": "Personne (nom)",
+          "purchase": "Achat (fournisseur, numéro ou jour AAAA-MM-JJ)"
         },
         "linkHint": "Saisissez au moins 2 caractères, puis choisissez dans la liste.",
         "searching": "Recherche…",
@@ -9062,7 +9071,8 @@
         "note": "Note",
         "fleet": "Dont flotte",
         "amount": "Montant",
-        "actions": "Actions"
+        "actions": "Actions",
+        "files": "Fichiers"
       },
       "covered": "{count, plural, one {<n>#</n> dépense} other {<n>#</n> dépenses}}",
       "overBadge": "Dépasse l'achat",
@@ -9093,7 +9103,15 @@
       "removeText": "Il quitte la liste et le total. Les dépenses de flotte qu'il couvrait restent, sans achat.",
       "added": "Achat ajouté.",
       "saved": "Achat enregistré.",
-      "removed": "Achat retiré."
+      "removed": "Achat retiré.",
+      "attachLabel": "Joindre un fichier : {supplier}, {day}",
+      "attachTitle": "Joindre un fichier",
+      "send": "Envoyer le fichier",
+      "retrySend": "Renvoyer le fichier",
+      "savedNotSent": "L'achat est enregistré, mais le fichier n'a pas été envoyé. Renvoyez-le ici : l'achat ne sera pas créé une deuxième fois.",
+      "skip": "Terminer sans fichier",
+      "addedWithoutFile": "Achat ajouté sans fichier.",
+      "fileAdded": "Fichier ajouté."
     }
   },
   "driverApp": {

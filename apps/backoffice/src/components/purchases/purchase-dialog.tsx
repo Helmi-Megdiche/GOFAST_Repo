@@ -25,6 +25,8 @@ import {
 import { FormDialog, useFieldError, useFleetWrite } from "../fleet/form-dialog";
 import { DateOnly, Money, Name, ltrNumber } from "../format";
 import { useSession } from "../session";
+import { ReceiptPicker, useReceipt } from "../fleet/receipt";
+import { PurchaseFiles } from "./purchase-files";
 
 type Offered = { items: FleetExpense[]; next: string | null };
 
@@ -74,17 +76,25 @@ export function PurchaseDialog({
   suppliers,
   keys,
   onClose,
+  onCreated,
   onSaved,
 }: {
   item: Purchase | null;
   suppliers: string[];
   keys: ReturnType<typeof createDocumentKeys>;
   onClose: (stale: boolean) => void;
-  onSaved: (what: "added" | "saved") => void;
+  /** The purchase is stored; its file is still to be sent. */
+  onCreated: () => void;
+  onSaved: (what: "added" | "addedWithoutFile" | "saved") => void;
 }) {
   const t = useTranslations("backoffice.purchases");
   const actions = useTranslations("backoffice.fleet.actions");
+  const sending = useTranslations("backoffice.fleet.expenses");
+  const kinds = useTranslations("backoffice.documents.kinds");
   const locale = useLocale() as Locale;
+  const receipt = useReceipt("purchase_document");
+  /** Added, and its file did not arrive: the dialog stays on the file, and the purchase is never created a second time. */
+  const [created, setCreated] = useState<Purchase | null>(null);
   const [today] = useState(() => todayTunis());
   const [form, setForm] = useState<PurchaseForm>(() =>
     item ? purchaseForm(item, locale) : { ...EMPTY_PURCHASE, bought_on: today },
@@ -152,7 +162,12 @@ export function PurchaseDialog({
     setChecking(null);
   }
 
+  async function sendFile(id: string) {
+    if (await receipt.send(id)) onSaved("added");
+  }
+
   async function submit(incomplete: FleetErrors) {
+    if (created) return sendFile(created.id);
     const isCovered = (id: string) => covered.some((e) => e.id === id);
     const touched = [...toggled.current];
     const added = item
@@ -162,6 +177,8 @@ export function PurchaseDialog({
     const made = purchaseBody(form, added, locale, today);
     if ("errors" in made || Object.keys(incomplete).length)
       return write.setErrors({ ...("errors" in made ? made.errors : {}), ...incomplete });
+    // A refused file is said under it, and nothing is sent.
+    if (receipt.refused) return;
     const changes = item ? purchaseChanges(item, made.body, removed, unsure.current) : null;
     if (item && changes === null) return onClose(write.stale.current);
     const fingerprint = JSON.stringify(made.body);
@@ -176,7 +193,11 @@ export function PurchaseDialog({
     if (!answer) return;
     if (!("failed" in answer)) {
       keys.done(fingerprint);
-      return onSaved(item ? "saved" : "added");
+      if (item) return onSaved("saved");
+      if (!receipt.file) return onSaved("added");
+      setCreated(answer.item);
+      onCreated();
+      return sendFile(answer.item.id);
     }
     if (answer.failed === "unsure") unsure.current = true;
     // A refusal ends the attempt; after a lost answer the same content keeps its key.
@@ -199,129 +220,156 @@ export function PurchaseDialog({
   const expensesError = said("expense_ids");
   return (
     <FormDialog
-      title={t(item ? "editTitle" : "add")}
-      submit={actions(item ? "save" : "add")}
-      sending={actions("sending")}
-      cancel={actions("cancel")}
-      busy={write.busy}
+      title={created ? t("attachTitle") : t(item ? "editTitle" : "add")}
+      submit={created ? t("retrySend") : actions(item ? "save" : "add")}
+      sending={receipt.busy ? sending("sendingFile") : actions("sending")}
+      cancel={created ? t("skip") : actions("cancel")}
+      busy={write.busy || receipt.busy}
+      wide={!created}
       errors={write.errors}
       problem={write.problem}
       onSubmit={(incomplete) => void submit(incomplete)}
-      onClose={() => onClose(write.stale.current)}
+      onClose={() => (created ? onSaved("addedWithoutFile") : onClose(write.stale.current))}
     >
-      <div className="grid items-start gap-4 sm:grid-cols-2">
-        <Field label={t("supplier")} required error={said("supplier")}>
-          <Input
-            dir="auto"
-            autoComplete="off"
-            maxLength={80}
-            list={listId}
-            value={form.supplier}
-            onChange={(e) => change({ supplier: e.target.value })}
-          />
-        </Field>
-        <datalist id={listId}>
-          {suppliers.map((s) => (
-            <option key={s} value={s} />
-          ))}
-        </datalist>
-        <Field
-          label={t("reference")}
-          error={
-            write.errors.reference === "referenceTaken" ? t("referenceTaken") : said("reference")
-          }
-        >
-          <Input
-            dir="ltr"
-            autoComplete="off"
-            maxLength={60}
-            value={form.reference}
-            onChange={(e) => change({ reference: e.target.value })}
-          />
-        </Field>
-        <Field label={t("day")} required error={said("bought_on")}>
-          <Input
-            type="date"
-            name="bought_on"
-            max={today}
-            dir="ltr"
-            value={form.bought_on}
-            onChange={(e) => change({ bought_on: e.target.value })}
-          />
-        </Field>
-        <Field label={t("amount")} required error={said("amount_millimes")}>
-          <Input
-            inputMode="decimal"
-            dir="ltr"
-            autoComplete="off"
-            value={form.amount_millimes}
-            onChange={(e) => change({ amount_millimes: e.target.value })}
-          />
-        </Field>
-        <Field label={t("note")} error={said("note")} className="sm:col-span-2">
-          <Textarea
-            rows={2}
-            dir="auto"
-            maxLength={500}
-            value={form.note}
-            onChange={(e) => change({ note: e.target.value })}
-          />
-        </Field>
-      </div>
-      <fieldset
-        tabIndex={-1}
-        aria-invalid={expensesError ? true : undefined}
-        aria-describedby={expensesError ? `${listId}-error` : undefined}
-        className="flex min-w-0 flex-col gap-2"
-      >
-        <legend className="mb-1 text-sm font-semibold text-ink">{t("expenses")}</legend>
-        {expensesError ? (
-          <p id={`${listId}-error`} className="text-2xs font-medium text-danger">
-            {expensesError}
+      {created ? (
+        <>
+          <Alert tone="warning">{t("savedNotSent")}</Alert>
+          <p className="text-ink">
+            <Name>{created.supplier}</Name> · <Money millimes={created.amount_millimes} />
           </p>
-        ) : null}
-        {rows.length ? (
-          <ul className="max-h-64 overflow-y-auto rounded-lg border border-line">
-            {rows.map((e) => (
-              <li key={e.id} className="border-b border-line px-3 py-2.5 last:border-b-0">
-                <Checkbox
-                  checked={ticked.has(e.id)}
-                  onChange={(event) => tick(e, event.target.checked)}
-                  label={<ExpenseLine expense={e} />}
-                  className="[&_label>span]:min-w-0 [&_label>span]:flex-1"
+          <ReceiptPicker receipt={receipt} label={kinds("purchase_document")} required />
+        </>
+      ) : (
+        <>
+          <div className="grid items-start gap-4 sm:grid-cols-2">
+            <Field label={t("supplier")} required error={said("supplier")}>
+              <Input
+                dir="auto"
+                autoComplete="off"
+                maxLength={80}
+                list={listId}
+                value={form.supplier}
+                onChange={(e) => change({ supplier: e.target.value })}
+              />
+            </Field>
+            <datalist id={listId}>
+              {suppliers.map((s) => (
+                <option key={s} value={s} />
+              ))}
+            </datalist>
+            <Field
+              label={t("reference")}
+              error={
+                write.errors.reference === "referenceTaken"
+                  ? t("referenceTaken")
+                  : said("reference")
+              }
+            >
+              <Input
+                dir="ltr"
+                autoComplete="off"
+                maxLength={60}
+                value={form.reference}
+                onChange={(e) => change({ reference: e.target.value })}
+              />
+            </Field>
+            <Field label={t("day")} required error={said("bought_on")}>
+              <Input
+                type="date"
+                name="bought_on"
+                max={today}
+                dir="ltr"
+                value={form.bought_on}
+                onChange={(e) => change({ bought_on: e.target.value })}
+              />
+            </Field>
+            <Field label={t("amount")} required error={said("amount_millimes")}>
+              <Input
+                inputMode="decimal"
+                dir="ltr"
+                autoComplete="off"
+                value={form.amount_millimes}
+                onChange={(e) => change({ amount_millimes: e.target.value })}
+              />
+            </Field>
+            <Field label={t("note")} error={said("note")} className="sm:col-span-2">
+              <Textarea
+                rows={2}
+                dir="auto"
+                maxLength={500}
+                value={form.note}
+                onChange={(e) => change({ note: e.target.value })}
+              />
+            </Field>
+            {item ? null : (
+              <div className="sm:col-span-2">
+                <ReceiptPicker
+                  receipt={receipt}
+                  label={kinds("purchase_document")}
+                  required={false}
                 />
-              </li>
-            ))}
-          </ul>
-        ) : uncovered.offered ? (
-          <p className="text-muted">{t("noExpenses")}</p>
-        ) : null}
-        {listFailed ? (
-          <Alert tone="error">{t("expensesError")}</Alert>
-        ) : listBusy ? (
-          <p className="text-muted">{t("loadingExpenses")}</p>
-        ) : null}
-        {listFailed || uncovered.offered?.next ? (
-          <Button
-            size="sm"
-            variant="secondary"
-            className="self-start"
-            disabled={listBusy}
-            onClick={() => void (checking === "failed" ? readAgain() : uncovered.more())}
+              </div>
+            )}
+          </div>
+          <fieldset
+            tabIndex={-1}
+            aria-invalid={expensesError ? true : undefined}
+            aria-describedby={expensesError ? `${listId}-error` : undefined}
+            className="flex min-w-0 flex-col gap-2"
           >
-            {t(listFailed ? "retry" : "moreExpenses")}
-          </Button>
-        ) : null}
-        <p className="flex flex-wrap items-baseline justify-between gap-x-4" data-testid="ticked">
-          <span className="text-muted">
-            {t.rich("ticked", { count: ticked.size, n: ltrNumber })}
-          </span>
-          <span className="font-semibold text-ink tabular-nums">
-            <Money millimes={sum} />
-          </span>
-        </p>
-        {amount !== null && sum > amount ? <Alert tone="warning">{t("over")}</Alert> : null}
-      </fieldset>
+            <legend className="mb-1 text-sm font-semibold text-ink">{t("expenses")}</legend>
+            {expensesError ? (
+              <p id={`${listId}-error`} className="text-2xs font-medium text-danger">
+                {expensesError}
+              </p>
+            ) : null}
+            {rows.length ? (
+              <ul className="max-h-64 overflow-y-auto rounded-lg border border-line">
+                {rows.map((e) => (
+                  <li key={e.id} className="border-b border-line px-3 py-2.5 last:border-b-0">
+                    <Checkbox
+                      checked={ticked.has(e.id)}
+                      onChange={(event) => tick(e, event.target.checked)}
+                      label={<ExpenseLine expense={e} />}
+                      className="[&_label>span]:min-w-0 [&_label>span]:flex-1"
+                    />
+                  </li>
+                ))}
+              </ul>
+            ) : uncovered.offered ? (
+              <p className="text-muted">{t("noExpenses")}</p>
+            ) : null}
+            {listFailed ? (
+              <Alert tone="error">{t("expensesError")}</Alert>
+            ) : listBusy ? (
+              <p className="text-muted">{t("loadingExpenses")}</p>
+            ) : null}
+            {listFailed || uncovered.offered?.next ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                className="self-start"
+                disabled={listBusy}
+                onClick={() => void (checking === "failed" ? readAgain() : uncovered.more())}
+              >
+                {t(listFailed ? "retry" : "moreExpenses")}
+              </Button>
+            ) : null}
+            <p
+              className="flex flex-wrap items-baseline justify-between gap-x-4"
+              data-testid="ticked"
+            >
+              <span className="text-muted">
+                {t.rich("ticked", { count: ticked.size, n: ltrNumber })}
+              </span>
+              <span className="font-semibold text-ink tabular-nums">
+                <Money millimes={sum} />
+              </span>
+            </p>
+            {amount !== null && sum > amount ? <Alert tone="warning">{t("over")}</Alert> : null}
+          </fieldset>
+        </>
+      )}
     </FormDialog>
   );
 }
@@ -412,6 +460,10 @@ export function PurchaseView({ item, onClose }: { item: Purchase; onClose: () =>
           {item.expenses_total_millimes > item.amount_millimes ? (
             <Alert tone="warning">{t("overRead")}</Alert>
           ) : null}
+        </div>
+        <div className="flex flex-col gap-2">
+          <h3 className="font-semibold text-ink">{t("columns.files")}</h3>
+          {item.documents.length ? <PurchaseFiles files={item.documents} /> : <p>–</p>}
         </div>
       </div>
     </Dialog>

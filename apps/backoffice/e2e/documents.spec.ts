@@ -10,8 +10,12 @@ import {
   documents,
   VEHICLE_ID,
   library,
+  otherSources,
+  PURCHASE_ID,
 } from "./documents-fixtures";
 import { LOCALES, VIEWPORTS, alertOf, checkPage, fakeApi, me } from "./helpers";
+import { readableKinds } from "@fastgo/domain";
+import type { ShellRole } from "../src/lib/nav";
 
 // GES-02 A28 XA5, DR31: the documents screen against a faked /v1/documents. Who may really read, add and remove is tested in the API.
 
@@ -31,6 +35,8 @@ const ALL_CHIPS = [
   "Contrats",
   "Véhicules",
   "Justificatifs",
+  "Réclamations",
+  "Reversements",
   "Autres",
 ];
 
@@ -38,13 +44,23 @@ const ROLES = [
   {
     role: "management",
     add: [],
-    chips: ["Tous", "Factures", "Contrats", "Véhicules", "Justificatifs", "RH", "Autres"],
+    chips: [
+      "Tous",
+      "Factures",
+      "Contrats",
+      "Véhicules",
+      "Justificatifs",
+      "Réclamations",
+      "Reversements",
+      "RH",
+      "Autres",
+    ],
   },
   { role: "operations", add: [], chips: ALL_CHIPS },
   {
     role: "agent",
     add: ["Document de commande", "Document client"],
-    chips: ["Tous", "Preuves", "Autres"],
+    chips: ["Tous", "Preuves", "Réclamations", "Autres"],
   },
   {
     role: "logistics",
@@ -54,17 +70,25 @@ const ROLES = [
       "Document véhicule",
       "Justificatif de dépense",
     ],
-    chips: ["Tous", "Véhicules", "Justificatifs", "Autres"],
+    chips: ["Tous", "Véhicules", "Justificatifs", "Réclamations", "Autres"],
   },
   {
     role: "customer_service",
     add: ["Document de commande", "Document client"],
-    chips: ["Tous", "Factures", "Preuves", "Autres"],
+    chips: ["Tous", "Factures", "Preuves", "Réclamations", "Autres"],
   },
   {
     role: "accountant",
-    add: ["Document client", "Contrat client", "Justificatif de dépense"],
-    chips: ["Tous", "Factures", "Contrats", "Justificatifs", "Autres"],
+    add: ["Document client", "Contrat client", "Justificatif de dépense", "Pièce d'achat"],
+    chips: [
+      "Tous",
+      "Factures",
+      "Contrats",
+      "Justificatifs",
+      "Réclamations",
+      "Reversements",
+      "Autres",
+    ],
   },
   {
     role: "admin",
@@ -75,6 +99,7 @@ const ROLES = [
       "Document livreur",
       "Document véhicule",
       "Justificatif de dépense",
+      "Pièce d'achat",
     ],
     chips: ALL_CHIPS,
   },
@@ -833,3 +858,127 @@ test("GES-06 DR36 the documents of one person: the filter from their file, and t
   );
   await checkPage(page, LOCALES[0]);
 });
+
+// GES-10, GES-02 (DR31): the purchase files, the claim files, the payment proofs and the COD statements.
+
+/** What the API answers a role: the kinds it reads (packages/domain), as the server's filter does. */
+const seenBy = (role: ShellRole) => {
+  const readable: readonly string[] = readableKinds(role);
+  return otherSources().filter((d) => readable.includes(d.kind));
+};
+const SEEN = [
+  [
+    "accountant",
+    ["Pièce d'achat", "Pièce jointe de réclamation", "Preuve de paiement", "Relevé COD"],
+  ],
+  ["operations", ["Pièce d'achat", "Pièce jointe de réclamation", "Relevé COD"]],
+  ["logistics", ["Pièce jointe de réclamation"]],
+] as const;
+
+for (const [role, types] of SEEN) {
+  test(`DR31 ${role}: the chips of the new kinds ask for what the role reads`, async ({ page }) => {
+    const api = await library(page, role, { items: seenBy(role) });
+    await page.goto("/fr/documents");
+    await expect(rows(page)).toHaveCount(types.length);
+    for (const type of types) await expect(row(page, type)).toHaveCount(1);
+    const expected: Record<string, string[]> = {
+      accountant: ["expense_receipt", "purchase_document", "payment_proof"],
+      operations: ["expense_receipt", "purchase_document"],
+      logistics: ["expense_receipt"],
+    };
+    await chips(page).filter({ hasText: "Justificatifs" }).click();
+    await expect(page).toHaveURL(/vue=justificatifs$/);
+    await expect.poll(() => api.lists.at(-1)!.getAll("kind")).toEqual(expected[role]);
+    await chips(page).filter({ hasText: "Réclamations" }).click();
+    await expect(rows(page)).toHaveCount(1);
+    expect(api.lists.at(-1)!.getAll("kind")).toEqual(["claim_file"]);
+    if (role === "logistics")
+      return expect(chips(page).filter({ hasText: "Reversements" })).toHaveCount(0);
+    await chips(page).filter({ hasText: "Reversements" }).click();
+    await expect(row(page, "Relevé COD")).toHaveCount(1);
+    await expect(rows(page)).toHaveCount(1);
+    expect(api.lists.at(-1)!.getAll("kind")).toEqual(["cod_statement"]);
+  });
+}
+
+test("GES-02 the links and periods of the new kinds", async ({ page }) => {
+  await library(page, "accountant", { items: otherSources() });
+  await page.goto("/fr/documents");
+  const purchase = row(page, "facture-el-amen.pdf");
+  await expect(purchase).toContainText("15 déc. 2026 · Papeterie El Amen · FA-2026-0412");
+  await expect(purchase.getByRole("link")).toHaveAttribute("href", "/fr/achats");
+  await expect(purchase).toContainText("10 ans");
+  const claim = row(page, "colis-abime.png");
+  await expect(claim.getByRole("link")).toHaveAttribute("href", "/fr/reclamations/REC-000042");
+  await expect(claim.locator('[dir="ltr"]').filter({ hasText: "REC-000042" })).toHaveCount(1);
+  await expect(claim).toContainText("Durée de la réclamation");
+  await expect(claim).not.toContainText("À fixer");
+  await expect(row(page, "payment.pdf").getByRole("link")).toHaveAttribute(
+    "href",
+    `/fr/clients/${CUSTOMER_ID}`,
+  );
+});
+
+test("GES-02 a role without the purchases reads the claim link and no purchase link", async ({
+  page,
+}) => {
+  await library(page, "logistics", { items: otherSources().slice(0, 2) });
+  await page.goto("/fr/documents");
+  await expect(row(page, "facture-el-amen.pdf").getByRole("link")).toHaveCount(0);
+  await expect(row(page, "colis-abime.png").getByRole("link")).toHaveCount(1);
+});
+
+test("GES-02 opening each new kind asks its source, a COD statement in the language", async ({
+  page,
+}) => {
+  const items = otherSources();
+  const api = await library(page, "accountant", { items });
+  await page.goto("/fr/documents");
+  await expect(rows(page)).toHaveCount(4);
+  for (const [at, path] of [
+    [0, `upload/${items[0]!.id}/file`],
+    [1, `claim_file/${items[1]!.id}/file`],
+    [2, `payment_proof/${items[2]!.id}/file`],
+    [3, `cod_statement/${items[3]!.id}/file?lang=fr`],
+  ] as const) {
+    await openButton(page, items[at]!.name).click();
+    await expect.poll(() => api.opened.at(-1)).toBe(`/v1/documents/${path}`);
+    if (items[at]!.content_type !== "image/png") continue;
+    await expect(dialog(page).getByRole("img", { name: items[at]!.name })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog(page)).toHaveCount(0);
+  }
+});
+
+test("GES-10 add a purchase file from the library", async ({ page }) => {
+  const api = await library(page, "accountant");
+  await page.goto("/fr/documents");
+  await addButton(page).click();
+  await dialog(page).getByLabel("Type de document").selectOption("purchase_document");
+  await dialog(page)
+    .getByRole("combobox", { name: "Achat (fournisseur, numéro ou jour AAAA-MM-JJ)" })
+    .fill("Amen");
+  await dialog(page)
+    .getByRole("option", { name: /Papeterie El Amen/ })
+    .click();
+  await expect(dialog(page).getByLabel(/Date d'expiration/)).toHaveCount(0);
+  await pick(page, png);
+  await submit(page).click();
+  await expect(dialog(page)).toHaveCount(0);
+  expect(api.uploads[0]!.body).toContain("purchase_document");
+  expect(api.uploads[0]!.body).toContain(PURCHASE_ID);
+});
+
+for (const locale of LOCALES.filter((l) => l.code !== "en")) {
+  for (const size of VIEWPORTS) {
+    test(`GES-02 ${locale.code} ${size.width}: the new kinds pass axe without sideways scroll`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(size);
+      await library(page, "accountant", { items: [...otherSources(), ...documents()] });
+      await page.goto(`/${locale.code}/documents`);
+      await expect(rows(page)).toHaveCount(8);
+      await checkPage(page, locale);
+    });
+  }
+}
