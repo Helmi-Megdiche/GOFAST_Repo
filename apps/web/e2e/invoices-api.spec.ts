@@ -2,6 +2,7 @@ import { type Page, type Route } from "@playwright/test";
 import type { components } from "@fastgo/contract";
 import { expect, test } from "./contract";
 import { NOTIFICATIONS, apiError, uuid } from "./contract-fixtures";
+import { catalog } from "./funnel-api";
 import { VIEWPORTS, checkPage } from "./helpers";
 
 /**
@@ -158,6 +159,7 @@ async function fakeApi(
       return ok({ amount_due_millimes: due, return_balance_millimes: 0 });
     }
     if (path === "/v1/orders") return ok({ items: [], next_cursor: null });
+    if (path === "/v1/services") return ok(catalog());
     if (path === "/v1/invoices") {
       const q = url.searchParams;
       // As the API: from and to are Africa/Tunis dates (UTC+1).
