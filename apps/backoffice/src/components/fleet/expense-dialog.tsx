@@ -123,7 +123,9 @@ export function ExpenseDialog({
     >
       {created ? (
         <>
-          {receipt.busy ? null : <Alert tone="warning">{t("savedNotSent")}</Alert>}
+          {receipt.busy ? null : (
+            <Alert tone="warning">{t(receipt.unsure ? "savedUnsure" : "savedNotSent")}</Alert>
+          )}
           <p className="text-ink">
             {t(`categories.${created.category}`)} · <Money millimes={created.amount_millimes} />
           </p>

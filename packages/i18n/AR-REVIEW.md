@@ -3052,6 +3052,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.fleet.expenses.retrySend` | إعادة إرسال وثيقة الإثبات | Renvoyer le justificatif | [ ] |
 | `backoffice.fleet.expenses.saved` | تم حفظ المصروف. | Dépense enregistrée. | [ ] |
 | `backoffice.fleet.expenses.savedNotSent` | حُفظ المصروف، لكن وثيقة الإثبات لم تُرسل. أعد إرسالها هنا: لن يُنشأ المصروف مرّة ثانية. | La dépense est enregistrée, mais le justificatif n'a pas été envoyé. Renvoyez-le ici : la dépense ne sera pas créée une deuxième fois. | [ ] |
+| `backoffice.fleet.expenses.savedUnsure` | حُفظ المصروف، لكننا لا نعرف هل وصلت وثيقة الإثبات. يمكنك إعادة إرسال الملف نفسه هنا: لن يُضاف مرّتين. | La dépense est enregistrée, mais nous ne savons pas si le justificatif est arrivé. Vous pouvez renvoyer le même fichier ici : il ne sera pas ajouté deux fois. | [ ] |
 | `backoffice.fleet.expenses.send` | إرسال وثيقة الإثبات | Envoyer le justificatif | [ ] |
 | `backoffice.fleet.expenses.sendingFile` | جارٍ الإرسال والفحص ضدّ الفيروسات… | Envoi et analyse antivirus… | [ ] |
 | `backoffice.fleet.expenses.skip` | إنهاء دون وثيقة إثبات | Terminer sans justificatif | [ ] |
@@ -5015,6 +5016,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.purchases.retrySend` | إعادة إرسال الملف | Renvoyer le fichier | [ ] |
 | `backoffice.purchases.saved` | تم حفظ عملية الشراء. | Achat enregistré. | [ ] |
 | `backoffice.purchases.savedNotSent` | حُفظت عملية الشراء، لكن الملف لم يُرسل. أعد إرساله هنا: لن تُنشأ عملية الشراء مرّة ثانية. | L'achat est enregistré, mais le fichier n'a pas été envoyé. Renvoyez-le ici : l'achat ne sera pas créé une deuxième fois. | [ ] |
+| `backoffice.purchases.savedUnsure` | حُفظت عملية الشراء، لكننا لا نعرف هل وصل الملف. يمكنك إعادة إرسال الملف نفسه هنا: لن يُضاف مرّتين. | L'achat est enregistré, mais nous ne savons pas si le fichier est arrivé. Vous pouvez renvoyer le même fichier ici : il ne sera pas ajouté deux fois. | [ ] |
 | `backoffice.purchases.search` | المزوّد أو الرقم | Fournisseur ou numéro | [ ] |
 | `backoffice.purchases.send` | إرسال الملف | Envoyer le fichier | [ ] |
 | `backoffice.purchases.skip` | إنهاء دون ملف | Terminer sans fichier | [ ] |

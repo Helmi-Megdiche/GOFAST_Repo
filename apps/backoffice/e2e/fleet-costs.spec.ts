@@ -715,7 +715,13 @@ test("GES-07 R202 a receipt whose answer was lost, given up then attached again:
   await fillFuel(page);
   await dialog(page).locator('input[type="file"]').setInputFiles(file);
   await inDialog(page, "Ajouter").click();
+  await expect(dialog(page)).toContainText("nous ne savons pas si le justificatif est arrivé");
+  await expect(dialog(page)).not.toContainText("n'a pas été envoyé");
+  await dialog(page).locator('input[type="file"]').setInputFiles(file);
   await inDialog(page, "Terminer sans justificatif").click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Vérifiez dans la liste si le justificatif" }),
+  ).toBeVisible();
   await expect(rows(page)).toHaveCount(4);
   // the tab is left and opened again: its components are new
   await page.getByRole("tab", { name: "Matériel" }).click();

@@ -237,7 +237,9 @@ export function PurchaseDialog({
     >
       {created ? (
         <>
-          {receipt.busy ? null : <Alert tone="warning">{t("savedNotSent")}</Alert>}
+          {receipt.busy ? null : (
+            <Alert tone="warning">{t(receipt.unsure ? "savedUnsure" : "savedNotSent")}</Alert>
+          )}
           <p className="text-ink">
             <Name>{created.supplier}</Name> · <Money millimes={created.amount_millimes} />
           </p>

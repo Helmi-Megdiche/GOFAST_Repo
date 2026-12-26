@@ -32,6 +32,7 @@ export function useReceipt(kind: DocumentUploadKind) {
   const [problem, setProblem] = useState<DocumentRefusal | "unavailable" | null>(null);
   const [missing, setMissing] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [unsure, setUnsure] = useState(false);
 
   const refused = file
     ? fileError({ name: file.name, sizeBytes: file.size, type: file.type })
@@ -79,6 +80,7 @@ export function useReceipt(kind: DocumentUploadKind) {
     }
     const said = answer.status === "refused" ? answer.refusal : "unavailable";
     if (!keepsDocumentKey(said)) keys.done(fingerprint);
+    if (said === "unavailable" || said === "busy") setUnsure(true);
     setProblem(said);
     return false;
   }
@@ -87,8 +89,8 @@ export function useReceipt(kind: DocumentUploadKind) {
     file,
     busy,
     error,
-    /** The last answer did not say whether the file is stored. */
-    unsure: problem === "unavailable" || problem === "busy",
+    /** An answer was lost: that file may be stored, also after another one is chosen or refused. */
+    unsure,
     /** A file is chosen and the rule refuses it. */
     refused: refused !== null,
     send,

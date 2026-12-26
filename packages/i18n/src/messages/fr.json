@@ -8211,7 +8211,8 @@
         "correctKmOf": "Corriger le kilométrage : {category}, {day}",
         "kmOnly": "Le mois est clôturé : seul le kilométrage peut encore être corrigé. Videz le champ pour le retirer.",
         "purchase": "Achat : <what></what>",
-        "addedCheckReceipt": "Dépense ajoutée. Vérifiez dans la liste si le justificatif est arrivé."
+        "addedCheckReceipt": "Dépense ajoutée. Vérifiez dans la liste si le justificatif est arrivé.",
+        "savedUnsure": "La dépense est enregistrée, mais nous ne savons pas si le justificatif est arrivé. Vous pouvez renvoyer le même fichier ici : il ne sera pas ajouté deux fois."
       },
       "mileage": {
         "title": "Kilométrage",
@@ -9131,7 +9132,8 @@
       "skip": "Terminer sans fichier",
       "addedWithoutFile": "Achat ajouté sans fichier.",
       "fileAdded": "Fichier ajouté.",
-      "addedCheckFile": "Achat ajouté. Vérifiez dans la liste si le fichier est arrivé."
+      "addedCheckFile": "Achat ajouté. Vérifiez dans la liste si le fichier est arrivé.",
+      "savedUnsure": "L'achat est enregistré, mais nous ne savons pas si le fichier est arrivé. Vous pouvez renvoyer le même fichier ici : il ne sera pas ajouté deux fois."
     }
   },
   "driverApp": {

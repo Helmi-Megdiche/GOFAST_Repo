@@ -637,6 +637,11 @@ test("GES-10 R202 a file whose answer was lost, given up: the notice asks to che
   await fill(page);
   await pick(page);
   await inDialog(page, "Ajouter").click();
+  await expect(dialog(page)).toContainText("nous ne savons pas si le fichier est arrivé");
+  await expect(dialog(page)).not.toContainText("n'a pas été envoyé");
+  // another file is chosen, then given up: the first one may still be stored
+  await pick(page);
+  await expect(dialog(page)).toContainText("nous ne savons pas si le fichier est arrivé");
   await inDialog(page, "Terminer sans fichier").click();
   await expect(
     said(page, "Achat ajouté. Vérifiez dans la liste si le fichier est arrivé."),

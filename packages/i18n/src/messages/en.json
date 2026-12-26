@@ -8211,7 +8211,8 @@
         "correctKmOf": "Correct the mileage: {category}, {day}",
         "kmOnly": "The month is closed: only the mileage can still be corrected. Clear the field to remove it.",
         "purchase": "Purchase: <what></what>",
-        "addedCheckReceipt": "Expense added. Check in the list whether the receipt arrived."
+        "addedCheckReceipt": "Expense added. Check in the list whether the receipt arrived.",
+        "savedUnsure": "The expense is saved, but we do not know whether the receipt arrived. You can send the same file again here: it will not be added twice."
       },
       "mileage": {
         "title": "Mileage",
@@ -9131,7 +9132,8 @@
       "skip": "Finish without a file",
       "addedWithoutFile": "Purchase added without a file.",
       "fileAdded": "File added.",
-      "addedCheckFile": "Purchase added. Check in the list whether the file arrived."
+      "addedCheckFile": "Purchase added. Check in the list whether the file arrived.",
+      "savedUnsure": "The purchase is saved, but we do not know whether the file arrived. You can send the same file again here: it will not be added twice."
     }
   },
   "driverApp": {
