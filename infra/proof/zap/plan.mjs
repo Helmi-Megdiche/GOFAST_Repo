@@ -50,7 +50,7 @@ export function plan(role, origin, surface, active) {
       inputVectors: {
         urlQueryStringAndDataDrivenNodes: { enabled: true },
         postData: { enabled: true, json: { enabled: true } },
-        urlPath: true,
+        urlPath: false, // the gate refuses an attack in the path: it could reach another route
         httpHeaders: { enabled: false },
         cookieData: { enabled: false },
       },
