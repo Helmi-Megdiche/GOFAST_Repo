@@ -227,7 +227,9 @@ for (const locale of LOCALES) {
       await expect(alert.getByRole("timer")).toHaveCount(0);
       expect((await missionRows(page)).find((m) => m.status === "proposed")?.expiresAt).toBeNull();
       // a long time later (fake clock) it is still there, still not expired
-      await page.clock.runFor(10 * 60_000);
+      // (every tick of the first minute, past any delay an offer has, then one jump: 10 minutes of ticks took 17 s, CI8)
+      await page.clock.runFor(60_000);
+      await page.clock.fastForward(9 * 60_000);
       await expect(alert).toBeVisible();
       await expect(alert).toHaveAccessibleName(t.alert.title);
       await expect(alert.getByRole("timer")).toHaveCount(0);

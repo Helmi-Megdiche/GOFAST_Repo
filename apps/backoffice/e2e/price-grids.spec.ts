@@ -269,22 +269,20 @@ test("R206: a change of scope or contract drops the edits, so a contract's price
   expect(sent.prices).toEqual(grid().prices);
 });
 
-test("DR14 DR15 DR17: what each role sees on the three tabs and the new grid page", async ({
-  browser,
-}) => {
-  const cases = [
-    { role: "management", read: true, prepare: false, approve: true },
-    { role: "operations", read: true, prepare: true, approve: false },
-    { role: "admin", read: true, prepare: true, approve: false },
-    { role: "accountant", read: true, prepare: false, approve: false },
-    { role: "agent", read: false, prepare: false, approve: false },
-    { role: "customer_service", read: false, prepare: false, approve: false },
-    { role: "logistics", read: false, prepare: false, approve: false },
-    { role: "cashier", read: false, prepare: false, approve: false },
-  ] as const;
-  for (const c of cases) {
-    const context = await browser.newContext();
-    const page = await context.newPage();
+// One role, one test (CI8): the eight in one test took 15 s of its 30.
+for (const c of [
+  { role: "management", read: true, prepare: false, approve: true },
+  { role: "operations", read: true, prepare: true, approve: false },
+  { role: "admin", read: true, prepare: true, approve: false },
+  { role: "accountant", read: true, prepare: false, approve: false },
+  { role: "agent", read: false, prepare: false, approve: false },
+  { role: "customer_service", read: false, prepare: false, approve: false },
+  { role: "logistics", read: false, prepare: false, approve: false },
+  { role: "cashier", read: false, prepare: false, approve: false },
+] as const) {
+  test(`DR14 DR15 DR17: what ${c.role} sees on the three tabs and the new grid page`, async ({
+    page,
+  }) => {
     const f = fakes({ grids: [grid(), draft({ created_by: "acc-x" })] });
     const fake = await signIn(page, f, c.role);
     const title = c.read ? "Contrats et tarifs" : "Accès refusé";
@@ -316,9 +314,8 @@ test("DR14 DR15 DR17: what each role sees on the three tabs and the new grid pag
         c.role,
       ).toEqual([]);
     expect(fake.unexpected, c.role).toEqual([]);
-    await context.close();
-  }
-});
+  });
+}
 
 const PAGES = [
   {

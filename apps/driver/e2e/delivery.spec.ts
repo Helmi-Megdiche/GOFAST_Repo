@@ -80,6 +80,11 @@ for (const locale of LOCALES) {
   const codeUrl = (parcelId: string, id = "mis-2") => `/missions/${id}/remise/${parcelId}`;
 
   test.describe(`LIV-06 LIV-07 delivery with proof (${locale.code})`, () => {
+    // On duty the app watches the position, and Chromium's emulated phone then answers no other reading: each code sent waited its
+    // whole 3 s for one, 5 wrong codes 17 s (CI8). A phone that refuses the location sends the same proof, without the wait.
+    // The test that needs a position grants it.
+    test.beforeEach(({ context }) => context.clearPermissions());
+
     test("T15 no hand-over without a proof: Continuer needs 4 digits, a wrong code shows the attempts left, the agent after the limit", async ({
       page,
     }) => {
@@ -329,7 +334,7 @@ for (const locale of LOCALES) {
       await checkScreen(page, locale, "al13-unsaved");
       await page.getByRole("link", { name: t.deliveryDone.next }).click();
       await expect(warning).toBeVisible();
-      await page.getByRole("link", { name: t.offline.bannerOpen }).click();
+      await page.locator(`a[href$="/${locale.code}/en-attente"]`).click();
       await expect(warning).toBeVisible();
       await page.evaluate(() => (window as unknown as { freeRoom(): void }).freeRoom());
       // Still no network: the retry writes the row again, so nothing is in memory only any more.
@@ -377,10 +382,7 @@ for (const locale of LOCALES) {
 
     test("LIV-06 'Pas de code' with no position: signature and photo, the signature is required", async ({
       page,
-      context,
     }) => {
-      // The config grants the location to every test (A3); this phone refuses it.
-      await context.clearPermissions();
       await open(page, locale, { "mis-2": arrivedRow() }, codeUrl(DELIVERY_PARCEL_A));
       await page.getByRole("link", { name: t.code.noCode }).click();
       const pad = page.getByLabel(t.deliveryProof.sigLabel);
@@ -539,10 +541,7 @@ for (const locale of LOCALES) {
 
     test("T18 failed delivery requires a reason, a comment for other and a photo; every parcel gets its own photo", async ({
       page,
-      context,
     }) => {
-      // The config grants the location to every test (A3); these never had a position.
-      await context.clearPermissions();
       await open(page, locale, { "mis-2": arrivedRow() }, "/missions/mis-2/echec");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(t.deliveryFail.title);
       await expect(page.getByRole("radio")).toHaveCount(5);
@@ -564,10 +563,7 @@ for (const locale of LOCALES) {
 
     test("T18 one parcel failed, the other still to hand over: back on the mission", async ({
       page,
-      context,
     }) => {
-      // The config grants the location to every test (A3); these never had a position.
-      await context.clearPermissions();
       await open(page, locale, { "mis-2": arrivedRow() }, "/missions/mis-2/echec");
       await page.getByRole("checkbox").nth(1).uncheck();
       await page.getByRole("radio", { name: t.deliveryFail.reason.recipientAbsent }).check();
@@ -582,10 +578,8 @@ for (const locale of LOCALES) {
 
     test("T16 LIV-10 signature and photo taken offline: shown waiting, kept over a reload, sent with no tap when the network is back", async ({
       page,
-      context,
     }) => {
       // No position: the signature comes with the photo.
-      await context.clearPermissions();
       await open(page, locale, { "mis-2": arrivedRow() }, `${codeUrl(DELIVERY_PARCEL_A)}/photo`);
       await setOffline(page, true);
       await expect(page.getByText(t.deliveryProof.positionNone)).toBeVisible();
@@ -625,9 +619,7 @@ for (const locale of LOCALES) {
 
     test("T18 LIV-10 failed delivery offline with a photo: kept over a reload, sent with no tap when the app is shown again", async ({
       page,
-      context,
     }) => {
-      await context.clearPermissions();
       await open(page, locale, { "mis-2": arrivedRow() }, "/missions/mis-2/echec");
       await setOffline(page, true);
       await page.getByRole("radio", { name: t.deliveryFail.reason.recipientAbsent }).check();
@@ -655,9 +647,7 @@ for (const locale of LOCALES) {
 
     test("T16 LIV-10 a photo lost from the phone: the refusal is listed on AL15 until 'Compris'", async ({
       page,
-      context,
     }) => {
-      await context.clearPermissions();
       await open(page, locale, { "mis-2": arrivedRow() }, "/missions/mis-2/echec");
       await setOffline(page, true);
       await page.getByRole("radio", { name: t.deliveryFail.reason.recipientAbsent }).check();

@@ -98,7 +98,8 @@ for (const locale of LOCALES) {
   const t = text(locale.code);
   const f = t.firstLaunch;
 
-  test(`LIV-01 first launch screens in ${locale.code}: axe, dir, no horizontal scroll`, async ({
+  // Two tests (CI8): the nine screens in one test took 11 s of its 30.
+  test(`LIV-01 first launch screens, number and code, in ${locale.code}: axe, dir, no horizontal scroll`, async ({
     page,
   }) => {
     await page.goto(`/${locale.code}/connexion`);
@@ -121,7 +122,15 @@ for (const locale of LOCALES) {
     await expect(heading(page)).toHaveText(f.code.title);
     await expect(page.getByRole("alert")).toBeVisible();
     await checkScreen(page, locale, "fl-code-error");
+  });
 
+  test(`LIV-01 first launch screens, the PIN, in ${locale.code}: axe, dir, no horizontal scroll`, async ({
+    page,
+  }) => {
+    await toCode(page, locale.code);
+    await enterCode(page, locale.code, BAD_CODE);
+    await choosePin(page, locale.code);
+    await expect(page.getByRole("alert")).toBeVisible();
     // Back to the number and on with the same one: the PIN is chosen again.
     await page.getByRole("button", { name: f.code.changeNumber }).click();
     await page.getByRole("button", { name: f.phone.submit }).click();

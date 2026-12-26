@@ -444,41 +444,47 @@ test("BO-18 DR12 A11: each person of a company has their own answer", async ({ p
 
 for (const locale of [LOCALES[0], LOCALES[1]]) {
   for (const viewport of VIEWPORTS) {
-    test(`BO-18 the offers lines in ${locale.code} at ${viewport.width}px: no horizontal scroll, axe`, async ({
-      page,
-    }) => {
-      await page.setViewportSize(viewport);
-      const { api } = await signIn(page, "operations", customersApi(), [merchantApi().handler]);
-      const amel = api.state.records.find((r) => r.id === AMEL_ID)!;
-      const shot = async (name: string) => {
-        const wanted = viewport.width === (locale.code === "fr" ? 1440 : 360);
-        if (SHOTS && wanted)
-          await page.screenshot({
-            path: `${SHOTS}/${name}-${locale.code}-${viewport.width}.png`,
-            fullPage: true,
-          });
-      };
-      for (const [name, offers] of [
-        ["agreed", AGREED],
-        ["one-click", BY_ONE_CLICK],
-        ["message-link", BY_LINK],
-        ["undated", UNDATED],
-        ["never", NEVER],
-      ] as const) {
-        amel.offers = offers;
+    const shot = async (page: Page, name: string) => {
+      const wanted = viewport.width === (locale.code === "fr" ? 1440 : 360);
+      if (SHOTS && wanted)
+        await page.screenshot({
+          path: `${SHOTS}/${name}-${locale.code}-${viewport.width}.png`,
+          fullPage: true,
+        });
+    };
+    // One state, one test (CI8): the six in one test took 11 s of their 30.
+    for (const [name, offers] of [
+      ["agreed", AGREED],
+      ["one-click", BY_ONE_CLICK],
+      ["message-link", BY_LINK],
+      ["undated", UNDATED],
+      ["never", NEVER],
+    ] as const)
+      test(`BO-18 the offers line "${name}" in ${locale.code} at ${viewport.width}px: no horizontal scroll, axe`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(viewport);
+        const { api } = await signIn(page, "operations", customersApi(), [merchantApi().handler]);
+        api.state.records.find((r) => r.id === AMEL_ID)!.offers = offers;
         // The addresses tab: the head and a short list.
         await page.goto(`/${locale.code}/clients/${AMEL_ID}?onglet=adresses`);
         await expect(page.getByText("Lac 2, immeuble Omega")).toBeVisible();
         await expect(page.locator("main [data-offers]")).toBeVisible();
         await settled(page);
         await checkPage(page, locale);
-        await shot(name);
-      }
+        await shot(page, name);
+      });
+
+    test(`BO-18 the offers lines of a company in ${locale.code} at ${viewport.width}px: no horizontal scroll, axe`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await signIn(page, "operations", customersApi(), [merchantApi().handler]);
       await page.goto(`/${locale.code}/clients/${YASMINE_ID}?onglet=adresses`);
       await expect(page.locator("main [data-offers]")).toHaveCount(5);
       await settled(page);
       await checkPage(page, locale);
-      await shot("company");
+      await shot(page, "company");
     });
   }
 }

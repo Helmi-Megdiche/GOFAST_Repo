@@ -844,25 +844,24 @@ test.describe("screens", () => {
   for (const locale of LOCALES) {
     for (const viewport of VIEWPORTS) {
       const size = `${locale.code}-${viewport.width}`;
-      test(`GES-07 A27 A24 every tab, the dialogs, a vehicle and the checks in ${size}: no horizontal scroll, axe`, async ({
-        page,
-      }) => {
+      // One screen, one test (CI8): the nine in one test took 16 s of its 30.
+      test(`GES-07 A27 the vehicles in ${size}: no horizontal scroll, axe`, async ({ page }) => {
         await page.setViewportSize(viewport);
-        const { api, docs, costs } = await open(page, "logistics", `/${locale.code}/flotte`);
-        const heading = page.locator("main h1");
+        const { api } = await open(page, "logistics", `/${locale.code}/flotte`);
         await expect(rows(page)).toHaveCount(4);
         await checkPage(page, locale);
         await shot(page, `vehicules-${size}`);
+        expect(api.unexpected).toEqual([]);
+      });
 
-        const views = [
-          ["entretiens", 3],
-          ["materiel", 3],
-          ["depenses", 3],
-        ] as const;
-        for (const [view, count] of views) {
-          await page.goto(`/${locale.code}/flotte?vue=${view}`);
-          await expect(heading).toBeVisible();
-          await expect(rows(page)).toHaveCount(count);
+      for (const view of ["entretiens", "materiel", "depenses"] as const)
+        test(`GES-07 A27 A24 the tab ${view} and its dialog in ${size}: no horizontal scroll, axe`, async ({
+          page,
+        }) => {
+          await page.setViewportSize(viewport);
+          const { api } = await open(page, "logistics", `/${locale.code}/flotte?vue=${view}`);
+          await expect(page.locator("main h1")).toBeVisible();
+          await expect(rows(page)).toHaveCount(3);
           await checkPage(page, locale);
           await shot(page, `${view}-${size}`);
           // The dialog that adds on this tab.
@@ -874,9 +873,15 @@ test.describe("screens", () => {
           await shot(page, `${view}-dialog-${size}`, false);
           await page.keyboard.press("Escape");
           await expect(dialog(page)).toHaveCount(0);
-        }
+          expect(api.unexpected).toEqual([]);
+        });
 
-        // The receipt that did not arrive.
+      test(`GES-07 A27 A24 a receipt that did not arrive in ${size}: no horizontal scroll, axe`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(viewport);
+        const { api, docs } = await open(page, "logistics", `/${locale.code}/flotte?vue=depenses`);
+        await expect(rows(page)).toHaveCount(3);
         docs.answers.push({ status: 503, body: {} });
         await headerAdd(page).click();
         const selects = dialog(page).locator("select");
@@ -888,7 +893,13 @@ test.describe("screens", () => {
         await expect(dialog(page).locator('input[inputmode="decimal"]')).toHaveCount(0);
         await checkPage(page, locale);
         await shot(page, `depenses-retry-${size}`, false);
+        expect(api.unexpected).toEqual([]);
+      });
 
+      test(`GES-07 A27 a vehicle in ${size}: no horizontal scroll, axe`, async ({ page }) => {
+        await page.setViewportSize(viewport);
+        const { api, costs } = await open(page, "logistics", `/${locale.code}/flotte`);
+        await expect(rows(page)).toHaveCount(4);
         // More readings than the first page: the card offers the next ones.
         costs.readings.push(
           ...Array.from({ length: 6 }, (_, i) => ({
