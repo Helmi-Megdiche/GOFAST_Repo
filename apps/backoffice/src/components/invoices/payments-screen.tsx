@@ -46,10 +46,12 @@ import {
 import { isInvoiceNumber } from "@/lib/invoices-filters";
 import {
   PAYMENT_METHODS,
+  PAYMENT_METHODS_READ,
   parsePaymentFilters,
   paymentFiltersToSearch,
   paymentQuery,
   type PaymentMethod,
+  type PaymentMethodRead,
 } from "@/lib/payments-filters";
 import { useSession } from "../session";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
@@ -114,15 +116,15 @@ export function PaymentsScreen() {
         <Card flush className="flex min-w-0 flex-col">
           <div className="flex flex-wrap items-end justify-between gap-3 px-5 pt-5 pb-3">
             <h2 className="text-h4">{t("listTitle")}</h2>
-            <Field label={t("modeLabel")} className="w-48">
+            <Field label={t("modeLabel")} className="w-72 max-w-full">
               <Select
                 value={filters.method ?? ""}
                 onChange={(e) =>
-                  go({ ...filters, method: (e.target.value || null) as PaymentMethod | null })
+                  go({ ...filters, method: (e.target.value || null) as PaymentMethodRead | null })
                 }
               >
                 <option value="">{t("modeAll")}</option>
-                {PAYMENT_METHODS.map((m) => (
+                {PAYMENT_METHODS_READ.map((m) => (
                   <option key={m} value={m}>
                     {t(`methods.${m}`)}
                   </option>
@@ -257,24 +259,29 @@ function PaymentRow({
         {payment.status === "valid" ? (
           <div className="flex flex-wrap items-center gap-3">
             <ReceiptLink invoiceId={payment.invoice_id} number={payment.invoice_number} />
-            <Button
-              size="sm"
-              variant="secondary"
-              aria-label={t("cancel.actionOf", { reference: label })}
-              onClick={() => setCanceling(true)}
-            >
-              {t("cancel.action")}
-            </Button>
-            <CancelDialog
-              payment={payment}
-              label={label}
-              open={canceling}
-              onClose={() => setCanceling(false)}
-              onDone={() => {
-                setCanceling(false);
-                onChanged("canceled");
-              }}
-            />
+            {/* A payment taken from a COD payout is never canceled (409 codPayout). */}
+            {payment.source !== "codPayout" ? (
+              <>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  aria-label={t("cancel.actionOf", { reference: label })}
+                  onClick={() => setCanceling(true)}
+                >
+                  {t("cancel.action")}
+                </Button>
+                <CancelDialog
+                  payment={payment}
+                  label={label}
+                  open={canceling}
+                  onClose={() => setCanceling(false)}
+                  onDone={() => {
+                    setCanceling(false);
+                    onChanged("canceled");
+                  }}
+                />
+              </>
+            ) : null}
           </div>
         ) : null}
       </Td>

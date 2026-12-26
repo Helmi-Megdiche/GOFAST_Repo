@@ -419,8 +419,11 @@ export function customersApi(
       if (state.listReply) return state.listReply;
       if (path === "/v1/invoices")
         return { status: 200, body: pageOf(state.invoices, query, state.pageSize) };
-      if (path === "/v1/payments")
-        return { status: 200, body: pageOf(state.payments, query, state.pageSize) };
+      if (path === "/v1/payments") {
+        const status = query.get("status");
+        const kept = state.payments.filter((p) => !status || p.status === status);
+        return { status: 200, body: pageOf(kept, query, state.pageSize) };
+      }
       const id = query.get("customer_record_id");
       const mine = state.claims.filter((c) => id === null || c.record === id);
       const resolved = mine.filter((c) => c.state === "resolved");

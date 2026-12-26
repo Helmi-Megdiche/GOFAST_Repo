@@ -336,9 +336,8 @@ test("'Compte client' appears only for a merchant with a validated contract (R10
   ).toBeVisible();
 });
 
-test("PRO-03 P06: the default pickup point fills nothing once the person is in the address field", async ({
-  page,
-}) => {
+/** W11 as a merchant, up to the zone check of the default pickup point, which waits for `answer`. */
+async function defaultPointOnItsWay(page: Page) {
   await signInAs(page, "+216 71 000 001"); // merchant, contract validated
   // The fake network time (25 ms here) waits for `answer`: no race with the machine.
   await page.addInitScript(() => {
@@ -350,7 +349,6 @@ test("PRO-03 P06: the default pickup point fills nothing once the person is in t
         : wait(run, ms, ...args)) as typeof window.setTimeout;
     Object.assign(window, { answer: () => held.splice(0).forEach((run) => run()) });
   });
-  const answer = () => page.evaluate(() => (window as unknown as { answer(): void }).answer());
   await page.goto("/fr/commander/expediteur");
   const address = textbox(page, "Adresse de collecte");
   const point = page.getByRole("radio", { name: /Boutique Centre-ville/ });
@@ -364,9 +362,35 @@ test("PRO-03 P06: the default pickup point fills nothing once the person is in t
   // The list is there, and the default point's zone check is on its way.
   await expect(point).toBeChecked();
   await expect(address).toHaveValue("");
+  return { address, point };
+}
+
+test("PRO-03 P06: the default pickup point fills nothing once the person is in the address field", async ({
+  page,
+}) => {
+  const { address, point } = await defaultPointOnItsWay(page);
   await address.focus();
-  await answer();
+  await page.evaluate(() => (window as unknown as { answer(): void }).answer());
   await expect(point).not.toBeChecked();
+  await page.keyboard.type("Rue");
+  await expect(address).toHaveValue("Rue");
+});
+
+test("PRO-03 P06: the default pickup point is in the field before anyone can enter it", async ({
+  page,
+}) => {
+  const { address, point } = await defaultPointOnItsWay(page);
+  // Enter the field in the same task as the answer, once its promises are done: before the fix the
+  // fill was decided by then but drawn later, under what the person typed.
+  const onEntry = await address.evaluate(async (field: HTMLInputElement) => {
+    (window as unknown as { answer(): void }).answer();
+    for (let i = 0; i < 100; i += 1) await Promise.resolve();
+    field.focus();
+    field.select();
+    return field.value;
+  });
+  expect(onEntry).toBe("Avenue Habib Bourguiba");
+  await expect(point).toBeChecked();
   await page.keyboard.type("Rue");
   await expect(address).toHaveValue("Rue");
 });

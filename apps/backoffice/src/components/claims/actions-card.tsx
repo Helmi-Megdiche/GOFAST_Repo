@@ -1,7 +1,12 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { CLAIM_CATEGORIES, isClaimCategory, type BackofficeRole } from "@fastgo/domain";
+import {
+  CLAIM_CATEGORIES,
+  hasReportDelay,
+  isClaimCategory,
+  type BackofficeRole,
+} from "@fastgo/domain";
 import { Alert, Button, Field, KeyValue, Select } from "@fastgo/ui";
 import { DateTime, Name } from "@/components/format";
 import {
@@ -15,6 +20,7 @@ import {
 import { useSession } from "../session";
 import { useRead } from "../orders/use-read";
 import { PriorityBadge, SideCard, useCategoryLabel, useClaimStep } from "./shared";
+import { useToDatedDialog } from "./to-dated-dialog";
 
 /** Priority, subject, who has it, resolve and reopen (R804). `can_act` decides whether there are controls at all. */
 export function ActionsCard({
@@ -31,6 +37,7 @@ export function ActionsCard({
   const { state } = useSession();
   const me = state.phase === "ready" ? (state.me?.user_id ?? null) : null;
   const { busy, error, run } = useClaimStep<Ticket>();
+  const toDated = useToDatedDialog(ticket, onChanged);
   async function change(body: TicketChange) {
     const done = await run(
       `${ticket.ref} ${JSON.stringify(body)}`,
@@ -78,7 +85,12 @@ export function ActionsCard({
               <Select
                 value={ticket.category}
                 disabled={busy}
-                onChange={(e) => void change({ category: e.target.value })}
+                onChange={(e) => {
+                  const picked = e.target.value;
+                  // R801: with no finding stored, a damage or a loss asks for it first.
+                  if (hasReportDelay(picked) && !ticket.found_on) toDated.ask(picked, e.target);
+                  else void change({ category: picked });
+                }}
               >
                 {isClaimCategory(ticket.category) ? null : (
                   <option value={ticket.category}>{ticket.category}</option>
@@ -144,6 +156,7 @@ export function ActionsCard({
         </div>
       ) : null}
       {error ? <Alert tone="error">{error}</Alert> : null}
+      {toDated.dialog}
     </SideCard>
   );
 }
