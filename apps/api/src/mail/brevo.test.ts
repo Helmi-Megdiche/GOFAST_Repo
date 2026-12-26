@@ -93,6 +93,19 @@ describe("R904 CLX4: the request", () => {
     expect(keys()[1]).not.toBe(keys()[0]);
   });
 
+  it("BO-18: a campaign carries the one-click headers with its key; a notice carries neither", async () => {
+    const s = sender();
+    const unsubscribeUrl = "https://app.example.tn/v1/offer-opt-outs/fake-token";
+    await s.send({ ...email, kind: "campaign", unsubscribeUrl });
+    await s.send({ ...email, kind: "notice" });
+    expect(seen[0]!.body.headers).toEqual({
+      idempotencyKey: keys()[0],
+      "List-Unsubscribe": `<${unsubscribeUrl}>`,
+      "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+    });
+    expect(Object.keys(seen[1]!.body.headers)).toEqual(["idempotencyKey"]);
+  });
+
   it("asks fetch to follow no redirect and to give up", async () => {
     let init: RequestInit | undefined;
     await sender((_url, i) => {

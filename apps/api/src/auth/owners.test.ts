@@ -506,7 +506,9 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "listZoneOutlines",
       "listZones",
       "matchBankLine",
+      "oneClickOfferOptOut",
       "openDriverPhoneRegistration",
+      "openOfferOptOut",
       "openStaffInvitation",
       "orderRecurringDay",
       "pauseAutoDispatch", // ZA6 (BO-15)

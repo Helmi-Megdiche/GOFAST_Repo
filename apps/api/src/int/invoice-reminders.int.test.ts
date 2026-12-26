@@ -6,6 +6,7 @@ import { formatMillimes } from "@fastgo/i18n/format";
 import { Db } from "../db/index.ts";
 import { reminderEmail, reminderSms, runInvoiceReminders } from "../invoices/invoice-reminders.ts";
 import { InvoicesRepo } from "../invoices/invoices.repo.ts";
+import { sql } from "drizzle-orm";
 import { MailHeldError, NotSentError } from "../mail/not-sent.ts";
 import type { Email } from "../mail/sender.ts";
 import { account, asApp, codeOf, individual, seedOrder } from "./cash-seed.ts";
@@ -540,6 +541,29 @@ describe("FIN-07: failures", () => {
     const g = fakes();
     expect(await pass(g, tunis(plus(0), "11:00"))).toBe(2);
     expect([g.sent.mail.length, g.sent.sms.length]).toEqual([2, 0]);
+  });
+
+  it("FIN-07: a held SMS holds no e-mail", async () => {
+    const c = await company();
+    const admins = [await member(c.id), await member(c.id)];
+    await invoice(c);
+    const at = tunis(plus(0));
+    await worker.withWorker((tx) =>
+      tx.execute(sql`select gestion.invoice_reminders_queue(${at.toISOString()}::timestamptz)`),
+    );
+    // the SMS are claimed first
+    await q(
+      "update gestion.invoice_reminder_messages set created_at = '2000-01-01' where channel = 'sms' and status = 'queued'",
+    );
+    const f = fakes();
+    f.deps.sms.send = async () => {
+      throw new MailHeldError("held");
+    };
+    await pass(f, at);
+    // other tests may have left their own messages in the queue
+    expect(f.sent.mail.map((m) => m.to)).toEqual(
+      expect.arrayContaining(admins.map((a) => a.email)),
+    );
   });
 
   it("FIN-07: a sender that fails: one try a pass, failed after three, one warn line with no address and no message", async () => {

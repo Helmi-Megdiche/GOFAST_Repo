@@ -109,6 +109,8 @@ export async function createApp(
       // GH-230 B2: the driver's photo is authenticated; it shares neither the contact form's per-IP count nor its slots. The same
       // for the payment proof and the order import. A claim upload (`ownSlots` above) still counts in the per-IP gate.
       ungated: new Set(["createMissionPhoto", "uploadPaymentProof", "createOrderImport"]),
+      // BO-18 (RFC 8058): the form of the unsubscribe button of a mailbox.
+      ignoredBody: new Set(["oneClickOfferOptOut"]),
     },
   );
   await app.register(fastifyHelmet);

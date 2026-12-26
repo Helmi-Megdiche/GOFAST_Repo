@@ -1,6 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
+  AGREED,
   AMEL_ID,
+  BY_LINK,
+  BY_ONE_CLICK,
+  NEVER,
+  UNDATED,
   NEW_ID,
   NOUR_ID,
   RECURRING_ORDER_ID,
@@ -401,6 +406,82 @@ test("DR12 A11: the figures of a private customer", async ({ page }) => {
   await page.getByRole("tab", { name: "Adresses" }).click();
   await expect(page.getByText("Lac 2, immeuble Omega")).toBeVisible();
 });
+
+test("BO-18 DR12 A11: whether a private customer agrees to offers, and since when", async ({
+  page,
+}) => {
+  const { api } = await signIn(page, "customer_service");
+  const amel = api.state.records.find((r) => r.id === AMEL_ID)!;
+  const line = page.locator("main [data-offers]");
+  for (const [offers, text] of [
+    [AGREED, "Offres : accepte depuis le 21 décembre 2026"],
+    [BY_ONE_CLICK, "Offres : refuse depuis le 4 novembre 2026 par le bouton de sa messagerie"],
+    [BY_LINK, "Offres : refuse depuis le 12 octobre 2026 par le lien d'un message"],
+    [{ ...BY_LINK, source: "profile" }, "Offres : refuse depuis le 12 octobre 2026"],
+    [UNDATED, "Offres : accepte, date non enregistrée"],
+    [NEVER, "Offres : pas d'accord donné"],
+  ] as const) {
+    amel.offers = offers;
+    await page.goto(`/fr/clients/${AMEL_ID}`);
+    await expect(line).toHaveText(text);
+  }
+});
+
+test("BO-18 DR12 A11: each person of a company has their own answer", async ({ page }) => {
+  await signIn(page, "customer_service");
+  await page.goto(`/fr/clients/${YASMINE_ID}?onglet=adresses`);
+  const people = page.getByRole("region", { name: "Utilisateurs" }).getByRole("listitem");
+  await expect(people.locator("[data-offers]")).toHaveText([
+    "Offres : accepte depuis le 21 décembre 2026",
+    "Offres : refuse depuis le 4 novembre 2026 par le bouton de sa messagerie",
+    "Offres : refuse depuis le 12 octobre 2026 par le lien d'un message",
+    "Offres : accepte, date non enregistrée",
+    "Offres : pas d'accord donné",
+  ]);
+  // The company itself has no answer of its own.
+  await expect(page.locator("main [data-offers]")).toHaveCount(5);
+});
+
+for (const locale of [LOCALES[0], LOCALES[1]]) {
+  for (const viewport of VIEWPORTS) {
+    test(`BO-18 the offers lines in ${locale.code} at ${viewport.width}px: no horizontal scroll, axe`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      const { api } = await signIn(page, "operations", customersApi(), [merchantApi().handler]);
+      const amel = api.state.records.find((r) => r.id === AMEL_ID)!;
+      const shot = async (name: string) => {
+        const wanted = viewport.width === (locale.code === "fr" ? 1440 : 360);
+        if (SHOTS && wanted)
+          await page.screenshot({
+            path: `${SHOTS}/${name}-${locale.code}-${viewport.width}.png`,
+            fullPage: true,
+          });
+      };
+      for (const [name, offers] of [
+        ["agreed", AGREED],
+        ["one-click", BY_ONE_CLICK],
+        ["message-link", BY_LINK],
+        ["undated", UNDATED],
+        ["never", NEVER],
+      ] as const) {
+        amel.offers = offers;
+        // The addresses tab: the head and a short list.
+        await page.goto(`/${locale.code}/clients/${AMEL_ID}?onglet=adresses`);
+        await expect(page.getByText("Lac 2, immeuble Omega")).toBeVisible();
+        await expect(page.locator("main [data-offers]")).toBeVisible();
+        await settled(page);
+        await checkPage(page, locale);
+        await shot(name);
+      }
+      await page.goto(`/${locale.code}/clients/${YASMINE_ID}?onglet=adresses`);
+      await expect(page.locator("main [data-offers]")).toHaveCount(5);
+      await settled(page);
+      await checkPage(page, locale);
+      await shot("company");
+    });
+  }
+}
 
 for (const locale of LOCALES) {
   for (const viewport of VIEWPORTS) {

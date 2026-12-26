@@ -942,7 +942,11 @@ export class AuthService {
       const { sms, email, offers } = change.notifications ?? {};
       if (sms !== undefined) set.push(sql`notify_sms = ${sms}`);
       if (email !== undefined) set.push(sql`notify_email = ${email}`);
-      if (offers !== undefined) set.push(sql`notify_offers = ${offers}`);
+      if (offers !== undefined) {
+        set.push(sql`notify_offers = ${offers}`);
+        // BO-18: where the choice was made, for the dated row of 0195
+        await tx.execute(sql`select set_config('app.offers_source', 'profile', true)`);
+      }
       // B1 (GH-23): one UPDATE with the status in its WHERE. If a close commits first the row is closed and nothing changes; if it comes
       // later it waits for this transaction. Without it a closed account could get a name back (and the CHECK would answer 500).
       const done = await tx.execute(

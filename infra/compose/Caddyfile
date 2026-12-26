@@ -31,8 +31,8 @@
 	# 502; `uri` is only in debug lines); Next repeats the page's address in its two headers. The WAF's lines are covered by the `route` of each site.
 	log {
 		format filter {
-			request>uri regexp "(?i)(/driver/devices/+|/recipient-links/+|^/+(?:(?:fr|ar|en)/+)?(?:d|stop)/+)[^/?#]+" "${1}***"
-			uri regexp "(?i)(/driver/devices/+|/recipient-links/+|^/+(?:(?:fr|ar|en)/+)?(?:d|stop)/+)[^/?#]+" "${1}***"
+			request>uri regexp "(?i)(/driver/devices/+|/recipient-links/+|/offer-opt-outs/+|^/+(?:(?:fr|ar|en)/+)?(?:d|stop)/+)[^/?#]+" "${1}***"
+			uri regexp "(?i)(/driver/devices/+|/recipient-links/+|/offer-opt-outs/+|^/+(?:(?:fr|ar|en)/+)?(?:d|stop)/+)[^/?#]+" "${1}***"
 			request>headers>Next-Url delete
 			request>headers>Next-Router-State-Tree delete
 			request>headers>Sec-Websocket-Protocol delete
@@ -61,8 +61,8 @@
 #   Audit log: JSON on stdout, only blocked (403, 413) or flagged transactions (a rule matched), never an app 4xx/5xx.
 #   Parts A (header, holds the URI WITH its query string), H (rule matches, holds the matched value), Z (end). No request
 #   headers (B) and no bodies (C, I): no token or cookie header and no body (password, phone) reaches the logs (#185).
-#   A secret that a client puts in a query string of a logged request IS in part A: keep secrets out of URLs. Three paths hold one (the
-#   device id, the recipient link's token, the BO-18 way out `/stop/`): the WAF reads them with the secret replaced (`hide_secret`, #185).
+#   A secret that a client puts in a query string of a logged request IS in part A: keep secrets out of URLs. Four paths hold one (the
+#   device id, the recipient link's token, the BO-18 way out `/stop/` and `/v1/offer-opt-outs/`): the WAF reads them with the secret replaced (`hide_secret`, #185).
 #   Response bodies are not inspected (SecResponseBodyAccess Off): Next.js streams its HTML and Caddy must not hold it.
 #   Exclusions: none needed so far. Every future one goes below with the request that triggered it and why it is safe.
 (waf) {
@@ -142,14 +142,14 @@ Disallow: /
 # reads `hidden` in its place, and restore_secret puts the secret back for the app. Only a segment of plain letters, digits, `-` and
 # `_` is taken out, as a device id, a link token and a way-out token are; anything else there is an attack or a mistake, and the WAF reads it whole.
 (hide_secret) {
-	@secret path_regexp secret (?i)^(/v1/driver/devices/|/v1/recipient-links/|/(?:(?:fr|ar|en)/)?(?:d|stop)/)([a-z0-9_-]+)(/[a-z0-9_/-]*)?$
+	@secret path_regexp secret (?i)^(/v1/driver/devices/|/v1/recipient-links/|/v1/offer-opt-outs/|/(?:(?:fr|ar|en)/)?(?:d|stop)/)([a-z0-9_-]+)(/[a-z0-9_/-]*)?$
 	vars @secret secret_segment {re.secret.2}
 	rewrite @secret {re.secret.1}hidden{re.secret.3}
 }
 
 (restore_secret) {
 	@hidden vars_regexp {vars.secret_segment} .+
-	uri @hidden path_regexp (?i)^(/v1/driver/devices|/v1/recipient-links|(?:/(?:fr|ar|en))?/(?:d|stop))/hidden $1/{vars.secret_segment}
+	uri @hidden path_regexp (?i)^(/v1/driver/devices|/v1/recipient-links|/v1/offer-opt-outs|(?:/(?:fr|ar|en))?/(?:d|stop))/hidden $1/{vars.secret_segment}
 }
 
 # The live WebSocket and the api. Argument: the door.
