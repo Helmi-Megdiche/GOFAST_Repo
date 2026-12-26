@@ -98,8 +98,13 @@ const retry = async (parcelId: string) =>
       from: "delivery_failed",
     }),
   );
-const assign = async (order: string, driver: D, extra: Record<string, unknown> = {}) =>
-  post(await env.staff("logistics"), "/v1/dispatch/assignments", {
+const assign = async (
+  order: string,
+  driver: D,
+  extra: Record<string, unknown> = {},
+  by?: Awaited<ReturnType<Env["staff"]>>,
+) =>
+  post(by ?? (await env.staff("logistics")), "/v1/dispatch/assignments", {
     order_id: order,
     driver_id: driver.id,
     ...extra,
@@ -496,7 +501,9 @@ describe("R303 R503 T12 offers of a waiting delivery", () => {
   it("R301 two assignments of one waiting delivery at once: one mission", async () => {
     const { order } = await waiting();
     const [a, b] = [await available(), await available()];
-    const both = await Promise.all([assign(order, a), assign(order, b)]);
+    // #679: made before, on the test's one connection: only the two assignments are sent at once
+    const [one, two] = [await env.staff("logistics"), await env.staff("logistics")];
+    const both = await Promise.all([assign(order, a, {}, one), assign(order, b, {}, two)]);
     expect(both.map((r) => r.statusCode).sort()).toEqual([201, 409]);
     expect(await active(order)).toHaveLength(1);
   });

@@ -455,6 +455,7 @@ test("statistics and files hold no secret, url or id", async () => {
   assert.deepEqual(stats.refused, { host: 0, method: 2, route: 0, page: 1 });
   assert.deepEqual(stats.session, { start: true, end: true });
   assert.equal(stats.requests, 2);
+  assert.equal(stats.upstreamErrors, 0); // answered requests are not counted as waiting at the stop
   const all =
     readdirSync(out.outDir)
       .map((f) => readFileSync(join(out.outDir, f), "utf8"))

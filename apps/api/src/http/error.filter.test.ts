@@ -49,11 +49,16 @@ describe("safeMessage (the message the 5xx line of the log may carry, S7)", () =
     expect(out.length).toBeLessThanOrEqual(200);
   });
 
-  it("GH-682: reads a long message of an error in linear time, and still removes an address with the longest local part", () => {
+  it("GH-682: reads a long message in linear time, and removes all the text joined to an address, however long", () => {
     // quadratic work would outlast the test by far
-    expect(safeMessage(new Error("a".repeat(1_000_000)))).toBe("a".repeat(200));
-    expect(safeMessage(new Error(`for ${"c".repeat(64)}@example.com only`))).toBe(
-      "for [removed] only",
+    for (const c of ["a", "@", "a@", "a.", "1 "])
+      expect(safeMessage(new Error(c.repeat(1_000_000 / c.length)))!.length).toBeLessThanOrEqual(
+        200,
+      );
+    const url = `https://mail.example/v1/send?name=Foulen%20BenFoulen&note=${"b".repeat(80)}&to=foulen@example.tn`;
+    expect(safeMessage(new Error(`GET ${url} failed`))).toBe("GET [removed] failed");
+    expect(safeMessage(new Error("a@b@example.tn, 20111001@example.tn"))).toBe(
+      "[removed], [removed]",
     );
   });
 

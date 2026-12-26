@@ -49,11 +49,11 @@ export function describe(error: unknown): string {
   return parts.join(" ");
 }
 
-/**
- * A phone number or an e-mail address, wherever it sits in a text. GH-682: the local part is bounded (64, the longest a mail server
- * takes), so a long message with no "@" is read in linear time.
- */
-const PERSONAL = /\+?\d[\d\s().-]{6,}\d|[^\s@()<>,;]{1,64}@[^\s@()<>,;]+\.[^\s@()<>,;]+/g;
+/** A phone number, wherever it sits in a text. */
+const PHONE = /\+?\d[\d\s().-]{6,}\d/g;
+/** A run of characters that can hold an e-mail address, and whether it holds one. GH-682: two steps, so a long run is read once. */
+const RUN = /[^\s()<>,;]+/g;
+const EMAIL = /[^@]@[^@]+\.[^@]/;
 
 /**
  * The message of an error the API did not expect, for the 5xx line of the log (S7, #161). A database error (a Postgres code on it or on its
@@ -67,7 +67,12 @@ export function safeMessage(error: unknown): string | undefined {
     e = cause;
   }
   if (!(error instanceof Error) || /^Failed query/i.test(error.message)) return undefined;
-  return error.message.replace(PERSONAL, "[removed]").replace(/\s+/g, " ").trim().slice(0, 200);
+  return error.message
+    .replace(RUN, (run) => (EMAIL.test(run) ? "[removed]" : run))
+    .replace(PHONE, "[removed]")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 200);
 }
 
 /** One error body for every failure (`ErrorBody` of the contract). Unknown errors are logged, never shown. */
