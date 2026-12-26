@@ -254,19 +254,17 @@ const TABLES = [
   "gestion.invoice_lines",
   "gestion.audit_events",
 ];
-const snapshot = async () =>
-  Object.fromEntries(
-    await Promise.all(
-      TABLES.map(async (t) => [
-        t,
-        (
-          await q(
-            `select md5(coalesce(string_agg(x::text, '|' order by x::text), '')) as h from ${t} x`,
-          )
-        ).rows[0].h,
-      ]),
-    ),
-  );
+const snapshot = async () => {
+  const out: Record<string, unknown> = {};
+  // #679: one connection, so one query at a time.
+  for (const t of TABLES)
+    out[t] = (
+      await q(
+        `select md5(coalesce(string_agg(x::text, '|' order by x::text), '')) as h from ${t} x`,
+      )
+    ).rows[0].h;
+  return out;
+};
 
 /** Takes an order out of every simulation, as a cancel does. */
 const cancel = async (id: string) => {

@@ -286,6 +286,12 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
         `Invalid environment: ${name}: ${value} must be an origin (scheme, host, port)`,
       );
     }
+    // WA7 (GH-438): both go into links sent to people; here, before the SMS check, so that production names the variable.
+    if (e.NODE_ENV === "production" && !value.startsWith("https://")) {
+      throw new Error(
+        `Invalid environment: ${name}: ${value} is not https:// (refused in production)`,
+      );
+    }
   }
   // GH-192: the writes that open a session need an allowed Origin, so an empty list locks everybody out, and an http:// origin in production
   // lets a network attacker forge the Origin of the site. Refused at start-up, before the SMS check (which stops every production start until a provider exists).

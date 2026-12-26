@@ -337,6 +337,7 @@ export class Visitor {
 
 /** What a person reads on a page, for the message of a failed test. */
 export const words = (html: string) =>
+  // eslint-disable-next-line regexp/no-super-linear-move -- pages of the test shop only
   html.replace(/<(script|style)[\s\S]*?<\/\1>|<[^>]*>/g, " ").replace(/\s+/g, " ");
 
 /** The value of a hidden field of the form that holds `marker`. */

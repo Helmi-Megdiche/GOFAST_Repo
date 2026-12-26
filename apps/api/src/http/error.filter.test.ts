@@ -49,6 +49,14 @@ describe("safeMessage (the message the 5xx line of the log may carry, S7)", () =
     expect(out.length).toBeLessThanOrEqual(200);
   });
 
+  it("GH-682: reads a long message of an error in linear time, and still removes an address with the longest local part", () => {
+    // quadratic work would outlast the test by far
+    expect(safeMessage(new Error("a".repeat(1_000_000)))).toBe("a".repeat(200));
+    expect(safeMessage(new Error(`for ${"c".repeat(64)}@example.com only`))).toBe(
+      "for [removed] only",
+    );
+  });
+
   it("is nothing for a database error: no SQL, no parameter, no value of a row", () => {
     const pg = Object.assign(new Error('invalid input syntax for type uuid: "+21620111001"'), {
       code: "22P02",

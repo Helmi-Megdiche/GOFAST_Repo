@@ -81,6 +81,22 @@ describe("loadConfig", () => {
       }),
     ).toThrow(/SMS_PROVIDER/);
   });
+  it("WA7 GH-438: production refuses an http:// PUBLIC_WEB_URL or PUBLIC_BACKOFFICE_URL; development accepts both", () => {
+    const prod = {
+      NODE_ENV: "production",
+      TOTP_KEY: Buffer.alloc(32, 5).toString("base64"),
+      ALLOWED_ORIGINS: "https://gofast.example",
+    };
+    for (const name of ["PUBLIC_WEB_URL", "PUBLIC_BACKOFFICE_URL"]) {
+      expect(() => loadConfig({ ...prod, [name]: "http://gofast.example" })).toThrow(
+        `Invalid environment: ${name}: http://gofast.example is not https:// (refused in production)`,
+      );
+      // CONTROL: https and empty (unset) pass this check (the next refusal is the fake SMS sender)
+      for (const ok of ["https://gofast.example", ""])
+        expect(() => loadConfig({ ...prod, [name]: ok })).toThrow(/SMS_PROVIDER/);
+      expect(() => loadConfig({ [name]: "http://localhost:3000" })).not.toThrow();
+    }
+  });
   it("SUI-07: WHATSAPP_PROVIDER is off by default, takes fake, and production refuses fake", () => {
     expect(loadConfig({}).whatsappProvider).toBe("off");
     expect(loadConfig({ WHATSAPP_PROVIDER: "fake" }).whatsappProvider).toBe("fake");

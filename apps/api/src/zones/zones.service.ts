@@ -38,6 +38,7 @@ export interface ZonesPort {
 
 const NAMES = ["name", "name_ar", "name_en"] as const;
 /** The one trim of a stored name: white space and control characters (U+0085 is not white space for `String.trim`). */
+// eslint-disable-next-line regexp/no-super-linear-move -- a zone name: at most 80 characters, checked by the contract before the handler
 const EDGES = /^[\s\p{Cc}]+|[\s\p{Cc}]+$/gu;
 
 /** The names as they are stored; 400 on one that PostgreSQL text cannot hold (U+0000, a lone surrogate) or that is empty once trimmed. */

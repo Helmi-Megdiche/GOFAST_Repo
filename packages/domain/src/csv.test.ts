@@ -68,3 +68,12 @@ describe("csvFile", () => {
     },
   );
 });
+
+describe("GH-682: a cell of line breaks", () => {
+  it("is read in linear time, and a sign at its end is still guarded", () => {
+    const breaks = "\n".repeat(1_000_000);
+    // quadratic work would outlast the test by far
+    expect(csvCell(`a${breaks}b`)).toBe(`"a${breaks}b"`);
+    expect(csvCell(`a${breaks}=1`)).toBe(`"a${breaks}'=1"`);
+  });
+});

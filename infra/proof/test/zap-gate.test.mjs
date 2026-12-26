@@ -1,6 +1,7 @@
 // node --test infra/proof/test/zap-gate.test.mjs : the scan gate against a local TLS server with throwaway certificates.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
+import { subscribe, unsubscribe } from "node:diagnostics_channel";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import https from "node:https";
@@ -85,6 +86,7 @@ before(async () => {
         if (req.url.startsWith("/?q=")) return json(server.waf ? 403 : 200, {}, robots);
         if (server.down && !req.url.startsWith("/v1/")) return json(server.down, {}, robots);
         if (req.url === "/") return json(200, {}, robots);
+        if (req.url === "/slow") return setTimeout(() => json(200, {}), 3000);
         if (req.url === "/v1/me") return req.headers.cookie ? json(200, server.me) : json(401, {});
         if (req.url === "/v1/me/addresses") return json(200, { items: [{ id: UUID }] });
         if (req.url === "/v1/orders" && req.method === "GET")
@@ -164,6 +166,18 @@ function tunnel(port, payload, authority = AUTHORITY) {
       secure.on("close", () => resolve(out));
     });
   });
+}
+/** Stopped when the test ends, also on a failed assertion: a gate or a silent server left open would keep the run waiting. */
+function closing(t, gate, hole, held = []) {
+  let stopped;
+  const stop = gate.stop;
+  gate.stop = () => (stopped ??= stop());
+  t.after(async () => {
+    for (const s of held) s.destroy();
+    hole?.close();
+    await gate.stop();
+  });
+  return gate;
 }
 const request = (port, method, path, headers = {}, body = "") => {
   const lines = Object.entries({
@@ -507,8 +521,8 @@ test("an app that goes down behind the server, a page error and a throttled page
 
 test(
   "a request the server never answered is counted, also when the client left first",
-  { timeout: 120_000 },
-  async () => {
+  { timeout: 30_000 },
+  async (t) => {
     const c = config();
     const held = [];
     let arrived;
@@ -519,12 +533,19 @@ test(
       arrived?.(socket);
     });
     await new Promise((r) => hole.listen(0, "127.0.0.1", r));
-    const start = () => startGate(c, SECRETS, { now: () => 0, sleep: async () => {} });
+    let failed;
+    const handled = new Promise((r) => (failed = r));
+    const log = (line) => line === "upstream error" && failed();
+    const start = () => startGate(c, SECRETS, { log, now: () => 0, sleep: async () => {} });
     const real = c.dial.port;
 
-    const gate = await start();
+    const gate = closing(t, await start(), hole, held);
     c.dial.port = hole.address().port;
     const reached = new Promise((r) => (arrived = r));
+    // the gate's own end of each connection: it sees the client leave later than the client does
+    const accepted = [];
+    const note = ({ socket }) => accepted.push(socket);
+    subscribe("net.server.socket", note);
     const client = net.connect(gate.port, "127.0.0.1", () =>
       client.write(`CONNECT ${AUTHORITY} HTTP/1.1\r\nHost: ${AUTHORITY}\r\n\r\n`),
     );
@@ -535,33 +556,82 @@ test(
       secure.on("error", () => {});
     });
     const upstreamSocket = await reached;
-    await new Promise((r) => client.on("close", r).destroy());
+    unsubscribe("net.server.socket", note);
+    const own = accepted.find((s) => s.remotePort === client.localPort);
+    assert.ok(own, "the gate's socket for this client");
+    const left = new Promise((r) => own.once("close", r));
+    client.destroy();
+    await left;
     assert.equal(gate.stats.upstreamErrors, 0);
-    const counted = new Promise((r) => {
-      Object.defineProperty(gate.stats, "upstreamErrors", {
-        enumerable: true,
-        configurable: true,
-        get: () => 0,
-        set: r,
-      });
-    });
     upstreamSocket.destroy();
-    assert.equal(await counted, 1);
+    await handled;
+    assert.equal(gate.stats.upstreamErrors, 1);
     c.dial.port = real;
     await gate.stop();
 
     // and the gate itself gives up on a connection that never comes
-    const impatient = await start();
+    const impatient = closing(t, await start());
     Object.assign(c.dial, { port: hole.address().port });
     c.connectMs = 50;
     assert.equal(status(await request(impatient.port, "GET", "/fr")), 502);
     c.dial.port = real;
     delete c.connectMs;
     assert.equal((await impatient.stop()).upstreamErrors, 1);
-    for (const s of held) s.destroy();
-    hole.close();
   },
 );
+
+test("a request still waiting when the gate stops is counted as not tested, once", async (t) => {
+  const c = config();
+  const held = [];
+  let arrived;
+  const hole = net.createServer((socket) => {
+    socket.on("error", () => {});
+    held.push(socket);
+    arrived?.();
+  });
+  await new Promise((r) => hole.listen(0, "127.0.0.1", r));
+  let pausing;
+  let failed;
+  const handled = new Promise((r) => (failed = r));
+  const options = {
+    log: (line) => line === "upstream error" && failed(),
+    now: () => 0,
+    // one request is kept waiting for its turn; the others go at once
+    sleep: () => {
+      if (!pausing) return Promise.resolve();
+      pausing();
+      pausing = undefined;
+      return new Promise(() => {});
+    },
+  };
+  const gate = closing(t, await startGate(c, SECRETS, options), hole, held);
+  const real = c.dial.port;
+  c.dial.port = hole.address().port;
+  const reached = new Promise((r) => (arrived = r));
+  const sent = request(gate.port, "GET", "/fr");
+  await reached;
+  const paced = new Promise((r) => (pausing = r));
+  const queued = request(gate.port, "GET", "/en");
+  await paced;
+  c.dial.port = real; // the gate's own last probe reaches the server, and is not counted
+
+  const stats = await gate.stop();
+  const written = JSON.parse(readFileSync(join(c.outDir, "gate-stats.json"), "utf8"));
+  assert.equal(written.session.end, true);
+  assert.deepEqual([written.requests, written.upstreamErrors], [2, 2]);
+  await Promise.all([sent, queued]);
+  for (const s of held) s.destroy(); // the request that was sent now fails: already counted
+  await handled;
+  assert.equal(stats.upstreamErrors, 2);
+});
+
+test("the limit on connecting ends once connected: a slower answer still passes", async (t) => {
+  const c = config();
+  // long enough that connecting here never takes it, shorter than the answer
+  c.connectMs = 2000;
+  const gate = closing(t, await startGate(c, SECRETS, { now: () => 0, sleep: async () => {} }));
+  assert.equal(status(await request(gate.port, "GET", "/slow")), 200);
+});
 
 test("probes refuse what is not the staging server and the ZAP account", async () => {
   const refused = async (more, reason, secrets = SECRETS) => {

@@ -165,6 +165,7 @@ export async function startGate(
     session: { start: false, end: false },
   };
   const pagePaths = new Set();
+  const waiting = new Set(); // one entry per counted request the server has not answered yet
 
   const slots = new Map(); // "" for all requests, and one per op with a rate of its own
   async function pace(key = "", rps = config.rps) {
@@ -361,12 +362,16 @@ export async function startGate(
       pagePaths.add(req.url.split("?")[0]);
       stats.pages.distinct = pagePaths.size;
     }
+    const ticket = {};
+    waiting.add(ticket);
     if (op?.rps) await pace(op.operationId, op.rps);
     const upstream = await send(req.method, req.url, extra, body).catch((e) => {
-      stats.upstreamErrors++; // even when ZAP has given up waiting: this request was not tested
+      // even when ZAP has given up waiting: this request was not tested (unless stop() has counted it)
+      if (waiting.delete(ticket)) stats.upstreamErrors++;
       e.counted = true;
       throw e;
     });
+    waiting.delete(ticket);
     const status = upstream.statusCode;
     // Caddy answers these when the app behind it is down. An api route may answer 503 itself.
     if (status === 502 || status === 504 || (status === 503 && !op)) stats.unavailable++;
@@ -468,6 +473,9 @@ export async function startGate(
     } catch {
       stats.session.end = false;
     }
+    // still waiting for its turn or for the server: not tested either
+    stats.upstreamErrors += waiting.size;
+    waiting.clear();
     writeJson(config.outDir, "gate-stats.json", stats);
     for (const s of sockets) s.destroy();
     await new Promise((resolve) => outer.close(resolve));
