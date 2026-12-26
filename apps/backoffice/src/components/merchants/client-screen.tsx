@@ -37,6 +37,7 @@ import {
 } from "@/lib/merchants";
 import {
   canEditCustomers,
+  CUSTOMER_CLAIM_VIEWS,
   customerAddressToSearch,
   customerTabs,
   fetchCustomerRecord,
@@ -44,7 +45,9 @@ import {
   type CustomerRecord,
   type CustomerTab,
 } from "@/lib/customers";
+import { RECURRING_VIEWS } from "@/lib/recurring-orders";
 import { CustomerClaims } from "../customers/customer-claims";
+import { CustomerRecurring } from "../customers/customer-recurring";
 import { EditCustomer } from "../customers/customer-form-dialog";
 import { CustomerInvoices } from "../customers/customer-invoices";
 import { CustomerSuspension } from "../customers/customer-suspension";
@@ -58,9 +61,9 @@ import { LINK, SectionCard, useRole } from "./shared";
 
 /**
  * A11 (BO-10, DR12): one customer, merchant or private. The head (call, "Modifier" DR13), the key figures, then by role the tabs, in the
- * order of the mockup: orders (DR03), invoices (DR25) and, for the accountant, their payments (DR26), claims (DR21) with the open ones
- * counted on the tab, the addresses and people, then the contracts (DR14 to DR16) and COD payouts (DR30) of a company. The tab and the
- * view of the claims are in the address. A role reads only what it may, so none of its calls is refused.
+ * order of the mockup: orders (DR03), the recurring orders (CMD-11, DR03, not drawn), invoices (DR25) and, for the accountant, their payments
+ * (DR26), claims (DR21) with the open ones counted on the tab, the addresses and people, then the contracts (DR14 to DR16) and COD payouts
+ * (DR30) of a company. The tab and the view of the claims or of the recurring orders are in the address. A role reads only what it may, so none of its calls is refused.
  */
 export function ClientScreen({ id }: { id: string }) {
   const role = useRole();
@@ -145,11 +148,19 @@ function ClientView({
   const openClaims = useOpenClaims(record.id, role, current);
   const content: Record<CustomerTab, () => ReactNode> = {
     commandes: () => <CustomerOrders id={record.id} />,
+    recurrentes: () => (
+      <CustomerRecurring
+        id={record.id}
+        closed={record.status === "closed"}
+        view={RECURRING_VIEWS.find((v) => v === address.view) ?? "live"}
+        onView={(view) => go({ tab: "recurrentes", view })}
+      />
+    ),
     factures: () => <CustomerInvoices id={record.id} role={role} />,
     reclamations: () => (
       <CustomerClaims
         id={record.id}
-        view={address.view}
+        view={CUSTOMER_CLAIM_VIEWS.find((v) => v === address.view) ?? "open"}
         onView={(view) => go({ tab: "reclamations", view })}
         onOpenCount={openClaims.report}
       />
@@ -306,8 +317,10 @@ function ClientView({
         items={items}
         label={t("tabsLabel")}
         value={current}
-        // `items` holds these values only. Another tab starts on the default view of the claims.
-        onChange={(tab) => go({ tab: tab as CustomerTab, view: "open" })}
+        // `items` holds these values only. Another tab starts on its default view.
+        onChange={(tab) =>
+          go({ tab: tab as CustomerTab, view: tab === "recurrentes" ? "live" : "open" })
+        }
         className="min-w-0"
       />
     </>

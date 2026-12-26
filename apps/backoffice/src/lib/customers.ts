@@ -8,6 +8,7 @@ import { canReadClaims } from "./claims";
 import { canReadPayouts } from "./cod";
 import { canSeeInvoices } from "./invoices";
 import { canReadContracts } from "./merchants";
+import { RECURRING_VIEWS, type RecurringViewName } from "./recurring-orders";
 
 // BOR7 BO-10 DR12 DR13: customers, private and merchant (A10, A11).
 
@@ -123,12 +124,19 @@ export const suspensionStepOf = (
 // ---- A11: tabs ------------------------------------------------------------------------------------------------------------------
 
 export type CustomerTab =
-  "commandes" | "factures" | "reclamations" | "adresses" | "conditions" | "reversements";
+  | "commandes"
+  | "recurrentes"
+  | "factures"
+  | "reclamations"
+  | "adresses"
+  | "conditions"
+  | "reversements";
 
 export function customerTabs(role: BackofficeRole, kind: CustomerKind): CustomerTab[] {
   const company = kind === "merchant";
   const tabs: CustomerTab[] = [];
-  if (canReadCustomerOrders(role)) tabs.push("commandes");
+  // CMD-11: the recurring orders follow the orders, under the same right.
+  if (canReadCustomerOrders(role)) tabs.push("commandes", "recurrentes");
   if (canSeeInvoices(role)) tabs.push("factures");
   if (canReadClaims(role)) tabs.push("reclamations");
   tabs.push("adresses");
@@ -149,8 +157,8 @@ export function parseCustomerTab(
 /** The queue views of the claims tab: "mine" and "due soon" belong to the queue screen. */
 export const CUSTOMER_CLAIM_VIEWS = ["open", "resolved", "archived"] as const;
 export type CustomerClaimView = (typeof CUSTOMER_CLAIM_VIEWS)[number];
-/** What the address of A11 holds: the tab (`onglet`) and, on the claims tab, its view (`vue`). */
-export type CustomerAddress = { tab: CustomerTab; view: CustomerClaimView };
+/** What the address of A11 holds: the tab (`onglet`) and, on the claims and recurring tabs, its view (`vue`). */
+export type CustomerAddress = { tab: CustomerTab; view: CustomerClaimView | RecurringViewName };
 
 export function parseCustomerAddress(
   params: URLSearchParams,
@@ -158,13 +166,17 @@ export function parseCustomerAddress(
   kind: CustomerKind,
 ): CustomerAddress {
   const tab = parseCustomerTab(params.get("onglet"), role, kind);
-  const view = tab === "reclamations" ? params.get("vue") : null;
+  const asked = params.get("vue");
+  if (tab === "recurrentes")
+    return { tab, view: RECURRING_VIEWS.find((v) => v === asked) ?? "live" };
+  const view = tab === "reclamations" ? asked : null;
   return { tab, view: CUSTOMER_CLAIM_VIEWS.find((v) => v === view) ?? "open" };
 }
 
 export function customerAddressToSearch({ tab, view }: CustomerAddress): string {
   const params = new URLSearchParams({ onglet: tab });
   if (tab === "reclamations" && view !== "open") params.set("vue", view);
+  if (tab === "recurrentes" && (view === "waiting" || view === "stopped")) params.set("vue", view);
   return params.toString();
 }
 

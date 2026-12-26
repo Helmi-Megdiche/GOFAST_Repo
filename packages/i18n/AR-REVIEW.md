@@ -1882,6 +1882,44 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.client.payments.invoice` | الفاتورة | Facture | [ ] |
 | `backoffice.client.payouts` | تحويلات الدفع عند الاستلام | Reversements COD | [ ] |
 | `backoffice.client.pickup` | نقطة استلام | Point d'enlèvement | [ ] |
+| `backoffice.client.recurring.caption` | الطلبات المتكررة للعميل | Commandes récurrentes du client | [ ] |
+| `backoffice.client.recurring.empty.live` | لا توجد طلبات متكررة جارية. | Aucune commande récurrente en cours. | [ ] |
+| `backoffice.client.recurring.empty.stopped` | لا توجد طلبات متكررة متوقفة. | Aucune commande récurrente arrêtée. | [ ] |
+| `backoffice.client.recurring.empty.waiting` | لا يوجد طلب متكرر في انتظار العميل. | Aucune commande récurrente n'attend le client. | [ ] |
+| `backoffice.client.recurring.error` | تعذر تحميل الطلبات المتكررة. | Impossible de charger les commandes récurrentes. | [ ] |
+| `backoffice.client.recurring.last` | آخر طلب أُرسل | Dernière commande passée | [ ] |
+| `backoffice.client.recurring.loading` | جارٍ تحميل الطلبات المتكررة… | Chargement des commandes récurrentes… | [ ] |
+| `backoffice.client.recurring.next` | الموعد القادم | Prochain passage | [ ] |
+| `backoffice.client.recurring.noneRecently` | لا يوجد خلال آخر 10 أيام مبرمجة | Aucune sur les 10 derniers jours prévus | [ ] |
+| `backoffice.client.recurring.noneYet` | لا يوجد إلى حد الآن | Aucune pour l'instant | [ ] |
+| `backoffice.client.recurring.note` | يدير العميل طلباته المتكررة من فضائه الخاص: لا يمكنك تغييرها هنا. | Le client gère ses commandes récurrentes depuis son espace : vous ne pouvez pas les modifier ici. | [ ] |
+| `backoffice.client.recurring.onlyLatest` | تظهر في القائمة أحدث 50 طلبًا متكررًا فقط. | Seules les 50 plus récentes sont listées. | [ ] |
+| `backoffice.client.recurring.price` | السعر المتفق عليه | Prix convenu | [ ] |
+| `backoffice.client.recurring.reasons.accountSuspended` | حساب العميل موقوف. | Le compte du client est suspendu. | [ ] |
+| `backoffice.client.recurring.reasons.contractRequired` | يتطلب الدفع على الحساب عقدًا مصادقًا عليه. | Le paiement sur compte demande un contrat validé. | [ ] |
+| `backoffice.client.recurring.reasons.creditLimitExceeded` | سيتجاوز الطلب سقف الدين المسموح. | La commande dépasserait l'encours autorisé. | [ ] |
+| `backoffice.client.recurring.reasons.holderGone` | الشخص الذي وافق لم يعد ضمن الحساب. | La personne qui avait donné son accord n'est plus sur le compte. | [ ] |
+| `backoffice.client.recurring.reasons.invoiceOverdue` | للعميل فاتورة متأخرة. | Une facture du client est en retard. | [ ] |
+| `backoffice.client.recurring.reasons.outOfZone` | أحد العنوانين لم يعد ضمن نطاق الخدمة. | Une des adresses n'est plus desservie. | [ ] |
+| `backoffice.client.recurring.reasons.paymentRefused` | رُفض الدفع: اطلب التفاصيل من موظف الطلبات أو من المحاسب. | Le paiement a été refusé : demandez le détail à un agent ou au comptable. | [ ] |
+| `backoffice.client.recurring.reasons.phoneRequired` | لا يوجد في الحساب رقم هاتف مؤكَّد. | Le compte n'a pas de numéro de téléphone confirmé. | [ ] |
+| `backoffice.client.recurring.reasons.priceChanged` | تغيّر السعر أو الرسوم: في انتظار موافقة العميل. | Le prix ou les frais ont changé : en attente de l'accord du client. | [ ] |
+| `backoffice.client.recurring.reasons.priceUnavailable` | لا يتوفر سعر لهذا الطلب. | Aucun prix n'est disponible pour cette commande. | [ ] |
+| `backoffice.client.recurring.reasons.returnFeeDue` | على العميل رصيد من رسوم الإرجاع. | Le client doit un solde de frais de retour. | [ ] |
+| `backoffice.client.recurring.reasons.tooHeavy` | أحد الطرود يتجاوز الوزن الأقصى. | Un colis dépasse le poids maximal. | [ ] |
+| `backoffice.client.recurring.reasons.unavailable` | لم يعد الطلب الأصلي يحتوي على كل معلوماته. | La commande d'origine n'a plus toutes ses informations. | [ ] |
+| `backoffice.client.recurring.reasons.unknown` | تعذّر إرسال الطلب. | La commande n'a pas pu être passée. | [ ] |
+| `backoffice.client.recurring.rhythm` | الوتيرة | Rythme | [ ] |
+| `backoffice.client.recurring.source` | الطلب الأصلي | Commande d'origine | [ ] |
+| `backoffice.client.recurring.state` | الحالة | État | [ ] |
+| `backoffice.client.recurring.status.active` | نشط | Active | [ ] |
+| `backoffice.client.recurring.status.stopped` | متوقف | Arrêtée | [ ] |
+| `backoffice.client.recurring.status.waiting` | في انتظار موافقة العميل | Attend l'accord du client | [ ] |
+| `backoffice.client.recurring.stoppedOn` | منذ <date></date> | Depuis le <date></date> | [ ] |
+| `backoffice.client.recurring.views.live` | الجارية | En cours | [ ] |
+| `backoffice.client.recurring.views.stopped` | المتوقفة | Arrêtées | [ ] |
+| `backoffice.client.recurring.views.waiting` | في انتظار العميل | Attend le client | [ ] |
+| `backoffice.client.recurring.viewsLabel` | تصفية الطلبات المتكررة | Filtrer les commandes récurrentes | [ ] |
 | `backoffice.client.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `backoffice.client.returnBalance` | رصيد المرتجعات غير المدفوع | Solde impayé des retours | [ ] |
 | `backoffice.client.revenue` | رقم المعاملات لـ30 يوما | Chiffre d'affaires 30 j | [ ] |
@@ -1909,6 +1947,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.client.tabs.factures` | الفواتير والتسويات | Factures et règlements | [ ] |
 | `backoffice.client.tabs.reclamations` | الشكاوى | Réclamations | [ ] |
 | `backoffice.client.tabs.reclamationsCounted` | الشكاوى (<n>{count}</n>) | Réclamations (<n>{count}</n>) | [ ] |
+| `backoffice.client.tabs.recurrentes` | الطلبات المتكررة | Commandes récurrentes | [ ] |
 | `backoffice.client.tabs.reversements` | التحويلات | Reversements | [ ] |
 | `backoffice.client.tabsLabel` | أقسام الملف | Rubriques de la fiche | [ ] |
 | `backoffice.client.taxNumber` | المعرّف الجبائي <n></n> | MF <n></n> | [ ] |
@@ -4043,6 +4082,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.detail.printLabelsOf` | طباعة ملصقات الطلب {number} | Imprimer les étiquettes de la commande {number} | [ ] |
 | `backoffice.orders.detail.proofCaptured` | التُقطت في <date></date> | Reçue le <date></date> | [ ] |
 | `backoffice.orders.detail.proofNone` | لم يتم بعد | Pas encore | [ ] |
+| `backoffice.orders.detail.recurring.mark` | طلب متكرر | Commande récurrente | [ ] |
+| `backoffice.orders.detail.recurring.open` | طلب متكرر: عرض الطلبات المتكررة للعميل | Commande récurrente : voir celles du client | [ ] |
 | `backoffice.orders.detail.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `backoffice.orders.detail.service` | العرض | Offre | [ ] |
 | `backoffice.orders.detail.slot` | الفترة: من <start></start> إلى <end></end> | Créneau : <start></start> à <end></end> | [ ] |

@@ -2707,7 +2707,11 @@
         },
         "weightDeclared": "Declared: <weight></weight>",
         "weightMeasured": "Measured: <weight></weight>",
-        "attemptsCount": "Attempts: <n></n>"
+        "attemptsCount": "Attempts: <n></n>",
+        "recurring": {
+          "mark": "Recurring order",
+          "open": "Recurring order: see the customer's recurring orders"
+        }
       },
       "actions": {
         "confirm": "Confirm",
@@ -4847,7 +4851,8 @@
         "adressesUsers": "Addresses and users",
         "factures": "Invoices and payments",
         "reclamations": "Claims",
-        "reclamationsCounted": "Claims (<n>{count}</n>)"
+        "reclamationsCounted": "Claims (<n>{count}</n>)",
+        "recurrentes": "Recurring orders"
       },
       "orders": {
         "caption": "The customer's orders",
@@ -4909,6 +4914,54 @@
       },
       "claims": {
         "openedOn": "Opened on"
+      },
+      "recurring": {
+        "caption": "The customer's recurring orders",
+        "note": "The customer manages their recurring orders from their own space: you cannot change them here.",
+        "viewsLabel": "Filter recurring orders",
+        "views": {
+          "live": "Running",
+          "waiting": "Waiting for the customer",
+          "stopped": "Stopped"
+        },
+        "empty": {
+          "live": "No running recurring order.",
+          "waiting": "No recurring order is waiting for the customer.",
+          "stopped": "No stopped recurring order."
+        },
+        "onlyLatest": "Only the 50 latest are listed.",
+        "loading": "Loading recurring orders…",
+        "error": "The recurring orders could not be loaded.",
+        "source": "Source order",
+        "rhythm": "Rhythm",
+        "next": "Next date",
+        "last": "Last order placed",
+        "price": "Agreed price",
+        "state": "State",
+        "noneYet": "None yet",
+        "noneRecently": "None on the last 10 scheduled days",
+        "status": {
+          "active": "Active",
+          "waiting": "Waiting for the customer's yes",
+          "stopped": "Stopped"
+        },
+        "stoppedOn": "Since <date></date>",
+        "reasons": {
+          "priceChanged": "The price or the fees changed: waiting for the customer's yes.",
+          "accountSuspended": "The customer's account is suspended.",
+          "returnFeeDue": "The customer owes a balance of return fees.",
+          "invoiceOverdue": "One of the customer's invoices is overdue.",
+          "creditLimitExceeded": "The order would exceed the credit limit.",
+          "contractRequired": "Payment on account needs an approved contract.",
+          "outOfZone": "One of the addresses is no longer served.",
+          "tooHeavy": "A parcel is over the maximum weight.",
+          "priceUnavailable": "No price is available for this order.",
+          "phoneRequired": "The account has no verified phone number.",
+          "holderGone": "The person who agreed is no longer on the account.",
+          "unavailable": "The source order no longer has all its details.",
+          "paymentRefused": "The payment was refused: ask an agent or the accountant for the detail.",
+          "unknown": "The order could not be placed."
+        }
       }
     },
     "payouts": {

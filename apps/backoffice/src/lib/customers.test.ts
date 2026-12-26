@@ -127,6 +127,7 @@ describe("BO-10 DR03 DR12 DR14 DR21 DR25 DR30 tabs of A11", () => {
   it("gives each role the tabs it may read, in the order of the mockup", () => {
     expect(customerTabs("operations", "merchant")).toEqual([
       "commandes",
+      "recurrentes",
       "factures",
       "reclamations",
       "adresses",
@@ -135,18 +136,25 @@ describe("BO-10 DR03 DR12 DR14 DR21 DR25 DR30 tabs of A11", () => {
     ]);
     expect(customerTabs("admin", "individual")).toEqual([
       "commandes",
+      "recurrentes",
       "factures",
       "reclamations",
       "adresses",
     ]);
     expect(customerTabs("customer_service", "individual")).toEqual([
       "commandes",
+      "recurrentes",
       "factures",
       "reclamations",
       "adresses",
     ]);
     // No DR25: an agent sees no invoice.
-    expect(customerTabs("agent", "merchant")).toEqual(["commandes", "reclamations", "adresses"]);
+    expect(customerTabs("agent", "merchant")).toEqual([
+      "commandes",
+      "recurrentes",
+      "reclamations",
+      "adresses",
+    ]);
     expect(customerTabs("management", "merchant")).toEqual([
       "factures",
       "reclamations",
@@ -165,6 +173,22 @@ describe("BO-10 DR03 DR12 DR14 DR21 DR25 DR30 tabs of A11", () => {
     expect(parseCustomerTab("conditions", "agent", "merchant")).toBe("commandes");
     expect(parseCustomerTab("factures", "agent", "merchant")).toBe("commandes");
     expect(parseCustomerTab(null, "accountant", "merchant")).toBe("factures");
+  });
+  const address2 = (search: string) =>
+    parseCustomerAddress(new URLSearchParams(search), "agent", "individual");
+  it("CMD-11: reads and writes the view of the recurring orders tab", () => {
+    expect(address2("onglet=recurrentes")).toEqual({ tab: "recurrentes", view: "live" });
+    expect(address2("onglet=recurrentes&vue=waiting").view).toBe("waiting");
+    expect(address2("onglet=recurrentes&vue=resolved").view).toBe("live");
+    expect(customerAddressToSearch({ tab: "recurrentes", view: "stopped" })).toBe(
+      "onglet=recurrentes&vue=stopped",
+    );
+    expect(customerAddressToSearch({ tab: "recurrentes", view: "live" })).toBe(
+      "onglet=recurrentes",
+    );
+    expect(customerAddressToSearch({ tab: "recurrentes", view: "open" })).toBe(
+      "onglet=recurrentes",
+    );
   });
   const address = (search: string, role: "operations" | "agent" = "operations") =>
     parseCustomerAddress(new URLSearchParams(search), role, "merchant");
