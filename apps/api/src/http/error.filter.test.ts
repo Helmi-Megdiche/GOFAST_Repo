@@ -57,6 +57,10 @@ describe("safeMessage (the message the 5xx line of the log may carry, S7)", () =
       );
     const url = `https://mail.example/v1/send?name=Foulen%20BenFoulen&note=${"b".repeat(80)}&to=foulen@example.tn`;
     expect(safeMessage(new Error(`GET ${url} failed`))).toBe("GET [removed] failed");
+    // a phone number written with spaces that touches the address leaves no digit behind
+    for (const joined of ["20 111 001/foulen@example.tn", "phone=20 111 001&to=foulen@example.tn"])
+      expect(safeMessage(new Error(`notify ${joined}`))).not.toMatch(/\d|foulen|example/);
+    expect(safeMessage(new Error("foulen@example1234567.1 9"))).toBe("[removed]");
     expect(safeMessage(new Error("a@b@example.tn, 20111001@example.tn"))).toBe(
       "[removed], [removed]",
     );

@@ -49,11 +49,14 @@ export function describe(error: unknown): string {
   return parts.join(" ");
 }
 
-/** A phone number, wherever it sits in a text. */
+/** A phone number, wherever it sits in a text. Taken out first: one written with spaces may touch an e-mail address. */
 const PHONE = /\+?\d[\d\s().-]{6,}\d/g;
-/** A run of characters that can hold an e-mail address, and whether it holds one. GH-682: two steps, so a long run is read once. */
+/**
+ * A run of characters that can hold an e-mail address, and whether it holds one, or what is left of one whose domain held a phone number.
+ * GH-682: two steps, so a long run is read once.
+ */
 const RUN = /[^\s()<>,;]+/g;
-const EMAIL = /[^@]@[^@]+\.[^@]/;
+const EMAIL = /[^@]@(?:[^@]+\.[^@]|[^@]*\[removed\])/;
 
 /**
  * The message of an error the API did not expect, for the 5xx line of the log (S7, #161). A database error (a Postgres code on it or on its
@@ -68,8 +71,8 @@ export function safeMessage(error: unknown): string | undefined {
   }
   if (!(error instanceof Error) || /^Failed query/i.test(error.message)) return undefined;
   return error.message
-    .replace(RUN, (run) => (EMAIL.test(run) ? "[removed]" : run))
     .replace(PHONE, "[removed]")
+    .replace(RUN, (run) => (EMAIL.test(run) ? "[removed]" : run))
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 200);
