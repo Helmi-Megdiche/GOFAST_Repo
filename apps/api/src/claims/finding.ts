@@ -61,6 +61,8 @@ export function reportOf(
   body: { category: string; found_on?: string; found_time?: string },
   lateReason: string | null,
   at: Date,
+  /** When the customer reported it: the delay is judged against this, the future against `at`. */
+  reportedAt: Date = at,
 ): Report | undefined {
   if (!hasReportDelay(body.category)) return undefined;
   const finding: Finding = { foundOn: body.found_on!, foundTime: body.found_time ?? null };
@@ -82,7 +84,7 @@ export function reportOf(
         },
         dates.reportDelayHours,
       );
-      if (until === null || at.getTime() <= until) return { lateReason: null };
+      if (until === null || reportedAt.getTime() <= until) return { lateReason: null };
       if (lateReason === null) throw refused("found_on", "reportedLate");
       return { lateReason };
     },

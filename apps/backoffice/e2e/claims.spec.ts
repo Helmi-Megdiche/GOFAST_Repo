@@ -245,12 +245,12 @@ test("DR21: operations gives a claim to someone and sorts it", async ({ page }) 
     "acc-agent",
   );
   await actions(page).getByRole("combobox", { name: "Priorité" }).selectOption("high");
-  await actions(page).getByRole("combobox", { name: "Sujet" }).selectOption("damage");
-  await expect(page.locator("main h1")).toHaveText("Colis endommagé");
+  await actions(page).getByRole("combobox", { name: "Sujet" }).selectOption("delay");
+  await expect(page.locator("main h1")).toHaveText("Retard de livraison");
   expect(sent(fake, "PATCH", "/v1/tickets/T-2044").map((c) => c.body)).toEqual([
     { assignee_id: "acc-agent" },
     { priority: "high" },
-    { category: "damage" },
+    { category: "delay" },
   ]);
 });
 
@@ -1126,3 +1126,204 @@ test("BO-12 DR21 live: a new claim appears on A15, the loaded pages and the new-
   await expect(rows(page)).toHaveCount(6);
   await expect(code).toHaveValue("FG-Q2PV");
 });
+
+const newDialog = (page: Page) => page.getByRole("dialog", { name: "Nouveau ticket" });
+async function fillNewTicket(page: Page) {
+  await page.goto("/fr/reclamations");
+  await page.getByRole("button", { name: "Nouveau ticket" }).click();
+  const dialog = newDialog(page);
+  await dialog.getByLabel("Numéro de commande").fill("FG-Q2PV-6XKB");
+  await dialog.getByLabel("Sujet").selectOption("delay");
+  await dialog.getByLabel("Message").fill("Le colis a du retard.");
+  return dialog;
+}
+const openTicket = (page: Page) =>
+  newDialog(page).getByRole("button", { name: "Ouvrir le ticket" });
+type NewBody = { attachment_ids?: string[] };
+
+test("BO-12: a new ticket takes a PDF, which is on the opened ticket; closing keeps the draft", async ({
+  page,
+}) => {
+  const { api, fake } = await signIn(page, "agent");
+  const dialog = await fillNewTicket(page);
+  await expect(dialog.getByRole("button", { name: "Joindre" })).toHaveAccessibleDescription(/5 Mo/);
+  await attach(page, pdf());
+  await expect(pickedRow(page, "constat.pdf")).toContainText("Prêt");
+  await expect(dialog).toContainText("Le client recevra ces fichiers.");
+  // A cancelled file window does not close the dialog.
+  await dialog.locator('input[type="file"]').dispatchEvent("cancel", { bubbles: true });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Annuler" }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole("button", { name: "Nouveau ticket" }).click();
+  await expect(pickedRow(page, "constat.pdf")).toContainText("Prêt");
+  await expect(dialog.getByLabel("Message")).toHaveValue("Le colis a du retard.");
+  await openTicket(page).click();
+  await expect(page).toHaveURL(/\/fr\/reclamations\/T-2050$/);
+  await expect(tile(page, "constat.pdf")).toBeVisible();
+  expect((sent(fake, "POST", "/v1/tickets")[0]!.body as NewBody).attachment_ids).toEqual(["up-1"]);
+  expect(api.state.uploadRequests).toHaveLength(1);
+});
+
+test("BO-12: a new ticket waits for its uploads; a refused file blocks until it is removed", async ({
+  page,
+}) => {
+  const { api, fake } = await signIn(page, "agent");
+  const dialog = await fillNewTicket(page);
+  let release = () => {};
+  api.state.holdUpload = new Promise<void>((done) => (release = done));
+  api.state.refuseUpload = [422, "infected"];
+  await attach(page, pdf("virus.pdf"));
+  await expect(openTicket(page)).toBeDisabled();
+  release();
+  await expect(pickedRow(page, "virus.pdf")).toContainText("L'antivirus a refusé ce fichier.");
+  await openTicket(page).click();
+  await expect(
+    dialog.getByText("Retirez ou réessayez les fichiers refusés avant d'envoyer."),
+  ).toBeVisible();
+  expect(sent(fake, "POST", "/v1/tickets")).toHaveLength(0);
+  await remove(page, "virus.pdf").click();
+  await expect(dialog.getByRole("button", { name: "Joindre" })).toBeFocused();
+  await openTicket(page).click();
+  await expect(page).toHaveURL(/T-2050$/);
+  expect(sent(fake, "POST", "/v1/tickets")[0]!.body).not.toHaveProperty("attachment_ids");
+});
+
+test("R202 BO-12: a new ticket's lost upload is retried; an expired one is sent again", async ({
+  page,
+}) => {
+  const { api, fake } = await signIn(page, "agent");
+  const dialog = await fillNewTicket(page);
+  api.state.loseUpload = 1;
+  await attach(page, pdf());
+  await retry(page, "constat.pdf").click();
+  await expect(pickedRow(page, "constat.pdf")).toContainText("Prêt");
+  const [first, again] = api.state.uploadRequests;
+  expect(again!.key).toBe(first!.key);
+  api.state.uploads.clear();
+  await openTicket(page).click();
+  await expect(dialog.getByText(/Un fichier joint n'est plus disponible/)).toBeVisible();
+  await expect(retry(page, "constat.pdf")).toBeVisible();
+  await retry(page, "constat.pdf").click();
+  await expect(pickedRow(page, "constat.pdf")).toContainText("Prêt");
+  await openTicket(page).click();
+  await expect(page).toHaveURL(/T-2050$/);
+  await expect(tile(page, "constat.pdf")).toBeVisible();
+  expect(sent(fake, "POST", "/v1/tickets")).toHaveLength(2);
+});
+
+const subject = (page: Page) => actions(page).getByRole("combobox", { name: "Sujet" });
+const patches = (fake: Fake) => sent(fake, "PATCH", "/v1/tickets/T-2039").map((c) => c.body);
+
+test("T48 R801 BO-12: a subject changed to damage asks the date first; cancel keeps the old one", async ({
+  page,
+}) => {
+  const { fake } = await signIn(page, "customer_service");
+  await page.goto("/fr/reclamations/T-2039");
+  await subject(page).selectOption("damage");
+  const dialog = page.getByRole("dialog", { name: "Changer le sujet : Colis endommagé" });
+  await expect(dialog).toContainText("Le client voit cette date.");
+  await expect(subject(page)).toHaveValue("billing");
+  await dialog.getByRole("button", { name: "Annuler" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(subject(page)).toBeFocused();
+  await expect(subject(page)).toHaveValue("billing");
+  expect(patches(fake)).toEqual([]);
+
+  await subject(page).selectOption("damage");
+  const submit = dialog.getByRole("button", { name: "Changer le sujet" });
+  await submit.click();
+  await expect(dialog.getByText("Indiquez la date de la constatation.")).toBeVisible();
+  expect(patches(fake)).toEqual([]);
+  await dialog.getByLabel(frCatalog.claims.new.foundOn).fill("2026-12-21");
+  await dialog.getByLabel("Heure (si connue)").fill("09:30");
+  await submit.click();
+  await expect(dialog).toBeHidden();
+  await expect(subject(page)).toBeFocused();
+  await expect(subject(page)).toHaveValue("damage");
+  await expect(order(page)).toContainText("Constaté le");
+  await expect(order(page)).toContainText(/09\D+30/);
+  expect(patches(fake)).toEqual([
+    { category: "damage", found_on: "2026-12-21", found_time: "09:30" },
+  ]);
+  // The stored date is kept: loss goes straight.
+  await subject(page).selectOption("loss");
+  await expect(subject(page)).toHaveValue("loss");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(patches(fake).at(-1)).toEqual({ category: "loss" });
+});
+
+test("T48 R801 BO-12: a late change asks a reason; another refusal keeps what was typed", async ({
+  page,
+}) => {
+  const { api, fake } = await signIn(page, "customer_service");
+  await page.goto("/fr/reclamations/T-2039");
+  await subject(page).selectOption("loss");
+  const dialog = page.getByRole("dialog");
+  const submit = dialog.getByRole("button", { name: "Changer le sujet" });
+  const foundOn = dialog.getByLabel(frCatalog.claims.new.foundOn);
+  const reason = dialog.getByLabel("Motif de la prise en charge hors délai");
+  const late = dialog.getByText(frCatalog.backoffice.claims.actions.toDated.late);
+  await foundOn.fill("2026-12-01");
+  await submit.click();
+  await expect(late).toBeVisible();
+  await expect(dialog.getByText(frCatalog.backoffice.claims.errors.reportedLate)).toHaveCount(0);
+  await expect(reason).toBeFocused();
+  await reason.fill("Appel reçu en retard.");
+  await foundOn.fill("2026-12-02");
+  await expect(reason).toHaveCount(0);
+  await expect(late).toHaveCount(0);
+  await submit.click();
+  await expect(reason).toHaveValue("");
+  await submit.click();
+  await expect(dialog.getByText("Saisissez le motif.", { exact: true })).toBeVisible();
+  await reason.fill("Appel reçu en retard.");
+  api.state.refuseChange = { status: 503, body: {} };
+  await submit.click();
+  await expect(dialog.getByText(/Le service ne répond pas/)).toBeVisible();
+  await expect(late).toHaveCount(0);
+  await expect(foundOn).toHaveValue("2026-12-02");
+  await expect(reason).toHaveValue("Appel reçu en retard.");
+  await submit.click();
+  await expect(dialog).toBeHidden();
+  await expect(order(page)).toContainText("Appel reçu en retard.");
+  expect(patches(fake).at(-1)).toEqual({
+    category: "loss",
+    found_on: "2026-12-02",
+    late_reason: "Appel reçu en retard.",
+  });
+});
+
+for (const [locale, t] of [
+  [LOCALES[0], frCatalog],
+  [LOCALES[1], arCatalog],
+] as const)
+  test(`BO-12 (${locale.code}): the new-ticket window with a file and the date window fit 360 px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await signIn(page, "customer_service");
+    await page.goto(`/${locale.code}/reclamations`);
+    await page.locator("main [data-new-ticket]").click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel(t.backoffice.claims.new.category).selectOption("damage");
+    await page
+      .locator('input[type="file"]')
+      .setInputFiles([pdf("un-constat-au-nom-vraiment-tres-long-du-colis-abime.pdf")]);
+    await expect(dialog.locator('[data-file="ready"]')).toHaveCount(1);
+    await checkPage(page, locale);
+    const fits = () => dialog.evaluate((d) => d.scrollWidth <= d.clientWidth);
+    expect(await fits()).toBe(true);
+
+    await page.goto(`/${locale.code}/reclamations/T-2039`);
+    await page
+      .getByRole("combobox", { name: t.backoffice.claims.actions.category })
+      .selectOption("damage");
+    await dialog.getByLabel(t.claims.new.foundOn).fill("2026-12-01");
+    await dialog
+      .getByRole("button", { name: t.backoffice.claims.actions.toDated.submit, exact: true })
+      .click();
+    await expect(dialog.getByLabel(t.backoffice.claims.new.lateReason)).toBeFocused();
+    await checkPage(page, locale);
+    expect(await fits()).toBe(true);
+  });

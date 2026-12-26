@@ -80,6 +80,7 @@ describe("T48 R801: the refusals of the finding", () => {
     [422, "found_on", "inFuture", "foundInFuture"],
     [422, "found_on", "beforePickup", "foundBeforePickup"],
     [422, "found_on", "reportedLate", "reportedLate"],
+    [422, "found_on", "alreadyStated", "foundAlreadyStated"],
   ])("%i on %s (%s) is %s", (status, name, reason, refusal) => {
     expect(claimRefusalOf(status, body(name, reason))).toBe(refusal);
   });

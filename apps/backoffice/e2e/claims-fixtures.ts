@@ -42,6 +42,8 @@ export const contactFile = (over: Partial<ContactFile> = {}): ContactFile => ({
 });
 
 const HOUR = 3_600_000;
+/** Found before this day: after R801's delay, taken only with a reason. */
+const LATE_BEFORE = "2026-12-20";
 /**
  * The time of these tests, for the answers and for the page: noon in Tunis. On the real clock, an answer due in 25 minutes reads "Demain" from
  * 23:35 on, and the queue test failed every night.
@@ -202,6 +204,8 @@ export function claimsApi(
     loseMessage: 0,
     /** The next POST /v1/credit-notes is refused with this reason. */
     refuseCredit: null as string | null,
+    /** The next PATCH of a ticket gets this answer. */
+    refuseChange: null as Reply | null,
     replays: new Map<string, Reply>(),
     uploads: new Map<string, Upload>(),
     /** Every upload request, with its key and the name it carried. */
@@ -383,10 +387,38 @@ export function claimsApi(
     return reply;
   }
 
+  /** The rules of PATCH on the finding (R801), as the API applies them. */
+  function findingProblem(t: Stored, body: components["schemas"]["TicketUpdate"]): Reply | null {
+    const dated = (c?: string) => c === "damage" || c === "loss";
+    const given = (["found_on", "found_time", "late_reason"] as const).filter((k) => body[k]);
+    if (given.length && !dated(body.category))
+      return error(400, "VALIDATION_FAILED", "notAllowed", given[0]);
+    if (given.length && !body.found_on)
+      return error(400, "VALIDATION_FAILED", "required", "found_on");
+    if (body.category && body.category !== t.category && t.contact)
+      return error(422, "RULE_REFUSED", "contactCategory", "category");
+    if (body.found_on && t.found_on) return error(422, "RULE_REFUSED", "alreadyStated", "found_on");
+    if (body.category !== t.category && dated(body.category) && !t.found_on && !body.found_on)
+      return error(400, "VALIDATION_FAILED", "required", "found_on");
+    if (body.found_on && body.found_on < LATE_BEFORE && !body.late_reason)
+      return error(422, "RULE_REFUSED", "reportedLate", "found_on");
+    return null;
+  }
+
   function change(t: Stored, call: Call): Reply {
     const body = call.body as components["schemas"]["TicketUpdate"];
     if (t.state === "archived") return error(409, "STATE_CONFLICT", "archived");
     if (!canAct(t)) return error(403, "ACCESS_DENIED");
+    const refused = state.refuseChange ?? findingProblem(t, body);
+    state.refuseChange = null;
+    if (refused) return refused;
+    if (body.found_on) {
+      const late = body.found_on < LATE_BEFORE;
+      t.found_on = body.found_on;
+      t.found_time = body.found_time ?? null;
+      t.late_reason = late ? body.late_reason! : null;
+      t.report_due_at = iso(late ? -48 * HOUR : 26 * HOUR);
+    }
     if (body.priority) t.priority = body.priority;
     if (body.category) t.category = body.category;
     if (body.assignee_id !== undefined)
@@ -460,17 +492,25 @@ export function claimsApi(
       return keyed(call, () => {
         const body = call.body as components["schemas"]["TicketInput"];
         if (body.order_code !== "FG-Q2PV-6XKB") return error(422, "RULE_REFUSED", "orderNotFound");
-        // Found before the 20th: after R801's delay, taken only with a reason.
-        const late = body.found_on !== undefined && body.found_on < "2026-12-20";
+        const late = body.found_on !== undefined && body.found_on < LATE_BEFORE;
         if (late && !body.late_reason)
           return error(422, "RULE_REFUSED", "reportedLate", "found_on");
+        const files = (body.attachment_ids ?? []).map((id) => state.uploads.get(id));
+        if (files.some((f) => !f || f.sent))
+          return error(422, "RULE_REFUSED", "attachmentNotFound", "attachment_ids");
+        const first = message("staff", "Nadia B.", body.message);
+        for (const file of files as Upload[]) {
+          file.sent = true;
+          const { id, name, content_type, size_bytes } = file;
+          first.attachments.push({ id, name, content_type, size_bytes });
+        }
         const created = ticket("T-2050", {
           category: body.category,
           ...(body.found_on
             ? { found_on: body.found_on, found_time: body.found_time ?? null }
             : {}),
           ...(late ? { report_due_at: iso(-48 * HOUR), late_reason: body.late_reason! } : {}),
-          messages: [message("staff", "Nadia B.", body.message)],
+          messages: [first],
         });
         state.tickets.push(created);
         return { status: 201, body: { ref: created.ref } };
