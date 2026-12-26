@@ -1504,6 +1504,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.cash.export.columns.countedAt` | تاريخ العدّ | Compté le | [ ] |
 | `backoffice.cash.export.columns.countedBy` | عدّه | Compté par | [ ] |
 | `backoffice.cash.export.columns.countedMillimes` | المعدود (مليم) | Compté (millimes) | [ ] |
+| `backoffice.cash.export.columns.decidedAt` | تاريخ القرار | Décidé le | [ ] |
 | `backoffice.cash.export.columns.decidedBy` | قرّره | Décidé par | [ ] |
 | `backoffice.cash.export.columns.decisionReason` | سبب القرار | Motif de la décision | [ ] |
 | `backoffice.cash.export.columns.declaredMillimes` | المبلغ الذي أعلنه السائق (مليم) | Déclaré par le livreur (millimes) | [ ] |

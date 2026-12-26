@@ -4107,6 +4107,7 @@
           "countedAt": "Counted on",
           "countedBy": "Counted by",
           "decidedBy": "Decided by",
+          "decidedAt": "Decided on",
           "decisionReason": "Reason for the decision"
         }
       }

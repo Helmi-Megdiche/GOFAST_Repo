@@ -56,6 +56,12 @@ describe("csvCell (RFC 4180 and formula guard)", () => {
   it.each(["=1+1", "+1", "-1", "@x", "\tx", "\rx"])("guards %j with a leading apostrophe", (v) => {
     expect(csvCell(v).replace(/^"/, "")).toMatch(/^'/);
   });
+  it("guards a formula after a `;` or a line break, where a spreadsheet may cut the cell", () => {
+    expect(csvCell("vu;=1+1")).toBe("vu;'=1+1");
+    expect(csvCell("vu; @x;-2")).toBe("vu; '@x;'-2");
+    expect(csvCell("vu\n+1")).toBe(`"vu\n'+1"`);
+    expect(csvCell("a-b; c=d")).toBe("a-b; c=d");
+  });
   it("quotes a guarded value that also needs quotes", () => {
     expect(csvCell("=A1,B1")).toBe(`"'=A1,B1"`);
   });

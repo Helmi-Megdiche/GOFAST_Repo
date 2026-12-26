@@ -11,6 +11,7 @@ import { EXPORT_MAX_ROWS } from "@/lib/orders-export";
 import { ltrNumber } from "../format";
 import { saveFile } from "../save-file";
 import { useSession } from "../session";
+import { useMounted } from "../use-mounted";
 
 type Outcome = "none" | "failed" | "truncated";
 
@@ -37,6 +38,7 @@ export function CashExportButton({
   const [outcome, setOutcome] = useState<Outcome>("none");
   // A ref, not the state: two clicks in the same tick must not start two exports.
   const running = useRef(false);
+  const mounted = useMounted();
 
   const run = async () => {
     if (running.current || disabled) return;
@@ -45,6 +47,8 @@ export function CashExportButton({
     setOutcome("none");
     try {
       const answer = await collectCashSessions(client, query);
+      // The filters changed meanwhile (the button is keyed on them): this file would be the one of the old filters.
+      if (!mounted.current) return;
       if (answer.status === "unauthorized") return reloadSession();
       if (answer.status !== "ok") return setOutcome("failed");
       const labels: CashCsvLabels = {
@@ -72,6 +76,7 @@ export function CashExportButton({
           driverReason: t("panel.driverReason"),
           decision: t("resolve.legend"),
           decidedBy: columns("decidedBy"),
+          decidedAt: columns("decidedAt"),
           decisionReason: columns("decisionReason"),
           receiptDriver: t("panel.receiptDriver"),
           receiptCashier: t("panel.receiptCashier"),

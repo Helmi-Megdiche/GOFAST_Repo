@@ -828,7 +828,7 @@ test(`${ZB5} the accountant downloads every page of the address filters, with wh
   ]);
   const [header, ...rows] = parseCsv(text);
   expect(header!.join(",")).toBe(
-    "Livreur,Ouverte le,Statut,Frais de port (millimes),Frais de port,COD (millimes),COD,Attendu (millimes),Attendu,Déclaré par le livreur (millimes),Déclaré par le livreur,Compté (millimes),Compté,Écart (millimes),Écart,Compté le,Compté par,Motif du comptage,Réponse du livreur,Motif du livreur,Décision,Décidé par,Motif de la décision,Reçu du livreur,Reçu du caissier",
+    "Livreur,Ouverte le,Statut,Frais de port (millimes),Frais de port,COD (millimes),COD,Attendu (millimes),Attendu,Déclaré par le livreur (millimes),Déclaré par le livreur,Compté (millimes),Compté,Écart (millimes),Écart,Compté le,Compté par,Motif du comptage,Réponse du livreur,Motif du livreur,Décision,Décidé par,Décidé le,Motif de la décision,Reçu du livreur,Reçu du caissier",
   );
   const money = ["16500", "16,500 TND", "48500", "48,500 TND", "65000", "65,000 TND"];
   expect(rows.map((row) => row.map(spaces))).toEqual([
@@ -837,19 +837,20 @@ test(`${ZB5} the accountant downloads every page of the address filters, with wh
       "2026-12-10 08:00",
       "Remise en retard, COD bloqué",
       ...money,
-      ...Array(16).fill(""),
+      ...Array(17).fill(""),
     ],
     [
       ...["Walid M.", "2026-12-10 08:00", "Écart à justifier", ...money],
       ...["65000", "65,000 TND", "60000", "60,000 TND", "-5000", "\u22125,000 TND"],
       ...["2026-12-10 17:00", "Nadia B.", "Billet manquant", "Pas d'accord avec le comptage"],
-      ...["Je conteste", "", "", "", "", ""],
+      ...["Je conteste", "", "", "", "", "", ""],
     ],
     [
       ...["'=Maya Z.", "2026-12-10 00:30", "Clôturée", ...money],
       ...["65000", "65,000 TND", "60000", "60,000 TND", "-5000", "\u22125,000 TND"],
       ...["2026-12-10 17:00", "Nadia B.", "'- billet manquant", "D'accord avec le comptage"],
       ...["'@voir avec moi", "Transmis à la direction / Écart justifié", "Nadia B. / Sonia A."],
+      "2026-12-11 10:00 / 2026-12-12 10:00",
       ...["'+ sans preuve / Reçu retrouvé", "RC-2026-0001", "RC-2026-0002"],
     ],
   ]);
@@ -881,6 +882,38 @@ test(`${ZB5} a failed page downloads nothing and says so`, async ({ page }) => {
   await exportButton(page).click();
   await expect(page.getByText("L'export a échoué. Aucun fichier n'a été créé.")).toBeVisible();
   expect(downloads).toBe(0);
+});
+
+test(`${ZB5} a filter changed during the export: no file of the old filters`, async ({ page }) => {
+  await openExport(page, (query) =>
+    query.get("status") === "closed"
+      ? { status: 200, body: { items: [ITEMS[4]], next_cursor: null } }
+      : exportPages(query),
+  );
+  let downloads = 0;
+  page.on("download", () => downloads++);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/v1/cash-sessions?*limit=100*", async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await exportButton(page).click();
+  await expect(page.getByRole("button", { name: "Export en cours…" })).toBeVisible();
+  await page.getByRole("button", { name: "Clôturée", exact: true }).click();
+  await expect(page).toHaveURL(/status=closed/);
+  await expect(exportButton(page)).toHaveAttribute("aria-disabled", "false");
+  const lastPage = page.waitForResponse((r) => r.url().includes("cursor=p2"));
+  release();
+  await (await lastPage).finished();
+  // A new export works, and its file is the only one.
+  const { text } = await csvOf(page);
+  expect(
+    parseCsv(text)
+      .slice(1)
+      .map((row) => row[0]),
+  ).toEqual(["Yosr L."]);
+  expect(downloads).toBe(1);
 });
 
 test(`${ZB5} an export stopped at the cap says it is cut`, async ({ page }) => {

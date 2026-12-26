@@ -64,7 +64,7 @@ describe("ZB5 FIN-06 DR27 DR29 cashToCsv", () => {
     const { text, header } = rows(session());
     expect(text.startsWith("\uFEFF")).toBe(true);
     expect(header).toBe(
-      "driver,opened,status,freightMillimes,freight,codMillimes,cod,expectedMillimes,expected,declaredMillimes,declared,countedMillimes,counted,gapMillimes,gap,countedAt,countedBy,countReason,driverAnswer,driverReason,decision,decidedBy,decisionReason,receiptDriver,receiptCashier",
+      "driver,opened,status,freightMillimes,freight,codMillimes,cod,expectedMillimes,expected,declaredMillimes,declared,countedMillimes,counted,gapMillimes,gap,countedAt,countedBy,countReason,driverAnswer,driverReason,decision,decidedBy,decidedAt,decisionReason,receiptDriver,receiptCashier",
     );
   });
   it("leaves a null empty, never 0, and writes Tunis times", () => {
@@ -129,6 +129,7 @@ describe("ZB5 FIN-06 DR27 DR29 cashToCsv", () => {
     );
     expect(c.decision).toBe("escalated / unjustified");
     expect(c.decidedBy).toBe("Nadia B. / Sonia A.");
+    expect(c.decidedAt).toBe("2026-12-11 10:00 / 2026-12-12 10:00");
     expect(c.decisionReason).toBe("No proof / Confirmed");
   });
   it("gives each party's receipt and the status the screen shows", () => {

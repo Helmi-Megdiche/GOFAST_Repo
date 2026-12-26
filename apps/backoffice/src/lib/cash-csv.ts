@@ -28,6 +28,7 @@ export const CASH_CSV_COLUMNS = [
   "driverReason",
   "decision",
   "decidedBy",
+  "decidedAt",
   "decisionReason",
   "receiptDriver",
   "receiptCashier",
@@ -45,7 +46,7 @@ export type CashCsvLabels = {
   unjustified: string;
 };
 
-const join = (parts: (string | undefined)[]) => parts.filter(Boolean).join(" / ");
+const join = (parts: (string | null | undefined)[]) => parts.filter(Boolean).join(" / ");
 
 export function cashToCsv(
   sessions: readonly CashSession[],
@@ -87,6 +88,7 @@ export function cashToCsv(
         resolution ? labels[resolution.decision] : undefined,
       ]),
       join([escalation?.by.name, resolution?.by.name]),
+      join([escalation, resolution].map((d) => d && tunisStamp(d.at))),
       join([escalation?.reason, resolution?.reason]),
       receipts(s, "driver"),
       receipts(s, "cashier"),

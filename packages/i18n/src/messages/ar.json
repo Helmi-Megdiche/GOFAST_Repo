@@ -4107,6 +4107,7 @@
           "countedAt": "تاريخ العدّ",
           "countedBy": "عدّه",
           "decidedBy": "قرّره",
+          "decidedAt": "تاريخ القرار",
           "decisionReason": "سبب القرار"
         }
       }
