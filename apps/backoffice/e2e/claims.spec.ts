@@ -347,7 +347,11 @@ for (const [{ code: locale, dir }, t] of [
 
     const card = page.getByRole("region", { name: texts.order.title });
     await expect(card).toContainText(
-      locale === "ar" ? "بعد انتهاء مهلة 48 ساعة" : texts.order.after.replace("{hours}", "48"),
+      {
+        fr: "Après le délai de 48 h",
+        ar: "بعد انتهاء مهلة 48 ساعة",
+        en: "After the 48 h limit",
+      }[locale],
     );
     await expect(card).toContainText(texts.order.foundOn);
     await expect(card).toContainText(texts.order.lateReason);
