@@ -191,6 +191,7 @@ export function one(role, work) {
     waf: stats?.waf ?? ready?.waf ?? "unknown",
     requests: stats?.requests ?? 0,
     pages: stats?.pages ?? { requests: 0, ok: 0, distinct: 0 },
+    quick,
     active,
     spider,
     dropped: found.dropped,
@@ -226,6 +227,7 @@ function broken(role, report) {
     waf: "unknown",
     requests: 0,
     pages: { requests: 0, ok: 0, distinct: 0 },
+    quick: false,
     active: "not run",
     spider: "not run",
     dropped: 0,
@@ -268,7 +270,7 @@ export function merge(reports, accepted, run = "") {
   }
   const failed = list.some((f) => f.risk === "High" || (f.risk === "Medium" && !f.accepted));
   const exit = !reports.length || reports.some((r) => !r.complete) ? 3 : failed ? 1 : 0; // MUT-exit
-  const sample = reports.some((r) => r.active === "cut"); // only a quick run may be cut and complete
+  const sample = reports.some((r) => r.quick); // few rules, and cuts are allowed
   return {
     exit,
     run,

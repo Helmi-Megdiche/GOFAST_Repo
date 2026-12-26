@@ -24,7 +24,7 @@ From a PC with Docker, Node 24 and the VPN on, in Linux or WSL (Git Bash is not 
      | bash infra/proof/zap/zap.sh staging --out zap-passive
    ```
 
-4. The active pass, 3 hours a role at most. Sessions last 4 hours, so run four roles at a time, all at once (`--jobs 4`), with new accounts lines for each group:
+4. The active pass, 3 hours a role at most (on the local stack the longest role, admin, took 35 minutes). Sessions last 4 hours, so run four roles at a time, all at once (`--jobs 4`), with new accounts lines for each group:
 
    ```
    ssh <login>@<server> sudo bash /opt/gofast/repo/infra/proof/zap/accounts.sh on staging \

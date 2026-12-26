@@ -445,6 +445,11 @@ test("report: a job that did not run, or was cut at its limit, is incomplete", (
   assert.match(quick.md(), /\| cut \|/);
   assert.match(quick.md(), /Result: pass \(a quick sample, not evidence\)/);
   assert.match(done.md(), /Result: pass\n/);
+  // a quick run says so whatever was cut: nothing, or the page search only
+  const short = TOOK("activeScan", "00:01:20");
+  const cutSearch = TOOK("spider", "00:02:00") + TOOK("passiveScan-wait", "00:00:05") + short;
+  for (const log of [BEFORE + short, cutSearch])
+    assert.match(report({ level: "quick", log }).md(), /Result: pass \(a quick sample, not/);
   const wait = TOOK("passiveScan-wait", "00:00:05");
   assert.equal(report({ log: wait }).status, 3, "no spider");
   assert.equal(report({ log: TOOK("spider", "00:10:00") + wait }).status, 3);
