@@ -213,6 +213,19 @@ test.describe("the delivery day", () => {
       .filter({ hasText: who.name });
   }
 
+  /** A06: the driver's card says why, and has neither the app's offer nor the yes by phone. */
+  async function notOffered(order: Order, reason: string) {
+    const card = await driverCard(order);
+    const drivers = office.dispatch.drivers;
+    await expect(card).toContainText(reason);
+    await expect(card).toContainText(drivers.notEligible);
+    for (const label of [drivers.offerAria, drivers.phoneAria])
+      await expect(
+        card.getByRole("button", { name: fill(label, { name: who.name }), exact: true }),
+      ).toHaveCount(0);
+    return card;
+  }
+
   /** A06: offer in the app, or record a yes given by phone, through the screen. */
   async function dispatch(order: Order, via: "app" | "phone") {
     const card = await driverCard(order);
@@ -388,7 +401,7 @@ test.describe("the delivery day", () => {
     await expect(driver.page.getByRole("heading", { level: 1 })).toHaveText(app.missions.header);
   });
 
-  test("SMK-21 T01 R204 R209: the customer orders on an Android phone; the agent sees it arrive by itself", async () => {
+  test("SMK-21 T01 R209: the customer orders on an Android phone; the agent sees it arrive by itself", async () => {
     test.setTimeout(120_000);
     const seed = await seedAccount();
     await signInThroughPage(customer.page, seed);
@@ -444,15 +457,7 @@ test.describe("the delivery day", () => {
 
   test("SMK-23 T14 R302: an expired insurance, then an expired inspection, block the driver", async () => {
     await refused(customerOrder, 422, "insuranceExpired");
-    const card = await driverCard(customerOrder);
-    await expect(card).toContainText(office.dispatch.reasons.insuranceExpired);
-    await expect(card).toContainText(office.dispatch.drivers.notEligible);
-    await expect(
-      card.getByRole("button", {
-        name: fill(office.dispatch.drivers.offerAria, { name: who.name }),
-        exact: true,
-      }),
-    ).toHaveCount(0);
+    await notOffered(customerOrder, office.dispatch.reasons.insuranceExpired);
 
     const change = async (insurance: string, inspection: string) => {
       const saved = await call(logistics.page, "PATCH", `/v1/vehicles/${who.vehicle}`, {
@@ -463,10 +468,11 @@ test.describe("the delivery day", () => {
     };
     await change("2099-12-31", "2020-01-01");
     await refused(customerOrder, 422, "inspectionExpired");
+    await notOffered(customerOrder, office.dispatch.reasons.inspectionExpired);
     await change("2099-12-31", "2099-12-31");
   });
 
-  test("SMK-24 R303 LIV-05: offered from A06, accepted, picked up; the delivery accepted", async () => {
+  test("SMK-24 LIV-05: offered from A06, accepted, picked up; the delivery accepted", async () => {
     test.setTimeout(150_000);
     await dispatch(customerOrder, "app");
     await acceptOffer("pickup");
@@ -573,6 +579,7 @@ test.describe("the delivery day", () => {
     await handOver(merchantOrder, code, B2B_CEILING);
 
     const second = await invoiceOf(merchantOrder);
+    // The count starts again each year (R603): only a run across 31 December, midnight in Tunis, would fail here.
     const sequence = (invoice: Invoice) => Number(invoice.number.slice(-7));
     expect(sequence(second), `after ${firstInvoice.number}: ${second.number}`).toBe(
       sequence(firstInvoice) + 1,
@@ -580,15 +587,8 @@ test.describe("the delivery day", () => {
     expect(second.total_millimes).toBe(merchantOrder.total_millimes);
 
     await refused(blockedOrder, 422, "cashCeiling");
-    const card = await driverCard(blockedOrder);
-    await expect(card).toContainText(office.dispatch.reasons.cashCeiling);
-    await expect(
-      card.getByRole("button", {
-        name: fill(office.dispatch.drivers.offerAria, { name: who.name }),
-        exact: true,
-      }),
-    ).toHaveCount(0);
-    // R304 D8: the logistics manager, and nobody else, is offered the approval over the ceiling instead.
+    const card = await notOffered(blockedOrder, office.dispatch.reasons.cashCeiling);
+    // R304 D8: the logistics manager is offered the approval over the ceiling instead.
     await expect(
       card.getByRole("button", {
         name: fill(office.dispatch.drivers.approveOfferAria, { name: who.name }),
