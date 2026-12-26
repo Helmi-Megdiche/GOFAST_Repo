@@ -215,7 +215,8 @@ describe("LIV-08 getOrderCashReceipts and RecipientLink.cash_receipts", () => {
       }),
     ]);
     expect(res.body).not.toContain("paidLess");
-    expect(res.body).not.toContain("42000");
+    // as a whole value: a random id or a time can hold these digits
+    expect(res.body).not.toMatch(/(?<![\w.-])42000(?![\w.-])/);
   });
 
   it("LIV-08 the cash of a pickup is read by the sender and is absent from the recipient link", async () => {
@@ -332,7 +333,8 @@ describe("LIV-08 getOrderCashReceipts and RecipientLink.cash_receipts", () => {
     ]);
     const res = await openLink(live);
     expect(res.statusCode).toBe(404);
-    expect(res.body).not.toContain("5000");
+    // as a whole value: a random id or a time can hold these digits
+    expect(res.body).not.toMatch(/(?<![\w.-])5000(?![\w.-])/);
     for (const token of [expired, live])
       expect(
         (
