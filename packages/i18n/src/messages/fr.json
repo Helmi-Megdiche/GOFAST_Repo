@@ -9381,7 +9381,7 @@
       },
       "offline": {
         "question": "Je n'ai pas de réseau",
-        "answer": "Continuez votre mission. Vos actions et vos photos restent sur le téléphone et partent au retour du réseau. Sur iPhone, rouvrez GOFAST quand le réseau revient."
+        "answer": "Continuez votre mission. Vos collectes, livraisons, encaissements et photos restent sur le téléphone et partent au retour du réseau. Sur iPhone, rouvrez GOFAST quand le réseau revient."
       },
       "noCode": {
         "question": "Le destinataire n'a pas son code",

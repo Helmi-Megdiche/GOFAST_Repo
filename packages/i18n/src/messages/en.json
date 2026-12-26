@@ -9381,7 +9381,7 @@
       },
       "offline": {
         "question": "I have no network",
-        "answer": "Carry on with your mission. Your actions and photos stay on the phone and are sent when the network is back. On iPhone, open GOFAST again when the network returns."
+        "answer": "Carry on with your mission. Your pickups, deliveries, cash entries and photos stay on the phone and are sent when the network is back. On iPhone, open GOFAST again when the network returns."
       },
       "noCode": {
         "question": "The recipient has no code",
