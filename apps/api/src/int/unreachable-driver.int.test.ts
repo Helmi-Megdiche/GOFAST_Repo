@@ -343,6 +343,10 @@ describe("WA5 BO-11 DR19: closing the access of a driver who disappeared, in eac
       ok(await call("POST", `/v1/parcels/${b}/depot`, ops, { from: "returning" })),
     ).toMatchObject({ status: "returning" });
     expect(await parcel(b)).toMatchObject({ status: "returning", recover_from: null });
+    // sent again after a lost answer: the same answer
+    expect(
+      ok(await call("POST", `/v1/parcels/${b}/depot`, ops, { from: "returning" })),
+    ).toMatchObject({ status: "returning" });
     expect((await audits(b)).at(-1)).toMatchObject({
       actor_id: ops.id,
       actor_role: "operations",
