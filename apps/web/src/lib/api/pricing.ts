@@ -34,8 +34,9 @@ function toCatalog(data: ApiCatalog): Catalog {
       quoteValidityMinutes: data.terms.quote_validity_minutes,
       claimReportDelayHours: data.terms.claim_report_delay_hours,
       claimAnswerHours: data.terms.claim_answer_hours,
-      promiseExpressHours: data.terms.promise_express_hours,
-      promiseStandardDays: data.terms.promise_standard_days,
+      // An API older than the site or the app sends neither (a deploy, a rollback).
+      promiseExpressHours: data.terms.promise_express_hours ?? null,
+      promiseStandardDays: data.terms.promise_standard_days ?? null,
     },
     zones: data.zones.map((zone) => ({
       id: zone.id,

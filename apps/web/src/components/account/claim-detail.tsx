@@ -300,6 +300,7 @@ function ReplyForm({
   const onReadAgain = async () => {
     if (refreshing.current) return;
     refreshing.current = true;
+    setRefreshFailed(false);
     const done = await onRefresh();
     refreshing.current = false;
     setRefreshFailed(!done);

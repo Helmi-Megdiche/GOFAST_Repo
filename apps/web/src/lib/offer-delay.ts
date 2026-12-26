@@ -10,9 +10,10 @@ export function useOfferDelay() {
   const o = useTranslations("offers");
   return (code: ServiceCode, terms: Terms | null, cell = false): string => {
     if (code === "scheduled") return o(cell ? "scheduled.delayCell" : "scheduled.delay");
-    if (!terms) return o("delayUnknown");
-    return code === "express"
-      ? o("express.delay", { hours: terms.promiseExpressHours })
-      : o("standard.delay", { days: terms.promiseStandardDays });
+    const hours = terms?.promiseExpressHours;
+    const days = terms?.promiseStandardDays;
+    if (code === "express" && hours != null) return o("express.delay", { hours });
+    if (code === "standard" && days != null) return o("standard.delay", { days });
+    return o("delayUnknown");
   };
 }

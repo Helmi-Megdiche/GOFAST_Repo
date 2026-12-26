@@ -319,9 +319,9 @@ export type Terms = {
   quoteValidityMinutes: number;
   claimReportDelayHours: number;
   claimAnswerHours: number;
-  /** FE-02: express, hours after the pickup; standard, 1 is the day of the pickup. */
-  promiseExpressHours: number;
-  promiseStandardDays: number;
+  /** FE-02: express, hours after the pickup; standard, 1 is the day of the pickup. Null: an older API does not say. */
+  promiseExpressHours: number | null;
+  promiseStandardDays: number | null;
 };
 
 export type Catalog = {

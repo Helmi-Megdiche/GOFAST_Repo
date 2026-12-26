@@ -8174,7 +8174,7 @@ native-speaker review before release (CLAUDE.md).
 | `offers.scheduled.delayCell` | الموعد الذي تختاره | Créneau choisi | [ ] |
 | `offers.scheduled.name` | مجدول | Programmée | [ ] |
 | `offers.scheduled.tagline` | يعرف المستلم الموعد مسبقًا. | Le destinataire connaît l'heure à l'avance. | [ ] |
-| `offers.standard.delay` | {days, plural, one {في نفس اليوم} two {في يومين على الأكثر} few {في # أيام على الأكثر} many {في # يومًا على الأكثر} other {في # يوم على الأكثر}} | {days, plural, one {Dans la journée} other {En # jours au plus}} | [ ] |
+| `offers.standard.delay` | {days, plural, offset:1 =1 {في نفس اليوم} =2 {في اليوم التالي على الأكثر} two {بعد يومين من يوم الاستلام على الأكثر} few {بعد # أيام من يوم الاستلام على الأكثر} many {بعد # يومًا من يوم الاستلام على الأكثر} other {بعد # يوم من يوم الاستلام على الأكثر}} | {days, plural, offset:1 =1 {Dans la journée} =2 {Le lendemain au plus tard} other {# jours après l'enlèvement au plus tard}} | [ ] |
 | `offers.standard.name` | عادي | Standard | [ ] |
 | `offers.standard.tagline` | نستلمه ونوصله ضمن المدة المعلنة. | Récupéré et livré dans le délai annoncé. | [ ] |
 | `order.address.checkFailed` | تعذّر التحقق من العنوان حاليًا. | L'adresse ne peut pas être vérifiée pour le moment. | [ ] |
@@ -8381,7 +8381,7 @@ native-speaker review before release (CLAUDE.md).
 | `order.review.returnBalance.title` | رسوم إرجاع يجب تسويتها | Frais de retour à régler | [ ] |
 | `order.review.serviceLines.express` | {service}، في أقل من {hours, plural, one {ساعة} two {ساعتين} few {# ساعات} many {# ساعة} other {# ساعة}} بعد الاستلام | {service}, en moins de {hours, plural, one {# h} other {# h}} après l'enlèvement | [ ] |
 | `order.review.serviceLines.scheduled` | {service}، {slot} | {service}, {slot} | [ ] |
-| `order.review.serviceLines.standard` | {service}، {days, plural, one {في يوم الاستلام} two {في يومين على الأكثر من الاستلام} few {في # أيام على الأكثر من الاستلام} many {في # يومًا على الأكثر من الاستلام} other {في # يوم على الأكثر من الاستلام}} | {service}, {days, plural, one {le jour de l'enlèvement} other {en # jours au plus après l'enlèvement}} | [ ] |
+| `order.review.serviceLines.standard` | {service}، {days, plural, offset:1 =1 {في يوم الاستلام} =2 {في اليوم التالي للاستلام على الأكثر} two {بعد يومين من يوم الاستلام على الأكثر} few {بعد # أيام من يوم الاستلام على الأكثر} many {بعد # يومًا من يوم الاستلام على الأكثر} other {بعد # يوم من يوم الاستلام على الأكثر}} | {service}, {days, plural, offset:1 =1 {le jour de l'enlèvement} =2 {au plus tard le lendemain de l'enlèvement} other {au plus tard # jours après le jour de l'enlèvement}} | [ ] |
 | `order.review.submit` | تأكيد الطلب | Valider la commande | [ ] |
 | `order.review.submitAmount` | تأكيد، <amount></amount> | Valider, <amount></amount> | [ ] |
 | `order.review.submitting` | جارٍ التأكيد… | Validation… | [ ] |
@@ -8401,7 +8401,7 @@ native-speaker review before release (CLAUDE.md).
 | `order.service.changeParcels` | تعديل الطرود | Modifier les colis | [ ] |
 | `order.service.delays.express` | يُسلَّم في أقل من {hours, plural, one {ساعة} two {ساعتين} few {# ساعات} many {# ساعة} other {# ساعة}} بعد الاستلام | Livré en moins de {hours, plural, one {# h} other {# h}} après l'enlèvement | [ ] |
 | `order.service.delays.scheduled` | اختر موعدك | Choisissez votre créneau | [ ] |
-| `order.service.delays.standard` | {days, plural, one {يُسلَّم في يوم الاستلام} two {يُسلَّم في يومين على الأكثر من الاستلام} few {يُسلَّم في # أيام على الأكثر من الاستلام} many {يُسلَّم في # يومًا على الأكثر من الاستلام} other {يُسلَّم في # يوم على الأكثر من الاستلام}} | {days, plural, one {Livré le jour de l'enlèvement} other {Livré en # jours au plus après l'enlèvement}} | [ ] |
+| `order.service.delays.standard` | {days, plural, offset:1 =1 {يُسلَّم في يوم الاستلام} =2 {يُسلَّم في اليوم التالي للاستلام على الأكثر} two {يُسلَّم بعد يومين من يوم الاستلام على الأكثر} few {يُسلَّم بعد # أيام من يوم الاستلام على الأكثر} many {يُسلَّم بعد # يومًا من يوم الاستلام على الأكثر} other {يُسلَّم بعد # يوم من يوم الاستلام على الأكثر}} | {days, plural, offset:1 =1 {Livré le jour de l'enlèvement} =2 {Livré au plus tard le lendemain de l'enlèvement} other {Livré au plus tard # jours après le jour de l'enlèvement}} | [ ] |
 | `order.service.legend` | الخدمة | Service | [ ] |
 | `order.service.notAvailable` | غير متاح بعد. | Pas encore disponible. | [ ] |
 | `order.service.parcelsRefused` | تتجاوز هذه الطرود الحد المسموح (العدد أو الوزن). | Ces colis dépassent la limite (nombre ou poids). | [ ] |

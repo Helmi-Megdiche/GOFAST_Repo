@@ -519,7 +519,7 @@
     },
     "standard": {
       "name": "Standard",
-      "delay": "{days, plural, one {Dans la journée} other {En # jours au plus}}",
+      "delay": "{days, plural, offset:1 =1 {Dans la journée} =2 {Le lendemain au plus tard} other {# jours après l'enlèvement au plus tard}}",
       "tagline": "Récupéré et livré dans le délai annoncé."
     },
     "scheduled": {
@@ -1205,7 +1205,7 @@
       "legend": "Service",
       "delays": {
         "express": "Livré en moins de {hours, plural, one {# h} other {# h}} après l'enlèvement",
-        "standard": "{days, plural, one {Livré le jour de l'enlèvement} other {Livré en # jours au plus après l'enlèvement}}",
+        "standard": "{days, plural, offset:1 =1 {Livré le jour de l'enlèvement} =2 {Livré au plus tard le lendemain de l'enlèvement} other {Livré au plus tard # jours après le jour de l'enlèvement}}",
         "scheduled": "Choisissez votre créneau"
       },
       "slot": "Créneau de livraison",
@@ -1331,7 +1331,7 @@
       },
       "serviceLines": {
         "express": "{service}, en moins de {hours, plural, one {# h} other {# h}} après l'enlèvement",
-        "standard": "{service}, {days, plural, one {le jour de l'enlèvement} other {en # jours au plus après l'enlèvement}}",
+        "standard": "{service}, {days, plural, offset:1 =1 {le jour de l'enlèvement} =2 {au plus tard le lendemain de l'enlèvement} other {au plus tard # jours après le jour de l'enlèvement}}",
         "scheduled": "{service}, {slot}"
       },
       "attempts": {

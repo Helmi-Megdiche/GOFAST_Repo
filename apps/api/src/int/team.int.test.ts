@@ -903,6 +903,17 @@ describe("PRO-03 EX12 the pickup points", () => {
     expect(await defaults(admin)).toEqual([]);
   });
 
+  it("EX12 PRO-03: an API older than the column can still delete the default point, and another one takes its place", async () => {
+    const { admin } = await team();
+    const old = (await create(admin)).json().id as string;
+    const next = (await create(admin)).json().id as string;
+    await setDefault(admin, old);
+    await q("update core.addresses set archived_at = now() where id = $1", [old]);
+    expect(await defaults(admin)).toEqual([]);
+    expect((await setDefault(admin, next)).statusCode).toBe(204);
+    expect(await defaults(admin)).toEqual([next]);
+  });
+
   it("EX12 PRO-03: two defaults set at once leave exactly one", async () => {
     const { admin } = await team();
     const one = (await create(admin)).json().id as string;

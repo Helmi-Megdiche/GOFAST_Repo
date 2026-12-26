@@ -686,7 +686,7 @@ for (const [locale, t] of LOCALES) {
       page,
     }) => {
       let posts = 0;
-      let down = false;
+      let down: 500 | 401 | null = null;
       let updated = false;
       const api = await fakeApi(page, {
         [UPLOAD]: (call) => ({ status: 201, body: meta(1, sentName(call)) }),
@@ -695,7 +695,8 @@ for (const [locale, t] of LOCALES) {
             ? { lost: true }
             : refuse(422, "RULE_REFUSED", "attachment_ids", "attachmentNotFound"),
         "GET /v1/tickets/T-3001": () => {
-          if (down) return { status: 500, body: err("INTERNAL_ERROR") };
+          if (down)
+            return { status: down, body: err(down === 401 ? "AUTH_REQUIRED" : "INTERNAL_ERROR") };
           const first = message(1, "client", "Colis abîmé.");
           return ok(detail(updated ? [first, message(2, "client", "Voici la photo.")] : [first]));
         },
@@ -712,7 +713,7 @@ for (const [locale, t] of LOCALES) {
       const alert = main(page).getByRole("alert");
       await expect(alert).toContainText(problems.maybeSent);
 
-      down = true;
+      down = 500;
       const refresh = alert.getByRole("button", { name: t.claims.detail.reply.refresh });
       await refresh.click();
       await expect(alert).toContainText(t.claims.detail.error.title);
@@ -720,7 +721,7 @@ for (const [locale, t] of LOCALES) {
       await expect(row(page, "colis.png")).toContainText(texts.ready);
       await expectClean(page);
 
-      down = false;
+      down = null;
       updated = true;
       await refresh.click();
       await expect(main(page).getByText("Voici la photo.", { exact: true })).toBeVisible();
@@ -728,6 +729,11 @@ for (const [locale, t] of LOCALES) {
       await expect(box).toHaveValue("Voici la photo, corrigée.");
       await expect(row(page, "colis.png")).toContainText(texts.ready);
       expect(api.calls(REPLY)).toHaveLength(2);
+
+      // The session is gone: sign in, and come back to this claim.
+      down = 401;
+      await refresh.click();
+      await expect(page).toHaveURL(/\/connexion\?.*T-3001/);
     });
 
     for (const space of ["compte", "pro"] as const) {

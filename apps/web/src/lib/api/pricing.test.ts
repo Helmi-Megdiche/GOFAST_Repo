@@ -182,6 +182,17 @@ describe("api pricing: the catalog (GH-158)", () => {
     });
   });
 
+  it("FE-02: an API that does not send the delivery times yet gives null, never a wrong number", async () => {
+    const answer = catalog() as { terms: Record<string, unknown> };
+    delete answer.terms.promise_express_hours;
+    delete answer.terms.promise_standard_days;
+    const { port } = setup(() => json(200, answer));
+    const read = await port.loadCatalog();
+    expect(read?.terms.promiseExpressHours).toBeNull();
+    expect(read?.terms.promiseStandardDays).toBeNull();
+    expect(read?.terms.quoteValidityMinutes).toBe(20);
+  });
+
   it.each([
     ["a 500", () => json(500, {})],
     ["a cut", () => Promise.reject(new TypeError("network"))],

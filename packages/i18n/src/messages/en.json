@@ -519,7 +519,7 @@
     },
     "standard": {
       "name": "Standard",
-      "delay": "{days, plural, one {Same day} other {Within # days}}",
+      "delay": "{days, plural, offset:1 =1 {Same day} =2 {By the next day} other {At most # days after the pickup day}}",
       "tagline": "Picked up and delivered within the announced time."
     },
     "scheduled": {
@@ -1205,7 +1205,7 @@
       "legend": "Service",
       "delays": {
         "express": "Delivered in under {hours, plural, one {# hour} other {# hours}} after pickup",
-        "standard": "{days, plural, one {Delivered on the day of pickup} other {Delivered within # days of pickup}}",
+        "standard": "{days, plural, offset:1 =1 {Delivered on the day of pickup} =2 {Delivered by the day after pickup} other {Delivered at most # days after the pickup day}}",
         "scheduled": "Choose your time slot"
       },
       "slot": "Delivery time slot",
@@ -1331,7 +1331,7 @@
       },
       "serviceLines": {
         "express": "{service}, in under {hours, plural, one {# hour} other {# hours}} after pickup",
-        "standard": "{service}, {days, plural, one {on the day of pickup} other {within # days of pickup}}",
+        "standard": "{service}, {days, plural, offset:1 =1 {on the day of pickup} =2 {by the day after pickup} other {at most # days after the pickup day}}",
         "scheduled": "{service}, {slot}"
       },
       "attempts": {

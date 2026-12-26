@@ -92,7 +92,9 @@ test("FE-02 home and services announce the delays of the settings", async ({ pag
   await page.goto("/fr");
   const headings = main(page).getByRole("heading", { level: 3 });
   await expect(headings.filter({ hasText: "Moins de 6 h après l'enlèvement" })).toBeVisible();
-  await expect(headings.filter({ hasText: "En 3 jours au plus" })).toBeVisible();
+  await expect(
+    headings.filter({ hasText: "2 jours après l'enlèvement au plus tard" }),
+  ).toBeVisible();
 
   await page.goto("/fr/services");
   const delays = main(page)
@@ -100,7 +102,7 @@ test("FE-02 home and services announce the delays of the settings", async ({ pag
     .filter({ has: page.getByRole("rowheader", { name: fr.services.rows.delay, exact: true }) });
   await expect(delays.getByRole("cell")).toHaveText([
     /^Moins de 6\sh après l'enlèvement$/,
-    /^En 3\sjours au plus$/,
+    /^2\sjours après l'enlèvement au plus tard$/,
     fr.offers.scheduled.delayCell,
   ]);
 });

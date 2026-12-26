@@ -469,12 +469,14 @@ test("FE-02 W14 W15: the delays announced are those of the catalog's settings", 
   const card = (name: RegExp) => main(page).getByRole("radio", { name });
   await expect(card(/^Express/)).toHaveAccessibleName(/Livré en moins de 6\sh après l'enlèvement/);
   await expect(card(/^Standard/)).toHaveAccessibleName(
-    /Livré en 3\sjours au plus après l'enlèvement/,
+    /Livré au plus tard 2\sjours après le jour de l'enlèvement/,
   );
   await chooseStandard(page);
   await page.getByRole("button", { name: "Vérifier ma commande" }).click();
   await expect(page).toHaveURL(/\/commander\/verification$/);
-  await expect(main(page)).toContainText("Standard, en 3 jours au plus après l'enlèvement");
+  await expect(main(page)).toContainText(
+    "Standard, au plus tard 2 jours après le jour de l'enlèvement",
+  );
 });
 
 const OTHER_FEES = {

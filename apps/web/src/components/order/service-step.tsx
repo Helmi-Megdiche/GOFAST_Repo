@@ -88,10 +88,11 @@ function ServiceForm({
   // The mock's terms are always known; with none, the sentence without a number.
   function delayOf(service: ServiceCode) {
     if (service === "scheduled") return t("delays.scheduled");
-    if (!terms) return o("delayUnknown");
-    return service === "express"
-      ? t("delays.express", { hours: terms.promiseExpressHours })
-      : t("delays.standard", { days: terms.promiseStandardDays });
+    const hours = terms?.promiseExpressHours;
+    const days = terms?.promiseStandardDays;
+    if (service === "express" && hours != null) return t("delays.express", { hours });
+    if (service === "standard" && days != null) return t("delays.standard", { days });
+    return o("delayUnknown");
   }
 
   async function choose(service: ServiceCode) {

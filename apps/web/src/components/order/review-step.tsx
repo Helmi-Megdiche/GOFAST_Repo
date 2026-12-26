@@ -413,21 +413,17 @@ function Review({
   // W15: the service and its delay, from the settings; the name alone while they are not known.
   const service = draft.service.code;
   const times = termsOf({ api, catalog });
+  const hours = times?.promiseExpressHours;
+  const days = times?.promiseStandardDays;
   const serviceLine = !service
     ? null
     : service === "express"
-      ? times
-        ? t("serviceLines.express", {
-            service: o("express.name"),
-            hours: times.promiseExpressHours,
-          })
+      ? hours != null
+        ? t("serviceLines.express", { service: o("express.name"), hours })
         : o("express.name")
       : service === "standard"
-        ? times
-          ? t("serviceLines.standard", {
-              service: o("standard.name"),
-              days: times.promiseStandardDays,
-            })
+        ? days != null
+          ? t("serviceLines.standard", { service: o("standard.name"), days })
           : o("standard.name")
         : draft.service.slot
           ? t("serviceLines.scheduled", {
