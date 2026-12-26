@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { messages } from "@fastgo/i18n";
+import { pressBack } from "./back";
 import { LOCALES, VIEWPORTS, checkPage, fakeApi, me } from "./helpers";
 import { campaign, campaignApi, campaigns, TEXTS } from "./campaigns-fixtures";
 
@@ -207,6 +208,20 @@ test("BO-18 leaving a begun form asks first; an untouched one does not", async (
   await ask.getByRole("button", { name: "Quitter" }).click();
   await expect(row(page, "Semaine du printemps")).toBeVisible();
   expect(posts(fake)).toHaveLength(0);
+});
+
+test("BO-18 #668 the Back button pressed twice on a begun form keeps it and asks", async ({
+  page,
+}) => {
+  await signIn(page, campaignApi(), "operations");
+  await page.goto("/fr/campagnes");
+  await page.getByRole("link", { name: "Nouvelle campagne" }).click();
+  await field(page, "Nom de la campagne").fill("Brouillon gardé");
+  await pressBack(page, 2);
+  const ask = page.getByRole("dialog", { name: "Quitter sans enregistrer ?" });
+  await ask.getByRole("button", { name: "Continuer la rédaction" }).click();
+  await expect(field(page, "Nom de la campagne")).toHaveValue("Brouillon gardé");
+  await expect(page).toHaveURL(/\/fr\/campagnes\/nouvelle$/);
 });
 
 test("BO-18 management approves, not its own, knowing how many get it; a lost answer approves once", async ({

@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
 import { messages } from "@fastgo/i18n";
+import { pressBack } from "./back";
 import { LOCALES, VIEWPORTS, apiError, checkPage, fakeApi, me, type Call } from "./helpers";
 import {
   CENTRE,
@@ -787,6 +788,71 @@ test("BO-13 browser Back during a changed names edit drops the edit for good", a
   await card(page, Z_CENTRE).click();
   await expect(panel).toContainText("Centre-ville");
   await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+// #668: the browser sends a dialog's `close` event a moment after it closed. Here it comes right after Back asked, before the screen drew.
+test("BO-13 #668 browser Back right after stay asks again, whenever the closed dialog reports", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.goto(`/fr/zones?zone=${Z_CENTRE}`);
+  await zonesLink(page).click();
+  await expect(page).toHaveURL(/\/fr\/zones$/);
+  await card(page, Z_LAC).click();
+  await button(page, fr.panel.edit).click();
+  await page.getByLabel(fr.panel.nameEn).fill("Lagoon");
+  await page.evaluate(() => history.back());
+  const dialog = page.getByRole("dialog", { name: fr.leave.editTitle });
+  await expect(dialog).toBeVisible();
+  await page.evaluate(() => {
+    const hold = (event: Event) => {
+      event.stopImmediatePropagation();
+      window.removeEventListener("close", hold, true);
+      const { navigation } = window as unknown as { navigation: EventTarget };
+      const report = () => {
+        event.target?.dispatchEvent(new Event("close"));
+        document.body.dataset.reported = "yes";
+      };
+      navigation.addEventListener("navigate", report, { once: true });
+      document.body.dataset.held = "yes";
+    };
+    window.addEventListener("close", hold, true);
+  });
+  await dialog.getByRole("button", { name: fr.leave.editStay }).click();
+  await expect(page.locator("body")).toHaveAttribute("data-held", "yes");
+  await page.evaluate(() => history.back());
+  await expect(page.locator("body")).toHaveAttribute("data-reported", "yes");
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: fr.leave.confirm }).click();
+  await expect(page).toHaveURL(new RegExp(`zone=${Z_CENTRE}`));
+});
+
+test("BO-13 #668 the Back button pressed again while the question is open keeps the edit and asks", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.goto(`/fr/zones?zone=${Z_CENTRE}`);
+  await zonesLink(page).click();
+  await expect(page).toHaveURL(/\/fr\/zones$/);
+  await card(page, Z_LAC).click();
+  await button(page, fr.panel.edit).click();
+  await page.getByLabel(fr.panel.nameEn).fill("Lagoon");
+  const address = page.url();
+  await pressBack(page, 4);
+  const dialog = page.getByRole("dialog", { name: fr.leave.editTitle });
+  await dialog.getByRole("button", { name: fr.leave.editStay }).click();
+  await expect(page.getByLabel(fr.panel.nameEn)).toHaveValue("Lagoon");
+  expect(page.url()).toBe(address);
+  expect(await unloadAsks(page)).toBe(true);
+  await pressBack(page, 2);
+  await dialog.getByRole("button", { name: fr.leave.confirm }).click();
+  const panel = page.getByRole("region", { name: fr.panel.label });
+  await expect(panel).toContainText("Centre-ville");
+  await expect(page).toHaveURL(new RegExp(`zone=${Z_CENTRE}`));
+  expect(await unloadAsks(page)).toBe(false);
+  await page.goForward();
+  await expect(panel).toContainText("Lac");
+  await expect(page.getByLabel(fr.panel.nameEn)).toHaveCount(0);
 });
 
 test("BO-13 #537 browser Back asks for each edit, also for the entry an earlier edit was left for", async ({

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { messages } from "@fastgo/i18n";
+import { pressBack } from "./back";
 import { LOCALES, VIEWPORTS, checkPage, fakeApi, me, type Call } from "./helpers";
 import {
   DUE_LATE,
@@ -253,6 +254,21 @@ test("GES-09 A07 the management view has its address, and Back leaves it", async
   );
   await page.goBack();
   await expect(dueList(page)).toBeVisible();
+});
+
+test("GES-09 A07 #668 the Back button pressed twice on a begun recurring round keeps it and asks", async ({
+  page,
+}) => {
+  await setup(page);
+  await open(page);
+  await button(page, rec.button).click();
+  await button(page, rec.create).click();
+  await page.getByLabel(rec.form.time).fill("17:30");
+  await pressBack(page, 2);
+  await expect(page.getByRole("dialog")).toContainText(fr.leave.title);
+  await button(page, fr.leave.keep).click();
+  await expect(page.getByLabel(rec.form.time)).toHaveValue("17:30");
+  await expect(page).toHaveURL(/vue=recurrentes/);
 });
 
 test("GES-09 A07 DR08 RV-39 creates a recurring round, the same key after a lost answer", async ({
