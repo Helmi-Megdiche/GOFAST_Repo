@@ -130,7 +130,7 @@ function Found({
           </Card>
           {/* Always there: a claim closed meanwhile must not throw away what was typed. */}
           <ReplyForm
-            reference={claim.ref}
+            claim={claim}
             closed={!claim.canReply}
             canReopen={claim.canReopen}
             onRefresh={onRefresh}
@@ -236,19 +236,20 @@ function MessageItem({
 }
 
 function ReplyForm({
-  reference,
+  claim,
   closed,
   canReopen,
   onRefresh,
   onStale,
 }: {
-  reference: string;
+  claim: ClaimDetail;
   /** No reply can be sent: the form only keeps what was typed, if anything. */
   closed: boolean;
   canReopen: boolean;
   onRefresh: () => Promise<boolean>;
   onStale: (kind: "closedNow") => void;
 }) {
+  const reference = claim.ref;
   const t = useTranslations("claims.detail.reply");
   const d = useTranslations("claims.detail");
   const n = useTranslations("claims.new");
@@ -270,8 +271,9 @@ function ReplyForm({
   const stillHere = useStillHere();
   /** A reply whose answer was lost may be there already. */
   const [maybeSent, setMaybeSent] = useState(false);
-  /** The reply was sent, but the thread could not be read again. */
-  const [sentUnread, setSentUnread] = useState(false);
+  /** The reply was sent, but the thread could not be read again: what was on screen then. Any good read replaces it. */
+  const [unread, setUnread] = useState<ClaimDetail | null>(null);
+  const sentUnread = unread === claim;
   const lostSend = useLostSend();
   const refreshing = useRef(false);
   const [refreshFailed, setRefreshFailed] = useState(false);
@@ -284,7 +286,6 @@ function ReplyForm({
     const done = await onRefresh();
     refreshing.current = false;
     setRefreshFailed(!done);
-    if (done) setSentUnread(false);
   };
 
   // After a send stopped by a file, the focus goes to that file.
@@ -303,7 +304,7 @@ function ReplyForm({
     if (closed || inFlight.current || !session) return;
     setProblem(null);
     setMaybeSent(false);
-    setSentUnread(false);
+    setUnread(null);
     setRefreshFailed(false);
     if (!message.trim()) {
       setError(e("messageRequired"));
@@ -349,7 +350,7 @@ function ReplyForm({
         setMessage("");
         attachments.clear();
         // Not awaited: the next reply can be typed meanwhile.
-        void onRefresh().then((read) => setSentUnread(!read));
+        void onRefresh().then((read) => setUnread(read ? null : claim));
       } else if (result.status === "closed" || result.status === "archived") {
         // Behind what is shown, as onReadAgain: a failed read keeps the page and the text.
         const read = await onRefresh();

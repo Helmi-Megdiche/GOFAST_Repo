@@ -723,6 +723,47 @@ for (const older of ["fails", "answers the claim still open"] as const) {
   });
 }
 
+test("ESP-06 C07 detail: a later good read takes away the error of an earlier one", async ({
+  page,
+}) => {
+  let posts = 0;
+  await fakeApi(page, {
+    [GET]: () => ok(detail(posts > 1 ? { state: "resolved", reopenable_until: REOPEN_BY } : {})),
+    [MESSAGES]: () => {
+      posts += 1;
+      return posts === 1 ? { status: 201, body: detail().messages[0] } : conflict("resolved");
+    },
+  });
+  await page.goto("/fr/compte/reclamations/T-3001");
+  await page.waitForLoadState("networkidle");
+  // The read after the second reply is held until the one after the first has failed.
+  let reads = 0;
+  const waiting: (() => void)[] = [];
+  await page.route("**/v1/tickets/T-3001", async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    const turn = reads++;
+    await new Promise<void>((resolve) => (waiting[turn] = resolve));
+    return turn === 0
+      ? route.fulfill({ status: 500, json: err("INTERNAL_ERROR") })
+      : route.fallback();
+  });
+  const box = main(page).getByLabel("Votre réponse");
+  const send = main(page).getByRole("button", { name: "Envoyer", exact: true });
+  const failed = main(page).getByText(frCatalog.claims.detail.error.title);
+  await box.fill("Un premier message.");
+  await send.click();
+  await expect(box).toHaveValue("");
+  await box.fill(TYPED);
+  await send.click();
+  await expect.poll(() => waiting.length).toBe(2);
+  waiting[0]!();
+  await expect(failed).toBeVisible();
+  waiting[1]!();
+  await expect(main(page).getByText(KEPT.fr.reopen)).toBeVisible();
+  await expect(failed).toHaveCount(0);
+  await expect(box).toHaveValue(TYPED);
+});
+
 test("ESP-06 C07 detail: the read after a sent reply fails: the page stays, and can be read again", async ({
   page,
 }) => {
