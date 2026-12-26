@@ -269,6 +269,29 @@ describe("api orders adapter, list (GET /v1/orders)", () => {
 });
 
 describe("api orders adapter, detail (GET /v1/orders/{id})", () => {
+  it("R207: carries each surcharge by name, and nothing when the order has no name for it", async () => {
+    const read = async (surcharges?: components["schemas"]["Order"]["surcharges"]) => {
+      const base = happy();
+      const { orders } = setup((call) =>
+        call.path === `/v1/orders/${ID}` ? json(200, apiOrder({ surcharges })) : base(call),
+      );
+      const result = await orders.getOrderDetail(SESSION, CODE);
+      if (result.status !== "found") throw new Error("not found");
+      return result.order.surcharges;
+    };
+    expect(
+      await read([
+        { code: "night", millimes: 1000, ceiling_millimes: 2000 },
+        { code: "rain", millimes: 800, ceiling_millimes: 1500 },
+      ]),
+    ).toEqual([
+      { code: "night", millimes: 1000 },
+      { code: "rain", millimes: 800 },
+    ]);
+    expect(await read([])).toBeUndefined();
+    expect(await read()).toBeUndefined();
+  });
+
   it("finds the id by tracking number, reads the order and the history, and maps them", async () => {
     const { calls, orders } = setup(happy());
     const result = await orders.getOrderDetail(SESSION, CODE);

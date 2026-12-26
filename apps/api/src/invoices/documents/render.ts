@@ -87,18 +87,18 @@ export function render(model: DocumentModel): Promise<Buffer> {
     }
     return at;
   };
-  y = Math.max(party(model.seller, half), party(model.buyer, other)) + 12;
+  y = Math.max(party(model.seller, half), party(model.buyer, other)) + (model.compact ? 6 : 12);
 
   for (const [i, field] of model.extra.entries()) {
     const box = i % 2 === 0 ? half : other;
     const next = text(field.value, box, label(field.label, box, y), { bold: true });
-    if (i % 2 === 1 || i === model.extra.length - 1) y = next + 8;
+    if (i % 2 === 1 || i === model.extra.length - 1) y = next + (model.compact ? 2 : 8);
   }
 
   // Table: the last column holds to the end side.
   const { headers, rows } = model.table;
   if (rows.length > 0) {
-    const gap = model.compact ? 4 : 10;
+    const gap = model.compact ? 1 : 10;
     const last = 110;
     const first = headers.length === 2 ? WIDTH - last : 130;
     const middle = (WIDTH - last - first) / Math.max(1, headers.length - 2);
@@ -112,9 +112,9 @@ export function render(model: DocumentModel): Promise<Buffer> {
     const head = (at: number): number => {
       headers.forEach((h, i) => label(h, columns[i]!, at, { bold: true }));
       rule(at + 8);
-      return at + 26;
+      return at + (model.compact ? 22 : 26);
     };
-    y = head(room(y + 10, 60));
+    y = head(room(y + (model.compact ? 4 : 10), 60));
     for (const row of rows) {
       const height = Math.max(...row.map((cell) => cell.length)) * 16 + gap + 2;
       const at = room(y, height);
@@ -128,7 +128,7 @@ export function render(model: DocumentModel): Promise<Buffer> {
           ),
         ),
       );
-      rule(bottom - (model.compact ? 9 : 6));
+      rule(bottom - (model.compact ? 12 : 6));
       y = bottom + gap;
     }
   }

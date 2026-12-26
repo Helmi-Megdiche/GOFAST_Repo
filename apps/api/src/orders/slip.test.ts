@@ -1,3 +1,5 @@
+import { messages } from "@fastgo/i18n";
+import { formatMillimes } from "@fastgo/i18n/format";
 import fr from "@fastgo/i18n/messages/fr.json" with { type: "json" };
 import { describe, expect, it } from "vitest";
 import { render } from "../invoices/documents/render.ts";
@@ -131,6 +133,65 @@ describe("CMD-06: order slip model", () => {
   });
 });
 
+const surcharges = [
+  { code: "night", millimes: 700, ceiling_millimes: 700 },
+  { code: "rain", millimes: 1500, ceiling_millimes: 1500 },
+  { code: "demand", millimes: 800, ceiling_millimes: 1000 },
+] as const;
+const slot = { start_at: "2026-12-22T13:00:00.000Z", end_at: "2026-12-22T15:00:00.000Z" };
+
+describe("R204 R207: the surcharges of the slip by name", () => {
+  const priced = {
+    ...order,
+    surcharges: [...surcharges],
+    lines: [
+      { kind: "base", unit_millimes: 8000, count: 1, millimes: 8000 },
+      { kind: "surcharge", unit_millimes: 3000, count: 1, millimes: 3000 },
+    ],
+  } as unknown as OrderDetailOut;
+  const rows = (m: ReturnType<typeof slipModel>) =>
+    m.table.rows.map((r) => r.map((cell) => cell[0]!.text));
+
+  it.each(["fr", "ar", "en"] as const)("R207: %s prints one row for each, its amount", (lang) => {
+    const c = messages[lang];
+    expect(rows(slipModel(priced, lang))).toEqual([
+      [c.orders.detail.priceLines.base, formatMillimes(8000, lang)],
+      ...surcharges.map((s) => [
+        c.order.price.lines.namedSurcharge.replace("{name}", c.order.price.surchargeNames[s.code]),
+        formatMillimes(s.millimes, lang),
+      ]),
+    ]);
+  });
+
+  it("R207: without names the generic line stays", () => {
+    for (const list of [[], undefined]) {
+      const m = slipModel({ ...priced, surcharges: list }, "fr");
+      expect(rows(m)[1]).toEqual([
+        fr.orders.detail.priceLines.surcharge,
+        formatMillimes(3000, "fr"),
+      ]);
+    }
+  });
+});
+
+describe("CMD-06: the delivery window of the slip", () => {
+  it.each(["fr", "ar", "en"] as const)("CMD-06: %s writes it after the pickup", (lang) => {
+    const s = messages[lang].apiPdf.slip;
+    const m = slipModel({ ...order, delivery_slot: slot }, lang);
+    const labels = m.extra.map((f) => f.label);
+    expect(labels[labels.indexOf(s.pickup) + 1]).toBe(s.delivery);
+    const planned = slipModel({ ...order, pickup_slot: slot }, lang);
+    expect(value(m, s.delivery)).toBe(value(planned, s.pickup));
+  });
+
+  it("CMD-06: no field for an order with no window", () => {
+    for (const delivery_slot of [null, undefined])
+      expect(slipModel({ ...order, delivery_slot }, "fr").extra).toEqual(
+        slipModel(order, "fr").extra,
+      );
+  });
+});
+
 type Parcels = OrderDetailOut["parcels"];
 const parcels = (n: number, status: (i: number) => string = () => "to_collect"): Parcels =>
   Array.from({ length: n }, (_, i) => ({
@@ -205,6 +266,25 @@ describe("CMD-06 LIV-05 BO-08: the barcodes of the order slip", () => {
     for (const lang of ["fr", "ar"] as const)
       expect(pdfPages(await render(slipModel(long, lang)))).toHaveLength(1);
   });
+
+  it.each([1, 2])(
+    "CMD-06 R207: %i parcels with three surcharges and a delivery window stay on one A4 page",
+    async (n) => {
+      const address =
+        "12 Rue Fictive du Test, résidence Les Jardins Imaginaires, bloc C, 3e étage, appt 14";
+      const worst: OrderDetailOut = {
+        ...full(n),
+        surcharges: [...surcharges],
+        delivery_slot: slot,
+        lines: nineLines.map((l) => (l.kind === "surcharge" ? { ...l, millimes: 3000 } : l)),
+        sender: { ...order.sender, address },
+        recipient: { ...order.recipient, address },
+      };
+      expect(slipModel(worst, "fr").table.rows.length).toBe(nineLines.length + 2);
+      for (const lang of ["fr", "ar", "en"] as const)
+        expect(pdfPages(await render(slipModel(worst, lang))), lang).toHaveLength(1);
+    },
+  );
 
   /** The bars of each barcode: the thin tall rectangles, by line and column of the page. */
   const groups = (pdf: Buffer) => {

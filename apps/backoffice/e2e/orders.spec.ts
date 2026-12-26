@@ -385,6 +385,51 @@ test("CMD-10 the detail names the promo code on its discount line, in fr and ar"
   }
 });
 
+for (const [locale, night, rain] of [
+  ["fr", "Majoration nuit", "Majoration pluie"],
+  ["ar", "رسوم إضافية: الليل", "رسوم إضافية: المطر"],
+  ["en", "Night surcharge", "Rain surcharge"],
+] as const) {
+  test(`R207 A03 in ${locale} names each surcharge with its amount, at 360 px`, async ({
+    page,
+  }) => {
+    const line = { kind: "surcharge" as const, unit_millimes: 1900, count: 1, millimes: 1900 };
+    const named = {
+      ...ORDER_A,
+      total_millimes: 18560,
+      lines: [...ORDER_A.lines, line],
+      surcharges: [
+        { code: "night" as const, millimes: 1100, ceiling_millimes: 2000 },
+        { code: "rain" as const, millimes: 800, ceiling_millimes: 1500 },
+      ],
+    };
+    const answer = { status: 200, body: named as typeof ORDER_A };
+    await fakeApi(page, { me: me("agent"), order: answer });
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto(`/${locale}/commandes/${ID_A}`);
+    const row = (name: string) =>
+      page.locator("main aside dt", { hasText: name }).locator("xpath=..");
+    await expect(row(night)).toContainText(/1[,.]100/);
+    await expect(row(rain)).toContainText(/0[,.]800/);
+    // No lump line beside them, and no ceiling on this screen.
+    const lump = messages[locale].orders.detail.priceLines.surcharge;
+    const price = page.locator("main aside[aria-labelledby='price-title']");
+    await expect(price.getByText(lump, { exact: true })).toHaveCount(0);
+    await expect(price).not.toContainText(/(?<!\d)2[,.]000|(?<!\d)1[,.]500/);
+    await checkPage(
+      page,
+      LOCALES.find((l) => l.code === locale)!,
+    );
+
+    // An order with no name for its surcharge keeps the one line.
+    answer.body = { ...named, surcharges: [] };
+    await page.reload();
+    await expect(price.locator("dt").getByText(lump, { exact: true })).toBeVisible();
+    await expect(price).toContainText(/1[,.]900/);
+    await expect(price).not.toContainText(night);
+  });
+}
+
 test("DR03 the detail shows parties, parcels, price lines and the history, newest first, and no confirm or assign button", async ({
   page,
 }) => {

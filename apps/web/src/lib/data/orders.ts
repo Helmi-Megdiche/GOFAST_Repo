@@ -34,11 +34,11 @@ import {
   DELIVERY_CODES,
   PARCELS,
   STATUS_EVENTS,
-  type AccountOrder,
   type DeliveryCode,
   type Parcel,
   type StatusEvent,
 } from "./order-model";
+import type { StoredOrder as AccountRow } from "./account-orders";
 import { isTargetVerified } from "./otp";
 import { writeOutbox } from "./outbox";
 import { saveRecipient } from "./address-book";
@@ -186,7 +186,7 @@ function writeAccountOrder(code: string, request: OrderRequest, at: number): voi
       : splitWhole(declaredValueMillimes, count);
   const strongerProofRequested = false;
 
-  const order: AccountOrder = {
+  const order: AccountRow = {
     code,
     ownerAccountId: session?.accountId ?? null,
     createdByUserId: session?.userId ?? null,
@@ -214,6 +214,10 @@ function writeAccountOrder(code: string, request: OrderRequest, at: number): voi
       unitMillimes: line.unitMillimes,
       count: line.count,
       millimes: line.totalMillimes,
+    })),
+    surcharges: request.quote.surcharges.map(({ code, amountMillimes }) => ({
+      code,
+      millimes: amountMillimes,
     })),
     paymentMode: request.payment,
     // R607: the recipient pays the freight on delivery only for "cashDelivery", and the sender

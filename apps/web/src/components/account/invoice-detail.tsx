@@ -29,7 +29,7 @@ import {
   type InvoiceDetail,
   type InvoiceLineView,
 } from "@/lib/data/invoices";
-import { invoiceLineLabelKey } from "@/lib/data/invoice-model";
+import { invoiceLineLabelKey, transportMillimes } from "@/lib/data/invoice-model";
 import { InvoiceStatusBadge } from "./invoices-list";
 import { useLoader } from "./use-loader";
 
@@ -115,6 +115,7 @@ function InvoiceView({ invoice, example, back, space }: { invoice: InvoiceDetail
   const p = useTranslations("placeholders");
   const e = useTranslations("invoices");
   const price = useTranslations("order.price.lines");
+  const surchargeName = useTranslations("order.price.surchargeNames");
   const locale = useLocale() as Locale;
   const { base, claims, invoices } = ORDER_SPACES[space];
   const lineLabel = (line: InvoiceLineView): string => {
@@ -254,10 +255,22 @@ function InvoiceView({ invoice, example, back, space }: { invoice: InvoiceDetail
                       </span>
                     </Td>
                     <Td alignEnd>
-                      {/* CMD-10: the transport before discount, then the discount. */}
-                      <Money millimes={line.netMillimes + (line.discountMillimes ?? 0)} />
+                      {/* CMD-10, R207: the transport alone, then each surcharge, then the discount. */}
+                      <Money millimes={transportMillimes(line)} />
                     </Td>
                   </Tr>
+                  {line.surcharges?.map((part) => (
+                    <Tr key={part.code}>
+                      <Td>
+                        {price("namedSurcharge", {
+                          name: surchargeName(part.code),
+                        })}
+                      </Td>
+                      <Td alignEnd>
+                        <Money millimes={part.millimes} />
+                      </Td>
+                    </Tr>
+                  ))}
                   {line.discountMillimes ? (
                     <Tr>
                       <Td>{price("discount")}</Td>

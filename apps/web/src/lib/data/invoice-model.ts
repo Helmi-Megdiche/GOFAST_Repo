@@ -1,4 +1,4 @@
-import { type PaymentCode, type ServiceCode } from "@fastgo/domain";
+import { type PaymentCode, type ServiceCode, type SurchargeCode } from "@fastgo/domain";
 
 /** Mock tables of the invoices (ESP-05). Read only from lib/data; see invoices.ts. */
 export const INVOICES = "fg.mock.invoices";
@@ -60,6 +60,20 @@ const LINE_KINDS: readonly string[] = [
 export function invoiceLineLabelKey(kind: string): InvoiceLine["kind"] | "other" {
   return LINE_KINDS.includes(kind) ? (kind as InvoiceLine["kind"]) : "other";
 }
+
+/** R207: one named surcharge of a price, with its amount. */
+export type SurchargePart = { code: SurchargeCode; millimes: number };
+
+/** The transport of a line as its own row shows it: before the discount (CMD-10), without the surcharges named apart. */
+export const transportMillimes = (line: {
+  netMillimes: number;
+  discountMillimes?: number | null;
+  surcharges?: SurchargePart[];
+}) =>
+  (line.surcharges ?? []).reduce(
+    (rest, part) => rest - part.millimes,
+    line.netMillimes + (line.discountMillimes ?? 0),
+  );
 
 /** `credit_notes`. A proposal not yet issued has `number` and `issuedAt` null: the client never sees it (R803). */
 export type CreditNote = {

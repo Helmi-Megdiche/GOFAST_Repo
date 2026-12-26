@@ -4,7 +4,7 @@ import { Fragment, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Card, KeyValue, Ltr, Table, TBody, Td, Th, THead, Tr } from "@fastgo/ui";
 import { Money } from "@/components/format";
-import type { InvoiceLine } from "@/lib/invoices";
+import { transportMillimes, type InvoiceLine } from "@/lib/invoices";
 
 function LineLabel({ line }: { line: InvoiceLine }) {
   const t = useTranslations("backoffice.invoices.detail");
@@ -43,6 +43,7 @@ export function LinesCard({
   due?: number;
 }) {
   const t = useTranslations("backoffice.invoices.detail");
+  const price = useTranslations("order.price");
   const totals = [
     { term: t("totals.net"), value: <Money millimes={net} /> },
     {
@@ -71,7 +72,8 @@ export function LinesCard({
         </THead>
         <TBody>
           {lines.map((line, index) => {
-            // CMD-10: `net_millimes` is after the promo code. A discounted line shows the transport before it, then the discount.
+            // CMD-10, R207: `net_millimes` is after the promo code and holds the surcharges. The transport alone, then each
+            // surcharge by name, then the discount.
             const discount = line.discount_millimes ?? 0;
             const row = (label: ReactNode, amount: number, key: string) => (
               <Tr key={key}>
@@ -86,7 +88,14 @@ export function LinesCard({
             );
             return (
               <Fragment key={index}>
-                {row(<LineLabel line={line} />, line.net_millimes + discount, "line")}
+                {row(<LineLabel line={line} />, transportMillimes(line), "line")}
+                {line.surcharges?.map((part) =>
+                  row(
+                    price("lines.namedSurcharge", { name: price(`surchargeNames.${part.code}`) }),
+                    part.millimes,
+                    part.code,
+                  ),
+                )}
                 {discount > 0 ? row(t("lines.discount"), -discount, "discount") : null}
               </Fragment>
             );

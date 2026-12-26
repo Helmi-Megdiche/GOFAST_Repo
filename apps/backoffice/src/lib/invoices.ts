@@ -28,6 +28,13 @@ export type ElFatooraStatus = components["schemas"]["ElFatooraStatus"];
 export type Payment = components["schemas"]["Payment"];
 export type PaymentCreate = components["schemas"]["PaymentCreateRequest"];
 export type Refund = components["schemas"]["Refund"];
+
+/** The transport of a line as its own row shows it: before the discount (CMD-10), without the surcharges named apart (R207). */
+export const transportMillimes = (line: InvoiceLine) =>
+  (line.surcharges ?? []).reduce(
+    (rest, part) => rest - part.millimes,
+    line.net_millimes + (line.discount_millimes ?? 0),
+  );
 export type InvoiceRefunds = components["schemas"]["InvoiceRefunds"];
 export type RefundCreate = components["schemas"]["RefundCreateRequest"];
 

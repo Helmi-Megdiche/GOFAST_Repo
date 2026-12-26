@@ -4,7 +4,13 @@ import type { Locale } from "@fastgo/i18n/locales";
 import ar from "@fastgo/i18n/messages/ar.json" with { type: "json" };
 import en from "@fastgo/i18n/messages/en.json" with { type: "json" };
 import fr from "@fastgo/i18n/messages/fr.json" with { type: "json" };
-import { code, money, type DocumentModel, type Value } from "../invoices/documents/model.ts";
+import {
+  code,
+  money,
+  surchargeText,
+  type DocumentModel,
+  type Value,
+} from "../invoices/documents/model.ts";
 import { liveParcels } from "../merchants/labels/model.ts";
 import type { OrderDetailOut } from "./orders.service.ts";
 
@@ -28,9 +34,18 @@ const party = (label: string, who: OrderDetailOut["sender"]): DocumentModel["sel
 export function slipModel(order: OrderDetailOut, lang: Locale): DocumentModel {
   const c = catalogs[lang];
   const s = c.apiPdf.slip;
-  const { start_at: start, end_at: end } = order.pickup_slot;
   const field = (label: string, value: Value) => ({ label, value });
   const text = (value: string): Value => ({ text: value });
+  const window = ({ start_at: start, end_at: end }: OrderDetailOut["pickup_slot"]): Value =>
+    text(
+      s.pickupWindow
+        .replace("{day}", formatDate(start, lang))
+        .replace("{from}", formatDate(start, lang, "time"))
+        .replace("{to}", formatDate(end, lang, "time")),
+    );
+  const amount = (millimes: number | null): Value =>
+    millimes === null ? text(c.placeholders.price) : money(millimes, lang);
+  const surcharges = order.surcharges ?? [];
   const types = [...new Set(order.parcels.map((p) => c.services.parcelTypes[p.type]))];
   const barcodes = liveParcels(order.parcels, c.apiPdf.label.parcel).flatMap(({ parcel, count }) =>
     parcel.barcode ? [{ caption: count, code: parcel.barcode }] : [],
@@ -48,15 +63,9 @@ export function slipModel(order: OrderDetailOut, lang: Locale): DocumentModel {
     extra: [
       field(s.offer, text(c.offers[order.service].name)),
       field(s.state, text(c.orders.status[order.status])),
-      field(
-        s.pickup,
-        text(
-          s.pickupWindow
-            .replace("{day}", formatDate(start, lang))
-            .replace("{from}", formatDate(start, lang, "time"))
-            .replace("{to}", formatDate(end, lang, "time")),
-        ),
-      ),
+      field(s.pickup, window(order.pickup_slot)),
+      // CMD-06: the delivery window of a scheduled order.
+      ...(order.delivery_slot ? [field(s.delivery, window(order.delivery_slot))] : []),
       field(s.payment, text(c.order.review.payments[order.payment_mode].title)),
       field(s.parcelCount, code(String(order.parcels.length))),
       // All parcels of an order have one type (OrderCreate); the list is only what the data says.
@@ -70,11 +79,13 @@ export function slipModel(order: OrderDetailOut, lang: Locale): DocumentModel {
     ],
     table: {
       headers: [c.apiPdf.columns.service, c.apiPdf.columns.amount],
-      // R204: every line, the one with no price as its placeholder.
-      rows: order.lines.map((line) => [
-        [text(c.orders.detail.priceLines[line.kind])],
-        [line.millimes === null ? text(c.placeholders.price) : money(line.millimes, lang)],
-      ]),
+      // R204: every line, the one with no price as its placeholder. R207: the surcharge line by name, when the order has the names.
+      rows: order.lines.flatMap((line) => {
+        const row = (label: string, millimes: number | null) => [[text(label)], [amount(millimes)]];
+        return line.kind === "surcharge" && surcharges.length > 0
+          ? surcharges.map((x) => row(surchargeText(x.code, lang), x.millimes))
+          : [row(c.orders.detail.priceLines[line.kind], line.millimes)];
+      }),
     },
     totals: [field(c.apiPdf.totals.total, money(order.total_millimes, lang))],
     // R708: the cash on delivery is the recipient's payment for the goods, never part of the total.

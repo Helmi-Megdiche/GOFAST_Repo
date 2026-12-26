@@ -220,6 +220,19 @@ describe("api invoices, one document (C05)", () => {
     expect(await receipt({ total_millimes: 0, due_millimes: 0, status: "paid" })).toBeNull();
   });
 
+  it("R207 R602: carries the surcharge names of a line, and none for an invoice that kept none", async () => {
+    const read = async (surcharges?: Line["surcharges"]) => {
+      const { port } = setup(answers([summary()], detail({ lines: [line({ surcharges })] })));
+      const found = await port.get(SESSION, NUMBER);
+      if (found.status !== "found" || found.kind !== "invoice") throw new Error("not found");
+      return found.invoice.lines[0]!.surcharges;
+    };
+    const parts = [{ code: "night" as const, millimes: 1000 }];
+    expect(await read(parts)).toEqual(parts);
+    expect(await read([])).toBeUndefined();
+    expect(await read()).toBeUndefined();
+  });
+
   it("TTN only once accepted; credit notes carry their PDF; the discount is kept", async () => {
     const elFatoora = {
       status: "accepted",

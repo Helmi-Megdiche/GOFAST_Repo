@@ -261,7 +261,7 @@ export async function readInvoice(
   if (!r) return null;
   const lines = (
     await tx.execute(
-      sql`select order_id, tracking_number, kind, parcel_index, service, net_millimes, discount_millimes, vat_rate
+      sql`select order_id, tracking_number, kind, parcel_index, service, net_millimes, discount_millimes, surcharges, vat_rate
                 from gestion.invoice_lines where invoice_id = ${id}::uuid
                order by position nulls last, case kind when 'travelFee' then 1 when 'retryFee' then 1 when 'returnFee' then 2 else 0 end, parcel_index nulls first, id`,
     )
@@ -298,6 +298,7 @@ export async function readInvoice(
       service: l.service as InvoiceDetailOut["lines"][number]["service"],
       net_millimes: Number(l.net_millimes),
       discount_millimes: l.discount_millimes == null ? null : Number(l.discount_millimes),
+      surcharges: (l.surcharges as InvoiceDetailOut["lines"][number]["surcharges"] | null) ?? [],
       vat_rate: (l.vat_rate as number | null) ?? null,
     })),
   };

@@ -1,7 +1,8 @@
 import { messages } from "@fastgo/i18n";
+import { formatDate, formatMillimes } from "@fastgo/i18n/format";
 import { describe, expect, it } from "vitest";
 import type { InvoiceDetailOut } from "../invoices.service.ts";
-import { creditNoteModel, invoiceModel, receiptModel, type PaymentRow } from "./model.ts";
+import { creditNoteModel, invoiceModel, noon, receiptModel, type PaymentRow } from "./model.ts";
 
 // INV7 (ESP-05, R602, R608, FIN-03): what each document says. Fake data only.
 
@@ -229,5 +230,78 @@ describe("ESP-05 R603: the credit note", () => {
       reference: { label: "Identifiant TTN", value: { text: "TTN-FAKE-9" } },
       qr: "QR-FAKE",
     });
+  });
+});
+
+describe("FIN-02: what a monthly invoice adds", () => {
+  const monthly = () => detail({ period: "2026-12", due_on: "2027-02-15" });
+  it.each([
+    ["fr", "décembre 2026"],
+    ["en", "December 2026"],
+    ["ar", "ديسمبر 2026"],
+  ] as const)("FIN-02 R602: %s writes the month billed and the due date", (lang, month) => {
+    const c = messages[lang];
+    const m = invoiceModel(monthly(), lang);
+    expect(values(m.extra)).toEqual([
+      [c.invoices.detail.period, month],
+      [c.invoices.detail.dueOn, formatDate(noon("2027-02-15"), lang)],
+    ]);
+  });
+
+  it("FIN-02: a per-order invoice has neither, and each shows only what it has", () => {
+    expect(invoiceModel(detail(), "fr").extra).toEqual([]);
+    expect(invoiceModel(detail({ period: "2026-01" }), "en").extra).toHaveLength(1);
+  });
+});
+
+describe("R207: the surcharges of a freight line by name", () => {
+  const [freight] = detail().lines;
+  const named = (discount: number | null = null) =>
+    detail({
+      lines: [
+        {
+          ...freight!,
+          net_millimes: 8000,
+          discount_millimes: discount,
+          surcharges: [
+            { code: "night", millimes: 700 },
+            { code: "rain", millimes: 1500 },
+          ],
+        },
+      ],
+    });
+  const rows = (m: ReturnType<typeof invoiceModel>) =>
+    m.table.rows.map((r) => r.map((cell) => cell.map((v) => v.text)));
+
+  it.each(["fr", "ar", "en"] as const)(
+    "R207 R602: %s prints the freight without them, one row each, then the discount",
+    (lang) => {
+      const c = messages[lang];
+      const name = (code: "night" | "rain") =>
+        c.order.price.lines.namedSurcharge.replace("{name}", c.order.price.surchargeNames[code]);
+      const freightText = c.apiPdf.lines.freight.replace("{service}", c.apiPdf.service.standard);
+      const row = (text: string, millimes: number) => [
+        [text, "FG-TEST-0001"],
+        [formatMillimes(millimes, lang)],
+      ];
+      expect(rows(invoiceModel(named(1000), lang))).toEqual([
+        row(freightText, 8000 + 1000 - 2200),
+        row(name("night"), 700),
+        row(name("rain"), 1500),
+        row(c.apiPdf.lines.discount, -1000),
+      ]);
+      expect(rows(invoiceModel(named(), lang))).toEqual([
+        row(freightText, 5800),
+        row(name("night"), 700),
+        row(name("rain"), 1500),
+      ]);
+      expect(invoiceModel(named(), lang).totals).toEqual(invoiceModel(detail(), lang).totals);
+    },
+  );
+
+  it("R602: a line with no names, an old invoice, keeps one freight row", () => {
+    const old = detail({ lines: [{ ...freight!, surcharges: [] }] });
+    expect(rows(invoiceModel(old, "fr"))).toEqual(rows(invoiceModel(detail(), "fr")));
+    expect(rows(invoiceModel(old, "fr"))).toHaveLength(1);
   });
 });

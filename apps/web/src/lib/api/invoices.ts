@@ -120,6 +120,9 @@ export function createApiInvoices(client: Client, locale: Locale = "fr"): Invoic
         service: line.service,
         netMillimes: line.net_millimes,
         discountMillimes: line.discount_millimes ?? null,
+        ...(line.surcharges?.length
+          ? { surcharges: line.surcharges.map(({ code, millimes }) => ({ code, millimes })) }
+          : {}),
         vatRate: line.vat_rate,
       })),
       netMillimes: invoice.net_millimes,

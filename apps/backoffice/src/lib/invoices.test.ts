@@ -20,6 +20,8 @@ import {
   proofProblem,
   elFatooraSending,
   refusalOf,
+  transportMillimes,
+  type InvoiceLine,
 } from "./invoices";
 import { todayTunis } from "./dates";
 
@@ -281,5 +283,18 @@ describe("ZB5 FIN-03 R604 elFatooraSending", () => {
     const sending = { attempts: 1, next_attempt_at: null, reject_code: "TTN-E042" };
     expect(elFatooraSending("rejected", sending).rejectCode).toBe("TTN-E042");
     expect(elFatooraSending("accepted", sending).rejectCode).toBeNull();
+  });
+});
+
+describe("R207 CMD-10 transportMillimes", () => {
+  const line = (over: Partial<InvoiceLine>) => ({ net_millimes: 12000, ...over }) as InvoiceLine;
+
+  it("is the line before the discount, without the surcharges shown apart", () => {
+    const surcharges = [
+      { code: "night" as const, millimes: 1000 },
+      { code: "rain" as const, millimes: 800 },
+    ];
+    expect(transportMillimes(line({ discount_millimes: 1500, surcharges }))).toBe(11700);
+    expect(transportMillimes(line({ discount_millimes: null }))).toBe(12000);
   });
 });

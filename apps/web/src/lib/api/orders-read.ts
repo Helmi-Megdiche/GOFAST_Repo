@@ -294,6 +294,9 @@ function detailOf(
       count: line.count,
       millimes: line.millimes,
     })),
+    ...(order.surcharges?.length
+      ? { surcharges: order.surcharges.map(({ code, millimes }) => ({ code, millimes })) }
+      : {}),
     codTotalMillimes: order.cod_total_millimes,
     paymentMode: order.payment_mode,
     cancel: recordOf(order),

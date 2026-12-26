@@ -1,7 +1,9 @@
+import { messages } from "@fastgo/i18n";
+import { formatDate, formatMonth } from "@fastgo/i18n/format";
 import { describe, expect, it, vi } from "vitest";
-import { charactersOf } from "../../pdf/measured.test-util.ts";
+import { charactersOf, drawn } from "../../pdf/measured.test-util.ts";
 import { render } from "./render.ts";
-import { invoiceModel } from "./model.ts";
+import { invoiceModel, noon } from "./model.ts";
 import type { InvoiceDetailOut } from "../invoices.service.ts";
 
 vi.mock("../../pdf/bidi.ts", async (original) =>
@@ -92,4 +94,35 @@ describe("ESP-05: render", () => {
     const many = { ...detail, lines: Array.from({ length: 20 }, () => detail.lines[0]!) };
     expect(pages(await render(invoiceModel(many, "fr")))).toBeGreaterThan(1);
   });
+});
+
+describe("FIN-02 R207: what the monthly PDF draws", () => {
+  it.each(["fr", "ar", "en"] as const)(
+    "FIN-02 R207: %s draws the month, the due date and each surcharge",
+    async (lang) => {
+      const c = messages[lang];
+      const [line] = detail.lines;
+      drawn.length = 0;
+      await render(
+        invoiceModel(
+          {
+            ...detail,
+            period: "2026-12",
+            due_on: "2027-02-15",
+            lines: [{ ...line!, surcharges: [{ code: "night", millimes: 700 }] }],
+          },
+          lang,
+        ),
+      );
+      const page = drawn.join("\n");
+      for (const text of [
+        c.invoices.detail.period,
+        formatMonth("2026-12", lang),
+        c.invoices.detail.dueOn,
+        formatDate(noon("2027-02-15"), lang),
+        c.order.price.lines.namedSurcharge.replace("{name}", c.order.price.surchargeNames.night),
+      ])
+        for (const word of text.split(/\s+/)) expect(page, text).toContain(word);
+    },
+  );
 });

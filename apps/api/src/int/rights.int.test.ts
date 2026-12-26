@@ -2350,6 +2350,7 @@ const INVOICE_WRITER: Record<string, Rights> = {
         "retry_fee_millimes", // RA3 (0107): the fee of a new delivery attempt, billed (R504)
         "service",
         "status",
+        "surcharges", // FIN-02 (0200): the names on the freight line of an invoice
         "total_millimes",
         "tracking_number",
       ],
