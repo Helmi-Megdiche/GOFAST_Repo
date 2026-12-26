@@ -165,8 +165,8 @@
   },
   "PRO-06": {
    "state": "done",
-   "name": "A6 labels with barcode",
-   "note": "API and screen P09 (MER8); thermal is L2"
+   "name": "A6 or thermal labels with barcode",
+   "note": "API and screen P09 (MER8); thermal 100 × 150 mm chosen on P09 (ZC7), never printed on a real label printer"
   },
   "BO-01": {
    "state": "done",

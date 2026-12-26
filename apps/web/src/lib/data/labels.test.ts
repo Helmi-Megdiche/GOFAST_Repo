@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   examplePdf,
+  LABEL_FORMATS,
   labelCount,
   labelOrder,
   MAX_ORDERS,
@@ -61,8 +62,15 @@ describe("PRO-06: the selection of the label screen", () => {
     expect(selection(orders, new Set(["id-1", "gone"]))).toEqual(["id-1"]);
   });
 
-  it("PRO-06: the mock file is a PDF whose cross-reference points at its objects", () => {
-    const pdf = examplePdf();
+  it("PRO-06: the mock page has the size of the format, in points", () => {
+    expect(LABEL_FORMATS).toEqual(["a6", "thermal"]);
+    expect(examplePdf("a6")).toContain("/MediaBox [0 0 298 420]");
+    // 100 x 150 mm.
+    expect(examplePdf("thermal")).toContain("/MediaBox [0 0 283.46 425.2]");
+  });
+
+  it.each(LABEL_FORMATS)("PRO-06: the %s mock file has a right cross-reference", (format) => {
+    const pdf = examplePdf(format);
     expect(pdf.startsWith("%PDF-1.4")).toBe(true);
     const xref = Number(/startxref\n(\d+)/.exec(pdf)![1]);
     expect(pdf.slice(xref, xref + 4)).toBe("xref");

@@ -44,6 +44,17 @@ describe("PRO-06: the labels service", () => {
     expect(s.calls).toEqual([[actor, "company-1", [A, B]]]);
   });
 
+  it("PRO-06: format gives the page size, A6 by default", async () => {
+    const s = service([order(A)]);
+    const size = async (format?: "a6" | "thermal") =>
+      /\/MediaBox \[0 0 ([^\]]+)\]/.exec(
+        (await s.labels.labels(actor, [A], "fr", format ? { format } : {})).toString("latin1"),
+      )![1];
+    expect(await size()).toBe("297.64 419.53");
+    expect(await size("a6")).toBe("297.64 419.53");
+    expect(await size("thermal")).toBe("283.46 425.2");
+  });
+
   it("PRO-06: the same uuid in two cases is a repeat, refused before any read", async () => {
     const s = service([order(A)]);
     await expect(s.labels.labels(actor, [A, A.toUpperCase()], "fr")).rejects.toMatchObject({
@@ -91,12 +102,14 @@ describe("PRO-06: the labels service", () => {
   it("PRO-06: parcel_id prints that parcel alone, in any case; one of no order sent is not found", async () => {
     const own = `${A.slice(0, 8)}-0000-4000-8000-0000000000ff`;
     const s = service([order(A), order(B)]);
-    expect(pages(await s.labels.labels(actor, [A, B], "fr", own.toUpperCase()))).toBe(1);
+    expect(pages(await s.labels.labels(actor, [A, B], "fr", { parcelId: own.toUpperCase() }))).toBe(
+      1,
+    );
     await expect(
-      s.labels.labels(actor, [A, B], "fr", "cccccccc-0000-4000-8000-000000000003"),
+      s.labels.labels(actor, [A, B], "fr", { parcelId: "cccccccc-0000-4000-8000-000000000003" }),
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
     const taken = service([order(A, "taken")]);
-    await expect(taken.labels.labels(actor, [A], "fr", own)).rejects.toMatchObject({
+    await expect(taken.labels.labels(actor, [A], "fr", { parcelId: own })).rejects.toMatchObject({
       code: "STATE_CONFLICT",
       fields: [{ name: "order_id", reason: "noParcelToLabel" }],
     });

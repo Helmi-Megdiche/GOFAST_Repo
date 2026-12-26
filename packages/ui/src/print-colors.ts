@@ -12,4 +12,6 @@ export const PRINT_COLORS = {
   line: "#d9dde3",
   /** `--fg-orange`, the accent bar. */
   accent: "#f0721e",
+  /** Not a token: a label printer's head is on or off, so any other colour comes out as dots, even the dark ink (PRO-06). */
+  black: "#000000",
 } as const;

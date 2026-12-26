@@ -10,11 +10,17 @@ export const barModules = (text: string): number => code128(text).reduce((sum, w
 export function drawBars(
   doc: PDFKit.PDFDocument,
   text: string,
-  { x, y, unit, height }: { x: number; y: number; unit: number; height: number },
+  {
+    x,
+    y,
+    unit,
+    height,
+    color = PRINT_COLORS.ink,
+  }: { x: number; y: number; unit: number; height: number; color?: string },
 ): void {
   code128(text).forEach((w, i) => {
     if (i % 2 === 0) doc.rect(x, y, w * unit, height);
     x += w * unit;
   });
-  doc.fill(PRINT_COLORS.ink);
+  doc.fill(color);
 }

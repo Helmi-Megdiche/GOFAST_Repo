@@ -9,6 +9,9 @@ import { maskPhone } from "@fastgo/domain";
 
 const catalogs = { fr, en, ar } as const;
 
+/** The page size: A6 on any printer, or 100 × 150 mm on a label printer. The content is the same. */
+export type LabelFormat = "a6" | "thermal";
+
 /** An order as stored, with its parcels by number. */
 export type LabelOrder = {
   id: string;

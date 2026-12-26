@@ -975,7 +975,7 @@ describe("GH-49 driver routes", () => {
       "none",
       "addition",
     ],
-    // MER8 (PRO-06): the A6 parcel labels, for the merchant's own orders; BO-08: depot staff (the DR10 roles) for any order.
+    // MER8 (PRO-06): the parcel labels, for the merchant's own orders; BO-08: depot staff (the DR10 roles) for any order.
     [
       "getParcelLabels",
       "GET",
@@ -1052,6 +1052,13 @@ describe("GH-49 driver routes", () => {
     const one = (labels.parameters as Json[]).find((p) => p.name === "parcel_id")!;
     expect(one.required).toBeFalsy();
     expect(one.in).toBe("query");
+  });
+
+  it("PRO-06: the label format is A6 unless thermal is asked", () => {
+    const labels = op("getParcelLabels")!.op;
+    const format = (labels.parameters as Json[]).find((p) => p.name === "format")!;
+    expect(format.required).toBeFalsy();
+    expect(format.schema).toEqual({ type: "string", enum: ["a6", "thermal"], default: "a6" });
   });
 
   it.each(ROUTES)(
