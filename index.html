@@ -1,0 +1,684 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>GOFAST delivery tracker</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --page: #f5f5f3;
+        --surface: #ffffff;
+        --text: #191919;
+        --text-2: #666666;
+        --line: #e2e2df;
+        --built: #1b64be;
+        --partly: #84b9f3;
+        --track: #e4e4e1;
+        --blocked: #a9a9a6;
+        --blocked-ink: #7d7d7a;
+        --critical: #dc3c3d;
+        --link: #1757ac;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          color-scheme: dark;
+          --page: #111111;
+          --surface: #191919;
+          --text: #efefef;
+          --text-2: #9c9c9c;
+          --line: #2e2e2e;
+          --built: #6aabf1;
+          --partly: #1757ac;
+          --track: #303030;
+          --blocked: #5a5a5a;
+          --blocked-ink: #838383;
+          --critical: #eb6263;
+          --link: #84b9f3;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--page);
+        color: var(--text);
+        font:
+          15px/1.45 system-ui,
+          -apple-system,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+      }
+      main {
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 20px 16px 48px;
+      }
+      h1 {
+        font-size: 20px;
+        margin: 0;
+      }
+      h2 {
+        font-size: 15px;
+        margin: 0 0 12px;
+      }
+      a {
+        color: var(--link);
+      }
+      .sub {
+        color: var(--text-2);
+        font-size: 13px;
+      }
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 16px;
+        align-items: baseline;
+        justify-content: space-between;
+        margin-bottom: 16px;
+      }
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 16px;
+      }
+      .grid {
+        display: grid;
+        gap: 12px;
+        margin-bottom: 12px;
+      }
+      @media (min-width: 760px) {
+        .tiles {
+          grid-template-columns: repeat(3, 1fr);
+        }
+        .two {
+          grid-template-columns: 1fr 1fr;
+        }
+      }
+      .tile .label {
+        font-size: 13px;
+        color: var(--text-2);
+      }
+      .tile .hero {
+        font-size: 40px;
+        font-weight: 650;
+        line-height: 1.1;
+        margin: 4px 0 10px;
+        font-variant-numeric: tabular-nums;
+      }
+      .tile .hero small {
+        font-size: 15px;
+        font-weight: 400;
+        color: var(--text-2);
+      }
+      .tile p {
+        margin: 8px 0 0;
+        font-size: 13px;
+        color: var(--text-2);
+      }
+      .tile p b {
+        color: var(--text);
+        font-weight: 600;
+      }
+      /* Stacked progress bar: thin, 2px surface gap between segments, rounded ends. */
+      .bar {
+        display: flex;
+        gap: 2px;
+        height: 10px;
+        border-radius: 4px;
+        overflow: hidden;
+        background: transparent;
+      }
+      .bar span {
+        display: block;
+        min-width: 3px;
+        height: 100%;
+      }
+      .bar span:first-child {
+        border-radius: 4px 0 0 4px;
+      }
+      .bar span:last-child {
+        border-radius: 0 4px 4px 0;
+      }
+      .bar span:only-child {
+        border-radius: 4px;
+      }
+      .seg-done {
+        background: var(--built);
+      }
+      .seg-partial {
+        background: var(--partly);
+      }
+      .seg-todo {
+        background: var(--track);
+      }
+      .seg-blocked {
+        background: repeating-linear-gradient(135deg, var(--blocked) 0 3px, var(--track) 3px 6px);
+      }
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 14px;
+        font-size: 12px;
+        color: var(--text-2);
+        margin-top: 8px;
+      }
+      .legend i {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 2px;
+        margin-inline-end: 5px;
+        vertical-align: -1px;
+      }
+      .banner {
+        border-inline-start: 4px solid var(--critical);
+        margin-bottom: 12px;
+      }
+      .banner ul {
+        margin: 6px 0 0;
+        padding-inline-start: 18px;
+      }
+      .when {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 24px;
+        margin-bottom: 12px;
+        font-size: 14px;
+      }
+      .when b {
+        font-variant-numeric: tabular-nums;
+      }
+      ul.plain {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      ul.plain > li {
+        padding: 9px 0;
+        border-top: 1px solid var(--line);
+      }
+      ul.plain > li:first-child {
+        border-top: 0;
+        padding-top: 0;
+      }
+      .tag {
+        display: inline-block;
+        font-size: 11px;
+        font-weight: 600;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 0 7px;
+        margin-inline-start: 6px;
+        color: var(--text-2);
+        white-space: nowrap;
+      }
+      .tag.urgent {
+        color: var(--critical);
+        border-color: var(--critical);
+      }
+      .rows {
+        display: grid;
+        gap: 2px;
+      }
+      details {
+        border-top: 1px solid var(--line);
+      }
+      details:first-child {
+        border-top: 0;
+      }
+      summary {
+        display: grid;
+        grid-template-columns: minmax(110px, 1.1fr) 2fr auto;
+        gap: 12px;
+        align-items: center;
+        padding: 9px 0;
+        cursor: pointer;
+        list-style: none;
+      }
+      summary::-webkit-details-marker {
+        display: none;
+      }
+      summary:focus-visible {
+        outline: 2px solid var(--link);
+        outline-offset: 2px;
+      }
+      summary .n {
+        font-size: 13px;
+        color: var(--text-2);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        min-width: 64px;
+        text-align: end;
+      }
+      .static-row {
+        display: grid;
+        grid-template-columns: minmax(110px, 1.1fr) 2fr auto;
+        gap: 12px;
+        align-items: center;
+        padding: 9px 0;
+        border-top: 1px solid var(--line);
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+        margin: 0 0 10px;
+      }
+      td {
+        padding: 5px 6px 5px 0;
+        vertical-align: top;
+        border-top: 1px dashed var(--line);
+      }
+      td.id {
+        white-space: nowrap;
+        color: var(--text-2);
+        font-variant-numeric: tabular-nums;
+      }
+      td.st {
+        white-space: nowrap;
+      }
+      td .note {
+        display: block;
+        color: var(--text-2);
+      }
+      .dot {
+        display: inline-block;
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        margin-inline-end: 6px;
+        border: 1.5px solid var(--built);
+      }
+      .dot.done {
+        background: var(--built);
+      }
+      .dot.partial {
+        background: linear-gradient(90deg, var(--built) 50%, transparent 50%);
+      }
+      .dot.todo {
+        border-color: var(--blocked-ink);
+      }
+      .dot.blocked {
+        border-color: var(--blocked-ink);
+        background: repeating-linear-gradient(
+          135deg,
+          var(--blocked-ink) 0 2px,
+          transparent 2px 4px
+        );
+      }
+      .dot.running {
+        border-style: dashed;
+      }
+      #tip {
+        position: fixed;
+        z-index: 5;
+        pointer-events: none;
+        background: var(--text);
+        color: var(--surface);
+        font-size: 12px;
+        padding: 4px 8px;
+        border-radius: 6px;
+        display: none;
+        max-width: 240px;
+      }
+      .method li {
+        margin-bottom: 6px;
+      }
+      noscript p {
+        padding: 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <noscript><p>This page needs JavaScript to draw its figures.</p></noscript>
+    <main id="app"></main>
+    <div id="tip" role="status"></div>
+    <script id="model" type="application/json">
+      {"meta":{"repo":"Helmi-Megdiche/GOFAST_Repo","builtAt":"2026-12-26T12:29:33.193Z","sha":"c29b4cb58da164bc199af93126f050fb1b1d8aa8","trackerUpdatedAt":"2026-12-26T13:29:07+01:00","lastMergeAt":"2026-12-26T12:29:08Z","behind":false,"mergedSinceRecords":0,"github":true},"dates":{"freeze":"2027-01-08","delivery":"2027-01-15"},"jan15":{"done":32,"total":34,"left":[{"id":"S13","group":"jan15","title":"Staging proofs on the server: ZAP, T60, k6","state":"blocked","prs":[],"note":"Waits on the staging server and the k6 figures","shown":"blocked","openPrs":[]},{"id":"S14","group":"jan15","title":"Acceptance run and the 15 Jan report","state":"todo","prs":[],"note":"Starts at the freeze, Fri 8 Jan","shown":"todo","openPrs":[]}],"pct":94},"cahier":{"done":60,"partial":9,"todo":0,"total":69,"pct":93,"sections":[{"key":"Site public","name":"Public site","features":[{"id":"FE-01","text":"Accueil : promesse, boutons « Commander » et « Suivre un colis », étapes, offres, encart commerçants, contact","name":"Home page","state":"done","note":""},{"id":"FE-02","text":"Offres Express (moins de 1 h), Standard (dans la journée), Programmée (créneau choisi), avec conditions et heure limite","name":"Offers: Express, Standard, Scheduled","state":"done","note":"Cut-off times are settings (QA1); the values wait on GOFAST"},{"id":"FE-03","text":"Types de colis, limites de poids et de dimensions, objets interdits, options","name":"Parcel types, limits, forbidden items","state":"done","note":"Limits and the forbidden list are settings (QA1); the values wait on GOFAST"},{"id":"FE-04","text":"Zones desservies avec message clair si l'adresse est hors zone","name":"Served zones and out-of-zone message","state":"done","note":""},{"id":"FE-05","text":"FAQ, devenir livreur, mentions légales, CGV, confidentialité","name":"FAQ, become a driver, legal pages","state":"done","note":"Legal texts wait on GOFAST; the help answers wait for its read (R905)"},{"id":"FE-06","text":"Contact : formulaire avec pièce jointe de 5 Mo et captcha ; ticket ouvert et accusé de réception automatiques","name":"Contact form with attachment and captcha","state":"done","note":"The reference also leaves by e-mail (QA3); real sending needs the Brevo account"},{"id":"FE-07","text":"Français, arabe (RTL) et anglais sur toutes les pages, le back-office et l'application livreur, avec un choix de langue sur chaque espace, mobile d'abord","name":"French, Arabic (RTL) and English","state":"done","note":"Every back-office and driver screen is tested in English too (QB3, #585); reading by native speakers of Arabic and English still to do"},{"id":"FE-13","text":"Version installable (PWA) sur iPhone et Android : commande, suivi, factures et réclamations, avec le SMS pour les messages importants","name":"Installable web app (PWA)","state":"partial","note":"Invoices (#599) and notifications (#177) built; still to try on a real iPhone over HTTPS"}],"done":7,"partial":1,"todo":0,"total":8,"pct":94},{"key":"Commande","name":"Ordering","features":[{"id":"CMD-01","text":"Formulaire en 5 étapes : expéditeur, destinataire, colis, service, récapitulatif","name":"Order form in 5 steps","state":"done","note":""},{"id":"CMD-02","text":"Adresse par recherche, repère sur carte et point de repère en texte, mémorisés pour la prochaine commande","name":"Address search, map pin, landmark","state":"partial","note":"Map pin on W11 and W12 (#163), sent with the quote and the order. Address search on our own Photon server (CLX5b), and saved addresses, recipients and merchant pickup points keep their pin. Left: the tile file and the search server on a real machine"},{"id":"CMD-03","text":"Commande sans compte préalable : téléphone vérifié par code, compte léger créé","name":"Order without an account (light account)","state":"done","note":"Web orders as a guest with a phone code on the API (GH-435)"},{"id":"CMD-04","text":"Prix détaillé et garanti 15 min ; majorations nuit, pluie et forte demande affichées et plafonnées","name":"Detailed price, 15-minute guarantee, surcharges","state":"done","note":"Surcharge amounts, ceilings and night hours not given by GOFAST: an admin asks for them in the back office, Direction approves"},{"id":"CMD-05","text":"Espèces à l'enlèvement, espèces à la livraison, compte client","name":"Cash at pickup, cash at delivery, account","state":"done","note":""},{"id":"CMD-06","text":"Numéro de suivi aléatoire, bon de commande PDF, confirmation par SMS et e-mail","name":"Tracking number, order slip PDF, SMS and e-mail","state":"done","note":"E-mails can leave through Brevo (CLX4); SMS provider not chosen"},{"id":"CMD-07","text":"Brouillon conservé sur coupure réseau ; double clic sans doublon","name":"Draft kept offline, no double order","state":"done","note":""},{"id":"CMD-08","text":"Annulation par le client jusqu'à l'arrivée du livreur","name":"Cancel by the customer","state":"done","note":""}],"done":7,"partial":1,"todo":0,"total":8,"pct":94},{"key":"Suivi et destinataire","name":"Tracking and recipient","features":[{"id":"SUI-01","text":"Suivi public par numéro : statut, historique daté, heure estimée, villes, sans donnée personnelle","name":"Public tracking with estimated time","state":"done","note":""},{"id":"SUI-02","text":"Lien personnel sans compte pour le destinataire : heure estimée, montant à payer, code de remise, consignes","name":"Recipient link without an account","state":"done","note":""},{"id":"SUI-03","text":"Depuis ce lien : partager sa position, corriger son repère, choisir un nouveau créneau après un échec","name":"Recipient shares position, landmark, new slot","state":"done","note":""},{"id":"SUI-04","text":"Notifications limitées aux moments utiles : commande prise, départ du livreur, échec, livraison","name":"Notices at the useful moments","state":"done","note":"SMS sender is a fake until a provider is chosen"},{"id":"SUI-05","text":"Preuve de livraison consultable par l'expéditeur","name":"Proof of delivery visible to the sender","state":"done","note":""}],"done":5,"partial":0,"todo":0,"total":5,"pct":100},{"key":"Espace client","name":"Client space","features":[{"id":"ESP-01","text":"Inscription par e-mail ou téléphone avec code, connexion, mot de passe oublié","name":"Sign-up, sign-in, forgotten password","state":"done","note":"The e-mail of an account is added or changed with a code; it leaves through Brevo once the server has the key (CLX4)"},{"id":"ESP-02","text":"Profil, carnet d'adresses et de destinataires, préférences, suppression du compte","name":"Profile, address book, close account","state":"done","note":"Closing says why it is refused: order in progress, amount due, open claim (RC11)"},{"id":"ESP-03","text":"Tableau de bord : commandes en cours, dernières livraisons, montant dû","name":"Client dashboard with amount due","state":"done","note":""},{"id":"ESP-04","text":"Liste, recherche et détail des commandes","name":"Orders list, search and detail","state":"done","note":"For customers and for merchants (/pro/commandes)"},{"id":"ESP-05","text":"Factures, reçus et avoirs en PDF, avec statut de règlement","name":"Invoices, receipts and credit notes as PDF","state":"done","note":"PDFs on the API and in the back office; customer (/compte/factures) and merchant admin (/pro/factures) pages open on the website (RC4)"},{"id":"ESP-06","text":"Réclamations liées à une commande, pièces jointes, suivi des échanges","name":"Claims with attachments","state":"done","note":"Claims work on the real API, also for merchants (/pro/reclamations); files on a new claim and in its thread, for customers and merchants (RA4, RC5); a damage or a loss states when it was found and is refused after 48 h (RA18)"},{"id":"ESP-09","text":"Connexion avec Google pour les clients et les commerçants, téléphone vérifié une fois par SMS","name":"Google sign-in","state":"done","note":""}],"done":7,"partial":0,"todo":0,"total":7,"pct":100},{"key":"Commerçants","name":"Merchants","features":[{"id":"PRO-01","text":"Compte entreprise : raison sociale, matricule fiscal, plusieurs utilisateurs avec rôle","name":"Company account with several users","state":"done","note":"Contracts (MER1, screens MER9), team with roles and its screen (MER6), company page /pro/entreprise (RC2). Team list, company page and contract terms for the company admins only (H5)"},{"id":"PRO-02","text":"Import CSV ou Excel avec rapport d'erreurs ligne par ligne","name":"CSV or Excel import with error report","state":"done","note":"API (MER5) and screens P02, P03 (MER7). Fixing a line on the page is not built: the merchant corrects the file and sends it again"},{"id":"PRO-03","text":"Plusieurs points d'enlèvement","name":"Several pickup points","state":"done","note":"API and screen (MER6); a point is picked in the order form (RC3) and in the import (MER7); its map pin goes with the order (QC3)"},{"id":"PRO-04","text":"COD : montants collectés, frais déduits, reversements et relevé téléchargeable","name":"COD: collected, fees, payouts, statement","state":"done","note":"API (MER4) and screens P04 with CSV and PDF statement (MER7). COD fees are 0 until GOFAST names one"},{"id":"PRO-05","text":"Relevés mensuels et encours autorisé","name":"Monthly statements and credit limit","state":"done","note":"Monthly invoice (MER2), credit stop (MER3), balance and monthly statement PDF screens (MER7)"},{"id":"PRO-06","text":"Étiquettes A6 ou thermiques avec code-barres","name":"A6 labels with barcode","state":"done","note":"API and screen P09 (MER8); thermal is L2"}],"done":6,"partial":0,"todo":0,"total":6,"pct":100},{"key":"Back-office","name":"Back office","features":[{"id":"BO-01","text":"Tableau de bord : compteurs, retards, échecs, alertes, comparaison de périodes","name":"Dashboard","state":"done","note":"Alerts are kept in a list (/alertes) with the open count on every page. The money block shows the figures of A30 (ZB4)"},{"id":"BO-02","text":"Carte des livreurs et des courses en cours","name":"Map of drivers and live rides","state":"done","note":"On A06, délégation outlines as background; the street map of #163 can go under it"},{"id":"BO-03","text":"Liste filtrable des commandes, fiche détaillée, historique complet, export CSV","name":"Orders list, detail, history, CSV export","state":"done","note":""},{"id":"BO-04","text":"Commande prise par téléphone, modification avant enlèvement avec recalcul du prix","name":"Phone order (also for a caller with no account) and edit before pickup","state":"done","note":""},{"id":"BO-05","text":"Score de risque (refus, impayés) qui confirme automatiquement les commandes sûres et envoie les autres à un agent","name":"Risk score and automatic confirmation","state":"partial","note":"Works on amount, verified phone, late payment and refused orders; a web order with a map pin on both addresses (CLX5) can be confirmed alone once the map file is on the server"},{"id":"BO-06","text":"File de dispatch : suggestions de livreurs avec la raison de chaque choix, affectation manuelle","name":"Dispatch queue with suggestions","state":"done","note":""},{"id":"BO-07","text":"Mode de secours : affectation par téléphone saisie ensuite si la carte ou les alertes tombent","name":"Fallback: assignment by phone","state":"done","note":""},{"id":"BO-08","text":"Colis : un code-barres par colis, poids constaté, mouvements, file des colis non livrés","name":"Parcels: barcode, weight, moves, undelivered queue","state":"done","note":""},{"id":"BO-09","text":"Incidents, nouvelles tentatives et retours","name":"Incidents, new tries and returns","state":"done","note":""},{"id":"BO-10","text":"Clients : fiche, adresses, historique, conditions, suspension motivée","name":"Customers: record, history, suspension","state":"done","note":"List A10 and record A11 with orders, addresses, contracts and COD payouts, create and edit (MER9, BOR7), suspend and reopen with a reason (BOR8), filter of the suspended customers (RB2), the customer is told before the order form (RC11), an admin closes the account of a person removed from a company (QH2), the invoices, payments and claims of the customer in their own tabs (ZB2)"},{"id":"BO-11","text":"Livreurs : dossier, candidatures, documents à échéance, zones, performance, caisse","name":"Drivers: file, documents, zones, cash","state":"partial","note":"List, creation, phone registration, papers with their end date, performance and cash done (RB4); driver applications on the API: apply with papers, accept, refuse (RA5). A14 screen: list, papers, accept, refuse (RB5). Website form on the API: captcha, six papers, reference (RC8). End of a driver: close and reopen the access, correct the name, cancel a registration (ZB3). Real identity papers wait for the INPDP filing"},{"id":"BO-12","text":"Réclamations : catégorie, priorité, file, fil d'échanges, notes internes, modèles, avoirs validés","name":"Claims queue, notes, templates","state":"done","note":"Staff attach files to an answer or a note and open every file of a claim, the contact request's file included (RB3)"},{"id":"BO-13","text":"Zones en polygones, tarifs, frais supplémentaires","name":"Zones, prices, extra fees","state":"done","note":"Zones, grids, surcharges and the cancel, new-attempt, return and travel fees each have their screen; Admin asks for a fee, Direction approves"},{"id":"BO-17","text":"Rapports : commandes, réussite et échecs, livreurs, clients, délais, satisfaction (écran, Excel, PDF)","name":"Reports on orders, success and failures, drivers, delays, customers and satisfaction, in Excel, PDF and CSV","state":"done","note":""}],"done":12,"partial":2,"todo":0,"total":14,"pct":93},{"key":"Application livreur","name":"Driver app","features":[{"id":"LIV-01","text":"Application Android et version installable sur iPhone, connexion par appareil reconnu et code PIN","name":"Driver app on Android and iPhone, device and PIN","state":"partial","note":"Staff register the phone, the driver enters the SMS code and chooses the PIN at first launch (RA1, RC9). The Android app signs in to the real API, its session kept in the phone's secure storage (A1b), checked on a real phone with a local server on 25 Dec. The web app ships with the deploy, on its own host (ZC1). The web app can be added to an iPhone's home screen, with the steps shown first in Safari (ZC2). Left: a real phone on a real server, and a try on a real iPhone"},{"id":"LIV-02","text":"Statut disponible ou indisponible ; position envoyée pendant le service seulement, écran verrouillé compris sur Android, application ouverte sur iPhone","name":"Duty status and position on duty","state":"partial","note":"Position with the screen locked built on Android (RC7). The Android app can send to the real API (A1b). One phone locked for about 33 min, plugged in and not moving, kept sending on 25 Dec. Left: the 30-minute walk on battery and a day on 3 real phones (T13)"},{"id":"LIV-03","text":"Alerte de mission sonore avec délai d'acceptation, refus motivé","name":"Mission alert with countdown and refusal","state":"done","note":"Real phone check left"},{"id":"LIV-04","text":"Liste des missions et navigation vers Google Maps ou Waze","name":"Missions list and navigation","state":"done","note":""},{"id":"LIV-05","text":"Scan à la collecte et à la remise, colis par colis","name":"Scan at pickup and delivery","state":"done","note":""},{"id":"LIV-06","text":"Statuts : arrivée à la collecte, colis pris, en livraison, livré, échec avec motif et photo","name":"Statuses and failure with reason and photo","state":"done","note":""},{"id":"LIV-07","text":"Preuve selon le niveau de risque : code, signature, photo","name":"Proof by risk level: code, signature, photo","state":"done","note":""},{"id":"LIV-08","text":"Saisie des espèces et reçu au client","name":"Cash entry and receipt","state":"done","note":"The recipient reads their receipt on the link, the sender theirs on the order page (QA2). On screen, no PDF. No receipt when the driver never enters the cash"},{"id":"LIV-09","text":"Caisse du jour, plafond visible, double confirmation à la remise","name":"Cash of the day, ceiling, handover","state":"done","note":""},{"id":"LIV-10","text":"Hors ligne : actions et photos gardées sur l'appareil, code vérifié sur place, envoi au retour du réseau ; sur iPhone, quand l'application est rouverte","name":"Offline queue","state":"partial","note":"Arrivals, pickups, failed pickups, proofs, photos, failed deliveries and cash entries are kept offline and sent later, in order (RC6, QC1). The Android app closed and opened again without network shows the missions and goes on (#612). On a real phone on 25 Dec the actions kept offline left once and in order. The web app installed on the home screen does the same (ZC2, checked in a browser only). A wrong phone clock has no proof refused (ZC9). Left: trying #612 again on the phone, and a real iPhone"}],"done":7,"partial":3,"todo":0,"total":10,"pct":85},{"key":"Finance","name":"Finance","features":[{"id":"FIN-01","text":"Facture automatique en fin de prestation, y compris retour et annulation avec frais","name":"Automatic invoice at the end of an order","state":"done","note":""},{"id":"FIN-02","text":"Facture mensuelle groupée pour les commerçants, avec contrôle du comptable","name":"Monthly grouped invoice for merchants","state":"done","note":""},{"id":"FIN-03","text":"El Fatoora : fichier TEIF, signature, envoi à TTN, identifiant et QR reçus, file de reprise ; envoi activé dès que l'adhésion TTN est ouverte","name":"El Fatoora (TTN)","state":"partial","note":"Invoices and credit notes go to a fake TTN; signature and real connection need GOFAST's certificate (#355)"},{"id":"FIN-04","text":"Avoirs, TVA et timbre fiscal paramétrables","name":"Credit notes, VAT and stamp settings","state":"partial","note":"Credit notes done; no screen or route to set VAT and stamp, and their values wait on the accountant"},{"id":"FIN-05","text":"Règlements hors ligne : espèces, virement, chèque, justificatif, imputation, annulation tracée","name":"Offline payments with proof and traced cancel","state":"done","note":"A payment or refund is recorded once, even after a database fault (#438). Refunds of a credit note are entered and listed on the invoice page (ZA1)"},{"id":"FIN-06","text":"Caisse livreur : montant attendu, comptage, écart motivé, reçu des deux côtés","name":"Driver cash: expected, count, gap, receipt","state":"done","note":""},{"id":"FIN-07","text":"Relances à J+0, J+15, J+30 par e-mail et SMS","name":"Unpaid invoices list, automatic reminders","state":"done","note":"Reminders on the due day, +15 and +30 days (level 2); e-mails through Brevo once set up (CLX4), SMS on the fake sender"},{"id":"FIN-08","text":"Reversements COD avec relevé et déduction des factures échues si le contrat le prévoit","name":"COD payouts with statement","state":"done","note":"API (MER4) and back-office A23 with the statement (MER9)"},{"id":"FIN-09","text":"Export vers le logiciel de l'expert-comptable","name":"Export for the accountant","state":"done","note":"Generic CSV until the accountant's software is known"}],"done":7,"partial":2,"todo":0,"total":9,"pct":89},{"key":"Gestion interne","name":"Internal management","features":[{"id":"GES-01","text":"Contrats et grilles tarifaires versionnés, avec date d'effet","name":"Versioned contracts and price grids","state":"done","note":""},{"id":"GES-04","text":"Indicateurs de base : volumes, chiffre d'affaires, créances, COD à reverser","name":"Basic indicators","state":"done","note":"Screen A30 (BOR10). GES-08 (L2): the month by zone and by offer is there too (QB1); cost and margin wait for the driver pay rule, targets are not built"}],"done":2,"partial":0,"todo":0,"total":2,"pct":100}],"later":38,"extras":[{"id":"FE-08","text":"Référencement : pages par ville et par offre, balises, plan du site, données structurées en FR et AR","name":"SEO: city and offer pages, sitemap","state":"done","note":""},{"id":"FE-09","text":"Mesure d'audience après consentement : visites, départs du formulaire, commandes","name":"Audience measurement after consent","state":"done","note":"Matomo not deployed yet"},{"id":"FE-10","text":"Simulateur de prix et carte des zones","name":"Price simulator and map of the zones","state":"done","note":"No street background: the map of #163 can go under it"},{"id":"FE-11","text":"Page commerçants avec demande de devis","name":"Merchants page with a quote request","state":"done","note":""}]},"recette":{"total":118,"Covered":102,"Partial":9,"Not covered":1,"Blocked":6,"pct":86,"groups":[{"group":"T","total":61,"Covered":48,"Partial":6,"Not covered":1,"Blocked":6},{"group":"DR","total":36,"Covered":34,"Partial":2,"Not covered":0,"Blocked":0},{"group":"EX","total":17,"Covered":17,"Partial":0,"Not covered":0,"Blocked":0},{"group":"CC","total":4,"Covered":3,"Partial":1,"Not covered":0,"Blocked":0}],"serverProof":{"ids":["T57","T58","T59","T60","T61"],"covered":0,"total":5}},"groups":[{"id":"jan15","title":"Build for 15 Jan","jan15":true,"unsplit":"","done":32,"running":0,"blocked":1,"todo":1,"total":34,"pct":94,"slices":[{"id":"S1","group":"jan15","title":"Delivery leg, delivery codes, offline check","state":"done","prs":[292],"note":"","shown":"done","openPrs":[]},{"id":"S2","group":"jan15","title":"Failed delivery, two tries then return","state":"done","prs":[300],"note":"","shown":"done","openPrs":[]},{"id":"S3","group":"jan15","title":"Incidents screen: failed deliveries","state":"done","prs":[302],"note":"","shown":"done","openPrs":[]},{"id":"S4","group":"jan15","title":"Dispatch API: assignments and phone assign","state":"done","prs":[291],"note":"","shown":"done","openPrs":[]},{"id":"S5","group":"jan15","title":"Offer timeout to the next driver, refusal alert","state":"done","prs":[297],"note":"","shown":"done","openPrs":[]},{"id":"S6","group":"jan15","title":"Positions route and positions from the app","state":"done","prs":[294,314],"note":"","shown":"done","openPrs":[]},{"id":"S7","group":"jan15","title":"Cash handover screen in the back office","state":"done","prs":[299],"note":"","shown":"done","openPrs":[]},{"id":"S7b","group":"jan15","title":"Cash recorded when a mission finishes","state":"done","prs":[308],"note":"","shown":"done","openPrs":[]},{"id":"S8","group":"jan15","title":"Warning before the cash ceiling","state":"done","prs":[301],"note":"","shown":"done","openPrs":[]},{"id":"S9","group":"jan15","title":"Driver app: pickup, scan, pickup failed","state":"done","prs":[307],"note":"","shown":"done","openPrs":[]},{"id":"S10","group":"jan15","title":"Driver app: delivery proof","state":"done","prs":[311],"note":"","shown":"done","openPrs":[]},{"id":"S11","group":"jan15","title":"Proofs, distance alert","state":"done","prs":[303,304],"note":"","shown":"done","openPrs":[]},{"id":"S12","group":"jan15","title":"Estimated time on tracking, late filter","state":"done","prs":[305,306],"note":"","shown":"done","openPrs":[]},{"id":"ZC1","group":"jan15","title":"The back office and the driver web app in the deploy: images, hosts, a staff and a driver sign-in checked on the real stack","state":"done","prs":[635],"note":"No real server yet","shown":"done","openPrs":[]},{"id":"ZC3","group":"jan15","title":"The back office behind a VPN, with the SSH tunnel as the second way in","state":"done","prs":[645],"note":"Rehearsed in CI on the real stack. The T60 run waits on the staging server","shown":"done","openPrs":[]},{"id":"ZC2","group":"jan15","title":"The driver web app installs on an iPhone, opens without network with the last missions, and sends what was kept","state":"done","prs":[644],"note":"Checked in Chromium only. A real iPhone over HTTPS is still to try (T21)","shown":"done","openPrs":[]},{"id":"ZC9b","group":"jan15","title":"Driver app: dispatch sees the position of a driver whose phone has a wrong clock","state":"done","prs":[670],"note":"To try on a real phone with the clock 10 minutes ahead and behind","shown":"done","openPrs":[]},{"id":"ZC9","group":"jan15","title":"Driver app: a phone with a wrong clock no longer has a delivery proof refused, and the latest answers are kept for a reopen without network","state":"done","prs":[665],"note":"To try on a real phone with the clock 10 minutes ahead and behind","shown":"done","openPrs":[]},{"id":"ZC8","group":"jan15","title":"The driver sees their vehicle and papers with the end dates, a warning before a paper ends, and a lamp button in the scan","state":"done","prs":[660],"note":"The lamp is still to try on a real phone","shown":"done","openPrs":[]},{"id":"ZC4","group":"jan15","title":"Security scan (OWASP ZAP) of the website, the back office, the driver app and the API, one run per role","state":"done","prs":[648],"note":"Scripts proven on the local stack. The run that counts waits on the staging server","shown":"done","openPrs":[]},{"id":"ZC5","group":"jan15","title":"Load test scripts (k6) for the website, quote, order, tracking and the back-office list","state":"done","prs":[666],"note":"Scripts proven on the local stack. The run that counts waits on the staging server and Helmi's three figures","shown":"done","openPrs":[]},{"id":"S13","group":"jan15","title":"Staging proofs on the server: ZAP, T60, k6","state":"blocked","prs":[],"note":"Waits on the staging server and the k6 figures","shown":"blocked","openPrs":[]},{"id":"S14","group":"jan15","title":"Acceptance run and the 15 Jan report","state":"todo","prs":[],"note":"Starts at the freeze, Fri 8 Jan","shown":"todo","openPrs":[]},{"id":"S15","group":"jan15","title":"Driver app: cash entry, receipt, offline queue","state":"done","prs":[313,315,316],"note":"","shown":"done","openPrs":[]},{"id":"PH","group":"jan15","title":"Driver app photo button: camera, wait state","state":"done","prs":[323],"note":"","shown":"done","openPrs":[]},{"id":"RL","group":"jan15","title":"Recipient link with the delivery code","state":"done","prs":[309,310],"note":"","shown":"done","openPrs":[]},{"id":"SUI3","group":"jan15","title":"Recipient acts on the link","state":"done","prs":[326,328],"note":"","shown":"done","openPrs":[]},{"id":"SUI4","group":"jan15","title":"Recipient SMS and return after 24 h","state":"done","prs":[330],"note":"","shown":"done","openPrs":[]},{"id":"LIVE1","group":"jan15","title":"Live channel /v1/live","state":"done","prs":[336,338],"note":"","shown":"done","openPrs":[]},{"id":"LIVE2","group":"jan15","title":"Live events in the back office","state":"done","prs":[339,340],"note":"","shown":"done","openPrs":[]},{"id":"LIVE3","group":"jan15","title":"Live offers in the driver app","state":"done","prs":[341,344],"note":"","shown":"done","openPrs":[]},{"id":"APPRP","group":"jan15","title":"Driver app shows the recipient's position","state":"done","prs":[346],"note":"","shown":"done","openPrs":[]},{"id":"BO3","group":"jan15","title":"Orders CSV export","state":"done","prs":[325],"note":"","shown":"done","openPrs":[]},{"id":"SEO","group":"jan15","title":"Sitemap, robots, structured data","state":"done","prs":[327],"note":"","shown":"done","openPrs":[]}]},{"id":"invoicing","title":"Invoicing","jan15":false,"unsplit":"","done":11,"running":0,"blocked":0,"todo":0,"total":11,"pct":100,"slices":[{"id":"INV1","group":"invoicing","title":"Invoice model and automatic invoice","state":"done","prs":[347,348],"note":"","shown":"done","openPrs":[]},{"id":"INV2","group":"invoicing","title":"Credit notes","state":"done","prs":[351,353],"note":"","shown":"done","openPrs":[]},{"id":"INV3","group":"invoicing","title":"Offline payments","state":"done","prs":[352,357],"note":"","shown":"done","openPrs":[]},{"id":"INV4","group":"invoicing","title":"Return and refusal billing","state":"done","prs":[360,362],"note":"","shown":"done","openPrs":[]},{"id":"INV5","group":"invoicing","title":"Back-office invoice screens","state":"done","prs":[363,369],"note":"","shown":"done","openPrs":[]},{"id":"INV6","group":"invoicing","title":"Accountant export","state":"done","prs":[364,365],"note":"","shown":"done","openPrs":[]},{"id":"INV7","group":"invoicing","title":"Invoice, receipt and credit-note PDFs","state":"done","prs":[366,368],"note":"","shown":"done","openPrs":[]},{"id":"INV8","group":"invoicing","title":"El Fatoora with a fake TTN","state":"done","prs":[354,356],"note":"","shown":"done","openPrs":[]},{"id":"INV9","group":"invoicing","title":"Back-office download buttons and export page","state":"done","prs":[371],"note":"","shown":"done","openPrs":[]},{"id":"RA10","group":"invoicing","title":"Credit notes sent to TTN (fake), unexplained duplicates reach the accountant","state":"done","prs":[487],"note":"","shown":"done","openPrs":[]},{"id":"ZA5","group":"invoicing","title":"A look-up TTN refuses alerts the accountant, a call that hangs is cut, a refused credit note is sent again (fake TTN)","state":"done","prs":[654],"note":"","shown":"done","openPrs":[]}]},{"id":"merchants","title":"Merchants","jan15":false,"unsplit":"","done":16,"running":0,"blocked":0,"todo":0,"total":16,"pct":100,"slices":[{"id":"MER1","group":"merchants","title":"Merchant contracts","state":"done","prs":[359,361],"note":"","shown":"done","openPrs":[]},{"id":"MER2","group":"merchants","title":"Monthly grouped invoice","state":"done","prs":[370,374],"note":"","shown":"done","openPrs":[]},{"id":"MER3","group":"merchants","title":"Outstanding balance and credit stop","state":"done","prs":[377,378,395],"note":"A staff edit that raises the price of an order on account is checked against the limit too (#379)","shown":"done","openPrs":[]},{"id":"MER4","group":"merchants","title":"COD payouts","state":"done","prs":[375,386],"note":"","shown":"done","openPrs":[]},{"id":"MER5","group":"merchants","title":"Order import CSV or Excel","state":"done","prs":[372,376],"note":"","shown":"done","openPrs":[]},{"id":"MER6","group":"merchants","title":"Company team and pickup points","state":"done","prs":[373,380],"note":"","shown":"done","openPrs":[]},{"id":"MER7","group":"merchants","title":"Merchant space screens","state":"done","prs":[389,396],"note":"","shown":"done","openPrs":[]},{"id":"MER8","group":"merchants","title":"A6 labels with barcode","state":"done","prs":[385,393],"note":"","shown":"done","openPrs":[]},{"id":"MER9","group":"merchants","title":"Back office: contracts and COD payouts","state":"done","prs":[388,390],"note":"","shown":"done","openPrs":[]},{"id":"RC1","group":"merchants","title":"Merchant orders: list, search, detail, cancel, proof and slip","state":"done","prs":[465],"note":"","shown":"done","openPrs":[]},{"id":"RC2","group":"merchants","title":"Merchant claims and company page","state":"done","prs":[470],"note":"","shown":"done","openPrs":[]},{"id":"RC3","group":"merchants","title":"Pickup points in the order form, company name on the merchant home","state":"done","prs":[473],"note":"","shown":"done","openPrs":[]},{"id":"XA3","group":"merchants","title":"API keys for merchants, a test environment and orders sent by a shop's own software","state":"done","prs":[552],"note":"","shown":"done","openPrs":[]},{"id":"XA4","group":"merchants","title":"Signed notifications (webhooks) to a shop's own software when the status of an order changes, with retries","state":"done","prs":[559],"note":"","shown":"done","openPrs":[]},{"id":"YC2","group":"merchants","title":"Merchant's returns by product, city and reason (PRO-09)","state":"done","prs":[613],"note":"","shown":"done","openPrs":[]},{"id":"QA5","group":"merchants","title":"The shop's own order number, the tracking link and the answer to a new price for a shop's software and the WooCommerce module","state":"done","prs":[594],"note":"","shown":"done","openPrs":[]}]},{"id":"leftovers","title":"Site, client space and orders: leftovers","jan15":false,"unsplit":"","done":10,"running":0,"blocked":0,"todo":0,"total":10,"pct":100,"slices":[{"id":"SEO2","group":"leftovers","title":"City and offer pages","state":"done","prs":[332],"note":"","shown":"done","openPrs":[]},{"id":"AUD","group":"leftovers","title":"Audience measurement after consent","state":"done","prs":[331],"note":"","shown":"done","openPrs":[]},{"id":"A04","group":"leftovers","title":"Back-office phone order screen","state":"done","prs":[329],"note":"","shown":"done","openPrs":[]},{"id":"EDIT","group":"leftovers","title":"Edit an order before pickup (API)","state":"done","prs":[333,334],"note":"","shown":"done","openPrs":[]},{"id":"EDITUI","group":"leftovers","title":"Edit screen in the back office","state":"done","prs":[337],"note":"","shown":"done","openPrs":[]},{"id":"FIX8","group":"leftovers","title":"Text typed while the tracking, sign-in, sign-up and password pages load is kept","state":"done","prs":[453],"note":"","shown":"done","openPrs":[]},{"id":"FIX9","group":"leftovers","title":"Back office: filters picked quickly are all kept, and a link pressed right after typing in a search opens","state":"done","prs":[558],"note":"","shown":"done","openPrs":[]},{"id":"RISK","group":"leftovers","title":"Risk inputs for automatic confirmation","state":"done","prs":[478],"note":"","shown":"done","openPrs":[]},{"id":"CINV","group":"leftovers","title":"Client invoice pages","state":"done","prs":[599],"note":"RC4: opened on the website (decision of 25 Dec 2026), with /pro/factures for a company admin","shown":"done","openPrs":[]},{"id":"HERO","group":"leftovers","title":"Home hero","state":"done","prs":[458],"note":"","shown":"done","openPrs":[]}]},{"id":"admin","title":"Back-office admin","jan15":false,"unsplit":"","done":9,"running":0,"blocked":0,"todo":0,"total":9,"pct":100,"slices":[{"id":"ADM1","group":"admin","title":"Audit log: fingerprint, chain and reading routes","state":"done","prs":[392,398],"note":"","shown":"done","openPrs":[]},{"id":"ADM2","group":"admin","title":"Price grids with effective date, general and per contract, approved by a second person","state":"done","prs":[401,406],"note":"","shown":"done","openPrs":[]},{"id":"ADM3","group":"admin","title":"Ceilings, rates and thresholds changed by request and approval","state":"done","prs":[407,410],"note":"","shown":"done","openPrs":[]},{"id":"ADM4","group":"admin","title":"Night, rain and high-demand surcharges with ceilings","state":"done","prs":[418,424],"note":"","shown":"done","openPrs":[]},{"id":"ADM5","group":"admin","title":"Staff accounts and roles, with the hr role","state":"done","prs":[411,419],"note":"","shown":"done","openPrs":[]},{"id":"ADM6","group":"admin","title":"Zones: edit and draw","state":"done","prs":[404,408],"note":"","shown":"done","openPrs":[]},{"id":"ADM7","group":"admin","title":"Back office: users and audit log screens","state":"done","prs":[422,425],"note":"","shown":"done","openPrs":[]},{"id":"ADM8","group":"admin","title":"Back office: price grids and settings screens","state":"done","prs":[427,431],"note":"","shown":"done","openPrs":[]},{"id":"ADM9","group":"admin","title":"Back office: issue the monthly merchant invoices","state":"done","prs":[394],"note":"","shown":"done","openPrs":[]}]},{"id":"borest","title":"Back-office rest","jan15":false,"unsplit":"","done":97,"running":0,"blocked":0,"todo":0,"total":97,"pct":100,"slices":[{"id":"BOR1","group":"borest","title":"Live map of drivers and rides (BO-02)","state":"done","prs":[399,402],"note":"","shown":"done","openPrs":[]},{"id":"BOR2","group":"borest","title":"Claims for staff, API: queue, priority, thread, internal notes, templates, archiving","state":"done","prs":[412,417],"note":"","shown":"done","openPrs":[]},{"id":"BOR3","group":"borest","title":"Claims screens A15 and A16, with the credit note proposal","state":"done","prs":[421,423],"note":"","shown":"done","openPrs":[]},{"id":"BOR4","group":"borest","title":"Alert when an order waits too long for its confirmation, sooner for Express","state":"done","prs":[428],"note":"","shown":"done","openPrs":[]},{"id":"BOR5","group":"borest","title":"Fee of an impossible pickup, and all fees applied as announced","state":"done","prs":[429,433],"note":"","shown":"done","openPrs":[]},{"id":"FIX2","group":"borest","title":"A validated loss ends the driver's delivery mission","state":"done","prs":[442],"note":"","shown":"done","openPrs":[]},{"id":"FIX3","group":"borest","title":"Second delivery attempt given to a driver, on the dispatch screen","state":"done","prs":[442],"note":"","shown":"done","openPrs":[]},{"id":"FIX5","group":"borest","title":"Full amount due on the client home, unpaid return fees on the order review","state":"done","prs":[452],"note":"","shown":"done","openPrs":[]},{"id":"FIX6","group":"borest","title":"Small faults of the back-review: live events, last Direction account, credit note drafts, invitation e-mail","state":"done","prs":[455],"note":"","shown":"done","openPrs":[]},{"id":"BOR6","group":"borest","title":"Parcels and returns screen A08: scan, weight, moves, depot, return decisions","state":"done","prs":[451],"note":"","shown":"done","openPrs":[]},{"id":"BOR7","group":"borest","title":"Customers: list A10 and record A11 with addresses and history, create and edit","state":"done","prs":[430,434],"note":"","shown":"done","openPrs":[]},{"id":"BOR8","group":"borest","title":"Customers: suspension with a reason","state":"done","prs":[456],"note":"","shown":"done","openPrs":[]},{"id":"RC11","group":"borest","title":"Suspended customer told before the order form, close-account refusals","state":"done","prs":[476],"note":"","shown":"done","openPrs":[]},{"id":"BOR9","group":"borest","title":"Orders report on screen with its CSV export (A29)","state":"done","prs":[432,440],"note":"","shown":"done","openPrs":[]},{"id":"BOR10","group":"borest","title":"Basic indicators: volumes, revenue, receivables, COD to pay out (A30)","state":"done","prs":[457],"note":"","shown":"done","openPrs":[]},{"id":"QA1","group":"borest","title":"Cut-off times, parcel limits and forbidden objects as approved settings, shown on the site; too heavy is refused","state":"done","prs":[580],"note":"","shown":"done","openPrs":[]},{"id":"QC2","group":"borest","title":"Go-live settings that fail safely: no deploy with made-up data or without the site's address, the website's content policy enforced, secrets in addresses out of the server logs","state":"done","prs":[584,588],"note":"Set the repository variable SITE_URL before the server's secrets","shown":"done","openPrs":[]},{"id":"RB1","group":"borest","title":"Weekly control for Direction: cash gaps, canceled payments, credit notes (R706)","state":"done","prs":[464],"note":"","shown":"done","openPrs":[]},{"id":"RB2","group":"borest","title":"Order and driver pages live, return to the same page after sign-in, Suspendus filter","state":"done","prs":[474],"note":"","shown":"done","openPrs":[]},{"id":"RB3","group":"borest","title":"Files on the claim screen: attach, open, and the contact request's file","state":"done","prs":[481],"note":"","shown":"done","openPrs":[]},{"id":"RB4","group":"borest","title":"Driver page: papers with their end date, last 30 days, cash (A13)","state":"done","prs":[496],"note":"","shown":"done","openPrs":[]},{"id":"RB5","group":"borest","title":"Driver applications: list, papers, accept or refuse (A14)","state":"done","prs":[499],"note":"","shown":"done","openPrs":[]},{"id":"RA1","group":"borest","title":"Create a driver and register their phone","state":"done","prs":[467],"note":"","shown":"done","openPrs":[]},{"id":"RC9","group":"borest","title":"Driver app: first launch with the SMS code and the PIN","state":"done","prs":[471],"note":"","shown":"done","openPrs":[]},{"id":"RA2","group":"borest","title":"An agent validates a delivery by phone when the recipient has no code","state":"done","prs":[477],"note":"","shown":"done","openPrs":[]},{"id":"RA3","group":"borest","title":"Cancel, new-attempt, return and travel fees as approved settings","state":"done","prs":[469],"note":"","shown":"done","openPrs":[]},{"id":"RA4","group":"borest","title":"Attachments on claims and the contact file, with the virus scan (API)","state":"done","prs":[475],"note":"","shown":"done","openPrs":[]},{"id":"RA5","group":"borest","title":"Driver applications: apply with the papers, staff list, accept or refuse (API)","state":"done","prs":[494],"note":"","shown":"done","openPrs":[]},{"id":"RA6","group":"borest","title":"Orders of late payers and of customers with repeated refusals wait for an agent","state":"done","prs":[478],"note":"","shown":"done","openPrs":[]},{"id":"RA7","group":"borest","title":"Kept list of alerts for staff, with the R407 alert","state":"done","prs":[484],"note":"","shown":"done","openPrs":[]},{"id":"RA8","group":"borest","title":"Barcode of each parcel on the order slip, labels printed by depot staff","state":"done","prs":[483],"note":"","shown":"done","openPrs":[]},{"id":"RA9","group":"borest","title":"The merchant accepts the new price of a parcel heavier than declared before the delivery","state":"done","prs":[511],"note":"","shown":"done","openPrs":[]},{"id":"LEFT1","group":"borest","title":"Small leftovers: alert when a merchant does not accept a reweighed price, driver app with a full phone or two tabs, parcels already handed over","state":"done","prs":[519],"note":"","shown":"done","openPrs":[]},{"id":"XA5","group":"borest","title":"Documents library: invoices, proofs, contracts and papers in one searchable list, by role, with retention periods to be set","state":"done","prs":[522,525,526,529,532],"note":"","shown":"done","openPrs":[]},{"id":"XA9","group":"borest","title":"Accounting journals and general ledger, worked out from invoices, payments, driver cash and COD payouts","state":"done","prs":[534],"note":"","shown":"done","openPrs":[]},{"id":"XA10","group":"borest","title":"Trial balance, and closing of an accounting month: a closed month refuses every entry dated in it","state":"done","prs":[543],"note":"","shown":"done","openPrs":[]},{"id":"YB2","group":"borest","title":"Import of a bank statement (CSV of any bank, columns chosen on screen), its lines matched to the payments","state":"done","prs":[607,629],"note":"","shown":"done","openPrs":[]},{"id":"ZA1","group":"borest","title":"Refund of a credit note entered and listed on the invoice page","state":"done","prs":[634],"note":"","shown":"done","openPrs":[]},{"id":"ZA2","group":"borest","title":"A lost order whose delivery price was collected gets its invoice, so it can be credited and refunded","state":"done","prs":[640],"note":"","shown":"done","openPrs":[]},{"id":"ZB1","group":"borest","title":"Orders: filters by offer, zone and no driver on the list; the driver and who made each step on the order page (BO-03)","state":"done","prs":[633],"note":"","shown":"done","openPrs":[]},{"id":"ZB2","group":"borest","title":"Customer page: tabs for the customer's invoices and payments, and for their claims (BO-10)","state":"done","prs":[638],"note":"","shown":"done","openPrs":[]},{"id":"ZB3","group":"borest","title":"End of a driver: close their access, correct their name, cancel an open phone registration (BO-11)","state":"done","prs":[641],"note":"","shown":"done","openPrs":[]},{"id":"ZB4","group":"borest","title":"Money figures on the dashboard, the same as on the Direction screen (BO-01, GES-04)","state":"done","prs":[652],"note":"","shown":"done","openPrs":[]},{"id":"ZA7","group":"borest","title":"Back office: a customer's recurring orders, read only, and a mark on an order that one placed (CMD-11)","state":"done","prs":[664],"note":"","shown":"done","openPrs":[]},{"id":"ZB7","group":"borest","title":"Internal notes on the order page, and the labels of several orders printed at once from the list (BO-03, BO-08)","state":"done","prs":[642],"note":"","shown":"done","openPrs":[]},{"id":"YB3","group":"borest","title":"Merchant quotes: from the website's request to a draft contract and its price grid, approved by Direction, with a PDF","state":"done","prs":[620],"note":"","shown":"done","openPrs":[]},{"id":"YB4","group":"borest","title":"Supplier purchases: supplier, invoice number, day and amount, with the fleet expenses each one covers","state":"done","prs":[625],"note":"","shown":"done","openPrs":[]},{"id":"XB4","group":"borest","title":"Reports on customers and satisfaction, and Excel, PDF and CSV files for the six reports","state":"done","prs":[548],"note":"","shown":"done","openPrs":[]},{"id":"XB12","group":"borest","title":"Report on success and failures: rates and reasons by zone and by driver, with its CSV","state":"done","prs":[544],"note":"","shown":"done","openPrs":[]},{"id":"QB1","group":"borest","title":"Direction page: orders, revenue, delivery rate and on-time rate of a month by zone and by offer","state":"done","prs":[579],"note":"","shown":"done","openPrs":[]},{"id":"QB2","group":"borest","title":"Back-office leftovers: leave warning in dispatch, ordered rounds, staff name search, security headers","state":"done","prs":[583],"note":"","shown":"done","openPrs":[]},{"id":"QA3","group":"borest","title":"E-mail receipt of a contact request with its reference, in the language of the page","state":"done","prs":[586],"note":"","shown":"done","openPrs":[]},{"id":"QA6","group":"borest","title":"Small API leftovers: no write runs twice after a lost answer, claims list by pages, claims an hour as a setting, quick cash check of a round","state":"done","prs":[596],"note":"","shown":"done","openPrs":[]},{"id":"QA4","group":"borest","title":"Logistics edits or cancels an order only once it is confirmed","state":"done","prs":[592],"note":"","shown":"done","openPrs":[]},{"id":"XB3","group":"borest","title":"Reports on drivers and on delays, each with its CSV","state":"done","prs":[538],"note":"","shown":"done","openPrs":[]},{"id":"RA13","group":"borest","title":"The merchant file import shows the later fees and keeps them","state":"done","prs":[488],"note":"","shown":"done","openPrs":[]},{"id":"XA6","group":"borest","title":"Automatic dispatch: the server offers each order to the best driver, keeps the reasons, and is off until it is switched on","state":"done","prs":[523],"note":"","shown":"done","openPrs":[]},{"id":"ZA6","group":"borest","title":"Automatic dispatch can be paused at once by one person, and an order refused while it waits in a round goes to the next driver","state":"done","prs":[659],"note":"","shown":"done","openPrs":[]},{"id":"ZA3","group":"borest","title":"The number of delivery tries, the recipient's answer time, the depot keeping time and the declared value that needs a code are settings approved by the management","state":"done","prs":[662],"note":"","shown":"done","openPrs":[]},{"id":"ZB6","group":"borest","title":"Files on supplier purchases, and claim files, proofs of payment and COD statements in the documents library","state":"done","prs":[663],"note":"","shown":"done","openPrs":[]},{"id":"XA7","group":"borest","title":"Ordered rounds: the dispatcher orders the stops of a day and gives the whole round to a driver, who follows that order in the app","state":"done","prs":[536],"note":"","shown":"done","openPrs":[]},{"id":"XA8","group":"borest","title":"Recurring rounds prepared each day from the merchants' waiting pickups, and a daily capacity per zone with a warning","state":"done","prs":[545],"note":"","shown":"done","openPrs":[]},{"id":"XB1","group":"borest","title":"Vehicles with their insurance and inspection dates: alerts 30 and 7 days before a paper ends, and dispatch checks the driver's vehicle","state":"done","prs":[542],"note":"","shown":"done","openPrs":[]},{"id":"XB6","group":"borest","title":"Fleet follow-up: mileage, fuel, maintenance, equipment, and expenses with their receipts","state":"done","prs":[549],"note":"","shown":"done","openPrs":[]},{"id":"XB2","group":"borest","title":"Customer service is alerted when a claim passes its 48 h answer time","state":"done","prs":[535],"note":"","shown":"done","openPrs":[]},{"id":"XB5","group":"borest","title":"A price change is tried on the orders of the last 30 days before it applies","state":"done","prs":[539],"note":"","shown":"done","openPrs":[]},{"id":"ZB5","group":"borest","title":"The cash sessions as a file on the cash page, the tries and next try of El Fatoora on the invoice page (FIN-06, FIN-03)","state":"done","prs":[661],"note":"","shown":"done","openPrs":[]},{"id":"ZB8","group":"borest","title":"Small back-office faults: forms locked during a save, one grid, claim or order per click, claims refreshed live, dispatch table inside its card","state":"done","prs":[658],"note":"","shown":"done","openPrs":[]},{"id":"RA11","group":"borest","title":"One mission over the cash ceiling, approved by the logistics manager with a reason","state":"done","prs":[491],"note":"","shown":"done","openPrs":[]},{"id":"RA12","group":"borest","title":"API leftovers: time of the accepted terms, payment checks, a limit on claims, each SMS and e-mail sent by one worker","state":"done","prs":[500],"note":"","shown":"done","openPrs":[]},{"id":"RA14","group":"borest","title":"The cash ceiling is checked before the delivery at the end of a pickup, and counts the missions already given","state":"done","prs":[492],"note":"","shown":"done","openPrs":[]},{"id":"RA15","group":"borest","title":"A delivery offer is withdrawn when a parcel brought back to the depot takes its driver past the cash ceiling","state":"done","prs":[495],"note":"","shown":"done","openPrs":[]},{"id":"RA16","group":"borest","title":"A cash gap the driver never answers is settled without them after 48 hours, with a note in the audit log","state":"done","prs":[498],"note":"","shown":"done","openPrs":[]},{"id":"RC5","group":"borest","title":"Attach and open files on website claims, customers and merchants","state":"done","prs":[479],"note":"","shown":"done","openPrs":[]},{"id":"RC8","group":"borest","title":"Website: become a driver, the application and its six papers sent to the API","state":"done","prs":[501],"note":"","shown":"done","openPrs":[]},{"id":"UPL1","group":"borest","title":"Safer public file uploads: a storage ceiling, the last paper sent wins, a half-cut answer never hides a message","state":"done","prs":[509],"note":"","shown":"done","openPrs":[]},{"id":"RC6","group":"borest","title":"Driver app: photos taken without network are kept and sent later; the queue retries by itself","state":"done","prs":[482,486],"note":"","shown":"done","openPrs":[]},{"id":"QC1","group":"borest","title":"Driver app: arrival, pickup and failed pickup without network are kept and sent later","state":"done","prs":[581],"note":"","shown":"done","openPrs":[]},{"id":"QA2","group":"borest","title":"Receipt for the cash paid to the driver, on the recipient link and on the order page","state":"done","prs":[590],"note":"","shown":"done","openPrs":[]},{"id":"QC5","group":"borest","title":"Two people on one phone: an answer about the session older than a sign-in is dropped; slow requests stop in time and a slow photo upload is given 90 s","state":"done","prs":[593],"note":"","shown":"done","openPrs":[]},{"id":"RA17","group":"borest","title":"Invoice list with customer, due date, late mark, El Fatoora state, totals and CSV export","state":"done","prs":[513,517],"note":"","shown":"done","openPrs":[]},{"id":"XA1","group":"borest","title":"Automatic reminders of an unpaid invoice by e-mail and SMS: due day, +15 and +30 days","state":"done","prs":[518,521],"note":"","shown":"done","openPrs":[]},{"id":"XA2","group":"borest","title":"Promo codes: rules, limits, dates, approval, discount line on the price and the invoice","state":"done","prs":[520,524,528],"note":"","shown":"done","openPrs":[]},{"id":"YB1","group":"borest","title":"SMS and e-mail campaigns to the customers who agreed to offers, with a way out in every message","state":"done","prs":[597],"note":"","shown":"done","openPrs":[]},{"id":"XC1","group":"borest","title":"Price simulator, map of the served zones, quote request form for merchants","state":"done","prs":[527,531],"note":"","shown":"done","openPrs":[]},{"id":"XC3","group":"borest","title":"Rate the delivery: stars from the customer or the recipient, once, and the driver's average on their page","state":"done","prs":[541],"note":"","shown":"done","openPrs":[]},{"id":"XC9","group":"borest","title":"The driver on the map and the first name during the delivery (XC9, XC14, SUI-06)","state":"done","prs":[551],"note":"","shown":"done","openPrs":[]},{"id":"XC4","group":"borest","title":"Chat between the customer who ordered and the driver, during the delivery","state":"done","prs":[562],"note":"","shown":"done","openPrs":[]},{"id":"XC7","group":"borest","title":"WooCommerce plugin: the shop's orders come in, their status goes back","state":"done","prs":[564],"note":"","shown":"done","openPrs":[]},{"id":"XC6","group":"borest","title":"Tracking notices by WhatsApp first, SMS as the fallback, on a fake (SUI-07)","state":"done","prs":[560],"note":"","shown":"done","openPrs":[]},{"id":"XC5","group":"borest","title":"Driver app: history and planning, with the weekly hours typed on the driver page (no earnings yet)","state":"done","prs":[557],"note":"","shown":"done","openPrs":[]},{"id":"XA11","group":"borest","title":"Staff files, leave and clocking, seen by Direction and RH only","state":"done","prs":[553],"note":"","shown":"done","openPrs":[]},{"id":"XC2","group":"borest","title":"Dark mode in the website, the spaces, the back office and the driver app, following the device","state":"done","prs":[546],"note":"","shown":"done","openPrs":[]},{"id":"RC10","group":"borest","title":"Acceptance rows read again against the code; tests for T04, T09 and the rights matrix; twenty screens against the charter","state":"done","prs":[508],"note":"","shown":"done","openPrs":[]},{"id":"RA18","group":"borest","title":"Claims: the date a loss or damage is found is recorded, and the 48 h to report it are applied","state":"done","prs":[516],"note":"","shown":"done","openPrs":[]},{"id":"RC12","group":"borest","title":"Tests of the three apps catch text nobody can see, in Arabic too; a stalled answer of the back office ends with a message","state":"done","prs":[515],"note":"","shown":"done","openPrs":[]},{"id":"RC7","group":"borest","title":"Driver app: the position goes on with the screen locked on Android; permission screens","state":"done","prs":[507],"note":"","shown":"done","openPrs":[]}]},{"id":"clientextras","title":"Client extras","jan15":false,"unsplit":"","done":18,"running":0,"blocked":0,"todo":0,"total":18,"pct":100,"slices":[{"id":"CLX1","group":"clientextras","title":"Order slip PDF and confirmation e-mail","state":"done","prs":[400,403],"note":"","shown":"done","openPrs":[]},{"id":"CLX2","group":"clientextras","title":"Proof of delivery visible to the sender","state":"done","prs":[405,409],"note":"","shown":"done","openPrs":[]},{"id":"YC1","group":"clientextras","title":"Order again from a past order, at today's price (CMD-11)","state":"done","prs":[605],"note":"","shown":"done","openPrs":[]},{"id":"YA1","group":"clientextras","title":"Recurring orders, price checked again each time (CMD-11)","state":"done","prs":[614],"note":"","shown":"done","openPrs":[]},{"id":"XC10","group":"clientextras","title":"Android client app: base, sign-in by phone and SMS code, French, Arabic and English (APP-01)","state":"done","prs":[561],"note":"","shown":"done","openPrs":[]},{"id":"XC11","group":"clientextras","title":"Android client app: home and order in five screens, contacts, street map (APP-02, APP-03)","state":"done","prs":[570],"note":"","shown":"done","openPrs":[]},{"id":"XC12","group":"clientextras","title":"Android client app: orders, tracking on the map, proofs, rating, notifications (one reached a real phone on 25 Dec) (APP-04, APP-05)","state":"done","prs":[576,578],"note":"","shown":"done","openPrs":[]},{"id":"QC4","group":"clientextras","title":"Five help answers from the rules, on the website and in the client app (FE-05, APP-06)","state":"done","prs":[591],"note":"","shown":"done","openPrs":[]},{"id":"XC13","group":"clientextras","title":"Android client app: invoices, addresses and recipients, help and claims (APP-06)","state":"done","prs":[577],"note":"","shown":"done","openPrs":[]},{"id":"FIX12","group":"clientextras","title":"Android client app: six faults found on a real phone, clock, largest text size, Back, arrival time (APP-01, SUI-01)","state":"done","prs":[628],"note":"","shown":"done","openPrs":[]},{"id":"ZC6","group":"clientextras","title":"Android client app: close the account, with the reason when it is refused (ESP-02, R105, APP-06)","state":"done","prs":[655],"note":"","shown":"done","openPrs":[]},{"id":"ZC6b","group":"clientextras","title":"Public page on how to close an account, asked by Google Play: steps, what is erased, what is kept (ESP-02, R105)","state":"done","prs":[657],"note":"","shown":"done","openPrs":[]},{"id":"CLX3","group":"clientextras","title":"Add or change an e-mail, checked by a code","state":"done","prs":[459],"note":"","shown":"done","openPrs":[]},{"id":"CLX4","group":"clientextras","title":"Real e-mail sender: Brevo, counted under its daily limit","state":"done","prs":[569],"note":"On once the server has the Brevo key and a verified sender; the fake stays the default","shown":"done","openPrs":[]},{"id":"CLX5","group":"clientextras","title":"Map pin for the addresses of an order","state":"done","prs":[533],"note":"Self-hosted street map (Helmi, 24 Dec). Tile file owed on staging","shown":"done","openPrs":[]},{"id":"CLX6","group":"clientextras","title":"Notifications in the installed app","state":"done","prs":[530],"note":"Off until the server has its keys; a real iPhone and Android phone still to try over HTTPS","shown":"done","openPrs":[]},{"id":"CLX7","group":"clientextras","title":"Full amount due on the client home","state":"done","prs":[452],"note":"","shown":"done","openPrs":[]},{"id":"CLX8","group":"clientextras","title":"Erase the images of a proof of delivery after 12 months","state":"done","prs":[461],"note":"","shown":"done","openPrs":[]}]}],"running":[{"number":669,"title":"BO-18 R904: campaigns ready for a real provider (ZA8)","draft":true,"url":"https://github.com/Helmi-Megdiche/GOFAST_Repo/pull/669","updatedAt":"2026-12-26T11:52:39Z","mergedAt":null,"slices":[]},{"number":667,"title":"ZA4 R205 R208 R801 R802 R804 DR34: price and claim values as approved settings","draft":true,"url":"https://github.com/Helmi-Megdiche/GOFAST_Repo/pull/667","updatedAt":"2026-12-26T12:04:07Z","mergedAt":null,"slices":[]}],"merged":[{"number":670,"title":"LIV-02 R302 R305: positions of a phone with a wrong clock reach dispatch","draft":false,"url":"https://github.com/Helmi-Megdiche/GOFAST_Repo/pull/670","updatedAt":"2026-12-26T12:29:08Z","mergedAt":"2026-12-26T12:29:08Z"},{"number":666,"title":"#235 ZC5: k6 load test scripts for staging, and the shell CI job in four parts","draft":false,"url":"https://github.com/Helmi-Megdiche/GOFAST_Repo/pull/666","updatedAt":"2026-12-26T11:49:45Z","mergedAt":"2026-12-26T11:49:45Z"},{"number":665,"title":"LIV-10 R402 GH-582: a wrong phone clock no longer has a proof refused (ZC9)","draft":false,"url":"https://github.com/Helmi-Megdiche/GOFAST_Repo/pull/665","updatedAt":"2026-12-26T11:22:02Z","mergedAt":"2026-12-26T11:22:02Z"},{"number":664,"title":"CMD-11 BO-10: staff read a customer's recurring orders, mark on the order page","draft":false,"url":"https://github.com/Helmi-Megdiche/GOFAST_Repo/pull/664","updatedAt":"2026-12-26T10:58:20Z","mergedAt":"2026-12-26T10:58:20Z"},{"number":662,"title":"ZA3 R501 R503 D2 D8 DR34: delivery values are approved settings","draft":false,"url":"https://github.com/Helmi-Megdiche/GOFAST_Repo/pull/662","updatedAt":"2026-12-26T10:32:42Z","mergedAt":"2026-12-26T10:32:42Z"},{"number":663,"title":"GES-10 GES-02: files on a supplier purchase, claim files, payment proofs and COD statements in the library","draft":false,"url":"https://github.com/Helmi-Megdiche/GOFAST_Repo/pull/663","updatedAt":"2026-12-26T10:05:55Z","mergedAt":"2026-12-26T10:05:55Z"},{"number":660,"title":"ZC8 GES-03 LIV-05: the driver's own vehicle and papers, lamp in the scan, driver app content policy","draft":false,"url":"https://github.com/Helmi-Megdiche/GOFAST_Repo/pull/660","updatedAt":"2026-12-26T08:56:57Z","mergedAt":"2026-12-26T08:56:57Z"},{"number":659,"title":"BO-15 R303: pause automatic dispatch at once; a refused order of a round goes to the next driver","draft":false,"url":"https://github.com/Helmi-Megdiche/GOFAST_Repo/pull/659","updatedAt":"2026-12-26T08:29:39Z","mergedAt":"2026-12-26T08:29:39Z"},{"number":661,"title":"ZB5 FIN-06 FIN-03: CSV of the cash sessions, El Fatoora tries","draft":false,"url":"https://github.com/Helmi-Megdiche/GOFAST_Repo/pull/661","updatedAt":"2026-12-26T08:05:55Z","mergedAt":"2026-12-26T08:05:55Z"},{"number":658,"title":"ZB8: small back-office faults, claims live, two API findings","draft":false,"url":"https://github.com/Helmi-Megdiche/GOFAST_Repo/pull/658","updatedAt":"2026-12-26T07:16:40Z","mergedAt":"2026-12-26T07:16:40Z"}],"waiting":[{"on":"Helmi","what":"Order the staging server","why":"Blocks the staging proofs (slice S13, rows T57 to T61, ZAP, k6). Nothing has run on a real server yet.","urgent":true,"issue":235},{"on":"Helmi","what":"Give the k6 load figures","why":"Three figures: orders on the busiest day within 12 months, how many times busier the peak hour is than the average hour, and the p95 target in milliseconds. The scripts are ready and refuse to run without them."},{"on":"Helmi","what":"Choose the SMS provider for staging","why":"The tracking link and the recipient link travel by SMS; the sender is a fake until then."},{"on":"Helmi","what":"Phone session for the driver app","why":"Android scan, camera, photo, offline codes and the mission alert (ring, vibration) passed on 22 Dec on mock data. On 25 Dec, on the real API of a local server, T01, T16 and T27 passed on Android. Left: a 30-minute walk with the phone locked, then a day on 3 phones (T13), the fixes of #627 (driver app) and #628 (client app) to try again, and an iPhone (T02, T21, needs an HTTPS address)."},{"on":"Helmi","what":"Arabic review by a native speaker","why":"New keys are listed in packages/i18n/AR-REVIEW.md."},{"on":"GOFAST","what":"Cut-off times, parcel limits and forbidden objects","why":"The time of each offer, the weight and size limit of each parcel type and the list, typed on A33. Until then the site shows [HEURE], [LIMITE] and [LISTE]."},{"on":"GOFAST","what":"Go-live blockers","why":"INPDP, VAT and stamp, El Fatoora certificate, legal details, domain, SMS sender, logo. Listed in docs/status.md.","link":"docs/status.md"}],"problems":[],"unrecorded":[],"graceHours":12}
+    </script>
+    <script>
+      "use strict";
+      const M = JSON.parse(document.getElementById("model").textContent);
+      const esc = (s) =>
+        String(s).replace(
+          /[&<>"']/g,
+          (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
+        );
+      const repoUrl = "https://github.com/" + M.meta.repo;
+      // "#123" in a note becomes a link to that issue or pull request.
+      const linkIssues = (s) =>
+        esc(s).replace(/#(\d+)/g, (m, n) => `<a href="${repoUrl}/issues/${n}">#${n}</a>`);
+      const tunis = (iso, withTime = true) =>
+        new Intl.DateTimeFormat("en-GB", {
+          timeZone: "Africa/Tunis",
+          day: "numeric",
+          month: "short",
+          ...(withTime ? { hour: "2-digit", minute: "2-digit" } : {}),
+        }).format(new Date(iso));
+      const pct = (n, d) => (d === 0 ? 0 : Math.round((100 * n) / d));
+      // Whole days between two calendar dates in Tunis: 0 on the day itself.
+      function daysTo(day, now = Date.now()) {
+        const today = new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Africa/Tunis",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+        }).format(now);
+        return Math.round((Date.parse(day) - Date.parse(today)) / 864e5);
+      }
+      // end daysTo
+
+      const LABEL = {
+        done: "Built",
+        partial: "Partly built",
+        todo: "Not started",
+        blocked: "Blocked",
+        running: "Running",
+        merged: "Merged",
+      };
+      /** One stacked bar. parts: [{cls, n, label}], drawn in order; empty parts are skipped. */
+      function bar(parts, total) {
+        const segs = parts
+          .filter((p) => p.n > 0)
+          .map((p) => {
+            const tip = `${p.label}: ${p.n} of ${total} (${pct(p.n, total)}%)`;
+            return `<span class="seg-${p.cls}" style="flex:${p.n}" tabindex="0" role="img" aria-label="${esc(tip)}" data-tip="${esc(tip)}"></span>`;
+          });
+        return `<div class="bar">${segs.join("") || '<span class="seg-todo" style="flex:1"></span>'}</div>`;
+      }
+      const legend = (items) =>
+        `<div class="legend">${items.map(([cls, text]) => `<span><i class="seg-${cls}"></i>${esc(text)}</span>`).join("")}</div>`;
+      const dot = (state) => `<span class="dot ${state}"></span>`;
+
+      function header() {
+        const m = M.meta;
+        const source = m.sha
+          ? `<a href="${repoUrl}/commit/${m.sha}">main at ${m.sha.slice(0, 7)}</a>`
+          : "main";
+        return `<header>
+          <h1>GOFAST delivery tracker</h1>
+          <span class="sub">Built ${tunis(m.builtAt)} (Tunis) from ${source}. Rebuilt by GitHub at every merge.</span>
+        </header>`;
+      }
+
+      function banner() {
+        const late = M.unrecorded.filter(
+          (u) => Date.now() - Date.parse(u.mergedAt) > M.graceHours * 36e5,
+        );
+        const lines = [...M.problems, ...late.map((u) => u.text)];
+        if (M.meta.behind)
+          lines.unshift(
+            `${M.meta.mergedSinceRecords} pull requests merged since the records were last updated (${tunis(M.meta.trackerUpdatedAt)}). The feature and slice counts may be behind.`,
+          );
+        if (!M.meta.github) lines.push("GitHub was not read for this build: no pull request list.");
+        if (lines.length === 0) return "";
+        return `<section class="card banner"><h2>To check</h2><ul>${lines.map((l) => `<li>${linkIssues(l)}</li>`).join("")}</ul></section>`;
+      }
+
+      function when() {
+        const f = daysTo(M.dates.freeze);
+        const d = daysTo(M.dates.delivery);
+        const say = (n) =>
+          n > 0
+            ? `in <b>${n}</b> day${n === 1 ? "" : "s"}`
+            : n === 0
+              ? "<b>today</b>"
+              : `<b>${-n}</b> days ago`;
+        return `<section class="card when">
+          <span>Freeze ${tunis(M.dates.freeze + "T12:00:00Z", false)}: ${say(f)}</span>
+          <span>Delivery ${tunis(M.dates.delivery + "T12:00:00Z", false)}: ${say(d)}</span>
+        </section>`;
+      }
+
+      function tiles() {
+        const j = M.jan15;
+        const c = M.cahier;
+        const r = M.recette;
+        const sp = r.serverProof;
+        const jBlocked = j.left.filter((s) => s.shown === "blocked").length;
+        const jRunning = j.left.filter((s) => s.shown === "running").length;
+        const jTodo = j.left.length - jBlocked - jRunning;
+        return `<section class="grid tiles">
+          <div class="card tile">
+            <div class="label">Build for 15 Jan</div>
+            <div class="hero">${j.pct}% <small>${j.done} of ${j.total} slices merged</small></div>
+            ${bar(
+              [
+                { cls: "done", n: j.done, label: "Merged" },
+                { cls: "partial", n: jRunning, label: "Running" },
+                { cls: "blocked", n: jBlocked, label: "Blocked" },
+                { cls: "todo", n: jTodo, label: "Not started" },
+              ],
+              j.total,
+            )}
+            <p>${j.left.length === 0 ? "Every slice is merged." : "Left: " + j.left.map((s) => `<b>${esc(s.title)}</b> (${LABEL[s.shown].toLowerCase()})`).join("; ") + "."}</p>
+            <p>Proven on a real server: <b>${sp.covered} of ${sp.total}</b> rows (${esc(sp.ids[0])} to ${esc(sp.ids[sp.ids.length - 1])}).</p>
+          </div>
+          <div class="card tile">
+            <div class="label">Whole cahier, launch lot (L1)</div>
+            <div class="hero">${c.pct}% <small>of ${c.total} features</small></div>
+            ${bar(
+              [
+                { cls: "done", n: c.done, label: "Built" },
+                { cls: "partial", n: c.partial, label: "Partly built" },
+                { cls: "todo", n: c.todo, label: "Not started" },
+              ],
+              c.total,
+            )}
+            <p><b>${c.done}</b> built, <b>${c.partial}</b> partly built, <b>${c.todo}</b> not started. A partly built feature counts for half.</p>
+          </div>
+          <div class="card tile">
+            <div class="label">Acceptance rows covered by a test</div>
+            <div class="hero">${r.pct}% <small>${r.Covered} of ${r.total} rows</small></div>
+            ${bar(
+              [
+                { cls: "done", n: r.Covered, label: "Covered" },
+                { cls: "partial", n: r.Partial, label: "Partial" },
+                { cls: "blocked", n: r.Blocked, label: "Blocked" },
+                { cls: "todo", n: r["Not covered"], label: "Not covered" },
+              ],
+              r.total,
+            )}
+            <p><b>${r.Covered}</b> covered, <b>${r.Partial}</b> partial, <b>${r.Blocked}</b> blocked, <b>${r["Not covered"]}</b> not covered. Only fully covered rows count.</p>
+          </div>
+        </section>
+        ${legend([
+          ["done", "Built, merged or covered"],
+          ["partial", "Partly built, running or partial"],
+          ["blocked", "Blocked"],
+          ["todo", "Not started or not covered"],
+        ])}`;
+      }
+
+      function waiting() {
+        const item = (w) => {
+          const link = w.issue
+            ? ` <a href="${repoUrl}/issues/${w.issue}">#${w.issue}</a>`
+            : w.link
+              ? ` <a href="${repoUrl}/blob/main/${esc(w.link)}">${esc(w.link)}</a>`
+              : "";
+          return `<li><b>${esc(w.what)}</b>${w.urgent ? '<span class="tag urgent">! Urgent</span>' : ""}<div class="sub">${esc(w.why)}${link}</div></li>`;
+        };
+        const on = (who) => M.waiting.filter((w) => w.on === who);
+        const others = [...new Set(M.waiting.map((w) => w.on))].filter((w) => w !== "Helmi");
+        return `<div class="card">
+          <h2>Waits on Helmi (${on("Helmi").length})</h2>
+          <ul class="plain">${on("Helmi").map(item).join("") || '<li class="sub">Nothing.</li>'}</ul>
+          ${others.map((who) => `<h2 style="margin-top:16px">Waits on ${esc(who)}</h2><ul class="plain">${on(who).map(item).join("")}</ul>`).join("")}
+        </div>`;
+      }
+
+      function running() {
+        if (!M.meta.github)
+          return `<div class="card"><h2>Running now</h2><p class="sub">GitHub was not read for this build.</p></div>`;
+        const pr = (p) =>
+          `<li><a href="${esc(p.url)}">#${p.number}</a> ${esc(p.title)}${p.draft ? '<span class="tag">draft</span>' : '<span class="tag">ready</span>'}<div class="sub">Last change ${tunis(p.updatedAt)}</div></li>`;
+        const done = (p) =>
+          `<li><a href="${esc(p.url)}">#${p.number}</a> ${esc(p.title)}<div class="sub">Merged ${tunis(p.mergedAt)}</div></li>`;
+        return `<div class="card" id="running">
+          <h2>Running now (${M.running.length} open pull request${M.running.length === 1 ? "" : "s"})</h2>
+          <ul class="plain">${M.running.map(pr).join("") || '<li class="sub">No open pull request.</li>'}</ul>
+          <h2 style="margin-top:16px">Last merged</h2>
+          <ul class="plain">${M.merged.slice(0, 6).map(done).join("")}</ul>
+        </div>`;
+      }
+
+      function cahier() {
+        const rows = M.cahier.sections
+          .map((s) => {
+            const feats = s.features
+              .map(
+                (f) =>
+                  `<tr><td class="id">${esc(f.id)}</td><td class="st">${dot(f.state)}${LABEL[f.state]}</td><td title="${esc(f.text)}">${esc(f.name)}${f.note ? `<span class="note">${linkIssues(f.note)}</span>` : ""}</td></tr>`,
+              )
+              .join("");
+            return `<details><summary><span>${esc(s.name)}</span>${bar(
+              [
+                { cls: "done", n: s.done, label: "Built" },
+                { cls: "partial", n: s.partial, label: "Partly built" },
+                { cls: "todo", n: s.todo, label: "Not started" },
+              ],
+              s.total,
+            )}<span class="n">${s.done} of ${s.total}</span></summary><table>${feats}</table></details>`;
+          })
+          .join("");
+        const extras = M.cahier.extras.length
+          ? `<p class="sub">Also built from the later lots: ${M.cahier.extras.map((f) => `${esc(f.id)} ${esc(f.name)}`).join("; ")}. ${M.cahier.later} features of lots L2 and L3 are outside these counts.</p>`
+          : "";
+        return `<section class="card" style="margin-bottom:12px">
+          <h2>Whole cahier by area (L1 features built; open a row for the list)</h2>
+          <div class="rows">${rows}</div>${extras}
+        </section>`;
+      }
+
+      function queue() {
+        const rows = M.groups
+          .map((g) => {
+            if (g.total === 0)
+              return `<div class="static-row"><span>${esc(g.title)}</span><span class="sub">Not split into slices yet: ${esc(g.unsplit)}</span><span class="n sub">0</span></div>`;
+            const list = g.slices
+              .map((s) => {
+                const prs = [...s.prs, ...s.openPrs.filter((n) => !s.prs.includes(n))]
+                  .map((n) => `<a href="${repoUrl}/pull/${n}">#${n}</a>`)
+                  .join(" ");
+                return `<tr><td class="id">${esc(s.id)}</td><td class="st">${dot(s.shown)}${s.shown === "done" ? "Merged" : LABEL[s.shown]}</td><td>${esc(s.title)} ${prs}${s.note ? `<span class="note">${linkIssues(s.note)}</span>` : ""}</td></tr>`;
+              })
+              .join("");
+            return `<details><summary><span>${esc(g.title)}</span>${bar(
+              [
+                { cls: "done", n: g.done, label: "Merged" },
+                { cls: "partial", n: g.running, label: "Running" },
+                { cls: "blocked", n: g.blocked, label: "Blocked" },
+                { cls: "todo", n: g.todo, label: "Not started" },
+              ],
+              g.total,
+            )}<span class="n">${g.done} of ${g.total}</span></summary><table>${list}</table></details>`;
+          })
+          .join("");
+        return `<section class="card" style="margin-bottom:12px">
+          <h2>Work queue by slice (merged; open a row for the list)</h2>
+          <div class="rows">${rows}</div>
+        </section>`;
+      }
+
+      function recette() {
+        const names = {
+          T: "Scenarios (T)",
+          DR: "Team rights (DR)",
+          EX: "Outside people's rights (EX)",
+          CC: "Cross checks (CC)",
+        };
+        const rows = M.recette.groups
+          .map(
+            (g) =>
+              `<div class="static-row"><span>${names[g.group]}</span>${bar(
+                [
+                  { cls: "done", n: g.Covered, label: "Covered" },
+                  { cls: "partial", n: g.Partial, label: "Partial" },
+                  { cls: "blocked", n: g.Blocked, label: "Blocked" },
+                  { cls: "todo", n: g["Not covered"], label: "Not covered" },
+                ],
+                g.total,
+              )}<span class="n">${g.Covered} of ${g.total}</span></div>`,
+          )
+          .join("");
+        return `<section class="card" style="margin-bottom:12px">
+          <h2>Acceptance matrix (rows covered by a test)</h2>
+          <div class="rows">${rows}</div>
+          <p class="sub">Counted from <a href="${repoUrl}/blob/main/docs/spec/recette.md">docs/spec/recette.md</a>. The matrix gives the reason for each blocked row.</p>
+        </section>`;
+      }
+
+      function method() {
+        const m = M.meta;
+        return `<section class="card method">
+          <h2>How these figures are made</h2>
+          <ul class="sub">
+            <li><b>Counted, never typed.</b> No percentage is written by hand. GitHub rebuilds this page from the repository at every merge to main. The list of open pull requests is read again when you open the page.</li>
+            <li><b>Build for 15 Jan</b> = merged slices of the 15 Jan list, each slice counting the same. A slice is "running" when an open pull request names it or a first part of it is merged.</li>
+            <li><b>Whole cahier</b> = the L1 features of <a href="${repoUrl}/blob/main/docs/spec/fonctionnalites.md">the cahier</a>, with the moves to L2 of 4 Nov 2026. The state of each feature (built, partly, not started) is a judgment, recorded in <a href="${repoUrl}/blob/main/docs/tracker.json">docs/tracker.json</a> by the pull request that changes it. "Built" means merged with tests, not yet proven on a server or a phone.</li>
+            <li><b>Acceptance rows</b> are counted from the test matrix, which each pull request updates.</li>
+            <li><b>Waits on</b> is a hand-kept list in the same records file.</li>
+            <li>Records last updated ${m.trackerUpdatedAt ? tunis(m.trackerUpdatedAt) : "unknown"}${m.github ? `; ${m.mergedSinceRecords} pull request${m.mergedSinceRecords === 1 ? "" : "s"} merged since` : ""}. The page flags merged work not yet recorded, for slices whose id is letters and digits (MER3); the others rely on the records.</li>
+          </ul>
+        </section>`;
+      }
+
+      document.getElementById("app").innerHTML =
+        header() +
+        banner() +
+        when() +
+        tiles() +
+        `<section class="grid two" style="margin-top:12px">${waiting()}${running()}</section>` +
+        cahier() +
+        queue() +
+        recette() +
+        method();
+
+      // The open pull requests change between two merges: read them again, once, when the page opens.
+      // A refusal (rate limit, offline) keeps the list of the last build.
+      if (M.meta.github)
+        fetch(`https://api.github.com/repos/${M.meta.repo}/pulls?state=open&per_page=100`)
+          .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+          .then((list) => {
+            M.running = list
+              .filter((p) => p.head?.repo?.full_name?.toLowerCase() === M.meta.repo.toLowerCase())
+              .map((p) => ({
+                number: p.number,
+                title: p.title,
+                draft: p.draft === true,
+                url: p.html_url,
+                updatedAt: p.updated_at,
+              }));
+            document.getElementById("running").outerHTML = running();
+          })
+          .catch(() => {});
+
+      // Hover and keyboard focus on a bar segment show its count.
+      const tip = document.getElementById("tip");
+      const show = (el) => {
+        const r = el.getBoundingClientRect();
+        tip.textContent = el.dataset.tip;
+        tip.style.display = "block";
+        const w = tip.offsetWidth;
+        tip.style.left =
+          Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + "px";
+        tip.style.top = Math.max(8, r.top - tip.offsetHeight - 6) + "px";
+      };
+      const hide = () => (tip.style.display = "none");
+      document.addEventListener("mouseover", (e) =>
+        e.target.dataset && e.target.dataset.tip ? show(e.target) : hide(),
+      );
+      document.addEventListener("focusin", (e) =>
+        e.target.dataset && e.target.dataset.tip ? show(e.target) : hide(),
+      );
+      document.addEventListener("focusout", hide);
+      window.addEventListener("scroll", hide, { passive: true });
+    </script>
+  </body>
+</html>
