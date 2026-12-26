@@ -2,7 +2,7 @@ get:
   operationId: listDocuments
   summary: List the documents the platform holds
   description: >-
-    Addition to the cahier (GES-02, DR31, screen A28). One list of the documents of five sources; nothing is stored twice. A role reads, and
+    Addition to the cahier (GES-02, DR31, screen A28). One list of the documents of eight sources; nothing is stored twice. A role reads, and
     finds here, only these; the rest is absent from the list and answers 404 when opened or removed:
 
     - `invoice`, `credit_note` (issued only): management, operations, customer_service, accountant, admin (DR25).
@@ -10,22 +10,28 @@ get:
       customer_service, admin, as for `getTicketProofs`.
     - The papers of an accepted driver application (`source` `driver_application`, kinds `driver_document` and `vehicle_document`):
       management, operations, logistics, admin, never hr (DR19).
+    - `claim_file`, the files of the messages of a claim, internal notes included: management, operations, agent, logistics, customer_service,
+      accountant, admin, as for `getTicketAttachment` (DR21). A file not sent yet and the file of a contact request, which is linked to no
+      order, are never here.
+    - `payment_proof`: accountant only, as for `getPaymentProof` (DR26); that of a canceled payment too.
+    - `cod_statement`: management, operations, accountant, admin, as for `getCodPayoutPdf` (DR30).
     - Uploads (`source` `upload`): `order_document` operations, agent, logistics, customer_service, admin (DR03); `customer_document`
       management, operations, agent, customer_service, accountant, admin (DR12); `contract` management, operations, accountant, admin (DR14);
       `driver_document` management, operations, logistics, admin, hr (DR19, DR36); `vehicle_document` management, operations, logistics,
       admin (DR19); `expense_receipt` management, operations, logistics, accountant, admin (GES-07, those who read the expenses); `staff_document` management,
-      hr (DR36: not admin and not operations).
+      hr (DR36: not admin and not operations); `purchase_document` management, operations, accountant, admin (GES-10, those who read the
+      purchases).
 
     Who adds: `order_document` agent, logistics, customer_service, admin; `customer_document` agent, customer_service, accountant, admin;
     `contract` accountant, admin; `driver_document` logistics, admin, hr; `vehicle_document` logistics, admin; `expense_receipt` logistics,
-    accountant, admin; `staff_document` hr (DR31, DR36). Management and operations add
+    accountant, admin; `staff_document` hr (DR31, DR36); `purchase_document` accountant, admin. Management and operations add
     and remove nothing. Who removes an upload: admin any but a `staff_document`; hr any `driver_document`
     and any `staff_document`; the other roles that add a kind, their own uploads of it.
     The documents of the other sources are never added or removed here. Removing does not erase the file at once (`removeDocument`). Every
     opening (`getDocumentFile`), addition and removal is written in the audit log. `keep_months` null means no period is decided and nothing is erased; the
     periods of the uploads are settings (`createSettingChange`), all null at first. Closing a private account (`closeMe`, R105) erases its
     `customer_document` uploads at once, whatever the period. An `expense_receipt` is an accounting piece (R105): kept 120 months like an
-    invoice and never erased by a period (PROVISIONAL, no setting). The receipts of a removed expense are not listed and answer 404. Newest
+    invoice and never erased by a period (PROVISIONAL, no setting), and so is a `purchase_document`. The receipts of a removed expense and the files of a removed purchase are not listed and answer 404. Newest
     first (`added_at`, then `id`), cursor
     pagination.
 
@@ -47,7 +53,7 @@ get:
     - name: q
       in: query
       description: >-
-        Keeps the documents whose name, number or link label contains this text, letter case ignored. Trimmed; only spaces is no filter.
+        Keeps the documents whose name, number or link label contains this text, letter case ignored. A `claim_file` is also found by the tracking number of its order. Trimmed; only spaces is no filter.
       schema: { type: string, minLength: 1, maxLength: 100 }
     - name: match_kind
       in: query
@@ -61,11 +67,11 @@ get:
         items: { $ref: "../schemas/document.yaml#/DocumentKind" }
     - name: link_type
       in: query
-      description: With `link_id`, keeps the documents of one order, customer, driver, vehicle, expense or HR file. One without the other is 400.
+      description: With `link_id`, keeps the documents of one order, customer, driver, vehicle, expense, HR file, supplier purchase or claim. One without the other is 400.
       schema: { $ref: "../schemas/document.yaml#/DocumentLinkType" }
     - name: link_id
       in: query
-      description: The id of that order, customer record, driver, vehicle, expense or HR file. Goes with `link_type`.
+      description: The id of that order, customer record, driver, vehicle, expense, HR file, supplier purchase or claim. Goes with `link_type`.
       schema: { $ref: "../schemas/common.yaml#/ResourceId" }
     - $ref: "../parameters.yaml#/Cursor"
     - $ref: "../parameters.yaml#/Limit"
@@ -81,18 +87,18 @@ get:
     "500": { $ref: "../responses/errors.yaml#/InternalError" }
 post:
   operationId: createDocument
-  summary: Add a document to an order, a customer, a driver, a vehicle, an expense or an HR file
+  summary: Add a document to an order, a customer, a driver, a vehicle, an expense, an HR file or a supplier purchase
   description: >-
     Addition to the cahier (GES-02, DR31). Staff add one file and link it: `order_document` to an order (agent, logistics, customer_service,
     admin); `customer_document` to a customer record, company or private (agent, customer_service, accountant, admin); `contract` to a
     merchant company (accountant, admin); `driver_document` to a driver (logistics, admin, hr); `vehicle_document` to a vehicle, in
     service or not (logistics, admin); `expense_receipt` to an expense of the fleet (logistics, accountant, admin; GES-07), several per
     expense, in a closed accounting month too; `staff_document` to an HR file, of somebody who has left or not (hr only, GES-06,
-    DR36). One jpeg, png, webp or pdf (read from the first bytes), 5 MB at most. The answer comes after the
+    DR36); `purchase_document` to a supplier purchase (accountant, admin; GES-10), several per purchase, in a closed accounting month too. One jpeg, png, webp or pdf (read from the first bytes), 5 MB at most. The answer comes after the
     scan (ClamAV). The order of the answers, the first that applies: 1. replay of the `Idempotency-Key`; 2. 400 VALIDATION_FAILED (`file`:
     `required`, `tooMany`, `tooLarge`, `badType`; `expires_on`: `invalid` for a kind without an expiry date); 3. 403 (account not active, or
     a role that may not add this kind); 422 RULE_REFUSED on `link_id`, `linkNotFound` (unknown, a
-    closed private account, a closed company for `contract`, a driver who is not active, a removed expense); 4. the scan (422 `infected`, 503); 5. the store
+    closed private account, a closed company for `contract`, a driver who is not active, a removed expense or purchase); 4. the scan (422 `infected`, 503); 5. the store
     (503). Limited per IP and in the number of uploads read at once (429). No storage ceiling: staff only. The file is kept for the period
     of its kind; while that setting is null nothing is erased, except at the closing of a private
     account (R105). Written in the audit log (`document.added`, no file name and no person's name). PROVISIONAL: only `contract`, `driver_document`, `vehicle_document` and

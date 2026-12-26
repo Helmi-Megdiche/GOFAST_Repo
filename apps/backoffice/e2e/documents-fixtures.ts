@@ -10,6 +10,7 @@ const id = (n: number) => `d0c00000-0000-4000-8000-0000000000${String(n).padStar
 export const ORDER_ID = id(91);
 export const CUSTOMER_ID = id(92);
 export const DRIVER_ID = id(93);
+export const PURCHASE_ID = id(96);
 export const VEHICLE_ID = "8b1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0c04";
 
 export const BLANK_PNG = Buffer.from(
@@ -66,6 +67,43 @@ export const documents = (): Document[] => [
     added_at: "2025-11-08T09:00:00Z",
     expires_on: "2026-12-30",
     can_remove: true,
+  }),
+];
+
+/** GES-10, GES-02: a document of each kind of the purchases, the claims, the payments and the COD payouts. */
+export const otherSources = (): Document[] => [
+  doc({
+    id: id(21),
+    kind: "purchase_document",
+    name: "facture-el-amen.pdf",
+    link: {
+      type: "purchase",
+      id: PURCHASE_ID,
+      label: "2026-12-15 · Papeterie El Amen · FA-2026-0412",
+    },
+    keep_months: 120,
+  }),
+  doc({
+    id: id(22),
+    source: "claim_file",
+    kind: "claim_file",
+    name: "colis-abime.png",
+    content_type: "image/png",
+    link: { type: "claim", id: id(97), label: "REC-000042" },
+  }),
+  doc({
+    id: id(23),
+    source: "payment_proof",
+    kind: "payment_proof",
+    name: "FAC-2026-0001290-payment.pdf",
+    keep_months: 120,
+  }),
+  doc({
+    id: id(24),
+    source: "cod_statement",
+    kind: "cod_statement",
+    name: "cod-2026-12-22.pdf",
+    keep_months: 120,
   }),
 ];
 
@@ -126,19 +164,21 @@ export async function library(
         state.linkOptions ??
         (kind === "order_document"
           ? [{ id: ORDER_ID, label: "FG-3WNA-9TZD" }]
-          : kind === "contract"
-            ? [{ id: CUSTOMER_ID, label: "Maison Rim" }]
-            : kind === "customer_document"
-              ? [
-                  { id: CUSTOMER_ID, label: "Maison Rim" },
-                  { id: id(94), label: "Rim Ben Salah" },
-                ]
-              : kind === "vehicle_document"
-                ? [{ id: VEHICLE_ID, label: "118 TU 9921 · Moto Sym · Youssef K." }]
-                : [
-                    { id: DRIVER_ID, label: "Youssef K." },
-                    { id: id(95), label: "Youssra M." },
-                  ]);
+          : kind === "purchase_document"
+            ? [{ id: PURCHASE_ID, label: "2026-12-15 · Papeterie El Amen · FA-2026-0412" }]
+            : kind === "contract"
+              ? [{ id: CUSTOMER_ID, label: "Maison Rim" }]
+              : kind === "customer_document"
+                ? [
+                    { id: CUSTOMER_ID, label: "Maison Rim" },
+                    { id: id(94), label: "Rim Ben Salah" },
+                  ]
+                : kind === "vehicle_document"
+                  ? [{ id: VEHICLE_ID, label: "118 TU 9921 · Moto Sym · Youssef K." }]
+                  : [
+                      { id: DRIVER_ID, label: "Youssef K." },
+                      { id: id(95), label: "Youssra M." },
+                    ]);
       return json(route, 200, { items: options.filter((o) => o.label.toLowerCase().includes(q)) });
     }
     if (path === "/v1/documents" && method === "GET") {

@@ -38,8 +38,8 @@ export type NewDocument = {
   file: { key: string; type: string; size: number; sha256: string; name: string } | null;
 };
 
-/** PROVISIONAL: an invoice and a credit note are kept ten years (design of GES-02); nothing erases them. */
-const INVOICE_KEEP_MONTHS = 120;
+/** PROVISIONAL: an invoice, a credit note, a payment proof and a COD statement are kept ten years (design of GES-02); nothing erases them. */
+const ACCOUNTING_KEEP_MONTHS = 120;
 
 const columns = sql`d.source, d.id, d.kind, d.name, d.content_type, d.link_type, d.link_id, d.label,
   to_char(d.added_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as added_at, d.keep_months,
@@ -53,7 +53,7 @@ const textArray = (values: string[] | null): SQL =>
       )}]::text[]`
     : sql`null::text[]`;
 
-/** The arguments of the three definers, in their order. */
+/** The arguments of the definers, in their order. */
 const filterArgs = (f: DocumentFilters) => [
   textArray(f.kinds),
   sql`${f.q}::text`,
@@ -64,43 +64,120 @@ const filterArgs = (f: DocumentFilters) => [
   sql`${f.after?.id ?? null}::uuid`,
 ];
 
+/** The sources the app reads itself, under row security. */
+export type BillingSource = "invoice" | "credit_note" | "payment_proof" | "cod_statement";
+
+/** Where one of them is, in SQL. Every one is a document of a customer. */
+type Billing = {
+  from: SQL;
+  id: SQL;
+  at: SQL;
+  name: SQL;
+  contentType: SQL;
+  customer: SQL;
+  label: SQL;
+  /** The customer filter, written so that it can use an index. */
+  ofCustomer: (id: string) => SQL;
+  only?: SQL;
+};
+
+const PDF = sql`'application/pdf'::text`;
+/** Of an invoice `i`: its company, else its account. */
+const buyer = {
+  customer: sql`coalesce(i.company_id, i.customer_id)`,
+  label: sql`i.buyer_name`,
+  ofCustomer: (id: string) =>
+    sql`(i.company_id = ${id}::uuid or (i.company_id is null and i.customer_id = ${id}::uuid))`,
+};
+
+const BILLING: Record<BillingSource, Billing> = {
+  invoice: {
+    ...buyer,
+    from: sql`gestion.invoices i`,
+    id: sql`i.id`,
+    at: sql`i.issued_at`,
+    name: sql`i.number || '.pdf'`,
+    contentType: PDF,
+  },
+  credit_note: {
+    ...buyer,
+    from: sql`gestion.credit_notes n join gestion.invoices i on i.id = n.invoice_id`,
+    id: sql`n.id`,
+    at: sql`n.issued_at`,
+    name: sql`n.number || '.pdf'`,
+    contentType: PDF,
+    only: sql`n.status = 'issued'`,
+  },
+  // DR26: the proof of a canceled payment stays.
+  payment_proof: {
+    ...buyer,
+    from: sql`gestion.payment_proofs pf join gestion.payments p on p.id = pf.payment_id join gestion.invoices i on i.id = p.invoice_id`,
+    id: sql`pf.payment_id`,
+    at: sql`pf.uploaded_at`,
+    name: sql`i.number || '-payment.' || core.document_extension(pf.content_type)`,
+    contentType: sql`pf.content_type`,
+  },
+  cod_statement: {
+    from: sql`gestion.cod_payouts k join core.companies c on c.id = k.company_id`,
+    id: sql`k.id`,
+    at: sql`k.prepared_at`,
+    name: sql`'cod-' || to_char(k.payout_on, 'YYYY-MM-DD') || '.pdf'`,
+    contentType: PDF,
+    customer: sql`k.company_id`,
+    label: sql`c.legal_name`,
+    ofCustomer: (id) => sql`k.company_id = ${id}::uuid`,
+  },
+};
+
 /**
- * The invoices and the issued credit notes: plain reads under the row security of 0063 and 0070, plus the role of the STORED account
- * (RV-19), which is the gate of the contract. Only the filters that were given are in the statement, so each one can use its index.
- * `undefined`: the filters leave nothing of this source.
+ * Plain reads under row security, plus the role of the STORED account (RV-19), which is the gate of the contract. Only the filters that were
+ * given are in the statement, so each one can use its index. `only`: that document alone. `undefined`: the filters leave nothing of this
+ * source.
  */
-function billingArm(source: "invoice" | "credit_note", f: DocumentFilters): SQL | undefined {
+function billingArm(source: BillingSource, f: DocumentFilters, only?: string): SQL | undefined {
   if (f.kinds && !f.kinds.includes(source)) return undefined;
   if (f.linkId && f.linkType !== "customer") return undefined;
-  const note = source === "credit_note";
-  const x = note ? sql.raw("n") : sql.raw("i");
-  const from = note
-    ? sql`gestion.credit_notes n join gestion.invoices i on i.id = n.invoice_id`
-    : sql`gestion.invoices i`;
+  const b = BILLING[source];
   const where: SQL[] = [
     sql`exists (select 1 from core.accounts a where a.id = core.app_user_id() and a.status = 'active'
                   and a.role = any (core.document_readers(${source})))`,
   ];
-  if (note) where.push(sql`n.status = 'issued'`);
-  if (f.linkId)
-    where.push(
-      sql`(i.company_id = ${f.linkId}::uuid or (i.company_id is null and i.customer_id = ${f.linkId}::uuid))`,
-    );
+  if (b.only) where.push(b.only);
+  if (only) where.push(sql`${b.id} = ${only}::uuid`);
+  if (f.linkId) where.push(b.ofCustomer(f.linkId));
   if (f.after)
-    where.push(sql`(${x}.issued_at, ${x}.id) < (${f.after.at}::timestamptz, ${f.after.id}::uuid)`);
+    where.push(sql`(${b.at}, ${b.id}) < (${f.after.at}::timestamptz, ${f.after.id}::uuid)`);
   if (f.q && !f.matchKinds?.includes(source))
     where.push(
-      sql`(position(lower(${f.q}::text) in lower(${x}.number || '.pdf')) > 0 or position(lower(${f.q}::text) in lower(i.buyer_name)) > 0)`,
+      sql`(position(lower(${f.q}::text) in lower(${b.name})) > 0 or position(lower(${f.q}::text) in lower(${b.label})) > 0)`,
     );
   return sql`
-    select ${source}::text as source, ${x}.id, ${source}::text as kind, ${x}.number || '.pdf' as name, 'application/pdf'::text as content_type,
-           'customer'::text as link_type, coalesce(i.company_id, i.customer_id) as link_id, i.buyer_name as label, ${x}.issued_at as added_at,
-           ${INVOICE_KEEP_MONTHS}::integer as keep_months, null::date as expires_on, false as can_remove
-      from ${from}
+    select ${source}::text as source, ${b.id} as id, ${source}::text as kind, ${b.name} as name, ${b.contentType} as content_type,
+           'customer'::text as link_type, ${b.customer} as link_id, ${b.label} as label, ${b.at} as added_at,
+           ${ACCOUNTING_KEEP_MONTHS}::integer as keep_months, null::date as expires_on, false as can_remove
+      from ${b.from}
      where ${sql.join(where, sql` and `)}
-     order by ${x}.issued_at desc, ${x}.id desc
+     order by ${b.at} desc, ${b.id} desc
      limit ${f.limit}`;
 }
+
+/** The sources a definer reads, so also one document at a time. */
+const DEFINERS = {
+  proof: sql`core.document_proofs`,
+  claim_file: sql`core.document_claim_files`,
+  upload: sql`core.document_uploads`,
+};
+export type DefinerSource = keyof typeof DEFINERS;
+
+const NO_FILTER: DocumentFilters = {
+  kinds: null,
+  q: null,
+  matchKinds: null,
+  linkType: null,
+  linkId: null,
+  after: null,
+  limit: 1,
+};
 
 export class DocumentsRepo {
   constructor(private readonly db: Db) {}
@@ -119,6 +196,9 @@ export class DocumentsRepo {
     const arms = [
       billingArm("invoice", f),
       billingArm("credit_note", f),
+      billingArm("payment_proof", f),
+      billingArm("cod_statement", f),
+      sql`select * from core.document_claim_files(${args})`,
       sql`select * from core.document_proofs(${args})`,
       sql`select * from core.document_papers(${args})`,
       sql`select * from core.document_uploads(${args})`,
@@ -138,12 +218,24 @@ export class DocumentsRepo {
     });
   }
 
-  private one(tx: Tx, source: "proof" | "upload", id: string): Promise<DocumentRow | undefined> {
-    const fn = source === "proof" ? sql`core.document_proofs` : sql`core.document_uploads`;
+  private one(tx: Tx, source: DefinerSource, id: string): Promise<DocumentRow | undefined> {
     return this.rows<DocumentRow>(
       tx,
-      sql`select ${columns} from ${fn}(null, null, null, null, null, null, null, 1, ${id}::uuid) d`,
+      sql`select ${columns} from ${DEFINERS[source]}(null, null, null, null, null, null, null, 1, ${id}::uuid) d`,
     ).then((r) => r[0]);
+  }
+
+  /** One document the actor reads, as the list gives it. */
+  find(
+    actor: Actor,
+    source: "claim_file" | "payment_proof" | "cod_statement",
+    id: string,
+  ): Promise<DocumentRow | undefined> {
+    return this.run(actor, async (tx) => {
+      if (source === "claim_file") return this.one(tx, source, id);
+      const arm = billingArm(source, NO_FILTER, id)!;
+      return (await this.rows<DocumentRow>(tx, sql`select ${columns} from (${arm}) d`))[0];
+    });
   }
 
   /** A proof image or an upload the actor reads, with the key of its object. */
@@ -162,6 +254,26 @@ export class DocumentsRepo {
       const [row] = await this.rows<{ key: string | null }>(tx, key);
       return row?.key ? { name: found.name, type: found.content_type, key: row.key } : undefined;
     });
+  }
+
+  /** The object of a claim's file, by the reader of its own route (0110). */
+  claimFileKey(actor: Actor, ref: string, id: string): Promise<string | undefined> {
+    return this.run(actor, (tx) =>
+      this.rows<{ o_key: string }>(
+        tx,
+        sql`select o_key from core.claim_attachment_file(${ref}, ${id}::uuid)`,
+      ).then((r) => r[0]?.o_key),
+    );
+  }
+
+  /** The object of the proof of a payment, by the reader of its own route (0071). */
+  paymentProofKey(actor: Actor, id: string): Promise<string | undefined> {
+    return this.run(actor, (tx) =>
+      this.rows<{ o_key: string }>(
+        tx,
+        sql`select o_key from gestion.payment_proof_file(${id}::uuid)`,
+      ).then((r) => r[0]?.o_key),
+    );
   }
 
   paperOf(

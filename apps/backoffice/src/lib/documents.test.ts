@@ -15,7 +15,9 @@ import {
   keepsDocumentKey,
   badExpiry,
   createDocumentKeys,
+  openLibraryDocument,
 } from "./documents";
+import type { ShellRole } from "./nav";
 
 // GES-02 A28 XA5 (DR31): the pure rules of the documents screen. Today is always passed in.
 
@@ -28,6 +30,8 @@ describe("chips: only those that hold a kind the role reads", () => {
       "contrats",
       "vehicules",
       "justificatifs",
+      "reclamations",
+      "reversements",
       "autres",
     ]);
   });
@@ -35,7 +39,7 @@ describe("chips: only those that hold a kind the role reads", () => {
     expect(chipsFor("hr")).toEqual(["all", "rh", "autres"]);
   });
   it("agent reads proofs, order and customer documents", () => {
-    expect(chipsFor("agent")).toEqual(["all", "preuves", "autres"]);
+    expect(chipsFor("agent")).toEqual(["all", "preuves", "reclamations", "autres"]);
   });
   it("the accountant reads invoices and contracts, not proofs or vehicles", () => {
     expect(chipsFor("accountant")).toEqual([
@@ -43,6 +47,8 @@ describe("chips: only those that hold a kind the role reads", () => {
       "factures",
       "contrats",
       "justificatifs",
+      "reclamations",
+      "reversements",
       "autres",
     ]);
   });
@@ -72,6 +78,10 @@ const LABELS = {
   vehicle_document: "Document véhicule",
   expense_receipt: "Justificatif de dépense",
   staff_document: "Document RH",
+  purchase_document: "Pièce d'achat",
+  claim_file: "Pièce jointe de réclamation",
+  payment_proof: "Preuve de paiement",
+  cod_statement: "Relevé COD",
 } as const;
 const label = (kind: keyof typeof LABELS) => LABELS[kind];
 
@@ -101,7 +111,7 @@ describe("match_kind: the typed text against the kind labels, accents and case i
 
 describe("Conservation", () => {
   const doc = (over: {
-    kind?: "contract" | "invoice";
+    kind?: "contract" | "invoice" | "claim_file";
     expires_on?: string | null;
     keep_months?: number | null;
   }) => ({ kind: "invoice" as const, expires_on: null, keep_months: null, ...over });
@@ -123,6 +133,9 @@ describe("Conservation", () => {
   it("then not decided; a contract without a date runs for the contract", () => {
     expect(retentionOf(doc({}), today)).toEqual({ kind: "unset" });
     expect(retentionOf(doc({ kind: "contract" }), today)).toEqual({ kind: "contract" });
+  });
+  it("GES-02 a claim file without a period is kept as long as its claim", () => {
+    expect(retentionOf(doc({ kind: "claim_file" }), today)).toEqual({ kind: "claim" });
   });
 });
 
@@ -208,6 +221,7 @@ describe("the dialog", () => {
   it("names a removal refusal", () => {
     expect(removeRefusalOf(403)).toBe("forbidden");
     expect(removeRefusalOf(404)).toBe("gone");
+    expect(removeRefusalOf(409)).toBe("monthClosed");
     expect(removeRefusalOf(500)).toBeNull();
   });
   it("shows an icon by kind", () => {
@@ -249,7 +263,7 @@ describe("A28 review round 1", () => {
 describe("GES-07: the receipt of an expense", () => {
   it("GES-07 DR31: has its own chip and links to the expenses for those who read them", () => {
     expect(documentQuery({ view: "justificatifs", q: "" }, "admin", label)).toEqual({
-      kind: ["expense_receipt"],
+      kind: ["expense_receipt", "purchase_document"],
     });
     expect(chipsFor("hr")).not.toContain("justificatifs");
     expect(linkPath("accountant", { type: "expense", id: "x" })).toBe("/flotte?vue=depenses");
@@ -291,5 +305,60 @@ describe("GES-06 DR36: the documents of one HR file", () => {
     expect(linkPath("admin", link)).toBeNull();
     expect(iconOfDocument("staff_document")).toBe("users");
     expect(linkSetOf("staff_document")).toBe("staff");
+  });
+});
+
+describe("GES-10 GES-02 DR31: purchase files, claim files, payment proofs, COD statements", () => {
+  const kinds = (view: "justificatifs" | "reclamations" | "reversements", role: ShellRole) =>
+    documentQuery({ view, q: "" }, role, label).kind;
+
+  it("DR31 each chip asks for the kinds the role reads", () => {
+    expect(kinds("justificatifs", "accountant")).toEqual([
+      "expense_receipt",
+      "purchase_document",
+      "payment_proof",
+    ]);
+    expect(kinds("justificatifs", "operations")).toEqual(["expense_receipt", "purchase_document"]);
+    expect(kinds("reclamations", "logistics")).toEqual(["claim_file"]);
+    expect(kinds("reversements", "management")).toEqual(["cod_statement"]);
+    expect(chipsFor("logistics")).not.toContain("reversements");
+    expect(chipsFor("customer_service")).not.toContain("reversements");
+    expect(chipsFor("hr")).not.toContain("reclamations");
+  });
+
+  it("DR02 a purchase file links to the purchases for those who read them", () => {
+    const link = { type: "purchase", id: "x", label: "2026-12-15 · El Amen" } as const;
+    for (const role of ["management", "operations", "accountant", "admin"] as const)
+      expect(linkPath(role, link)).toBe("/achats");
+    for (const role of ["agent", "logistics", "customer_service", "hr"] as const)
+      expect(linkPath(role, link)).toBeNull();
+  });
+
+  it("DR21 a claim file links to its claim by reference, for those who read claims", () => {
+    const link = { type: "claim", id: "x", label: "REC-000042" } as const;
+    expect(linkPath("logistics", link)).toBe("/reclamations/REC-000042");
+    expect(linkPath("accountant", link)).toBe("/reclamations/REC-000042");
+    expect(linkPath("hr", link)).toBeNull();
+    expect(linkPath("admin", { ...link, label: "" })).toBeNull();
+  });
+
+  it("shows each new kind with its icon", () => {
+    expect(iconOfDocument("purchase_document")).toBe("box");
+    expect(iconOfDocument("claim_file")).toBe("msg");
+    expect(iconOfDocument("payment_proof")).toBe("cash");
+    expect(iconOfDocument("cod_statement")).toBe("ref");
+  });
+
+  it("opens a COD statement in the reader's language, the others without", async () => {
+    const asked: unknown[] = [];
+    const client = {
+      GET: async (_path: string, init: { params: { query: unknown } }) => {
+        asked.push(init.params.query);
+        return { data: new Blob(), response: new Response(null, { status: 200 }) };
+      },
+    } as unknown as Parameters<typeof openLibraryDocument>[0];
+    for (const source of ["cod_statement", "claim_file", "payment_proof"] as const)
+      await openLibraryDocument(client, { source, id: "x" }, "ar");
+    expect(asked).toEqual([{ lang: "ar" }, {}, {}]);
   });
 });
