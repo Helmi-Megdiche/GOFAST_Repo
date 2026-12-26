@@ -807,7 +807,7 @@ describe("LIVE2 the back-office events (BO-05, BO-06, R303, R701), written by th
   });
 });
 
-describe("BO-12 DR21 claims live: who receives `claim.changed` (0189)", () => {
+describe("BO-12 DR21 claims live: who receives `claim.changed` (0188)", () => {
   beforeAll(async () => {
     workerDb = new Db(testDb.url("fastgo_worker"), 2);
     await listen(5000, undefined, undefined, 40);
