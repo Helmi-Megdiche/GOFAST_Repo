@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslations } from "next-intl";
-import { DOCUMENTS, type DocumentUploadKind } from "@fastgo/domain";
+import { DOCUMENTS, type DocumentLinkType, type DocumentUploadKind } from "@fastgo/domain";
 import { Field, Input, cn } from "@fastgo/ui";
 import { fetchDocumentLinks, linkSetOf, type DocumentLinkOption } from "@/lib/documents";
 import { useSession } from "../session";
@@ -168,4 +168,6 @@ export function LinkSearch({
 }
 
 // A contract is asked as "company", its own label.
-const linkType = (kind: DocumentUploadKind) => DOCUMENTS[kind].link;
+/** No kind that is uploaded is linked to a claim. */
+const linkType = (kind: DocumentUploadKind) =>
+  DOCUMENTS[kind].link as Exclude<DocumentLinkType, "claim">;

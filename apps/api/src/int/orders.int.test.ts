@@ -403,6 +403,7 @@ describe("definer functions", () => {
       "dispatch_ranked", // GH-296 (0048): internal, the ranking of the drivers, owned by fastgo_order_writer
       "dispatch_waiting",
       "dispatch_zones", // BOR1 (0081): the outlines behind the map
+      "document_claim_files", // GES-02 (0191)
       "document_links", // GES-02 (0133)
       "document_opened", // GES-02 (0133)
       "document_paper_of", // GES-02 (0133)
@@ -1469,6 +1470,7 @@ describe("definer functions", () => {
         "run_vehicle_paper_alerts", // GES-03 (0142)
         // GES-02 (0133): the documents library, all called by the app
         "create_document",
+        "document_claim_files", // 0191
         "document_links",
         "document_opened",
         "document_paper_of",

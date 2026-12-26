@@ -330,6 +330,31 @@ const insertPurchase = async (supplier: string, reference: string | null) =>
   ).id as string;
 
 describe("GES-10 supplier purchases", () => {
+  it("GES-10: a purchase gives its files, oldest first, the removed ones left out, to the list too", async () => {
+    const made = await purchase();
+    const insert = async (name: string, at: string, removed = false) =>
+      (
+        await one(
+          `with f as (
+             insert into core.files (storage_key, mime_type, size_bytes, sha256, scanned_at, file_name)
+             values ('document/' || gen_random_uuid(), 'application/pdf', 1, repeat('a', 64), now(), $1) returning id)
+           insert into core.documents (kind, purchase_id, file_id, created_by, created_at, removed_at, removed_by)
+           select 'purchase_document', $2, f.id, $3, $4, case when $5 then now() end, case when $5 then $3::uuid end from f returning id`,
+          [name, made.id, people.accountant.id, at, removed],
+        )
+      ).id as string;
+    const late = await insert("b.pdf", "2030-03-02T00:00:00Z");
+    const early = await insert("a.pdf", "2030-03-01T00:00:00Z");
+    await insert("c.pdf", "2030-03-03T00:00:00Z", true);
+    const expected = [
+      { id: early, name: "a.pdf", content_type: "application/pdf" },
+      { id: late, name: "b.pdf", content_type: "application/pdf" },
+    ];
+    expect((await get(made.id)).documents).toEqual(expected);
+    expect((await list()).items[0].documents).toEqual(expected);
+    await q("delete from core.documents where purchase_id = $1", [made.id]);
+  });
+
   it("GES-10: recorded, read, corrected and removed; the log keeps amounts, days and expenses, never text", async () => {
     const [a, b] = [await expense({ spent_on: day(-3) }), await expense({ spent_on: day(-9) })];
     const made = await purchase({
@@ -345,6 +370,7 @@ describe("GES-10 supplier purchases", () => {
       bought_on: TODAY,
       amount_millimes: 100_000,
       expenses_total_millimes: 60_000,
+      documents: [],
       editable: true,
       entered_by: { id: people.accountant.id },
       entered_at: NOW_ISO,

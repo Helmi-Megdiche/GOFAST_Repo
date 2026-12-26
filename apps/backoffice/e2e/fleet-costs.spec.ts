@@ -418,22 +418,28 @@ test("GES-07 A27 the receipt fails: the dialog stays on the receipt and the expe
   expect(docs.uploads[0]!.key).toBe(docs.uploads[1]!.key);
 });
 
-test("GES-07 A27 the receipt can be given up: the expense stays, once, and says it has none", async ({
-  page,
-}) => {
-  const { costs, docs } = await open(page, "logistics", "/fr/flotte?vue=depenses");
-  docs.answers.push("abort");
-  await fillFuel(page);
-  await pick(page);
-  await inDialog(page, "Ajouter").click();
-  await inDialog(page, "Terminer sans justificatif").click();
-  await expect(
-    page.getByRole("status").filter({ hasText: "Dépense ajoutée sans justificatif." }),
-  ).toBeVisible();
-  await expect(rows(page)).toHaveCount(4);
-  await expect(rows(page).first()).toContainText("Sans justificatif");
-  expect(writesTo(costs.writes, "/v1/fleet-expenses")).toHaveLength(1);
-});
+for (const [title, answer, notice] of [
+  ["not stored", { status: 503, body: {} }, "Dépense ajoutée sans justificatif."],
+  [
+    "answer lost",
+    "abort",
+    "Dépense ajoutée. Vérifiez dans la liste si le justificatif est arrivé.",
+  ],
+] as const)
+  test(`GES-07 A27 the receipt can be given up (${title}): the expense stays, once, and says it has none`, async ({
+    page,
+  }) => {
+    const { costs, docs } = await open(page, "logistics", "/fr/flotte?vue=depenses");
+    docs.answers.push(answer);
+    await fillFuel(page);
+    await pick(page);
+    await inDialog(page, "Ajouter").click();
+    await inDialog(page, "Terminer sans justificatif").click();
+    await expect(page.getByRole("status").filter({ hasText: notice })).toBeVisible();
+    await expect(rows(page)).toHaveCount(4);
+    await expect(rows(page).first()).toContainText("Sans justificatif");
+    expect(writesTo(costs.writes, "/v1/fleet-expenses")).toHaveLength(1);
+  });
 
 test("GES-07 A27 a lost answer to the create: sent again unchanged, with the same key, one expense", async ({
   page,
@@ -709,7 +715,13 @@ test("GES-07 R202 a receipt whose answer was lost, given up then attached again:
   await fillFuel(page);
   await dialog(page).locator('input[type="file"]').setInputFiles(file);
   await inDialog(page, "Ajouter").click();
+  await expect(dialog(page)).toContainText("nous ne savons pas si le justificatif est arrivé");
+  await expect(dialog(page)).not.toContainText("n'a pas été envoyé");
+  await dialog(page).locator('input[type="file"]').setInputFiles(file);
   await inDialog(page, "Terminer sans justificatif").click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Vérifiez dans la liste si le justificatif" }),
+  ).toBeVisible();
   await expect(rows(page)).toHaveCount(4);
   // the tab is left and opened again: its components are new
   await page.getByRole("tab", { name: "Matériel" }).click();
@@ -785,7 +797,11 @@ test("GES-07 DR31 A28 the receipts in the documents: chip, type, ten years, link
   await page.goto("/fr/documents");
   await page.getByRole("button", { name: "Justificatifs" }).click();
   await expect(rows(page)).toHaveCount(1);
-  expect(api.lists.at(-1)!.getAll("kind")).toEqual(["expense_receipt"]);
+  expect(api.lists.at(-1)!.getAll("kind")).toEqual([
+    "expense_receipt",
+    "purchase_document",
+    "payment_proof",
+  ]);
   await expect(rows(page)).toContainText("Justificatif de dépense");
   await expect(rows(page)).toContainText("10 ans");
   await expect(rows(page).getByRole("link")).toHaveAttribute("href", "/fr/flotte?vue=depenses");

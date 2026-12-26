@@ -24,6 +24,7 @@ import { fleetOptions } from "../fleet/wiring.ts";
 import { DbIdempotencyStore } from "../http/idempotency-db.ts";
 import { bundledSpecPath } from "../http/spec.ts";
 import { invoicesOptions } from "../invoices/wiring.ts";
+import { merchantsOptions } from "../merchants/wiring.ts";
 import { runProofFileErasure } from "../orders/proof-erasure.ts";
 import { mergeOptions } from "../pricing/wiring.ts";
 import { vehiclesOptions } from "../vehicles/wiring.ts";
@@ -337,6 +338,8 @@ beforeAll(async () => {
     invoicesOptions({ db }),
     driverApplicationsOptions({ ...deps, altchaHmacKey: "h".repeat(40), files, scanner }),
     documentsOptions({ db, files, scanner, now }),
+    // the library opens a COD statement through the merchants module
+    merchantsOptions({ db, redis, now }),
     accountingOptions({ db, now }),
   );
   app = await createApp(

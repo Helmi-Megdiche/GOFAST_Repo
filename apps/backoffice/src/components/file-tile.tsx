@@ -43,7 +43,7 @@ export function FileTile<A extends OpenFileAnswer>({
   label: string;
   fileName: string;
   contentType: string;
-  /** Shown on the tile. */
+  /** Shown on the tile, when known. */
   bytes?: number;
   load: () => Promise<A>;
   onAnswer?: (answer: A) => void;
@@ -127,7 +127,7 @@ export function FileTile<A extends OpenFileAnswer>({
               {busy ? (
                 t("opening")
               ) : (
-                <FileMeta name={fileName} contentType={contentType} bytes={bytes ?? 0} />
+                <FileMeta name={fileName} contentType={contentType} bytes={bytes} />
               )}
             </span>
           </span>
