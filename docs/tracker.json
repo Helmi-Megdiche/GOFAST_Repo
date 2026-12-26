@@ -526,7 +526,8 @@
    "id": "ZC8",
    "group": "jan15",
    "title": "The driver sees their vehicle and papers with the end dates, a warning before a paper ends, and a lamp button in the scan",
-   "state": "progress",
+   "state": "done",
+   "prs": [660],
    "note": "The lamp is still to try on a real phone"
   },
   {
