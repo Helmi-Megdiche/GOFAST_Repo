@@ -9,6 +9,7 @@ import {
   RETRY_MS,
   senderFor,
   STUCK_TRIES,
+  type MissionEnd,
   type Outcome,
   type PendingAction,
   type SubmitOptions,
@@ -93,6 +94,8 @@ function fakeServer() {
     /** What the phone takes for the server's time, while it could not read it. */
     readNow: null as number | null,
     notOffered: new Set<string>(),
+    /** What a finished delivery has to collect, by mission. Absent: 48,500 TND. */
+    cash: new Map<string, number | null>(),
     /**
      * Set by a test of the phone's clock: called on every answer, and the server then judges the times of proofs and failures as the
      * real one does.
@@ -242,7 +245,18 @@ function fakeServer() {
       latest.set(mission, Math.max(Date.parse(failure.occurredAt), latest.get(mission) ?? 0));
       server.effects.push(`${mission} failure ${failure.parcels.map((p) => p.parcelId).join("+")}`);
       server.handled.set(mission, (server.handled.get(mission) ?? 0) + failure.parcels.length);
-      const answer = { ok: true, mission: { status: status(mission) }, serverNow: NOW };
+      const handedOver = server.effects.some(
+        (e) => e.startsWith(`${mission} code `) || e.startsWith(`${mission} photo `),
+      );
+      const answer = {
+        ok: true,
+        mission: {
+          status: status(mission),
+          cashMillimes: server.cash.has(mission) ? server.cash.get(mission) : 48_500,
+          items: [...(handedOver ? [{ outcome: "delivered" }] : []), { outcome: "failed" }],
+        },
+        serverNow: NOW,
+      };
       events.set(failure.eventId, answer);
       if (server.lost.delete(mission)) return { ok: false, reason: "offline", serverNow: NOW };
       return answer;
@@ -884,7 +898,7 @@ describe("LIV-10 arrival, pickup and failed pickup wait in the queue too", () =>
     const sender = app();
     server.held.add("m1");
     const got = send(sender, pickup("m1", 1, 48_500), {
-      mission: { parcelIds: [], cashMillimes: 48_500 },
+      mission: { parcelIds: [], cashMillimes: 48_500, someFailed: false },
     });
     await flush();
     const row = loadQueue("d1", { keepDone: true });
@@ -1255,7 +1269,7 @@ describe("R402 #582 every action is dated in the server's time, whatever the pho
       p.skew = 600;
       pass(60);
       const made = code("m1", "p1", p.real + p.skew, "none");
-      const mission = { parcelIds: ["p1"], cashMillimes: 48_500 };
+      const mission = { parcelIds: ["p1"], cashMillimes: 48_500, someFailed: false };
       const take = port.submitProof.getMockImplementation()!;
       port.submitProof.mockImplementationOnce(async (...args: unknown[]) => {
         await take(...args);
@@ -1346,6 +1360,114 @@ describe("R402 #582 every action is dated in the server's time, whatever the pho
     await back();
     expect(server.effects).toEqual(["m1 arrived", "m1 photo p1"]);
     expect(problems()).toEqual({});
+  });
+});
+
+describe("LIV-08 LIV-10 cash of a delivery with a failed parcel", () => {
+  const mission = { parcelIds: ["p1", "p2"], cashMillimes: 48_500, someFailed: false };
+  const row = (sender: DeliverySender) => sender.getSnapshot().state.finished.m1;
+  beforeEach(() => void server.finishedAfter.set("m1", 2));
+
+  async function handOver(sender: DeliverySender) {
+    const got = send(sender, photo("m1", "p1", 1), { mission });
+    await vi.waitFor(() => expect(got.out).not.toBeNull());
+  }
+
+  it("LIV-08 the failure of the last parcel, one handed over: the row is written and AL12 is due", async () => {
+    const sender = app();
+    await handOver(sender);
+    const got = send(sender, failure("m1", ["p2"], 2), { mission });
+    await vi.waitFor(() => expect(got.out).toMatchObject({ kind: "done", due: true }));
+    expect(row(sender)).toEqual({
+      trackingCode: "FG-X",
+      at: at(2),
+      cashMillimes: 48_500,
+      kind: "delivery",
+      cashEntered: false,
+      failed: "last",
+    });
+    expect(items()).toEqual([]);
+    // Kept in the row: a reload still asks.
+    expect(loadQueue("d1").finished.m1).toMatchObject({ failed: "last", cashEntered: false });
+  });
+
+  it("LIV-08 every parcel failed: nothing was handed over, no row", async () => {
+    const sender = app();
+    const got = send(sender, failure("m1", ["p1", "p2"], 1), { mission });
+    await vi.waitFor(() => expect(got.out).toMatchObject({ kind: "done", due: false }));
+    expect(row(sender)).toBeUndefined();
+  });
+
+  it("LIV-08 a mission without cash: no row", async () => {
+    server.cash.set("m1", null);
+    const sender = app();
+    await handOver(sender);
+    const got = send(sender, failure("m1", ["p2"], 2), { mission });
+    await vi.waitFor(() => expect(got.out).toMatchObject({ kind: "done", due: false }));
+    expect(row(sender)).toBeUndefined();
+  });
+
+  it("LIV-10 a last failure only kept writes no row; sent later with no screen, the row asks", async () => {
+    const sender = app();
+    await handOver(sender);
+    server.offline = true;
+    const got = send(sender, failure("m1", ["p2"], 2), { mission });
+    await vi.waitFor(() => expect(got.out).toMatchObject({ kind: "kept", last: true, due: false }));
+    expect(row(sender)).toBeUndefined();
+    resetSenders();
+    server.offline = false;
+    const after = app();
+    await after.retry();
+    expect(row(after)).toMatchObject({ failed: "last", cashMillimes: 48_500, cashEntered: false });
+  });
+
+  it("LIV-08 the proof that ends the mission after a failure marks the row", async () => {
+    const sender = app();
+    const failed = send(sender, failure("m1", ["p2"], 1), { mission });
+    await vi.waitFor(() => expect(failed.out).not.toBeNull());
+    await handOver(sender);
+    expect(row(sender)).toMatchObject({ failed: "some", cashEntered: false });
+  });
+
+  it("LIV-08 known from the mission only (after a reload): the queued proof keeps it for a send with no screen", async () => {
+    server.finishedAfter.set("m1", 1);
+    server.offline = true;
+    const sender = app();
+    send(sender, photo("m1", "p1", 1), {
+      mission: { parcelIds: ["p1"], cashMillimes: 48_500, someFailed: true },
+    });
+    expect(items()[0]).toMatchObject({ someFailed: true });
+    // The photo is on the phone before the app goes.
+    await flush();
+    resetSenders();
+    server.offline = false;
+    const after = app();
+    await vi.waitFor(async () => {
+      await after.retry();
+      expect(row(after)).toMatchObject({ failed: "some" });
+    });
+  });
+
+  it("LIV-10 a kept last proof behind a kept failure: the row is marked", async () => {
+    server.offline = true;
+    const sender = app();
+    const failed = send(sender, failure("m1", ["p2"], 1), { mission });
+    await vi.waitFor(() => expect(failed.out).not.toBeNull());
+    const got = send(sender, photo("m1", "p1", 2), { mission });
+    await vi.waitFor(() => expect(got.out).toMatchObject({ kind: "kept", due: true }));
+    expect(row(sender)).toMatchObject({ failed: "some" });
+  });
+
+  it("LIV-08 a row whose cash is entered stays as it is", async () => {
+    const sender = app();
+    await handOver(sender);
+    sender.finish("m1", { trackingCode: "FG-X", at: NOW, cashMillimes: 48_500 });
+    sender.noCash("m1");
+    const got = send(sender, failure("m1", ["p2"], 2), { mission });
+    await vi.waitFor(() => expect(got.out).toMatchObject({ kind: "done", due: false }));
+    expect(row(sender)).toMatchObject({ cashEntered: true });
+    expect(row(sender)).not.toHaveProperty("failed");
+    expect(items()).toEqual([]);
   });
 });
 
@@ -1522,7 +1644,7 @@ describe("LIV-10 one sender per driver", () => {
       const sender = app();
       const got = send(sender, photo("m1", "p1", 1), {
         left: new AbortController().signal,
-        mission: { parcelIds: ["p1"], cashMillimes: 48_500 },
+        mission: { parcelIds: ["p1"], cashMillimes: 48_500, someFailed: false },
       });
       await vi.waitFor(() => expect(got.out).toMatchObject({ kind: "kept", durable: false }));
       const { later } = got.out as { later: Promise<Outcome> };
@@ -2042,9 +2164,9 @@ describe("LIV-10 R402 a code", () => {
 });
 
 describe("LIV-08 #490 cash is asked when another tab sends the last proof", () => {
-  const mission = { parcelIds: ["p1"], cashMillimes: 48_500 };
+  const mission = { parcelIds: ["p1"], cashMillimes: 48_500, someFailed: false };
   /** The tab of the press ends before any answer; another one finds the row and sends. */
-  async function sentElsewhere(end: typeof mission | { parcelIds: string[]; cashMillimes: null }) {
+  async function sentElsewhere(end: MissionEnd) {
     server.finishedAfter.set("m1", 1);
     const pressed = new DeliverySender("d1");
     pressed.start(deps);
@@ -2072,7 +2194,11 @@ describe("LIV-08 #490 cash is asked when another tab sends the last proof", () =
   });
 
   it("LIV-08 a mission without cash asks nothing", async () => {
-    const { other } = await sentElsewhere({ parcelIds: ["p1"], cashMillimes: null });
+    const { other } = await sentElsewhere({
+      parcelIds: ["p1"],
+      cashMillimes: null,
+      someFailed: false,
+    });
     await other.retry();
     expect(other.getSnapshot().state.finished.m1).toMatchObject({
       cashMillimes: null,
@@ -2386,7 +2512,9 @@ describe("LIV-10 #490 the row cannot be written: the driver is told, and the wri
       broken.row = false;
       const other = new DeliverySender("d1");
       other.start(deps);
-      send(other, photo("m1", "p1", 1), { mission: { parcelIds: ["p1"], cashMillimes: 48_500 } });
+      send(other, photo("m1", "p1", 1), {
+        mission: { parcelIds: ["p1"], cashMillimes: 48_500, someFailed: false },
+      });
       await flush();
       broken.row = true;
       server.offline = false;
@@ -2764,7 +2892,7 @@ describe("LIV-08 LIV-10 #490 two tabs and a storage that fails at random", () =>
           .submit(made.action, {
             ...made.options,
             left: left.signal,
-            mission: { parcelIds: ["p1", "p2"], cashMillimes: 48_500 },
+            mission: { parcelIds: ["p1", "p2"], cashMillimes: 48_500, someFailed: false },
           })
           .then(note(`${m} ${p}`));
       } else {
@@ -2846,8 +2974,9 @@ describe("LIV-08 LIV-10 #490 two tabs and a storage that fails at random", () =>
       if (late(m)) continue;
       if (typed.has(m) && sent === 0) wrong.push(`${m} cash typed, never entered`);
       // A mission whose last parcel fails asks for no cash (0052).
-      if (settled(m).length === 2 && settled(m)[1]!.includes("photo") && !typed.has(m) && !asked)
-        wrong.push(`${m} cash never asked`);
+      // Also when the failure of the other parcel ended it.
+      if (settled(m).length === 2 && settled(m).some((e) => e.includes("photo")))
+        if (!typed.has(m) && !asked) wrong.push(`${m} cash never asked`);
     }
     return wrong;
   }

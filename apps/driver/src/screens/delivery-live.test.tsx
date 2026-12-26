@@ -305,7 +305,7 @@ describe("LIV-10 the photo screen on the real memory", () => {
           .delivery!.submit(
             { kind: "proof", ...codeOfA() },
             {
-              mission: { parcelIds: [A, B], cashMillimes: null },
+              mission: { parcelIds: [A, B], cashMillimes: null, someFailed: false },
               check: { run: async () => ({ result: "match" }), maxAttempts: 3 },
             },
           )

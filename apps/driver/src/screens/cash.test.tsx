@@ -19,6 +19,7 @@ const cash = {
 const delivery = {
   finished: vi.fn(),
   queueCash: vi.fn(),
+  noCash: vi.fn(),
   items: [] as unknown[],
   sending: false,
   retry: vi.fn(),
@@ -120,6 +121,7 @@ const session = (over: Record<string, unknown> = {}) => ({
 beforeEach(() => {
   vi.clearAllMocks();
   delivery.items = [];
+  delivery.retry.mockResolvedValue(undefined);
   cash.sessions.mockResolvedValue([]);
   cash.settledUnanswered.mockResolvedValue([]);
   cash.session.mockResolvedValue(null);
@@ -149,6 +151,125 @@ describe("T27 LIV-08 AL12 cash entry", () => {
       trackingCode: "FG-X",
       collectedMillimes: null,
       expectedMillimes: 48_500,
+    });
+  });
+
+  describe("a parcel failed: the amount is what the server recorded", () => {
+    const entry = (missionId: string, expectedMillimes: number, id: string) => ({
+      ...session().entries[0]!,
+      id,
+      missionId,
+      expectedMillimes,
+      collectedMillimes: expectedMillimes,
+    });
+    const recorded = () => {
+      cash.sessions.mockResolvedValue([session()]);
+      cash.session.mockResolvedValue(
+        session({
+          entries: [entry("m1", 12_000, "e1"), entry("m1", 30_000, "e2"), entry("m2", 9_000, "e3")],
+        }),
+      );
+    };
+    const failed = (which: "some" | "last" = "last") =>
+      delivery.finished.mockReturnValue({
+        trackingCode: "FG-X",
+        at: "2026-12-16T09:00:00.000Z",
+        cashMillimes: 62_000,
+        kind: "delivery",
+        cashEntered: false,
+        failed: which,
+      });
+    const expected = () => host.querySelector("[data-testid=expected]");
+    const noForm = () => {
+      expect(expected()).toBeNull();
+      expect(host.querySelector("form")).toBeNull();
+      expect(button(t.cashEntry.asExpected)).toBeUndefined();
+    };
+
+    it("T27 LIV-08 the sum of this mission's entries is shown and queued", async () => {
+      failed();
+      recorded();
+      await open();
+      expect(expected()?.textContent).toContain("42,000");
+      expect(host.textContent).not.toContain("62,000");
+      expect(host.textContent).toContain(t.cashEntry.partialNote);
+      await click(button(t.cashEntry.asExpected));
+      expect(delivery.queueCash).toHaveBeenCalledWith({
+        missionId: "m1",
+        trackingCode: "FG-X",
+        collectedMillimes: null,
+        expectedMillimes: 42_000,
+      });
+    });
+
+    it("T27 LIV-08 the same amount typed is 'received'; another one carries the sum", async () => {
+      failed();
+      recorded();
+      await open();
+      await type(host.querySelector("input")!, "40");
+      await type(host.querySelector("select")!, "paidLess");
+      await click(button(t.cashEntry.submitDifferent));
+      expect(delivery.queueCash).toHaveBeenCalledWith({
+        missionId: "m1",
+        trackingCode: "FG-X",
+        collectedMillimes: 40_000,
+        expectedMillimes: 42_000,
+        reason: "paidLess",
+      });
+    });
+
+    it("LIV-10 while an action of the mission waits: no amount, no read, nothing given up", async () => {
+      failed("some");
+      delivery.items = [{ kind: "failure", missionId: "m1" }];
+      await open();
+      noForm();
+      expect(host.textContent).toContain(t.cashEntry.partialWaiting);
+      expect(cash.session).not.toHaveBeenCalled();
+      expect(delivery.noCash).not.toHaveBeenCalled();
+      await click(button(t.offline.retry));
+      expect(delivery.retry).toHaveBeenCalled();
+      expect(host.querySelector('a[href="/fr/missions"]')?.textContent).toBe(t.offline.back);
+    });
+
+    it("LIV-10 RV-28 a failed read gives no amount; retry reads again", async () => {
+      failed();
+      cash.sessions.mockRejectedValue(new Error("down"));
+      await open();
+      noForm();
+      expect(host.textContent).toContain(t.cashEntry.partialWaiting);
+      expect(delivery.noCash).not.toHaveBeenCalled();
+      recorded();
+      await click(button(t.offline.retry));
+      expect(expected()?.textContent).toContain("42,000");
+    });
+
+    it("LIV-10 offline then online: the amount appears by itself", async () => {
+      failed();
+      cash.sessions.mockRejectedValue(new Error("offline"));
+      await open();
+      noForm();
+      recorded();
+      await act(async () => void window.dispatchEvent(new Event("online")));
+      expect(expected()?.textContent).toContain("42,000");
+    });
+
+    it("LIV-08 no entry of this mission in the open session: nothing to ask", async () => {
+      failed();
+      cash.sessions.mockResolvedValue([session()]);
+      cash.session.mockResolvedValue(session({ entries: [entry("m2", 9_000, "e3")] }));
+      await open();
+      noForm();
+      expect(delivery.noCash).toHaveBeenCalledWith("m1");
+    });
+
+    it("LIV-08 after the failure of the last parcel: the list, with the line of the failure", async () => {
+      expect(afterCash("fr", "m1", "delivery", undefined, "last")).toEqual({
+        to: "/fr/missions",
+        state: { notice: "deliveryFailed" },
+      });
+      expect(afterCash("fr", "m1", "delivery", undefined, "some").to).toBe(
+        "/fr/missions/m1/termine",
+      );
     });
   });
 

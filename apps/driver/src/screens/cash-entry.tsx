@@ -1,9 +1,9 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Navigate, useNavigate, useParams } from "react-router";
+import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { parseMillimes } from "@fastgo/domain";
 import { formatMillimes } from "@fastgo/i18n";
-import { Button, Field, Input, Ltr, Select, Textarea } from "@fastgo/ui";
+import { Alert, Button, Field, Input, Ltr, Select, Textarea } from "@fastgo/ui";
 import { Money } from "@/components/format";
 import { useMissions } from "@/components/missions-provider";
 import { StepHeading } from "@/components/pickup-parts";
@@ -12,35 +12,45 @@ import { MISSION_CASH_REASONS, cashPort, type MissionCashReason } from "@/lib/da
 /** The longest note the contract takes (`MissionCashRequest.reason_note`). */
 const NOTE_MAX = 500;
 
-/** Where the driver goes once the cash is entered: AL13 for a delivery, the list for a pickup. */
+/** Where the driver goes once the cash is entered: AL13 for a delivery, the list for a pickup or when the last parcel failed. */
 export const afterCash = (
   locale: string,
   missionId: string,
   kind: "pickup" | "delivery",
   deliveryOffered?: boolean,
+  failed?: "some" | "last",
 ) =>
-  kind === "delivery"
-    ? { to: `/${locale}/missions/${missionId}/termine`, state: undefined }
-    : {
-        to: `/${locale}/missions`,
-        // R304: the delivery not offered ends on a warning instead of the success line.
-        state: { notice: deliveryOffered === false ? "pickedUpKeep" : "pickedUp" },
-      };
+  failed === "last"
+    ? { to: `/${locale}/missions`, state: { notice: "deliveryFailed" } }
+    : kind === "delivery"
+      ? { to: `/${locale}/missions/${missionId}/termine`, state: undefined }
+      : {
+          to: `/${locale}/missions`,
+          // R304: the delivery not offered ends on a warning instead of the success line.
+          state: { notice: deliveryOffered === false ? "pickedUpKeep" : "pickedUp" },
+        };
 
 /**
  * AL12 (LIV-08, R703, T27): the cash received once a mission with cash is over. "J'ai reçu ce montant" sends null (as expected); another
  * amount needs a reason (and a note for `other`). The entry goes through the offline queue (LIV-10): it is sent at once when the network
  * allows, and later otherwise. The line "Votre caisse passera à" is shown only when the open session could be read. The last line says
  * who will see the amount as a receipt; nothing is sent.
+ *
+ * When a parcel of the delivery failed, the phone does not know what is due: the amount is what the server recorded for the mission in
+ * the open session, read once nothing of the mission but its cash waits.
  */
 export function CashEntryScreen() {
   const t = useTranslations("driverApp.cashEntry");
+  const to = useTranslations("driverApp.offline");
+  const tApp = useTranslations("driverApp");
   const locale = useLocale() as "fr" | "ar" | "en";
   const navigate = useNavigate();
   const { id = "" } = useParams();
   const { delivery, duty } = useMissions();
   const done = delivery.finished(id);
-  const expected = done?.cashMillimes ?? null;
+  const partial = done?.failed !== undefined && !done.cashEntered;
+  const waiting = delivery.items.some((i) => i.missionId === id && i.kind !== "cash");
+  const blocked = partial && waiting;
 
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState<MissionCashReason | "">("");
@@ -48,17 +58,42 @@ export function CashEntryScreen() {
   const [errors, setErrors] = useState<{ amount?: string; reason?: string; note?: string }>({});
   /** What the open session holds (collected, not expected) and what of it this mission's lines hold, when it could be read. */
   const [held, setHeld] = useState<{ total: number; own: number } | null>(null);
+  /** What the open session expects of this mission (null: no line of it). `failed`: the last read did not answer. */
+  const [recorded, setRecorded] = useState<{ due: number | null } | "failed" | null>(null);
+  /** Bumped to read the session again. */
+  const [reads, setReads] = useState(0);
+  const expected = !partial
+    ? (done?.cashMillimes ?? null)
+    : !waiting && recorded !== null && recorded !== "failed"
+      ? recorded.due
+      : null;
 
   useEffect(() => {
+    if (!partial) return;
+    const again = () => setReads((n) => n + 1);
+    window.addEventListener("online", again);
+    return () => window.removeEventListener("online", again);
+  }, [partial]);
+
+  useEffect(() => {
+    // While an action of the mission waits, the server has not said what is due.
+    if (blocked) return;
     let live = true;
     void (async () => {
       try {
         const [open] = await cashPort().sessions(["open"]);
         const session = open === undefined ? null : await cashPort().session(open.id);
-        if (!live || session === null) return;
-        const own = session.entries
-          .filter((e) => e.missionId === id)
-          .reduce((sum, e) => sum + e.collectedMillimes, 0);
+        // An open session that cannot be read says nothing about what is due.
+        if (open !== undefined && session === null) throw new Error("open session not read");
+        if (!live) return;
+        const lines = session?.entries.filter((e) => e.missionId === id) ?? [];
+        setRecorded({
+          due: lines.length === 0 ? null : lines.reduce((sum, e) => sum + e.expectedMillimes, 0),
+        });
+        // Nothing was due, or the cash was handed over already: there is nothing to ask.
+        if (partial && lines.length === 0) return delivery.noCash(id);
+        if (session === null) return;
+        const own = lines.reduce((sum, e) => sum + e.collectedMillimes, 0);
         // The held total: the ceilings' `held_millimes` of both segments, else the sum of what was collected (not the expected total).
         const total =
           session.ceilings === null
@@ -66,21 +101,24 @@ export function CashEntryScreen() {
             : session.ceilings.b2b.heldMillimes + session.ceilings.b2c.heldMillimes;
         setHeld({ total, own });
       } catch {
-        // The held total is not known: the line is left out.
+        // The held total is not known: the line is left out. A good read stays; `noCash` is never decided on a failed one.
+        if (live) setRecorded((was) => (was === null ? "failed" : was));
       }
     })();
     return () => {
       live = false;
     };
-  }, [id]);
+    // `delivery` is made again at every change of the queue: only what decides the read is listed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, partial, blocked, reads]);
 
   /** Where the flow goes on. LIV-10: a pickup that still waits on the phone says so, not "recorded". */
   const after = (kind: "pickup" | "delivery") =>
     delivery.items.some((i) => i.kind === "pickup" && i.missionId === id)
       ? { ...afterCash(locale, id, kind), state: { notice: "pickedUpKept" } }
-      : afterCash(locale, id, kind, done?.deliveryOffered);
+      : afterCash(locale, id, kind, done?.deliveryOffered, done?.failed);
 
-  if (done === null || expected === null || done.cashEntered) {
+  if (done === null || done.cashMillimes === null || done.cashEntered) {
     // Nothing to enter (a reload keeps the finished delivery, so this is another visit): where the flow goes on.
     if (done === null && duty === null) return null;
     const next = after(done?.kind ?? "delivery");
@@ -88,6 +126,39 @@ export function CashEntryScreen() {
       <Navigate to={`/${locale}/missions`} replace />
     ) : (
       <Navigate to={next.to} state={next.state} replace />
+    );
+  }
+
+  if (expected === null) {
+    const loading = !waiting && recorded !== "failed";
+    return (
+      <div className="flex flex-1 flex-col gap-4 bg-surface px-4 py-6">
+        <StepHeading>{t("title")}</StepHeading>
+        {loading ? (
+          <p role="status" className="text-center text-sm text-muted">
+            {tApp("loading")}
+          </p>
+        ) : (
+          <>
+            <Alert tone="info" className="text-start">
+              {t("partialWaiting")}
+            </Alert>
+            <Button
+              size="lg"
+              fullWidth
+              onClick={() => {
+                setRecorded(null);
+                void delivery.retry().then(() => setReads((n) => n + 1));
+              }}
+            >
+              {to("retry")}
+            </Button>
+            <Button as={Link} to={`/${locale}/missions`} size="lg" fullWidth variant="secondary">
+              {to("back")}
+            </Button>
+          </>
+        )}
+      </div>
     );
   }
 
@@ -137,6 +208,7 @@ export function CashEntryScreen() {
           <Money millimes={expected} />
         </p>
       </div>
+      {partial ? <p className="-mt-2 text-center text-xs text-muted">{t("partialNote")}</p> : null}
       <Button size="lg" fullWidth onClick={() => finish(null)}>
         {t("asExpected")}
       </Button>

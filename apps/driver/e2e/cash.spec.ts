@@ -1,6 +1,14 @@
+import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { formatMillimes } from "@fastgo/i18n/format";
-import { DELIVERY_PARCEL_COD, FIXTURE_DELIVERY_COD } from "../src/lib/data/fixtures/missions";
+import {
+  DELIVERY_PARCEL_A,
+  DELIVERY_PARCEL_B,
+  DELIVERY_PARCEL_COD,
+  DELIVERY_SECRETS,
+  FIXTURE_DELIVERY_COD,
+  FIXTURE_MISSIONS,
+} from "../src/lib/data/fixtures/missions";
 import {
   LOCALES,
   checkScreen,
@@ -14,6 +22,14 @@ import {
 
 const CODE_COD = "1593";
 const arrived = { ...FIXTURE_DELIVERY_COD, status: "arrived" };
+const PHOTO = path.join(import.meta.dirname, "fixtures", "photo.png");
+/** Two parcels, 42,000 TND to collect, 15,000 of them for the second parcel. */
+const twoParcels = {
+  ...FIXTURE_MISSIONS.find((m) => m.id === "mis-2"),
+  status: "arrived",
+  cashMillimes: 42_000,
+  parcelCash: { [DELIVERY_PARCEL_B]: 15_000 },
+};
 const setOffline = (page: Page, on: boolean) =>
   page.evaluate((value) => {
     if (value) localStorage.setItem("fg.driver.mock.offline", "1");
@@ -25,6 +41,24 @@ const queued = (page: Page) =>
       .filter(([k]) => k.startsWith("fg.driver.queue."))
       .flatMap(([, v]) => (JSON.parse(v) as { items: { kind: string }[] }).items),
   );
+
+/** The first parcel is handed over by its code; the failure of the other one is filled in, not sent. */
+async function handOneFailOther(page: Page, locale: LocaleCase) {
+  const t = text(locale.code);
+  // Without a position to wait for, a code is sent at once (CI8).
+  await page.context().clearPermissions();
+  await signIn(page, locale.code);
+  await putMissions(page, { "mis-2": twoParcels });
+  await goOnDuty(page, locale.code);
+  await page.goto(`/${locale.code}/missions/mis-2/remise/${DELIVERY_PARCEL_A}`);
+  for (const digit of DELIVERY_SECRETS[DELIVERY_PARCEL_A]!.code)
+    await page.getByRole("button", { name: digit, exact: true }).click();
+  await page.getByRole("button", { name: t.code.submit }).click();
+  await expect(page).toHaveURL(/missions\/mis-2$/);
+  await page.goto(`/${locale.code}/missions/mis-2/echec`);
+  await page.getByRole("radio", { name: t.deliveryFail.reason.recipientAbsent }).check();
+  await page.locator("#delivery-fail-photo").setInputFiles(PHOTO);
+}
 
 async function openCash(page: Page, locale: LocaleCase) {
   await signIn(page, locale.code);
@@ -162,6 +196,67 @@ for (const locale of LOCALES) {
         .getByRole("link", { name: t.tabs.cash })
         .click();
       await expect(page.getByTestId("cash-total")).toContainText(money(48_500));
+    });
+
+    test("T27 LIV-08 LIV-10 the last parcel failed: AL12 asks the cash of the parcel handed over only", async ({
+      page,
+    }) => {
+      await handOneFailOther(page, locale);
+      await page.getByRole("button", { name: t.deliveryFail.send }).click();
+      await expect(page).toHaveURL(new RegExp(`/${locale.code}/missions/mis-2/especes$`));
+      await expect(page.getByTestId("expected")).toContainText(money(27_000));
+      await expect(page.getByText(t.cashEntry.partialNote)).toBeVisible();
+      await page.getByRole("button", { name: t.cashEntry.asExpected }).click();
+      // Not AL13, which says the delivery was made.
+      await expect(page).toHaveURL(new RegExp(`/${locale.code}/missions$`));
+      await expect(page.getByText(t.deliveryFail.doneNotice)).toBeVisible();
+      await page
+        .getByRole("navigation", { name: t.tabs.label })
+        .getByRole("link", { name: t.tabs.cash })
+        .click();
+      await expect(page.getByTestId("cash-total")).toContainText(money(27_000));
+    });
+
+    test("T27 LIV-08 LIV-10 the last failure kept offline: once sent, the banner leads to AL12", async ({
+      page,
+    }) => {
+      await handOneFailOther(page, locale);
+      await setOffline(page, true);
+      await page.getByRole("button", { name: t.deliveryFail.send }).click();
+      await expect(page).toHaveURL(new RegExp(`/${locale.code}/missions$`));
+      await expect(page.getByText(t.deliveryFail.keptNotice)).toBeVisible();
+      await setOffline(page, false);
+      await page.evaluate(() => window.dispatchEvent(new Event("online")));
+      await page.getByRole("link", { name: new RegExp(t.offline.cashDueOpen) }).click();
+      await expect(page.getByTestId("expected")).toContainText(money(27_000));
+      await checkScreen(page, locale, "al12-partial");
+    });
+
+    test("T27 LIV-10 the last parcel handed over offline after a failure: AL12 waits for the server's amount", async ({
+      page,
+    }) => {
+      await page.context().clearPermissions();
+      await signIn(page, locale.code);
+      await putMissions(page, { "mis-2": twoParcels });
+      await goOnDuty(page, locale.code);
+      await page.goto(`/${locale.code}/missions/mis-2/echec`);
+      await page.getByRole("checkbox").first().uncheck();
+      await page.getByRole("radio", { name: t.deliveryFail.reason.recipientAbsent }).check();
+      await page.locator("#delivery-fail-photo").setInputFiles(PHOTO);
+      await page.getByRole("button", { name: t.deliveryFail.send }).click();
+      await expect(page).toHaveURL(/missions\/mis-2$/);
+      await page.goto(`/${locale.code}/missions/mis-2/remise/${DELIVERY_PARCEL_A}`);
+      await setOffline(page, true);
+      for (const digit of DELIVERY_SECRETS[DELIVERY_PARCEL_A]!.code)
+        await page.getByRole("button", { name: digit, exact: true }).click();
+      await page.getByRole("button", { name: t.code.submit }).click();
+      await expect(page).toHaveURL(/especes$/);
+      await expect(page.getByText(t.cashEntry.partialWaiting)).toBeVisible();
+      await expect(page.getByTestId("expected")).toHaveCount(0);
+      await checkScreen(page, locale, "al12-waiting");
+      await setOffline(page, false);
+      await page.getByRole("button", { name: t.offline.retry }).click();
+      await expect(page.getByTestId("expected")).toContainText(money(27_000));
     });
 
     test("T27 driver declares, the cashier counts with a gap, the driver disagrees with a reason and sees both receipts", async ({

@@ -33,6 +33,7 @@ import {
   type QueuedPickup,
   type QueuedPickupFailure,
   type QueuedProof,
+  type StoredFinished,
   type StoredRefusedCash,
   type StoredState,
 } from "./offline-queue";
@@ -89,10 +90,17 @@ export type FinishedDelivery = {
   kind?: "pickup" | "delivery";
   /** R304: see `StoredFinished.deliveryOffered`. */
   deliveryOffered?: false;
+  /** See `StoredFinished.failed`. */
+  failed?: "some" | "last";
 };
 
 /** What the sender must know of the mission to record its end (AL12) in the same step as the answer. */
-export type MissionEnd = { parcelIds: string[]; cashMillimes: number | null };
+export type MissionEnd = {
+  parcelIds: string[];
+  cashMillimes: number | null;
+  /** A parcel of the mission has failed. */
+  someFailed: boolean;
+};
 
 export type SubmitOptions = {
   files?: PhotoFile[];
@@ -410,6 +418,9 @@ export class DeliverySender {
     const made: Action = {
       ...action,
       ...(action.kind === "proof" && cash !== undefined ? { cashMillimes: cash } : {}),
+      ...(action.kind === "proof" && this.someFailed(action.missionId, options.mission)
+        ? { someFailed: true as const }
+        : {}),
       queuedAt: pressedAt(action),
       ...(slow ? { saving: true } : {}),
     };
@@ -520,10 +531,20 @@ export class DeliverySender {
           kind: finished.kind ?? "delivery",
           cashEntered: false,
           ...(finished.deliveryOffered === false ? { deliveryOffered: false as const } : {}),
+          ...(finished.failed === undefined ? {} : { failed: finished.failed }),
         },
       },
     }));
     return true;
+  }
+
+  /** The server holds no cash for this finished mission: AL12 has nothing to enter, nothing is queued. */
+  noCash(missionId: string): void {
+    this.update((s) => {
+      const done = s.finished[missionId];
+      if (done === undefined) return s;
+      return { ...s, finished: { ...s.finished, [missionId]: { ...done, cashEntered: true } } };
+    });
   }
 
   dismissRefusedCash(missionId: string): void {
@@ -838,6 +859,9 @@ export class DeliverySender {
     // AL12 asks for the cash when a screen waits, or when the item holds the mission's cash (#490: this may be another tab). With
     // neither, the server's "collected as expected" (0052) stands.
     const cashMillimes = waiter?.options.mission?.cashMillimes ?? item.cashMillimes ?? null;
+    const failed =
+      item.kind === "proof" &&
+      (item.someFailed === true || this.someFailed(item.missionId, waiter?.options.mission, state));
     return {
       due: waiter !== undefined,
       state: {
@@ -850,6 +874,7 @@ export class DeliverySender {
             cashMillimes,
             kind: item.kind === "pickup" ? "pickup" : "delivery",
             cashEntered: waiter === undefined && cashMillimes === null,
+            ...(failed ? { failed: "some" as const } : {}),
           },
         },
       },
@@ -1036,6 +1061,13 @@ export class DeliverySender {
       );
       return "next";
     }
+    const { mission } = result;
+    // The last parcel failed after one was handed over: the server recorded the cash of that one, AL12 asks for it.
+    const cash =
+      mission.status === "finished" && mission.items.some((i) => i.outcome === "delivered")
+        ? mission.cashMillimes
+        : null;
+    let due = false;
     this.remove(item, (s) => {
       const wrong = { ...s.wrong };
       const settled = { ...s.settled };
@@ -1046,9 +1078,20 @@ export class DeliverySender {
         settled[key] = "failed";
         problems = without(problems, key);
       }
-      return { ...s, wrong, settled, problems };
+      const next = { ...s, wrong, settled, problems };
+      if (cash === null || s.finished[item.missionId]?.cashEntered) return next;
+      due = true;
+      const done: StoredFinished = {
+        trackingCode: item.trackingCode,
+        at: pressedAt(item),
+        cashMillimes: cash,
+        kind: "delivery",
+        cashEntered: false,
+        failed: "last",
+      };
+      return { ...next, finished: { ...next.finished, [item.missionId]: done } };
     });
-    this.settle(id, { kind: "done", missionStatus: result.mission.status, due: false });
+    this.settle(id, { kind: "done", missionStatus: mission.status, due });
     this.changed();
     return "next";
   }
@@ -1350,6 +1393,9 @@ export class DeliverySender {
         at: pressedAt(item),
         cashMillimes: cash,
         kind: item.kind === "pickup" ? "pickup" : "delivery",
+        ...(item.kind === "proof" && this.someFailed(item.missionId, mission)
+          ? { failed: "some" as const }
+          : {}),
       });
     const kept = { kind: "kept" as const, id, durable, last, due };
     if (leaves) return this.settle(id, kept);
@@ -1359,6 +1405,23 @@ export class DeliverySender {
     const later = new Promise<Outcome>((done) => (resolve = done));
     this.settle(id, { ...kept, later }, true);
     this.waiters.set(id, { resolve, options: waiter.options, checking: false });
+  }
+
+  /** Did a parcel of this mission fail: an answer, a waiting failure of either tab, or the mission as the screen read it. */
+  private someFailed(
+    missionId: string,
+    mission: MissionEnd | undefined,
+    state: SenderSnapshot["state"] = this.state,
+  ): boolean {
+    return (
+      mission?.someFailed === true ||
+      Object.entries(state.settled).some(
+        ([key, settled]) => settled === "failed" && key.startsWith(`${missionId}:`),
+      ) ||
+      [...state.items, ...this.foreign].some(
+        (i) => i.kind === "failure" && i.missionId === missionId,
+      )
+    );
   }
 
   private watch(id: string, options: SubmitOptions): Promise<Outcome> {
