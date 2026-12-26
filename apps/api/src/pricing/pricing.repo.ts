@@ -96,6 +96,8 @@ export class PricingRepo implements PricingStore<Tx> {
       quoteValidityMs: int(s.quote_validity_minutes) * 60_000,
       claimReportDelayHours: int(s.claim_report_delay_hours),
       claimAnswerHours: int(s.claim_answer_hours),
+      promiseExpressHours: int(s.promise_express_hours),
+      promiseStandardDays: int(s.promise_standard_days),
       maxParcels: int(s.max_parcels),
       maxParcelWeightG: intOrNull(s.max_parcel_weight_g),
       cutoffMinutes: {

@@ -40,6 +40,8 @@ const SETTINGS: Settings = {
   quoteValidityMs: 900_000,
   claimReportDelayHours: 48,
   claimAnswerHours: 48,
+  promiseExpressHours: 12,
+  promiseStandardDays: 1,
   maxParcels: 10,
   maxParcelWeightG: null,
   taxBasis: null,

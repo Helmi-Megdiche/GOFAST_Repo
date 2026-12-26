@@ -576,6 +576,7 @@ const TEAM = new Set([
   "listPickupPoints",
   "createPickupPoint",
   "updatePickupPoint",
+  "setDefaultPickupPoint",
   "deletePickupPoint",
 ]);
 

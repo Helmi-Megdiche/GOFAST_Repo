@@ -151,6 +151,9 @@ export type Settings = {
   /** R801, R804: the times the pages announce (A33). */
   claimReportDelayHours: number;
   claimAnswerHours: number;
+  /** FE-02: the delays the offers announce (express: hours after pickup; standard: days). */
+  promiseExpressHours: number;
+  promiseStandardDays: number;
   maxParcels: number;
   maxParcelWeightG: number | null;
   /** FE-02: the last time to order each offer, in minutes after midnight in Tunis (`scheduled`: the day before). Shown only. */
@@ -412,6 +415,8 @@ export class PricingService {
           quote_validity_minutes: base.quoteValidityMs / 60_000,
           claim_report_delay_hours: base.claimReportDelayHours,
           claim_answer_hours: base.claimAnswerHours,
+          promise_express_hours: base.promiseExpressHours,
+          promise_standard_days: base.promiseStandardDays,
         },
         zones: zones.map(zoneOut),
       };

@@ -52,6 +52,7 @@ const point = {
   text: "5 Rue A, Tunis",
   landmark: "Portail",
   pin: null,
+  is_default: false,
 };
 
 type Options = {

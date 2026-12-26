@@ -1343,7 +1343,7 @@ const pickupPoint = async () =>
   ).rows[0].id as string;
 const pointState = async (id: string) =>
   JSON.stringify(
-    (await q("select label, archived_at from core.addresses where id = $1", [id])).rows,
+    (await q("select label, archived_at, is_default from core.addresses where id = $1", [id])).rows,
   );
 
 // GES-10: a quote in the wanted state, prepared and approved by two accounts that are no actor of the matrix.
@@ -4739,6 +4739,17 @@ const DEFS: Record<string, Def> = {
         method: "PATCH",
         url: `/v1/me/pickup-points/${id}`,
         body: { label: "Nouveau nom", text: "3 Rue du Test" },
+        snapshot: () => pointState(id),
+      };
+    },
+  },
+  setDefaultPickupPoint: {
+    success: 204,
+    prepare: async () => {
+      const id = await pickupPoint();
+      return {
+        method: "POST",
+        url: `/v1/me/pickup-points/${id}/default`,
         snapshot: () => pointState(id),
       };
     },

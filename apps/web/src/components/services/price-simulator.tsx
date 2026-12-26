@@ -12,10 +12,11 @@ import { SurchargeNotice } from "@/components/order/surcharge-notice";
 import { useCatalog } from "@/components/order/use-catalog";
 import { useRouter } from "@/i18n/navigation";
 import { pricingPort } from "@/lib/data";
-import type { QuoteAnswer, QuoteAsk } from "@/lib/data/ports";
+import type { QuoteAnswer, QuoteAsk, Terms } from "@/lib/data/ports";
 import { useErrorMessage } from "@/lib/forms/use-error-message";
 import { now } from "@/lib/order/clock";
 import { seedFromSimulator, type AddressDraft, type DraftQuote } from "@/lib/order/draft";
+import { useOfferDelay } from "@/lib/offer-delay";
 import { totalLabel, zoneName } from "@/lib/order/funnel";
 import { parcelWeightsG } from "@/lib/order/schemas";
 
@@ -249,7 +250,7 @@ export function PriceSimulator() {
 
       <div aria-live="polite" className="flex flex-col gap-3 empty:-mt-4">
         {answer && answer.status !== "ok" ? <Refusal answer={answer} /> : null}
-        {quote ? <Price quote={quote} /> : null}
+        {quote ? <Price quote={quote} terms={catalog?.terms ?? null} /> : null}
       </div>
       {quote ? (
         <Button id={ORDER_BUTTON} size="lg" fullWidth onClick={() => order(quote)}>
@@ -260,11 +261,12 @@ export function PriceSimulator() {
   );
 }
 
-function Price({ quote }: { quote: DraftQuote }) {
+function Price({ quote, terms }: { quote: DraftQuote; terms: Terms | null }) {
   const t = useTranslations("simulator");
   const price = useTranslations("order.price");
   const review = useTranslations("order.review.attempts");
   const offers = useTranslations("offers");
+  const delay = useOfferDelay();
   const code = quote.input.service;
   const fees = quote.api?.announcedFees;
   const unpriced = quote.api?.unpricedLines ?? [];
@@ -277,7 +279,7 @@ function Price({ quote }: { quote: DraftQuote }) {
             <Money millimes={quote.totalMillimes} />
           </p>
           <p className="text-sm text-ink">
-            {offers(`${code}.name`)} · {offers(`${code}.delay`)}
+            {offers(`${code}.name`)} · {delay(code, terms)}
           </p>
         </div>
         <hr className="border-orange-border" />

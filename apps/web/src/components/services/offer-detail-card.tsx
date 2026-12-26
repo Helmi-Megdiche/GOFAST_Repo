@@ -6,9 +6,11 @@ import { OFFER_ROWS, OfferCell } from "./offer-cells";
 /** The rows of one offer (delay, cut-off, from-price, proof, COD): the values of the /services table. */
 export function OfferDetailCard({
   offer,
+  terms,
   unavailable,
 }: {
   offer: PublicOffer;
+  terms: PublicCatalog["terms"];
   unavailable: PublicCatalog["unavailable"];
 }) {
   const t = useTranslations("services");
@@ -30,7 +32,7 @@ export function OfferDetailCard({
                   {t(`rows.${row}`)}
                 </th>
                 <Td>
-                  <OfferCell row={row} offer={offer} />
+                  <OfferCell row={row} offer={offer} terms={terms} />
                 </Td>
               </Tr>
             ))}

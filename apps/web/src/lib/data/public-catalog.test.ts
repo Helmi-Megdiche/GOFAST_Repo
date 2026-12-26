@@ -30,7 +30,13 @@ const body: ApiCatalog = {
     { code: "return", fee_millimes: 5_300 },
     { code: "failedPickup", fee_millimes: 5_400 },
   ],
-  terms: { quote_validity_minutes: 20, claim_report_delay_hours: 72, claim_answer_hours: 24 },
+  terms: {
+    quote_validity_minutes: 20,
+    claim_report_delay_hours: 72,
+    claim_answer_hours: 24,
+    promise_express_hours: 6,
+    promise_standard_days: 3,
+  },
   zones: [],
 };
 
@@ -113,6 +119,8 @@ describe("GH-164 the catalog of the public pages", () => {
       quoteValidityMinutes: 20,
       claimReportDelayHours: 72,
       claimAnswerHours: 24,
+      promiseExpressHours: 6,
+      promiseStandardDays: 3,
     });
     const failed = await read({
       locale: "ar",

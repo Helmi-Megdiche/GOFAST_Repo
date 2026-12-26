@@ -697,6 +697,7 @@ export const ROWS: Row[] = [
       read("listPickupPoints"),
       write("createPickupPoint"),
       write("updatePickupPoint"),
+      write("setDefaultPickupPoint"),
       write("deletePickupPoint"),
       // PRO-01: the company page. Read only: DR13 keeps "modify a client" to staff.
       read("getMyCompany"),

@@ -2805,6 +2805,26 @@ export interface paths {
         patch: operations["updatePickupPoint"];
         trace?: never;
     };
+    "/v1/me/pickup-points/{id}/default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a pickup point the default one
+         * @description ZC10 (PRO-03, EX12, P06). Only an `admin`; a `user` gets 403 ACCESS_DENIED. The point replaces the previous default. Another company's point, or a deleted one, answers 404; choosing the default again answers 204. Deleting the default point leaves the company with none.
+         */
+        post: operations["setDefaultPickupPoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/push-devices": {
         parameters: {
             query?: never;
@@ -11127,6 +11147,8 @@ export interface components {
         /** @description MER6 (PRO-03). A pickup point of the company (`addresses.is_pickup_point`, regles.md:202). The text and its map pin (CMD-02) are kept, never a zone: the address is checked again when an order uses it (R201). */
         PickupPoint: {
             id: components["schemas"]["ResourceId"];
+            /** @description The point the order form and the import fill in first (P06). At most one per company; none until an admin chooses. */
+            is_default: boolean;
             label: string;
             landmark: string;
             /** @description The map pin kept with the point, null when none. */
@@ -12458,6 +12480,10 @@ export interface components {
                 claim_answer_hours: number;
                 /** @description R801. To report a damage or a loss, after the delivery or the finding. */
                 claim_report_delay_hours: number;
+                /** @description FE-02, SUI-01. Express: hours after the pickup within which the order is delivered. */
+                promise_express_hours: number;
+                /** @description FE-02, SUI-01. Standard: 1 is by the end of the day of the pickup, 2 by the end of the next day. */
+                promise_standard_days: number;
                 /** @description R205. How long a price is guaranteed. */
                 quote_validity_minutes: number;
             };
@@ -19008,6 +19034,32 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PickupPoint"];
                 };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    setDefaultPickupPoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A pickup point of the signed-in merchant's company. */
+                id: components["parameters"]["PickupPointId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Saved. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["AuthRequired"];

@@ -14,6 +14,7 @@ import {
   listTeam,
   removeTeamMember,
   savePickupPoint,
+  setDefaultPickupPoint,
 } from "./team";
 
 /** MER6 (PRO-01, PRO-03, EX12): the mock refuses what the API refuses. */
@@ -161,6 +162,37 @@ describe("mock pickup points", () => {
     expect(listPickupPoints(other)).toEqual([]);
     expect(savePickupPoint(other, "pup-centre", POINT)).toEqual({ status: "notFound" });
     expect(archivePickupPoint(other, "pup-centre")).toEqual({ status: "notFound" });
+  });
+});
+
+describe("mock default pickup point", () => {
+  const defaults = (session: Session) =>
+    listPickupPoints(session)
+      .filter((p) => p.isDefault)
+      .map((p) => p.id);
+
+  it("EX12 PRO-03: one default at most; setting replaces it, repeating it is ok, deleting it leaves none", () => {
+    const admin = sessionOf(ADMIN);
+    expect(defaults(admin)).toEqual(["pup-centre"]);
+    for (let i = 0; i < 2; i++) {
+      expect(setDefaultPickupPoint(admin, "pup-charguia").status).toBe("ok");
+    }
+    expect(defaults(admin)).toEqual(["pup-charguia"]);
+    savePickupPoint(admin, "pup-charguia", POINT);
+    expect(defaults(admin)).toEqual(["pup-charguia"]);
+    archivePickupPoint(admin, "pup-charguia");
+    expect(defaults(admin)).toEqual([]);
+  });
+
+  it("EX12 PRO-03: a user, another company and a deleted point change no default", () => {
+    const admin = sessionOf(ADMIN);
+    expect(setDefaultPickupPoint(sessionOf(USER), "pup-charguia")).toEqual({ status: "forbidden" });
+    expect(setDefaultPickupPoint(sessionOf("+21671000002"), "pup-charguia")).toEqual({
+      status: "notFound",
+    });
+    archivePickupPoint(admin, "pup-charguia");
+    expect(setDefaultPickupPoint(admin, "pup-charguia")).toEqual({ status: "notFound" });
+    expect(defaults(admin)).toEqual(["pup-centre"]);
   });
 });
 

@@ -31,7 +31,10 @@ const point = {
   text: "5 Rue des Entrepreneurs",
   landmark: "Portail",
   pin: null,
+  is_default: false,
 };
+/** The point as the screens see it. */
+const shown = { id: ID, label: point.label, text: point.text, landmark: point.landmark, pin: null };
 const INVITE = {
   name: "Malek R.",
   phone: "+21620111222",
@@ -152,7 +155,7 @@ describe("pickup points", () => {
       if (c.method === "DELETE") return new Response(null, { status: 204 });
       return json(c.method === "POST" ? 201 : 200, point);
     });
-    expect(await port.listPoints(SESSION)).toEqual([point]);
+    expect(await port.listPoints(SESSION)).toEqual([{ ...shown, isDefault: false }]);
     expect((await port.createPoint(SESSION, INPUT)).status).toBe("ok");
     expect((await port.updatePoint(SESSION, ID, INPUT)).status).toBe("ok");
     expect((await port.deletePoint(SESSION, ID)).status).toBe("ok");
@@ -287,6 +290,28 @@ describe("company", () => {
     await expect(out.port.getCompany(SESSION)).rejects.toBeInstanceOf(AuthRequiredError);
     const broken = setup(() => json(500, err("INTERNAL")));
     await expect(broken.port.getContract(SESSION)).rejects.toBeInstanceOf(ServerError);
+  });
+});
+
+describe("default pickup point", () => {
+  it("EX12 PRO-03: posts to the point's default route and maps the refusals", async () => {
+    const { calls, port } = setup(() => new Response(null, { status: 204 }));
+    expect(await port.setDefaultPoint(SESSION, ID)).toEqual({ status: "ok", value: null });
+    expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual([
+      `POST /v1/me/pickup-points/${ID}/default`,
+    ]);
+    for (const [status, code, answer] of [
+      [403, "ACCESS_DENIED", "forbidden"],
+      [404, "NOT_FOUND", "notFound"],
+    ] as const) {
+      const refused = setup(() => json(status, err(code))).port;
+      expect((await refused.setDefaultPoint(SESSION, ID)).status).toBe(answer);
+    }
+  });
+
+  it("PRO-03: reads is_default", async () => {
+    const { port } = setup(() => json(200, [{ ...point, is_default: true }]));
+    expect(await port.listPoints(SESSION)).toEqual([{ ...shown, isDefault: true }]);
   });
 });
 

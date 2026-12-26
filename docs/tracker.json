@@ -17,7 +17,7 @@
   "FE-02": {
    "state": "done",
    "name": "Offers: Express, Standard, Scheduled",
-   "note": "Cut-off times are settings (QA1); the values wait on GOFAST"
+   "note": "Cut-off times are settings (QA1); the values wait on GOFAST. The delivery times shown follow the settings of A33 (ZC10)"
   },
   "FE-03": {
    "state": "done",
@@ -151,7 +151,7 @@
   "PRO-03": {
    "state": "done",
    "name": "Several pickup points",
-   "note": "API and screen (MER6); a point is picked in the order form (RC3) and in the import (MER7); its map pin goes with the order (QC3)"
+   "note": "API and screen (MER6); a point is picked in the order form (RC3) and in the import (MER7); its map pin goes with the order (QC3); one point is the default and is filled in first (ZC10)"
   },
   "PRO-04": {
    "state": "done",
@@ -1774,6 +1774,13 @@
    "title": "Android client app: six faults found on a real phone, clock, largest text size, Back, arrival time (APP-01, SUI-01)",
    "state": "done",
    "prs": [628]
+  },
+  {
+   "id": "ZC10",
+   "group": "clientextras",
+   "title": "The delivery times announced on the website follow the approved settings, a merchant chooses a default pickup point, and a typed claim reply is kept when a refresh fails",
+   "state": "done",
+   "prs": [673]
   },
   {
    "id": "ZC6",

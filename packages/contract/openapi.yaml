@@ -470,6 +470,8 @@ paths:
     $ref: paths/me-pickup-points.yaml
   /v1/me/pickup-points/{id}:
     $ref: paths/me-pickup-point.yaml
+  /v1/me/pickup-points/{id}/default:
+    $ref: paths/me-pickup-point-default.yaml
   /v1/tickets:
     $ref: paths/tickets.yaml
   /v1/tickets/queue:
