@@ -49,7 +49,7 @@ What is left, 16 rows:
 | Contract | Answers and errors match OpenAPI | Schemathesis | Every merge | Merge | Schemathesis 4.33.4 in `apps/api/src/int/contract.int.test.ts` and `contract-*.int.test.ts` (one file per area) |
 | E2E ("Parcours") | Scenarios in the browser and the app | Playwright | Every night | Release | Playwright in 3 shards on every PR (#67, #77), including the api-mode specs `auth-api`, `orders-api`, `profile-api` |
 | Mobile ("Terrain") | Real Android phones and iPhone, weak network, locked screen | Manual, test log | End of S2, then before the pilot | G2, G3 | One Android phone on 22 Dec, on mock data, and on 25 Dec on the real API of a local server (T01, T16, T27). iPhone and the locked-screen day not done |
-| Load | FastGo's 12-month volume, with a margin for peaks | k6 | S6, then before L2 | G3 | Not done |
+| Load | FastGo's 12-month volume, with a margin for peaks | k6 | S6, then before L2 | G3 | Scripts ready, not run: `infra/proof/k6/` (k6.md; the target figures are not set) |
 | Code security | Code, secrets, dependencies | Semgrep, Gitleaks, Trivy | Every merge | Merge | Gitleaks in CI on every PR (#67). Semgrep and Trivy not done |
 | Application security | Common flaws, then external pentest | OWASP ZAP, external firm | Weekly, S6, before L2 | G3 | Not done. Ready: `infra/proof/zap/` (GH-235), one ZAP run per role, tried on the local stack only. The run waits for staging |
 | Fraud | False handover, false code, cash gap, double entry | Dedicated scenarios | S6 | G3 | Not done |
