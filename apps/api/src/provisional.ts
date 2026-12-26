@@ -287,6 +287,8 @@ export const PROVISIONAL = {
   chatMaxMessages: 100,
   /** ESP-07, PROVISIONAL (cahier silent): the messages one account may send in a minute. The contract states it. */
   chatPerMinute: 20,
+  /** ZB7, PROVISIONAL (cahier silent): the internal notes one order takes. The contract states it. */
+  orderNotesMax: 100,
   /**
    * #497, PROVISIONAL (cahier silent): technical values, not business ones. The bytes the public may leave in the object store before a
    * new file is refused (503), by area, so that a flood in one never closes another. Assumed: the real size of the store is not known

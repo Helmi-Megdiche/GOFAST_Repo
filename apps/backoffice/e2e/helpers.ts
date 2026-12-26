@@ -211,6 +211,15 @@ export async function fakeApi(
         state.me = null;
       return state.signOut.status === 204 ? route.fulfill({ status: 204 }) : json(state.signOut);
     }
+    // ZB7 BO-08 (A03 "Note interne"): no note unless a handler of the spec says otherwise. Before the order routes, which share the prefix.
+    if (request.method() === "GET" && /^\/v1\/orders\/[^/]+\/notes$/.test(path)) {
+      for (const handler of state.handlers) {
+        const reply = handler(call);
+        if (reply === "abort") return route.abort("connectionfailed");
+        if (reply) return json(reply);
+      }
+      return json({ status: 200, body: { items: [] } });
+    }
     if (request.method() === "GET" && (path === "/v1/orders" || path.startsWith("/v1/orders/"))) {
       const pick = path === "/v1/orders" ? state.orders : state.order;
       const reply =

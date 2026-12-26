@@ -7,6 +7,7 @@ import {
   Badge,
   Button,
   Card,
+  Checkbox,
   Chip,
   Field,
   Input,
@@ -38,12 +39,21 @@ import {
 import { splitMinutes } from "@/lib/dashboard";
 import { fetchOrders, type Order, type OrdersAnswer } from "@/lib/orders";
 import { canCreateOrder, fetchCatalog, zoneOptions } from "@/lib/phone-order";
+import {
+  MAX_LABEL_ORDERS,
+  dropUnprintable,
+  pageTick,
+  togglePage,
+  toggleOrder,
+} from "@/lib/order-labels";
+import { canPrintLabels, isLabelPrintable } from "@/lib/parcels";
 import { SERVICES } from "@/lib/dispatch-filters";
 import type { Locale } from "@fastgo/i18n";
 import { DateTime, Money } from "../format";
 import { useRole } from "./order-actions";
 import { OrderStatusBadge } from "./order-status";
 import { ExportButton } from "./export-button";
+import { LabelsButton } from "./labels-button";
 import { ForbiddenPage, Loading, ReadError } from "./read-states";
 import { useRead } from "./use-read";
 import { useAddressFilters } from "../use-address-filters";
@@ -52,8 +62,11 @@ const LIVE = ["order.status", "parcel.status"] as const;
 /** "Sans livreur" also changes when a mission is offered, refused or expires, and only `mission.status` says so. */
 const LIVE_UNASSIGNED = [...LIVE, "mission.status"] as const;
 
+const printableOrder = (order: Order) => order.parcels.some(isLabelPrintable);
+
 /**
- * A02 (BO-03, DR03): the orders, newest first, read only. The address is the source of truth: status, "Sans livreur" and "En retard"
+ * A02 (BO-03, DR03): the orders, newest first; nothing of an order changes here. ZB7 BO-08: the DR10 roles tick orders and print their
+ * labels. The ticks hold across the pages of one list and are dropped when a filter changes. The address is the source of truth: status, "Sans livreur" and "En retard"
  * chips, the offer, the zone, the two dates, the exact tracking number and the cursors of the pages already seen. Not drawn: a driver
  * column, because the list items carry no `staff` (the detail alone has it), and a total count, which the API does not return.
  * SUI-01 GH-272: the `late` chip (`late=1`) and the "En retard" marker of a row use `eta_at`.
@@ -78,7 +91,7 @@ export function OrdersScreen() {
   const query = filtersToApiQuery(filters);
   const now = new Date();
   // A malformed tracking number matches no order: nothing is asked, so the list never shows orders the person did not filter on.
-  const { answer, reload } = useRead(
+  const { answer, reload, refresh } = useRead(
     (client) =>
       filters.errors.tracking
         ? Promise.resolve<OrdersAnswer>({ status: "ok", items: [], nextCursor: null })
@@ -91,6 +104,27 @@ export function OrdersScreen() {
     answer?.status === "rejected" && filters.cursors.length > 0
       ? go({ ...filters, cursors: [] })
       : reload();
+
+  const mayPrint = role !== null && canPrintLabels(role);
+  // ZB7: what is ticked belongs to one list (every filter, not the page).
+  const listKey = JSON.stringify({ ...filters, cursors: [] });
+  // `turn` counts the changes the person made, not the ones of a re-read.
+  const [selection, setSelection] = useState<{ list: string; ids: string[]; turn: number }>({
+    list: listKey,
+    ids: [],
+    turn: 0,
+  });
+  const rows =
+    answer?.status === "ok"
+      ? answer.items.map((order) => ({ id: order.id, printable: printableOrder(order) }))
+      : [];
+  const ticked = selection.list === listKey ? dropUnprintable(selection.ids, rows) : [];
+  if (selection.list !== listKey || ticked !== selection.ids)
+    setSelection({ ...selection, list: listKey, ids: ticked });
+  const select = (ids: string[]) => setSelection({ list: listKey, ids, turn: selection.turn + 1 });
+  const onPage = rows.filter((r) => r.printable).map((r) => r.id);
+  const header = pageTick(ticked, onPage);
+  const full = ticked.length >= MAX_LABEL_ORDERS;
 
   // The API's 403 is the no-access page alone: no title, no filters.
   if (answer?.status === "forbidden") return <ForbiddenPage />;
@@ -106,6 +140,13 @@ export function OrdersScreen() {
               </Button>
             ) : null}
             <ExportButton query={query} disabled={filters.errors.tracking} />
+            {mayPrint ? (
+              <LabelsButton
+                ids={ticked}
+                choice={`${selection.turn} ${listKey}`}
+                onStale={refresh}
+              />
+            ) : null}
           </>
         }
       />
@@ -122,6 +163,9 @@ export function OrdersScreen() {
         catalog={zones.answer}
         onChange={go}
       />
+      {mayPrint ? (
+        <SelectionBar count={ticked.length} full={full} onClear={() => select([])} />
+      ) : null}
       {answer === null ? (
         <Loading>{t("loading")}</Loading>
       ) : answer.status !== "ok" ? (
@@ -134,20 +178,50 @@ export function OrdersScreen() {
             <Table label={t("caption")} caption={t("caption")} stacked>
               <THead>
                 <Tr>
-                  <Th>{t("columns.code")}</Th>
-                  <Th>{t("columns.sender")}</Th>
-                  <Th>{t("columns.route")}</Th>
-                  <Th>{t("columns.offer")}</Th>
-                  <Th>{t("columns.payment")}</Th>
-                  <Th>{t("columns.status")}</Th>
-                  <Th>{t("columns.created")}</Th>
-                  <Th alignEnd>{t("columns.total")}</Th>
-                  <Th alignEnd>{t("columns.cod")}</Th>
+                  {mayPrint ? (
+                    <Th className={TICK_CELL}>
+                      {/* Below 600 px the header is only read out: a box nobody sees must not be reachable. */}
+                      <span className="group-data-stacked/table:@max-[600px]:hidden">
+                        <PageCheckbox
+                          state={header}
+                          disabled={onPage.length === 0 || (full && header === "none")}
+                          onToggle={() => select(togglePage(ticked, onPage))}
+                        />
+                      </span>
+                    </Th>
+                  ) : null}
+                  <Th className={CELL}>{t("columns.code")}</Th>
+                  <Th className={CELL}>{t("columns.sender")}</Th>
+                  <Th className={CELL}>{t("columns.route")}</Th>
+                  <Th className={CELL}>{t("columns.offer")}</Th>
+                  <Th className={CELL}>{t("columns.payment")}</Th>
+                  <Th className={CELL}>{t("columns.status")}</Th>
+                  <Th className={CELL}>{t("columns.created")}</Th>
+                  <Th alignEnd className={CELL}>
+                    {t("columns.total")}
+                  </Th>
+                  <Th alignEnd className={CELL}>
+                    {t("columns.cod")}
+                  </Th>
                 </Tr>
               </THead>
               <TBody>
                 {answer.items.map((order) => (
-                  <OrderRow key={order.id} order={order} now={now} />
+                  <OrderRow
+                    key={order.id}
+                    order={order}
+                    now={now}
+                    tick={
+                      mayPrint
+                        ? {
+                            checked: ticked.includes(order.id),
+                            disabled:
+                              !printableOrder(order) || (full && !ticked.includes(order.id)),
+                            onToggle: () => select(toggleOrder(ticked, order.id)),
+                          }
+                        : null
+                    }
+                  />
                 ))}
               </TBody>
             </Table>
@@ -181,37 +255,123 @@ export function OrdersScreen() {
   );
 }
 
-function OrderRow({ order, now }: { order: Order; now: Date }) {
+const TICK_CELL = "@[600px]:w-px @[600px]:ps-4 @[600px]:pe-1";
+/** Tighter than the shared cells, so the ten columns hold at 1440 px with the number on one line. From 600 px only: a card keeps the shared padding. */
+const CELL = "@[600px]:px-2";
+
+/** The header checkbox: every printable order of the page, mixed when only some are ticked. */
+function PageCheckbox({
+  state,
+  disabled,
+  onToggle,
+}: {
+  state: "none" | "some" | "all";
+  disabled: boolean;
+  onToggle: () => void;
+}) {
+  const t = useTranslations("backoffice.orders.list.labels");
+  return (
+    <Checkbox
+      ref={(input) => {
+        if (input) input.indeterminate = state === "some";
+      }}
+      label={<span className="sr-only">{t("selectPage")}</span>}
+      checked={state === "all"}
+      disabled={disabled}
+      onChange={onToggle}
+    />
+  );
+}
+
+/** How many orders are ticked, the way to untick them all, and the limit once it is reached. */
+function SelectionBar({
+  count,
+  full,
+  onClear,
+}: {
+  count: number;
+  full: boolean;
+  onClear: () => void;
+}) {
+  const t = useTranslations("backoffice.orders.list.labels");
+  return (
+    <div className={count > 0 ? "flex flex-wrap items-center gap-3" : "sr-only"}>
+      {/* Always mounted, so the first count is announced. */}
+      <p role="status" className="flex flex-wrap gap-x-3 text-sm">
+        {count > 0 ? <span className="font-semibold">{t("selected", { count })}</span> : null}{" "}
+        {full ? <span>{t("limit", { max: String(MAX_LABEL_ORDERS) })}</span> : null}
+      </p>
+      {count > 0 ? (
+        <Button size="sm" variant="ghost" onClick={onClear}>
+          {t("clear")}
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+function OrderRow({
+  order,
+  now,
+  tick,
+}: {
+  order: Order;
+  now: Date;
+  tick: { checked: boolean; disabled: boolean; onToggle: () => void } | null;
+}) {
+  const labels = useTranslations("backoffice.orders.list.labels");
   const t = useTranslations("backoffice.orders.list");
   const offers = useTranslations("offers");
   const payments = useTranslations("order.review.payments");
   const closed = useTranslations("account");
   return (
     <Tr>
-      <Td label={t("columns.code")}>
+      {tick ? (
+        <Td label={labels("column")} className={TICK_CELL}>
+          <Checkbox
+            label={
+              <span className="sr-only">
+                {labels("selectOrder", { number: order.tracking_number })}
+              </span>
+            }
+            checked={tick.checked}
+            disabled={tick.disabled}
+            onChange={tick.onToggle}
+          />
+        </Td>
+      ) : null}
+      <Td className={CELL} label={t("columns.code")}>
         <Link href={`/commandes/${order.id}`} className="font-medium text-orange-dark underline">
-          <Ltr mono>{order.tracking_number}</Ltr>
+          <span className="whitespace-nowrap">
+            <Ltr mono>{order.tracking_number}</Ltr>
+          </span>
         </Link>
       </Td>
-      <Td label={t("columns.sender")}>{order.sender.name ?? closed("closedName")}</Td>
-      <Td label={t("columns.route")}>
+      <Td className={CELL} label={t("columns.sender")}>
+        {order.sender.name ?? closed("closedName")}
+      </Td>
+      <Td className={CELL} label={t("columns.route")}>
         {t("route", { from: order.departure.zone_name, to: order.arrival.zone_name })}
       </Td>
-      <Td label={t("columns.offer")}>{offers(`${order.service}.name`)}</Td>
-      <Td label={t("columns.payment")}>{payments(`${order.payment_mode}.title`)}</Td>
-      <Td label={t("columns.status")}>
+      <Td className={CELL} label={t("columns.offer")}>
+        {offers(`${order.service}.name`)}
+      </Td>
+      <Td className={CELL} label={t("columns.payment")}>
+        {payments(`${order.payment_mode}.title`)}
+      </Td>
+      <Td className={CELL} label={t("columns.status")}>
         <span className="flex flex-col items-start gap-1">
           <OrderStatusBadge status={order.status} />
           <LateMarker order={order} now={now} />
         </span>
       </Td>
-      <Td label={t("columns.created")}>
+      <Td className={CELL} label={t("columns.created")}>
         <DateTime value={order.created_at} />
       </Td>
-      <Td alignEnd label={t("columns.total")}>
+      <Td alignEnd className={CELL} label={t("columns.total")}>
         <Money millimes={order.total_millimes} />
       </Td>
-      <Td alignEnd label={t("columns.cod")}>
+      <Td alignEnd className={CELL} label={t("columns.cod")}>
         {order.cod_total_millimes > 0 ? <Money millimes={order.cod_total_millimes} /> : "–"}
       </Td>
     </Tr>

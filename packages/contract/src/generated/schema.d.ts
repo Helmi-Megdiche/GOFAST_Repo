@@ -3514,6 +3514,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orders/{id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the internal notes of an order
+         * @description ZB7 (mockup A03 "Note interne", "Visible par l'équipe seulement"). Addition to the cahier (its route table names no note). The staff who open an order (DR03) read them, on any order. No other read of this API gives a note, says that there is one, or counts them: not the order itself, its slip, its labels, the tracking, the recipient's link, the driver's missions, the partner API, the webhooks or the live channel. An unknown order answers 404. Answers `Cache-Control: no-store`.
+         */
+        get: operations["listOrderNotes"];
+        put?: never;
+        /**
+         * Add an internal note to an order
+         * @description ZB7 (mockup A03, button "Ajouter"). Addition to the cahier. The order may be in any state, over or canceled too; nothing of the order changes. PROVISIONAL (the cahier is silent): everyone who opens an order writes (DR03, so the customer service too); a note is signed and dated, and is never changed or removed, a correction is a new note; 100 notes per order, then 409 STATE_CONFLICT (field `note`, reason `tooManyNotes`); the notes of a customer's own orders are erased when the account closes (R105), as the delivery instructions, and none is added afterwards (409, field `note`, reason `accountClosed`).
+         */
+        post: operations["createOrderNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orders/{id}/proofs": {
         parameters: {
             query?: never;
@@ -10126,6 +10150,27 @@ export interface components {
             items: components["schemas"]["Order"][];
             /** @description Pass it as `cursor` for the next page. Null on the last page. */
             next_cursor: string | null;
+        };
+        /** @description An internal note of the staff on an order (A03 "Note interne"). */
+        OrderNote: {
+            /** @description The staff member who wrote it. Null when the account holds no name. */
+            author_name: string | null;
+            created_at: components["schemas"]["UtcTimestamp"];
+            id: components["schemas"]["ResourceId"];
+            text: string;
+        };
+        /** @description The note is stored. The text is not repeated, so the kept answer of the Idempotency-Key holds none of it. */
+        OrderNoteAdded: {
+            created_at: components["schemas"]["UtcTimestamp"];
+            id: components["schemas"]["ResourceId"];
+        };
+        OrderNoteInput: {
+            /** @description Trimmed by the server; blank after trimming answers 400 `required`. */
+            text: string;
+        };
+        OrderNoteList: {
+            /** @description Every note of the order, the newest first. */
+            items: components["schemas"]["OrderNote"][];
         };
         OrderParcel: {
             attempts: number;
@@ -20022,6 +20067,68 @@ export interface operations {
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listOrderNotes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["OrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The notes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderNoteList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createOrderNote: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. 409 STATE_CONFLICT with the field `request` and the reason `answerLost` (#438): the first call with this key wrote something and its answer could not be kept; nothing is done again; read the list or the item before sending with a new key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["OrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderNoteInput"];
+            };
+        };
+        responses: {
+            /** @description The note is stored. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderNoteAdded"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
             500: components["responses"]["InternalError"];
         };
     };

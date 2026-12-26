@@ -63,6 +63,8 @@ const ORDERS = new Set([
   "getOrderChat", // ESP-07: the sender only, checked by the definers of 0157
   "readOrderChat",
   "sendOrderChatMessage",
+  "listOrderNotes", // ZB7: staff only (the contract roles), and the definers of 0186 read the stored role
+  "createOrderNote",
   "cancelOrder",
   "answerWeightPrice", // RA9 (R208): the members of the company that owns the order (the definer)
   "confirmOrder",

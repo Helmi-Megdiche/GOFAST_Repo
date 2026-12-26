@@ -1,4 +1,5 @@
 import { alertsOptions } from "../alerts/wiring.ts";
+import { merchantsOptions } from "../merchants/wiring.ts";
 import { randomUUID } from "node:crypto";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import pg from "pg";
@@ -46,6 +47,8 @@ export async function startDelivery(
     fcm?: boolean;
     reports?: boolean;
     records?: boolean;
+    /** The merchant space: keys, partner reads, webhooks and labels. */
+    merchants?: boolean;
     /** The idempotency store of the real API (core.idempotency_keys) instead of the in-memory one. */
     sharedIdempotency?: boolean;
   } = {},
@@ -84,6 +87,16 @@ export async function startDelivery(
       : []),
     // BO-17: the reports of screen A29, on the same clock.
     ...(extra.reports ? [reportsOptions({ db, now: () => new Date(clock.now) })] : []),
+    ...(extra.merchants
+      ? [
+          merchantsOptions({
+            db,
+            redis,
+            imports: { redis, authSecret: SECRET },
+            webhookSecretKey: Buffer.alloc(32, 9),
+          }),
+        ]
+      : []),
     // BO-10: the customer records of A11, on the same clock (their 30 days end at the read).
     ...(extra.records
       ? [
