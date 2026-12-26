@@ -6279,6 +6279,35 @@ native-speaker review before release (CLAUDE.md).
 | `clientApp.welcome.start` | ابدأ | Commencer | [ ] |
 | `clientApp.welcome.text` | يظهر السعر قبل تأكيد الطلب، وكل تسليم مثبت. | Le prix est affiché avant de commander et chaque remise est prouvée. | [ ] |
 | `clientApp.welcome.title` | أرسل طردًا في أقل من دقيقتين. | Envoyez un colis en moins de 2 minutes. | [ ] |
+| `closeAccount.app.confirm` | أكّد بالضغط على «{confirm}». | Confirmez avec « {confirm} ». | [ ] |
+| `closeAccount.app.open` | افتح علامة التبويب «{account}». | Ouvrez l'onglet {account}. | [ ] |
+| `closeAccount.app.tap` | في أسفل الصفحة، المس «{close}». | En bas de la page, touchez « {close} ». | [ ] |
+| `closeAccount.app.title` | في تطبيق GOFAST على أندرويد | Dans l'application Android GOFAST | [ ] |
+| `closeAccount.erased.access` | كلمة مرورك وربط حسابك بـ Google | votre mot de passe et votre lien avec Google | [ ] |
+| `closeAccount.erased.identity` | اسمك وهاتفك وبريدك الإلكتروني | votre nom, votre téléphone et votre e-mail | [ ] |
+| `closeAccount.erased.instructions` | تعليمات التوصيل الخاصة بطلباتك | les instructions de livraison de vos commandes | [ ] |
+| `closeAccount.erased.title` | ما الذي يُمحى | Ce qui est effacé | [ ] |
+| `closeAccount.erased.unused` | العناوين والمستلمون المحفوظون الذين لم يُستعملوا في أي طلب | les adresses et les destinataires enregistrés qui n'ont servi à aucune commande | [ ] |
+| `closeAccount.eyebrow` | حسابك | Votre compte | [ ] |
+| `closeAccount.help.text` | لا تستطيع إغلاق حسابك، أو هو حساب شركة؟ راسلنا عبر <link>نموذج الاتصال</link>. | Vous n'arrivez pas à fermer votre compte, ou c'est le compte d'une entreprise ? Écrivez-nous avec le <link>formulaire de contact</link>. | [ ] |
+| `closeAccount.help.title` | هل تحتاج إلى مساعدة؟ | Besoin d'aide ? | [ ] |
+| `closeAccount.kept.claims` | شكاواك ورسائلها | vos réclamations et leurs messages | [ ] |
+| `closeAccount.kept.invoices` | فواتيرك وإشعارات الدائن، لمدة {years, plural, zero {# سنة} one {سنة واحدة} two {سنتين} few {# سنوات} many {# سنة} other {# سنة}} | vos factures et vos avoirs, {years, plural, one {# an} other {# ans}} | [ ] |
+| `closeAccount.kept.orders` | طلباتك، مع عناوينها ومستلميها | vos commandes, avec leurs adresses et leurs destinataires | [ ] |
+| `closeAccount.kept.proofs` | صور التسليم وتوقيعاته، لمدة {months, plural, zero {# شهر} one {شهر واحد} two {شهرين} few {# أشهر} many {# شهرًا} other {# شهر}} | les photos et les signatures de livraison, {months, plural, one {# mois} other {# mois}} | [ ] |
+| `closeAccount.kept.title` | ما الذي يُحتفظ به | Ce qui est conservé | [ ] |
+| `closeAccount.lead` | يمكنك حذف حسابك في GOFAST بنفسك، من التطبيق أو من الموقع. الإغلاق فوري ونهائي. | Vous pouvez supprimer votre compte GOFAST vous-même, dans l'application ou sur le site. La fermeture est immédiate et définitive. | [ ] |
+| `closeAccount.refused.claims` | تُحلّ شكاواك | vos réclamations seront résolues | [ ] |
+| `closeAccount.refused.intro` | يمكنك إغلاق حسابك عندما: | Vous pourrez fermer votre compte quand : | [ ] |
+| `closeAccount.refused.orders` | تنتهي طلباتك الجارية | vos commandes en cours seront terminées | [ ] |
+| `closeAccount.refused.payment` | لا يبقى أي مبلغ للدفع | il ne restera rien à régler | [ ] |
+| `closeAccount.refused.title` | متى يُرفض الإغلاق | Quand la fermeture est refusée | [ ] |
+| `closeAccount.site.appOnly` | هل استعملت التطبيق فقط؟ اختر أولًا كلمة مرور برقم هاتفك، في صفحة <link>{forgot}</link>. | Vous n'avez utilisé que l'application ? Choisissez d'abord un mot de passe avec votre numéro de téléphone, sur la page <link>{forgot}</link>. | [ ] |
+| `closeAccount.site.close` | في قسم «{section}»، انقر على «{close}». | Dans « {section} », cliquez sur « {close} ». | [ ] |
+| `closeAccount.site.confirm` | أكّد بالضغط على «{confirm}». | Confirmez avec « {confirm} ». | [ ] |
+| `closeAccount.site.signIn` | سجّل الدخول وافتح <link>{profile}</link>. | Connectez-vous et ouvrez votre <link>{profile}</link>. | [ ] |
+| `closeAccount.site.title` | على موقع GOFAST | Sur le site GOFAST | [ ] |
+| `closeAccount.title` | إغلاق حسابك في GOFAST | Fermer votre compte GOFAST | [ ] |
 | `cmd.back` | رجوع | Retour | [ ] |
 | `cmd.busy` | لحظة… | Un instant… | [ ] |
 | `cmd.cancel` | إلغاء | Annuler | [ ] |
@@ -7185,6 +7214,7 @@ native-speaker review before release (CLAUDE.md).
 | `emailScreen.sending` | جارٍ إرسال الرمز… | Envoi du code… | [ ] |
 | `emailScreen.taken` | عنوان البريد هذا مستخدم في حساب آخر. استخدم عنوانًا آخر. | Cette adresse e-mail est déjà utilisée par un autre compte. Utilisez une autre adresse. | [ ] |
 | `emailScreen.title` | البريد الإلكتروني | Adresse e-mail | [ ] |
+| `footer.closeAccount` | إغلاق حسابي | Fermer mon compte | [ ] |
 | `footer.contact` | اتصل بنا | Contact | [ ] |
 | `footer.driver` | كن عامل توصيل | Devenir livreur | [ ] |
 | `footer.faq` | الأسئلة الشائعة | Questions fréquentes | [ ] |
@@ -7820,6 +7850,8 @@ native-speaker review before release (CLAUDE.md).
 | `meta.pages.accountProfile.title` | الملف الشخصي والتفضيلات \| GOFAST | Profil et préférences \| GOFAST | [ ] |
 | `meta.pages.cgv.description` | شروط البيع الخاصة بـ GOFAST. | Conditions générales de vente de GOFAST. | [ ] |
 | `meta.pages.cgv.title` | شروط البيع \| GOFAST | Conditions générales de vente \| GOFAST | [ ] |
+| `meta.pages.closeAccount.description` | كيف تحذف حسابك في GOFAST من التطبيق أو من الموقع، وما الذي يُمحى وما الذي يُحتفظ به. | Comment supprimer votre compte GOFAST dans l'application ou sur le site, ce qui est effacé et ce qui est conservé. | [ ] |
+| `meta.pages.closeAccount.title` | إغلاق حسابك \| GOFAST | Fermer votre compte \| GOFAST | [ ] |
 | `meta.pages.code.description` | أدخل الرمز الذي وصلك. | Saisissez le code reçu. | [ ] |
 | `meta.pages.code.title` | رمز التحقق \| GOFAST | Code de vérification \| GOFAST | [ ] |
 | `meta.pages.contact.description` | سؤال أو عرض سعر أو شكوى: اكتب إلى GOFAST، برقم تتبع أو بدونه. | Une question, un devis ou une réclamation : écrivez à GOFAST, avec ou sans numéro de suivi. | [ ] |

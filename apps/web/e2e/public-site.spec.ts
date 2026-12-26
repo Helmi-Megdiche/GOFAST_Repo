@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
+import { createTranslator } from "next-intl";
 import ar from "@fastgo/i18n/messages/ar.json";
 import en from "@fastgo/i18n/messages/en.json";
 import fr from "@fastgo/i18n/messages/fr.json";
@@ -20,6 +21,8 @@ const PAGES = [
   { path: "/contact", ref: "W07-Contact" },
   { path: "/livreur", ref: "W08-Livreur" },
   { path: "/legal/cgv", ref: "W09-Legal" },
+  // ESP-02: no mockup.
+  { path: "/fermer-mon-compte", ref: "ESP-02-close-account" },
   // FE-08 landing pages: no mockup of their own.
   { path: "/zones/tunis", ref: "FE-08-city" },
   { path: "/services/express", ref: "FE-08-offer" },
@@ -122,7 +125,13 @@ test("the nav marks the current page and nothing on zones, contact, livreur or l
   await expect(current).toHaveText("Aide");
   await open(page, "/fr");
   await expect(current).toHaveText("Accueil");
-  for (const url of ["/fr/zones", "/fr/contact", "/fr/livreur", "/fr/legal/cgv"]) {
+  for (const url of [
+    "/fr/zones",
+    "/fr/contact",
+    "/fr/livreur",
+    "/fr/legal/cgv",
+    "/fr/fermer-mon-compte",
+  ]) {
     await open(page, url);
     await expect(current, url).toHaveCount(0);
   }
@@ -710,6 +719,16 @@ test.describe("without JavaScript", () => {
     await expect(page.getByRole("button", { name: "Envoyer ma demande" })).toBeVisible();
   });
 
+  test("ESP-02 R105 /fr/fermer-mon-compte reads in full without JavaScript", async ({ page }) => {
+    await page.goto("/fr/fermer-mon-compte");
+    const main = page.locator("main");
+    await expect(main.getByRole("heading", { level: 1 })).toHaveText(fr.closeAccount.title);
+    await expect(main.locator("ol > li")).toHaveCount(6);
+    await expect(main.locator('a[href="/fr/compte/profil"]')).toBeVisible();
+    await expect(main.locator('a[href="/fr/mot-de-passe"]')).toBeVisible();
+    await expect(main.locator('a[href="/fr/contact"]')).toBeVisible();
+  });
+
   test("forms that take personal data post, so nothing reaches the URL", async ({ page }) => {
     for (const url of ["/fr/contact", "/fr/livreur", "/fr/zones"]) {
       await page.goto(url);
@@ -859,3 +878,82 @@ test("contact: ?type= with an unknown value or an Object.prototype name means Qu
   await page.goto("/fr/contact?type=RECLAMATION");
   await expect(page.getByLabel("Votre demande")).toHaveValue("claim");
 });
+
+// ── ESP-02: how to close an account (Google Play asks for a public web link) ──────────────────
+for (const [code, messages] of [
+  ["fr", fr],
+  ["ar", ar],
+  ["en", en],
+] as const) {
+  test(`ESP-02 R105 /${code}: a signed-out visitor reads how to close a GOFAST account`, async ({
+    page,
+  }) => {
+    const t = createTranslator({ locale: code, messages });
+    // Rich texts: the words of the link stay, the tags go.
+    const plain = (key: string, values: Record<string, string>) =>
+      t.markup(key as never, { ...values, link: (chunks: string) => chunks } as never);
+    const text = messages.closeAccount;
+    const close = messages.profile.account.close;
+    const confirm = messages.profile.close.confirm;
+    const profile = messages.account.nav.profile;
+    const forgot = messages.auth.forgot.title;
+
+    await page.goto(`/${code}`);
+    await page
+      .locator("footer")
+      .getByRole("link", { name: messages.footer.closeAccount, exact: true })
+      .click();
+    await expect(page).toHaveURL(new RegExp(`/${code}/fermer-mon-compte$`));
+
+    const main = page.locator("main");
+    await expect(main.getByRole("heading", { level: 1 })).toHaveText(text.title);
+    await expect(main.getByRole("heading", { level: 1 })).toContainText("GOFAST");
+    await expect(main.locator("ol").nth(0).locator("li")).toHaveText([
+      plain("closeAccount.app.open", { account: messages.clientApp.tabs.account }),
+      plain("closeAccount.app.tap", { close }),
+      plain("closeAccount.app.confirm", { confirm }),
+    ]);
+    await expect(main.locator("ol").nth(1).locator("li")).toHaveText([
+      plain("closeAccount.site.signIn", { profile }),
+      plain("closeAccount.site.close", { section: messages.profile.account.title, close }),
+      plain("closeAccount.site.confirm", { confirm }),
+    ]);
+    const section = (title: string) =>
+      main.locator("article > section").filter({ has: page.getByRole("heading", { name: title }) });
+    await expect(section(text.refused.title).locator("li")).toHaveText([
+      text.refused.orders,
+      text.refused.payment,
+      text.refused.claims,
+    ]);
+    await expect(section(text.erased.title).locator("li")).toHaveText([
+      text.erased.identity,
+      text.erased.access,
+      text.erased.unused,
+      text.erased.instructions,
+    ]);
+    const invoices = t("closeAccount.kept.invoices", { years: 10 });
+    const proofs = t("closeAccount.kept.proofs", { months: 12 });
+    expect(invoices).toContain("10");
+    expect(proofs).toContain("12");
+    await expect(section(text.kept.title).locator("li")).toHaveText([
+      invoices,
+      proofs,
+      text.kept.orders,
+      text.kept.claims,
+    ]);
+
+    await expect(main.getByRole("link")).toHaveCount(3);
+    await expect(main.locator("ol").nth(1).getByRole("link", { name: profile })).toHaveAttribute(
+      "href",
+      `/${code}/compte/profil`,
+    );
+    await expect(main.getByRole("link", { name: forgot })).toHaveAttribute(
+      "href",
+      `/${code}/mot-de-passe`,
+    );
+    await expect(section(text.help.title).getByRole("link")).toHaveAttribute(
+      "href",
+      `/${code}/contact`,
+    );
+  });
+}

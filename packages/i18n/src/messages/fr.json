@@ -246,6 +246,10 @@
       "recurringNew": {
         "title": "Répéter une commande | GOFAST",
         "description": "Choisissez les jours et l'horaire d'une commande à répéter."
+      },
+      "closeAccount": {
+        "title": "Fermer votre compte | GOFAST",
+        "description": "Comment supprimer votre compte GOFAST dans l'application ou sur le site, ce qui est effacé et ce qui est conservé."
       }
     },
     "cityPage": {
@@ -504,6 +508,7 @@
     "legalTitle": "Légal",
     "terms": "CGV",
     "privacy": "Confidentialité",
+    "closeAccount": "Fermer mon compte",
     "notice": "Mentions légales"
   },
   "offers": {
@@ -878,6 +883,49 @@
       "cancellation": "Annulation et frais",
       "liability": "Perte, dommage et indemnisation",
       "data": "Données personnelles"
+    }
+  },
+  "closeAccount": {
+    "eyebrow": "Votre compte",
+    "title": "Fermer votre compte GOFAST",
+    "lead": "Vous pouvez supprimer votre compte GOFAST vous-même, dans l'application ou sur le site. La fermeture est immédiate et définitive.",
+    "app": {
+      "title": "Dans l'application Android GOFAST",
+      "open": "Ouvrez l'onglet {account}.",
+      "tap": "En bas de la page, touchez «\u00a0{close}\u00a0».",
+      "confirm": "Confirmez avec «\u00a0{confirm}\u00a0»."
+    },
+    "site": {
+      "title": "Sur le site GOFAST",
+      "signIn": "Connectez-vous et ouvrez votre <link>{profile}</link>.",
+      "close": "Dans «\u00a0{section}\u00a0», cliquez sur «\u00a0{close}\u00a0».",
+      "confirm": "Confirmez avec «\u00a0{confirm}\u00a0».",
+      "appOnly": "Vous n'avez utilisé que l'application\u00a0? Choisissez d'abord un mot de passe avec votre numéro de téléphone, sur la page <link>{forgot}</link>."
+    },
+    "refused": {
+      "title": "Quand la fermeture est refusée",
+      "intro": "Vous pourrez fermer votre compte quand\u00a0:",
+      "orders": "vos commandes en cours seront terminées",
+      "payment": "il ne restera rien à régler",
+      "claims": "vos réclamations seront résolues"
+    },
+    "erased": {
+      "title": "Ce qui est effacé",
+      "identity": "votre nom, votre téléphone et votre e-mail",
+      "access": "votre mot de passe et votre lien avec Google",
+      "unused": "les adresses et les destinataires enregistrés qui n'ont servi à aucune commande",
+      "instructions": "les instructions de livraison de vos commandes"
+    },
+    "kept": {
+      "title": "Ce qui est conservé",
+      "invoices": "vos factures et vos avoirs, {years, plural, one {# an} other {# ans}}",
+      "proofs": "les photos et les signatures de livraison, {months, plural, one {# mois} other {# mois}}",
+      "orders": "vos commandes, avec leurs adresses et leurs destinataires",
+      "claims": "vos réclamations et leurs messages"
+    },
+    "help": {
+      "title": "Besoin d'aide\u00a0?",
+      "text": "Vous n'arrivez pas à fermer votre compte, ou c'est le compte d'une entreprise\u00a0? Écrivez-nous avec le <link>formulaire de contact</link>."
     }
   },
   "comingSoon": {

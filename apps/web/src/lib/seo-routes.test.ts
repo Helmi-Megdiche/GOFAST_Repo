@@ -26,6 +26,7 @@ describe("FE-08 route list", () => {
         "/contact",
         "/livreur",
         "/installer",
+        "/fermer-mon-compte",
       ]),
     );
     expect(LEGAL_DOCS.map((d) => d.slug)).toEqual([
