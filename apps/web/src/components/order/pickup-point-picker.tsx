@@ -20,6 +20,8 @@ type Props = {
   landmark: string;
   /** False when the saved draft is not what this tab shows: another tab wrote it, nothing fills itself. */
   mayPrefill: () => boolean;
+  /** The person is in the address or landmark field: a fill now would mix with what they type. */
+  inAddress: () => boolean;
   /** Fill the step's address and landmark. */
   onFill: (address: AddressDraft, landmark: string) => void;
   /** "Another address" was chosen; `focus` is false while the arrow keys walk the choices. */
@@ -42,7 +44,7 @@ export function PickupPointPicker(props: Props) {
  * is read from the address itself: the points with the same text and landmark, the one with the same
  * pin first.
  */
-function Picker({ address, landmark, mayPrefill, onFill, onOther }: Props) {
+function Picker({ address, landmark, mayPrefill, inAddress, onFill, onOther }: Props) {
   const t = useTranslations("order.pickupPoints");
   const { state, reload } = useLoader(
     (session) => merchantPort().listPoints(session),
@@ -69,7 +71,8 @@ function Picker({ address, landmark, mayPrefill, onFill, onOther }: Props) {
     [],
   );
 
-  function pick(point: PickupPoint) {
+  /** `byItself`: the default point, which nobody chose. */
+  function pick(point: PickupPoint, byItself = false) {
     const run = ++picks.current;
     const before = latest.current;
     setLastPicked(point.id);
@@ -89,6 +92,7 @@ function Picker({ address, landmark, mayPrefill, onFill, onOther }: Props) {
       // A later pick wins.
       if (run !== picks.current) return;
       setPending(null);
+      if (byItself && inAddress()) return;
       // So does what was typed while the zone was checked.
       const now = latest.current;
       if (now.address.text !== before.address.text || now.landmark !== before.landmark) return;
@@ -106,7 +110,7 @@ function Picker({ address, landmark, mayPrefill, onFill, onOther }: Props) {
     prefilled.current = true;
     const { address: at, landmark: mark } = latest.current;
     const untouched = !at.text && !mark && !at.zoneId && !at.pin && !at.confirmed;
-    if (first && untouched && !choseOther && mayPrefill()) pick(first);
+    if (first && untouched && !choseOther && !inAddress() && mayPrefill()) pick(first, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.status]);
 
