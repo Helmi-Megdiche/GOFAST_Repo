@@ -138,10 +138,10 @@ Disallow: /
 
 # WA1 (LIV-01): every request needs it, except the calls of the Android driver app. The app cannot send the password: its session token
 # uses the same Authorization header. What passes, and nothing else:
-#   1. a well-formed bearer, on the routes that take a driver's bearer (none of them is public: the api checks the token);
+#   1. a well-formed bearer (and no second, Basic header: the api would read that one and count a cookie), on the routes that take a driver's bearer (none of them is public: the api checks the token);
 #   2. the four calls made before there is a token: first launch and PIN (the api limits their tries);
 #   3. the live channel, with the token in the subprotocol, from the app's own origin (ws checks the token and reads no cookie).
-# Never a browser. 1 and 2: a browser sends Sec-Fetch-Site over HTTPS, the app's native requests do not. 3 comes from the app's WebView,
+# Not a browser. 1 and 2: a current browser sends Sec-Fetch-Site over HTTPS (Safari since 16.4), the app's native requests do not. 3 comes from the app's WebView,
 # so there it is the Origin, which a page of another site cannot choose. This keeps people and robots off staging; it is not what protects the api, a script can copy these requests.
 # vars_regexp {path} and not path_regexp: the second one tidies `/a/../b` before it looks, and the api gets the untidied path.
 # The two lists follow the contract: packages/contract/src/staging-wall.test.ts reads them here.
@@ -150,11 +150,13 @@ Disallow: /
 		not {
 			header !Sec-Fetch-Site
 			header_regexp Authorization "^Bearer [A-Za-z0-9_-]{1,100}$"
+			not header_regexp Authorization "(?i)^basic"
 			vars_regexp {path} "^/v1/(?:driver/(?:session|duty|planning|unavailable-days|vehicle|history(?:/[0-9-]+)?)|missions(?:/[A-Za-z0-9_-]+/(?:accept|refuse|events|photos|cash|chat|chat/messages|chat/read))?|cash-sessions(?:/[A-Za-z0-9_-]+(?:/(?:handover|confirm))?)?|devices(?:/[A-Za-z0-9_-]+)?|parcels/[A-Za-z0-9_-]+/(?:proofs|validation-requests)|positions)$"
 		}
 		not {
 			header !Sec-Fetch-Site
 			header_regexp Authorization "^Bearer [A-Za-z0-9_-]{1,100}$"
+			not header_regexp Authorization "(?i)^basic"
 			method DELETE
 			vars_regexp {path} "^/v1/sessions$"
 		}

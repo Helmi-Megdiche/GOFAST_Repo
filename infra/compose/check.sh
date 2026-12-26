@@ -173,14 +173,16 @@ if [ "$MODE" = staging ]; then
 
   # A driver signs in and reads the missions through Caddy with the password: the browser sends Basic with the session cookie, and the
   # api must count the cookie. The phone is enrolled by the staging command (driver:enrol, GH-205); the database setting it needs is
-  # switched off again. Fake driver, a new number each run.
+  # switched on for it, then off again, unless it was on already. Fake driver, a new number each run.
   sql() { "${DC[@]}" exec -T postgres psql -U postgres -d fastgo -qc "$1" > /dev/null; }
   jar=$(mktemp); pin=1357
-  trap 'sql "alter database fastgo reset fastgo.staging_enrol"; rm -f "$jar"' EXIT # also when the run is cut here
+  was=$("${DC[@]}" exec -T postgres psql -U postgres -d fastgo -Atqc "select coalesce(current_setting('fastgo.staging_enrol', true), '')" | tr -d '\r')
+  enrol_back() { [ "$was" = on ] || sql 'alter database fastgo reset fastgo.staging_enrol'; }
+  trap 'enrol_back; rm -f "$jar"' EXIT # also when the run is cut here
   sql 'alter database fastgo set fastgo.staging_enrol = on'
   r=$("${DC[@]}" exec -T -e DRIVER_PIN="$pin" -e DATABASE_MIGRATOR_URL="postgres://fastgo_migrator:$FASTGO_MIGRATOR_PASSWORD@postgres:5432/fastgo" \
     api node dist/driver-enrol.js --name "Chauffeur Check" --phone "+216217$(printf '%05d' $(($(date +%s) % 100000)))" | tr -d '\r' | tail -n 1)
-  sql 'alter database fastgo reset fastgo.staging_enrol'
+  enrol_back
   c=$(code "${D[@]}" "${AUTH[@]}" -c "$jar" -H 'content-type: application/json' -H "Origin: https://$DRIVER_DOMAIN" \
     -d "{\"device_id\":\"$r\",\"pin\":\"$pin\"}" "$DRIVER_BASE/v1/driver/sessions")
   [ "$c" = 201 ] && ok "staging driver host: a driver signs in with the password on the wall" || bad "staging driver sign-in: $c, expected 201"
