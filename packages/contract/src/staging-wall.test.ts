@@ -17,12 +17,11 @@ const read = (url: URL) => readFileSync(fileURLToPath(url), "utf8").replace(/\r\
 
 // The five `not` blocks of `@wall`, line by line. `<path>` is the list this test reads. Any other shape fails: update both.
 const BROWSER = "header !Sec-Fetch-Site";
-const BEARER = 'header_regexp Authorization "^Bearer [A-Za-z0-9_-]{1,100}$"';
-const NO_BASIC = 'not header_regexp Authorization "(?i)^basic"';
+const BEARER = 'expression `{header.Authorization}.matches("^Bearer [A-Za-z0-9_-]{1,100}$")`';
 const PATH = 'vars_regexp {path} "<path>"';
 const SHAPE = [
-  [BROWSER, BEARER, NO_BASIC, PATH],
-  [BROWSER, BEARER, NO_BASIC, "method DELETE", PATH],
+  [BROWSER, BEARER, PATH],
+  [BROWSER, BEARER, "method DELETE", PATH],
   [BROWSER, "header !Authorization", "method GET", PATH],
   [BROWSER, "header !Authorization", "method POST", PATH],
   [
@@ -30,7 +29,7 @@ const SHAPE = [
     PATH,
     "header Upgrade websocket",
     "header Origin https://localhost",
-    'header_regexp Sec-WebSocket-Protocol "^fastgo\\.live\\.v1, ?fastgo\\.bearer\\.[A-Za-z0-9_-]{1,100}$"',
+    'expression `{header.Sec-WebSocket-Protocol}.matches("^fastgo[.]live[.]v1, ?fastgo[.]bearer[.][A-Za-z0-9_-]{1,100}$")`',
   ],
 ];
 

@@ -176,7 +176,7 @@ if [ "$MODE" = staging ]; then
   # switched on for it, then off again, unless it was on already. Fake driver, a new number each run.
   sql() { "${DC[@]}" exec -T postgres psql -U postgres -d fastgo -qc "$1" > /dev/null; }
   jar=$(mktemp); pin=1357
-  was=$("${DC[@]}" exec -T postgres psql -U postgres -d fastgo -Atqc "select coalesce(current_setting('fastgo.staging_enrol', true), '')" | tr -d '\r')
+  was=$("${DC[@]}" exec -T postgres psql -U postgres -d fastgo -Atqc "select split_part(c, '=', 2) from pg_db_role_setting, unnest(setconfig) c where setrole = 0 and setdatabase = (select oid from pg_database where datname = 'fastgo') and c like 'fastgo.staging_enrol=%'" | tr -d '\r')
   enrol_back() { [ "$was" = on ] || sql 'alter database fastgo reset fastgo.staging_enrol'; }
   trap 'enrol_back; rm -f "$jar"' EXIT # also when the run is cut here
   sql 'alter database fastgo set fastgo.staging_enrol = on'

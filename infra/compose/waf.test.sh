@@ -500,13 +500,14 @@ for ENGINE in On Off; do
     no_entry "a bearer on a device" "$(D "/v1/driver/devices/$ID")" "${B[@]}"
     for p in sessions registrations registrations/code; do no_entry "a bearer on POST /v1/driver/$p" "$(D "/v1/driver/$p")" "${B[@]}" -X POST -d 'a=b'; done
     # two Authorization headers: the api reads the first one, a Basic, and would count the cookie
-    for a in "Basic eDp5" "basic eDp5"; do
+    for a in "Basic eDp5" "basic eDp5" "Token x" "Bearer other"; do
       no_entry "'$a' then a bearer, with a cookie" "$(D /v1/missions)" -H "Authorization: $a" "${B[@]}" -H 'Cookie: session=fake-cookie-456'
       no_entry "'$a' then a bearer, on the sign-out" "$(D /v1/sessions)" -X DELETE -H "Authorization: $a" "${B[@]}" -H 'Cookie: session=fake-cookie-456'
     done
     no_entry "/v1/live without the upgrade" "$(D /v1/live)" "${ORIGIN[@]}" "${PROTO[@]}"
     no_entry "/v1/live from another origin" "$(D /v1/live)" "${UP[@]}" -H 'Origin: https://evil.test' "${PROTO[@]}"
     no_entry "/v1/live with no origin" "$(D /v1/live)" "${UP[@]}" "${PROTO[@]}"
+    no_entry "/v1/live with a second subprotocol header" "$(D /v1/live)" "${UP[@]}" "${ORIGIN[@]}" -H 'Sec-WebSocket-Protocol: other' "${PROTO[@]}"
     no_entry "/v1/live without the token" "$(D /v1/live)" "${UP[@]}" "${ORIGIN[@]}" -H 'Sec-WebSocket-Protocol: fastgo.live.v1'
     no_entry "/v1/live with a cookie only" "$(D /v1/live)" "${UP[@]}" "${ORIGIN[@]}" -H 'Cookie: session_token=fake-cookie-456'
     for p in '/v1/driver/session/../../orders' '/v1/orders/../driver/session' '/v1/driver/session/%2e%2e/%2e%2e/orders' '/v1/driver%2f..%2forders' '/v1//driver/session'; do
