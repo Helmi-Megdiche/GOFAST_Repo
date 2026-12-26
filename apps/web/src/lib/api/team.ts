@@ -1,6 +1,7 @@
 import type { components } from "@fastgo/contract";
 import type { CompanyContract } from "../data/company";
 import type { MerchantPort } from "../data/ports";
+import { updateContract } from "../data/session";
 import type { MerchantResult, PickupPoint, PickupPointInput, TeamMember } from "../data/team";
 import type { createApiClient } from "./client";
 import { AuthRequiredError, ServerError, asErrorBody, fieldNamesOf, traceIdOf } from "./errors";
@@ -10,7 +11,8 @@ type ApiMember = components["schemas"]["TeamMember"];
 
 /**
  * MER6: the merchant team and pickup points on the real API (/v1/me/team, /v1/me/pickup-points),
- * and the company page (PRO-01: /v1/me/company, /v1/contracts).
+ * the company page (PRO-01: /v1/me/company, /v1/contracts) and the contract state any member reads
+ * from /v1/me (R104, H5).
  * Personal data: the reads are `no-store`, nothing is kept here, and no mock row comes from this
  * file (RV-28).
  */
@@ -94,6 +96,14 @@ export function createApiMerchant(client: Client): MerchantPort {
         };
       }
       return { state: (await newest("draft")) ? "pending" : "none" };
+    },
+
+    // The session's copy may be older than an approval, and /v1/contracts is the admins' (H5).
+    async accountAllowed() {
+      const { data, error, response } = await client.GET("/v1/me", NO_STORE);
+      if (!response.ok || !data) fail(response.status, error);
+      updateContract({ userId: data.user_id, accountId: data.account_id }, data.contract);
+      return data.contract === "validated";
     },
 
     async listMembers() {

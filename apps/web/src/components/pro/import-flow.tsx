@@ -43,13 +43,13 @@ export function ImportFlow(props: { phase: ImportPhase; setPhase: (phase: Import
   const t = useTranslations("merchantImport");
   const { state, reload } = useLoader(async (session): Promise<ImportSetup> => {
     const admin = session.role === "admin";
-    const [zones, points, balance, contract] = await Promise.all([
+    const [zones, points, balance, approved] = await Promise.all([
       orderImportPort().zones(),
       optional(merchantPort().listPoints(session), []),
       // H5: the balance is the admins'. A `user` asks for none; the server checks R211.
       admin ? optional(merchantMoneyPort().creditBalance(session), null) : null,
-      // Asked now: the session's copy may be older than an approval.
-      admin ? null : optional(merchantPort().getContract(session), null),
+      // Asked now: the session's copy may be older than an approval. The terms are the admins' (H5).
+      admin ? false : optional(merchantPort().accountAllowed(session), false),
     ]);
     const status = balance?.account_payment;
     return {
@@ -57,7 +57,7 @@ export function ImportFlow(props: { phase: ImportPhase; setPhase: (phase: Import
       zones,
       points,
       accountBlock: status && status !== "allowed" ? status : null,
-      accountAllowed: admin ? status === "allowed" : contract?.state === "approved",
+      accountAllowed: admin ? status === "allowed" : approved,
     };
   }, "merchant-import");
 

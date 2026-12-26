@@ -8,8 +8,15 @@ import { ContractsService, type ContractsPort } from "./contracts.service.ts";
 const merchant: Actor = { userId: "u1", accountId: "co1", role: "merchant" };
 const ops: Actor = { userId: "u2", accountId: "u2", role: "operations" };
 
-function setup() {
+function setup(isAdmin = true) {
   const calls: string[] = [];
+  const asked: Actor[] = [];
+  const admins = {
+    async isMoneyAdmin(actor: Actor) {
+      asked.push(actor);
+      return isAdmin;
+    },
+  };
   const port = {
     async list() {
       calls.push("list");
@@ -25,8 +32,9 @@ function setup() {
     },
   } as unknown as ContractsPort;
   return {
-    svc: new ContractsService({ port, now: () => new Date("2026-12-01T10:00:00Z") }),
+    svc: new ContractsService({ port, admins, now: () => new Date("2026-12-01T10:00:00Z") }),
     calls,
+    asked,
   };
 }
 const refused = async (f: () => unknown) => {
@@ -55,6 +63,19 @@ describe("ContractsService (R104, T36)", () => {
     expect(calls).toEqual(["list"]);
   });
 
+  it("EX12 H5: a merchant who is not an admin is 403, with or without a filter, and the port is not called", async () => {
+    const { svc, calls } = setup(false);
+    for (const q of [{ limit: 20 }, { companyId: "co1", limit: 20 }])
+      expect((await refused(() => svc.list(merchant, q))).code).toBe("ACCESS_DENIED");
+    expect(calls).toEqual([]);
+  });
+
+  it("EX12 H5: staff are never asked whether they are a company's admin", async () => {
+    const { svc, asked } = setup(false);
+    await svc.list(ops, { limit: 20 });
+    expect(asked).toEqual([]);
+  });
+
   it("RV-22: a limit that is negative or beyond 2^53, or terms outside 0..365, is 400 and the port is not called; limit 0 passes", async () => {
     const { svc, calls } = setup();
     for (const b of [
@@ -72,6 +93,7 @@ describe("ContractsService (R104, T36)", () => {
   it("a cursor the port refuses is 400 invalid", async () => {
     const svc = new ContractsService({
       port: { list: async () => "badCursor" } as unknown as ContractsPort,
+      admins: { isMoneyAdmin: async () => true },
     });
     const e = await refused(() => svc.list(ops, { cursor: "x", limit: 20 }));
     expect(e.fields).toEqual([{ name: "cursor", reason: "invalid" }]);
