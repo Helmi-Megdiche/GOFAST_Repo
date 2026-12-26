@@ -13,7 +13,7 @@ const q = (text: string, values: unknown[] = []) => db.superClient.query(text, v
 beforeAll(async () => {
   const before = mkdtempSync(join(tmpdir(), "fastgo-mig-"));
   for (const f of readdirSync(MIGRATIONS_DIR))
-    if (f.startsWith("R__") || Number(f.slice(0, 4)) < 193)
+    if (f.startsWith("R__") || Number(f.slice(0, 4)) < 194)
       cpSync(join(MIGRATIONS_DIR, f), join(before, f));
   db = await startTestDb({ migrationsDir: before });
   const account = (

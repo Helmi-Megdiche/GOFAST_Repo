@@ -239,9 +239,9 @@ export type ParcelView = {
   weightMeasuredG: number | null;
   /** Cash to collect at the door for this parcel; 0 when none. */
   codMillimes: number;
-  /** R208: the measured weight is above the declared weight plus the tolerance. */
   /** R208: the gap tolerated for this parcel, by its order's rule. */
   weightToleranceG: number;
+  /** R208: the measured weight is above the declared weight plus the tolerance. */
   weightOverTolerance: boolean;
   failureReason: FailureReason | null;
   /** SUI-05: the proof of delivery, once the parcel is handed over. */

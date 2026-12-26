@@ -39,7 +39,7 @@ const DEFAULTS = {
 } as const;
 type Name = keyof typeof DEFAULTS;
 const BOUNDS: Record<Name, [string, number, number]> = {
-  quote_validity_minutes: ["minutes", 5, 1440],
+  quote_validity_minutes: ["minutes", 5, 60],
   weight_tolerance_flat_g: ["grams", 0, 5000],
   weight_tolerance_flat_up_to_g: ["grams", 0, 999_900],
   weight_tolerance_percent: ["percent", 0, 100],

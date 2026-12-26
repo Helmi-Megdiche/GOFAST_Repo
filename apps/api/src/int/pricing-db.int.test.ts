@@ -253,14 +253,14 @@ describe("core.pricing_settings: one typed row, the values of the plan", () => {
         "above the domain's MAX_PARCEL_WEIGHT_G (999900)",
       ],
       ["weight_included_g = 2500", "weight_included_g not a multiple of 1000"],
-      ["quote_validity_minutes = 1441", "quote_validity_minutes above 1440"],
+      ["quote_validity_minutes = 61", "quote_validity_minutes above 60"],
       [`max_parcels = ${MAX_PARCELS + 1}`, "max_parcels above the domain's MAX_PARCELS (10)"],
     ];
     for (const [set] of bad)
       await expectDbError(q(`update core.pricing_settings set ${set}`), /violates check/);
     // the limits themselves are accepted, then put back
     await q(
-      `update core.pricing_settings set max_parcel_weight_g = ${MAX_PARCEL_WEIGHT_G}, weight_included_g = 3000, quote_validity_minutes = 1440, max_parcels = ${MAX_PARCELS}`,
+      `update core.pricing_settings set max_parcel_weight_g = ${MAX_PARCEL_WEIGHT_G}, weight_included_g = 3000, quote_validity_minutes = 60, max_parcels = ${MAX_PARCELS}`,
     );
     await q(
       "update core.pricing_settings set max_parcel_weight_g = null, weight_included_g = 2000, quote_validity_minutes = 15",

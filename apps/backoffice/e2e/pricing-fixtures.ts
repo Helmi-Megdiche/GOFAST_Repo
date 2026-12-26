@@ -226,7 +226,7 @@ const SETTINGS = [
   }),
   setting("claims_per_hour", "count", 20, { minimum: 1, maximum: 1000 }),
   // ZA4: today's values, never null.
-  setting("quote_validity_minutes", "minutes", 15, { minimum: 5, maximum: 1440 }),
+  setting("quote_validity_minutes", "minutes", 15, { minimum: 5, maximum: 60 }),
   setting("weight_tolerance_flat_g", "grams", 500, { minimum: 0, maximum: 5000 }),
   setting("weight_tolerance_flat_up_to_g", "grams", 5000, { minimum: 0, maximum: 999_900 }),
   setting("weight_tolerance_percent", "percent", 10, { minimum: 0, maximum: 100 }),

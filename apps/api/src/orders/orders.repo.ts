@@ -119,7 +119,6 @@ export const definerErrorOf = (error: unknown): ApiError | undefined => {
 const ETA_AT = sql`core.promised_at(o.service, pk.at, o.delivery_slot_end)`;
 
 const ORDER_COLUMNS = sql`o.weight_tolerance_flat_g, o.weight_tolerance_flat_up_to_g, o.weight_tolerance_percent,
-  
   o.id, o.tracking_number, o.status, o.service, o.payment_mode, o.freight_payer, o.total_millimes, o.lines,
   o.created_at, o.canceled_at, o.cancel_fee, o.cancel_fee_millimes, o.fragile, to_char(o.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as created_cursor,
   o.sender_name, o.sender_phone, o.pickup_slot_start, o.pickup_slot_end, o.address_unconfirmed,

@@ -98,7 +98,7 @@ SettingName:
     it was created. `code_value_threshold_millimes` (D8, R401), null at first: above this declared value (strictly) an order needs the
     recipient's code, or an agent's validation by phone, as with cash on delivery; null, no declared value asks for it. An order keeps the value
     of its quote (`Quote.code_value_threshold_millimes`), or, without a quote, the setting at its creation. The bounds are PROVISIONAL.
-    Price (ZA4): `quote_validity_minutes` (R205, 5 to 1440, 15 at first), how long a quote can be ordered; a quote keeps its own `expires_at`.
+    Price (ZA4): `quote_validity_minutes` (R205, 5 to 60, 15 at first), how long a quote can be ordered; a quote keeps its own `expires_at`.
     Weight gap tolerated (R208): `weight_tolerance_flat_g` (0 to 5000 in steps of 100, 500 at first) while the declared weight is at most
     `weight_tolerance_flat_up_to_g` (0 to 999900 in steps of 100, 5000 at first), and `weight_tolerance_percent` of it above (0 to 100, 10 at
     first). Claims: `claim_report_delay_hours` (R801, 24 to 720, 48 at first), the hours to report a damage or a loss;

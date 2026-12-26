@@ -35,7 +35,7 @@ export function ServiceStep({ heading }: { heading: ReactNode }) {
   const step = useOrderStep("service");
   const current = useNow();
   const matching = step.draft && quoteMatches(step.draft) ? step.draft.quote : null;
-  // An API price past its 15 minutes is not shown: the cards ask again.
+  // An API price past its validity is not shown: the cards ask again.
   const quote = matching?.api && !isQuoteValid(matching, current) ? null : matching;
   const Form = usesApi("pricing") ? ApiServiceForm : ServiceForm;
   return (

@@ -33,7 +33,7 @@ alter table core.pricing_settings
 update core.pricing_settings set quote_validity_minutes = quote_validity_ms / 60000;
 alter table core.pricing_settings
   drop column quote_validity_ms,
-  add constraint pricing_settings_quote_validity_minutes check (quote_validity_minutes between 5 and 1440),
+  add constraint pricing_settings_quote_validity_minutes check (quote_validity_minutes between 5 and 60),
   add constraint pricing_settings_weight_tolerance_flat_g check (weight_tolerance_flat_g between 0 and 5000),
   add constraint pricing_settings_weight_tolerance_flat_up_to_g check (weight_tolerance_flat_up_to_g between 0 and 999900),
   add constraint pricing_settings_weight_tolerance_percent check (weight_tolerance_percent between 0 and 100),
@@ -100,7 +100,7 @@ create or replace function gestion.setting_rule(p_setting text) returns table (u
       ('recipient_answer_hours',      'hours',    false, 1,  720),
       ('depot_keeping_hours',         'hours',    false, 24, 720),
       ('code_value_threshold_millimes', 'millimes', true, 0, 9007199254740991),
-      ('quote_validity_minutes', 'minutes', false, 5, 1440),
+      ('quote_validity_minutes', 'minutes', false, 5, 60),
       ('weight_tolerance_flat_g', 'grams', false, 0, 5000),
       ('weight_tolerance_flat_up_to_g', 'grams', false, 0, 999900),
       ('weight_tolerance_percent', 'percent', false, 0, 100),
