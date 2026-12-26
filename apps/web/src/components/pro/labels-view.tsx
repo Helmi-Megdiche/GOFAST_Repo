@@ -4,28 +4,34 @@ import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@fastgo/i18n";
 import { maskPhone } from "@fastgo/domain";
-import { Alert, Button, Card, Checkbox, Icon, Logo, Ltr } from "@fastgo/ui";
+import { Alert, Button, Card, Checkbox, cn, Field, Icon, Logo, Ltr, Select } from "@fastgo/ui";
 import { useLoader } from "@/components/account/use-loader";
 import { Link } from "@/i18n/navigation";
 import { AuthRequiredError } from "@/lib/api/errors";
 import { leaveForSignInOnce } from "@/lib/api/unauthorized";
 import { labelsPort } from "@/lib/data";
 import {
+  LABEL_FORMATS,
   labelCount,
   MAX_ORDERS,
   selection,
   toggle,
   toggleAll,
+  type LabelFormat,
   type LabelOrder,
 } from "@/lib/data/labels";
 import type { Session } from "@/lib/data/session";
+import { readLabelFormat, writeLabelFormat } from "@/lib/label-format";
 import { Barcode } from "./barcode";
 
 type Problem = "nothingToLabel" | "changed" | "printFailed";
 
+const FORMAT_NAMES = { a6: "formatA6", thermal: "formatThermal" } as const;
+
 /**
- * P09 (MER8, PRO-06): choose the orders not picked up yet and print one A6 label per parcel. The
- * PDF is fetched first and then opened by a link the person presses, so no popup is blocked.
+ * P09 (MER8, PRO-06): choose the orders not picked up yet and print one label per parcel, on A6
+ * or on a thermal printer's 100 × 150 mm. The PDF is fetched first and then opened by a link the
+ * person presses, so no popup is blocked.
  */
 export function LabelsView() {
   const t = useTranslations("parcelLabels");
@@ -39,6 +45,8 @@ export function LabelsView() {
   );
   // null: as the screen opens, everything is ticked.
   const [picked, setPicked] = useState<Set<string> | null>(null);
+  // Read in the browser only: the server and the first render show "loading", without the field.
+  const [format, setFormat] = useState<LabelFormat>(readLabelFormat);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [file, setFile] = useState<string | null>(null);
@@ -47,7 +55,7 @@ export function LabelsView() {
   const ready = useRef<HTMLDivElement>(null);
   const printer = useRef<HTMLDivElement>(null);
 
-  // The blob URL is freed when another file replaces it, when the choice changes and on leaving.
+  // The blob URL is freed when another file replaces it, when a choice changes and on leaving.
   useEffect(() => {
     if (!file) return;
     ready.current?.querySelector("a")?.focus();
@@ -65,7 +73,7 @@ export function LabelsView() {
     setProblem(null);
     setFile(null);
     try {
-      const result = await labelsPort().print(session, ids, locale);
+      const result = await labelsPort().print(session, ids, locale, format);
       if (result.status === "ok") setFile(URL.createObjectURL(result.pdf));
       else {
         setProblem(result.status);
@@ -83,10 +91,21 @@ export function LabelsView() {
     }
   }
 
-  function choose(next: Set<string>) {
-    setPicked(next);
+  /** What was made no longer matches the screen. */
+  function discard() {
     setProblem(null);
     setFile(null);
+  }
+
+  function choose(next: Set<string>) {
+    setPicked(next);
+    discard();
+  }
+
+  function chooseFormat(next: LabelFormat) {
+    setFormat(next);
+    writeLabelFormat(next);
+    discard();
   }
 
   if (state.status === "loading") {
@@ -188,10 +207,23 @@ export function LabelsView() {
                 />
               ))}
             </ul>
-            <p className="flex flex-wrap gap-x-2 text-sm">
-              <span className="font-medium">{t("format")}</span>
-              <Ltr>{t("formatValue")}</Ltr>
-            </p>
+            <Field
+              className="max-w-sm"
+              label={t("format")}
+              hint={format === "thermal" ? t("thermalHint") : undefined}
+            >
+              <Select
+                value={format}
+                disabled={busy}
+                onChange={(event) => chooseFormat(event.target.value as LabelFormat)}
+              >
+                {LABEL_FORMATS.map((value) => (
+                  <option key={value} value={value}>
+                    {t(FORMAT_NAMES[value])}
+                  </option>
+                ))}
+              </Select>
+            </Field>
             <div ref={printer} className="self-start">
               <Button
                 disabled={count === 0}
@@ -221,7 +253,7 @@ export function LabelsView() {
               ) : null}
             </div>
           </Card>
-          <Preview order={first} />
+          <Preview order={first} format={format} />
         </div>
       )}
     </div>
@@ -270,8 +302,14 @@ function OrderLine({
   );
 }
 
+/** Width over height of the paper, in mm. A long label grows past it: nothing is cut. */
+const PAPER: Record<LabelFormat, string> = {
+  a6: "aspect-[105/148]",
+  thermal: "aspect-[100/150]",
+};
+
 /** The label of the first selected parcel, as P09 draws it. The printed page is the API's PDF. */
-function Preview({ order }: { order: LabelOrder | undefined }) {
+function Preview({ order, format }: { order: LabelOrder | undefined; format: LabelFormat }) {
   const t = useTranslations("parcelLabels.preview");
   const account = useTranslations("account");
   const phone = order?.phone ? maskPhone(order.phone) : "";
@@ -284,7 +322,10 @@ function Preview({ order }: { order: LabelOrder | undefined }) {
         <div
           // Paper: the label is printed black on white in both modes.
           data-theme="light"
-          className="flex w-full max-w-72 flex-col gap-2 rounded-lg border border-ink bg-surface p-4 break-words text-ink"
+          className={cn(
+            "flex w-full max-w-72 flex-col gap-2 rounded-lg border border-ink bg-surface p-4 break-words text-ink",
+            PAPER[format],
+          )}
         >
           <div className="border-b border-line pb-2">
             <Logo className="h-7" />
@@ -307,10 +348,13 @@ function Preview({ order }: { order: LabelOrder | undefined }) {
               <bdi>{order.city}</bdi>
             </p>
           ) : null}
-          <Barcode text={order.barcode} label={t("barcode", { code: order.barcode })} />
-          <p className="text-center text-xs">
-            <Ltr mono>{order.barcode}</Ltr>
-          </p>
+          {/* At the foot of the paper, as on the printed label. */}
+          <div className="mt-auto flex flex-col gap-2">
+            <Barcode text={order.barcode} label={t("barcode", { code: order.barcode })} />
+            <p className="text-center text-xs">
+              <Ltr mono>{order.barcode}</Ltr>
+            </p>
+          </div>
         </div>
       ) : (
         <p className="text-sm text-muted">{t("none")}</p>

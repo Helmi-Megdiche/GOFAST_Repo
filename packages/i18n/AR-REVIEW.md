@@ -8555,7 +8555,8 @@ native-speaker review before release (CLAUDE.md).
 | `parcelLabels.error.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `parcelLabels.error.title` | تعذّر تحميل طرودك. | Impossible de charger vos colis. | [ ] |
 | `parcelLabels.format` | المقاس | Format | [ ] |
-| `parcelLabels.formatValue` | A6 (PDF) | A6 (PDF) | [ ] |
+| `parcelLabels.formatA6` | A6 (PDF) | A6 (PDF) | [ ] |
+| `parcelLabels.formatThermal` | طابعة حرارية ⁦100 × 150⁩ مم | Thermique 100 × 150 mm | [ ] |
 | `parcelLabels.listLabel` | الطلبات المراد وضع ملصقات عليها | Commandes à étiqueter | [ ] |
 | `parcelLabels.loading` | جارٍ تحميل طرودك… | Chargement de vos colis… | [ ] |
 | `parcelLabels.nothingToLabel` | تم استلام هذه الطرود من قبل. تم تحديث القائمة. | Ces colis ont déjà été enlevés. La liste a été mise à jour. | [ ] |
@@ -8572,6 +8573,7 @@ native-speaker review before release (CLAUDE.md).
 | `parcelLabels.ready` | ملف PDF جاهز. افتحه ثم اطبعه. | Votre PDF est prêt. Ouvrez-le, puis imprimez-le. | [ ] |
 | `parcelLabels.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `parcelLabels.selectAll` | تحديد الكل | Tout sélectionner | [ ] |
+| `parcelLabels.thermalHint` | في نافذة الطباعة، اختر الورق بمقاس ⁦100 × 150⁩ مم ومقياس الطباعة ⁦100%⁩. | Dans la fenêtre d'impression, choisissez le papier 100 × 150 mm et l'échelle 100 %. | [ ] |
 | `parcelLabels.title` | طباعة الملصقات | Imprimer les étiquettes | [ ] |
 | `parcelLabels.toLabel` | {count, plural, zero {لا طرود تحتاج إلى ملصق} one {طرد واحد يحتاج إلى ملصق} two {طردان يحتاجان إلى ملصق} few {# طرود تحتاج إلى ملصقات} many {# طردًا يحتاج إلى ملصق} other {# طرد يحتاج إلى ملصق}} | {count, plural, one {# colis à étiqueter} other {# colis à étiqueter}} | [ ] |
 | `parcels.failure.addressIncorrect` | العنوان غير صحيح أو يتعذّر إيجاده | Adresse incorrecte ou introuvable | [ ] |

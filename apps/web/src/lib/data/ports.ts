@@ -16,7 +16,7 @@ import type { AddressDraft, DraftQuote } from "../order/draft";
 import type { OrderRequest } from "../order/request";
 import type { Locale } from "@fastgo/i18n";
 import type { OrderDetailResult, WeightPriceDecision, WeightPriceResult } from "./account-orders";
-import type { LabelOrder, PrintResult } from "./labels";
+import type { LabelFormat, LabelOrder, PrintResult } from "./labels";
 import type { InvoiceResult, InvoicesPage, InvoicesSlice, InvoicesSliceQuery } from "./invoices";
 import type { CancelAcceptance, CancelOffer, CancelRecord } from "./cancel-option";
 import type { CancelResult } from "./cancel";
@@ -310,8 +310,13 @@ export interface LabelsPort {
   readonly kind: "mock" | "api";
   /** The orders not picked up yet that still have a parcel to collect, newest first. */
   listToLabel(session: Session): Promise<LabelOrder[]>;
-  /** GET /v1/parcel-labels: one A6 page per parcel still to collect, at most 50 orders. */
-  print(session: Session, orderIds: string[], locale: Locale): Promise<PrintResult>;
+  /** GET /v1/parcel-labels: one page per parcel still to collect, at most 50 orders. */
+  print(
+    session: Session,
+    orderIds: string[],
+    locale: Locale,
+    format: LabelFormat,
+  ): Promise<PrintResult>;
 }
 
 /** What the funnel needs from GET /v1/services. A null amount is one GOFAST has not set. */

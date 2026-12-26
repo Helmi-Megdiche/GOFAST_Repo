@@ -2,11 +2,11 @@ import { LABEL_PRINTABLE, hasAccess, isBackofficeRole, type ParcelStatus } from 
 import type { Locale } from "@fastgo/i18n/locales";
 import { ApiError } from "../../http/errors.ts";
 import type { Actor } from "../../http/session.ts";
-import { labelsModel, type LabelOrder } from "./model.ts";
+import { labelsModel, type LabelFormat, type LabelOrder } from "./model.ts";
 import { render } from "./render.ts";
 
-// PRO-06 (P09, MER8): parcel labels, one A6 page each, made on each call and never stored. A merchant prints the parcels still to be picked
-// up of their own company; depot staff (DR10) print any order's parcels still on their way to the recipient (BO-08).
+// PRO-06 (P09, MER8): parcel labels, one page each (A6 or 100 × 150 mm thermal), made on each call and never stored. A merchant prints the
+// parcels still to be picked up of their own company; depot staff (DR10) print any order's parcels still on their way to the recipient (BO-08).
 
 export interface LabelsPort {
   /**
@@ -23,7 +23,7 @@ export class LabelsService {
     actor: Actor,
     orderIds: readonly string[],
     lang: Locale,
-    parcelId?: string,
+    { format, parcelId }: { format?: LabelFormat; parcelId?: string } = {},
   ): Promise<Buffer> {
     // The contract's uniqueItems compares the text as sent: the same uuid in two cases is a repeat too.
     const ids = orderIds.map((id) => id.toLowerCase());
@@ -49,6 +49,6 @@ export class LabelsService {
     });
     if (model.labels.length === 0)
       throw new ApiError("STATE_CONFLICT", [{ name: "order_id", reason: "noParcelToLabel" }]);
-    return render(model);
+    return render(model, format);
   }
 }
