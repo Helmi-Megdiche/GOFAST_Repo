@@ -20338,6 +20338,8 @@ export interface operations {
                 late?: boolean;
                 /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
                 limit?: components["parameters"]["Limit"];
+                /** @description R503 (P01). `delivery_failed`: only the orders with at least one parcel in that state now, the parcels `parcels.delivery_failed` of getMerchantDashboard counts. */
+                parcel_status?: "delivery_failed";
                 /** @description Staff only. From P2 (#221), a customer who sends it gets 400 VALIDATION_FAILED `staffOnly`. The search box of the list (A02, "numéro, client, téléphone"): a tracking number or its prefix, or an E.164 phone (exact, sender or recipient). Names (at least 3 characters, trigram index) are searched from P2. A `q` of 1 or 2 characters that is not a tracking prefix answers an empty page (no 400). */
                 q?: string;
                 /** @description Staff only. From P2 (#221), a customer who sends it gets 400 VALIDATION_FAILED `staffOnly`. Repeatable. Keeps the orders of any of these services. */

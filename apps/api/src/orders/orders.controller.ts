@@ -50,6 +50,7 @@ type ListParams = {
   to?: string;
   tracking?: string;
   weight_price?: "pending";
+  parcel_status?: "delivery_failed";
   cursor?: string;
   limit?: number | string;
   // BO-03 (GH-221): the staff filters, as the query string gives them (the guard has checked them against the contract).
@@ -128,6 +129,7 @@ export class OrdersController {
       to: query.to,
       tracking: query.tracking,
       weight_price: query.weight_price,
+      parcel_status: query.parcel_status,
       cursor: query.cursor,
       limit,
       q: query.q,

@@ -134,6 +134,11 @@ get:
       description: "R208 (RA9). `pending`: only the orders whose new price waits for the merchant's answer (`weight_price.status`)."
       x-cahier: addition
       schema: { type: string, enum: [pending] }
+    - name: parcel_status
+      in: query
+      description: "R503 (P01). `delivery_failed`: only the orders with at least one parcel in that state now, the parcels `parcels.delivery_failed` of getMerchantDashboard counts."
+      x-cahier: addition
+      schema: { type: string, enum: [delivery_failed] }
     - name: q
       in: query
       description: >-
