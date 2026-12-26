@@ -676,7 +676,7 @@ describe("RA7 BO-01: the server closes what is settled", () => {
   it("RA7 BO-01: attemptsExhausted stays while a parcel waits after its last try, closes on the return or a final order", async () => {
     const exhaust = async (parcel: string) => {
       await env.q(
-        "update core.parcels set attempts = core.delivery_attempts_max(), status = 'delivery_failed' where id = $1",
+        "update core.parcels p set attempts = o.delivery_attempts_max, status = 'delivery_failed' from core.orders o where o.id = p.order_id and p.id = $1",
         [parcel],
       );
       return (

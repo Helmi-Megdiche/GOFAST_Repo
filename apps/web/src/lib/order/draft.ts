@@ -82,6 +82,11 @@ export type ApiQuoteInfo = {
     returnFeeMillimes: number;
     travelFeeMillimes: number;
   };
+  /**
+   * D8 (ZA3): above this declared value the code is required; the order keeps it. Absent from a draft saved before it: its quote was made
+   * with no threshold, so it reads as null.
+   */
+  codeValueThresholdMillimes?: number | null;
 };
 
 /**
@@ -290,6 +295,7 @@ const quoteShape = z
             travelFeeMillimes: millimes.nonnegative(),
           })
           .optional(),
+        codeValueThresholdMillimes: millimes.nonnegative().nullable().optional(),
       })
       .optional(),
   })

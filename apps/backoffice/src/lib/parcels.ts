@@ -91,7 +91,7 @@ export function parcelActions(
   const lostable = PARCEL_NEXT[status].includes("lost");
   return {
     receive: act && status === "taken",
-    retry: act && status === "delivery_failed" && !returnProposed(parcel.attempts),
+    retry: act && status === "delivery_failed" && !returnProposed(parcel),
     returnIt: act && (status === "delivery_failed" || status === "at_depot"),
     handBack: act && status === "returning",
     found: act && status === "lost",
@@ -144,7 +144,7 @@ export function agentValidationState(
   return request.open ? "waiting" : "over";
 }
 
-type Step = Pick<ParcelRow, "next_action" | "attempts">;
+type Step = Pick<ParcelRow, "next_action" | "attempts" | "attempts_max">;
 
 /** The name of the next step: a parcel at the depot that never failed waits for its first delivery, not for a new try. */
 export const nextLabel = (row: Step): ParcelStep | null =>
@@ -161,7 +161,7 @@ export type PriceRefusal = "priceRefused" | "priceRefusedTaken" | "priceRefusedO
 export function priceRefusal(
   parcel: Step & { status: ParcelStatus } & Partial<Pick<ParcelDetail, "weight_price">>,
 ): PriceRefusal | null {
-  if (parcel.weight_price?.status !== "refused" || returnProposed(parcel.attempts)) return null;
+  if (parcel.weight_price?.status !== "refused" || returnProposed(parcel)) return null;
   if (parcel.next_action === "awaitMerchant") return "priceRefusedOther";
   if (parcel.next_action !== "decideReturn") return null;
   return parcel.status === "taken" ? "priceRefusedTaken" : "priceRefused";
@@ -175,7 +175,7 @@ export function explainKey(
 ): ParcelStep | "receive" | "found" | "orderOver" | PriceRefusal | "awaitValidation" | "none" {
   const refusal = priceRefusal(parcel);
   if (refusal) return refusal;
-  if (parcel.next_action === "decideReturn" && !returnProposed(parcel.attempts)) return "orderOver";
+  if (parcel.next_action === "decideReturn" && !returnProposed(parcel)) return "orderOver";
   const step = nextLabel(parcel);
   if (step) return step;
   // LIV-07: the card above asks for the call, so this one does not say there is nothing to do.

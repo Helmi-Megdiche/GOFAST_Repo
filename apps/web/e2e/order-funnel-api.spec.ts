@@ -490,6 +490,19 @@ test("R504 R505 T43 W15: the fees shown are the quote's, even when the catalog s
   await expect(freightBox(page)).toHaveAccessibleName(/6,400/);
 });
 
+test("D8 R401 ZA3 W15: a declared value above the quote's threshold shows the agent-by-phone proof", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  // fillParcel declares 48,500 TND.
+  api.state.quote = { codeThreshold: 40_000 };
+  await start(page);
+  await toReview(page);
+  await expect(main(page)).toContainText(
+    "Code envoyé au destinataire ; à défaut, validation par un agent au téléphone, avec signature et photo",
+  );
+});
+
 test("R504 R505 W15: a new quote with the same total and other fees needs a new acceptance", async ({
   page,
 }) => {

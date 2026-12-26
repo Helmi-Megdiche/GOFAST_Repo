@@ -5,6 +5,7 @@ import { recipientSlotOffer, type RecipientSlotSettings } from "./recipient-slot
 const S: RecipientSlotSettings = {
   answerDelayHours: 24,
   depotKeepingHours: 48,
+  attemptsMax: 2,
   windows: [
     { start: "08:00", end: "10:00" },
     { start: "10:00", end: "12:00" },
@@ -18,6 +19,18 @@ const FAIL = "2026-11-10T14:00:00.000Z";
 const at = (iso: string) => Date.parse(iso);
 
 describe("SUI-03 R503 recipientSlotOffer", () => {
+  it("ZA3 D2: with the least keeping time (24 h), a failure at any hour leaves a window to offer", () => {
+    for (let hour = 0; hour < 24; hour += 1) {
+      const failed = Date.parse("2026-11-10T00:00:00Z") + hour * 3_600_000;
+      const offer = recipientSlotOffer(
+        [{ attempts: 1, lastFailureAt: new Date(failed).toISOString() }],
+        failed + 60_000,
+        { ...S, answerDelayHours: 1, depotKeepingHours: 24 },
+      );
+      expect(offer?.windows.length, `failure at ${hour} h UTC`).toBeGreaterThan(0);
+    }
+  });
+
   it("lists the windows after now, up to the keeping time, earliest first, with the answer limit", () => {
     const o = recipientSlotOffer(
       [{ attempts: 1, lastFailureAt: FAIL }],
@@ -58,6 +71,15 @@ describe("SUI-03 R503 recipientSlotOffer", () => {
       S,
     )!;
     expect(o.answerBy).toBe("2026-11-11T14:00:00.000Z");
+  });
+  it.each([1, 3])("R501 attemptsMax %i decides which parcels have a try left", (attemptsMax) => {
+    const offer = (attempts: number) =>
+      recipientSlotOffer([{ attempts, lastFailureAt: FAIL }], at("2026-11-10T14:30:00Z"), {
+        ...S,
+        attemptsMax,
+      });
+    expect(offer(attemptsMax - 1)).not.toBeNull();
+    expect(offer(attemptsMax)).toBeNull();
   });
   it("several parcels: answer limit from the latest failure, windows end by the earliest + keeping time", () => {
     const o = recipientSlotOffer(

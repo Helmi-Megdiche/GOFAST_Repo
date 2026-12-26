@@ -32,6 +32,7 @@ const locked = (over: Partial<LockedParcel> = {}): LockedParcel => ({
   orderStatus: "in_transit",
   parcelStatus: "in_transit",
   attempts: 1,
+  attemptsMax: 2,
   parcels: [
     { id: "p1", status: "in_transit" },
     { id: "p2", status: "in_transit" },
@@ -485,6 +486,7 @@ describe("GH-26 R4 B1 DR08: assign and unassign decisions", () => {
     orderStatus: "confirmed",
     driverEligible: true,
     parcels: [],
+    attemptsMax: 2,
     driverReasons: [],
     activeMission: null,
     ...over,

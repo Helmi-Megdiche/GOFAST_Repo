@@ -74,6 +74,8 @@ export type LockedAssign = {
   activeMission: { id: string; status: MissionStatus } | null;
   /** The parcels of the order, for the leg (assignableLeg). */
   parcels: { status: ParcelStatus; attempts: number }[];
+  /** R501: the order's own maximum. */
+  attemptsMax: number;
 };
 /** `core.lock_mission`: the mission and the state of its order, under the lock. */
 export type LockedMission = {
@@ -115,6 +117,8 @@ export type LockedParcel = {
   orderStatus: OrderStatus;
   parcelStatus: ParcelStatus;
   attempts: number;
+  /** R501: the order's own maximum. */
+  attemptsMax: number;
   /** Every parcel of the order, by id, to derive the order outcome (nextOrderOutcome). */
   parcels: { id: string; status: ParcelStatus }[];
   /** An accepted or arrived pickup mission: the driver still has the parcels. */
@@ -263,7 +267,8 @@ export const assignDecision =
   (f: LockedAssign): AssignDecision => {
     if (f.activeMission) throw conflict("order", "alreadyAssigned");
     // R301, R501, R503: a pickup to make, or a delivery that waits (the database decides the same leg again under the locks).
-    if (!assignableLeg(f.orderStatus, f.parcels)) throw conflict("order", "notAssignable");
+    if (!assignableLeg(f.orderStatus, f.parcels, f.attemptsMax))
+      throw conflict("order", "notAssignable");
     if (!f.driverEligible)
       throw new ApiError("RULE_REFUSED", [{ name: "driver_id", reason: "notADriver" }]);
     // R305: `positionLost` and `callOnly` refuse the app only; a phone assignment (the dispatcher calls the driver) goes past them.
@@ -537,10 +542,11 @@ export class DispatchService {
             parcel: { id, order_id: f.orderId, status: f.parcelStatus, attempts: f.attempts },
           };
         if (body.from !== f.parcelStatus) throw conflict("from", "staleFrom");
-        const checked = checkStaffParcelMove("handBack", {
-          status: f.parcelStatus,
-          attempts: f.attempts,
-        });
+        const checked = checkStaffParcelMove(
+          "handBack",
+          { status: f.parcelStatus, attempts: f.attempts },
+          f.attemptsMax,
+        );
         if ("refused" in checked) throw conflict("from", "notReturning");
         const after = f.parcels.map((p) => (p.id === id ? to : p.status));
         return {
@@ -585,10 +591,11 @@ export class DispatchService {
           };
         if (body.from !== f.parcelStatus) throw conflict("from", "staleFrom");
         if (kind === "receive" && f.pickupOpen) throw conflict("from", "pickupOpen");
-        const checked = checkStaffParcelMove(kind, {
-          status: f.parcelStatus,
-          attempts: f.attempts,
-        });
+        const checked = checkStaffParcelMove(
+          kind,
+          { status: f.parcelStatus, attempts: f.attempts },
+          f.attemptsMax,
+        );
         if ("refused" in checked) {
           if (checked.refused === "attemptsExhausted")
             throw new ApiError("RULE_REFUSED", [{ name: "attempts", reason: "attemptsExhausted" }]);

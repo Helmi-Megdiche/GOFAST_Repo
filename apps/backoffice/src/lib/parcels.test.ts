@@ -112,6 +112,7 @@ const parcel = (over: Partial<ParcelDetail>): ParcelDetail => ({
   position: 1,
   parcel_count: 1,
   attempts: 1,
+  attempts_max: 2,
   last_failure: null,
   recipient_slot: null,
   sender_name: null,
@@ -198,6 +199,7 @@ describe("parcelActions", () => {
   it("T18 R501 offers no new try after the last one", () => {
     expect(on({ attempts: 2 })).not.toContain("retry");
     expect(on({ attempts: 2 })).toContain("returnIt");
+    expect(on({ attempts: 2, attempts_max: 3 })).toContain("retry");
   });
   it.each(["customer_service", "management", "accountant", "cashier"] as const)(
     "DR10 DR11 the %s gets no action",
@@ -476,7 +478,12 @@ describe("R208 RA9: the price a merchant has to accept", () => {
   });
 
   it("R208 RA9: a refused price is explained as such, not as an order that is over", () => {
-    const step = { next_action: "decideReturn" as const, attempts: 0, status: "at_depot" as const };
+    const step = {
+      next_action: "decideReturn" as const,
+      attempts: 0,
+      attempts_max: 2,
+      status: "at_depot" as const,
+    };
     const price = {
       status: "refused" as const,
       previous_total_millimes: 9500,

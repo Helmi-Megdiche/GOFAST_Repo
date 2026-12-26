@@ -286,6 +286,7 @@ Quote:
       arrival_pinned,
       surcharge,
       announced_fees,
+      code_value_threshold_millimes,
       quoted_at,
       expires_at,
     ]
@@ -358,6 +359,11 @@ Quote:
             ceiling_millimes:
               oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
     announced_fees: { $ref: "#/AnnouncedFees" }
+    code_value_threshold_millimes:
+      description: >-
+        D8, R401 (ZA3). An order whose declared value is above this (strictly) needs the recipient's code, or an agent's validation by phone. The
+        setting when the quote is made; the order made from this quote keeps it. Null: no declared value asks for it.
+      oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
     quoted_at: { $ref: "common.yaml#/UtcTimestamp" }
     expires_at: { $ref: "common.yaml#/UtcTimestamp" }
 AnnouncedFees:

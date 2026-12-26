@@ -3,7 +3,7 @@ post:
   summary: Send a parcel back to the sender
   description: >-
     DR10, R501, R503. Staff decide a return after a failed delivery, or for a parcel at the depot, with a required reason, whatever the number of
-    attempts. The parcel goes to `returning`. The 24 h without an answer (R503) that starts a return by itself is the worker's, not this route's.
+    attempts. The parcel goes to `returning`. The time without an answer (R503) that starts a return by itself is the worker's, not this route's.
     Replay by state: a parcel already `returning` answers 200 again with no new event. Refusals, with nothing written: 409 STATE_CONFLICT, reason
     `staleFrom` (the parcel is not in `from`) or `notReturnable`.
   tags: [dispatch]

@@ -43,6 +43,7 @@ ParcelDetail:
       position,
       parcel_count,
       attempts,
+      attempts_max,
       last_failure,
       recipient_slot,
       sender_name,
@@ -71,6 +72,10 @@ ParcelDetail:
     parcel_count: { type: integer, minimum: 1 }
     attempts:
       { type: integer, minimum: 0, description: The delivery attempts that failed so far (R501). }
+    attempts_max:
+      type: integer
+      minimum: 1
+      description: The deliveries this order allows (R501), kept from its creation. Once `attempts` reaches it, only a return is left.
     last_failure:
       description: Null when the parcel never failed.
       oneOf: [{ $ref: "mission.yaml#/ParcelFailure" }, { type: "null" }]

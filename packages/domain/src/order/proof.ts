@@ -1,5 +1,3 @@
-import { PROOF_VALUE_THRESHOLD_MILLIMES } from "./constants";
-
 /** Proof level of a parcel (ADR-1, section 4 table), weakest to strongest. */
 export const PROOF_LEVELS = [
   "codeOrPhotoWithPosition",
@@ -13,40 +11,39 @@ export type ProofLevel = (typeof PROOF_LEVELS)[number];
  * - ordinary parcel, no COD: recipient code, or photo with position
  * - fragile parcel: code, or signature and photo
  * - COD: code; failing that, an agent validates by phone, with signature and photo
+ * - declared value above the threshold: as COD
  * COD wins over fragile (it is the stricter rule).
  */
 export type ProofRule = "codeOrPhotoPosition" | "codeOrSignaturePhoto" | "codeElseAgentPhone";
 
-export type ProofResult = {
-  rule: ProofRule;
-  /**
-   * Above (strictly, as the cahier says) the declared-value threshold a stronger proof may apply. GOFAST has not fixed the
-   * threshold (null), so this stays false and there is no UI for it. Question listed in the PR.
-   */
-  aboveValueThreshold: boolean;
-};
+export type ProofResult = { rule: ProofRule };
 
+/**
+ * `threshold`: the order's own declared-value threshold (an admin setting, stamped on the quote and the order), null for none.
+ * Strictly above it, as the cahier says.
+ */
 export function proofFor(
   parcel: { fragile: boolean; cod: boolean; declaredValueMillimes: number | null },
-  threshold: number | null = PROOF_VALUE_THRESHOLD_MILLIMES,
+  threshold: number | null,
 ): ProofResult {
-  const rule: ProofRule = parcel.cod
-    ? "codeElseAgentPhone"
-    : parcel.fragile
-      ? "codeOrSignaturePhoto"
-      : "codeOrPhotoPosition";
-  const aboveValueThreshold =
+  const above =
     threshold != null &&
     parcel.declaredValueMillimes != null &&
     parcel.declaredValueMillimes > threshold;
-  return { rule, aboveValueThreshold };
+  const rule: ProofRule =
+    parcel.cod || above
+      ? "codeElseAgentPhone"
+      : parcel.fragile
+        ? "codeOrSignaturePhoto"
+        : "codeOrPhotoPosition";
+  return { rule };
 }
 
 /** Proof level of a parcel (ADR-1): the strongest rule that applies wins. */
 export function proofLevelFor(
   parcel: { fragile: boolean; codMillimes: number | null },
   order: { totalDeclaredValueMillimes: number | null; strongerProofRequested: boolean },
-  threshold: number | null = PROOF_VALUE_THRESHOLD_MILLIMES,
+  threshold: number | null,
 ): ProofLevel {
   if (handoverCodeRequired(parcel, order, threshold))
     return "codeOrAgentPhoneWithSignatureAndPhoto";
@@ -58,7 +55,7 @@ export function proofLevelFor(
 export function handoverCodeRequired(
   parcel: { fragile: boolean; codMillimes: number | null },
   order: { totalDeclaredValueMillimes: number | null; strongerProofRequested: boolean },
-  threshold: number | null = PROOF_VALUE_THRESHOLD_MILLIMES,
+  threshold: number | null,
 ): boolean {
   if (parcel.codMillimes != null) return true;
   return (

@@ -1,4 +1,3 @@
-import { DELIVERY_ATTEMPTS_MAX } from "@fastgo/domain";
 import { Logger } from "@nestjs/common";
 import { sql } from "drizzle-orm";
 import ar from "@fastgo/i18n/messages/ar.json" with { type: "json" };
@@ -80,7 +79,7 @@ export async function prepareRecipientSms(
       final = !(
         (
           await own.execute(
-            sql`select core.recipient_retry_left(${row.payload.order_id}::uuid, ${DELIVERY_ATTEMPTS_MAX}::integer) as left`,
+            sql`select core.recipient_retry_left(${row.payload.order_id}::uuid) as left`,
           )
         ).rows[0] as { left: boolean }
       ).left;

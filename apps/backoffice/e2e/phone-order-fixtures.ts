@@ -122,6 +122,7 @@ export const QUOTE: Quote = {
     return_fee_millimes: 5_000,
     travel_fee_millimes: 5_000,
   },
+  code_value_threshold_millimes: null,
   quoted_at: "2026-12-10T08:00:00Z",
   expires_at: "2026-12-10T08:15:00Z",
 };

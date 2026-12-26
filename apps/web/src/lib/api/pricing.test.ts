@@ -86,6 +86,7 @@ const quote: Quote = {
     return_fee_millimes: 6_000,
     travel_fee_millimes: 7_000,
   },
+  code_value_threshold_millimes: 40_000,
   quoted_at: "2026-11-05T09:00:00.000Z",
   expires_at: "2026-11-05T09:15:00.000Z",
 };
@@ -340,6 +341,7 @@ describe("api pricing: quote", () => {
         returnFeeMillimes: 6_000,
         travelFeeMillimes: 7_000,
       },
+      codeValueThresholdMillimes: 40_000,
     });
     expect(answer.quote.surcharges).toEqual([]);
   });

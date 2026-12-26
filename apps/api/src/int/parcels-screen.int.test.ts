@@ -14,7 +14,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Db } from "../db/index.ts";
 import { bundledSpecPath } from "../http/spec.ts";
 import { runWeightSms } from "../dispatch/weight-sms.ts";
-import { PROVISIONAL } from "../provisional.ts";
 import { runOfferTimeouts } from "../dispatch/offer-timeouts.ts";
 import { type Env, type Res, ORIGIN, startDelivery } from "./driver-delivery-setup.ts";
 
@@ -557,7 +556,7 @@ describe("BO-08 DR09 one parcel (GET /v1/parcels/{id})", () => {
       recipient_name: "Leila Destinataire",
       next_action: "awaitRecipient",
       deadline_at: new Date(
-        at.getTime() + PROVISIONAL.recipientAnswerHours * 3_600_000,
+        at.getTime() + 24 * 3_600_000, // the order's answer time (the setting's first value)
       ).toISOString(),
       claim_ref: ref,
       weight_declared_g: 800,
@@ -843,31 +842,37 @@ describe("BO-08 RV-02 the deadline has one rule", () => {
             for (const failedAt of [null, "2027-03-10T09:00:00.000Z"])
               for (const slotStart of [null, "2027-03-11T07:00:00.000Z"])
                 for (const price of [null, "pending", "refused"])
-                  cases.push({
-                    status,
-                    orderStatus,
-                    attempts,
-                    lossOpen,
-                    failedAt,
-                    slotStart,
-                    price,
-                  });
-    const answer = PROVISIONAL.recipientAnswerHours;
-    const keep = PROVISIONAL.depotKeepingHours;
+                  for (const attemptsMax of [1, 2, 3])
+                    cases.push({
+                      attemptsMax,
+                      status,
+                      orderStatus,
+                      attempts,
+                      lossOpen,
+                      failedAt,
+                      slotStart,
+                      price,
+                    });
+    const answer = 24;
+    const keep = 48;
     const got = await rows(
       `select n.action, n.deadline_at from jsonb_array_elements($1::jsonb) with ordinality as c(v, i)
         cross join lateral core.parcel_next_step(v ->> 'status', (v ->> 'attempts')::int, (v ->> 'lossOpen')::boolean, (v ->> 'failedAt')::timestamptz,
-          (v ->> 'slotStart')::timestamptz, v ->> 'orderStatus', $2, $3, v ->> 'price') n order by c.i`,
+          (v ->> 'slotStart')::timestamptz, v ->> 'orderStatus', $2, $3, (v ->> 'attemptsMax')::int, v ->> 'price') n order by c.i`,
       [JSON.stringify(cases), answer, keep],
     );
     expect(
       got.map((r) => ({ action: r.action, deadlineAt: r.deadline_at?.toISOString() ?? null })),
-    ).toEqual(cases.map((c) => parcelNextStep(c, { answerHours: answer, keepHours: keep })));
+    ).toEqual(
+      cases.map((c) =>
+        parcelNextStep(c, { answerHours: answer, keepHours: keep, attemptsMax: c.attemptsMax }),
+      ),
+    );
   });
 
   it("DR09 the other definers and helpers are not open to the app login", async () => {
     const r = await env.one(
-      `select has_function_privilege('fastgo_app', 'core.parcel_facts(uuid[],integer,integer)', 'execute') as facts,
+      `select has_function_privilege('fastgo_app', 'core.parcel_facts(uuid[])', 'execute') as facts,
               has_function_privilege('fastgo_app', 'core.parcel_tab_members()', 'execute') as members,
               has_function_privilege('fastgo_app', 'core.sms_weight_payload(uuid,uuid,integer)', 'execute') as sms`,
     );
