@@ -113,6 +113,8 @@ const EXPECTED: Record<string, Expect> = {
   "core.delivery_ratings": { app: [], ro: "none", rls: true },
   // ESP-07 (0157): the chat of a delivery, written and read by the definers of fastgo_order_writer only; no staff role reads it.
   "core.delivery_messages": { app: [], ro: "none", rls: true },
+  // ZB7 (0186): the staff's internal notes on an order, added and read by the definers of fastgo_order_writer only.
+  "core.order_notes": { app: [], ro: "none", rls: true },
   "core.zones": REFERENCE,
   "core.services": REFERENCE,
   // ADM2 (0083): the price grids and their rows. A contract grid is a commercial secret: read under RLS (the commercial staff), written by
@@ -881,10 +883,27 @@ const DRIVER_WRITER: Record<string, Rights> = {
   "core.accounts": {
     c: {
       // 0106 (BO-11): the list reads the name and the phone; the opening of a registration moves a driver's number.
-      SELECT: ["full_name", "id", "phone_e164", "role", "status"],
+      // 0185 (ZB3): the day the access was closed, and the end of the driver's sessions.
+      SELECT: [
+        "closed_at",
+        "full_name",
+        "id",
+        "phone_e164",
+        "role",
+        "sessions_valid_from",
+        "status",
+      ],
       INSERT: ["full_name", "kind", "phone_e164", "role"],
       // The lock of the account row (0033), and since 0106 the number of a driver: the policy lets it through on driver rows, for Logistique and Admin only.
-      UPDATE: ["phone_e164", "updated_at"],
+      // 0185 (ZB3): the name, and the access closed or opened again, under the same policy.
+      UPDATE: [
+        "closed_at",
+        "full_name",
+        "phone_e164",
+        "sessions_valid_from",
+        "status",
+        "updated_at",
+      ],
     },
   },
   "core.driver_phone_registrations": {
@@ -1368,6 +1387,8 @@ const ORDER_WRITER: Record<string, Rights> = {
   "core.delivery_ratings": { t: ["INSERT", "SELECT"], c: { UPDATE: ["comment"] } },
   // ESP-07 (0157): the chat definers; a message is only marked read, and the purge and R105 delete.
   "core.delivery_messages": { t: ["DELETE", "INSERT", "SELECT"], c: { UPDATE: ["read_at"] } },
+  // ZB7 (0186): a note is never changed; R105 deletes.
+  "core.order_notes": { t: ["DELETE", "INSERT", "SELECT"] },
   // FE-13 (0135): the definers that store, send to and forget the browsers of an account.
   "core.push_subscriptions": { t: ["DELETE", "INSERT", "SELECT", "UPDATE"] },
   // RA7 (0113): the list, the PATCH and the worker's close of the alerts of staff; no insert (the alerts are raised by the cash writer's).

@@ -15,6 +15,10 @@ get:
   parameters:
     - $ref: "../parameters.yaml#/Cursor"
     - $ref: "../parameters.yaml#/Limit"
+    - name: closed
+      in: query
+      description: "`true`: the drivers whose access is closed (`closeDriverAccess`), and only them. Without it, the others."
+      schema: { type: boolean, default: false }
   responses:
     "200":
       description: One page.

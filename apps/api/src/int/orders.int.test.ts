@@ -296,6 +296,7 @@ describe("definer functions", () => {
       "accounts_release_claims", // BOR3 (0091), #420: a trigger
       "add_driver_application_file", // GH-62 (0121)
       "add_mileage", // GES-07 (0149)
+      "add_order_note", // ZB7 (0186)
       "address_book_backfill",
       "agent_validation_json", // RA2 (0111): internal
       "answer_weight_price", // RA9 (0126): the merchant's answer
@@ -320,6 +321,7 @@ describe("definer functions", () => {
       "campaign_reach", // BO-18 (0172)
       "campaigns_prepare", // BO-18 (0172)
       "can_reset_password",
+      "cancel_driver_registration", // ZB3 (0185), as the six others of the end of a driver
       "cancel_order",
       "cash_weight_price_moved", // R208 (0129): a trigger function
       "claim_actor",
@@ -340,6 +342,7 @@ describe("definer functions", () => {
       "claim_staff_lock", // BO-12 (0088)
       "claim_staff_view", // BO-12 (0088)
       "close_account",
+      "close_driver", // ZB3 (0185)
       "close_empty_delivery", // #436 (0097): internal, ends a delivery mission with nothing left
       "close_former_member", // QH2 (0174): owned by fastgo_account_writer, called by the app
       "close_merchant_quote", // GES-10 (0179)
@@ -404,6 +407,7 @@ describe("definer functions", () => {
       "document_proofs", // GES-02 (0133)
       "document_upload_key", // GES-02 (0133)
       "document_uploads", // GES-02 (0133)
+      "driver_access_check", // ZB3 (0185)
       "driver_account_exists", // GH-290 (0044): staff read, owned by fastgo_order_writer
       "driver_application_documents", // GH-62 (0121)
       "driver_application_file", // GH-62 (0121)
@@ -436,6 +440,7 @@ describe("definer functions", () => {
       "driver_registration_wrong_code",
       "driver_renewals_total", // RB4 (0119): owned by fastgo_driver_writer, called by the app
       "driver_sign_in_row",
+      "driver_work_open", // ZB3 (0185): internal, owned by fastgo_order_writer
       "drivers_report", // XB3 (0139): as delays_report
       "drop_push_subscription", // CLX6 (0135): the worker only
       "edit_order", // BO-04 DR06 (0059): the whole write of an edit, owned by fastgo_order_writer, called by the app; it re-checks role, state and missions
@@ -445,6 +450,7 @@ describe("definer functions", () => {
       "equipment_rows", // GES-07 (0149)
       "erase_chat_messages", // ESP-07 (0157, R105): a trigger of the account's close
       "erase_customer_documents", // GES-02 (0133)
+      "erase_order_notes", // ZB7 (0186, R105): a trigger of the account's close
       "erase_rating_comments", // ESP-07 (0145, R105): a trigger of the account's close
       "expire_claim_uploads", // GH-413 (0110): the unsent uploads, as expire_proof_files
       "expire_documents", // GES-02 (0133)
@@ -472,6 +478,7 @@ describe("definer functions", () => {
       "live_parcel_unchanged", // RA2 (0111): internal, called by the two definers of RA2
       "live_status_enqueue", // LIVE2 (0064): the trigger of core.status_events, writes the live state events
       "lock_assign",
+      "lock_driver", // ZB3 (0185): internal
       "lock_loss",
       "lock_mission",
       "lock_order",
@@ -506,6 +513,7 @@ describe("definer functions", () => {
       "order_driver", // SUI-06 (0151)
       "order_event_actors",
       "order_freight_recorded", // LIV-08 (0166): owned by fastgo_cash_writer, for core.recipient_link_view
+      "order_note_list", // ZB7 (0186)
       "order_phone_account",
       "order_proof_file", // BOR3 (0091)
       "order_proof_rows", // BOR3 (0091)
@@ -599,7 +607,9 @@ describe("definer functions", () => {
       "remove_member",
       "remove_mileage", // GES-07 (0149)
       "remove_supplier_purchase", // GES-10 (0180)
+      "rename_driver", // ZB3 (0185)
       "reopen_claim",
+      "reopen_driver", // ZB3 (0185)
       "reply_claim",
       "reply_claim_staff", // BO-12 (0088)
       "request_agent_validation", // RA2 (0111): the driver asks
@@ -743,6 +753,17 @@ describe("definer functions", () => {
       }
       // ESP-07 (0145, R105): a trigger of the account's close; nobody calls it.
       if (f.proname === "erase_rating_comments") {
+        expect(f, f.proname).toMatchObject({
+          owner: "fastgo_order_writer",
+          app: false,
+          ro: false,
+          worker: false,
+        });
+        expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
+        continue;
+      }
+      // ZB7 (0186, R105): a trigger of the account's close; nobody calls it.
+      if (f.proname === "erase_order_notes") {
         expect(f, f.proname).toMatchObject({
           owner: "fastgo_order_writer",
           app: false,
@@ -1077,6 +1098,13 @@ describe("definer functions", () => {
         "create_driver",
         "open_driver_registration",
         "driver_list_rows",
+        // ZB3 (0185): the end of a driver; lock_driver is internal
+        "cancel_driver_registration",
+        "close_driver",
+        "driver_access_check",
+        "lock_driver",
+        "rename_driver",
+        "reopen_driver",
         "driver_register_device",
         "driver_registration_open",
         "driver_registration_wrong_code",
@@ -1138,6 +1166,11 @@ describe("definer functions", () => {
             "create_driver",
             "open_driver_registration",
             "driver_list_rows",
+            "cancel_driver_registration", // ZB3 (0185), as the four below
+            "close_driver",
+            "driver_access_check",
+            "rename_driver",
+            "reopen_driver",
             "driver_renewals_total",
             "save_vehicle", // GES-03
             "vehicle_renewals_total",
@@ -1220,6 +1253,8 @@ describe("definer functions", () => {
         "driver_ratings", // ESP-07 (0145), as the four below
         "order_rating",
         "rate_order",
+        "add_order_note", // ZB7 (0186)
+        "order_note_list",
         "order_chat", // ESP-07 (0157), as the five below
         "mission_chat",
         "send_order_message",
@@ -1265,6 +1300,7 @@ describe("definer functions", () => {
         "driver_account_exists",
         "driver_block_reasons",
         "driver_performance", // RB4 (0119)
+        "driver_work_open", // ZB3 (0185): internal, called by close_driver
         "edit_order", // BO-04 DR06 (0059)
         "dispatch_actor",
         "dispatch_choices", // BO-15 (0132)
@@ -1453,6 +1489,7 @@ describe("definer functions", () => {
           "zone_label",
           "driver_planning_days",
           "loss_json", // GH-26: internal, called by the other definers only
+          "driver_work_open", // ZB3: internal, called by close_driver only
           "driver_block_reasons", // GH-290: internal, called by lock_assign and assign_mission only
           "dispatch_actor", // GH-293: internal, called by the dispatch reads only
           "dispatch_waiting",

@@ -263,3 +263,19 @@ export const pendingFee = (over: Partial<FailedPickupRow> = {}): FailedPickupRow
   fee_millimes: 5000,
   ...over,
 });
+
+/** ZB7: the notes of an order as the API answers them, newest first. The second account holds no name. */
+export const NOTES: components["schemas"]["OrderNote"][] = [
+  {
+    id: "9c1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0d02",
+    text: "Le client préfère être appelé avant la livraison.\nSonner deux fois.",
+    author_name: "Mehdi K.",
+    created_at: "2026-12-10T11:05:00Z",
+  },
+  {
+    id: "9c1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0d01",
+    text: "Colis fragile : " + "référence-sans-espace-".repeat(4),
+    author_name: null,
+    created_at: "2026-12-10T08:15:00Z",
+  },
+];

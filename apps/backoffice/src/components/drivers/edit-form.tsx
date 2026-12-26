@@ -29,11 +29,14 @@ export function EditForm({
   profile,
   zones,
   onSaved,
+  onAccessClosed,
   onActivity,
 }: {
   profile: DriverProfile;
   zones: Zone[];
   onSaved: () => void;
+  /** ZB3: the access was closed in the meantime, nothing was saved. */
+  onAccessClosed: () => void;
   /** Any edit or new send clears the notice of the previous save. */
   onActivity: () => void;
 }) {
@@ -92,6 +95,9 @@ export function EditForm({
         return;
       case "unauthorized":
         reloadSession();
+        return;
+      case "accessClosed":
+        onAccessClosed();
         return;
       case "invalid": {
         const named = answer.fields.filter((f): f is FormField => f !== "form");

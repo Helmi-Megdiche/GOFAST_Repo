@@ -296,13 +296,16 @@ const CASES: Case[] = [
     screen: "rounds, two days on (BO-15)",
     role: "logistics",
     path: `/fr/tournees?jour=${DAY}`,
-    setup: (page, role) =>
-      fakeApi(page, {
+    setup: async (page, role) => {
+      // The address leaves out today: on the real date, this failed on the day two days after DAY.
+      await page.clock.setFixedTime(`${DAY}T10:00:00Z`);
+      return fakeApi(page, {
         me: me(role),
         queue: { status: 200, body: { items: [], next_cursor: null } },
         zones: { status: 200, body: { items: [] } },
         handlers: [answers({ "/v1/rounds": { day: DAY, items: [LAC, MARSA].map(summary) } })],
-      }),
+      });
+    },
     pick: async (page) => {
       await button(page, "Jour suivant").click();
       await button(page, "Jour suivant").click();

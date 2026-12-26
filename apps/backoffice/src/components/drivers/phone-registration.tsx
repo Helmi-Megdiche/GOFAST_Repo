@@ -4,11 +4,20 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
 import { Alert, Button, Field, Input } from "@fastgo/ui";
 import { formatPhone, normalizePhone } from "@fastgo/domain";
-import { openPhoneRegistration, type RegistrationAnswer } from "@/lib/drivers";
+import {
+  cancelPhoneRegistration,
+  openPhoneRegistration,
+  type DriverWriteFailure,
+  type RegistrationAnswer,
+} from "@/lib/drivers";
 import { DateTime } from "../format";
 import { useSession } from "../session";
 
-type Refused = Exclude<RegistrationAnswer, { status: "ok" | "unauthorized" | "activePhone" }>;
+type Refused = Exclude<
+  RegistrationAnswer,
+  { status: "ok" | "unauthorized" | "activePhone" | "accessClosed" }
+>;
+type NotStopped = Exclude<DriverWriteFailure["status"], "unauthorized">;
 
 /**
  * DR19 G, LIV-01: lets a driver who has no phone register one. The end of an open registration is the API's (`phone_registration_until`),
@@ -24,7 +33,9 @@ export function PhoneRegistration({
   driverId: string;
   phone: string;
   until: string | null;
-  onDone: (what: "registrationOpened" | "activePhone") => void;
+  onDone: (
+    what: "registrationOpened" | "registrationCancelled" | "activePhone" | "accessClosed",
+  ) => void;
   onActivity: () => void;
 }) {
   const t = useTranslations("backoffice.drivers.detail.devices.register");
@@ -34,6 +45,7 @@ export function PhoneRegistration({
   const [badNumber, setBadNumber] = useState(false);
   const [refused, setRefused] = useState<Refused | null>(null);
   const [busy, setBusy] = useState(false);
+  const [notStopped, setNotStopped] = useState<NotStopped | null>(null);
   const sending = useRef(false);
   // Cancel or Escape closes the form: the focus goes back to the button that opened it.
   const refocus = useRef(false);
@@ -50,6 +62,7 @@ export function PhoneRegistration({
     setNumber(formatPhone(phone) || phone);
     setBadNumber(false);
     setRefused(null);
+    setNotStopped(null);
     setOpen(true);
   };
   const cancel = () => {
@@ -75,13 +88,36 @@ export function PhoneRegistration({
         onDone("registrationOpened");
         return;
       case "activePhone":
-        onDone("activePhone");
+      case "accessClosed":
+        onDone(answer.status);
         return;
       case "unauthorized":
         reloadSession();
         return;
       default:
         setRefused(answer);
+    }
+  };
+
+  /** ZB3: closes an open registration. No confirmation: it can be opened again. */
+  const stop = async () => {
+    if (sending.current) return;
+    sending.current = true;
+    setBusy(true);
+    setNotStopped(null);
+    onActivity();
+    const answer = await cancelPhoneRegistration(client, driverId);
+    sending.current = false;
+    setBusy(false);
+    switch (answer.status) {
+      case "ok":
+        onDone("registrationCancelled");
+        return;
+      case "unauthorized":
+        reloadSession();
+        return;
+      default:
+        setNotStopped(answer.status);
     }
   };
 
@@ -142,16 +178,29 @@ export function PhoneRegistration({
           </div>
         </form>
       ) : (
-        <Button
-          id={opener}
-          size="sm"
-          variant={until ? "secondary" : "primary"}
-          className="self-start"
-          onClick={start}
-        >
-          {until ? t("restart") : t("action")}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button id={opener} size="sm" variant={until ? "secondary" : "primary"} onClick={start}>
+            {until ? t("restart") : t("action")}
+          </Button>
+          {until ? (
+            <Button size="sm" variant="secondary" disabled={busy} onClick={() => void stop()}>
+              {busy ? t("stopping") : t("stop")}
+            </Button>
+          ) : null}
+        </div>
       )}
+      {notStopped && !open ? (
+        <Alert tone="error">
+          <span className="flex flex-col items-start gap-2">
+            {notStopped === "unsure" ? t("stopUnsure") : t(`errors.${notStopped}`)}
+            {notStopped === "busy" || notStopped === "unavailable" || notStopped === "unsure" ? (
+              <Button size="sm" variant="secondary" disabled={busy} onClick={() => void stop()}>
+                {t("retry")}
+              </Button>
+            ) : null}
+          </span>
+        </Alert>
+      ) : null}
     </>
   );
 }

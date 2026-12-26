@@ -1164,6 +1164,25 @@ describe("GH-49 driver routes", () => {
     expect(required("DriverListItem")).toContain("phone_registration_until");
   });
 
+  it("ZB3 BO-11 DR19 R702: the end of a driver: Logistique and Admin, replay by state, the refusals are named", () => {
+    for (const id of [
+      "updateDriver",
+      "closeDriverAccess",
+      "reopenDriverAccess",
+      "cancelDriverPhoneRegistration",
+    ]) {
+      expect((op(id)!.op["x-roles"] as string[]).slice().sort(), id).toEqual([
+        "admin",
+        "logistics",
+      ]);
+      expect(op(id)!.op["x-replay"], id).toBe("state");
+      expect(answerRef(id, "200"), id).toBe(schemaRef("DriverListItem"));
+    }
+    for (const word of ["openMission", "parcelsHeld", "openCashSession", "R105"])
+      expect(description("closeDriverAccess")).toContain(word);
+    expect(required("DriverListItem")).toContain("access_closed_at");
+  });
+
   it("POST /v1/sessions points to the driver sign-in instead of saying it does not exist", () => {
     const text = description("createSession");
     expect(text).toContain("POST /v1/driver/sessions");
@@ -2567,7 +2586,8 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
     expect(get.op["x-cahier"]).toBe("addition");
     expect(patch.op["x-cahier"]).toBe("addition");
     expect(patch.op["x-replay"]).toBe("state");
-    expect(Object.keys(patch.op.responses as Json)).not.toContain("409");
+    // ZB3: a closed access refuses the change (`accessClosed`).
+    expect(Object.keys(patch.op.responses as Json)).toContain("409");
   });
 
   it("R302 G-41 GES-03: the profile has zones, the licence and the vehicle of the driver; the papers are the vehicle's", () => {
@@ -2830,6 +2850,8 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
       .map((o) => o.id)
       .sort();
     expect(additions).toEqual([
+      "cancelDriverPhoneRegistration", // ZB3, with closeDriverAccess, reopenDriverAccess and updateDriver
+      "closeDriverAccess",
       "createDriver",
       "getDispatchMap",
       "getDriver",
@@ -2846,7 +2868,9 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
       "listDrivers",
       "listRoundDrivers",
       "openDriverPhoneRegistration",
+      "reopenDriverAccess",
       "setDriverWeeklyHours",
+      "updateDriver",
       "updateDriverProfile",
     ]);
   });
@@ -2865,6 +2889,7 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
 
   it("BO-11 GH-223: a driver row has the profile fields and the paper states, no device id", () => {
     expect(Object.keys(props("DriverListItem")).sort()).toEqual([
+      "access_closed_at", // ZB3
       "device_platform",
       "driver_id",
       "inspection_until",
@@ -3001,6 +3026,64 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
       "driver_first_name",
     ]);
     expect(Object.keys(props("RecipientRating"))).toEqual(["state", "stars"]);
+  });
+
+  it("ZB7: the notes of an order are read and written by the five of DR03 with their session; no read of anyone else carries one", () => {
+    for (const [id, method, replay] of [
+      ["listOrderNotes", "GET", "none"],
+      ["createOrderNote", "POST", "key"],
+    ]) {
+      const o = find(id!);
+      expect([o.method, o.path, o.op["x-replay"], o.op["x-cahier"]]).toEqual([
+        method,
+        "/v1/orders/{id}/notes",
+        replay,
+        "addition",
+      ]);
+      expect([...(rolesOf(id!) as string[])].sort(), id).toEqual(
+        ["admin", "agent", "customer_service", "logistics", "operations"].sort(),
+      );
+      // no security of its own: the session cookie, never a bearer (driver, app, partner)
+      expect(o.op.security, id).toBeUndefined();
+    }
+
+    // Every schema that the other reads of an order, and the webhooks, can answer with.
+    const reached = new Set<string>();
+    const properties = new Set<string>();
+    const walk = (node: unknown, owner: string): void => {
+      if (!node || typeof node !== "object") return;
+      const n = node as Json;
+      if (typeof n.$ref === "string") {
+        const name = refName(n.$ref);
+        if (reached.has(name)) return;
+        reached.add(name);
+        walk(schemas[name], name);
+        return;
+      }
+      for (const key of Object.keys((n.properties ?? {}) as Json))
+        if (/note/i.test(key)) properties.add(`${owner}.${key}`);
+      for (const value of Object.values(n)) walk(value, owner);
+    };
+    for (const id of [
+      "getOrder",
+      "listOrders",
+      "getTracking",
+      "getRecipientLink",
+      "getRecipientLinkDriver",
+      "getPartnerOrder",
+      "listPartnerOrders",
+      "listMissions",
+    ])
+      walk((find(id).op.responses as Json)["200"], id);
+    for (const name of ["OrderStaff", "WebhookEvent"]) {
+      expect(schemas[name], name).toBeDefined();
+      walk({ $ref: `#/components/schemas/${name}` }, name);
+    }
+    for (const name of ["OrderDetail", "OrderStaff", "PublicTracking", "PartnerOrder"])
+      expect(reached).toContain(name);
+    expect([...reached].filter((n) => n.startsWith("OrderNote"))).toEqual([]);
+    // the one note that exists there is of an address (the driver reads it at the door), not of the team
+    expect([...properties].sort()).toEqual(["MissionStop.note"]);
   });
 
   it("ESP-07 XC4: the chat is between the customer who ordered and the driver of the mission; no staff, no link, no phone, no name of the customer", () => {

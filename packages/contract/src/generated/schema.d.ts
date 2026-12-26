@@ -1834,7 +1834,7 @@ export interface paths {
         };
         /**
          * Read one driver account with the state of their papers
-         * @description Addition to the cahier (BO-11 driver profile screen; the table has no route for drivers). Returns the same row as one entry of `GET /v1/drivers`. DR19: Direction, Opérations, Logistique and Admin read; every other role gets 403. Unknown driver: 404.
+         * @description Addition to the cahier (BO-11 driver profile screen; the table has no route for drivers). Returns the same row as one entry of `GET /v1/drivers`. DR19: Direction, Opérations, Logistique and Admin read; every other role gets 403. A driver whose access is closed is read too (`access_closed_at`). Unknown driver: 404.
          */
         get: operations["getDriver"];
         put?: never;
@@ -1842,7 +1842,11 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Correct a driver's name
+         * @description Addition to the cahier (BO-11 "dossier"). DR19: Logistique and Admin only. Changes the name everywhere it is shown, on past deliveries too. The number changes with `openDriverPhoneRegistration`, the zones and the licence with `updateDriverProfile`. Replay by state: the name the driver already has changes nothing and answers 200. Written in the audit log, without the names. 404 for an unknown driver; 409 STATE_CONFLICT with the field `driver` and the reason `accessClosed` while the access is closed (PROVISIONAL).
+         */
+        patch: operations["updateDriver"];
         trace?: never;
     };
     "/v1/drivers/{id}/cash": {
@@ -1859,6 +1863,26 @@ export interface paths {
         get: operations["getDriverCash"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/drivers/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close a driver's access
+         * @description Addition to the cahier (BO-11; it says nothing of the end of a driver). DR19: Logistique and Admin only. In one step: the phone is removed and its sessions end (as `deleteDevice`), an open phone registration is cancelled, the driver goes off duty and gets no offer any more, and their vehicle is free for another driver. The name, the number, the deliveries, the cash and the ratings are kept and still read; `listDrivers` shows the driver with `closed=true` only. This is not the closing of an account (R105): nothing is erased (PROVISIONAL). `reopenDriverAccess` undoes it. Equipment given to the driver stays on their record. Replay by state: an access already closed answers 200. Written in the audit log. Refused, with nothing written, by 409 STATE_CONFLICT on the field `driver`, one entry for each reason that applies: `openMission` (an offer or a mission not finished), `parcelsHeld` (parcels the driver still carries: picked up, on the road, not delivered, or going back to the sender without the depot; PROVISIONAL) and `openCashSession` (cash not handed over, a count the driver has not confirmed, R702, or a gap not decided, R704). A right count that the driver leaves without an answer holds it back for the delay of the setting `cash_answer_hours` only (PROVISIONAL). Unknown driver: 404.
+         */
+        post: operations["closeDriverAccess"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1896,10 +1920,14 @@ export interface paths {
         put?: never;
         /**
          * Let a driver register their phone
-         * @description Addition to the cahier (LIV-01 "appareil reconnu"; team decision, #189: Logistique registers the phone in the back-office, an SMS code at the first launch, then the PIN; one phone per driver). DR19: Logistique and Admin only. For 72 hours (PROVISIONAL), one phone can be enrolled for this driver with the code sent to `phone` (`sendDriverRegistrationCode`, `registerDriverPhone`). No SMS leaves now. `phone` becomes the number of the driver when it differs (a new SIM card, a typing mistake). Calling again starts the 72 hours again and replaces the previous registration. Written in the audit log. Refusals, with nothing written: 404 for an unknown driver; 409 STATE_CONFLICT with the field `phone` and the reason `activePhone` while the driver has an enrolled phone: remove it first (`DELETE /v1/devices/{id}`, DR20); 422 RULE_REFUSED with the field `phone` and the reason `phoneTaken` when another account has that phone (R101); 429, see `createDriver`.
+         * @description Addition to the cahier (LIV-01 "appareil reconnu"; team decision, #189: Logistique registers the phone in the back-office, an SMS code at the first launch, then the PIN; one phone per driver). DR19: Logistique and Admin only. For 72 hours (PROVISIONAL), one phone can be enrolled for this driver with the code sent to `phone` (`sendDriverRegistrationCode`, `registerDriverPhone`). No SMS leaves now. `phone` becomes the number of the driver when it differs (a new SIM card, a typing mistake). Calling again starts the 72 hours again and replaces the previous registration. Written in the audit log. Refusals, with nothing written: 404 for an unknown driver; 409 STATE_CONFLICT with the field `phone` and the reason `activePhone` while the driver has an enrolled phone: remove it first (`DELETE /v1/devices/{id}`, DR20), or the field `driver` and the reason `accessClosed` when the driver's access is closed; 422 RULE_REFUSED with the field `phone` and the reason `phoneTaken` when another account has that phone (R101); 429, see `createDriver`.
          */
         post: operations["openDriverPhoneRegistration"];
-        delete?: never;
+        /**
+         * Cancel an open phone registration
+         * @description Addition to the cahier (LIV-01, BO-11). DR19: Logistique and Admin only. Ends the registration opened by `openDriverPhoneRegistration`: a code already sent no longer enrols a phone. Replay by state: with no open registration, nothing changes and the answer is 200. The phone a driver has already registered stays: remove it with `deleteDevice`. Written in the audit log. Unknown driver: 404.
+         */
+        delete: operations["cancelDriverPhoneRegistration"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1944,7 +1972,7 @@ export interface paths {
         head?: never;
         /**
          * Change a driver's zones and licence
-         * @description Addition to the cahier (R302). DR19: Logistique and Admin only. Replay by state: sending values the profile already has changes nothing and answers 200. `zones` replaces the whole list; every id must be an active délégation, else 400 VALIDATION_FAILED on `zones`. The end of the licence is typed by staff. The vehicle and its papers change with `updateVehicle` (GES-03). Unknown driver: 404.
+         * @description Addition to the cahier (R302). DR19: Logistique and Admin only. Replay by state: sending values the profile already has changes nothing and answers 200. `zones` replaces the whole list; every id must be an active délégation, else 400 VALIDATION_FAILED on `zones`. The end of the licence is typed by staff. The vehicle and its papers change with `updateVehicle` (GES-03). Unknown driver: 404. 409 STATE_CONFLICT with the field `driver` and the reason `accessClosed` while the access is closed.
          */
         patch: operations["updateDriverProfile"];
         trace?: never;
@@ -1969,6 +1997,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/drivers/{id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reopen a driver's access
+         * @description Addition to the cahier (BO-11; PROVISIONAL, it does not say whether a driver may come back). DR19: Logistique and Admin only. Undoes `closeDriverAccess`: the driver is on the list again with their number, zones and licence, with no phone and no vehicle. They sign in only after `openDriverPhoneRegistration` and a new first launch. Replay by state: an access already open answers 200. Written in the audit log. Unknown driver: 404.
+         */
+        post: operations["reopenDriverAccess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/drivers/{id}/weekly-hours": {
         parameters: {
             query?: never;
@@ -1979,7 +2027,7 @@ export interface paths {
         get?: never;
         /**
          * Write a driver's weekly hours
-         * @description Addition to the cahier (LIV-11, screen A13). DR19: Logistique and Admin only. The whole week, replacing the previous one. Replay by state. The hours are information for the driver: they open or close no right to a mission (R302 reads `on_duty`). The same weekday twice, or an end that is not after the start, is a 400. Unknown driver: 404. Refusal: 422 RULE_REFUSED on `shifts.<n>.zone_ids` with `notADriverZone`.
+         * @description Addition to the cahier (LIV-11, screen A13). DR19: Logistique and Admin only. The whole week, replacing the previous one. Replay by state. The hours are information for the driver: they open or close no right to a mission (R302 reads `on_duty`). The same weekday twice, or an end that is not after the start, is a 400. Unknown driver: 404. 409 STATE_CONFLICT with the field `driver` and the reason `accessClosed` while the access is closed. Refusal: 422 RULE_REFUSED on `shifts.<n>.zone_ids` with `notADriverZone`.
          */
         put: operations["setDriverWeeklyHours"];
         post?: never;
@@ -3460,6 +3508,30 @@ export interface paths {
         get: operations["getOrderDriver"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the internal notes of an order
+         * @description ZB7 (mockup A03 "Note interne", "Visible par l'équipe seulement"). Addition to the cahier (its route table names no note). The staff who open an order (DR03) read them, on any order. No other read of this API gives a note, says that there is one, or counts them: not the order itself, its slip, its labels, the tracking, the recipient's link, the driver's missions, the partner API, the webhooks or the live channel. An unknown order answers 404. Answers `Cache-Control: no-store`.
+         */
+        get: operations["listOrderNotes"];
+        put?: never;
+        /**
+         * Add an internal note to an order
+         * @description ZB7 (mockup A03, button "Ajouter"). Addition to the cahier. The order may be in any state, over or canceled too; nothing of the order changes. PROVISIONAL (the cahier is silent): everyone who opens an order writes (DR03, so the customer service too); a note is signed and dated, and is never changed or removed, a correction is a new note; 100 notes per order, then 409 STATE_CONFLICT (field `note`, reason `tooManyNotes`); the notes of a customer's own orders are erased when the account closes (R105), as the delivery instructions, and none is added afterwards (409, field `note`, reason `accountClosed`).
+         */
+        post: operations["createOrderNote"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7955,6 +8027,10 @@ export interface components {
             /** @description True when `handover_due_at` is past. A late driver gets no new cash mission (R304). */
             late: boolean;
         };
+        /** @description BO-11. What `updateDriver` changes. */
+        DriverChange: {
+            name: string;
+        };
         /** @description BO-11. A new driver account (`createDriver`). */
         DriverCreate: {
             name: string;
@@ -8035,6 +8111,8 @@ export interface components {
         };
         /** @description BO-11. One driver account of the back-office drivers screen: the identity, the duty, the profile fields of `DriverProfile` and the state of the papers. It carries no PIN and never the phone's secret `device_id`. */
         DriverListItem: {
+            /** @description Since when the driver's access is closed (`closeDriverAccess`). Null while it is open. */
+            access_closed_at: components["schemas"]["UtcTimestamp"] | null;
             /** @description The platform of the driver's device with the most recent `last_seen_at` (`ios` needs the app open to send positions, R305). A device's platform is the one recorded when it was enrolled (`registerDriverPhone`). Null when no device is enrolled. */
             device_platform: ("android" | "ios") | null;
             driver_id: components["schemas"]["ResourceId"];
@@ -10072,6 +10150,27 @@ export interface components {
             items: components["schemas"]["Order"][];
             /** @description Pass it as `cursor` for the next page. Null on the last page. */
             next_cursor: string | null;
+        };
+        /** @description An internal note of the staff on an order (A03 "Note interne"). */
+        OrderNote: {
+            /** @description The staff member who wrote it. Null when the account holds no name. */
+            author_name: string | null;
+            created_at: components["schemas"]["UtcTimestamp"];
+            id: components["schemas"]["ResourceId"];
+            text: string;
+        };
+        /** @description The note is stored. The text is not repeated, so the kept answer of the Idempotency-Key holds none of it. */
+        OrderNoteAdded: {
+            created_at: components["schemas"]["UtcTimestamp"];
+            id: components["schemas"]["ResourceId"];
+        };
+        OrderNoteInput: {
+            /** @description Trimmed by the server; blank after trimming answers 400 `required`. */
+            text: string;
+        };
+        OrderNoteList: {
+            /** @description Every note of the order, the newest first. */
+            items: components["schemas"]["OrderNote"][];
         };
         OrderParcel: {
             attempts: number;
@@ -16799,6 +16898,8 @@ export interface operations {
     listDrivers: {
         parameters: {
             query?: {
+                /** @description `true`: the drivers whose access is closed (`closeDriverAccess`), and only them. Without it, the others. */
+                closed?: boolean;
                 /** @description The `next_cursor` of the previous page. */
                 cursor?: components["parameters"]["Cursor"];
                 /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
@@ -16884,6 +16985,39 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    updateDriver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of a driver account. */
+                id: components["parameters"]["DriverId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DriverChange"];
+            };
+        };
+        responses: {
+            /** @description The driver, with the name as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverListItem"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     getDriverCash: {
         parameters: {
             query?: never;
@@ -16909,6 +17043,35 @@ export interface operations {
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    closeDriverAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of a driver account. */
+                id: components["parameters"]["DriverId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The driver, with `access_closed_at` set. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverListItem"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -16972,6 +17135,34 @@ export interface operations {
             409: components["responses"]["StateConflict"];
             422: components["responses"]["RuleRefused"];
             429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    cancelDriverPhoneRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of a driver account. */
+                id: components["parameters"]["DriverId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The driver, with `phone_registration_until` null. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverListItem"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -17060,6 +17251,7 @@ export interface operations {
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -17082,6 +17274,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DriverRatings"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    reopenDriverAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of a driver account. */
+                id: components["parameters"]["DriverId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The driver, with `access_closed_at` null. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverListItem"];
                 };
             };
             400: components["responses"]["ValidationFailed"];
@@ -17120,6 +17340,7 @@ export interface operations {
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
             422: components["responses"]["RuleRefused"];
             500: components["responses"]["InternalError"];
         };
@@ -19846,6 +20067,68 @@ export interface operations {
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listOrderNotes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["OrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The notes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderNoteList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createOrderNote: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. 409 STATE_CONFLICT with the field `request` and the reason `answerLost` (#438): the first call with this key wrote something and its answer could not be kept; nothing is done again; read the list or the item before sending with a new key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["OrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderNoteInput"];
+            };
+        };
+        responses: {
+            /** @description The note is stored. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderNoteAdded"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
             500: components["responses"]["InternalError"];
         };
     };

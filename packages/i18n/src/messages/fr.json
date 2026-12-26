@@ -2519,7 +2519,24 @@
         "zoneAll": "Toutes les zones",
         "zoneLoading": "Chargement…",
         "zoneUnlisted": "Zone choisie, absente de la liste",
-        "zonesError": "Impossible de charger les zones."
+        "zonesError": "Impossible de charger les zones.",
+        "labels": {
+          "button": "Imprimer les étiquettes",
+          "busy": "Préparation…",
+          "column": "Sélection",
+          "selectOrder": "Sélectionner la commande {number}",
+          "selectPage": "Sélectionner les commandes de cette page",
+          "selected": "{count, plural, one {# commande sélectionnée} other {# commandes sélectionnées}}",
+          "clear": "Tout désélectionner",
+          "limit": "Maximum atteint : {max} commandes par impression.",
+          "none": "Cochez d'abord les commandes à imprimer.",
+          "errors": {
+            "nothingToPrint": "Aucun colis des commandes cochées n'est encore à étiqueter.",
+            "notFound": "Une commande cochée n'existe plus. Désélectionnez tout et recommencez.",
+            "forbidden": "Vous n'avez pas le droit d'imprimer ces étiquettes.",
+            "unavailable": "Impossible d'imprimer les étiquettes. Réessayez."
+          }
+        }
       },
       "detail": {
         "back": "Commandes",
@@ -2556,12 +2573,10 @@
         "parcelColumns": {
           "code": "Code",
           "type": "Type",
-          "weight": "Poids déclaré",
-          "measured": "Poids mesuré",
           "status": "Statut",
-          "attempts": "Tentatives",
           "proof": "Preuve",
-          "cod": "Contre-remboursement"
+          "cod": "Contre-remboursement",
+          "weights": "Poids"
         },
         "proofCaptured": "Reçue le <date></date>",
         "proofNone": "Pas encore",
@@ -2613,7 +2628,35 @@
           "customer": "<date></date>, client",
           "staff": "<date></date>, équipe",
           "driver": "<date></date>, livreur"
-        }
+        },
+        "notes": {
+          "title": "Note interne",
+          "label": "Note interne",
+          "placeholder": "Visible par l'équipe seulement",
+          "add": "Ajouter",
+          "added": "Note ajoutée.",
+          "by": "<name></name>, <date></date>",
+          "listLabel": "Notes de la commande",
+          "loading": "Chargement des notes…",
+          "empty": "Aucune note.",
+          "error": "Impossible de charger les notes.",
+          "retry": "Réessayer",
+          "errors": {
+            "blank": "Écrivez la note.",
+            "tooLong": "{max} caractères au maximum.",
+            "invalid": "Ce texte contient un caractère non accepté.",
+            "tooManyNotes": "Cette commande a déjà {max} notes : aucune autre ne peut être ajoutée.",
+            "busy": "La demande est encore en cours. Réessayez dans un instant.",
+            "keyReused": "Cette demande a déjà été envoyée avec un autre contenu. Rechargez la page.",
+            "forbidden": "Vous n'avez pas le droit d'ajouter une note à cette commande.",
+            "notFound": "Commande introuvable. Actualisez la page.",
+            "unavailable": "Le service ne répond pas. La note est peut-être enregistrée : relisez la liste des notes avant de réessayer.",
+            "accountClosed": "Le client a fermé son compte : aucune note ne peut plus être ajoutée à cette commande."
+          }
+        },
+        "weightDeclared": "Déclaré : <weight></weight>",
+        "weightMeasured": "Mesuré : <weight></weight>",
+        "attemptsCount": "Tentatives : <n></n>"
       },
       "actions": {
         "confirm": "Confirmer",
@@ -3325,7 +3368,14 @@
         "pagination": "Pages des livreurs",
         "previous": "Précédent",
         "next": "Suivant",
-        "summary": "{count, plural, one {# livreur sur cette page} other {# livreurs sur cette page}} · Page {page}"
+        "summary": "{count, plural, one {# livreur sur cette page} other {# livreurs sur cette page}} · Page {page}",
+        "filterLabel": "Accès des livreurs",
+        "filters": {
+          "active": "Actifs",
+          "closed": "Accès fermés"
+        },
+        "accessClosed": "Accès fermé",
+        "emptyClosed": "Aucun accès fermé."
       },
       "platform": {
         "android": "Android",
@@ -3448,7 +3498,12 @@
               "busy": "Le serveur est occupé : rien n'a changé. Réessayez.",
               "unavailable": "Le service ne répond pas : rien n'a changé.",
               "unsure": "La connexion a été coupée : l'enregistrement est peut-être ouvert. Réessayez, c'est sans risque."
-            }
+            },
+            "stop": "Annuler l'enregistrement",
+            "stopping": "Annulation…",
+            "stopped": "Enregistrement annulé.",
+            "stopUnsure": "La connexion a été coupée : l'enregistrement est peut-être encore ouvert. Réessayez, c'est sans risque.",
+            "retry": "Réessayer"
           }
         },
         "documentsTitle": "Documents",
@@ -3557,6 +3612,60 @@
               "confirm": "Quitter",
               "keep": "Continuer"
             }
+          }
+        },
+        "closed": {
+          "badge": "Accès fermé",
+          "since": "Accès fermé depuis le <date></date>. L'historique reste consultable.",
+          "stale": "L'accès de ce livreur a été fermé entre-temps : rien n'a été enregistré."
+        },
+        "rename": {
+          "action": "Corriger le nom",
+          "label": "Nom du livreur",
+          "invalid": "Indiquez un nom de 1 à 120 caractères.",
+          "cancel": "Annuler",
+          "submit": "Enregistrer le nom",
+          "sending": "Enregistrement…",
+          "saved": "Nom corrigé.",
+          "errors": {
+            "forbidden": "Votre rôle ne permet pas de modifier ce nom.",
+            "notFound": "Ce livreur n'existe plus.",
+            "busy": "Le serveur est occupé : rien n'a été enregistré. Réessayez.",
+            "unavailable": "Le service ne répond pas : rien n'a été enregistré.",
+            "unsure": "La connexion a été coupée : le nom n'est peut-être pas enregistré. Réessayez, c'est sans risque."
+          }
+        },
+        "access": {
+          "title": "Accès du livreur",
+          "openText": "Quand un livreur ne travaille plus avec nous, fermez son accès.",
+          "close": "Fermer l'accès",
+          "confirmTitle": "Fermer l'accès de ce livreur ?",
+          "confirmText": "Son téléphone est retiré et il est déconnecté tout de suite. Il ne reçoit plus de proposition et son véhicule redevient libre. L'équipement reste à son nom, l'historique aussi. Vous pourrez rouvrir l'accès plus tard.",
+          "cancel": "Annuler",
+          "confirm": "Oui, fermer l'accès",
+          "closing": "Fermeture…",
+          "done": "Accès fermé.",
+          "closedText": "Si vous rouvrez l'accès, il faudra enregistrer le téléphone à nouveau et redonner un véhicule.",
+          "reopen": "Rouvrir l'accès",
+          "reopening": "Réouverture…",
+          "reopened": "Accès rouvert.",
+          "refused": {
+            "openMission": "Une mission ou une proposition est encore ouverte : elle doit d'abord se terminer. Une proposition peut être retirée.",
+            "parcelsHeld": "Des colis sont encore chez le livreur : enregistrez-les au dépôt, ou leur remise à l'expéditeur.",
+            "openCashSession": "La caisse n'est pas soldée."
+          },
+          "links": {
+            "dispatch": "Ouvrir le dispatch",
+            "parcels": "Ouvrir les colis",
+            "cash": "Voir les caisses"
+          },
+          "errors": {
+            "forbidden": "Votre rôle ne permet pas de changer cet accès.",
+            "notFound": "Ce livreur n'existe plus.",
+            "busy": "Le serveur est occupé : rien n'a changé. Réessayez.",
+            "unavailable": "Le service ne répond pas : rien n'a changé.",
+            "unsure": "La connexion a été coupée : la demande a peut-être abouti. Réessayez, c'est sans risque.",
+            "retry": "Réessayer"
           }
         }
       },
@@ -5259,6 +5368,8 @@
         "contact_created": "Message de contact reçu",
         "customerLookup": "Recherche d'un client",
         "deliveryValidated": "Remise validée par téléphone",
+        "driver_access_closed": "Accès d'un livreur fermé",
+        "driver_access_reopened": "Accès d'un livreur rouvert",
         "driver_account_created": "Compte livreur créé",
         "driverApplication_received": "Candidature de livreur reçue",
         "driverApplication_accepted": "Candidature de livreur acceptée",
@@ -5268,6 +5379,7 @@
         "driver_device_enrolled": "Téléphone de livreur enregistré",
         "driver_device_removed": "Téléphone de livreur retiré",
         "driver_phone_registrationOpened": "Enregistrement d'un téléphone de livreur ouvert",
+        "driver_name_changed": "Nom d'un livreur corrigé",
         "driver_phone_registrationClosed": "Enregistrement d'un téléphone de livreur fermé",
         "lossDeclared": "Déclaration de perte",
         "lossValidated": "Validation de perte",

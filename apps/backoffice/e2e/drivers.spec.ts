@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page, type WebSocketRoute } from "@playwright/test";
 import { messages } from "@fastgo/i18n";
 import { LOCALES, VIEWPORTS, alertOf, checkPage, fakeApi, me } from "./helpers";
 import {
@@ -23,6 +23,8 @@ import {
   errorReply,
   planningOf,
   withDates,
+  CLOSED_AT,
+  GONE,
 } from "./drivers-fixtures";
 
 // 26c-6 BO-11, DR19, DR20, R302 (A12 list, A13 profile): zones, vehicle, papers and phones, against a faked /v1 (drivers-fixtures.ts).
@@ -862,10 +864,10 @@ for (const locale of LOCALES) {
       await checkPage(page, locale);
       await page.goto(`/${locale.code}/livreurs/${D_NEW}`);
       await expect(
-        page.locator("main section[aria-labelledby='devices-title'] button"),
+        page.locator("main section[aria-labelledby='devices-title'] button").first(),
       ).toBeVisible();
       await checkPage(page, locale);
-      await page.locator("main section[aria-labelledby='devices-title'] button").click();
+      await page.locator("main section[aria-labelledby='devices-title'] button").first().click();
       await expect(page.locator("main input[type='tel']")).toBeVisible();
       await checkPage(page, locale);
       expect(api.unexpected).toEqual([]);
@@ -1484,3 +1486,272 @@ test("LIV-11 A13 #537 Back on changed hours asks before closing", async ({ page 
   await expect(page).toHaveURL(/\/fr\/livreurs$/);
   await expect(dialog).toHaveCount(0);
 });
+
+// ZB3: the end of a driver (BO-11, DR19).
+
+const accessCard = (page: Page) => cardOf(page, "access-title");
+const identityCard = (page: Page) => cardOf(page, "identity-title");
+const closeButton = (page: Page) => page.getByRole("button", { name: "Fermer l'accès" });
+const confirmClose = (page: Page) => page.getByRole("button", { name: "Oui, fermer l'accès" });
+const notice = (page: Page, text: string) =>
+  page.locator("main div[tabindex='-1']").filter({ hasText: text });
+const driverRefusal = (...reasons: string[]) =>
+  errorReply(
+    409,
+    "STATE_CONFLICT",
+    reasons.map((reason) => ({ name: "driver", reason })),
+  );
+const ALL_REASONS = driverRefusal("openMission", "parcelsHeld", "openCashSession");
+
+async function expectClosedPage(page: Page) {
+  await expect(page.locator("main").getByText("Accès fermé", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Accès fermé depuis le/)).toBeVisible();
+  await expect(cardOf(page, "devices-title")).toHaveCount(0);
+  await expect(planningCard(page)).toHaveCount(0);
+  await expect(page.locator("main form")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Corriger le nom" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Modifier les horaires" })).toHaveCount(0);
+  await expect(page.getByText(/ne peut pas être assigné/)).toHaveCount(0);
+  await expect(documents(page).getByRole("link", { name: "Ouvrir la flotte" })).toHaveCount(0);
+  // The history stays: figures, papers and ratings.
+  await expect(documents(page)).toBeVisible();
+  await expect(activity(page)).toBeVisible();
+  await expect(cardOf(page, "ratings-title")).toBeVisible();
+}
+
+test("ZB3 BO-11 DR19 Logistique closes an access: confirmation, notice focused, the closed page", async ({
+  page,
+}) => {
+  const { fake, api } = await open(page, "logistics", D_SAMI);
+  await closeButton(page).click();
+  await expect(accessCard(page)).toContainText("Son téléphone est retiré");
+  // Escape and Annuler send nothing and give the focus back.
+  await page.keyboard.press("Escape");
+  await expect(closeButton(page)).toBeFocused();
+  await closeButton(page).click();
+  await accessCard(page).getByRole("button", { name: "Annuler" }).click();
+  await expect(closeButton(page)).toBeFocused();
+  expect(fake.state.ends).toEqual([]);
+  await closeButton(page).click();
+  await confirmClose(page).click();
+  await expect(notice(page, "Accès fermé.")).toBeFocused();
+  await expectClosedPage(page);
+  await expect(page.getByRole("button", { name: "Rouvrir l'accès" })).toBeVisible();
+  expect(fake.state.ends).toEqual([{ call: `POST /v1/drivers/${D_SAMI}/close`, body: null }]);
+  expect(api.unexpected).toEqual([]);
+});
+
+test("ZB3 BO-11 DR19 the three refusals are shown together, each with its page", async ({
+  page,
+}) => {
+  await open(page, "logistics", D_SAMI, { close: [ALL_REASONS] });
+  await closeButton(page).click();
+  await confirmClose(page).click();
+  const lines = alertOf(page).getByRole("listitem");
+  await expect(lines).toHaveCount(3);
+  await expect(lines.nth(0)).toContainText("Une mission ou une proposition est encore ouverte");
+  await expect(lines.nth(1)).toContainText("Des colis sont encore chez le livreur");
+  await expect(lines.nth(2)).toContainText("La caisse n'est pas soldée.");
+  for (const [name, path] of [
+    ["Ouvrir le dispatch", "/fr/dispatch"],
+    ["Ouvrir les colis", "/fr/colis"],
+    ["Voir les caisses", "/fr/caisses"],
+  ])
+    await expect(alertOf(page).getByRole("link", { name })).toHaveAttribute("href", path!);
+  await expect(page.locator("main").getByText("En service", { exact: true })).toBeVisible();
+});
+
+test("ZB3 BO-11 DR19 Admin, with no cash page, gets the cash refusal without a link", async ({
+  page,
+}) => {
+  await open(page, "admin", D_SAMI, { close: [driverRefusal("openCashSession")] });
+  await closeButton(page).click();
+  await confirmClose(page).click();
+  await expect(alertOf(page)).toContainText("La caisse n'est pas soldée.");
+  await expect(alertOf(page).getByRole("link")).toHaveCount(0);
+});
+
+test("ZB3 BO-11 DR19 a lost answer to a close says so, and try again sends the same call", async ({
+  page,
+}) => {
+  const { fake } = await open(page, "logistics", D_SAMI, {
+    close: [{ status: 504 }, { status: 200, body: SAMI }],
+  });
+  await closeButton(page).click();
+  await confirmClose(page).click();
+  await expect(alertOf(page)).toContainText("La connexion a été coupée");
+  await alertOf(page).getByRole("button", { name: "Réessayer" }).click();
+  await expect(notice(page, "Accès fermé.")).toBeFocused();
+  expect(fake.state.ends.map((e) => e.call)).toEqual([
+    `POST /v1/drivers/${D_SAMI}/close`,
+    `POST /v1/drivers/${D_SAMI}/close`,
+  ]);
+});
+
+test("ZB3 BO-11 DR19 a close that went through without its answer: no retry is left that would reopen the access", async ({
+  page,
+}) => {
+  const sockets: WebSocketRoute[] = [];
+  await page.routeWebSocket("**/v1/live", (ws) => {
+    sockets.push(ws);
+  });
+  const { fake } = await open(page, "logistics", D_SAMI, { close: [{ status: 504 }] });
+  await closeButton(page).click();
+  await confirmClose(page).click();
+  await expect(alertOf(page)).toContainText("La connexion a été coupée");
+  // The server did close it: the end of duty is a live event, and the page reads the driver again without being asked.
+  fake.state.drivers.find((d) => d.driver_id === D_SAMI)!.access_closed_at = CLOSED_AT;
+  await expect.poll(() => sockets.length).toBe(1);
+  const at = "2026-12-18T10:00:10Z";
+  sockets[0]!.send(JSON.stringify({ type: "ready", at, heartbeat_seconds: 25 }));
+  sockets[0]!.send(
+    JSON.stringify({
+      type: "event",
+      id: "00000000-0000-4000-8000-000000000001",
+      name: "driver.position",
+      at,
+      data: { driver_id: D_SAMI, on_duty: false },
+    }),
+  );
+  await expect(page.getByRole("button", { name: "Rouvrir l'accès" })).toBeVisible();
+  await expect(accessCard(page).getByRole("button", { name: "Réessayer" })).toHaveCount(0);
+  expect(fake.state.ends.map((e) => e.call)).toEqual([`POST /v1/drivers/${D_SAMI}/close`]);
+});
+
+test("ZB3 BO-11 DR19 reopening an access brings the page back", async ({ page }) => {
+  const { fake, api } = await open(page, "admin", GONE.driver_id, {
+    drivers: [GONE],
+    devices: [],
+  });
+  await expectClosedPage(page);
+  await expect(accessCard(page)).toContainText(
+    "il faudra enregistrer le téléphone à nouveau et redonner un véhicule",
+  );
+  await page.getByRole("button", { name: "Rouvrir l'accès" }).click();
+  await expect(notice(page, "Accès rouvert.")).toBeFocused();
+  await expect(cardOf(page, "devices-title")).toBeVisible();
+  await expect(closeButton(page)).toBeVisible();
+  await expect(page.locator("main").getByText("Hors service", { exact: true })).toBeVisible();
+  expect(fake.state.ends.map((e) => e.call)).toEqual([`POST /v1/drivers/${GONE.driver_id}/reopen`]);
+  expect(api.unexpected).toEqual([]);
+});
+
+test("ZB3 BO-11 DR19 the name is corrected: prefilled, checked, Escape cancels", async ({
+  page,
+}) => {
+  const { fake } = await open(page, "logistics", D_SAMI);
+  const opener = identityCard(page).getByRole("button", { name: "Corriger le nom" });
+  const field = page.getByRole("textbox", { name: "Nom du livreur" });
+  await opener.click();
+  await expect(field).toHaveValue("Sami T.");
+  await expect(field).toBeFocused();
+  await expect(field).toHaveAttribute("maxlength", "120");
+  await page.keyboard.press("Escape");
+  await expect(opener).toBeFocused();
+  await opener.click();
+  await field.fill("   ");
+  await page.getByRole("button", { name: "Enregistrer le nom" }).click();
+  await expect(identityCard(page)).toContainText("Indiquez un nom de 1 à 120 caractères.");
+  expect(fake.state.ends).toEqual([]);
+  await field.fill(" Sami Trabelsi ");
+  await page.getByRole("button", { name: "Enregistrer le nom" }).click();
+  await expect(notice(page, "Nom corrigé.")).toBeFocused();
+  await expect(page.locator("main h1")).toHaveText("Sami Trabelsi");
+  expect(fake.state.ends).toEqual([
+    { call: `PATCH /v1/drivers/${D_SAMI}`, body: { name: "Sami Trabelsi" } },
+  ]);
+});
+
+test("ZB3 BO-11 DR19 an access closed meanwhile: the write is refused and the page reads the driver again", async ({
+  page,
+}) => {
+  const { fake } = await open(page, "logistics", D_SAMI, {
+    rename: [driverRefusal("accessClosed")],
+  });
+  await identityCard(page).getByRole("button", { name: "Corriger le nom" }).click();
+  fake.state.drivers.find((d) => d.driver_id === D_SAMI)!.access_closed_at = CLOSED_AT;
+  await page.getByRole("button", { name: "Enregistrer le nom" }).click();
+  await expect(notice(page, "a été fermé entre-temps")).toBeFocused();
+  await expectClosedPage(page);
+});
+
+test("ZB3 BO-11 LIV-01 DR19 an open phone registration is cancelled without a confirmation", async ({
+  page,
+}) => {
+  const { fake } = await open(page, "logistics", D_NEW, {
+    drivers: [NEW_WAITING],
+    ...NO_PHONE,
+  });
+  await expect(waiting(page)).toBeVisible();
+  await page.getByRole("button", { name: "Annuler l'enregistrement" }).click();
+  await expect(notice(page, "Enregistrement annulé.")).toBeFocused();
+  await expect(waiting(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Annuler l'enregistrement" })).toHaveCount(0);
+  await expect(registerButton(page)).toBeVisible();
+  expect(fake.state.ends.map((e) => e.call)).toEqual([
+    `DELETE /v1/drivers/${D_NEW}/phone-registration`,
+  ]);
+});
+
+test("ZB3 BO-11 DR19 the closed list is in the address, from page one, without the renewals total", async ({
+  page,
+}) => {
+  const { api } = await open(page, "logistics", null, { drivers: [...DRIVERS, GONE] });
+  await expect(page.getByRole("link", { name: "Sami T." })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Karim R." })).toHaveCount(0);
+  await page.getByRole("tab", { name: "Accès fermés" }).click();
+  await expect(page).toHaveURL(/\/fr\/livreurs\?acces=fermes$/);
+  await expect(page.getByRole("link", { name: "Karim R." })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Sami T." })).toHaveCount(0);
+  await expect(page.getByRole("table").getByText("Accès fermé")).toBeVisible();
+  await expect(page.getByTestId("renewals-tile")).toHaveCount(0);
+  const last = api.calls.filter((c) => c.path === "/v1/drivers").at(-1)!;
+  expect(last.search).toBe("?limit=20&closed=true");
+  await page.reload();
+  await expect(page.getByRole("link", { name: "Karim R." })).toBeVisible();
+  await page.getByRole("tab", { name: "Actifs" }).click();
+  await expect(page).toHaveURL(/\/fr\/livreurs$/);
+  await expect(page.getByRole("link", { name: "Sami T." })).toBeVisible();
+});
+
+test("ZB3 BO-11 DR19 an empty closed list says so", async ({ page }) => {
+  await open(page, "logistics", null);
+  await page.getByRole("tab", { name: "Accès fermés" }).click();
+  await expect(page.getByText("Aucun accès fermé.")).toBeVisible();
+});
+
+for (const role of READ_ROLES) {
+  test(`ZB3 BO-11 DR19 ${role} sees the closed state and no button`, async ({ page }) => {
+    await open(page, role, GONE.driver_id, { drivers: [GONE] });
+    await expectClosedPage(page);
+    await expect(accessCard(page)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /accès/ })).toHaveCount(0);
+  });
+}
+
+for (const locale of LOCALES.filter((l) => l.code !== "en")) {
+  for (const viewport of VIEWPORTS) {
+    test(`ZB3 BO-11 DR19 confirmation, refusals, closed page and closed list in ${locale.code} at ${viewport.width}px: no horizontal scroll, axe`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      const fake = driversFake({ drivers: [...DRIVERS, GONE], close: [ALL_REASONS] });
+      const api = await fakeApi(page, { me: me("logistics"), handlers: [fake.handler] });
+      const card = page.locator("main section[aria-labelledby='access-title']");
+      await page.goto(`/${locale.code}/livreurs/${D_SAMI}`);
+      await card.getByRole("button").click();
+      await expect(card.getByRole("group")).toBeVisible();
+      await checkPage(page, locale);
+      await card.getByRole("group").getByRole("button").last().click();
+      await expect(card.getByRole("listitem")).toHaveCount(3);
+      await checkPage(page, locale);
+      await page.goto(`/${locale.code}/livreurs/${GONE.driver_id}`);
+      await expect(card.getByRole("button")).toBeVisible();
+      await checkPage(page, locale);
+      await page.goto(`/${locale.code}/livreurs?acces=fermes`);
+      await expect(page.getByRole("link", { name: "Karim R." })).toBeVisible();
+      await checkPage(page, locale);
+      expect(api.unexpected).toEqual([]);
+    });
+  }
+}

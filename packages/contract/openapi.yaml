@@ -170,6 +170,8 @@ paths:
     $ref: paths/order-rating.yaml
   /v1/orders/{id}/driver:
     $ref: paths/order-driver.yaml
+  /v1/orders/{id}/notes:
+    $ref: paths/order-notes.yaml
   /v1/orders/{id}/chat:
     $ref: paths/order-chat.yaml
   /v1/orders/{id}/chat/messages:
@@ -320,6 +322,10 @@ paths:
     $ref: paths/driver-cash.yaml
   /v1/drivers/{id}/phone-registration:
     $ref: paths/driver-phone-registration.yaml
+  /v1/drivers/{id}/close:
+    $ref: paths/driver-close.yaml
+  /v1/drivers/{id}/reopen:
+    $ref: paths/driver-reopen.yaml
   /v1/positions:
     $ref: paths/positions.yaml
   /v1/parcels/{id}/proofs:

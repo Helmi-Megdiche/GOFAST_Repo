@@ -254,11 +254,13 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "approveSettingChange",
       "assignMission",
       "assignRound",
+      "cancelDriverPhoneRegistration", // ZB3
       "cancelOrder",
       "cancelPayment",
       "cancelRound",
       "checkWeeklyControl",
       "closeAccountingMonth",
+      "closeDriverAccess", // ZB3
       "closeFormerMember",
       "closeMe",
       "closeMerchantQuote",
@@ -289,6 +291,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "createOfferOptOut",
       "createOrder",
       "createOrderImport",
+      "createOrderNote",
       "createParcelProof",
       "createPartnerOrder",
       "createPartnerWebhook",
@@ -460,6 +463,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "listInvoices",
       "listMerchantQuotes",
       "listMissions",
+      "listOrderNotes",
       "listOrders",
       "listParcels",
       "listPartnerOrders",
@@ -521,6 +525,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "reopenAccountingMonth",
       "reopenBankLine",
       "reopenCustomerRecord",
+      "reopenDriverAccess", // ZB3
       "reopenTicket",
       "requestAgentValidation",
       "rescheduleOrder",
@@ -548,6 +553,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "unassignMission",
       "updateAddress",
       "updateCustomerRecord",
+      "updateDriver", // ZB3
       "updateDriverProfile",
       "updateEquipment",
       "updateFleetExpense",

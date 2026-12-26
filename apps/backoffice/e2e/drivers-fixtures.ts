@@ -107,6 +107,7 @@ export const SAMI: DriverListItem = {
     inspection_until: "2026-11-30",
   }),
   phone_registration_until: null,
+  access_closed_at: null,
 };
 /** A driver never set up: no zone, no vehicle, no date. */
 export const NEWBIE: DriverListItem = {
@@ -124,6 +125,7 @@ export const NEWBIE: DriverListItem = {
   inspection_until: null,
   ...paperStates({ licence_until: null, insurance_until: null, inspection_until: null }),
   phone_registration_until: null,
+  access_closed_at: null,
 };
 export const READY: DriverListItem = {
   driver_id: D_LATE,
@@ -148,8 +150,24 @@ export const READY: DriverListItem = {
     inspection_until: "2027-02-10",
   }),
   phone_registration_until: null,
+  access_closed_at: null,
 };
 export const DRIVERS = [SAMI, NEWBIE, READY];
+
+/** 1 Dec 2026, 10:00 in Tunis. */
+export const CLOSED_AT = "2026-12-01T09:00:00Z";
+/** ZB3: a driver whose access was closed: off duty, no phone, no vehicle. */
+export const GONE: DriverListItem = {
+  ...SAMI,
+  driver_id: "6f1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0d05",
+  name: "Karim R.",
+  phone: "+21622123456",
+  on_duty: false,
+  device_platform: null,
+  vehicle: null,
+  vehicle_kind: null,
+  access_closed_at: CLOSED_AT,
+};
 
 export const profileOf = (d: DriverListItem): DriverProfile => ({
   driver_id: d.driver_id,
@@ -286,6 +304,11 @@ export function driversFake(
     planning?: Reply[];
     /** PUT /v1/drivers/{id}/weekly-hours: replies given in turn (the last one repeats); default saves. */
     hours?: Reply[];
+    /** ZB3: PATCH the name, DELETE the phone registration, POST close and reopen: replies in turn (the last one repeats); default does it. */
+    rename?: Reply[];
+    cancelRegistration?: Reply[];
+    close?: Reply[];
+    reopen?: Reply[];
   } = {},
 ) {
   const drivers = (options.drivers ?? DRIVERS).map((d) => ({ ...d }));
@@ -299,6 +322,24 @@ export function driversFake(
     shifts: SHIFTS,
     drivers,
     devices,
+    /** ZB3: the writes on the end of a driver, as "METHOD path". */
+    ends: [] as { call: string; body: unknown }[],
+  };
+  const turns = { rename: 0, cancelRegistration: 0, close: 0, reopen: 0 };
+  /** The scripted reply of a ZB3 write, or the write applied to the driver of the address. */
+  const end = (
+    kind: keyof typeof turns,
+    call: Call,
+    id: string,
+    apply: (d: DriverListItem) => void,
+  ): Reply => {
+    state.ends.push({ call: `${call.method} ${call.path}`, body: call.body });
+    const list = options[kind];
+    const reply = list?.[Math.min(turns[kind]++, list.length - 1)];
+    if (reply) return reply;
+    const d = state.drivers.find((x) => x.driver_id === id)!;
+    apply(d);
+    return { status: 200, body: d };
   };
   let performanceN = 0;
   let cashN = 0;
@@ -310,6 +351,28 @@ export function driversFake(
   let patchN = 0;
   let revokeN = 0;
   const handler = (call: Call): Reply | undefined => {
+    const ending = /^\/v1\/drivers\/([^/]+)\/(close|reopen)$/.exec(call.path);
+    if (ending && call.method === "POST")
+      return end(ending[2] as "close" | "reopen", call, ending[1]!, (d) => {
+        if (ending[2] === "reopen") {
+          d.access_closed_at = null;
+          return;
+        }
+        Object.assign(d, {
+          access_closed_at: CLOSED_AT,
+          on_duty: false,
+          device_platform: null,
+          vehicle: null,
+          vehicle_kind: null,
+          phone_registration_until: null,
+        });
+        state.devices = state.devices.filter((x) => x.driver_id !== d.driver_id);
+      });
+    const renaming = /^\/v1\/drivers\/([^/]+)$/.exec(call.path);
+    if (renaming && call.method === "PATCH")
+      return end("rename", call, renaming[1]!, (d) => {
+        d.name = (call.body as { name: string }).name;
+      });
     if (call.method === "POST" && call.path === "/v1/drivers") {
       state.creates.push(call.body);
       const reply = options.create?.[Math.min(createN++, options.create.length - 1)];
@@ -320,6 +383,10 @@ export function driversFake(
       return { status: 201, body: created };
     }
     const registration = /^\/v1\/drivers\/([^/]+)\/phone-registration$/.exec(call.path);
+    if (registration && call.method === "DELETE")
+      return end("cancelRegistration", call, registration[1]!, (d) => {
+        d.phone_registration_until = null;
+      });
     if (registration && call.method === "POST") {
       state.registrations.push(call.body);
       const reply = options.register?.[Math.min(registerN++, options.register.length - 1)];
@@ -332,9 +399,16 @@ export function driversFake(
     if (call.method === "GET" && call.path === "/v1/drivers")
       return options.list
         ? options.list(new URLSearchParams(call.search))
-        : page(state.drivers, {
-            renewals_total: state.drivers.reduce((n, d) => n + d.renewals.length, 0),
-          });
+        : page(
+            state.drivers.filter(
+              (d) =>
+                (d.access_closed_at !== null) ===
+                (new URLSearchParams(call.search).get("closed") === "true"),
+            ),
+            {
+              renewals_total: state.drivers.reduce((n, d) => n + d.renewals.length, 0),
+            },
+          );
     const planning = /^\/v1\/drivers\/([^/]+)\/(planning|weekly-hours)$/.exec(call.path);
     if (planning && planning[2] === "planning" && call.method === "GET")
       return (
