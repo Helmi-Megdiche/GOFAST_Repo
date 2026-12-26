@@ -49,7 +49,7 @@ describe("FIN-03 TEIF: the file of an invoice", () => {
     expect(xml).toContain('<DateText format="ddMMyy" functionCode="I-31">100327</DateText>');
     expect(xml).toContain('functionCode="I-62"');
     expect(xml).toContain(
-      'functionCode="I-64"><Nad><PartyName>Société Test</PartyName><PartyAddress>Rue Test, Tunis</PartyAddress>',
+      'functionCode="I-64"><Nad><PartyIdentifier type="I-01">1234567ABC000</PartyIdentifier><PartyName>Société Test</PartyName><PartyAddress>Rue Test, Tunis</PartyAddress>',
     );
     expect(xml).toContain("<ItemIdentifier>GF-TEST-1 freight</ItemIdentifier>");
     expect(xml).toContain(

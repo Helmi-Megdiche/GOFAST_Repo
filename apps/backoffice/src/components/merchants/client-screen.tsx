@@ -136,6 +136,7 @@ function ClientView({
           id: record.id,
           legal_name: record.name ?? customers("noName"),
           tax_number: record.tax_number,
+          billing_address: record.billing_address,
           status: record.status,
           created_at: record.created_at,
         }

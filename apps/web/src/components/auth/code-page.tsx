@@ -118,6 +118,10 @@ export function CodePage({ next }: { next: string | null }) {
         checkId,
       );
       if (created.status === "phoneTaken") return <AccountExists signInHref={signInHref} />;
+      if (created.status === "companyRefused") {
+        endFlow();
+        return <CompanyRefused href={withNext("/inscription", next)} />;
+      }
       if (created.status === "tooShort" || created.status === "notVerified") {
         endFlow();
         router.replace(withNext("/inscription", next));
@@ -231,6 +235,19 @@ function SignUpRetry({
         }}
       >
         {n("retry")}
+      </Button>
+    </div>
+  );
+}
+
+/** PRO-01: the server refused the tax number or the billing address, so there is no account. */
+function CompanyRefused({ href }: { href: ReturnType<typeof withNext> }) {
+  const t = useTranslations("auth.signUp");
+  return (
+    <div className="flex flex-col gap-3">
+      <Alert tone="error">{t("companyRefused")}</Alert>
+      <Button as={Link} href={href} className="self-start">
+        {t("backToForm")}
       </Button>
     </div>
   );

@@ -1059,7 +1059,7 @@ export interface paths {
         put?: never;
         /**
          * Create a customer
-         * @description BOR7 (BO-10, DR13, PRO-01). Agent, Opérations and Admin. `individual` creates a private customer; `merchant` creates the company and its first person (`contact_name`, `phone`, `email`), who is `admin` of the company. The account has no password and its phone is not verified: the person verifies the phone and chooses a password (sign-up with the same phone for a private customer, `createPasswordReset` for a merchant). Nothing is sent to them by this call, and there is no staff bypass of R102: a phone order still needs a verified phone (`sendCustomerPhoneCode`). Payment on account needs a contract (R104, `createContract`). `contact_name` is required for a merchant (400 `required`); `contact_name` and `tax_number` are refused for a private customer (400 `invalid`). Refusals, with nothing written: 422 RULE_REFUSED with the field `phone` and the reason `phoneTaken`, or `email` and `emailTaken`, when any account has it (R101), which also stops a call sent twice. Written in the audit log (R805).
+         * @description BOR7 (BO-10, DR13, PRO-01). Agent, Opérations and Admin. `individual` creates a private customer; `merchant` creates the company and its first person (`contact_name`, `phone`, `email`), who is `admin` of the company. The account has no password and its phone is not verified: the person verifies the phone and chooses a password (sign-up with the same phone for a private customer, `createPasswordReset` for a merchant). Nothing is sent to them by this call, and there is no staff bypass of R102: a phone order still needs a verified phone (`sendCustomerPhoneCode`). Payment on account needs a contract (R104, `createContract`). `contact_name` is required for a merchant (400 `required`); `contact_name`, `tax_number` and `billing_address` are refused for a private customer (400 `invalid`). Refusals, with nothing written: 422 RULE_REFUSED with the field `phone` and the reason `phoneTaken`, or `email` and `emailTaken`, when any account has it (R101), which also stops a call sent twice. Written in the audit log (R805).
          */
         post: operations["createCustomerRecord"];
         delete?: never;
@@ -1087,7 +1087,7 @@ export interface paths {
         head?: never;
         /**
          * Change a customer
-         * @description BOR7 (BO-10, DR13). Agent, Opérations and Admin. Only the fields sent change. `name` is the legal name of a company or the name of a private customer. `tax_number` and `contact_name` are for a company only and answer 400 `invalid` for a private customer. `phone`, `email` and `contact_name` correct a typing error on the person: the private customer, or the first `admin` of the company (the one in `phone`). They stop once the person uses the account, which is then theirs (R102, EX12): `phone` and `contact_name` once the phone is verified or a password or a Google identity is set, `email` once a password or a Google identity is set (it signs them in). The answer is then 409 STATE_CONFLICT with that field and the reason `accountActive`; sending the value already held is no change. A company with no active `admin` answers 409 `noContact` on these fields. A closed record answers 409 with the field `id` and the reason `closed`, before any other reason. 422 `phoneTaken` and `emailTaken` as in `createCustomerRecord`. A change is written in the audit log (R805); a call that changes nothing answers 200 and writes nothing. A suspended customer can still be changed; suspension has its own routes (`suspendCustomerRecord`).
+         * @description BOR7 (BO-10, DR13). Agent, Opérations and Admin. Only the fields sent change. `name` is the legal name of a company or the name of a private customer. `tax_number`, `billing_address` and `contact_name` are for a company only and answer 400 `invalid` for a private customer. `phone`, `email` and `contact_name` correct a typing error on the person: the private customer, or the first `admin` of the company (the one in `phone`). They stop once the person uses the account, which is then theirs (R102, EX12): `phone` and `contact_name` once the phone is verified or a password or a Google identity is set, `email` once a password or a Google identity is set (it signs them in). The answer is then 409 STATE_CONFLICT with that field and the reason `accountActive`; sending the value already held is no change. A company with no active `admin` answers 409 `noContact` on these fields. A closed record answers 409 with the field `id` and the reason `closed`, before any other reason. 422 `phoneTaken` and `emailTaken` as in `createCustomerRecord`. A change is written in the audit log (R805); a call that changes nothing answers 200 and writes nothing. A suspended customer can still be changed; suspension has its own routes (`suspendCustomerRecord`).
          */
         patch: operations["updateCustomerRecord"];
         trace?: never;
@@ -2686,7 +2686,7 @@ export interface paths {
         };
         /**
          * The merchant's own company
-         * @description PRO-01 (screen "Mon entreprise"). The company of the signed-in merchant: legal name, tax number, state and when the account was opened. Company admin only (H5): a merchant whose role in the company is `user` gets 403 ACCESS_DENIED. Read only. PROVISIONAL (cahier silent): the legal name and the tax number are changed by staff only (DR13 gives "modify a client" to staff, no EX row gives it to a merchant). The cahier names no route: the route is an addition.
+         * @description PRO-01 (screen "Mon entreprise"). The company of the signed-in merchant: legal name, tax number, billing address, state and when the account was opened. Company admin only (H5): a merchant whose role in the company is `user` gets 403 ACCESS_DENIED. The cahier names no route: the route is an addition.
          */
         get: operations["getMyCompany"];
         put?: never;
@@ -2694,7 +2694,11 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Change the tax number and the billing address of the merchant's company
+         * @description WA2 (PRO-01, FIN-01). Only an `admin` of the company; a `user` gets 403 ACCESS_DENIED. Only the fields sent change. The next invoice carries the new values; an invoice already issued keeps those it was issued with (R602). A change is written in the audit log (R805); a call that changes nothing answers 200 and writes nothing. PROVISIONAL (cahier silent): the legal name is changed by staff only (DR13).
+         */
+        patch: operations["updateMyCompany"];
         trace?: never;
     };
     "/v1/me/email": {
@@ -6837,6 +6841,8 @@ export interface components {
             items: components["schemas"]["BankStatement"][];
             next_cursor: string | null;
         };
+        /** @description The address printed on the invoices of a company (FIN-01). Trimmed, a line break becomes a space; only spaces is 400 `invalid`. */
+        BillingAddressInput: string | null;
         /** @description Its content never changes and it is never deleted. No person, phone or address is ever given. */
         Campaign: {
             /** Format: date-time */
@@ -7295,6 +7301,8 @@ export interface components {
             transferred_on: string;
         };
         Company: {
+            /** @description Printed on the next invoices (FIN-01). Null when the merchant gave none. */
+            billing_address: string | null;
             /** @description When the company account was opened (A11 "client depuis"). */
             created_at: components["schemas"]["UtcTimestamp"];
             id: components["schemas"]["ResourceId"];
@@ -7303,6 +7311,11 @@ export interface components {
             status: components["schemas"]["CompanyStatus"];
             /** @description Matricule fiscal (PRO-01). Null when the merchant gave none. */
             tax_number: string | null;
+        };
+        /** @description Only the fields sent change; null removes the value. */
+        CompanyIdentityUpdate: {
+            billing_address?: components["schemas"]["BillingAddressInput"];
+            tax_number?: components["schemas"]["TaxNumberInput"];
         };
         /** @description The merchants whose orders the round collects. The same one twice is a 400. 20 is PROVISIONAL. */
         CompanyIds: components["schemas"]["ResourceId"][];
@@ -7529,6 +7542,8 @@ export interface components {
         CustomerRecord: {
             /** @description By label, then id. */
             addresses: components["schemas"]["CustomerAddress"][];
+            /** @description The address on the invoices of a company (FIN-01). Null for a private customer. */
+            billing_address: string | null;
             /** @description True once the person of `phone` uses the account; `updateCustomerRecord` then refuses a new `phone` or `contact_name`. Also true when there is nobody to correct (a closed record, or a company with no active `admin`). */
             contact_locked: boolean;
             /** @description The people of the company, oldest first. Empty for a private customer. */
@@ -7566,6 +7581,11 @@ export interface components {
             to_approve: number;
         };
         CustomerRecordCreate: {
+            /**
+             * @description Merchant only.
+             * @default null
+             */
+            billing_address: components["schemas"]["BillingAddressInput"];
             /** @description Merchant only, and required for it. */
             contact_name?: string;
             /**
@@ -7580,10 +7600,10 @@ export interface components {
             name: string;
             phone: components["schemas"]["PhoneE164"];
             /**
-             * @description Merchant only. No format is checked, the cahier gives none.
+             * @description Merchant only.
              * @default null
              */
-            tax_number: string | null;
+            tax_number: components["schemas"]["TaxNumberInput"];
         };
         /** @enum {string} */
         CustomerRecordKind: "individual" | "merchant";
@@ -7612,12 +7632,13 @@ export interface components {
             suspended: boolean;
         };
         CustomerRecordUpdate: {
+            billing_address?: components["schemas"]["BillingAddressInput"];
             contact_name?: string;
             /** Format: email */
             email?: string | null;
             name?: string;
             phone?: components["schemas"]["PhoneE164"];
-            tax_number?: string | null;
+            tax_number?: components["schemas"]["TaxNumberInput"];
         };
         /** @enum {string} */
         CustomerRecordView: "merchant" | "individual" | "overdue" | "to_approve" | "suspended";
@@ -12640,6 +12661,8 @@ export interface components {
             password: string;
         };
         SignUpRequest: {
+            /** @description FIN-01. `merchant` only, and optional; a `customer` sending one gets 400 `invalid`. */
+            billing_address?: components["schemas"]["BillingAddressInput"];
             /** Format: email */
             email?: string | null;
             /** @enum {string} */
@@ -12653,6 +12676,8 @@ export interface components {
             password: string;
             phone: components["schemas"]["PhoneE164"];
             phone_check_id: components["schemas"]["PhoneCheckId"];
+            /** @description PRO-01. `merchant` only, and optional; a `customer` sending one gets 400 `invalid`. */
+            tax_number?: components["schemas"]["TaxNumberInput"];
             /** @constant */
             terms_accepted: true;
         };
@@ -13270,6 +13295,8 @@ export interface components {
         SurchargeSwitch: {
             active: boolean;
         };
+        /** @description Matricule fiscal (PRO-01). PROVISIONAL (the cahier gives no format): Latin letters, digits, spaces, `/`, `.` and `-`, with at least one digit. Trimmed. */
+        TaxNumberInput: string | null;
         TeamInvite: {
             /**
              * Format: email
@@ -18848,6 +18875,35 @@ export interface operations {
             };
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateMyCompany: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompanyIdentityUpdate"];
+            };
+        };
+        responses: {
+            /** @description The company after the call. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Company"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            409: components["responses"]["StateConflict"];
             500: components["responses"]["InternalError"];
         };
     };

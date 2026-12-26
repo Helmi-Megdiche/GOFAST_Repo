@@ -444,3 +444,28 @@ describe("GES-10: the audit names of the merchant quotes", () => {
       expect(ACTION_KEYS[`merchantQuote${step}`]).toBe(`merchantQuote${step}`);
   });
 });
+
+describe("FIN-01 the billing address of a company in the log", () => {
+  const catalog = (locale: string) =>
+    JSON.parse(
+      readFileSync(
+        path.resolve(import.meta.dirname, `../../../../packages/i18n/src/messages/${locale}.json`),
+        "utf8",
+      ),
+    ).backoffice.audit;
+
+  it("names every field customer.updated may carry, and the merchant who wrote it", () => {
+    for (const locale of ["fr", "en", "ar"]) {
+      for (const field of [
+        "name",
+        "contact_name",
+        "phone",
+        "email",
+        "tax_number",
+        "billing_address",
+      ])
+        expect(catalog(locale).fields[field], `${locale} ${field}`).toBeTruthy();
+      expect(catalog(locale).roles.merchant, locale).toBeTruthy();
+    }
+  });
+});

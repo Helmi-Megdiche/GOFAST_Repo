@@ -3,7 +3,7 @@ import type { OrderChatView, SendChatResult } from "./chat";
 import type { Pin } from "../order/map-pin";
 import type { components } from "@fastgo/contract";
 import type { DriverDocumentCode, VehicleCode } from "./driver";
-import type { CompanyContract, CompanyProfile } from "./company";
+import type { CompanyChanges, CompanyContract, CompanyProfile } from "./company";
 import type {
   ParcelTypeCode,
   PaymentCode,
@@ -458,6 +458,9 @@ export type SignUpInput = {
   phone: string;
   password: string;
   locale: Locale;
+  /** PRO-01, FIN-01: a merchant's, printed on the invoices; absent when not given. */
+  taxNumber?: string;
+  billingAddress?: string;
 };
 
 export type SignUpResult =
@@ -465,6 +468,8 @@ export type SignUpResult =
   | { status: "phoneTaken" }
   | { status: "tooShort" }
   | { status: "notVerified" }
+  /** 400 on the tax number or the billing address: no account. */
+  | { status: "companyRefused" }
   | AuthWait
   | AuthUnavailable;
 
@@ -780,6 +785,8 @@ export interface MerchantPort {
   readonly kind: "mock" | "api";
   /** PRO-01: the company of the signed-in member. */
   getCompany(session: Session): Promise<CompanyProfile>;
+  /** PRO-01, FIN-01: the company's admins only. Only what is given changes; null removes it. */
+  updateCompany(session: Session, changes: CompanyChanges): Promise<MerchantResult<CompanyProfile>>;
   /** R104: the approved contract, else whether a draft waits for GOFAST. H5: the company's admins only. */
   getContract(session: Session): Promise<CompanyContract>;
   /** R104: whether the company has a validated contract, asked now, never its terms. Any member (H5). */

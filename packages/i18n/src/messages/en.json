@@ -967,7 +967,9 @@
       "documentRequired": "Add this document.",
       "attachmentBadType": "Only images and PDF files are accepted.",
       "nameTooLong": "The name cannot be longer than 100 characters.",
-      "messageTooLong": "The message cannot be longer than 2,000 characters."
+      "messageTooLong": "The message cannot be longer than 2,000 characters.",
+      "taxNumberInvalid": "Invalid tax number: digits, Latin letters, spaces and / . - only, with at least one digit.",
+      "billingAddressInvalid": "Invalid billing address."
     },
     "serverErrors": {
       "attachmentTooLarge": "The file is larger than 5 MB.",
@@ -1477,7 +1479,13 @@
       "created": "Account created.",
       "emailLater": "Account created. Your e-mail is not added yet: you can confirm it later, with a code sent to that address.",
       "emailLaterContinue": "Continue",
-      "emailLaterConfirm": "Confirm my e-mail"
+      "emailLaterConfirm": "Confirm my e-mail",
+      "legalName": "Legal name",
+      "taxNumber": "Tax number (optional)",
+      "billingAddress": "Billing address (optional)",
+      "invoiceHint": "The tax number and the address are printed on your invoices. You can fill them in later on your company page.",
+      "companyRefused": "The tax number or the billing address was refused, so the account was not created. Start the sign-up again. Both fields are optional: you can fill them in later on your company page.",
+      "backToForm": "Back to sign-up"
     },
     "code": {
       "title": "Enter the code you received",
@@ -4978,6 +4986,13 @@
           "late": "The order could not be placed in time.",
           "unknown": "The order could not be placed."
         }
+      },
+      "billing": {
+        "title": "Billing",
+        "hint": "Printed on the next invoices.",
+        "taxNumber": "Tax number",
+        "address": "Billing address",
+        "notGiven": "Not given"
       }
     },
     "payouts": {
@@ -5731,6 +5746,7 @@
         "phone": "Phone",
         "email": "E-mail",
         "tax_number": "Tax number",
+        "billing_address": "Billing address",
         "contact_name": "Contact name",
         "code": "Code",
         "kind": "Discount type",
@@ -6248,6 +6264,9 @@
         "phone": "Phone",
         "email": "E-mail (optional)",
         "taxNumber": "Tax number (optional)",
+        "taxNumberInvalid": "Use Latin letters, digits, spaces and the signs / . - with at least one digit.",
+        "billingAddress": "Billing address (optional)",
+        "billingHint": "Printed on the next invoices. Invoices already issued do not change.",
         "locale": "Message language",
         "hint": "Nothing is sent to the customer. They activate the account with this number: sign-up, or \"Forgot password\" for a merchant. A phone order needs a verified phone.",
         "nameMissing": "Enter the name.",
@@ -10914,10 +10933,20 @@
       "title": "Legal information",
       "name": "Legal name",
       "taxNumber": "Tax number",
-      "noTaxNumber": "Not provided",
       "since": "Customer since",
-      "correct": "To correct this information, <link>contact GOFAST</link>.",
-      "error": "The legal information could not be loaded."
+      "correct": "To correct the legal name, <link>contact GOFAST</link>.",
+      "error": "The legal information could not be loaded.",
+      "billingAddress": "Billing address",
+      "notGiven": "Not provided",
+      "noneOnInvoices": "Your invoices will carry no tax number and no billing address.",
+      "edit": "Edit",
+      "formTitle": "Edit the billing details",
+      "appliesNext": "Changes apply to your next invoices. Invoices already issued stay as they are.",
+      "save": "Save",
+      "cancel": "Cancel",
+      "saved": "Details saved.",
+      "failed": "The details could not be saved. Try again, or cancel to see what is recorded.",
+      "closed": "Your company account is closed: these details can no longer be changed."
     },
     "contract": {
       "title": "Contract",

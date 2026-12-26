@@ -10,13 +10,14 @@ import { LOCALES, VIEWPORTS, checkPage } from "./helpers";
  */
 
 type S = components["schemas"];
-type Reply = { status: number; body?: unknown };
+type Reply = { status: number; body?: unknown } | "abort";
 
 const COMPANY_ID = uuid(1);
 const COMPANY: S["Company"] = {
   id: COMPANY_ID,
   legal_name: "Boutique Test SARL",
   tax_number: "1234567A/M/000",
+  billing_address: "5 rue Exemple, Tunis",
   status: "active",
   created_at: "2025-03-01T10:00:00Z",
 };
@@ -67,8 +68,9 @@ async function fakeApi(
 ) {
   const state = {
     next: new Map<string, Reply[]>(),
-    calls: [] as { method: string; path: string; search: URLSearchParams }[],
+    calls: [] as { method: string; path: string; search: URLSearchParams; body: unknown }[],
   };
+  let current = company;
   await page.addInitScript(
     (session) => {
       if (sessionStorage.getItem("seeded")) return;
@@ -86,7 +88,7 @@ async function fakeApi(
     },
   );
 
-  const answer = (path: string, search: URLSearchParams): Reply => {
+  const answer = (path: string, search: URLSearchParams): Exclude<Reply, "abort"> => {
     const ok = (body: unknown) => ({ status: 200, body });
     if (path === "/v1/me")
       return ok({
@@ -105,7 +107,7 @@ async function fakeApi(
         notifications: NOTIFICATIONS,
         suspended: false,
       });
-    if (path === "/v1/me/company") return ok(company);
+    if (path === "/v1/me/company") return ok(current);
     // H5, as the API: the contracts are the admins'.
     if (path === "/v1/contracts" && role === "user") return { status: 403, body: apiError(403) };
     if (path === "/v1/contracts") {
@@ -121,10 +123,14 @@ async function fakeApi(
     const request = route.request();
     const url = new URL(request.url());
     const method = request.method();
-    state.calls.push({ method, path: url.pathname, search: url.searchParams });
-    const reply =
-      state.next.get(`${method} ${url.pathname}`)?.shift() ??
-      answer(url.pathname, url.searchParams);
+    const body: unknown = request.postData() ? request.postDataJSON() : undefined;
+    state.calls.push({ method, path: url.pathname, search: url.searchParams, body });
+    const planned = state.next.get(`${method} ${url.pathname}`)?.shift();
+    if (planned === "abort") return route.abort("failed");
+    if (!planned && method === "PATCH" && url.pathname === "/v1/me/company") {
+      current = { ...current, ...(body as S["CompanyIdentityUpdate"]) };
+    }
+    const reply = (planned ?? answer(url.pathname, url.searchParams)) as Exclude<Reply, "abort">;
     return route.fulfill({
       status: reply.status,
       contentType: "application/json",
@@ -132,7 +138,10 @@ async function fakeApi(
     });
   });
 
-  return { state };
+  return {
+    state,
+    patches: () => state.calls.filter((c) => c.method === "PATCH").map((c) => c.body),
+  };
 }
 
 const main = (page: Page) => page.getByRole("main");
@@ -152,7 +161,9 @@ test("PRO-01: the legal information, the validated contract, the team and the pi
     "href",
     "/fr/contact",
   );
-  // Read only: nothing to type or to send.
+  await expect(card(page, "legal")).toContainText("5 rue Exemple, Tunis");
+  await expect(card(page, "legal")).toContainText("Pour corriger la raison sociale");
+  // Nothing to type or to send until "Modifier".
   await expect(main(page).locator("input, textarea, form")).toHaveCount(0);
   await expect(card(page, "contract")).toContainText("Validé");
   await expect(card(page, "contract")).toContainText("30 jours");
@@ -173,6 +184,133 @@ test("PRO-01: a company without a tax number says it is not provided", async ({ 
   await fakeApi(page, { company: { ...COMPANY, tax_number: null } });
   await page.goto("/fr/pro/entreprise");
   await expect(card(page, "legal")).toContainText("Non renseigné");
+  await expect(card(page, "legal")).not.toContainText("Vos factures ne porteront");
+});
+
+test("PRO-01 FIN-01: with neither value, a hint says the invoices will not carry them", async ({
+  page,
+}) => {
+  await fakeApi(page, { company: { ...COMPANY, tax_number: null, billing_address: null } });
+  await page.goto("/fr/pro/entreprise");
+  await expect(card(page, "legal")).toContainText(
+    "Vos factures ne porteront ni matricule fiscal ni adresse de facturation.",
+  );
+});
+
+const openForm = async (page: Page) => {
+  await page.goto("/fr/pro/entreprise");
+  await card(page, "legal").getByRole("button", { name: "Modifier" }).click();
+};
+const tax = (page: Page) => card(page, "legal").locator('input[name="taxNumber"]');
+const address = (page: Page) => card(page, "legal").locator('input[name="billingAddress"]');
+const save = (page: Page) => card(page, "legal").getByRole("button", { name: "Enregistrer" });
+
+test("PRO-01 FIN-01 R602: only the changed field is sent, and the card shows the answer", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  await openForm(page);
+  await expect(tax(page)).toBeFocused();
+  await expect(tax(page)).toHaveValue("1234567A/M/000");
+  // The value is in the input only, not shown a second time above it.
+  await expect(card(page, "legal").locator("dl")).not.toContainText("1234567A/M/000");
+  await expect(card(page, "legal")).toContainText(
+    "Les factures déjà émises restent telles quelles.",
+  );
+  await address(page).fill("  8 rue Nouvelle, Sfax  ");
+  await save(page).click();
+  await expect(card(page, "legal").getByRole("status")).toHaveText("Informations enregistrées.");
+  await expect(card(page, "legal")).toContainText("8 rue Nouvelle, Sfax");
+  await expect(card(page, "legal").locator("form")).toHaveCount(0);
+  await expect(card(page, "legal").getByRole("button", { name: "Modifier" })).toBeFocused();
+  expect(api.patches()).toEqual([{ billing_address: "8 rue Nouvelle, Sfax" }]);
+});
+
+test("PRO-01: an emptied field is removed with null", async ({ page }) => {
+  const api = await fakeApi(page);
+  await openForm(page);
+  await tax(page).fill("   ");
+  await save(page).click();
+  await expect(card(page, "legal")).toContainText("Non renseigné");
+  expect(api.patches()).toEqual([{ tax_number: null }]);
+});
+
+test("PRO-01: nothing changed, or Annuler, closes the form without a call", async ({ page }) => {
+  const api = await fakeApi(page);
+  await openForm(page);
+  await save(page).click();
+  await expect(card(page, "legal").locator("form")).toHaveCount(0);
+  await card(page, "legal").getByRole("button", { name: "Modifier" }).click();
+  await address(page).fill("Autre");
+  await card(page, "legal").getByRole("button", { name: "Annuler" }).click();
+  await expect(card(page, "legal").getByRole("button", { name: "Modifier" })).toBeFocused();
+  await expect(card(page, "legal")).toContainText("5 rue Exemple, Tunis");
+  expect(api.patches()).toEqual([]);
+});
+
+test("PRO-01: an invalid tax number is said on the field and nothing is sent", async ({ page }) => {
+  const api = await fakeApi(page);
+  await openForm(page);
+  await tax(page).fill("ABC");
+  await address(page).focus();
+  await save(page).click();
+  await expect(tax(page)).toHaveAttribute("aria-invalid", "true");
+  await expect(tax(page)).toBeFocused();
+  await expect(card(page, "legal")).toContainText("Matricule fiscal invalide");
+  expect(api.patches()).toEqual([]);
+});
+
+for (const [field, message, input] of [
+  ["tax_number", "Matricule fiscal invalide", tax],
+  ["billing_address", "Adresse de facturation invalide.", address],
+] as const) {
+  test(`PRO-01: a server refusal of ${field} is said on its field`, async ({ page }) => {
+    const api = await fakeApi(page);
+    api.state.next.set("PATCH /v1/me/company", [
+      { status: 400, body: apiError(400, [{ name: field, reason: "invalid" }]) },
+    ]);
+    await openForm(page);
+    await input(page).fill("123");
+    await save(page).click();
+    await expect(input(page)).toHaveAttribute("aria-invalid", "true");
+    await expect(input(page)).toBeFocused();
+    await expect(card(page, "legal")).toContainText(message);
+    await expect(input(page)).toHaveValue("123");
+  });
+}
+
+test("PRO-01: a lost answer keeps the form filled, and a retry saves", async ({ page }) => {
+  const api = await fakeApi(page);
+  api.state.next.set("PATCH /v1/me/company", ["abort"]);
+  await openForm(page);
+  await address(page).fill("8 rue Nouvelle, Sfax");
+  await save(page).click();
+  await expect(card(page, "legal").getByRole("alert")).toContainText("L'enregistrement a échoué");
+  await expect(address(page)).toHaveValue("8 rue Nouvelle, Sfax");
+  await save(page).click();
+  await expect(card(page, "legal").getByRole("status")).toHaveText("Informations enregistrées.");
+  expect(api.patches()).toHaveLength(2);
+});
+
+test("PRO-01: a closed company account is said, the form stays", async ({ page }) => {
+  const api = await fakeApi(page);
+  api.state.next.set("PATCH /v1/me/company", [
+    { status: 409, body: apiError(409, [{ name: "id", reason: "closed" }]) },
+  ]);
+  await openForm(page);
+  await address(page).fill("Autre");
+  await save(page).click();
+  await expect(card(page, "legal").getByRole("alert")).toContainText("est fermé");
+});
+
+test("PRO-01 EX12: a 403 on save says access is refused and closes the form", async ({ page }) => {
+  const api = await fakeApi(page);
+  api.state.next.set("PATCH /v1/me/company", [{ status: 403, body: apiError(403) }]);
+  await openForm(page);
+  await address(page).fill("Autre");
+  await save(page).click();
+  await expect(card(page, "legal").getByRole("alert")).toContainText("Vous n'avez pas le droit");
+  await expect(card(page, "legal").locator("form")).toHaveCount(0);
 });
 
 test("PRO-01 R104: a draft contract is waiting and none of its terms show", async ({ page }) => {
@@ -237,6 +375,9 @@ for (const locale of [...LOCALES, { code: "en", dir: "ltr" }]) {
       await expect(card(page, "contract").getByRole("link")).toBeVisible();
       await expect(card(page, "points").getByRole("link")).toBeVisible();
       await checkPage(page, locale, `pro01-${locale.code}-${viewport.width}`);
+      await card(page, "legal").locator("button").click();
+      await expect(card(page, "legal").locator("form")).toBeVisible();
+      await checkPage(page, locale, `pro01-edit-${locale.code}-${viewport.width}`);
     });
   }
 }

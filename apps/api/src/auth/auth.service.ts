@@ -3,6 +3,8 @@ import { CODE_LENGTH, CODE_VALIDITY_MS, PASSWORD_MIN_LENGTH, normalizePhone } fr
 import type { components } from "@fastgo/contract";
 import { type Db, pgCode, type Tx } from "../db/index.ts";
 import { ApiError } from "../http/errors.ts";
+import { check } from "../me/me.service.ts";
+import { identityErrors, oneLine } from "../merchants/company-identity.ts";
 import { PROVISIONAL } from "../provisional.ts";
 import type { Door } from "../http/door.ts";
 import type { Actor } from "../http/session.ts";
@@ -254,6 +256,18 @@ export class AuthService {
     const phone = this.phoneOf(body.phone);
     // A too-short password is refused before the proof is spent: the person can fix it and retry.
     this.checkPassword(body.password, "password");
+    // PRO-01, FIN-01: so is a wrong company field; a customer has none.
+    const taxNumber = body.tax_number ?? null;
+    const billingAddress = body.billing_address ?? null;
+    if (body.kind !== "merchant") {
+      const sent = { tax_number: taxNumber, billing_address: billingAddress };
+      check(
+        Object.entries(sent).flatMap(([name, value]) =>
+          value === null ? [] : [{ name, reason: "invalid" }],
+        ),
+      );
+    }
+    check(identityErrors({ tax_number: taxNumber, billing_address: billingAddress }));
     // The check is used up first: a refused sign-up cannot be retried with the same proof.
     if (!(await this.d.checks.consume(body.phone_check_id, phone, "signUp"))) {
       throw new ApiError("RULE_REFUSED", [{ name: "phone_check_id", reason: "invalid" }]);
@@ -290,7 +304,8 @@ export class AuthService {
           tx.execute(
             sql`select new_account_id from core.create_account(${role}, ${body.name}, ${phone},
                 ${body.email ?? null}, ${hash}, ${body.locale},
-                ${body.kind === "merchant" ? body.name : null})`,
+                ${body.kind === "merchant" ? body.name : null},
+                ${oneLine(taxNumber)}, ${oneLine(billingAddress)})`,
           ),
         )
       ).rows as { new_account_id: string }[];
