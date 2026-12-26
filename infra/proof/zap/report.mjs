@@ -1,5 +1,5 @@
 // From ZAP's raw report to a summary with no evidence, body, query value or attack string (ZC4, #235).
-// Usage: node report.mjs one <role> <workdir> <outdir> | node report.mjs all <outdir> [--accepted <file>]
+// Usage: node report.mjs one <role> <workdir> <outdir> | node report.mjs all <outdir> <roles> <failed roles> <run> [--accepted <file>]
 // `all` exits 0 (complete, nothing to act on), 1 (a High, or a Medium not accepted), 3 (incomplete; wins over 1).
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -45,13 +45,20 @@ function placeOf(instance, origin, ops) {
   return { method, route: verdict.op?.path ?? pageRoute(url.pathname), param };
 }
 
+// ZAP lists about five instances of an alert that is everywhere: from four on, the places are a sample.
+const SAMPLE = 4;
+
 export function findings(raw, origin, ops) {
   const out = new Map();
+  let dropped = 0;
   for (const alert of (raw.site ?? []).flatMap((s) => s.alerts ?? [])) {
     const rule = String(alert.alertRef ?? alert.pluginid);
     for (const instance of alert.instances ?? []) {
       const place = placeOf(instance, origin, ops);
-      if (!place) continue; // MUT-refused
+      if (!place) {
+        dropped++;
+        continue; // MUT-refused
+      }
       let f = out.get(rule);
       if (!f) {
         f = {
@@ -62,10 +69,12 @@ export function findings(raw, origin, ops) {
           confidence: Number(alert.confidence),
           cwe: Number(alert.cweid) || null,
           places: [],
+          sampled: false,
           count: 0,
         };
         out.set(rule, f);
       }
+      f.sampled ||= alert.instances.length >= SAMPLE;
       f.count++;
       if (
         !f.places.some(
@@ -75,12 +84,17 @@ export function findings(raw, origin, ops) {
         f.places.push(place);
     }
   }
-  return [...out.values()];
+  return { list: [...out.values()], dropped };
 }
 
-export function incomplete(role, { raw, stats, ready, ops }) {
+/** ZAP names a site without its default port. */
+const isOrigin = (name, origin) => URL.canParse(name) && new URL(name).origin === origin;
+
+export function incomplete(role, { raw, origin, stats, ready, ops }) {
   const why = [];
   if (!raw) why.push("no ZAP report");
+  else if (!raw.site?.some((s) => isOrigin(s["@name"], origin)))
+    why.push("the ZAP report does not name the scanned site"); // MUT-site
   if (!ready?.ok) why.push(`the gate did not start: ${ready?.reason ?? "no answer"}`);
   if (!stats) return [...why, "no gate statistics"];
   if (!stats.session.start || !stats.session.end)
@@ -90,9 +104,11 @@ export function incomplete(role, { raw, stats, ready, ops }) {
   if (stats.upstreamErrors) why.push("the server did not answer some requests");
   if (!sum("2xx")) why.push("no allowed API operation answered 2xx");
   if (role !== "partner" && !stats.pages.ok) why.push("no page loaded");
-  const missed = ops.filter((o) => !stats.ops[o.operationId]).length;
-  if (missed * 2 > ops.length)
-    why.push(`${missed} of ${ops.length} API operations were never requested`); // MUT-half
+  const missed = ops.filter((o) => !stats.ops[o.operationId]).map((o) => o.operationId);
+  if (missed.length)
+    why.push(
+      `${missed.length} of ${ops.length} API operations were never requested: ${missed.slice(0, 5).join(", ")}`,
+    ); // MUT-missed
   if (sum("429") > stats.requests * 0.05)
     why.push("more than 5 % of the requests were rate limited");
   return why;
@@ -113,16 +129,21 @@ function serverErrors(stats, ops) {
       confidence: 3,
       cwe: 755,
       places,
+      sampled: false,
       count: ops.reduce((n, o) => n + (stats.ops[o.operationId]?.["5xx"] ?? 0), 0),
     },
   ];
 }
 
-/** "none", "finished", or "cut": ZAP stops an active scan at its time limit and calls it a success. */
-export function activeState(log, plan) {
-  const limit = plan?.jobs?.find((j) => j.type === "activeScan")?.parameters.maxScanDurationInMins;
+/** "none", "not run", "finished", or "cut": ZAP stops a job at its time limit and calls it a success. */
+export function jobState(log, plan, type) {
+  const { maxScanDurationInMins, maxDuration } =
+    plan?.jobs?.find((j) => j.type === type)?.parameters ?? {};
+  const limit = maxScanDurationInMins ?? maxDuration;
   if (!limit) return "none";
-  const t = /Job activeScan finished, time taken: (\d+):(\d\d):(\d\d)/.exec(log ?? "");
+  const t = new RegExp(`Job ${type} finished, time taken: (\\d+):(\\d\\d):(\\d\\d)`).exec(
+    log ?? "",
+  );
   if (!t) return "not run";
   return Number(t[1]) * 3600 + Number(t[2]) * 60 + Number(t[3]) >= limit * 60 - 5
     ? "cut"
@@ -141,15 +162,27 @@ export function one(role, work) {
   const raw = readJson(join(work, "raw", "raw.json"));
   const stats = readJson(join(work, "gate-stats.json"));
   const ready = readJson(join(work, "ready.json"));
-  const why = incomplete(role, { raw, stats, ready, ops });
+  const origin = spec?.servers[0].url;
+  const why = incomplete(role, { raw, origin, stats, ready, ops });
   if (!spec) why.push("no API description");
   const plan = readJson(join(work, "plan.yaml"));
-  const log = join(work, "zap.log");
-  const active = activeState(existsSync(log) ? readFileSync(log, "utf8") : "", plan);
-  const limit = plan?.jobs?.find((j) => j.type === "activeScan")?.parameters.maxScanDurationInMins;
-  // the quick level is a sample and is always cut; the full one must reach its end
-  if (active === "not run" || (active === "cut" && limit > QUICK_MINUTES))
-    why.push(active === "cut" ? "the active scan was cut at its time limit" : "no active scan ran");
+  if (!plan) why.push("no scan plan");
+  const logFile = join(work, "zap.log");
+  const log = existsSync(logFile) ? readFileSync(logFile, "utf8") : "";
+  const active = jobState(log, plan, "activeScan");
+  const spider = jobState(log, plan, "spider");
+  const quick =
+    plan?.jobs?.find((j) => j.type === "activeScan")?.parameters.maxScanDurationInMins ===
+    QUICK_MINUTES;
+  for (const [name, state, sample] of [
+    ["active scan", active, quick], // the quick level is a sample: cut is fine there
+    ["page search", spider, quick],
+    ["reading of the answers", jobState(log, plan, "passiveScan-wait"), false],
+  ]) {
+    if (state === "not run") why.push(`the ${name} did not run`);
+    if (state === "cut" && !sample) why.push(`the ${name} was cut at its time limit`);
+  }
+  const found = raw && spec ? findings(raw, origin, ops) : { list: [], dropped: 0 };
   return {
     role,
     complete: why.length === 0,
@@ -158,6 +191,8 @@ export function one(role, work) {
     requests: stats?.requests ?? 0,
     pages: stats?.pages ?? { requests: 0, ok: 0, distinct: 0 },
     active,
+    spider,
+    dropped: found.dropped,
     ops: {
       total: ops.length,
       reached: ops.filter((o) => stats?.ops[o.operationId]).length,
@@ -166,10 +201,7 @@ export function one(role, work) {
     statuses: stats?.ops ?? {},
     refused: stats?.refused ?? {},
     refusedHosts: stats?.refusedHosts ?? {},
-    findings: [
-      ...(raw && spec ? findings(raw, spec.servers[0].url, ops) : []),
-      ...serverErrors(stats, ops),
-    ],
+    findings: [...found.list, ...serverErrors(stats, ops)],
   };
 }
 
@@ -182,7 +214,29 @@ export function checkAccepted(list) {
   return list;
 }
 
-export function merge(reports, accepted) {
+/** The report of a role that was asked for and left none, or whose run broke. */
+function broken(role, report) {
+  const why = [...(report?.why ?? []), "the run of this role did not go to its end"];
+  if (report) return { ...report, complete: false, why };
+  return {
+    role,
+    complete: false,
+    why,
+    waf: "unknown",
+    requests: 0,
+    pages: { requests: 0, ok: 0, distinct: 0 },
+    active: "not run",
+    spider: "not run",
+    dropped: 0,
+    ops: { total: 0, reached: 0, answered: 0 },
+    statuses: {},
+    refused: {},
+    refusedHosts: {},
+    findings: [],
+  };
+}
+
+export function merge(reports, accepted, run = "") {
   const grouped = new Map();
   for (const report of reports) {
     for (const f of report.findings) {
@@ -191,6 +245,7 @@ export function merge(reports, accepted) {
       grouped.set(key, g);
       g.roles.push(report.role);
       g.count += f.count;
+      g.sampled ||= f.sampled;
       for (const p of f.places)
         if (
           !g.places.some((q) => q.method === p.method && q.route === p.route && q.param === p.param)
@@ -205,21 +260,28 @@ export function merge(reports, accepted) {
     const covered = (p) =>
       accepted.some(
         (a) =>
-          (a.rule === f.rule || a.rule === f.plugin) && (a.place === "*" || a.place === p.route),
+          (a.rule === f.rule || a.rule === f.plugin) &&
+          (a.place === "*" || (a.place === p.route && !f.sampled)), // MUT-sample
       );
     f.accepted = f.risk !== "High" && f.places.every(covered); // MUT-high
   }
   const failed = list.some((f) => f.risk === "High" || (f.risk === "Medium" && !f.accepted));
   const exit = !reports.length || reports.some((r) => !r.complete) ? 3 : failed ? 1 : 0; // MUT-exit
-  return { exit, roles: reports.map(({ findings: _, statuses: __, ...r }) => r), findings: list };
+  return {
+    exit,
+    run,
+    roles: reports.map(({ findings: _, statuses: __, ...r }) => r),
+    findings: list,
+  };
 }
 
-export function markdown({ exit, roles, findings: list }) {
+export function markdown({ exit, run, roles, findings: list }) {
   const cell = (s) => String(s).replaceAll("|", "\\|").replaceAll("\n", " ");
   const row = (...cells) => `| ${cells.map(cell).join(" | ")} |`;
   const lines = [
     "# ZAP scan summary",
     "",
+    ...(run ? [run, ""] : []),
     `Result: ${{ 0: "pass", 1: "findings to act on", 3: "incomplete" }[exit]}`,
     "",
     row(
@@ -236,7 +298,7 @@ export function markdown({ exit, roles, findings: list }) {
       row(
         r.role,
         r.requests,
-        r.pages.ok,
+        `${r.pages.ok}${r.spider === "cut" ? " (search cut)" : ""}`,
         `${r.ops.reached} of ${r.ops.total} (${r.ops.answered})`,
         r.active,
         r.complete ? "yes" : `no: ${r.why.join("; ")}`,
@@ -248,7 +310,7 @@ export function markdown({ exit, roles, findings: list }) {
     "",
     ...(list.length
       ? [
-          row("Risk", "Rule", "Name", "Roles", "Places (first 5)", "Accepted"),
+          row("Risk", "Rule", "Name", "Roles", "Places (first 5, ZAP lists a sample)", "Accepted"),
           row("---", "---", "---", "---", "---", "---"),
         ]
       : ["None."]),
@@ -280,7 +342,7 @@ export function markdown({ exit, roles, findings: list }) {
                 .map(([h, n]) => `${h} (${n})`)
                 .join(", ")}`
             : ""
-        }`,
+        }${r.dropped ? `; alerts on refused requests, left out: ${r.dropped}` : ""}`,
     ),
   ];
   return `${lines.join("\n")}\n`;
@@ -295,17 +357,22 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (command === "one" && rest.length === 3 && ROLES.includes(rest[0])) {
       const [role, work, out] = rest;
       writeFileSync(join(out, `${role}.json`), JSON.stringify(one(role, work), null, 1));
-    } else if (command === "all" && rest.length === 1) {
-      const [out] = rest;
-      const reports = ROLES.map((r) => join(out, `${r}.json`))
-        .filter((f) => existsSync(f))
-        .map((f) => JSON.parse(readFileSync(f, "utf8")));
-      const summary = merge(reports, checkAccepted(JSON.parse(readFileSync(acceptedFile, "utf8"))));
+    } else if (command === "all" && rest.length === 4) {
+      const [out, asked, failed, run] = rest;
+      const reports = asked.split(",").map((role) => {
+        if (!ROLES.includes(role)) throw new Error("unknown role");
+        const report = readJson(join(out, `${role}.json`));
+        return report && !failed.split(",").includes(role) ? report : broken(role, report); // MUT-asked
+      });
+      const accepted = checkAccepted(JSON.parse(readFileSync(acceptedFile, "utf8")));
+      const summary = merge(reports, accepted, run);
       writeFileSync(join(out, "summary.json"), JSON.stringify(summary, null, 1));
       writeFileSync(join(out, "summary.md"), markdown(summary));
       process.exitCode = summary.exit;
     } else {
-      console.error("usage: report.mjs one <role> <workdir> <outdir> | all <outdir>");
+      console.error(
+        "usage: report.mjs one <role> <workdir> <outdir> | all <outdir> <roles> <failed roles> <run>",
+      );
       process.exit(64);
     }
   } catch (e) {

@@ -9,7 +9,7 @@ Write no host name, address, user name or key in this file or in the evidence ta
 - **One target.** The scripts take the word `staging` or `local`, never an address. `staging` needs `GOFAST_ENV`, `STAGING_DOMAIN`, `STAGING_HOST`, `DRIVER_DOMAIN`, `BACKOFFICE_DOMAIN` and `VPN_ADDRESS`; a missing, example or `.tn` value, or a name that resolves to anything else, is refused before anything starts (`targets.sh`, over `lib/staging-only.sh`). The server itself must also look like staging: closed by the staging password, `noindex`.
 - **ZAP has no way out.** It runs on a Docker network with no internet. Its only neighbour is the gate (`gate.mjs`), which lets through one exact origin, at one pinned address. An SMS, e-mail, map, Firebase or payment provider cannot be reached, whatever a page links to. The report lists the hosts that were refused.
 - **Nothing is sent.** The gate passes page reads, the role's API reads, and the few writes named in `routes.json`, each read in the code: they queue no SMS, e-mail, push or webhook. Every other write is refused, new ones too. `accounts.sh off` then counts the messages queued since the start and fails if there is one.
-- **No secret to leak.** The accounts have no password. Their sessions last 4 hours, travel on a pipe and stay in the gate's memory: ZAP never holds one. The report has no request, answer, attack text or query value, and is searched for the secrets at the end.
+- **No secret to leak.** The accounts have no password. Their sessions last 4 hours, are never lengthened, travel on a pipe and stay in the memory of the scripts and the gate: ZAP never holds one, and none is in a file. The report has no request, answer, attack text or query value, and is searched for the secrets at the end.
 
 ## Run on staging
 
@@ -20,22 +20,22 @@ From a PC with Docker, Node 24 and the VPN on, in Linux or WSL (Git Bash is not 
 3. The passive pass, about 10 minutes:
 
    ```
-   ssh <root login>@<server> bash /opt/gofast/repo/infra/proof/zap/accounts.sh on staging \
+   ssh <login>@<server> sudo bash /opt/gofast/repo/infra/proof/zap/accounts.sh on staging \
      | bash infra/proof/zap/zap.sh staging --out zap-passive
    ```
 
 4. The active pass, 3 hours a role at most. Sessions last 4 hours, so run four roles at a time, all at once (`--jobs 4`), with new accounts lines for each group:
 
    ```
-   ssh <root login>@<server> bash /opt/gofast/repo/infra/proof/zap/accounts.sh on staging \
+   ssh <login>@<server> sudo bash /opt/gofast/repo/infra/proof/zap/accounts.sh on staging \
      | bash infra/proof/zap/zap.sh staging --active full --jobs 4 --roles visitor,individual,merchant,driver --out zap-full-1
    ```
 
-5. After each pass, always, even after a failure: `ssh <root login>@<server> bash /opt/gofast/repo/infra/proof/zap/accounts.sh off staging`. It closes the accounts and their sessions. Exit 1 with a list: a message was queued, find out why before the next pass.
+5. After each pass and each group of roles, always, even after a failure: `ssh <login>@<server> sudo bash /opt/gofast/repo/infra/proof/zap/accounts.sh off staging`. It closes the accounts and their sessions. Exit 1 with a list: a message was queued, find out why before the next pass. `on` refuses to start while the last scan is not closed.
 6. Set `WAF_ENGINE` back and deploy.
-7. Read `summary.md`. "Reached" counts the API operations the scan called, "answered 2xx" those that got past the input checks at least once. "Active scan: cut" on a full pass means the time limit came first: that role is incomplete. Exit codes of `zap.sh`: 0 pass, 1 findings, 2 refused, 3 incomplete (never a pass), 4 a secret was found in the report, which is then deleted.
+7. Read `summary.md`. "Reached" counts the API operations the scan called, "answered 2xx" those that got past the input checks at least once. "Active scan: cut" on a full pass means the time limit came first: that role is incomplete. ZAP lists about five places of a finding that is everywhere, so the places are a sample. Exit codes of `zap.sh`: 0 pass, 1 findings, 2 refused, 3 incomplete (never a pass), 4 a secret was found in the report, which is then deleted.
 
-A High is fixed. A Medium is fixed, or accepted by Helmi with a reason: one entry in `accepted.json` (`rule`, `place` or `*`, `reason`, `by`, `date`), by pull request.
+A High is fixed. A Medium is fixed, or accepted by Helmi with a reason: one entry in `accepted.json` (`rule`, `place`, or `*` for every place, needed when the places are a sample, `reason`, `by`, `date`), by pull request.
 
 ## Run on the local stack
 

@@ -466,6 +466,21 @@ test("requests are spaced at the given rate", async () => {
   for (let i = 0; i < 3; i++) await request(gate.port, "GET", "/fr");
   assert.deepEqual(waits, [250, 500]);
   await gate.stop();
+
+  // an operation with a rate of its own waits for it, the others do not
+  const op = OPS.find((o) => o.method === "GET" && !o.path.includes("{"));
+  const slow = await open({ ops: OPS.map((o) => (o === op ? { ...o, rps: 0.5 } : o)) }, SECRETS, {
+    now: () => clock,
+    sleep: async (ms) => void waits.push(ms),
+  });
+  clock += 1_000_000;
+  waits.length = 0;
+  for (let i = 0; i < 3; i++) await request(slow.port, "GET", op.path);
+  assert.deepEqual(
+    waits.filter((ms) => ms > 100),
+    [2000, 4000],
+  );
+  await slow.stop();
 });
 
 test("probes refuse what is not the staging server and the ZAP account", async () => {

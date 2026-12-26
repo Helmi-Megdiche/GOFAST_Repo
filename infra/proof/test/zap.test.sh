@@ -91,7 +91,7 @@ case "$(basename "$1") $2" in
 esac
 EOF2
 # zap.sh polls every half second: no need to in a test
-printf '#!/bin/sh\nexec %s 0.02\n' "$(command -v sleep)" > "$BIN/sleep"
+printf '#!/bin/sh\nexec %s 0.05\n' "$(command -v sleep)" > "$BIN/sleep"
 chmod +x "$BIN"/*
 
 H=100.64.0.10; VPN=10.9.8.7
@@ -236,9 +236,9 @@ suite_run() {
   check "the ZAP mount holds no credential and no key; ZAP can write it" bash -c '
       for d in "$1"/snap-*; do ! grep -raqF -f "$2" "$d"/*/*/zap || exit 1; [ -z "$(find "$d"/*/*/zap -name "*.pem" -o -name gate.json)" ] || exit 1; done
       [ "$(tr "\n" " " < "$(ls "$1"/*-admin-zap.modes)")" = "777 777 644 644 " ]' _ "$STATE" "$SECRETS"
-  check "the secrets file is the only file of the work dir with a secret, mode 600" bash -c '
-      d=$(ls -d "$1"/snap-* | head -n 1); f=$(grep -raLF -f "$2" "$d" >/dev/null; grep -ralF -f "$2" "$d")
-      [ "$(basename "$f")" = secrets ] && [ "$(stat -c %a "$f")" = 600 ]' _ "$STATE" "$SECRETS"
+  check "no file of the work dir holds a secret" bash -c '
+      [ "$(ls -d "$1"/snap-* | wc -l)" = 14 ] && ! grep -rqaF -f "$2" "$1"/snap-*' _ "$STATE" "$SECRETS"
+  check "the summary is told the roles, the failures and the run" grep -Eq "report.mjs all .*/out visitor,individual,.*,hr  Target: staging\. Active scan: none\. Scripts at commit" "$STATE/calls"
   check "each gate gets its own role's credential, on stdin, as JSON" "$REAL_NODE" -e '
       const fs=require("fs"), d=process.argv[1], pw=process.argv[2], key=process.argv[3];
       for (const f of fs.readdirSync(d).filter(f=>f.endsWith("-gate.stdin"))) {
@@ -274,7 +274,7 @@ suite_fail() {
   check "gate refuses: exit 3, its reason, no ZAP" bash -c '[ "$1" = 3 ] && grep -q "the gate did not start: wrong role" "$2/stderr" && ! grep -q "^docker run " "$2/calls"' _ "$RC" "$STATE"
   check "gate refuses: the report still runs, everything removed" bash -c 'grep -q "report.mjs one admin" "$1/calls"' _ "$STATE"; check "gate refuses: cleanup" cleaned; no_secret "gate refuses"
   run f FAKE_CREATE=fail -- local --roles visitor,admin --out "$TMP/run/f/out"
-  check "docker fails: exit 3" test "$RC" = 3; check "docker fails: cleanup" cleaned; no_secret "docker fails"
+  check "docker fails: exit 3, both roles named to the summary" bash -c '[ "$1" = 3 ] && grep -q "report.mjs all .* visitor,admin visitor,admin Target: local" "$2/calls"' _ "$RC" "$STATE"; check "docker fails: cleanup" cleaned; no_secret "docker fails"
   run f FAKE_ZAP=fail -- local --roles visitor,admin --out "$TMP/run/f/out"
   check "ZAP fails: exit 3, only the error lines shown" bash -c '[ "$1" = 3 ] && grep -q "Automation plan failures" "$2" && ! grep -q "quiet line" "$2"' _ "$RC" "$STATE/stderr"
   check "ZAP fails: cleanup" cleaned; no_secret "ZAP fails"
@@ -295,7 +295,7 @@ suite_fail() {
   env --default-signal=INT -i PATH="$BIN:$PATH" STATE="$STATE" TMPDIR="$STATE/tmp" FAKE_DNS="$DNS" FAKE_ZAP=hang \
     bash "$Z/zap.sh" local --roles visitor,admin,agent --out "$STATE/out" < "$TMP/creds" > "$STATE/stdout" 2> "$STATE/stderr" &
   local pid=$! i
-  for ((i = 0; i < 100; i++)); do [ "$(compgen -G "$STATE/*.pid" | wc -l)" -ge 2 ] && break; sleep 0.1; done
+  for ((i = 0; i < 600; i++)); do [ "$(compgen -G "$STATE/*.pid" | wc -l)" -ge 2 ] && break; sleep 0.1; done
   kill -INT "$pid"; wait "$pid"; RC=$?
   check "INT: exit 130" test "$RC" = 130
   check "INT: containers and networks of every role removed, no new scan" bash -c '[ "$(grep -c "^docker rm -f .*-zap .*-gate$" "$1")" -ge 3 ] && [ "$(grep -c "^docker network rm " "$1")" = 3 ] && [ "$(grep -c "^docker run " "$1")" = 2 ]' _ "$STATE/calls"
@@ -332,9 +332,9 @@ else
   twin local no-guard zap.sh 's/^zap_targets "\$TARGET".*/STAGING=0; EGRESS_NET=bridge/'
   twin args no-cred-check zap.sh '/MUT-cred/s/zap_refuse "[^"]*"/:/'
   twin args no-basic-check zap.sh '/MUT-basic/s/zap_refuse "[^"]*"/:/'
-  twin fail leak-not-seen zap.sh 's/if grep -rqaF -f "\$WORK\/secrets" "\$OUT"; then/if false; then/'
+  twin fail leak-not-seen zap.sh 's/if grep -rqaF .*; then # MUT-leak/if false; then/'
   twin fail no-removal zap.sh 's/dk rm -f "\$RUN-\$r-zap" "\$RUN-\$r-gate"/:/'
-  twin fail failure-forgotten zap.sh 's/rc=3; fi # MUT-failed/:; fi/'
+  twin fail failure-forgotten zap.sh '/MUT-failed/d'
   twin run zap-on-egress zap.sh 's/--network "\$net" --cap-drop/--network "$net" --network "$EGRESS_NET" --cap-drop/'
   twin run network-not-internal zap.sh 's/network create --internal/network create/'
   twin run secret-in-argv zap.sh 's/dk start -a -i "\$gate"/dk start -a -i -e "C=$cred" "$gate"/'

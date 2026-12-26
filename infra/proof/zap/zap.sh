@@ -87,22 +87,20 @@ WORK=$(mktemp -d)
 RUN="zap-$$-$RANDOM"
 SCRUBBED=0; OUT_MADE=0
 
-# Every secret value, one per line, in a 0600 file of the work dir: grep reads it, so none is in an argument.
-: > "$WORK/secrets"
-for k in "${!CRED[@]}"; do
+# Every secret value, one per line, in memory. grep reads them on a pipe, so none is in a file or an argument.
+SECRETS=$(for k in "${!CRED[@]}"; do
   v=${CRED[$k]}
   case "$k" in
     *" cookie") printf '%s\n' "$v" "${v#*=}" ;;
     "site basic") printf '%s\n' "$v" "${v#*:}" "$(printf '%s' "$v" | base64 | tr -d '\n')" ;;
     *) printf '%s\n' "$v" ;;
-  esac >> "$WORK/secrets"
-done
-sed -i '/^$/d' "$WORK/secrets"
+  esac
+done | sed '/^$/d')
 
 scrub() { # 1 = a secret was in the report, which is then deleted
-  [ "$OUT_MADE" = 1 ] && [ "$SCRUBBED" = 0 ] && [ -s "$WORK/secrets" ] || return 0
+  [ "$OUT_MADE" = 1 ] && [ "$SCRUBBED" = 0 ] && [ -n "$SECRETS" ] || return 0
   SCRUBBED=1
-  if grep -rqaF -f "$WORK/secrets" "$OUT"; then # MUT-leak
+  if grep -rqaF -f <(printf '%s\n' "$SECRETS") "$OUT"; then # MUT-leak
     find "$OUT" -mindepth 1 -delete
     echo "zap: a secret was in the report: its files were deleted" >&2
     return 1
@@ -170,7 +168,7 @@ scan() {
   if [ "$STAGING" = 1 ] && [ "$surface" != backoffice ]; then cred="$cred$sep\"basic\":\"$(json "$BASIC")\""; fi
 
   {
-    dk network create --internal "$net" &&
+    dk network create --internal -o com.docker.network.bridge.inhibit_ipv4=true "$net" &&
       dk create -i --name "$gate" --read-only --cap-drop ALL --security-opt no-new-privileges --user "$(id -u):$(id -g)" \
         --network "$EGRESS_NET" -v "$(hp "$HERE"):/zap:ro" -v "$(hp "$dir/gate"):/work:rw" "$NODE_IMAGE" node /zap/gate.mjs /work/gate.json &&
       dk network connect --alias gate "$net" "$gate"
@@ -213,11 +211,14 @@ for r in "${ROLE_LIST[@]}"; do
 done
 wait
 
-rc=0
-node "$(hp "$HERE/report.mjs")" all "$(hp "$OUT")" || rc=$?
-case "$rc" in 0 | 1 | 3) ;; *) rc=3 ;; esac
-for f in "$WORK"/failed-*; do
-  if [ -e "$f" ]; then echo "zap: ${f##*/failed-}: not scanned to the end" >&2; rc=3; fi # MUT-failed
+rc=0; failed=""
+for r in "${ROLE_LIST[@]}"; do
+  if [ -e "$WORK/failed-$r" ]; then echo "zap: $r: not scanned to the end" >&2; failed="$failed${failed:+,}$r"; fi
 done
+commit=$(git -C "$REPO" rev-parse --short=12 HEAD 2> /dev/null) || commit=unknown
+node "$(hp "$HERE/report.mjs")" all "$(hp "$OUT")" "$(IFS=,; echo "${ROLE_LIST[*]}")" "$failed" \
+  "Target: $TARGET. Active scan: $ACTIVE. Scripts at commit $commit." || rc=$?
+case "$rc" in 0 | 1 | 3) ;; *) rc=3 ;; esac
+[ -z "$failed" ] || rc=3 # MUT-failed
 scrub || rc=4
 exit "$rc"

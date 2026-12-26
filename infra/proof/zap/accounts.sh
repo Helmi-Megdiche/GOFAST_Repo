@@ -51,6 +51,7 @@ if [ "$CMD" = off ]; then
   # The messages are counted before the accounts are closed: the closing's own file erasures are not the scan's.
   queued=$(sql <<SQL
 begin;
+select 'open' from core.api_keys where id = '$KEY_ID';
 select o.topic || E'\t' || count(*) from core.outbox o join core.api_keys k on k.id = '$KEY_ID'
  where o.created_at >= k.created_at and o.topic <> 'live' group by o.topic order by o.topic;
 update core.accounts a set status = 'closed', closed_at = coalesce(a.closed_at, now()), sessions_valid_from = now(),
@@ -66,6 +67,10 @@ delete from core.api_keys where id = '$KEY_ID';
 commit;
 SQL
   ) || { echo "zap: the accounts could not be closed" >&2; exit 1; }
+  if [ "${queued%%$'\n'*}" != open ]; then # the key's date says since when to count
+    echo "zap: no scan was open: the accounts are closed, but nothing could be checked for messages" >&2; exit 1 # MUT-open
+  fi
+  queued=$(sed 1d <<< "$queued")
   if [ -n "$queued" ]; then
     printf '%s\n' "$queued"
     echo "zap: a message was queued during the scan" >&2; exit 1 # MUT-queued
@@ -109,6 +114,7 @@ do \$\$ begin
               where a.role <> w.role or not (coalesce(a.full_name like 'ZAP %', false) or (a.status = 'closed' and a.full_name is null)))
      or exists (select 1 from core.companies where id = '$COMPANY' and legal_name <> 'ZAP Boutique')
   then raise exception 'zap: a row on a reserved id is not a ZAP account'; end if; -- MUT-row
+  if exists (select 1 from core.api_keys where id = '$KEY_ID') then raise exception 'zap: a scan is open, run off first'; end if; -- MUT-again
 end \$\$;
 insert into core.accounts (id, kind, role, full_name, phone_e164, phone_verified_at, email) values
 $rows
@@ -122,7 +128,6 @@ update core.driver_devices set removed_at = greatest(now(), enrolled_at) where d
 with d as (insert into core.driver_devices (driver_id, device_hash, pin_hash, enrolled_at)
   values ('${ID[driver]}', '$(random)', '!zap-no-pin', now()) returning id)
 select 'device ' || id from d;
-delete from core.api_keys where id = '$KEY_ID';
 insert into core.api_keys (id, company_id, created_by, name, mode, key_hash, last4, created_at)
   values ('$KEY_ID', '$COMPANY', '${ID[merchant]}', 'ZAP scan', 'test', '$(sha_hex "$KEY")', '${KEY: -4}', now());
 select w.role || ' ' || s.valid_from from (values $wanted) w(id, role), lateral core.session_account(w.id) s;
@@ -143,12 +148,10 @@ for r in "${ROLES[@]}"; do
   [ -n "${VALID[$r]:-}" ] || { echo "zap: no session facts came back for $r" >&2; exit 1; }
   SESSION[$r]=$(random)
   k=$(session_key "${SESSION[$r]}")
-  fixed=true; extra=""
-  case "$r" in
-    individual | merchant) fixed=false ;;
-    driver) extra=",\"deviceId\":\"$DEVICE\",\"bearer\":false" ;;
-  esac
-  value="{\"accountId\":\"${ID[$r]}\",\"createdAt\":$now,\"lastRefresh\":$now,\"fixed\":$fixed,\"validFrom\":\"${VALID[$r]}\"$extra}"
+  # fixed: the api never lengthens it, so a forgotten `off` leaves nothing open after TTL_MS
+  extra=""
+  if [ "$r" = driver ]; then extra=",\"deviceId\":\"$DEVICE\",\"bearer\":false"; fi
+  value="{\"accountId\":\"${ID[$r]}\",\"createdAt\":$now,\"lastRefresh\":$now,\"fixed\":true,\"validFrom\":\"${VALID[$r]}\"$extra}"
   commands="${commands}SET $k '$value' PX $TTL_MS
 SADD sess-by:${ID[$r]} $k
 PEXPIRE sess-by:${ID[$r]} $TTL_MS

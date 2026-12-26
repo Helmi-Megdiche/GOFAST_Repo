@@ -57,14 +57,19 @@ function hasRole(contract, op, role) {
 export function roleOps(contract, routes, role) {
   if (!ROLES.includes(role)) throw new Error("unknown role");
   const skip = new Set(routes.skip.map((r) => r.operationId));
-  const writes = new Set(routes.writes.map((r) => r.operationId));
+  const writes = new Map(routes.writes.map((r) => [r.operationId, r]));
   const ops = [];
   for (const [path, item] of Object.entries(contract.paths)) {
     for (const method of METHODS) {
       const op = item[method];
       if (!op || !hasRole(contract, op, role) || skip.has(op.operationId)) continue;
       if (method === "get" || writes.has(op.operationId))
-        ops.push({ operationId: op.operationId, method: method.toUpperCase(), path });
+        ops.push({
+          operationId: op.operationId,
+          method: method.toUpperCase(),
+          path,
+          rps: writes.get(op.operationId)?.rps, // below the route's own limit: a 429 tests nothing
+        });
     }
   }
   return ops;

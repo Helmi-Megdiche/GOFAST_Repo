@@ -10,7 +10,7 @@ import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { judge } from "../zap/gate.mjs";
 import { plan } from "../zap/plan.mjs";
-import { activeState, checkAccepted, merge } from "../zap/report.mjs";
+import { checkAccepted, incomplete, jobState, merge } from "../zap/report.mjs";
 import { loadContract, loadRoutes, ROLES, roleOps, roleSpec } from "../zap/spec.mjs";
 
 const contract = loadContract();
@@ -235,6 +235,9 @@ const goodStats = () => {
   };
 };
 
+const TOOK = (job, t) => `Job ${job} finished, time taken: ${t}\n`;
+const BEFORE = TOOK("spider", "00:01:00") + TOOK("passiveScan-wait", "00:00:05");
+
 /** `report.mjs one` then `all`, over a work directory made of these parts. */
 function report({
   alerts = [],
@@ -243,7 +246,10 @@ function report({
   raw = true,
   accepted = [],
   level = "none",
-  log = "",
+  log = BEFORE,
+  asked = "individual",
+  failed = "",
+  name = ORIGIN,
 } = {}) {
   const work = mkdtempSync(join(dir, "work-"));
   const out = join(work, "out");
@@ -256,7 +262,7 @@ function report({
   if (raw)
     writeFileSync(
       join(work, "raw", "raw.json"),
-      JSON.stringify({ site: [{ "@name": ORIGIN, alerts }] }),
+      JSON.stringify({ site: [{ "@name": name, alerts }] }),
     );
   if (stats) writeFileSync(join(work, "gate-stats.json"), JSON.stringify(stats));
   writeFileSync(join(work, "ready.json"), JSON.stringify(ready));
@@ -264,7 +270,16 @@ function report({
   writeFileSync(join(work, "zap.log"), log);
   writeFileSync(join(work, "accepted.json"), JSON.stringify(accepted));
   assert.equal(run("report.mjs", "one", "individual", work, out).status, 0);
-  const all = run("report.mjs", "all", out, "--accepted", join(work, "accepted.json"));
+  const all = run(
+    "report.mjs",
+    "all",
+    out,
+    asked,
+    failed,
+    "Target: local.",
+    "--accepted",
+    join(work, "accepted.json"),
+  );
   const read = (f) => readFileSync(join(out, f), "utf8");
   return {
     status: all.status,
@@ -297,6 +312,7 @@ test("report: places only, nothing quoted, refused requests dropped", () => {
   const [finding, ...others] = got.one().findings;
   assert.equal(others.length, 0, "a High on refused requests only is not a finding");
   assert.equal(finding.count, 3);
+  assert.match(got.md(), /left out: 5/);
   assert.deepEqual(
     finding.places.map((p) => `${p.route} ${p.param}`),
     ["/v1/me/addresses q", "/fr/d/:x :x", "/v1/me/recipients "],
@@ -322,6 +338,9 @@ test("report: exit codes, and what may be accepted", () => {
     "every place must be accepted",
   );
   assert.equal(report({ alerts: medium, accepted: [entry("/fr"), entry("/v1/me")] }).status, 0);
+  const many = [alert("10038", 2, Array(4).fill(instance("GET", "/fr")))];
+  assert.equal(report({ alerts: many, accepted: [entry("/fr")] }).status, 1, "places are a sample");
+  assert.equal(report({ alerts: many, accepted: [entry("*")] }).status, 0);
   const high = report({
     alerts: [alert("40012", 3, [instance("GET", "/fr")])],
     accepted: [entry("*", "40012")],
@@ -389,7 +408,7 @@ test("report: every way a run is incomplete", () => {
   );
   assert.match(
     why((s) => (s.ops = Object.fromEntries(Object.entries(s.ops).slice(0, 10)))),
-    /20 of 30/,
+    /20 of 30 .*never requested: \w+, /,
   );
   assert.match(
     why((s) => (s.ops.getMe["429"] = 6)),
@@ -397,17 +416,47 @@ test("report: every way a run is incomplete", () => {
   );
 });
 
-test("report: an active scan that did not run, or a full one cut at its limit, is incomplete", () => {
-  const took = (t) => `Job activeScan finished, time taken: ${t}\n`;
+test("report: a job that did not run, or was cut at its limit, is incomplete", () => {
+  const active = (t) => BEFORE + TOOK("activeScan", t);
   assert.equal(report({ level: "full" }).status, 3);
-  assert.equal(report({ level: "full", log: took("03:00:01") }).status, 3);
-  const done = report({ level: "full", log: took("02:10:00") });
+  assert.equal(report({ level: "full", log: active("03:00:01") }).status, 3);
+  const done = report({ level: "full", log: active("02:10:00") });
   assert.equal(done.status, 0);
   assert.equal(done.one().active, "finished");
-  const quick = report({ level: "quick", log: took("00:02:00") });
+  const quick = report({ level: "quick", log: active("00:02:00") });
   assert.equal(quick.status, 0, "the quick level is a sample");
   assert.match(quick.md(), /\| cut \|/);
-  assert.equal(activeState("", null), "none");
+  const wait = TOOK("passiveScan-wait", "00:00:05");
+  assert.equal(report({ log: wait }).status, 3, "no spider");
+  assert.equal(report({ log: TOOK("spider", "00:10:00") + wait }).status, 3);
+  const slow = TOOK("spider", "00:01:00") + TOOK("passiveScan-wait", "00:05:00");
+  assert.match(report({ log: slow }).one().why.join(), /reading of the answers was cut/);
+  assert.equal(jobState("", null, "activeScan"), "none");
+  // ZAP drops a rule at a limit per rule and still says that the scan finished
+  const text = JSON.stringify(plan("individual", ORIGIN, "site", "full"));
+  assert.equal(text.includes("maxRuleDurationInMins"), false);
+});
+
+test("report: a role that left no report, or whose run broke, is in the summary as incomplete", () => {
+  const missing = report({ asked: "individual,admin", failed: "admin" });
+  assert.equal(missing.status, 3);
+  assert.match(missing.md(), /Result: incomplete/);
+  assert.match(missing.md(), /\| admin \|.*no: the run of this role did not go to its end/);
+  assert.match(missing.md(), /Target: local\./);
+  assert.equal(report({ asked: "individual,admin" }).status, 3, "even when nobody said it failed");
+  const broke = report({ failed: "individual" });
+  assert.equal(broke.status, 3);
+  assert.match(broke.md(), /\| individual \|.*no: the run/);
+});
+
+test("report: a ZAP report that does not name the site is incomplete, a default port is the same site", () => {
+  assert.match(report({ name: "https://other.test" }).one().why.join(), /does not name/);
+  const base = { stats: goodStats(), ready: { ok: true }, ops: [], origin: "https://a.test" };
+  const why = (raw) => incomplete("individual", { ...base, raw });
+  assert.deepEqual(why({ site: [{ "@name": "https://a.test" }] }), []);
+  assert.deepEqual(why({ site: [{ "@name": "https://a.test:443" }] }), []);
+  assert.equal(why({ site: [] }).length, 1);
+  assert.equal(why({}).length, 1);
 });
 
 test("report: a server error is a finding, with the operation it came from", () => {

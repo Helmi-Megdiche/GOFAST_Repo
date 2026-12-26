@@ -158,11 +158,11 @@ export async function startGate(
   };
   const pagePaths = new Set();
 
-  let slot = 0;
-  async function pace() {
+  const slots = new Map(); // "" for all requests, and one per op with a rate of its own
+  async function pace(key = "", rps = config.rps) {
     const t = now();
-    const at = Math.max(t, slot);
-    slot = at + 1000 / config.rps;
+    const at = Math.max(t, slots.get(key) ?? 0);
+    slots.set(key, at + 1000 / rps);
     if (at > t) await sleep(at - t); // MUT-rate
   }
 
@@ -346,6 +346,7 @@ export async function startGate(
       pagePaths.add(req.url.split("?")[0]);
       stats.pages.distinct = pagePaths.size;
     }
+    if (op?.rps) await pace(op.operationId, op.rps);
     const upstream = await send(req.method, req.url, extra, body);
     const status = upstream.statusCode;
     if (opStats) {

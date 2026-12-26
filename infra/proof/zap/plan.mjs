@@ -32,7 +32,7 @@ export function plan(role, origin, surface, active) {
       parameters: {
         context,
         url: origin + seeds[0],
-        maxDuration: full ? 10 : 2,
+        maxDuration: active === "quick" ? 2 : 10,
         postForm: false,
         processForm: false,
         threadCount: 2,
@@ -42,7 +42,7 @@ export function plan(role, origin, surface, active) {
   jobs.push({ type: "passiveScan-wait", parameters: { maxDuration: 5 } });
   if (active !== "none") {
     const limits = full
-      ? { maxScanDurationInMins: 180, maxRuleDurationInMins: 10 }
+      ? { maxScanDurationInMins: 180 } // no limit a rule: ZAP drops a rule at it and still says "finished"
       : { maxScanDurationInMins: QUICK_MINUTES };
     jobs.push({
       type: "activeScan-config",

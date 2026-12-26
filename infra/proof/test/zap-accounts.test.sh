@@ -51,10 +51,12 @@ case " $* " in
     case "$sql" in
       *"insert into core.accounts"*)
         # a row on a reserved id that is not ours: the database refuses only if the statement asks it to
-        if [ "${FAKE_PSQL:-}" = wrongrow ] && [[ "$sql" == *"raise exception"* ]]; then echo "ERROR: zap: not ours" >&2; exit 3; fi
+        if [ "${FAKE_PSQL:-}" = wrongrow ] && [[ "$sql" == *"not a ZAP account"* ]]; then echo "ERROR: zap: not ours" >&2; exit 3; fi
+        if [ "${FAKE_PSQL:-}" = again ] && [[ "$sql" == *"where id = '5a0c0000-0000-4000-8000-000000000301') then raise exception"* ]]; then echo "ERROR: zap: open" >&2; exit 3; fi
         echo "device 11111111-2222-4333-8444-555555555555"
         for r in individual merchant driver agent operations logistics customer_service accountant management admin cashier hr; do echo "$r 0.000000"; done ;;
-      *) [ -z "${FAKE_QUEUED:-}" ] || printf '%b\n' "$FAKE_QUEUED" ;;
+      *) [ -n "${FAKE_NOT_OPEN:-}" ] || echo open
+        [ -z "${FAKE_QUEUED:-}" ] || printf '%b\n' "$FAKE_QUEUED" ;;
     esac ;;
   *" exec -T redis redis-cli "*)
     while IFS= read -r line; do
@@ -100,12 +102,15 @@ suite() {
   check "on: the statements go on stdin of psql as postgres" grep -qE "exec -T postgres psql -U postgres -d fastgo -v ON_ERROR_STOP=1 -AtqX$" "$STATE/calls"
   check "on: local compose with smoke.env, project gofast" bash -c '! grep "^docker" "$1" | grep -v "compose -p gofast .*--env-file .*/smoke/smoke.env " | grep -q .' _ "$STATE/calls"
   check "on: staff e-mails, +216000009NN phones, no password column" bash -c 'grep -q "zap.admin@fastgo.example" "$1" && grep -q "+21600000901" "$1" && grep -q "+21600000903" "$1" && ! grep -q "insert into core.accounts.*password" "$1"' _ "$STATE/sql"
-  check "on: staff sessions are fixed, customers are not, the driver is bound to the new device as a cookie" bash -c 'grep -q "$2\",.*\"fixed\":false" "$1" && grep -q "$3\",.*\"fixed\":true,.*\"deviceId\":\"11111111-2222-4333-8444-555555555555\",\"bearer\":false}" "$1" && grep -q "$4\",.*\"fixed\":true,\"validFrom\":\"0.000000\"}" "$1"' _ "$STATE/redis" "$(acc 1)" "$(acc 3)" "$(acc 10)"
+  check "on: no session is ever lengthened (fixed), customers included, the driver is bound to the new device as a cookie" bash -c 'grep -q "$2\",.*\"fixed\":true" "$1" && ! grep -q "\"fixed\":false" "$1" && grep -q "$3\",.*\"fixed\":true,.*\"deviceId\":\"11111111-2222-4333-8444-555555555555\",\"bearer\":false}" "$1" && grep -q "$4\",.*\"fixed\":true,\"validFrom\":\"0.000000\"}" "$1"' _ "$STATE/redis" "$(acc 1)" "$(acc 3)" "$(acc 10)"
   check "on: the device has a 43-character hash and a pin no PIN matches, the old one is removed" bash -c 'grep -qE "values \(.$2., .[A-Za-z0-9_-]{43}., .!zap-no-pin., now\(\)\)" "$1" && grep -q "set removed_at = greatest(now(), enrolled_at) where driver_id = .$2." "$1"' _ "$STATE/sql" "$(acc 3)"
   run a FAKE_NODE_ENV=production -- on local
   check "on: a production-mode api gets the __Host- cookie name" grep -qP "^admin\tcookie\t__Host-session=" "$STATE/stdout"
   run a FAKE_PSQL=wrongrow -- on local
   check "on: a foreign row on a reserved id: exit 1, no session, no line" bash -c '[ "$1" = 1 ] && [ ! -s "$2/redis" ] && [ ! -s "$2/stdout" ]' _ "$RC" "$STATE"
+  run a FAKE_PSQL=again -- on local
+  check "on: the last scan is still open: exit 1, no session, no line" bash -c '[ "$1" = 1 ] && [ ! -s "$2/redis" ] && [ ! -s "$2/stdout" ]' _ "$RC" "$STATE"
+  check "on: never removes the key of an open scan" bash -c '! grep -q "delete from core.api_keys" "$1"' _ "$STATE/sql"
   run a FAKE_REDIS=err -- on local
   check "on: redis refuses: exit 1, no line" bash -c '[ "$1" = 1 ] && [ ! -s "$2/stdout" ]' _ "$RC" "$STATE"
 
@@ -142,6 +147,8 @@ suite() {
   check "off: counts before closing, since the key was made, without the live topic" bash -c '[ "$(grep -n "from core.outbox" "$1" | cut -d: -f1)" -lt "$(grep -n "update core.accounts" "$1" | cut -d: -f1)" ] && grep -q "o.created_at >= k.created_at and o.topic <> .live." "$1"' _ "$STATE/sql"
   run o 'FAKE_QUEUED=sms.code\t2' -- off local
   check "off: a queued message: counted on stdout, exit 1" bash -c '[ "$1" = 1 ] && grep -qxP "sms.code\t2" "$2/stdout" && grep -q "a message was queued during the scan" "$2/stderr"' _ "$RC" "$STATE"
+  run o FAKE_NOT_OPEN=1 -- off local
+  check "off: no scan was open: exit 1, says that nothing was checked" bash -c '[ "$1" = 1 ] && grep -q "nothing could be checked" "$2/stderr"' _ "$RC" "$STATE"
   run o FAKE_PSQL=down -- off local
   check "off: database down: exit 1, the sessions are removed all the same" bash -c '[ "$1" = 1 ] && grep -q "^DEL sess-by:" "$2/redis"' _ "$RC" "$STATE"
 }
@@ -167,6 +174,8 @@ else
   twin no-local-check accounts.sh '/MUT-localcheck/d'
   twin no-guard accounts.sh '/MUT-guard/d'
   twin no-row-check accounts.sh 's/then raise exception .*; -- MUT-row/then null;/'
+  twin on-twice accounts.sh '/MUT-again/d'
+  twin off-without-on accounts.sh 's/exit 1 # MUT-open/exit 0/'
   twin redis-errors-ignored accounts.sh '/MUT-redis/d'
   twin sessions-kept accounts.sh 's/} | redis > \/dev\/null # MUT-sessions/} > \/dev\/null/'
   twin queued-ignored accounts.sh 's/exit 1 # MUT-queued/exit 0/'
