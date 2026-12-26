@@ -162,6 +162,42 @@ describe("T22 R601 R603: the invoice of a delivered order", () => {
     ]);
   });
 
+  it("WA2 R602 FIN-01: once the company gives its identity the next invoice carries it; the one already issued never changes", async () => {
+    await membersOfA(merchants.userA);
+    await q(
+      "update core.companies set tax_number = null, billing_address_id = null where id = $1",
+      [merchants.companyA],
+    );
+    const identity = (tax: string, address: string) =>
+      asApp(
+        db,
+        { user: merchants.userA, company: merchants.companyA, role: "merchant" },
+        "select core.set_company_identity($1, true, $2, true, $3, now())",
+        [merchants.companyA, tax, address],
+      );
+    const issued = async () => {
+      const o = await seedOrder(db, merchants, priv, { segment: "b2b", total: 7000 });
+      await end(o.id, "delivered");
+      return o.id;
+    };
+    const buyer = async (id: string) => {
+      const [i] = await invoicesOf(id);
+      return [i!.buyer_name, i!.buyer_tax_number, i!.buyer_address];
+    };
+    const before = await issued();
+    await identity("1234567A/M/000", "12 rue des Tests, Tunis");
+    const next = await issued();
+    await identity("7654321B", "3 avenue Fictive, Sfax");
+    const last = await issued();
+    expect(await buyer(before)).toEqual(["Boutique Test A", null, null]);
+    expect(await buyer(next)).toEqual([
+      "Boutique Test A",
+      "1234567A/M/000",
+      "12 rue des Tests, Tunis",
+    ]);
+    expect(await buyer(last)).toEqual(["Boutique Test A", "7654321B", "3 avenue Fictive, Sfax"]);
+  });
+
   it("R601 (PROVISIONAL): a company order whose creator is erased is billed to the company's oldest member; with no member it ends with no invoice and no error", async () => {
     const orphan = async () => {
       const o = await seedOrder(db, merchants, priv, { segment: "b2b", total: 4000 });

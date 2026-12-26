@@ -179,6 +179,48 @@ describe("sign-up, sign-in and the profile (R101, ESP-02)", () => {
       expect(answer.headers["cache-control"]).toBe("no-store");
   });
 
+  it("WA2 PRO-01 FIN-01: a merchant may give the tax number and the billing address at sign-up, or later; a customer never does", async () => {
+    currentIp = "127.0.0.215";
+    const companyOf = async (phone: string) =>
+      (
+        await q(
+          `select c.legal_name, c.tax_number, a.line, a.is_pickup_point from core.accounts k
+             join core.company_members m on m.account_id = k.id join core.companies c on c.id = m.company_id
+             left join core.addresses a on a.id = c.billing_address_id and a.owner_company_id = c.id where k.phone_e164 = $1`,
+          [phone],
+        )
+      ).rows[0];
+    const [given, later, customer] = ["+21620111315", "+21620111316", "+21620111317"];
+    const merchant = { kind: "merchant", name: "Boutique Inscription" };
+    // refused before the phone proof is spent: the same proof then signs up
+    const check = await verifiedCheck(given!, "signUp");
+    for (const extra of [{ tax_number: "SANS CHIFFRE" }, { billing_address: "   " }])
+      expect((await signUp(given!, check, { ...merchant, ...extra })).statusCode).toBe(400);
+    const made = await signUp(given!, check, {
+      ...merchant,
+      tax_number: " 1234567A/M/000 ",
+      billing_address: " 12 rue des Tests, Tunis ",
+    });
+    expect(made.statusCode).toBe(201);
+    expect(await companyOf(given!)).toEqual({
+      legal_name: "Boutique Inscription",
+      tax_number: "1234567A/M/000",
+      line: "12 rue des Tests, Tunis",
+      is_pickup_point: false,
+    });
+    expect((await signUp(later!, await verifiedCheck(later!, "signUp"), merchant)).statusCode).toBe(
+      201,
+    );
+    expect(await companyOf(later!)).toMatchObject({ tax_number: null, line: null });
+    const refused = await signUp(customer!, await verifiedCheck(customer!, "signUp"), {
+      tax_number: "1234567A",
+    });
+    expect([refused.statusCode, refused.json().error.fields]).toEqual([
+      400,
+      [{ name: "tax_number", reason: "invalid" }],
+    ]);
+  });
+
   it("ESP-01 R105 GH-214: the phone sign-up stores the time of the accepted terms, on the API clock", async () => {
     currentIp = "127.0.0.214";
     const phone = "+21620111214";

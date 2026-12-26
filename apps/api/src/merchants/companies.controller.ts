@@ -1,4 +1,4 @@
-import { Controller, Get, HttpCode, Inject, Param, Query, Req } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Query, Req } from "@nestjs/common";
 import type { FastifyRequest } from "fastify";
 import { Operation } from "../http/operation.ts";
 import { PROVISIONAL } from "../provisional.ts";
@@ -8,6 +8,7 @@ import {
   type CompanyOut,
   type CompanyStatusOut,
 } from "./companies.service.ts";
+import type { CompanyIdentityIn } from "./company-identity.ts";
 
 type ListParams = {
   q?: string;
@@ -16,7 +17,7 @@ type ListParams = {
   limit?: number | string;
 };
 
-/** The company reads (BO-10, DR12, PRO-01). The guard has already checked the role, the query and the id against the contract. */
+/** The company reads (BO-10, DR12, PRO-01) and the merchant's own change (WA2). The guard has already checked the role, the query and the id against the contract. */
 @Controller("v1")
 export class CompaniesController {
   constructor(@Inject(CompaniesService) private readonly companies: CompaniesService) {}
@@ -42,6 +43,16 @@ export class CompaniesController {
   @Operation("getMyCompany")
   getMyCompany(@Req() req: FastifyRequest): Promise<CompanyOut> {
     return this.companies.mine(req.actor!);
+  }
+
+  @Patch("me/company")
+  @HttpCode(200)
+  @Operation("updateMyCompany")
+  updateMyCompany(
+    @Body() body: CompanyIdentityIn,
+    @Req() req: FastifyRequest,
+  ): Promise<CompanyOut> {
+    return this.companies.changeMine(req.actor!, body);
   }
 
   @Get("companies/:id")

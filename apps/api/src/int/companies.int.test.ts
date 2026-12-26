@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { sql } from "drizzle-orm";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../app.ts";
@@ -94,6 +95,7 @@ describe("BO-10 companies", () => {
       id,
       legal_name: "Ariana Ferme",
       tax_number: "1234567A",
+      billing_address: null,
       status: "closed",
       created_at: "2025-03-01T10:00:00.000Z",
     };
@@ -201,5 +203,145 @@ describe("BO-10 companies", () => {
         { name: "cursor", reason: "invalid" },
       ]);
     }
+  });
+});
+
+describe("WA2 updateMyCompany: the company's identity on its invoices", () => {
+  const patch = (body: unknown, cookie?: string) =>
+    app.inject({
+      method: "PATCH",
+      url: "/v1/me/company",
+      remoteAddress: "10.44.0.2",
+      headers: { origin: ORIGIN, ...(cookie ? { cookie: `session=${cookie}` } : {}) },
+      payload: body as object,
+    });
+  const audits = async (id: string) =>
+    (
+      await q(
+        "select action, entity, actor_role, details from gestion.audit_events where entity_id = $1 order by at, ctid",
+        [id],
+      )
+    ).rows;
+
+  it("PRO-01 FIN-01: an admin sets, changes and removes the tax number and the billing address; only the fields sent change", async () => {
+    const shop = await codMerchant(testDb, { name: "Boutique Identite" });
+    const cookie = await signIn(shop.member, "merchant");
+    const set = await patch(
+      { tax_number: " 1234567A/M/000 ", billing_address: "  12 rue des Tests,\n 1000 Tunis " },
+      cookie,
+    );
+    expect(set.statusCode, set.body).toBe(200);
+    // one line of text, as the invoice prints it
+    expect(set.json()).toMatchObject({
+      id: shop.company,
+      legal_name: "Boutique Identite",
+      tax_number: "1234567A/M/000",
+      billing_address: "12 rue des Tests, 1000 Tunis",
+    });
+    expect((await get("/v1/me/company", cookie)).json()).toEqual(set.json());
+    expect((await get(`/v1/companies/${shop.company}`)).json()).toEqual(set.json());
+    const moved = await patch({ billing_address: "3 avenue Fictive, Sfax" }, cookie);
+    expect(moved.json()).toMatchObject({
+      tax_number: "1234567A/M/000",
+      billing_address: "3 avenue Fictive, Sfax",
+    });
+    const cleared = await patch({ tax_number: null, billing_address: null }, cookie);
+    expect(cleared.json()).toMatchObject({ tax_number: null, billing_address: null });
+    // the address is no address of the book or pickup point, and the replaced ones are archived
+    const kept = await q(
+      "select line, is_pickup_point, archived_at is not null as archived from core.addresses where owner_company_id = $1 and id <> $2 order by line",
+      [shop.company, shop.address],
+    );
+    expect(kept.rows).toEqual([
+      { line: "12 rue des Tests, 1000 Tunis", is_pickup_point: false, archived: true },
+      { line: "3 avenue Fictive, Sfax", is_pickup_point: false, archived: true },
+    ]);
+  });
+
+  it("R805: each change is one audit line, the address by its name only; a call that changes nothing writes nothing", async () => {
+    const shop = await codMerchant(testDb, { name: "Boutique Audit" });
+    const cookie = await signIn(shop.member, "merchant");
+    const body = { tax_number: "7654321B", billing_address: "5 rue Secrete, Tunis" };
+    await patch(body, cookie);
+    expect((await patch(body, cookie)).statusCode).toBe(200);
+    const lines = await audits(shop.company);
+    expect(lines).toEqual([
+      {
+        action: "customer.updated",
+        entity: "company",
+        actor_role: "merchant",
+        details: {
+          before: { tax_number: null },
+          after: { tax_number: "7654321B" },
+          fields: ["billing_address"],
+        },
+      },
+    ]);
+    expect(JSON.stringify(lines)).not.toContain("Secrete");
+  });
+
+  it("H5 EX12: a user of the company, another role and no session are refused and nothing is written", async () => {
+    const shop = await codMerchant(testDb, { name: "Boutique Roles" });
+    const user = await account(testDb, "merchant");
+    await q(
+      "insert into core.company_members (company_id, account_id, role) values ($1, $2, 'user')",
+      [shop.company, user],
+    );
+    const body = { tax_number: "1111111A", billing_address: "Rue Refusee" };
+    expect((await patch(body, await signIn(user, "merchant"))).statusCode).toBe(403);
+    for (const role of ["individual", "agent", "admin"])
+      expect((await patch(body, await staff(role))).statusCode, role).toBe(403);
+    expect((await patch(body)).statusCode).toBe(401);
+    // the database refuses the user too, whatever the service does (RV-19)
+    await expect(
+      appDb.withActor({ accountId: shop.company, userId: user, role: "merchant" } as any, (tx) =>
+        tx.execute(
+          sql`select core.set_company_identity(${shop.company}::uuid, true, '1111111A', false, null, now())`,
+        ),
+      ),
+    ).rejects.toMatchObject({ cause: { code: "42501" } });
+    // an admin of one company never writes another
+    await expect(
+      appDb.withActor(
+        { accountId: shop.company, userId: shop.member, role: "merchant" } as any,
+        (tx) =>
+          tx.execute(
+            sql`select core.set_company_identity(${merchant.company}::uuid, true, '1111111A', false, null, now())`,
+          ),
+      ),
+    ).rejects.toMatchObject({ cause: { code: "42501" } });
+    expect(await audits(shop.company)).toEqual([]);
+    expect((await get(`/v1/companies/${shop.company}`)).json()).toMatchObject({
+      tax_number: null,
+      billing_address: null,
+    });
+  });
+
+  it("a wrong tax number, a blank address, the legal name and an empty body are 400", async () => {
+    const cookie = await signIn(merchant.member, "merchant");
+    for (const body of [
+      { tax_number: "SANS CHIFFRE" },
+      { tax_number: "1234567<A>" },
+      { billing_address: "   " },
+      { billing_address: "a\u0000b" },
+      { legal_name: "Autre" },
+      {},
+    ])
+      expect((await patch(body, cookie)).statusCode, JSON.stringify(body)).toBe(400);
+  });
+
+  it("a pickup point that is also the billing address stays a pickup point when the billing address changes", async () => {
+    const shop = await codMerchant(testDb, { name: "Boutique Point" });
+    await q("update core.addresses set is_pickup_point = true where id = $1", [shop.address]);
+    await q("update core.companies set billing_address_id = $2 where id = $1", [
+      shop.company,
+      shop.address,
+    ]);
+    const cookie = await signIn(shop.member, "merchant");
+    await patch({ billing_address: "Nouvelle adresse" }, cookie);
+    const point = await q("select line, archived_at from core.addresses where id = $1", [
+      shop.address,
+    ]);
+    expect(point.rows).toEqual([{ line: "Rue Test", archived_at: null }]);
   });
 });

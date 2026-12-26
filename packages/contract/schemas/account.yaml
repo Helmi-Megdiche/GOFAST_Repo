@@ -174,14 +174,10 @@ SignUpRequest:
     locale: { $ref: "common.yaml#/Locale" }
     tax_number:
       description: PRO-01. `merchant` only, and optional; a `customer` sending one gets 400 `invalid`.
-      oneOf:
-        - $ref: "company.yaml#/TaxNumberInput"
-        - type: "null"
+      $ref: "company.yaml#/TaxNumberInput"
     billing_address:
       description: FIN-01. `merchant` only, and optional; a `customer` sending one gets 400 `invalid`.
-      oneOf:
-        - $ref: "company.yaml#/BillingAddressInput"
-        - type: "null"
+      $ref: "company.yaml#/BillingAddressInput"
     terms_accepted:
       type: boolean
       const: true

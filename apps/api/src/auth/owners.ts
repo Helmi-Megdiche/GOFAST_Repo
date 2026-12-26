@@ -447,7 +447,7 @@ const COD_PAYOUTS = new Set([
 const RETURNS = new Set(["getReturnsAnalysis"]);
 
 /** MER9 (BO-10, DR12, PRO-01): the company reads. The check is the RLS of `core.companies` (0001): the staff who read customers see all, a merchant its own. */
-const COMPANIES = new Set(["listCompanies", "getCompany", "getMyCompany"]);
+const COMPANIES = new Set(["listCompanies", "getCompany", "getMyCompany", "updateMyCompany"]);
 
 /** RA7 (BO-01): the alerts of staff; 0113 keeps every read and write to the alerts of the caller's role (`core.own_staff_alerts`). */
 const ALERTS = new Set(["listStaffAlerts", "updateStaffAlert"]);

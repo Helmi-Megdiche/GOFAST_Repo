@@ -4,7 +4,7 @@ CompanyStatus:
   enum: [active, closed]
   description: A `closed` company gets no new contract (`createContract` answers 404).
 TaxNumberInput:
-  type: string
+  type: [string, "null"]
   minLength: 1
   maxLength: 40
   pattern: "^[0-9A-Za-z ./-]*[0-9][0-9A-Za-z ./-]*$"
@@ -12,24 +12,18 @@ TaxNumberInput:
     Matricule fiscal (PRO-01). PROVISIONAL (the cahier gives no format): Latin letters, digits, spaces, `/`, `.` and `-`, with at least one
     digit. Trimmed.
 BillingAddressInput:
-  type: string
+  type: [string, "null"]
   minLength: 1
   maxLength: 300
-  description: The address printed on the invoices of a company (FIN-01). Trimmed; only spaces is 400 `invalid`.
+  description: The address printed on the invoices of a company (FIN-01). Trimmed, a line break becomes a space; only spaces is 400 `invalid`.
 CompanyIdentityUpdate:
   type: object
   description: Only the fields sent change; null removes the value.
   minProperties: 1
   additionalProperties: false
   properties:
-    tax_number:
-      oneOf:
-        - $ref: "#/TaxNumberInput"
-        - type: "null"
-    billing_address:
-      oneOf:
-        - $ref: "#/BillingAddressInput"
-        - type: "null"
+    tax_number: { $ref: "#/TaxNumberInput" }
+    billing_address: { $ref: "#/BillingAddressInput" }
 Company:
   type: object
   required: [id, legal_name, tax_number, billing_address, status, created_at]

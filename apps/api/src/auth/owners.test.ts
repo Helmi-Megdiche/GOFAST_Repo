@@ -567,6 +567,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "updateEquipment",
       "updateFleetExpense",
       "updateMe",
+      "updateMyCompany",
       "updatePickupPoint",
       "updateRecipient",
       "updateRecurringRound",

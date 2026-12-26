@@ -370,7 +370,7 @@ describe("BOR7 createCustomerRecord", () => {
     expect(problem(await post(privateBody({ name: "   " })))).toEqual([400, ["name:minLength"]]);
     expect(problem(await post(merchantBody({ tax_number: "  " })))).toEqual([
       400,
-      ["tax_number:minLength"],
+      ["tax_number:pattern"],
     ]);
     expect(problem(await post(merchantBody({ contact_name: "a\u0000" })))).toEqual([
       400,
@@ -836,6 +836,42 @@ describe("BOR7 updateCustomerRecord", () => {
     ]);
     expect(problem(await patch(person.id, { name: "  " }))).toEqual([400, ["name:minLength"]]);
     expect((await patch(person.id, {})).statusCode).toBe(400);
+  });
+
+  it("WA2 BO-10 DR13 FIN-01: staff set, change and remove the billing address of a company, at its creation too", async () => {
+    const shop = await created(
+      merchantBody({ tax_number: "1234567A", billing_address: " Rue A " }),
+    );
+    expect(shop).toMatchObject({ tax_number: "1234567A", billing_address: "Rue A", addresses: [] });
+    for (const role of WRITERS) {
+      const r = await patch(shop.id, { billing_address: `Rue ${role}` }, role);
+      expect(r.json(), role).toMatchObject({
+        tax_number: "1234567A",
+        billing_address: `Rue ${role}`,
+        addresses: [],
+      });
+    }
+    const both = await patch(shop.id, { name: "Autre Raison", billing_address: null });
+    expect(both.json()).toMatchObject({ name: "Autre Raison", billing_address: null });
+    for (const role of READERS.filter((r) => !(WRITERS as readonly string[]).includes(r)))
+      expect((await patch(shop.id, { billing_address: "Non" }, role)).statusCode, role).toBe(403);
+    expect((await record(shop.id)).billing_address).toBeNull();
+    const person = await created(privateBody());
+    expect(person.billing_address).toBeNull();
+    expect(problem(await patch(person.id, { billing_address: "Rue B" }))).toEqual([
+      400,
+      ["billing_address:invalid"],
+    ]);
+    expect(problem(await post(privateBody({ billing_address: "Rue B" })))).toEqual([
+      400,
+      ["billing_address:invalid"],
+    ]);
+    expect(problem(await patch(shop.id, { tax_number: "SANS CHIFFRE" }))[0]).toBe(400);
+    await q("update core.companies set status = 'closed' where id = $1", [shop.id]);
+    expect(problem(await patch(shop.id, { billing_address: "Rue C" }))).toEqual([
+      409,
+      ["id:closed"],
+    ]);
   });
 
   it.each([

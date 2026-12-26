@@ -6821,8 +6821,8 @@ export interface components {
             items: components["schemas"]["BankStatement"][];
             next_cursor: string | null;
         };
-        /** @description The address printed on the invoices of a company (FIN-01). Trimmed; only spaces is 400 `invalid`. */
-        BillingAddressInput: string;
+        /** @description The address printed on the invoices of a company (FIN-01). Trimmed, a line break becomes a space; only spaces is 400 `invalid`. */
+        BillingAddressInput: string | null;
         /** @description Its content never changes and it is never deleted. No person, phone or address is ever given. */
         Campaign: {
             /** Format: date-time */
@@ -7294,8 +7294,8 @@ export interface components {
         };
         /** @description Only the fields sent change; null removes the value. */
         CompanyIdentityUpdate: {
-            billing_address?: components["schemas"]["BillingAddressInput"] | null;
-            tax_number?: components["schemas"]["TaxNumberInput"] | null;
+            billing_address?: components["schemas"]["BillingAddressInput"];
+            tax_number?: components["schemas"]["TaxNumberInput"];
         };
         /** @description The merchants whose orders the round collects. The same one twice is a 400. 20 is PROVISIONAL. */
         CompanyIds: components["schemas"]["ResourceId"][];
@@ -7565,7 +7565,7 @@ export interface components {
              * @description Merchant only.
              * @default null
              */
-            billing_address: components["schemas"]["BillingAddressInput"] | null;
+            billing_address: components["schemas"]["BillingAddressInput"];
             /** @description Merchant only, and required for it. */
             contact_name?: string;
             /**
@@ -7583,7 +7583,7 @@ export interface components {
              * @description Merchant only.
              * @default null
              */
-            tax_number: components["schemas"]["TaxNumberInput"] | null;
+            tax_number: components["schemas"]["TaxNumberInput"];
         };
         /** @enum {string} */
         CustomerRecordKind: "individual" | "merchant";
@@ -7612,13 +7612,13 @@ export interface components {
             suspended: boolean;
         };
         CustomerRecordUpdate: {
-            billing_address?: components["schemas"]["BillingAddressInput"] | null;
+            billing_address?: components["schemas"]["BillingAddressInput"];
             contact_name?: string;
             /** Format: email */
             email?: string | null;
             name?: string;
             phone?: components["schemas"]["PhoneE164"];
-            tax_number?: components["schemas"]["TaxNumberInput"] | null;
+            tax_number?: components["schemas"]["TaxNumberInput"];
         };
         /** @enum {string} */
         CustomerRecordView: "merchant" | "individual" | "overdue" | "to_approve" | "suspended";
@@ -12615,7 +12615,7 @@ export interface components {
         };
         SignUpRequest: {
             /** @description FIN-01. `merchant` only, and optional; a `customer` sending one gets 400 `invalid`. */
-            billing_address?: components["schemas"]["BillingAddressInput"] | null;
+            billing_address?: components["schemas"]["BillingAddressInput"];
             /** Format: email */
             email?: string | null;
             /** @enum {string} */
@@ -12630,7 +12630,7 @@ export interface components {
             phone: components["schemas"]["PhoneE164"];
             phone_check_id: components["schemas"]["PhoneCheckId"];
             /** @description PRO-01. `merchant` only, and optional; a `customer` sending one gets 400 `invalid`. */
-            tax_number?: components["schemas"]["TaxNumberInput"] | null;
+            tax_number?: components["schemas"]["TaxNumberInput"];
             /** @constant */
             terms_accepted: true;
         };
@@ -13249,7 +13249,7 @@ export interface components {
             active: boolean;
         };
         /** @description Matricule fiscal (PRO-01). PROVISIONAL (the cahier gives no format): Latin letters, digits, spaces, `/`, `.` and `-`, with at least one digit. Trimmed. */
-        TaxNumberInput: string;
+        TaxNumberInput: string | null;
         TeamInvite: {
             /**
              * Format: email

@@ -664,6 +664,7 @@ describe("definer functions", () => {
       "send_mission_message", // ESP-07 (0157)
       "send_order_message", // ESP-07 (0157)
       "session_account",
+      "set_company_identity", // WA2 (0198): owned by fastgo_account_writer, called by the app
       "set_customer_suspension", // BOR8 (0101): owned by fastgo_account_writer, called by the app
       "set_driver_duty",
       "set_driver_shifts", // LIV-11 (0154)
@@ -1058,6 +1059,7 @@ describe("definer functions", () => {
           "create_customer", // BOR7 (0095)
           "customer_person",
           "update_customer",
+          "set_company_identity", // WA2 (0198)
           "customer_suspension", // BOR8 (0101)
           "set_customer_suspension",
           "close_former_member", // QH2 (0174)

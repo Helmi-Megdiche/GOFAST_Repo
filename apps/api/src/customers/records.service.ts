@@ -3,6 +3,7 @@ import { normalizePhone } from "@fastgo/domain";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 import { bad, check } from "../me/me.service.ts";
+import { identityErrors, oneLine } from "../merchants/company-identity.ts";
 import { readNameCursor } from "../merchants/name-cursor.ts";
 
 // BOR7 (BO-10, DR12, DR13): the customers as the back-office reads and writes them. Who may see what, the figures and the rules of a change are the
@@ -16,10 +17,11 @@ export type CustomerRecordUpdateIn = components["schemas"]["CustomerRecordUpdate
 // The generated types make the defaulted fields required; a body that omits them reaches the service as is (the guard does not apply defaults).
 export type CustomerRecordCreateIn = Omit<
   components["schemas"]["CustomerRecordCreate"],
-  "email" | "tax_number" | "locale"
+  "email" | "tax_number" | "billing_address" | "locale"
 > & {
   email?: string | null;
   tax_number?: string | null;
+  billing_address?: string | null;
   locale?: components["schemas"]["Locale"];
 };
 /** A create as the database takes it: trimmed, every field there. */
@@ -30,6 +32,7 @@ export type CustomerRecordNew = {
   phone: string;
   email: string | null;
   tax_number: string | null;
+  billing_address: string | null;
   locale: components["schemas"]["Locale"];
 };
 
@@ -136,10 +139,11 @@ export class RecordsService {
       throw new ApiError("VALIDATION_FAILED", [{ name: "contact_name", reason: "required" }]);
     if (!merchant && body.contact_name !== undefined) throw invalid("contact_name");
     if (!merchant && (body.tax_number ?? null) !== null) throw invalid("tax_number");
+    if (!merchant && (body.billing_address ?? null) !== null) throw invalid("billing_address");
     check([
       ...bad("name", body.name, true),
       ...bad("contact_name", body.contact_name, merchant),
-      ...(typeof body.tax_number === "string" ? bad("tax_number", body.tax_number, true) : []),
+      ...identityErrors(body),
       ...bad("email", body.email ?? undefined, false),
     ]);
     return this.d.port.create(
@@ -150,7 +154,8 @@ export class RecordsService {
         contact_name: trimmed(body.contact_name) ?? null,
         phone: body.phone,
         email: body.email ?? null,
-        tax_number: trimmed(body.tax_number) ?? null,
+        tax_number: oneLine(body.tax_number ?? null),
+        billing_address: body.billing_address ?? null,
         locale: body.locale ?? "fr",
       },
       this.now(),
@@ -162,12 +167,12 @@ export class RecordsService {
     check([
       ...("name" in sent ? bad("name", sent.name, true) : []),
       ...("contact_name" in sent ? bad("contact_name", sent.contact_name, true) : []),
-      ...(typeof sent.tax_number === "string" ? bad("tax_number", sent.tax_number, true) : []),
+      ...identityErrors(sent),
       ...bad("email", sent.email ?? undefined, false),
     ]);
     if (sent.name !== undefined) sent.name = sent.name.trim();
     if (sent.contact_name !== undefined) sent.contact_name = sent.contact_name.trim();
-    if (sent.tax_number !== undefined) sent.tax_number = trimmed(sent.tax_number);
+    if (sent.tax_number !== undefined) sent.tax_number = oneLine(sent.tax_number);
     return this.d.port.update(actor, id, sent, this.now());
   }
 

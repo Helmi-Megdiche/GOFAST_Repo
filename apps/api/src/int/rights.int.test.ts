@@ -704,7 +704,13 @@ const PUBLIC_READER: Record<string, Rights> = {
       ],
     },
   },
-  "core.addresses": { c: { SELECT: ["id", "landmark", "line", "zone_id"] } }, // GH-38 0053: the address line of the recipient link
+  // GH-38 0053: the address line of the recipient link. WA2 0198: the billing address of a merchant who signs up.
+  "core.addresses": {
+    c: {
+      SELECT: ["id", "landmark", "line", "zone_id"],
+      INSERT: ["id", "line", "owner_company_id"],
+    },
+  },
   "core.recipients": { c: { SELECT: ["address_id", "id"] } },
   "core.zones": { c: { SELECT: ["id", "name", "name_ar", "name_en"] } },
   "core.status_events": {
@@ -868,11 +874,34 @@ const ACCOUNT_WRITER: Record<string, Rights> = {
     c: { SELECT: ["account_id", "amount_millimes", "parcel_id", "settled_at"] },
   },
   // BOR7 (0095, DR13): the staff writers of a customer, and their audit lines.
+  // WA2 (0198, FIN-01): the billing address of a company, a row of core.addresses written anew at each change.
   "core.companies": {
     c: {
-      SELECT: ["id", "legal_name", "status", "suspended_at", "suspension_reason", "tax_number"],
+      SELECT: [
+        "billing_address_id",
+        "id",
+        "legal_name",
+        "status",
+        "suspended_at",
+        "suspension_reason",
+        "tax_number",
+      ],
       INSERT: ["id", "legal_name", "tax_number"],
-      UPDATE: ["legal_name", "suspended_at", "suspension_reason", "tax_number", "updated_at"],
+      UPDATE: [
+        "billing_address_id",
+        "legal_name",
+        "suspended_at",
+        "suspension_reason",
+        "tax_number",
+        "updated_at",
+      ],
+    },
+  },
+  "core.addresses": {
+    c: {
+      SELECT: ["archived_at", "id", "is_pickup_point", "line", "owner_company_id"],
+      INSERT: ["created_at", "id", "line", "owner_company_id"],
+      UPDATE: ["archived_at"],
     },
   },
   "gestion.audit_events": {
