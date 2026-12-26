@@ -31,6 +31,7 @@ import { canOpen } from "@/lib/nav";
 import { canCancel, canConfirm, canceledFeeKey } from "@/lib/order-actions";
 import { fetchOrder, type OrderDetail } from "@/lib/orders";
 import { canPrintLabels, isLabelPrintable, labelsHref } from "@/lib/parcels";
+import { LabelPrint } from "../label-print";
 import { DateTime, Money } from "../format";
 import { CancelDialog, ConfirmDialog, OutcomeNotice, useRole, type Outcome } from "./order-actions";
 import { DiscountTerm } from "./discount-term";
@@ -137,8 +138,11 @@ function Found({
         title={order.tracking_number}
         subtitle={t.rich("created", { date: () => <DateTime value={order.created_at} /> })}
         actions={
-          <>
-            <OrderStatusBadge status={order.status} />
+          // Aligned at the top: the hint under the label format must not move the other buttons.
+          <div className="flex flex-wrap items-start gap-2">
+            <span className="flex min-h-9 items-center">
+              <OrderStatusBadge status={order.status} />
+            </span>
             {staff?.recurring_order ? (
               <RecurringMark customerId={staff.recurring_order.customer_record_id} />
             ) : null}
@@ -158,23 +162,27 @@ function Found({
               </Button>
             ) : null}
             {role && canPrintLabels(role) && printable ? (
-              <Button
-                as="a"
-                size="sm"
-                variant="secondary"
-                href={labelsHref(order.id, locale)}
-                download
-                aria-label={t("printLabelsOf", { number: order.tracking_number })}
-              >
-                {t("printLabels")}
-              </Button>
+              <LabelPrint>
+                {(format) => (
+                  <Button
+                    as="a"
+                    size="sm"
+                    variant="secondary"
+                    href={labelsHref(order.id, locale, format)}
+                    download
+                    aria-label={t("printLabelsOf", { number: order.tracking_number })}
+                  >
+                    {t("printLabels")}
+                  </Button>
+                )}
+              </LabelPrint>
             ) : null}
             {role && canCancel(role, order.status, order.cancel_option.option) ? (
               <Button size="sm" variant="danger" onClick={() => setDialog("cancel")}>
                 {actions("cancel")}
               </Button>
             ) : null}
-          </>
+          </div>
         }
       />
       <ConfirmDialog

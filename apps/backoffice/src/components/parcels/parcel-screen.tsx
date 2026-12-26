@@ -15,6 +15,7 @@ import {
   parcelActions,
   type ParcelDetail,
 } from "@/lib/parcels";
+import { LabelPrint } from "../label-print";
 import { DateTime, ltrNumber } from "../format";
 import { PhotoDialog } from "../incidents/deliveries-tab";
 import { useRole } from "../orders/order-actions";
@@ -195,23 +196,27 @@ function InfoCard({
       </h2>
       <KeyValue items={items} />
       {mayPrint || failure?.photo_id ? (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-start gap-2">
           {failure?.photo_id ? (
             <Button size="sm" variant="secondary" onClick={() => setPhoto(true)}>
               {t("photo")}
             </Button>
           ) : null}
           {mayPrint ? (
-            <Button
-              as="a"
-              size="sm"
-              variant="secondary"
-              href={labelsHref(parcel.order_id, locale, parcel.parcel_id)}
-              download
-              aria-label={t("printLabelOf", { code: parcel.barcode })}
-            >
-              {t("printLabel")}
-            </Button>
+            <LabelPrint>
+              {(format) => (
+                <Button
+                  as="a"
+                  size="sm"
+                  variant="secondary"
+                  href={labelsHref(parcel.order_id, locale, format, parcel.parcel_id)}
+                  download
+                  aria-label={t("printLabelOf", { code: parcel.barcode })}
+                >
+                  {t("printLabel")}
+                </Button>
+              )}
+            </LabelPrint>
           ) : null}
         </div>
       ) : null}

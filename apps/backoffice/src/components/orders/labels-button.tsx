@@ -5,7 +5,9 @@ import { useLocale, useTranslations } from "next-intl";
 import { Alert, Button, Icon } from "@fastgo/ui";
 import type { Locale } from "@fastgo/i18n";
 import { createFileClient } from "@/lib/claim-files";
+import type { LabelFormat } from "@/lib/label-format";
 import { fetchOrderLabels, labelsFileName, type LabelsAnswer } from "@/lib/order-labels";
+import { LabelPrint } from "../label-print";
 import { saveFile } from "../save-file";
 import { useSession } from "../session";
 
@@ -44,7 +46,7 @@ export function LabelsButton({
   if (said && said.choice !== choice) setSaid(null);
   const problem = said?.choice === choice ? said.problem : null;
 
-  const run = async () => {
+  const run = async (format: LabelFormat) => {
     if (running.current) return;
     if (ids.length === 0) {
       setSaid({ choice, problem: "none" });
@@ -53,7 +55,7 @@ export function LabelsButton({
     running.current = true;
     setBusy(true);
     setSaid(null);
-    const answer = await fetchOrderLabels(client, ids, locale);
+    const answer = await fetchOrderLabels(client, ids, locale, format);
     running.current = false;
     setBusy(false);
     if (answer.status === "ok") saveFile(answer.blob, labelsFileName(new Date()));
@@ -66,16 +68,20 @@ export function LabelsButton({
 
   return (
     <div className="flex flex-col items-start gap-2">
-      <Button
-        size="sm"
-        variant="secondary"
-        aria-busy={busy}
-        aria-disabled={busy}
-        onClick={() => void run()}
-      >
-        <Icon name="print" size="sm" />
-        {busy ? t("busy") : t("button")}
-      </Button>
+      <LabelPrint disabled={busy}>
+        {(format) => (
+          <Button
+            size="sm"
+            variant="secondary"
+            aria-busy={busy}
+            aria-disabled={busy}
+            onClick={() => void run(format)}
+          >
+            <Icon name="print" size="sm" />
+            {busy ? t("busy") : t("button")}
+          </Button>
+        )}
+      </LabelPrint>
       {problem === "none" ? (
         <Alert tone="warning" role="alert">
           {t("none")}

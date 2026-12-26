@@ -4233,6 +4233,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.list.labels.errors.notFound` | أحد الطلبات المحددة لم يعد موجودًا. ألغِ التحديد ثم حدّد من جديد. | Une commande cochée n'existe plus. Désélectionnez tout et recommencez. | [ ] |
 | `backoffice.orders.list.labels.errors.nothingToPrint` | لم يعد أي طرد من الطلبات المحددة بحاجة إلى ملصق. | Aucun colis des commandes cochées n'est encore à étiqueter. | [ ] |
 | `backoffice.orders.list.labels.errors.unavailable` | تعذّرت طباعة الملصقات. أعد المحاولة. | Impossible d'imprimer les étiquettes. Réessayez. | [ ] |
+| `backoffice.orders.list.labels.format` | مقاس الملصقات | Format des étiquettes | [ ] |
 | `backoffice.orders.list.labels.limit` | بلغت الحد الأقصى: {max} طلبًا في كل طباعة. | Maximum atteint : {max} commandes par impression. | [ ] |
 | `backoffice.orders.list.labels.none` | حدّد أولًا الطلبات المراد طباعتها. | Cochez d'abord les commandes à imprimer. | [ ] |
 | `backoffice.orders.list.labels.selectOrder` | تحديد الطلب {number} | Sélectionner la commande {number} | [ ] |

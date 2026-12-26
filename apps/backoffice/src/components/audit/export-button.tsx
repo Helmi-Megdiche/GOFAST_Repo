@@ -1,6 +1,5 @@
 "use client";
 
-import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Alert, Button, Ltr } from "@fastgo/ui";
 import {
@@ -14,8 +13,7 @@ import {
   type AuditFilterState,
   type Entry,
 } from "@/lib/audit";
-import { saveFile } from "../save-file";
-import { useSession } from "../session";
+import { useCsvExport } from "../use-csv-export";
 import { useAuditText } from "./text";
 
 const COLUMNS = [
@@ -44,11 +42,7 @@ export function ExportButton({
   const t = useTranslations("backoffice.audit.export");
   const audit = useTranslations("backoffice.audit");
   const text = useAuditText();
-  const { client, reload } = useSession();
-  const [busy, setBusy] = useState(false);
-  const [outcome, setOutcome] = useState<"none" | "failed" | "truncated">("none");
-  // A ref, not the state: two clicks in the same tick must not start two exports.
-  const running = useRef(false);
+  const { busy, outcome, run } = useCsvExport();
 
   const side = (entries: Entry[]) =>
     entries
@@ -71,32 +65,24 @@ export function ExportButton({
     intact: (intact) => audit(intact ? "yes" : "no"),
   };
 
-  async function run() {
-    if (running.current || disabled) return;
-    running.current = true;
-    setBusy(true);
-    setOutcome("none");
-    try {
-      const answer = await collectAudit(client, auditQuery(filters));
-      if (answer.status === "unauthorized") return reload();
-      if (answer.status !== "ok") return setOutcome("failed");
-      saveFile(
-        new Blob([auditCsv(answer.items, labels)], { type: "text/csv;charset=utf-8" }),
-        auditFileName(filters.from, filters.to),
-      );
-      setOutcome(answer.truncated ? "truncated" : "none");
-    } finally {
-      running.current = false;
-      setBusy(false);
-    }
-  }
+  const download = () =>
+    run(
+      (client) => collectAudit(client, auditQuery(filters)),
+      (entries) => ({
+        text: auditCsv(entries, labels),
+        name: auditFileName(filters.from, filters.to),
+      }),
+    );
+
   return (
     <div className="flex flex-col items-start gap-2">
       <Button
         variant="secondary"
         aria-busy={busy}
         aria-disabled={busy || disabled}
-        onClick={() => void run()}
+        onClick={() => {
+          if (!disabled) void download();
+        }}
       >
         {busy ? t("busy") : t("button")}
       </Button>

@@ -50,13 +50,13 @@ const session = (over: Partial<CashSession> = {}): CashSession => ({
 
 const rows = (s: CashSession) => {
   const text = cashToCsv([s], labels, NOW);
-  const [header, line] = text.slice(1).split("\r\n");
+  const [header, line] = text.slice(1, -2).split("\r\n");
   return { text, header: header!, line: line! };
 };
-/** The cells of a line that has no comma inside a cell. */
+/** The cells of a line that has no `;` inside a cell. */
 const cells = (s: CashSession) => {
   const { line } = rows(s);
-  return Object.fromEntries(line.split(",").map((v, i) => [CASH_CSV_COLUMNS[i]!, v]));
+  return Object.fromEntries(line.split(";").map((v, i) => [CASH_CSV_COLUMNS[i]!, v]));
 };
 
 describe("ZB5 FIN-06 DR27 DR29 cashToCsv", () => {
@@ -64,7 +64,7 @@ describe("ZB5 FIN-06 DR27 DR29 cashToCsv", () => {
     const { text, header } = rows(session());
     expect(text.startsWith("\uFEFF")).toBe(true);
     expect(header).toBe(
-      "driver,opened,status,freightMillimes,freight,codMillimes,cod,expectedMillimes,expected,declaredMillimes,declared,countedMillimes,counted,gapMillimes,gap,countedAt,countedBy,countReason,driverAnswer,driverReason,decision,decidedBy,decidedAt,decisionReason,receiptDriver,receiptCashier",
+      "driver;opened;status;freightMillimes;freight;codMillimes;cod;expectedMillimes;expected;declaredMillimes;declared;countedMillimes;counted;gapMillimes;gap;countedAt;countedBy;countReason;driverAnswer;driverReason;decision;decidedBy;decidedAt;decisionReason;receiptDriver;receiptCashier",
     );
   });
   it("leaves a null empty, never 0, and writes Tunis times", () => {

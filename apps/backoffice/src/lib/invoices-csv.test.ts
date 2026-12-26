@@ -39,7 +39,7 @@ const csv = (...invoices: Partial<InvoiceSummary>[]) =>
     invoices.map((over) => invoiceRow({ ...base, ...over }, TODAY)),
     labels,
   );
-const lines = (text: string) => text.slice(1).split("\r\n");
+const lines = (text: string) => text.slice(1, -2).split("\r\n");
 
 describe("FIN-03 FIN-07 DR25 RA17 invoices CSV", () => {
   it("starts with a BOM, uses CRLF and writes the columns in order", () => {
@@ -52,18 +52,18 @@ describe("FIN-03 FIN-07 DR25 RA17 invoices CSV", () => {
     });
     expect(text.startsWith("\uFEFF")).toBe(true);
     expect(lines(text)).toEqual([
-      "Numéro,Client,Date,Échéance,Jours de retard,Montant (millimes),Montant,Reste dû (millimes),Reste dû,Règlement,El Fatoora",
+      "Numéro;Client;Date;Échéance;Jours de retard;Montant (millimes);Montant;Reste dû (millimes);Reste dû;Règlement;El Fatoora",
       expect.stringMatching(
-        /^FAC-2026-0000012,Maison Rim,2026-11-01,2026-10-31,34,1638000,"1\s638,000\sTND",1180000,"1\s180,000\sTND",S:partial \/ S:late,F:accepted$/,
+        /^FAC-2026-0000012;Maison Rim;2026-11-01;2026-10-31;34;1638000;1\s638,000\sTND;1180000;1\s180,000\sTND;S:partial \/ S:late;F:accepted$/,
       ),
     ]);
   });
   it("leaves absent values empty, a null due date included", () => {
     expect(lines(csv({ due_on: null }))[1]).toMatch(
-      /^FAC-2026-0000012,,2026-11-01,,,1638000,.*,S:unpaid,$/,
+      /^FAC-2026-0000012;;2026-11-01;;;1638000;.*;S:unpaid;$/,
     );
   });
-  it("guards a formula in a name, quotes a comma and keeps Arabic", () => {
+  it("guards a formula in a name, keeps a comma and Arabic as they are", () => {
     const rows = lines(
       csv(
         { customer_name: '=HYPERLINK("x")' },
@@ -71,9 +71,9 @@ describe("FIN-03 FIN-07 DR25 RA17 invoices CSV", () => {
         { customer_name: "متجر الياسمين" },
       ),
     );
-    expect(rows[1]).toContain(`,"'=HYPERLINK(""x"")",`);
-    expect(rows[2]).toContain(',"Rim, fils",');
-    expect(rows[3]).toContain(",متجر الياسمين,");
+    expect(rows[1]).toContain(`;"'=HYPERLINK(""x"")";`);
+    expect(rows[2]).toContain(";Rim, fils;");
+    expect(rows[3]).toContain(";متجر الياسمين;");
   });
   it("names the file with the Tunis day", () => {
     expect(invoicesCsvFileName(new Date("2026-12-03T23:30:00Z"))).toBe(
