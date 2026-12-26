@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createApiClient } from "./client";
+import { serverClock } from "../../server-clock";
 import { NetworkError } from "./errors";
 
 const json = (status: number, data: unknown, headers: Record<string, string> = {}) =>
@@ -99,6 +100,31 @@ describe("driver api client (fake fetch, no network)", () => {
     await client.GET("/v1/health");
     await client.GET("/v1/health");
     expect(seen).toEqual(["Tue, 15 Dec 2026 10:00:00 GMT", "Tue, 15 Dec 2026 10:00:05 GMT"]);
+  });
+
+  it("R402 #582 sets the shared clock by default, but not with an answer read after the phone slept", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "performance"], now: Date.UTC(2026, 11, 15, 10) });
+    try {
+      let asleep = 0;
+      const client = createApiClient({
+        fetch: async () => {
+          const date = new Date().toUTCString();
+          // The clock goes on, the page's count does not.
+          vi.setSystemTime(Date.now() + asleep);
+          return json(200, {}, { date });
+        },
+        baseUrl: "http://d.test",
+      });
+      await client.GET("/v1/health");
+      expect(serverClock.certain()).toBe("yes");
+      asleep = 600_000;
+      await client.GET("/v1/health");
+      expect(serverClock.certain()).toBe("no");
+      expect(serverClock.nowMs()).toBeGreaterThanOrEqual(Date.UTC(2026, 11, 15, 10, 10));
+    } finally {
+      vi.useRealTimers();
+      localStorage.clear();
+    }
   });
 
   it("any 401 calls onUnauthorized, except the sign-in attempt (a wrong PIN is not an ended session)", async () => {

@@ -20,6 +20,7 @@ import { needsAgent, proofKinds, problemKey } from "@/lib/delivery-proof";
 import { missionEndOf } from "@/lib/parcel-state";
 import { PHOTO_ACCEPT, preparePhoto } from "@/lib/photo";
 import { currentPosition } from "@/lib/position";
+import { serverClock } from "@/lib/server-clock";
 
 type Problem =
   | { kind: "refusal"; reason: MissionRefusal }
@@ -172,7 +173,7 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
     if (waitingAgent) return;
     // R402: the time of this press, not of the photo (an offer accepted in between must not outdate the proof). On the agent's path the
     // hand-over comes after the validation too.
-    const pressedAt = new Date().toISOString();
+    const pressedAt = serverClock.press();
     if (!photoOnly && !signed) return setProblem({ kind: "sig" });
     if (photo === null) return setProblem({ kind: "photoMissing" });
     setBusy(true);

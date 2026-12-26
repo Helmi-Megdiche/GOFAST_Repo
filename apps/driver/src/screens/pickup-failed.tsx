@@ -15,6 +15,7 @@ import {
 import type { Mission, MissionRefusal } from "@/lib/data";
 import type { Outcome } from "@/lib/delivery-sender";
 import { PHOTO_ACCEPT, preparePhoto } from "@/lib/photo";
+import { serverClock } from "@/lib/server-clock";
 
 type Problem =
   | { kind: "refusal"; reason: MissionRefusal }
@@ -119,7 +120,7 @@ export function FailForm({
           trackingCode: mission.trackingCode,
           failure: {
             eventId: crypto.randomUUID(),
-            occurredAt: new Date().toISOString(),
+            occurredAt: serverClock.press(),
             reasonCode: reason,
             ...(reason === "other" ? { reasonNote: text.trim() } : {}),
             photoId: key,
