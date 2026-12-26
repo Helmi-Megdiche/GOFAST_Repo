@@ -1451,3 +1451,45 @@ for (const code of ["fr", "ar", "en"] as const) {
     });
   }
 }
+
+const ROUND = {
+  id: "8e1d7c1e-0a52-4c0e-9b6a-1c1a1f5b4001",
+  name: "Boutique Yasmine",
+  start_at: "2026-12-18T14:00:00Z",
+};
+/** One row of every kind: bulky and fragile with an alert, plain, delivery again (with and without a slot), held by, automatic, round. */
+const MIXED = queue([
+  { ...ITEM_1, auto_dispatch: "nobody" },
+  { ...ITEM_2, auto_dispatch: "recurring", round: ROUND },
+  { ...ITEM_AGAIN, refusals: 4, bulky: true, fragile: true, auto_dispatch: "slotOver" },
+  ITEM_AGAIN_FREE,
+  { ...ITEM_HELD, auto_dispatch: "searching" },
+]);
+
+for (const locale of LOCALES) {
+  test(`BO-06 DR07 A06 in ${locale.code}: the queue shows every column and its button, with no sideways scroll`, async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(new Date("2026-12-18T10:00:00Z"));
+    await setup(page, { queue: { status: 200, body: MIXED } });
+    const caption = messages[locale.code].backoffice.dispatch.queue.caption;
+    for (const width of [1440, 1100, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`/${locale.code}/dispatch?order=${ORD_1}`);
+      const region = page.getByRole("region", { name: caption });
+      await expect(region.locator("tbody tr")).toHaveCount(5);
+      const sizes = await region.evaluate((el) => [el.scrollWidth, el.clientWidth]);
+      expect.soft(sizes[0], `${width}px: the table fits its region`).toBeLessThanOrEqual(sizes[1]!);
+      const outside = await region.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        return [...el.querySelectorAll("tbody button")].filter((b) => {
+          const at = b.getBoundingClientRect();
+          return at.left < box.left - 0.5 || at.right > box.right + 0.5;
+        }).length;
+      });
+      expect.soft(outside, `${width}px: buttons outside the region`).toBe(0);
+    }
+    await page.setViewportSize({ width: 360, height: 800 });
+    await checkPage(page, locale);
+  });
+}

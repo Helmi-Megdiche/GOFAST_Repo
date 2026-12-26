@@ -187,46 +187,49 @@ export function EditForm({
         {t("edit.title")}
       </h2>
       <form ref={formRef} onSubmit={submit} noValidate className="flex flex-col gap-5">
-        <fieldset
-          className="flex min-w-0 flex-col gap-3"
-          aria-describedby={errors.zones ? "zones-error" : "zones-hint"}
-        >
-          <legend className="text-xs font-medium text-ink">{t("edit.zones")}</legend>
-          <p id="zones-hint" className="text-2xs text-muted">
-            {t("edit.zonesHint")}
-          </p>
-          <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
-            {offered.map((zone) => (
-              <Checkbox
-                key={zone.id}
-                label={zoneText(zone.active ? "label" : "labelInactive", zoneParts(zone, locale))}
-                checked={form.zones.includes(zone.id)}
-                onChange={() => toggle(zone.id)}
-              />
-            ))}
-          </div>
-          {errors.zones ? (
-            <p id="zones-error" className="text-2xs font-medium text-danger">
-              {t("edit.errors.zones")}
-            </p>
-          ) : null}
-        </fieldset>
-
-        <div className="sm:max-w-xs">
-          <Field
-            label={t("edit.licence")}
-            hint={t("edit.dateHint")}
-            error={dateError(errors.licence_until)}
+        {/* Nothing is edited while a save goes: a value put back then would be lost, as its field is not yet known to be unsure. */}
+        <fieldset disabled={busy} className="m-0 flex min-w-0 flex-col gap-5 border-0 p-0">
+          <fieldset
+            className="flex min-w-0 flex-col gap-3"
+            aria-describedby={errors.zones ? "zones-error" : "zones-hint"}
           >
-            <Input
-              type="date"
-              name="licence_until"
-              value={form.licence}
-              onChange={(e) => change({ licence: e.target.value })}
-              onKeyUp={typing}
-            />
-          </Field>
-        </div>
+            <legend className="text-xs font-medium text-ink">{t("edit.zones")}</legend>
+            <p id="zones-hint" className="text-2xs text-muted">
+              {t("edit.zonesHint")}
+            </p>
+            <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
+              {offered.map((zone) => (
+                <Checkbox
+                  key={zone.id}
+                  label={zoneText(zone.active ? "label" : "labelInactive", zoneParts(zone, locale))}
+                  checked={form.zones.includes(zone.id)}
+                  onChange={() => toggle(zone.id)}
+                />
+              ))}
+            </div>
+            {errors.zones ? (
+              <p id="zones-error" className="text-2xs font-medium text-danger">
+                {t("edit.errors.zones")}
+              </p>
+            ) : null}
+          </fieldset>
+
+          <div className="sm:max-w-xs">
+            <Field
+              label={t("edit.licence")}
+              hint={t("edit.dateHint")}
+              error={dateError(errors.licence_until)}
+            >
+              <Input
+                type="date"
+                name="licence_until"
+                value={form.licence}
+                onChange={(e) => change({ licence: e.target.value })}
+                onKeyUp={typing}
+              />
+            </Field>
+          </div>
+        </fieldset>
 
         {outcome === "noChange" ? <Alert tone="info">{t("edit.noChange")}</Alert> : null}
         {outcome && outcome !== "noChange" ? (

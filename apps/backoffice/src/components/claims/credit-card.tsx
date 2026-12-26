@@ -108,6 +108,11 @@ function ProposeForm({
     credit.invoices.find((i) => i.creditable_millimes > 0) ??
     credit.invoices[0]!;
   const max = maxCredit(credit, invoice);
+  // What is typed is for the invoice on screen: a live read that changes the amounts never moves it to another one.
+  const typed = (set: (value: string) => void, value: string) => {
+    setInvoiceId(invoice.id);
+    set(value);
+  };
 
   async function propose() {
     onSend();
@@ -164,7 +169,7 @@ function ProposeForm({
               inputMode="decimal"
               autoComplete="off"
               value={amount}
-              onChange={(e) => setAmount(e.target.value)}
+              onChange={(e) => typed(setAmount, e.target.value)}
             />
           </Field>
           <Field label={t("reason")} error={missingReason ? t("reasonRequired") : undefined}>
@@ -172,7 +177,7 @@ function ProposeForm({
               dir="auto"
               maxLength={500}
               value={reason}
-              onChange={(e) => setReason(e.target.value)}
+              onChange={(e) => typed(setReason, e.target.value)}
             />
           </Field>
           <Button

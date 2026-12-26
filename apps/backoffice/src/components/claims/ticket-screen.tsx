@@ -5,6 +5,7 @@ import { Card, Icon, Ltr, PageHeader } from "@fastgo/ui";
 import { DateTime } from "@/components/format";
 import { Link } from "@/i18n/navigation";
 import { canActOnClaims, canReadClaims, fetchTicket, type Ticket } from "@/lib/claims";
+import { sameId } from "@/lib/live";
 import { useRole } from "../merchants/shared";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
@@ -23,8 +24,13 @@ export function TicketScreen({ id }: { id: string }) {
 
 function Claim({ id }: { id: string }) {
   const t = useTranslations("backoffice.claims");
-  // `refresh` keeps the claim on screen while it is read again, so a typed answer is never lost.
-  const { answer, reload, refresh } = useRead((client) => fetchTicket(client, id), `claim ${id}`);
+  // `refresh` and a `claim.changed` of this claim keep it on screen while it is read again, so a typed answer is never lost.
+  const { answer, reload, refresh } = useRead(
+    (client) => fetchTicket(client, id),
+    `claim ${id}`,
+    ["claim.changed"],
+    (_, data) => sameId(data.ticket_ref, id),
+  );
   if (answer?.status === "forbidden") return <ForbiddenPage />;
   const back = (
     <Link

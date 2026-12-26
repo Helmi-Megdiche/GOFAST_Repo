@@ -9122,6 +9122,10 @@ export interface components {
             recipient_role: "agent" | "operations" | "logistics" | "customer_service" | "accountant" | "management";
             state: components["schemas"]["StaffAlertState"];
         };
+        /** @description `claim.changed`: a claim was opened, answered, noted or changed, or a credit note proposed from it moved. The claim screens read it again (`GET /v1/tickets/{id}/staff-view`, `GET /v1/tickets/queue`). */
+        LiveClaimChanged: {
+            ticket_ref: string;
+        };
         /** @description `dispatch.pause` (ZA6, BO-15): automatic dispatch was paused or resumed. The screen reads `GET /v1/dispatch/queue` again. */
         LiveDispatchPause: {
             paused: boolean;
@@ -9181,7 +9185,7 @@ export interface components {
          * @description The names of `LiveEvent.name` sent today. A client ignores a name it does not know. `driver.mission` is the driver app's (LIVE3).
          * @enum {string}
          */
-        LiveEventName: "order.status" | "parcel.status" | "mission.status" | "alert.created" | "alert.updated" | "driver.mission" | "driver.position" | "dispatch.pause" | "order.message" | "driver.message";
+        LiveEventName: "order.status" | "parcel.status" | "mission.status" | "alert.created" | "alert.updated" | "driver.mission" | "driver.position" | "dispatch.pause" | "order.message" | "driver.message" | "claim.changed";
         /** @description Sent every `heartbeat_seconds`. The session is checked again at the same time; an ended session closes the socket with 4401. */
         LiveHeartbeat: {
             /** Format: date-time */

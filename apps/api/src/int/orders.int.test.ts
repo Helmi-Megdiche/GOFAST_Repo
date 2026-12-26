@@ -479,6 +479,7 @@ describe("definer functions", () => {
       "live_alert_enqueue", // LIVE2 (0064): the trigger of gestion.staff_alerts, writes alert.created
       "live_alert_update_enqueue", // RA7 (0113): the same table, writes alert.updated
       "live_dispatch_pause_enqueue", // ZA6 (0189): the trigger of the pauses, writes dispatch.pause
+      "live_claim_enqueue", // BO-12 (0188): the trigger of the claims, writes claim.changed
       "live_parcel_unchanged", // RA2 (0111): internal, called by the two definers of RA2
       "live_status_enqueue", // LIVE2 (0064): the trigger of core.status_events, writes the live state events
       "lock_assign",
@@ -1386,6 +1387,7 @@ describe("definer functions", () => {
         "live_alert_enqueue", // LIVE2 (0064): the trigger functions
         "live_dispatch_pause_enqueue", // ZA6 (0189)
         "round_stop_joined", // ZA6 (0189)
+        "live_claim_enqueue", // BO-12 (0188): the trigger of the claims, writes claim.changed
         "live_status_enqueue",
         "mission_live_driver", // LIVE3 (0061): the trigger function
         "find_customer", // GH-221 (0039): staff reads, owned by fastgo_order_writer, called by the app
@@ -1458,6 +1460,7 @@ describe("definer functions", () => {
         "staff_alert_page",
         "set_staff_alert_handled",
         "live_alert_update_enqueue",
+        "live_claim_enqueue", // BO-12 (0188): the trigger of the claims, writes claim.changed
         "run_staff_alerts",
         "run_weight_price_alerts",
         "run_claim_answer_alerts", // BO-16 (0137)
@@ -1572,6 +1575,7 @@ describe("definer functions", () => {
           "staff_invitation_sendable", // #438: the worker only
           "staff_alert_items", // RA7: internal
           "live_alert_update_enqueue", // RA7: the trigger function, nobody calls it
+          "live_claim_enqueue", // BO-12 (0188): the trigger of the claims, writes claim.changed
           "run_staff_alerts", // RA7: the worker only
           "run_weight_price_alerts", // BO-01 R208 (0129): the worker only
           "run_claim_answer_alerts", // BO-16 R804 (0137): the worker only

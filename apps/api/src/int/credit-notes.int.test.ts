@@ -751,8 +751,21 @@ describe("BOR3 R802 R803: a credit note proposed from a claim", () => {
       invoices: [{ id: inv, number, creditable_millimes: 10_000 }],
       credit_notes: [],
     });
+    // BO-12: each step of the note tells the open claim screens (`claim.changed`).
+    const told = async () =>
+      Number(
+        (
+          await q(
+            `select count(*) as n from core.outbox
+              where topic = 'live' and payload->>'name' = 'claim.changed' and payload->'data'->>'ticket_ref' = $1`,
+            [ref],
+          )
+        ).rows[0].n,
+      );
+    const opened = await told();
     const sent = await from(ref, inv, 2_500);
     expect([sent.statusCode, sent.json().ticket_ref]).toEqual([201, ref]);
+    expect(await told()).toBe(opened + 1);
     const id = sent.json().id as string;
     const seen = async () => {
       const c = (await creditOf(ref))!;
@@ -763,6 +776,7 @@ describe("BOR3 R802 R803: a credit note proposed from a claim", () => {
     expect(await seen()).toEqual([3_500, 7_500, "approved"]);
     const issued = await issue(id);
     expect(await seen()).toEqual([3_500, 7_500, "issued"]);
+    expect(await told()).toBe(opened + 3);
     expect((await creditOf(ref))!.credit_notes).toEqual([
       {
         id,

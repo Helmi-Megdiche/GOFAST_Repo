@@ -509,3 +509,29 @@ test("GES-01: removing a line of a refused form does not move its error to anoth
   await expect(base(1)).toHaveValue("abc");
   await expect(page.locator('main fieldset [aria-invalid="true"]')).toHaveCount(0);
 });
+
+test("BO-14 GES-01 a created grid is not created again while its page loads", async ({ page }) => {
+  const f = fakes();
+  const api = await signIn(page, f, "operations");
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(
+    (url) => url.pathname === "/fr/contrats" && url.searchParams.has("_rsc"),
+    async (route) => {
+      await held;
+      await route.continue().catch(() => {});
+    },
+  );
+  await page.goto("/fr/contrats/grilles/nouvelle");
+  await page.getByLabel(/^Date de départ/).fill("2027-01-01");
+  const submit = page.locator("main form > button[type=submit]");
+  const posts = () => api.calls.filter((c) => c.method === "POST" && c.path === "/v1/price-lists");
+  const navigation = page.waitForRequest((r) => r.url().includes("nouvelle=1"));
+  await submit.click();
+  await navigation;
+  await expect(submit).toBeDisabled();
+  await submit.click({ force: true });
+  release();
+  await expect(page).toHaveURL(/\/fr\/contrats\?.*nouvelle=1/);
+  expect(posts()).toHaveLength(1);
+});

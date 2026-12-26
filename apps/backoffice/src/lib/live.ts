@@ -20,6 +20,7 @@ export const LIVE_EVENTS = [
   "alert.updated",
   "driver.position",
   "dispatch.pause",
+  "claim.changed",
 ] as const;
 export type LiveEventName = (typeof LIVE_EVENTS)[number];
 

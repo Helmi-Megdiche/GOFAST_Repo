@@ -8,6 +8,7 @@ import {
   Badge,
   Button,
   Card,
+  cn,
   Field,
   Ltr,
   PageHeader,
@@ -348,23 +349,31 @@ export function DispatchScreen() {
                 <p className="p-5 text-muted">{t("queue.empty")}</p>
               ) : (
                 <Table label={t("queue.caption")} caption={t("queue.caption")} stacked>
+                  {/* Five columns from 600 px of region: what belongs together is stacked, so the button stays in view. */}
                   <THead>
                     <Tr>
-                      <Th>{t("queue.columns.code")}</Th>
-                      <Th>{t("queue.columns.waiting")}</Th>
-                      <Th>{t("queue.columns.service")}</Th>
-                      <Th>{t("queue.columns.parcels")}</Th>
-                      <Th alignEnd>{t("queue.columns.cod")}</Th>
-                      <Th>
-                        {t(
-                          answer.queue.items.some((i) => i.leg === "delivery")
-                            ? "queue.columns.slotAny"
-                            : "queue.columns.slot",
-                        )}
-                      </Th>
-                      <Th>{t("queue.columns.route")}</Th>
-                      <Th>{t("queue.columns.refusals")}</Th>
-                      {canAssign ? <Th>{t("queue.columns.action")}</Th> : null}
+                      <Th className={HEAD}>{t("queue.columns.code")}</Th>
+                      <HeadGroup
+                        names={[t("queue.columns.waiting"), t("queue.columns.refusals")]}
+                      />
+                      <HeadGroup
+                        names={[
+                          t("queue.columns.service"),
+                          t("queue.columns.parcels"),
+                          t("queue.columns.cod"),
+                        ]}
+                      />
+                      <HeadGroup
+                        names={[
+                          t("queue.columns.route"),
+                          t(
+                            answer.queue.items.some((i) => i.leg === "delivery")
+                              ? "queue.columns.slotAny"
+                              : "queue.columns.slot",
+                          ),
+                        ]}
+                      />
+                      {canAssign ? <Th className={HEAD}>{t("queue.columns.action")}</Th> : null}
                     </Tr>
                   </THead>
                   <TBody>
@@ -557,6 +566,32 @@ function SlotWindow({ slot }: { slot: NonNullable<QueueItem["delivery_slot"]> })
   });
 }
 
+// Above 600 px of region (the table, not the cards): tighter cells, and headers that may wrap.
+const HEAD = "@[600px]:px-2 @[600px]:align-bottom @[600px]:whitespace-normal";
+// In a card, a long column name wraps on the start side.
+const CELL = "@[600px]:px-2 @max-[600px]:[&>span:first-child]:text-start";
+/** The lines of one cell; in a card they sit at the end, beside the names of the columns. */
+const LINES = "flex flex-col items-start gap-1 group-data-stacked/table:@max-[600px]:items-end";
+const SUB = "text-xs text-muted";
+// Badge sets `whitespace-nowrap`, which wins over a plain class: the wrap has to be forced.
+const WRAP = "rounded-md! whitespace-normal!";
+const STACKED_WIDTH =
+  "group-data-stacked/table:@max-[600px]:w-auto group-data-stacked/table:@max-[600px]:min-w-0";
+type Column = "waiting" | "refusals" | "service" | "parcels" | "route" | "slot" | "slotDelivery";
+
+/** One header for the columns a cell stacks. */
+function HeadGroup({ names }: { names: string[] }) {
+  return (
+    <Th className={HEAD}>
+      {names.map((name) => (
+        <span key={name} className="block">
+          {name}
+        </span>
+      ))}
+    </Th>
+  );
+}
+
 function QueueRow({
   now,
   item,
@@ -577,77 +612,85 @@ function QueueRow({
   const offers = useTranslations("offers");
   const alerted = atRefusalAlert(item.refusals, alertAfter);
   const delivery = item.leg === "delivery";
+  /** In a card, the name of a cell is the names of its columns. */
+  const both = (a: Column, b: Column) => `${t(`columns.${a}`)} · ${t(`columns.${b}`)}`;
   return (
     <Tr tone={selected ? "highlight" : alerted ? "error" : "default"}>
-      <Td label={t("columns.code")}>
-        {delivery || item.auto_dispatch || item.round ? (
-          <span className="flex flex-col items-start gap-1 group-data-stacked/table:@max-[600px]:items-end">
-            <Ltr mono>{item.tracking_number}</Ltr>
-            {item.round ? <RoundLine round={item.round} /> : null}
-            {/* R304: with a holder the delivery never left, so it is not one to make again. */}
-            {delivery ? (
-              <Badge tone="info">
-                {item.held_by
-                  ? // isolated (FSI, PDI): the dot of "Sami T." stays with the name in Arabic
-                    t("heldBy", { name: `\u2068${item.held_by.name}\u2069` })
-                  : t("deliveryAgain")}
-              </Badge>
-            ) : null}
-            {/* BO-15: under the code. It takes the width of the column and no more (two lines if need be), so the table gets no wider. */}
-            {item.auto_dispatch ? (
-              <span className="w-0 min-w-full group-data-stacked/table:@max-[600px]:w-auto group-data-stacked/table:@max-[600px]:min-w-0">
-                <Badge tone={AUTO_STATE_TONE[item.auto_dispatch]} className="whitespace-normal!">
+      <Td className={CELL} label={t("columns.code")}>
+        <span className={LINES}>
+          <Ltr mono className="whitespace-nowrap">
+            {item.tracking_number}
+          </Ltr>
+          {/* Under the code: they take the width of the column and no more (two lines if need be). */}
+          {delivery || item.auto_dispatch || item.round ? (
+            <span className={cn("w-0 min-w-32", LINES, STACKED_WIDTH)}>
+              {item.round ? <RoundLine round={item.round} /> : null}
+              {/* R304: with a holder the delivery never left, so it is not one to make again. */}
+              {delivery ? (
+                <Badge tone="info" className={WRAP}>
+                  {item.held_by
+                    ? // isolated (FSI, PDI): the dot of "Sami T." stays with the name in Arabic
+                      t("heldBy", { name: `\u2068${item.held_by.name}\u2069` })
+                    : t("deliveryAgain")}
+                </Badge>
+              ) : null}
+              {/* BO-15 */}
+              {item.auto_dispatch ? (
+                <Badge tone={AUTO_STATE_TONE[item.auto_dispatch]} className={WRAP}>
                   {states(item.auto_dispatch)}
                 </Badge>
-              </span>
-            ) : null}
-          </span>
-        ) : (
-          <Ltr mono>{item.tracking_number}</Ltr>
-        )}
-      </Td>
-      <Td label={t("columns.waiting")}>
-        <Waiting since={item.waiting_since} now={now} />
-      </Td>
-      <Td label={t("columns.service")}>
-        <span className="flex flex-wrap items-center gap-1.5">
-          {offers(`${item.service}.name`)}
-          {item.bulky ? <Badge tone="warning">{t("bulky")}</Badge> : null}
-          {item.fragile ? <Badge tone="neutral">{t("fragile")}</Badge> : null}
+              ) : null}
+            </span>
+          ) : null}
         </span>
       </Td>
-      <Td label={t("columns.parcels")}>{t("parcels", { count: item.parcel_count })}</Td>
-      <Td alignEnd label={t("columns.cod")}>
-        {item.cod_total_millimes > 0 ? <Money millimes={item.cod_total_millimes} /> : "–"}
+      <Td className={CELL} label={both("waiting", "refusals")}>
+        <span className={LINES}>
+          <Waiting since={item.waiting_since} now={now} />
+          <span className={SUB}>{t("refusals", { count: item.refusals })}</span>
+          {alerted ? (
+            <Badge tone="danger" className={WRAP}>
+              {t("alert")}
+            </Badge>
+          ) : null}
+        </span>
       </Td>
-      <Td label={t(delivery ? "columns.slotDelivery" : "columns.slot")}>
-        {!delivery ? (
-          <SlotWindow slot={item.pickup_slot} />
-        ) : item.delivery_slot ? (
-          // One block, so the card reads it as one sentence.
-          <span>
-            <SlotWindow slot={item.delivery_slot} />
+      <Td className={CELL} label={[both("service", "parcels"), t("columns.cod")].join(" · ")}>
+        <span className={LINES}>
+          <span>{offers(`${item.service}.name`)}</span>
+          {item.bulky ? <Badge tone="warning">{t("bulky")}</Badge> : null}
+          {item.fragile ? <Badge tone="neutral">{t("fragile")}</Badge> : null}
+          <span className={SUB}>{t("parcels", { count: item.parcel_count })}</span>
+          {item.cod_total_millimes > 0 ? (
+            <span className={cn(SUB, "whitespace-nowrap")}>
+              <Money millimes={item.cod_total_millimes} />
+            </span>
+          ) : null}
+        </span>
+      </Td>
+      <Td className={CELL} label={both("route", delivery ? "slotDelivery" : "slot")}>
+        <span className={LINES}>
+          <span>{t("route", { from: item.departure.zone_name, to: item.arrival.zone_name })}</span>
+          {/* One block, so it reads as one sentence. */}
+          <span className={SUB}>
+            {!delivery ? (
+              <SlotWindow slot={item.pickup_slot} />
+            ) : item.delivery_slot ? (
+              <SlotWindow slot={item.delivery_slot} />
+            ) : (
+              t("noSlot")
+            )}
           </span>
-        ) : (
-          t("noSlot")
-        )}
-      </Td>
-      <Td label={t("columns.route")}>
-        {t("route", { from: item.departure.zone_name, to: item.arrival.zone_name })}
-      </Td>
-      <Td label={t("columns.refusals")}>
-        <span className="flex flex-wrap items-center gap-1.5">
-          {t("refusals", { count: item.refusals })}
-          {alerted ? <Badge tone="danger">{t("alert")}</Badge> : null}
         </span>
       </Td>
       {canAssign ? (
-        <Td label={t("columns.action")}>
+        <Td className={CELL} label={t("columns.action")}>
           <Button
             size="sm"
             variant={selected ? "primary" : "secondary"}
             aria-pressed={selected}
             aria-label={t("selectAria", { code: item.tracking_number })}
+            className="@[600px]:h-auto @[600px]:min-h-9 @[600px]:px-2 @[600px]:py-1 @[600px]:leading-tight @[600px]:whitespace-normal"
             onClick={onSelect}
           >
             {t("select")}
@@ -658,12 +701,12 @@ function QueueRow({
   );
 }
 
-/** BO-15, A07: the round this order waits in. It takes the width of the column and no more. */
+/** BO-15, A07: the round this order waits in. */
 function RoundLine({ round }: { round: NonNullable<QueueItem["round"]> }) {
   const t = useTranslations("backoffice.dispatch.queue");
   const search = roundsSearch({ day: tunisDay(round.start_at), round: round.id });
   return (
-    <span className="w-0 min-w-full text-xs group-data-stacked/table:@max-[600px]:w-auto group-data-stacked/table:@max-[600px]:min-w-0">
+    <span className="text-xs">
       <Link href={`/tournees?${search}`} className="underline">
         {t.rich("inRound", {
           name: () => <bdi>{round.name}</bdi>,

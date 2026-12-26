@@ -1755,3 +1755,71 @@ for (const locale of LOCALES.filter((l) => l.code !== "en")) {
     });
   }
 }
+
+test("BO-11 DR19 nothing is edited while a save is going; a value put back after a lost answer survives a live re-read and is sent", async ({
+  page,
+}) => {
+  const sockets: WebSocketRoute[] = [];
+  await page.routeWebSocket("**/v1/live", (ws) => {
+    sockets.push(ws);
+  });
+  const { api, fake } = await open(page, "logistics", D_SAMI);
+  // The first save is held, then cut: its answer never comes.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  const lost: unknown[] = [];
+  await page.route("**/v1/drivers/*/profile", async (route) => {
+    if (route.request().method() !== "PATCH" || lost.length > 0) return route.fallback();
+    lost.push(route.request().postDataJSON());
+    await held;
+    await route.abort();
+  });
+  const licence = page.getByLabel("Permis valable jusqu'au");
+  const bardo = page.getByLabel("Le Bardo, Tunis");
+  const lac = page.getByLabel("Les Berges du Lac, Tunis");
+  const save = page.getByRole("button", { name: "Enregistrer", exact: true });
+  await expect(licence).toBeVisible();
+  const before = await licence.inputValue();
+  await licence.fill("2028-02-03");
+  await bardo.check();
+  await save.click();
+  await expect.poll(() => lost.length).toBe(1);
+  await expect(licence).toBeDisabled();
+  await expect(bardo).toBeDisabled();
+  await expect(lac).toBeDisabled();
+
+  release();
+  await expect(alertOf(page)).toBeVisible();
+  await expect(licence).toBeEnabled();
+  await expect(bardo).toBeEnabled();
+  await expect(licence).toHaveValue("2028-02-03");
+  await expect(bardo).toBeChecked();
+
+  await licence.fill(before);
+  // The server did apply the save: a live position reads the driver again, and the profile now says so.
+  fake.state.drivers.find((d) => d.driver_id === D_SAMI)!.licence_until = "2028-02-03";
+  const reads = () =>
+    api.calls.filter((c) => c.method === "GET" && c.path === `/v1/drivers/${D_SAMI}`).length;
+  const known = reads();
+  await expect.poll(() => sockets.length).toBe(1);
+  const at = "2026-12-18T10:00:10Z";
+  sockets[0]!.send(JSON.stringify({ type: "ready", at, heartbeat_seconds: 25 }));
+  sockets[0]!.send(
+    JSON.stringify({
+      type: "event",
+      id: "00000000-0000-4000-8000-000000000002",
+      name: "driver.position",
+      at,
+      data: { driver_id: D_SAMI, on_duty: true },
+    }),
+  );
+  await expect.poll(reads).toBeGreaterThan(known);
+  await expect(page.getByText("Valable jusqu'au 3 février 2028")).toBeVisible();
+  await expect(licence).toHaveValue(before);
+
+  await save.click();
+  await expect(page.getByText("Fiche enregistrée.")).toBeVisible();
+  expect(patches(api).map((c) => (c.body as { licence_until: string }).licence_until)).toEqual([
+    before,
+  ]);
+});

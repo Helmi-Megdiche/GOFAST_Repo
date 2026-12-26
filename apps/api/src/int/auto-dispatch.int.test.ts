@@ -1259,7 +1259,7 @@ describe("BO-15 R303 DR08: the pause", () => {
     expect((await queueItem(o)).item).toBeDefined();
   });
 
-  it("BO-15 R303: the alert of a pause counts from the latest of the pause, the confirmation and the lead time", async () => {
+  it("BO-15 R303: the alert of a pause counts from the first pass that sees the order due, not from the pause", async () => {
     await lead(60);
     // due one hour after the clock: the window starts in two hours, the lead is one
     const o = await order({ slotHours: 2 });

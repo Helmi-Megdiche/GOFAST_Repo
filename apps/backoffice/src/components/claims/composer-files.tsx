@@ -107,11 +107,14 @@ export type ComposerFiles = ReturnType<typeof useComposerFiles>;
 /** The "Joindre" button and its hint. The picker is a real file input kept off screen: the button is the control. */
 export function AttachButton({
   boxRef,
+  onOpen,
   onPick,
   disabled,
   hintId,
 }: {
   boxRef: RefObject<HTMLDivElement | null>;
+  /** The file window opens: the claim can change behind it. */
+  onOpen: () => void;
   onPick: (files: File[]) => void;
   disabled: boolean;
   hintId: string;
@@ -139,7 +142,10 @@ export function AttachButton({
         variant="ghost"
         disabled={disabled}
         aria-describedby={hintId}
-        onClick={() => input.current?.click()}
+        onClick={() => {
+          onOpen();
+          input.current?.click();
+        }}
       >
         <Icon name="ul" size="sm" />
         {t("attach")}
