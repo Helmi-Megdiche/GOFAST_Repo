@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2015,SC2016  # ${jndi:...} is an attack text, not a variable. ok and bad always succeed, so A && ok || bad is a safe if-then-else here.
-# Tests the WAF block of ./Caddyfile (H1, GH-235, T58 local part): Caddy with the Coraza module, OWASP CRS, stub upstreams, the four sites (ZC3: the VPN's gate and the door header).
+# Tests the WAF block of ./Caddyfile (H1, GH-235, T58 local part): Caddy with the Coraza module, OWASP CRS, stub upstreams, the four sites (ZC3: the VPN's gate and the door header; WA1: the staging wall).
 # No Docker. Needs python3, curl, and a Caddy binary BUILT WITH coraza-caddy: CADDY_BIN=/path/to/caddy, or Go + xcaddy
 # (the versions are the ones in infra/docker/caddy.Dockerfile; the build takes about 2 minutes the first time).
 # Run: bash infra/compose/waf.test.sh
@@ -84,8 +84,12 @@ mkdir -p "$tmp/srv/tiles"; printf 'PMTiles-fake-map-file' > "$tmp/srv/tiles/tuni
 # 127.0.0.2 stands for a VPN device (curl --interface), 127.0.0.1 for anyone else; the entrypoint, which takes a /24 only, is not in
 # the way here. VPN=unset leaves VPN_SUBNET out.
 VPN=127.0.0.2/32
+# The mode, and on staging the password's hash and STAGING_DRIVER_APP (unset leaves it out): set by the staging wall's section.
+CMODE=open DOOR=unset PWHASH=unset PW=""
 sites() {
-  SITES=(SITE_ADDRESS="http://localhost:$PORT" DRIVER_ADDRESS="http://driver.localhost:$DPORT" BACKOFFICE_ADDRESS="http://localhost:$BPORT" BACKOFFICE_VPN_ADDRESS="http://localhost:$VPORT" CADDY_TLS=acme BACKOFFICE_TLS=acme CADDY_MODE=open)
+  SITES=(SITE_ADDRESS="http://localhost:$PORT" DRIVER_ADDRESS="http://driver.localhost:$DPORT" BACKOFFICE_ADDRESS="http://localhost:$BPORT" BACKOFFICE_VPN_ADDRESS="http://localhost:$VPORT" CADDY_TLS=acme BACKOFFICE_TLS=acme CADDY_MODE="$CMODE")
+  [ "$PWHASH" = unset ] || SITES+=(STAGING_PASSWORD_HASH="$PWHASH")
+  [ "$DOOR" = unset ] || SITES+=(STAGING_DRIVER_APP="$DOOR")
   [ "$VPN" = unset ] || SITES+=(VPN_SUBNET="$VPN")
 }
 start() { # engine -> sets PORT, DPORT, BPORT, CPID; stdout of caddy (audit log) in $tmp/out.log, stderr in $tmp/err.log
@@ -96,9 +100,10 @@ start() { # engine -> sets PORT, DPORT, BPORT, CPID; stdout of caddy (audit log)
     XDG_DATA_HOME="$tmp/data" XDG_CONFIG_HOME="$tmp/cfg" \
     "$CADDY_BIN" run --config "$tmp/Caddyfile" --adapter caddyfile > "$tmp/out.log" 2> "$tmp/err.log" & CPID=$!
   pids+=("$CPID")
+  local auth=(); [ "$CMODE" = open ] || auth=(-u "gofast:$PW")
   for _ in $(seq 1 100); do
     # Caddy itself answers, not something else on that port (#505): only Caddy removes the /ws prefix before the stub sees the path
-    curl -s -o /dev/null -D - --max-time 2 "http://localhost:$PORT/ws/ready-probe" | tr -d '\r' | grep -i '^x-stub-path: /ready-probe$' > /dev/null && return 0
+    curl -s -o /dev/null -D - --max-time 2 ${auth[@]+"${auth[@]}"} "http://localhost:$PORT/ws/ready-probe" | tr -d '\r' | grep -i '^x-stub-path: /ready-probe$' > /dev/null && return 0
     kill -0 "$CPID" 2>/dev/null || return 1
     sleep 0.2
   done
@@ -422,4 +427,133 @@ if start Off; then
   elif grep -q fake-token-789 "$tmp/out.log" "$tmp/err.log"; then bad "debug: the live channel token is in the logs"
   else ok "debug: no live channel token in the logs"; fi
 else bad "debug: caddy did not start"; tail -n 5 "$tmp/err.log"; fi
+# --- WA1 (LIV-01): the staging wall, and the Android driver app's calls through it (STAGING_DRIVER_APP, driver host only) -----------
+# Debug is still on from here to the end, so the log checks below read Caddy's debug lines too.
+unset STAGING_DRIVER_APP
+CMODE=staging
+PW="wall-$RANDOM$RANDOM$RANDOM"; WRONG="wrong-$RANDOM$RANDOM"; TOK="fake-bearer-$RANDOM$RANDOM" # made at run time, never a real secret
+PWHASH=$("$CADDY_BIN" hash-password --plaintext "$PW" --bcrypt-cost 4)
+B=(-H "Authorization: Bearer $TOK")
+UP=(-H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' -H "Sec-WebSocket-Key: $(printf 'the sample nonce' | base64)" --max-time 2)
+ORIGIN=(-H 'Origin: https://localhost')
+PROTO=(-H "Sec-WebSocket-Protocol: fastgo.live.v1, fastgo.bearer.$TOK")
+MID=22222222-3333-4444-8555-666666666666
+D() { printf 'http://driver.localhost:%s%s' "$DPORT" "$1"; }
+# "<status> <upstream>"; the upstream is empty when Caddy answered itself
+hit() { curl -s --path-as-is -D - -o /dev/null --max-time 5 "$@" | tr -d '\r' | awk -F': ' 'NR==1{split($0,a," "); c=a[2]} tolower($1)=="x-stub-name"{n=$2} END{print c, n}'; }
+
+# The app's calls, each given to "$1" as: label, the upstream's answer when it passes, path, curl arguments.
+app_calls() {
+  "$1" "GET /v1/driver/session" "200 api" /v1/driver/session "${B[@]}"
+  "$1" "GET /v1/missions" "200 api" /v1/missions "${B[@]}"
+  "$1" "POST a chat message" "200 api" "/v1/missions/$MID/chat/messages" "${B[@]}" -H 'Content-Type: application/json' -d '{"body":"fake"}'
+  "$1" "POST /v1/positions" "200 api" /v1/positions "${B[@]}" -H 'Content-Type: application/json' -d '{"positions":[]}'
+  "$1" "DELETE /v1/sessions" "200 api" /v1/sessions "${B[@]}" -X DELETE
+  "$1" "GET a device, no token" "200 api" "/v1/driver/devices/$ID"
+  "$1" "POST /v1/driver/sessions, no token" "200 api" /v1/driver/sessions -H 'Content-Type: application/json' -d '{"a":"b"}'
+  "$1" "POST /v1/driver/registrations, no token" "200 api" /v1/driver/registrations -H 'Content-Type: application/json' -d '{"a":"b"}'
+  "$1" "POST /v1/driver/registrations/code, no token" "200 api" /v1/driver/registrations/code -H 'Content-Type: application/json' -d '{"a":"b"}'
+  "$1" "the live channel" "101 ws" /v1/live "${UP[@]}" "${ORIGIN[@]}" "${PROTO[@]}"
+}
+# shellcheck disable=SC2329  # the callbacks, called through "$1" of app_calls
+{
+passes() { local l=$1 want=$2 p=$3 r; shift 3; r=$(hit "$@" "$(D "$p")"); [ "$r" = "$want" ] && ok "$STATE: $l passes" || bad "$STATE: $l: '$r', expected '$want'"; }
+# 401 from the wall, or with the WAF on, its own 403; never an upstream
+no_entry() { local l=$1 url=$2 r; shift 2; r=$(hit "$@" "$url"); { [ "$r" = "401 " ] || { [ "$ENGINE" = On ] && [ "$r" = "403 " ]; }; } && ok "$STATE: $l is refused ($r)" || bad "$STATE: $l: '$r', expected a refusal"; }
+refused_call() { local l=$1 p=$3; shift 3; no_entry "$l" "$(D "$p")" "$@"; }
+with_password() { local l=$1 want=$2 p=$3 r a=(); shift 3
+  # the right password, in place of the token where the call has one
+  while [ $# -gt 0 ]; do if [ "$1" = -H ] && [[ "$2" == Authorization:* ]]; then shift 2; else a+=("$1"); shift; fi; done
+  r=$(hit -u "gofast:$PW" ${a[@]+"${a[@]}"} "$(D "$p")"); [ "$r" = "$want" ] && ok "$STATE: $l with the password passes" || bad "$STATE: $l with the password: '$r'"; }
+browser_call() { local l=$1 p=$3; shift 3; [ "$p" = /v1/live ] || no_entry "$l from a browser (Sec-Fetch-Site)" "$(D "$p")" "$@" -H 'Sec-Fetch-Site: none'; }
+on_website() { local l=$1 p=$3; shift 3; no_entry "$l on the website host" "$(U "$p")" "$@"; }
+}
+
+for DOOR in unset closed; do
+  ENGINE=On; STATE="wall $DOOR"
+  if start On; then
+    app_calls refused_call
+    app_calls with_password
+    stop
+  else bad "$STATE: caddy did not start"; tail -n 5 "$tmp/err.log"; stop; fi
+done
+
+DOOR=open
+for ENGINE in On Off; do
+  STATE="wall open, WAF $ENGINE"
+  if start "$ENGINE"; then
+    app_calls passes
+    app_calls with_password
+    r=$(hit -u "gofast:$PW" "$(D /v1/orders)"); [ "$r" = "200 api" ] && ok "$STATE: the password opens everything" || bad "$STATE: password on /v1/orders: $r"
+    app_calls browser_call
+    app_calls on_website
+    for p in / /v1/orders /v1/health /v1/driver-applications /robots.txt; do no_entry "a bearer on $p" "$(D "$p")" "${B[@]}"; done
+    no_entry "a bearer on POST /v1/sessions" "$(D /v1/sessions)" "${B[@]}" -H 'Content-Type: application/json' -d '{"a":"b"}'
+    no_entry "a wrong password" "$(D /v1/driver/session)" -u "gofast:$WRONG"
+    no_entry "a wrong password on the sign-in" "$(D /v1/driver/sessions)" -u "gofast:$WRONG" -X POST -d 'a=b'
+    for a in "Bearer " "Bearer a b" "bearer abc"; do no_entry "'$a'" "$(D /v1/driver/session)" -H "Authorization: $a"; done
+    no_entry "GET /v1/driver/sessions, no token" "$(D /v1/driver/sessions)"
+    no_entry "GET /v1/driver/registrations, no token" "$(D /v1/driver/registrations)"
+    no_entry "GET /v1/driver/registrations/code, no token" "$(D /v1/driver/registrations/code)"
+    no_entry "POST a device, no token" "$(D "/v1/driver/devices/$ID")" -X POST -d 'a=b'
+    no_entry "DELETE a device, no token" "$(D "/v1/driver/devices/$ID")" -X DELETE
+    no_entry "a bearer on a device" "$(D "/v1/driver/devices/$ID")" "${B[@]}"
+    for p in sessions registrations registrations/code; do no_entry "a bearer on POST /v1/driver/$p" "$(D "/v1/driver/$p")" "${B[@]}" -X POST -d 'a=b'; done
+    no_entry "/v1/live without the upgrade" "$(D /v1/live)" "${ORIGIN[@]}" "${PROTO[@]}"
+    no_entry "/v1/live from another origin" "$(D /v1/live)" "${UP[@]}" -H 'Origin: https://evil.test' "${PROTO[@]}"
+    no_entry "/v1/live with no origin" "$(D /v1/live)" "${UP[@]}" "${PROTO[@]}"
+    no_entry "/v1/live without the token" "$(D /v1/live)" "${UP[@]}" "${ORIGIN[@]}" -H 'Sec-WebSocket-Protocol: fastgo.live.v1'
+    no_entry "/v1/live with a cookie only" "$(D /v1/live)" "${UP[@]}" "${ORIGIN[@]}" -H 'Cookie: session_token=fake-cookie-456'
+    for p in '/v1/driver/session/../../orders' '/v1/orders/../driver/session' '/v1/driver/session/%2e%2e/%2e%2e/orders' '/v1/driver%2f..%2forders' '/v1//driver/session'; do
+      no_entry "the path $p" "$(D "$p")" "${B[@]}"
+    done
+    hdr=$(curl -s -D - -o /dev/null "$(D /v1/orders)" "${B[@]}" | tr -d '\r')
+    { [[ "$hdr" == "HTTP/1.1 401"* ]] && grep -qi '^www-authenticate: *basic' <<< "$hdr" && grep -qix 'x-robots-tag: noindex, nofollow' <<< "$hdr"; } &&
+      ok "$STATE: the 401 asks for the password and carries X-Robots-Tag" || bad "$STATE: headers of the 401"
+    hdr=$(curl -s -D - -o /dev/null "$(D /v1/missions)" "${B[@]}" | tr -d '\r')
+    { [[ "$hdr" == "HTTP/1.1 200"* ]] && grep -qix 'x-robots-tag: noindex, nofollow' <<< "$hdr" && grep -qi '^strict-transport-security:' <<< "$hdr"; } &&
+      ok "$STATE: a call let through carries X-Robots-Tag and HSTS" || bad "$STATE: headers of a call let through"
+    # the back office's sites have no wall, open or not
+    r=$(hit "http://localhost:$BPORT/fr"); [ "$r" = "200 backoffice" ] && ok "$STATE: the tunnel site asks no password" || bad "$STATE: tunnel site: $r"
+    r=$(hit -4 --interface 127.0.0.2 "http://localhost:$VPORT/fr"); [ "$r" = "200 backoffice" ] && ok "$STATE: the VPN site asks no password" || bad "$STATE: VPN site: $r"
+    r=$(hit -4 --interface 127.0.0.1 "http://localhost:$VPORT/fr"); [ "$r" = "403 " ] && ok "$STATE: the VPN site still refuses an outside address" || bad "$STATE: VPN site from outside: $r"
+    sleep 0.5; stop
+    # what a client sent in Authorization or in the live subprotocol: in no log line, debug lines included
+    leaked=""
+    for s in "$TOK" "$PW" "$WRONG" "$(printf 'gofast:%s' "$PW" | base64)" "$(printf 'gofast:%s' "$WRONG" | base64)"; do
+      grep -qF -- "$s" "$tmp/out.log" "$tmp/err.log" && leaked="$leaked x"
+    done
+    if ! grep -q '"uri":"/v1/missions"' "$tmp/err.log"; then bad "$STATE: no debug line of these calls, nothing was checked"
+    elif [ -n "$leaked" ]; then bad "$STATE: a token, a password or a Basic value is in the logs"
+    else ok "$STATE: no token, password or Basic value in the logs"; fi
+  else bad "$STATE: caddy did not start"; tail -n 5 "$tmp/err.log"; stop; fi
+done
+
+# STAGING_DRIVER_APP: the entrypoint takes closed or open, and Caddy itself has no third wall
+for v in "" Open yes "open "; do
+  env -i PATH="$PATH" WAF_ENGINE=On STAGING_DRIVER_APP="$v" sh "$ENTRY" true > /dev/null 2>&1; rc=$?
+  [ "$rc" = 64 ] && ok "entrypoint refuses STAGING_DRIVER_APP='$v'" || bad "entrypoint: STAGING_DRIVER_APP='$v' gave $rc"
+done
+for v in closed open; do
+  env -i PATH="$PATH" WAF_ENGINE=On STAGING_DRIVER_APP="$v" sh "$ENTRY" true > /dev/null 2>&1 && ok "entrypoint accepts STAGING_DRIVER_APP=$v" || bad "entrypoint refused STAGING_DRIVER_APP=$v"
+done
+DOOR=yes; freeports; sites; sed "s/admin 127.0.0.1:2019/admin 127.0.0.1:$ADM/" "$tmp/Caddyfile.in" > "$tmp/Caddyfile"
+env WAF_ENGINE=On "${SITES[@]}" XDG_DATA_HOME="$tmp/data" XDG_CONFIG_HOME="$tmp/cfg" \
+  timeout 20 "$CADDY_BIN" run --config "$tmp/Caddyfile" --adapter caddyfile > /dev/null 2>&1; rc=$?
+{ [ "$rc" != 0 ] && [ "$rc" != 124 ]; } && ok "caddy exits non-zero with STAGING_DRIVER_APP=yes" || bad "caddy kept running or exited 0 with STAGING_DRIVER_APP=yes ($rc)"
+
+# twins: without its Sec-Fetch-Site lines a browser gets in, and without the Origin line another origin does
+DOOR=open
+wall_twin() { # name, sed expression, path, curl arguments
+  local name=$1 expr=$2 p=$3 r; shift 3
+  cp "$tmp/Caddyfile.in" "$tmp/Caddyfile.real"; sed -i "$expr" "$tmp/Caddyfile.in"
+  if ! cmp -s "$tmp/Caddyfile.in" "$tmp/Caddyfile.real" && start Off; then
+    r=$(hit "$@" "$(D "$p")"); { [ "$r" = "200 api" ] || [ "$r" = "101 ws" ]; } && ok "twin: without $name it is let through" || bad "twin: without $name: $r"
+    stop
+  else bad "twin: no $name line, or caddy did not start"; stop; fi
+  mv "$tmp/Caddyfile.real" "$tmp/Caddyfile.in"
+}
+wall_twin "Sec-Fetch-Site" '/^\t\t\theader !Sec-Fetch-Site$/d' /v1/driver/session "${B[@]}" -H 'Sec-Fetch-Site: none'
+wall_twin "Origin" '/^\t\t\theader Origin https:\/\/localhost$/d' /v1/live "${UP[@]}" -H 'Origin: https://evil.test' "${PROTO[@]}"
+
 exit $fail

@@ -270,7 +270,9 @@ Keep it open and go to https://localhost:18444 (if `BACKOFFICE_PORT` is changed,
 - An invitation link of a staff member opens only on a device on the VPN. Without the VPN, only on a computer with the tunnel open.
 - If WireGuard stops, the site stays up and deploys still work: Docker may publish on the VPN address while it is down (`net.ipv4.ip_nonlocal_bind`, set by `vpn.sh setup`). The firewall rules around the VPN address live and die with the interface; Caddy's own check of the source address stays.
 - After a change of `VPN_PORT`, change the port in the `Endpoint` line of every device, and delete the old rule by hand (`sudo ufw delete allow <old port>/udp`).
-- The Android driver app is refused by the staging password for now: the password (Basic) and the app's session token (Bearer) both use the `Authorization` header. To settle on the day the server is set up.
+- The staging password refuses the Android driver app: the password (Basic) and the app's session token (Bearer) both use the `Authorization` header. The next paragraph is the way through; whether to use it is Helmi's choice on the day the server is set up.
+
+**The Android driver app and the staging password.** `STAGING_DRIVER_APP=closed` (the default) keeps staging fully closed. `STAGING_DRIVER_APP=open` in `staging.env`, then a deploy, lets the app's own calls pass without the password, on `DRIVER_DOMAIN` only: its token on the driver routes, the four calls made before there is a token (first launch and PIN), and its live channel. The website, every other route and browsers still get the password. It keeps people and robots out, it is not what protects the api (a script can copy these requests; the api checks the token and limits the tries). To turn it off, remove the line or set `closed`, then deploy. The app must be built with `VITE_FG_API_ORIGIN=https://<DRIVER_DOMAIN>`. `deploy.sh` and the Caddy image refuse any other value.
 
 ## Removing a person: `offboard.sh`
 

@@ -8,6 +8,7 @@
 #                       True when apps/api, apps/web, apps/backoffice, apps/driver, any package (the apps and the api are built
 #                       from them), infra/compose or infra/docker changed, or when the build or CI itself did (root files,
 #                       .github), or the VPN scripts (ZC3). Not for the client app, docs, Markdown, deploy.yml or the rest of infra.
+#                       infra/compose/Caddyfile also makes code=true: a unit test of packages/contract reads it.
 # Per file the FIRST matching rule applies; the result is the OR over all files. An empty list (a push to main, or a
 # diff that could not be read) means everything is true. Plain bash, no dependencies: .github/scripts/changes.test.sh
 # tests every rule, and every pattern of a list, with a broken copy that must fail (the `# MUT-` markers below).
@@ -60,6 +61,8 @@ while IFS= read -r f || [ -n "$f" ]; do
     docs/*) ;; # MUT-docs
     # The smoke tests read infra/compose/smoke (sms-code.sh, seed.mjs): code too, like the other files a test reads (RV-26).
     infra/compose/smoke/*) code=true; smoke=true ;; # MUT-composesmoke
+    # packages/contract/src/staging-wall.test.ts reads it: the unit tests run too.
+    infra/compose/Caddyfile) code=true; smoke=true ;; # MUT-caddyfile
     # The stack itself: the smoke job builds and starts it. Nothing else runs for it.
     infra/compose/*) smoke=true ;; # MUT-compose
     infra/docker/*) smoke=true ;; # MUT-docker
