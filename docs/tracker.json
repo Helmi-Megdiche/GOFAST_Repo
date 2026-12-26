@@ -602,6 +602,20 @@
    "prs": [689]
   },
   {
+   "id": "WA4",
+   "group": "jan15",
+   "title": "Dispatch says the true reason: a driver without a vehicle is refused for that, no longer for the insurance, and the zone filter is named after the zone to cover (R302, BO-06)",
+   "state": "done",
+   "prs": [691]
+  },
+  {
+   "id": "WB4",
+   "group": "jan15",
+   "title": "Fleet: a replaced odometer is recorded with the last km of the old one and a reason, and the planned maintenance keeps its km left (GES-07, level 2)",
+   "state": "done",
+   "prs": [691]
+  },
+  {
    "id": "S13",
    "group": "jan15",
    "title": "Staging proofs on the server: ZAP, T60, k6",
