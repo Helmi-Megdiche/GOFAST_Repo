@@ -515,6 +515,12 @@ const DRIVER = new Set([
 const DUTY = new Set(["getDriverDuty", "setDriverDuty"]);
 
 /**
+ * LIV-01: the change of the PIN. There is no parameter: `driver_pin_hash` and `change_driver_pin` take the driver from the request's
+ * actor, and the phone is the one the session is bound to.
+ */
+const PIN = new Set(["changeDriverPin"]);
+
+/**
  * GH-205 DA3: the driver's missions (LIV-03, LIV-04). The check is the database: every definer reads the driver from the request's actor
  * and the stored account, and another driver's mission is "not found" (EX14).
  */
@@ -663,6 +669,7 @@ export class AuthOwners extends OwnerCheck {
       DRIVER.has(id) ||
       POSITIONS.has(id) ||
       DUTY.has(id) ||
+      PIN.has(id) ||
       CASH.has(id) ||
       INVOICES.has(id) ||
       PAYMENTS.has(id) ||

@@ -1,3 +1,4 @@
+import { Logger } from "@nestjs/common";
 import type { components } from "@fastgo/contract";
 import {
   afterPinAttempt,
@@ -24,7 +25,8 @@ import type { SessionStore } from "../auth/sessions.ts";
 import type { Db, Tx } from "../db/index.ts";
 import { pgCode, pgHint } from "../db/retry.ts";
 import { jsonbRefuses } from "../http/text.ts";
-import { ApiError } from "../http/errors.ts";
+import { describe } from "../http/error.filter.ts";
+import { ApiError, BUSY_FIELDS } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 import { DELIVERY_CODE_PURPOSE, makeDeliveryCodeEntries } from "./delivery-code-maker.ts";
 import { PROVISIONAL } from "../provisional.ts";
@@ -239,6 +241,7 @@ function parsePin(raw: string | null): PinState {
  * definers (0022); the PIN and the phone's `device_id` are never logged, stored as is, or returned.
  */
 export class DriverService {
+  private readonly log = new Logger("DriverService");
   private readonly now: () => Date;
   constructor(private readonly d: DriverDeps) {
     this.now = d.now ?? (() => new Date());
@@ -326,7 +329,7 @@ export class DriverService {
     const row = (
       await this.d.db.withNoActor((tx) =>
         tx.execute(
-          sql`select device_id, driver_id, pin_hash, first_name, valid_from, on_duty from core.driver_sign_in_row(${hash})`,
+          sql`select device_id, driver_id, pin_hash, valid_from from core.driver_sign_in_row(${hash})`,
         ),
       )
     ).rows[0] as
@@ -334,9 +337,7 @@ export class DriverService {
           device_id: string;
           driver_id: string;
           pin_hash: string;
-          first_name: string | null;
           valid_from: string;
-          on_duty: boolean;
         }
       | undefined;
     if (!row) {
@@ -370,6 +371,13 @@ export class DriverService {
 
     await this.d.limiter.reset(byDevice.key);
     await this.d.limiter.undo(byIp.key);
+    // The answer is the read of `GET /v1/driver/session`, made before the session is.
+    const signedIn = await this.me({
+      accountId: row.driver_id,
+      userId: row.driver_id,
+      role: "driver",
+      deviceId: row.device_id,
+    });
     if (ctx.previousSession) await this.d.sessions.destroy(ctx.previousSession);
     const bearer = body.transport === "bearer";
     const sessionId = await this.d.sessions.create(row.driver_id, true, row.valid_from, {
@@ -379,12 +387,7 @@ export class DriverService {
     return {
       sessionId,
       cookie: !bearer,
-      body: {
-        driver_id: row.driver_id,
-        first_name: row.first_name ?? "",
-        on_duty: row.on_duty,
-        session_token: bearer ? sessionId : null,
-      },
+      body: { ...signedIn, session_token: bearer ? sessionId : null },
     };
   }
 
@@ -392,11 +395,102 @@ export class DriverService {
   async me(actor: Actor): Promise<Schemas["DriverMe"]> {
     const row = (
       await this.d.db.withActor(actor, (tx) =>
-        tx.execute(sql`select first_name, on_duty from core.driver_me(${actor.userId}::uuid)`),
+        tx.execute(
+          sql`select first_name, on_duty, manager_phone, pin_changed_at from core.driver_me(${actor.userId}::uuid)`,
+        ),
       )
-    ).rows[0] as { first_name: string | null; on_duty: boolean } | undefined;
+    ).rows[0] as
+      | {
+          first_name: string | null;
+          on_duty: boolean;
+          manager_phone: string | null;
+          pin_changed_at: string | Date | null;
+        }
+      | undefined;
     if (!row) throw new ApiError("AUTH_REQUIRED");
-    return { driver_id: actor.userId, first_name: row.first_name ?? "", on_duty: row.on_duty };
+    return {
+      driver_id: actor.userId,
+      first_name: row.first_name ?? "",
+      on_duty: row.on_duty,
+      manager_phone: row.manager_phone,
+      pin_changed_at: stamp(row.pin_changed_at),
+    };
+  }
+
+  /**
+   * `PUT /v1/driver/pin` (LIV-01), in the contract's order: the new PIN (400), the same twice (422), the lock and the limit (429), then
+   * the current PIN (422, counted with the sign-in's). The session that asked stays; the database ends the others at the commit. The
+   * PINs are never logged.
+   */
+  async changePin(
+    actor: Actor,
+    sessionId: string,
+    body: Schemas["DriverPinChange"],
+  ): Promise<void> {
+    if (!isPinFormat(body.new_pin))
+      throw new ApiError("VALIDATION_FAILED", [{ name: "new_pin", reason: "invalid" }]);
+    if (body.current_pin === body.new_pin)
+      throw new ApiError("RULE_REFUSED", [{ name: "new_pin", reason: "unchanged" }]);
+    const device = actor.deviceId;
+    if (!device) throw new ApiError("AUTH_REQUIRED");
+
+    const at = this.now().getTime();
+    const lock = pinLock(await this.pinState(actor.userId), at);
+    if (lock.locked) throw this.tooMany(lock.until - at);
+    const byDriver = await this.limit(
+      "driver-pin-change",
+      actor.userId,
+      DRIVER_LIMITS.signInPerDevice,
+    );
+    if (!byDriver.allowed) throw this.tooMany(byDriver.retryAfterMs);
+
+    const row = (
+      await this.d.db.withActor(actor, (tx) =>
+        tx.execute(sql`select core.driver_pin_hash(${device}::uuid) as hash`),
+      )
+    ).rows[0] as { hash: string | null };
+    if (row.hash === null) throw new ApiError("AUTH_REQUIRED");
+    // As the sign-in: a PIN of another length is checked all the same, then counted as wrong.
+    const matches = await this.d.passwords.verify(
+      row.hash,
+      pinSecretOf(this.d.keys, body.current_pin),
+    );
+    const correct = matches && isPinFormat(body.current_pin);
+    const counted = await this.countAttempt(actor.userId, correct, at);
+    if (counted.locked) throw this.tooMany(counted.until - at);
+    if (!correct) throw new ApiError("RULE_REFUSED", [{ name: "current_pin", reason: "wrong" }]);
+
+    const next = await this.d.passwords.hash(pinSecretOf(this.d.keys, body.new_pin));
+    try {
+      // Never in DEADLOCK_RETRY: the transaction also writes Redis.
+      await this.d.db.withActor(actor, async (tx) => {
+        const changed = (
+          await tx.execute(
+            sql`select o_valid_before, o_valid_after from core.change_driver_pin(${device}::uuid, ${row.hash}, ${next}, ${new Date(at).toISOString()}::timestamptz)`,
+          )
+        ).rows[0] as { o_valid_before: string; o_valid_after: string };
+        // Before the commit, so this session is never behind the account. A Redis error rolls the change back.
+        const kept = await this.d.sessions.expectNext(
+          sessionId,
+          changed.o_valid_before,
+          changed.o_valid_after,
+        );
+        if (!kept) throw new ApiError("AUTH_REQUIRED");
+      });
+    } catch (error) {
+      const code = pgCode(error);
+      if (code === "55000" && pgHint(error) === "busy")
+        throw new ApiError("STATE_CONFLICT", BUSY_FIELDS);
+      if (code === "P0002") throw new ApiError("AUTH_REQUIRED");
+      throw error;
+    }
+    // The change is made. What follows only tidies Redis: the database already refuses the other sessions.
+    try {
+      await this.d.limiter.reset(byDriver.key);
+      await this.d.sessions.destroyOthers(actor.accountId, sessionId);
+    } catch (error) {
+      this.log.warn(`PIN changed, other sessions left in Redis: ${describe(error)}`);
+    }
   }
 
   /** `GET /v1/devices`: row-level security decides (a driver their own, Logistique and Admin all); newest first. */

@@ -53,6 +53,15 @@ describe("Schemathesis against the contract: drivers, their phones, missions and
   it("finds no difference on the driver duty routes, signed in with the bearer", async () => {
     await asDriver(["getDriverDuty", "setDriverDuty"]);
   });
+  // LIV-01: the change of the PIN, with a driver of its own. A body Schemathesis makes is a wrong PIN (422), then 429 after five, both
+  // documented, so `positive_data_acceptance` is off; the 204 is in driver-pin.int.test.ts. `ignored_auth` as above.
+  it("finds no difference on the change of a driver's PIN, signed in with the bearer", async () => {
+    await schemathesis(
+      ["changeDriverPin"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection", "ignored_auth"],
+      [`Authorization: Bearer ${c.pinBearer}`],
+    );
+  });
   // LIV-11: the driver's own history and planning. A month or a day made by Schemathesis is out of range (400 or 422, documented), so
   // `positive_data_acceptance` is off; the 200 answers with rows are in driver-activity.int.test.ts.
   it("LIV-11 finds no difference on the driver's history and planning, signed in with the bearer", async () => {

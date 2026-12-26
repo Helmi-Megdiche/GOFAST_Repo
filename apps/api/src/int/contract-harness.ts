@@ -73,6 +73,8 @@ export const c = {
   driverBearer: "",
   // A second driver, for the run that removes phones only: removing a phone ends its session, and every later run with it would answer 401.
   phoneBearer: "",
+  /** LIV-01: a driver whose PIN the generator may try: its wrong PINs lock nobody else. */
+  pinBearer: "",
   logisticsCookie: "",
   claimsStaffCookie: "",
   cashierCookie: "",
@@ -402,6 +404,13 @@ export function startContractApi(): void {
         name: "Chauffeur Telephones",
         phone: "+21620777019",
         label: "Phone Telephones",
+      })
+    ).bearer;
+    c.pinBearer = (
+      await signedInDriver({
+        name: "Chauffeur Pin",
+        phone: "+21620777029",
+        label: "Phone Pin",
       })
     ).bearer;
     // GH-205 DA3: two live missions for this driver (an offer on a confirmed order, and an accepted delivery leg with a COD-free cash
