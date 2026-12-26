@@ -907,21 +907,23 @@
       "intro": "You can close your account when:",
       "orders": "your orders in progress are over",
       "payment": "nothing is left to pay",
-      "claims": "your claims are resolved"
+      "claims": "the claims on your orders are resolved"
     },
     "erased": {
       "title": "What is erased",
-      "identity": "your name, phone and e-mail",
+      "identity": "the name, phone and e-mail of your account",
       "access": "your password and your link with Google",
       "unused": "saved addresses and recipients that were never used for an order",
-      "instructions": "the delivery instructions of your orders"
+      "instructions": "the delivery instructions of your orders",
+      "messages": "your messages to the driver and the comments of your ratings"
     },
     "kept": {
       "title": "What is kept",
-      "invoices": "your invoices and credit notes, {years, plural, one {# year} other {# years}}",
-      "proofs": "delivery photos and signatures, {months, plural, one {# month} other {# months}}",
-      "orders": "your orders, with their addresses and recipients",
-      "claims": "your claims and their messages"
+      "invoices": "your invoices and credit notes, with your name, {years, plural, one {# year} other {# years}}",
+      "proofs": "the photos and signatures of successful deliveries, {months, plural, one {# month} other {# months}}",
+      "orders": "your orders, with the sender's name and phone, the addresses and the recipients",
+      "claims": "your claims, their messages and their attachments, and the photos of failed deliveries",
+      "feedback": "the stars of your ratings and the requests you sent with the contact form"
     },
     "help": {
       "title": "Need help?",

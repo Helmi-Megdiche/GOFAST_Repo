@@ -109,6 +109,7 @@ export default async function CloseAccountPage({ params }: PageParams) {
               t("erased.access"),
               t("erased.unused"),
               t("erased.instructions"),
+              t("erased.messages"),
             ]}
           />
           <Points
@@ -118,6 +119,7 @@ export default async function CloseAccountPage({ params }: PageParams) {
               t("kept.proofs", { months: PROOF_MONTHS }),
               t("kept.orders"),
               t("kept.claims"),
+              t("kept.feedback"),
             ]}
           />
 

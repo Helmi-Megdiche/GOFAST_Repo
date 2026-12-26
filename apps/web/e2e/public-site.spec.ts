@@ -930,6 +930,7 @@ for (const [code, messages] of [
       text.erased.access,
       text.erased.unused,
       text.erased.instructions,
+      text.erased.messages,
     ]);
     const invoices = t("closeAccount.kept.invoices", { years: 10 });
     const proofs = t("closeAccount.kept.proofs", { months: 12 });
@@ -940,6 +941,7 @@ for (const [code, messages] of [
       proofs,
       text.kept.orders,
       text.kept.claims,
+      text.kept.feedback,
     ]);
 
     await expect(main.getByRole("link")).toHaveCount(3);

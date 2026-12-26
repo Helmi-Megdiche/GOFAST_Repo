@@ -907,21 +907,23 @@
       "intro": "Vous pourrez fermer votre compte quand\u00a0:",
       "orders": "vos commandes en cours seront terminées",
       "payment": "il ne restera rien à régler",
-      "claims": "vos réclamations seront résolues"
+      "claims": "les réclamations sur vos commandes seront résolues"
     },
     "erased": {
       "title": "Ce qui est effacé",
-      "identity": "votre nom, votre téléphone et votre e-mail",
+      "identity": "le nom, le téléphone et l'e-mail de votre compte",
       "access": "votre mot de passe et votre lien avec Google",
       "unused": "les adresses et les destinataires enregistrés qui n'ont servi à aucune commande",
-      "instructions": "les instructions de livraison de vos commandes"
+      "instructions": "les instructions de livraison de vos commandes",
+      "messages": "vos messages au livreur et les commentaires de vos évaluations"
     },
     "kept": {
       "title": "Ce qui est conservé",
-      "invoices": "vos factures et vos avoirs, {years, plural, one {# an} other {# ans}}",
-      "proofs": "les photos et les signatures de livraison, {months, plural, one {# mois} other {# mois}}",
-      "orders": "vos commandes, avec leurs adresses et leurs destinataires",
-      "claims": "vos réclamations et leurs messages"
+      "invoices": "vos factures et vos avoirs, avec votre nom, {years, plural, one {# an} other {# ans}}",
+      "proofs": "les photos et les signatures des livraisons réussies, {months, plural, one {# mois} other {# mois}}",
+      "orders": "vos commandes, avec le nom et le téléphone de l'expéditeur, les adresses et les destinataires",
+      "claims": "vos réclamations, leurs messages et leurs pièces jointes, et les photos des livraisons non abouties",
+      "feedback": "les étoiles de vos évaluations et vos demandes envoyées par le formulaire de contact"
     },
     "help": {
       "title": "Besoin d'aide\u00a0?",

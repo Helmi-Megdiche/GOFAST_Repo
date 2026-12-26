@@ -6284,20 +6284,22 @@ native-speaker review before release (CLAUDE.md).
 | `closeAccount.app.tap` | في أسفل الصفحة، المس «{close}». | En bas de la page, touchez « {close} ». | [ ] |
 | `closeAccount.app.title` | في تطبيق GOFAST على أندرويد | Dans l'application Android GOFAST | [ ] |
 | `closeAccount.erased.access` | كلمة مرورك وربط حسابك بـ Google | votre mot de passe et votre lien avec Google | [ ] |
-| `closeAccount.erased.identity` | اسمك وهاتفك وبريدك الإلكتروني | votre nom, votre téléphone et votre e-mail | [ ] |
+| `closeAccount.erased.identity` | الاسم والهاتف والبريد الإلكتروني المسجّلة في حسابك | le nom, le téléphone et l'e-mail de votre compte | [ ] |
 | `closeAccount.erased.instructions` | تعليمات التوصيل الخاصة بطلباتك | les instructions de livraison de vos commandes | [ ] |
+| `closeAccount.erased.messages` | رسائلك إلى السائق وتعليقات تقييماتك | vos messages au livreur et les commentaires de vos évaluations | [ ] |
 | `closeAccount.erased.title` | ما الذي يُمحى | Ce qui est effacé | [ ] |
 | `closeAccount.erased.unused` | العناوين والمستلمون المحفوظون الذين لم يُستعملوا في أي طلب | les adresses et les destinataires enregistrés qui n'ont servi à aucune commande | [ ] |
 | `closeAccount.eyebrow` | حسابك | Votre compte | [ ] |
 | `closeAccount.help.text` | لا تستطيع إغلاق حسابك، أو هو حساب شركة؟ راسلنا عبر <link>نموذج الاتصال</link>. | Vous n'arrivez pas à fermer votre compte, ou c'est le compte d'une entreprise ? Écrivez-nous avec le <link>formulaire de contact</link>. | [ ] |
 | `closeAccount.help.title` | هل تحتاج إلى مساعدة؟ | Besoin d'aide ? | [ ] |
-| `closeAccount.kept.claims` | شكاواك ورسائلها | vos réclamations et leurs messages | [ ] |
-| `closeAccount.kept.invoices` | فواتيرك وإشعارات الدائن، لمدة {years, plural, zero {# سنة} one {سنة واحدة} two {سنتين} few {# سنوات} many {# سنة} other {# سنة}} | vos factures et vos avoirs, {years, plural, one {# an} other {# ans}} | [ ] |
-| `closeAccount.kept.orders` | طلباتك، مع عناوينها ومستلميها | vos commandes, avec leurs adresses et leurs destinataires | [ ] |
-| `closeAccount.kept.proofs` | صور التسليم وتوقيعاته، لمدة {months, plural, zero {# شهر} one {شهر واحد} two {شهرين} few {# أشهر} many {# شهرًا} other {# شهر}} | les photos et les signatures de livraison, {months, plural, one {# mois} other {# mois}} | [ ] |
+| `closeAccount.kept.claims` | شكاواك ورسائلها ومرفقاتها، وصور عمليات التسليم التي لم تتم | vos réclamations, leurs messages et leurs pièces jointes, et les photos des livraisons non abouties | [ ] |
+| `closeAccount.kept.feedback` | نجوم تقييماتك وطلباتك المرسلة عبر نموذج الاتصال | les étoiles de vos évaluations et vos demandes envoyées par le formulaire de contact | [ ] |
+| `closeAccount.kept.invoices` | فواتيرك وإشعارات الدائن، مع اسمك، لمدة {years, plural, zero {# سنة} one {سنة واحدة} two {سنتين} few {# سنوات} many {# سنة} other {# سنة}} | vos factures et vos avoirs, avec votre nom, {years, plural, one {# an} other {# ans}} | [ ] |
+| `closeAccount.kept.orders` | طلباتك، مع اسم المرسل وهاتفه والعناوين والمستلمين | vos commandes, avec le nom et le téléphone de l'expéditeur, les adresses et les destinataires | [ ] |
+| `closeAccount.kept.proofs` | صور عمليات التسليم الناجحة وتوقيعاتها، لمدة {months, plural, zero {# شهر} one {شهر واحد} two {شهرين} few {# أشهر} many {# شهرًا} other {# شهر}} | les photos et les signatures des livraisons réussies, {months, plural, one {# mois} other {# mois}} | [ ] |
 | `closeAccount.kept.title` | ما الذي يُحتفظ به | Ce qui est conservé | [ ] |
 | `closeAccount.lead` | يمكنك حذف حسابك في GOFAST بنفسك، من التطبيق أو من الموقع. الإغلاق فوري ونهائي. | Vous pouvez supprimer votre compte GOFAST vous-même, dans l'application ou sur le site. La fermeture est immédiate et définitive. | [ ] |
-| `closeAccount.refused.claims` | تُحلّ شكاواك | vos réclamations seront résolues | [ ] |
+| `closeAccount.refused.claims` | تُحلّ الشكاوى المتعلقة بطلباتك | les réclamations sur vos commandes seront résolues | [ ] |
 | `closeAccount.refused.intro` | يمكنك إغلاق حسابك عندما: | Vous pourrez fermer votre compte quand : | [ ] |
 | `closeAccount.refused.orders` | تنتهي طلباتك الجارية | vos commandes en cours seront terminées | [ ] |
 | `closeAccount.refused.payment` | لا يبقى أي مبلغ للدفع | il ne restera rien à régler | [ ] |
