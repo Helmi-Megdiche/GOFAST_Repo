@@ -29,6 +29,9 @@ import { createNativeWiring } from "./api/native-wiring";
 import { createSessionToken } from "@fastgo/native/session-token";
 import { createOfflineCopy } from "./api/offline-copy";
 import { createDriverVault, createOfflineVault } from "./api/vault";
+import { cookieMark } from "./api/cookie-mark";
+import { createWebVault } from "./api/web-vault";
+import { isInstalledApp } from "../installed";
 import { now } from "../clock";
 import { setLiveChannel } from "./live-channel";
 import { getDeviceId } from "./device-id";
@@ -48,14 +51,24 @@ const tokens =
   native && usesApi("auth")
     ? createSessionToken({ vault: createDriverVault(), deviceId: getDeviceId })
     : null;
-// #612: the Android app on the API keeps what opens it without network, next to its token.
-const copy = tokens
+// #612: the Android app on the API keeps what opens it without network, next to its token. ZC2: so does the web app installed on the
+// home screen, in IndexedDB.
+const installed = tokens !== null || isInstalledApp();
+const vault = tokens ? createOfflineVault() : !native && usesApi("auth") ? createWebVault() : null;
+const stored = vault
   ? createOfflineCopy({
-      vault: createOfflineVault(),
+      vault,
       deviceId: getDeviceId,
       now,
+      ...(tokens ? {} : { sessionKey: cookieMark.current }),
     })
   : null;
+// A browser tab keeps nothing, but outside the iPhone it shares its storage and its session with the installed app: a sign-in, a sign-out
+// or a 401 in the tab wipes the app's copy.
+const copy =
+  stored && !installed
+    ? { ...stored, start: () => stored.clear(), session: async () => null }
+    : stored;
 const wiring = native ? createNativeWiring({ origin: buildApiOrigin(), tokens }) : null;
 if (wiring) setLiveChannel(wiring.live);
 const auth: DriverAuthPort =
@@ -104,9 +117,9 @@ export function driverAuthPort(): DriverAuthPort {
   return auth;
 }
 
-/** #612: the missions kept for an app reopened without network. Null in the browser and on the mock. */
+/** #612, ZC2: the missions kept for an app reopened without network. Null in a browser tab and on the mock. */
 export function offlineMissions() {
-  return copy && { save: copy.saveMissions, read: copy.missions };
+  return copy && installed ? { save: copy.saveMissions, read: copy.missions } : null;
 }
 
 export function dutyPort(): DutyPort {

@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { Alert, Button } from "@fastgo/ui";
 import { CODE_LENGTH, normalizePhone } from "@fastgo/domain";
+import { InstallGuide, useInstallGuide } from "@/components/install-guide";
 import { driverAuthPort, type RegisterResult, type SendCodeResult } from "@/lib/data";
 import { serverClock } from "@/lib/server-clock";
 import { restoreSession, useRestoring, useSessionChanges } from "@/lib/session-restore";
@@ -28,6 +29,7 @@ type Gate = "loading" | "failed" | "open";
  * history, and are forgotten on success, on changing the number and on leaving.
  */
 export function FirstLaunchScreen() {
+  const guide = useInstallGuide();
   const t = useTranslations("driverApp");
   const locale = useLocale();
   const navigate = useNavigate();
@@ -400,6 +402,8 @@ export function FirstLaunchScreen() {
       </DarkFrame>
     );
   }
+
+  if (step === "phone" && guide.due) return <InstallGuide onSkip={guide.skip} />;
 
   if (step === "phone") {
     return (

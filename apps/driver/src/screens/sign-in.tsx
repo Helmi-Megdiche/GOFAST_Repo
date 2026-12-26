@@ -3,7 +3,9 @@ import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { Alert, Button, Ltr } from "@fastgo/ui";
 import { formatDate } from "@fastgo/i18n";
+import { InstallGuide, useInstallGuide } from "@/components/install-guide";
 import { PinPad, usePinEntry } from "@/components/pin-pad";
+import { useAppUpdate } from "@/lib/app-update";
 import { driverAuthPort, type DeviceStatus } from "@/lib/data";
 import { NetworkError } from "@/lib/data/api/errors";
 import { RETRY_MS } from "@/lib/delivery-sender";
@@ -150,6 +152,9 @@ export function SignInScreen() {
     onComplete: (value, reset) => void submit(value, reset),
   });
 
+  // ZC2: the one screen where a new version may reload the page: nothing is under way and nothing is typed.
+  useAppUpdate(entry.count === 0 && !busy && driverAuthPort().currentSession() === null);
+
   if (driverAuthPort().currentSession() !== null)
     return <Navigate replace to={nextAfterSignIn(search, locale)} />;
 
@@ -220,6 +225,8 @@ function UnknownDevice() {
   const t = useTranslations("driverApp");
   const locale = useLocale();
   const placeholders = useTranslations("placeholders");
+  const guide = useInstallGuide();
+  if (guide.due) return <InstallGuide onSkip={guide.skip} />;
   return (
     <DarkFrame>
       <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">

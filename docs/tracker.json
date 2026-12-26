@@ -234,7 +234,7 @@
   "LIV-01": {
    "state": "partial",
    "name": "Driver app on Android and iPhone, device and PIN",
-   "note": "Staff register the phone, the driver enters the SMS code and chooses the PIN at first launch (RA1, RC9). The Android app signs in to the real API, its session kept in the phone's secure storage (A1b), checked on a real phone with a local server on 25 Dec. The web app ships with the deploy, on its own host (ZC1). Left: a real phone on a real server, and installing the web app on an iPhone"
+   "note": "Staff register the phone, the driver enters the SMS code and chooses the PIN at first launch (RA1, RC9). The Android app signs in to the real API, its session kept in the phone's secure storage (A1b), checked on a real phone with a local server on 25 Dec. The web app ships with the deploy, on its own host (ZC1). The web app can be added to an iPhone's home screen, with the steps shown first in Safari (ZC2). Left: a real phone on a real server, and a try on a real iPhone"
   },
   "LIV-02": {
    "state": "partial",
@@ -274,7 +274,7 @@
   "LIV-10": {
    "state": "partial",
    "name": "Offline queue",
-   "note": "Arrivals, pickups, failed pickups, proofs, photos, failed deliveries and cash entries are kept offline and sent later, in order (RC6, QC1). The Android app closed and opened again without network shows the missions and goes on (#612). On a real phone on 25 Dec the actions kept offline left once and in order. Left: trying #612 again on the phone, and the web app on iPhone, which cannot open without network"
+   "note": "Arrivals, pickups, failed pickups, proofs, photos, failed deliveries and cash entries are kept offline and sent later, in order (RC6, QC1). The Android app closed and opened again without network shows the missions and goes on (#612). On a real phone on 25 Dec the actions kept offline left once and in order. The web app installed on the home screen does the same (ZC2, checked in a browser only). Left: trying #612 again on the phone, and a real iPhone"
   },
   "FIN-01": {
    "state": "done",
@@ -505,6 +505,14 @@
    "state": "done",
    "prs": [635],
    "note": "Until the VPN the back office answers on the server's own address only (SSH tunnel). No real server yet"
+  },
+  {
+   "id": "ZC2",
+   "group": "jan15",
+   "title": "The driver web app installs on an iPhone, opens without network with the last missions, and sends what was kept",
+   "state": "done",
+   "prs": [644],
+   "note": "Checked in Chromium only. A real iPhone over HTTPS is still to try (T21)"
   },
   {
    "id": "S13",

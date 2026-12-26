@@ -13,6 +13,7 @@ import type {
   SignOutResult,
 } from "../ports";
 import { createApiClient, type ApiClient, type ApiClientOptions } from "./client";
+import { cookieMark } from "./cookie-mark";
 import { NetworkError, asErrorBody } from "./errors";
 import type { OfflineCopy } from "./offline-copy";
 import { createSessionToken, type SessionToken } from "@fastgo/native/session-token";
@@ -29,7 +30,7 @@ export type ApiAuthOptions = Omit<ApiClientOptions, "onUnauthorized"> & {
   deviceId?: () => string;
   /** The token of the `bearer` transport, shared with `fetch`. Default: kept in the Android Keystore. */
   tokens?: SessionToken;
-  /** #612: with a token only, what opens the app without network. */
+  /** #612, ZC2: what opens the app without network (the Android app, or the installed web app). */
   copy?: OfflineCopy;
 };
 
@@ -74,7 +75,7 @@ function registerRefusal(status: number, error: unknown): RegisterResult {
  * The API adapter of the driver sign-in (LIV-01). The session is the httpOnly cookie (`cookie`), or a token in the Android
  * Keystore (`bearer`, sent by `fetch`). This adapter keeps the server's answer in memory, never in the web storage (RV-19), and never
  * holds a PIN. A 401 from a driver route clears it, unless it answers an older token; a lost answer or a 5xx never does (RV-31).
- * #612: with a token, `copy` (in the Keystore) gives the session back to an app reopened without network.
+ * #612, ZC2: `copy` (the Keystore, or IndexedDB in the installed web app) gives the session back to an app reopened without network.
  */
 export function createApiAuth(options: ApiAuthOptions = {}): DriverAuthPort {
   const serverNow = options.serverNow ?? (() => serverClock.nowMs());
@@ -93,20 +94,28 @@ export function createApiAuth(options: ApiAuthOptions = {}): DriverAuthPort {
   const tokens = bearer
     ? (options.tokens ?? createSessionToken({ vault: createDriverVault(), deviceId }))
     : null;
-  const copy = tokens ? options.copy : undefined;
+  const { copy } = options;
   const usedToken = () => tokens?.current() ?? null;
+  /** What the offline copy is bound to. */
+  const copyKey = () => (bearer ? usedToken() : cookieMark.current());
+  function wipeCopy(): Promise<void> | undefined {
+    if (!bearer) cookieMark.remove();
+    return copy?.clear();
+  }
   /** The token, the session and the offline copy go together. */
   async function forget() {
     setSession(null);
     // Asked together: a sign-in that comes meanwhile starts its own copy after this one is gone.
-    await Promise.all([tokens?.clear(), copy?.clear()]);
+    await Promise.all([tokens?.clear(), wipeCopy()]);
   }
 
   const client: ApiClient = createApiClient({
     ...options,
     // With a token, a 401 counts only for the token it answered: each call below compares.
     onUnauthorized: () => {
-      if (!bearer) setSession(null);
+      if (bearer) return;
+      setSession(null);
+      void wipeCopy();
     },
   });
 
@@ -115,6 +124,29 @@ export function createApiAuth(options: ApiAuthOptions = {}): DriverAuthPort {
     firstName: me.first_name,
     deviceId: deviceId(),
   });
+
+  /** Asks the server who is signed in. True when it said (200, 401, or another answer under 500), false on a lost answer or a 5xx. */
+  async function ask(used: string | null): Promise<boolean> {
+    try {
+      const { data, response } = await client.GET("/v1/driver/session");
+      // Signed in or out while this was in flight: the answer is about an older token.
+      if (usedToken() !== used) return true;
+      if (response.status === 200 && isMe(data)) {
+        void copy?.keepOnly(data.driver_id);
+        setSession(toSession(data));
+        return true;
+      }
+      if (response.status === 401) {
+        await forget();
+        return true;
+      }
+      // Any other answer under 500 is not an outage.
+      return response.status < 500;
+    } catch (error) {
+      if (!(error instanceof NetworkError)) throw error;
+      return false;
+    }
+  }
 
   async function restore(): Promise<DriverSession | null> {
     if (tokens) {
@@ -125,35 +157,22 @@ export function createApiAuth(options: ApiAuthOptions = {}): DriverAuthPort {
         return null;
       }
     }
+    // ZC2: no mark, no session of this browser: a copy still there is what a failed wipe left.
+    if (!bearer && cookieMark.current() === null) void copy?.clear();
     const used = usedToken();
-    try {
-      const { data, response } = await client.GET("/v1/driver/session");
-      // Signed in or out while this was in flight: the answer is about an older token.
-      if (usedToken() !== used) return session;
-      if (response.status === 200 && isMe(data)) {
-        setSession(toSession(data));
-        return session;
-      }
-      if (response.status === 401) {
-        await forget();
-        return session;
-      }
-      // Any other answer under 500 is not an outage.
-      if (response.status < 500) return session;
-    } catch (error) {
-      if (!(error instanceof NetworkError)) throw error;
-    }
-    // #612: the server did not say. An app just opened takes who signed in from the copy of this token.
-    if (copy && used !== null && session === null) {
-      const kept = await copy.session(used);
-      if (kept && usedToken() === used && session === null) setSession(kept);
+    if (await ask(used)) return session;
+    // #612: the server did not say. An app just opened takes who signed in from the copy of this session.
+    const key = copyKey();
+    if (copy && key !== null && session === null) {
+      const kept = await copy.session(key);
+      if (kept && copyKey() === key && session === null) setSession(kept);
     }
     return session;
   }
 
   /** A new registration is a new PIN: an older token is of no use. */
   async function registered(): Promise<RegisterResult> {
-    if (bearer) await forget();
+    if (bearer || copy) await forget();
     return { ok: true };
   }
 
@@ -172,7 +191,7 @@ export function createApiAuth(options: ApiAuthOptions = {}): DriverAuthPort {
         };
       }
       if (response.status === 404) {
-        if (bearer) await forget();
+        if (bearer || copy) await forget();
         return { known: false };
       }
       if (response.status === 429) {
@@ -266,7 +285,10 @@ export function createApiAuth(options: ApiAuthOptions = {}): DriverAuthPort {
           }
           // #575: every read asked before this sign-in is about an older session, the same driver's too.
           endTurn();
+          // Asked before the screens hear of the session, so their first save finds the copy.
+          const started = tokens ? undefined : copy?.start(toSession(data), cookieMark.renew());
           setSession(toSession(data));
+          await started;
           return { ok: true, session: toSession(data) };
         }
         if (response.status === 401) {
@@ -282,7 +304,7 @@ export function createApiAuth(options: ApiAuthOptions = {}): DriverAuthPort {
             : { ok: false, reason: "locked", lockedUntil: serverNow() + wait };
         }
         if (response.status === 404) {
-          if (bearer) await forget();
+          if (bearer || copy) await forget();
           return { ok: false, reason: "unknownDevice" };
         }
         if (response.status === 400) return { ok: false, reason: "badFormat" };
@@ -294,8 +316,11 @@ export function createApiAuth(options: ApiAuthOptions = {}): DriverAuthPort {
         // The answer was lost, but the server may have created the session and the browser may hold the cookie: ask it (RV-35).
         // #575: it may be a new session, so older reads are void here too.
         endTurn();
-        const found = await restore();
-        return found === null ? unavailable : { ok: true, session: found };
+        // Only the server's word signs in here: the copy would let in whoever types any PIN without network.
+        const said = await ask(usedToken());
+        if (session === null) return unavailable;
+        if (said) await copy?.start(session, cookieMark.renew());
+        return { ok: true, session };
       }
     },
 
