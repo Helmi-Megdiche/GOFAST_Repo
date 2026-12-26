@@ -1622,6 +1622,11 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.claims.actions.resolve` | حلّ الشكوى | Résoudre | [ ] |
 | `backoffice.claims.actions.take` | تولّي التذكرة | Prendre | [ ] |
 | `backoffice.claims.actions.title` | الإجراءات | Actions | [ ] |
+| `backoffice.claims.actions.toDated.cancel` | إلغاء | Annuler | [ ] |
+| `backoffice.claims.actions.toDated.late` | قُدّمت هذه الشكوى بعد انقضاء الأجل. لتغيير الموضوع رغم ذلك، أدخل السبب. | Cette réclamation a été faite après le délai. Pour changer quand même le sujet, saisissez le motif. | [ ] |
+| `backoffice.claims.actions.toDated.submit` | تغيير الموضوع | Changer le sujet | [ ] |
+| `backoffice.claims.actions.toDated.text` | في حالة ضرر أو فقدان، حدّد متى لاحظ العميل المشكلة. يرى العميل هذا التاريخ. | Pour un dommage ou une perte, indiquez quand le client l'a constaté. Le client voit cette date. | [ ] |
+| `backoffice.claims.actions.toDated.title` | تغيير الموضوع: {category} | Changer le sujet : {category} | [ ] |
 | `backoffice.claims.back` | الشكاوى | Réclamations | [ ] |
 | `backoffice.claims.caption` | الشكاوى حسب الأولوية | Réclamations, par priorité | [ ] |
 | `backoffice.claims.client.language` | اللغة | Langue | [ ] |
@@ -1700,6 +1705,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.claims.errors.exceedsClaimCap` | المبلغ يتجاوز سقف الشكوى لهذه الطلبية. | Le montant dépasse le plafond de la réclamation pour cette commande. | [ ] |
 | `backoffice.claims.errors.exceedsInvoice` | المبلغ يتجاوز ما يمكن إضافته كرصيد دائن على الفاتورة. | Le montant dépasse ce qui reste à créditer sur la facture. | [ ] |
 | `backoffice.claims.errors.forbidden` | لا يحق لك تنفيذ هذا الإجراء على هذه الشكوى. | Vous n'avez plus le droit d'effectuer cette action sur cette réclamation. | [ ] |
+| `backoffice.claims.errors.foundAlreadyStated` | تم للتوّ تسجيل تاريخ ملاحظة المشكلة. حدّث الصفحة. | Une date de constatation vient d'être enregistrée. Actualisez la page. | [ ] |
 | `backoffice.claims.errors.foundBeforePickup` | هذا التاريخ يسبق استلام GOFAST للطرد. | Cette date est antérieure à la prise en charge du colis par GOFAST. | [ ] |
 | `backoffice.claims.errors.foundInFuture` | التاريخ أو الساعة المدخلة في المستقبل. | La date ou l'heure indiquée est dans le futur. | [ ] |
 | `backoffice.claims.errors.foundOnInvalid` | هذا التاريخ أو هذه الساعة غير صالحين. | Cette date ou cette heure n'est pas valide. | [ ] |
@@ -2456,6 +2462,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.documents.form.errors.forbidden` | ليست لديك صلاحية إضافة هذا النوع من الوثائق. | Vous n'avez pas le droit d'ajouter ce type de document. | [ ] |
 | `backoffice.documents.form.errors.linkNotFound` | تعذّر العثور على هذا العنصر. اختر عنصرًا آخر. | Cet élément est introuvable. Choisissez-en un autre. | [ ] |
 | `backoffice.documents.form.errors.scanDown` | الفحص ضد الفيروسات أو مخزن الملفات لا يستجيب. أعد المحاولة. | L'antivirus ou le stockage des fichiers ne répond pas. Réessayez. | [ ] |
+| `backoffice.documents.form.errors.unsure` | لا نعلم إن كان الملف قد وصل. أعد إرسال الملف نفسه: لن يُضاف مرّتين. | Nous ne savons pas si le fichier est arrivé. Renvoyez le même fichier : il ne sera pas ajouté deux fois. | [ ] |
 | `backoffice.documents.form.expiry` | تاريخ انتهاء الصلاحية (اختياري) | Date d'expiration (facultative) | [ ] |
 | `backoffice.documents.form.expiryInvalid` | أدخل تاريخًا صالحًا. | Saisissez une date valide. | [ ] |
 | `backoffice.documents.form.file` | الملف | Fichier | [ ] |

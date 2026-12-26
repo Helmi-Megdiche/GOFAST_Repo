@@ -314,6 +314,23 @@ TicketUpdate:
   properties:
     priority: { $ref: "#/TicketPriority" }
     category: { type: string, minLength: 1, maxLength: 50 }
+    found_on:
+      type: string
+      format: date
+      description: >-
+        R801: the day the damage or the loss was found, in Tunis. Goes with `category` `damage` or `loss` (400 `notAllowed` otherwise). Required
+        when the claim moves to one of them and states no finding yet (400 `required`); refused once the claim has one (422 `alreadyStated`).
+    found_time:
+      type: string
+      pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+      description: The hour of the finding, HH:MM, Africa/Tunis, when it is known. Without it the delay runs from the end of the day.
+    late_reason:
+      type: string
+      minLength: 1
+      maxLength: 500
+      description: >-
+        Goes with `found_on`. Why a claim made after the delay of R801 is taken as a damage or a loss; never shown to the customer, not kept
+        when the claim was made in time.
     assignee_id:
       description: Who handles it; null gives it back to the queue.
       oneOf: [{ $ref: "common.yaml#/ResourceId" }, { type: "null" }]

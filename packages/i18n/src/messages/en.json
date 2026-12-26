@@ -6025,7 +6025,14 @@
         "release": "Give back",
         "resolve": "Resolve",
         "reopen": "Reopen",
-        "reopenableUntil": "Can be reopened until <date></date>."
+        "reopenableUntil": "Can be reopened until <date></date>.",
+        "toDated": {
+          "title": "Change the subject: {category}",
+          "text": "For a damage or a loss, say when the customer found it. The customer sees this date.",
+          "late": "This claim was made after the time limit. To change the subject anyway, enter the reason.",
+          "submit": "Change the subject",
+          "cancel": "Cancel"
+        }
       },
       "client": {
         "title": "Customer",
@@ -6146,7 +6153,8 @@
         "foundOnInvalid": "This date or time is not valid.",
         "foundInFuture": "The date or time entered is in the future.",
         "foundBeforePickup": "This date is before GOFAST collected the parcel.",
-        "reportedLate": "The time to report has passed. To open this ticket anyway, enter the reason."
+        "reportedLate": "The time to report has passed. To open this ticket anyway, enter the reason.",
+        "foundAlreadyStated": "A finding date has just been saved. Refresh the page."
       },
       "files": {
         "attach": "Attach",
@@ -7674,7 +7682,8 @@
         "errors": {
           "linkNotFound": "This item cannot be found. Pick another one.",
           "forbidden": "You are not allowed to add this type of document.",
-          "scanDown": "The virus scan or the file store is not answering. Try again."
+          "scanDown": "The virus scan or the file store is not answering. Try again.",
+          "unsure": "We do not know whether the file arrived. Send the same file again: it will not be added twice."
         }
       },
       "vehicleFilter": {

@@ -5654,7 +5654,7 @@ export interface paths {
         head?: never;
         /**
          * Sort, assign, resolve or reopen a claim (staff)
-         * @description BOR2 (BO-12, R804, DR21). Addition to the cahier. Only the fields sent change, all or none. Opérations, Service client and Admin act on every claim. PROVISIONAL (DR21 gives Agent the letter A, their own work): an agent acts on a claim that is theirs or nobody's, and `assignee_id` can only be themself or null; else 403. `state: resolved` closes the claim; `state: open` reopens a resolved one until exactly its reopening time (30 days at first) after its FIRST closing (R804) and leaves one that is not resolved (`open` or `to_complete`) as it is. A claim reopened in time and closed again after that time is archived at once. An archived claim is read-only, whatever valid change is sent: 409 STATE_CONFLICT, field `status`, reason `archived`. 422 RULE_REFUSED: `assigneeInvalid` on `assignee_id` (unknown, not active, or not a role that handles claims) and `contactCategory` on `category` (a contact request keeps its category, and a claim cannot become one; the category it already has is no change). 400 `categoryInvalid` for a category outside the list of `createTicket`. A call that changes nothing answers 200 and writes nothing; a change is written to the audit log with the values before and after (R805).
+         * @description BOR2 (BO-12, R804, DR21). Addition to the cahier. Only the fields sent change, all or none. Opérations, Service client and Admin act on every claim. PROVISIONAL (DR21 gives Agent the letter A, their own work): an agent acts on a claim that is theirs or nobody's, and `assignee_id` can only be themself or null; else 403. `state: resolved` closes the claim; `state: open` reopens a resolved one until exactly its reopening time (30 days at first) after its FIRST closing (R804) and leaves one that is not resolved (`open` or `to_complete`) as it is. A claim reopened in time and closed again after that time is archived at once. An archived claim is read-only, whatever valid change is sent: 409 STATE_CONFLICT, field `status`, reason `archived`. 422 RULE_REFUSED: `assigneeInvalid` on `assignee_id` (unknown, not active, or not a role that handles claims) and `contactCategory` on `category` (a contact request keeps its category, and a claim cannot become one; the category it already has is no change). 400 `categoryInvalid` for a category outside the list of `createTicket`. R801: a claim that moves to `damage` or `loss` states its finding (`found_on`, `found_time`), unless it has one already, which is kept. 400 on `found_on`: `required`, `notAllowed`, `invalid`; 422 on `found_on`: `alreadyStated`, `inFuture`, `beforePickup`, `reportedLate`. PROVISIONAL: the delay is judged at the opening of the claim, the day the customer reported; past it, `late_reason` is needed. A call that changes nothing answers 200 and writes nothing; a change is written to the audit log with the values before and after (R805).
          */
         patch: operations["updateTicket"];
         trace?: never;
@@ -13459,6 +13459,15 @@ export interface components {
             /** @description Who handles it; null gives it back to the queue. */
             assignee_id?: components["schemas"]["ResourceId"] | null;
             category?: string;
+            /**
+             * Format: date
+             * @description R801: the day the damage or the loss was found, in Tunis. Goes with `category` `damage` or `loss` (400 `notAllowed` otherwise). Required when the claim moves to one of them and states no finding yet (400 `required`); refused once the claim has one (422 `alreadyStated`).
+             */
+            found_on?: string;
+            /** @description The hour of the finding, HH:MM, Africa/Tunis, when it is known. Without it the delay runs from the end of the day. */
+            found_time?: string;
+            /** @description Goes with `found_on`. Why a claim made after the delay of R801 is taken as a damage or a loss; never shown to the customer, not kept when the claim was made in time. */
+            late_reason?: string;
             priority?: components["schemas"]["TicketPriority"];
             /** @enum {string} */
             state?: "open" | "resolved";
@@ -21477,8 +21486,8 @@ export interface operations {
                 invoice_id?: components["schemas"]["ResourceId"];
                 /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
                 limit?: components["parameters"]["Limit"];
-                /** @description Keeps the payments of one mode (A21 "Mode"). */
-                method?: components["schemas"]["PaymentMethod"];
+                /** @description Keeps the payments of one mode (A21 "Mode"), `codOffset` included (FIN-08, deducted from a COD payout). */
+                method?: components["schemas"]["PaymentMethodRead"];
                 /** @description Keeps valid or canceled payments. */
                 status?: components["schemas"]["PaymentStatus"];
                 /** @description Last `paid_on` day to keep. */
