@@ -83,7 +83,8 @@ export function OffersSection({
               key={offer.code}
               className="flex flex-col gap-1.5 border-line pt-6 pb-2 not-first:border-t not-first:pt-6 sm:pe-8 sm:not-first:border-t-0 sm:not-first:border-s sm:not-first:ps-8"
             >
-              <h3 className="mb-2.5 font-display text-[clamp(26px,2.5vw,33px)] leading-[1.1] font-extrabold tracking-[-0.025em] italic rtl:font-bold rtl:tracking-normal rtl:not-italic">
+              {/* Two lines kept for each delay, so the names below stay on one line across the row. */}
+              <h3 className="mb-2.5 font-display sm:min-h-[2.2em] text-[clamp(26px,2.5vw,33px)] leading-[1.1] font-extrabold tracking-[-0.025em] italic rtl:font-bold rtl:tracking-normal rtl:not-italic">
                 {delay(offer.code, terms)}
               </h3>
               <p className="text-base font-semibold">{o(`${offer.code}.name`)}</p>

@@ -8167,7 +8167,7 @@ native-speaker review before release (CLAUDE.md).
 | `offerOptOut.unknownTitle` | رابط غير معروف | Lien inconnu | [ ] |
 | `offerOptOut.wait` | محاولات كثيرة. أعد المحاولة بعد بضع دقائق. | Trop d'essais. Réessayez dans quelques minutes. | [ ] |
 | `offers.delayUnknown` | تُعرض المدة عند الطلب | Délai indiqué à la commande | [ ] |
-| `offers.express.delay` | أقل من {hours, plural, one {ساعة} two {ساعتين} few {# ساعات} many {# ساعة} other {# ساعة}} بعد الاستلام | Moins de {hours, plural, one {# h} other {# h}} après l'enlèvement | [ ] |
+| `offers.express.delay` | أقل من {hours, plural, one {ساعة} two {ساعتين} few {# ساعات} many {# ساعة} other {# ساعة}} بعد الاستلام | Moins de {hours, plural, one {# h} other {# h}} après l'enlèvement | [ ] |
 | `offers.express.name` | سريع | Express | [ ] |
 | `offers.express.tagline` | لما لا يحتمل الانتظار. | Pour ce qui ne peut pas attendre. | [ ] |
 | `offers.scheduled.delay` | في الموعد الذي تختاره | Au créneau choisi | [ ] |
@@ -8379,7 +8379,7 @@ native-speaker review before release (CLAUDE.md).
 | `order.review.proofs.codeOrSignaturePhoto` | رمز يُرسل إلى المستلم، أو توقيع وصورة | Code envoyé au destinataire, ou signature et photo | [ ] |
 | `order.review.returnBalance.text` | عليك <amount></amount> مقابل طرود مُرجَعة. يجب تسوية هذا الرصيد قبل أي طلب نقدي جديد. | Vous devez <amount></amount> pour des colis retournés. Ce solde doit être réglé avant une nouvelle commande en espèces. | [ ] |
 | `order.review.returnBalance.title` | رسوم إرجاع يجب تسويتها | Frais de retour à régler | [ ] |
-| `order.review.serviceLines.express` | {service}، في أقل من {hours, plural, one {ساعة} two {ساعتين} few {# ساعات} many {# ساعة} other {# ساعة}} بعد الاستلام | {service}, en moins de {hours, plural, one {# h} other {# h}} après l'enlèvement | [ ] |
+| `order.review.serviceLines.express` | {service}، في أقل من {hours, plural, one {ساعة} two {ساعتين} few {# ساعات} many {# ساعة} other {# ساعة}} بعد الاستلام | {service}, en moins de {hours, plural, one {# h} other {# h}} après l'enlèvement | [ ] |
 | `order.review.serviceLines.scheduled` | {service}، {slot} | {service}, {slot} | [ ] |
 | `order.review.serviceLines.standard` | {service}، {days, plural, one {في يوم الاستلام} two {في يومين على الأكثر من الاستلام} few {في # أيام على الأكثر من الاستلام} many {في # يومًا على الأكثر من الاستلام} other {في # يوم على الأكثر من الاستلام}} | {service}, {days, plural, one {le jour de l'enlèvement} other {en # jours au plus après l'enlèvement}} | [ ] |
 | `order.review.submit` | تأكيد الطلب | Valider la commande | [ ] |
@@ -8399,7 +8399,7 @@ native-speaker review before release (CLAUDE.md).
 | `order.sender.slotPlaceholder` | اختر موعدًا | Choisissez un créneau | [ ] |
 | `order.sender.title` | من أين ينطلق الطرد؟ | D'où part le colis ? | [ ] |
 | `order.service.changeParcels` | تعديل الطرود | Modifier les colis | [ ] |
-| `order.service.delays.express` | يُسلَّم في أقل من {hours, plural, one {ساعة} two {ساعتين} few {# ساعات} many {# ساعة} other {# ساعة}} بعد الاستلام | Livré en moins de {hours, plural, one {# h} other {# h}} après l'enlèvement | [ ] |
+| `order.service.delays.express` | يُسلَّم في أقل من {hours, plural, one {ساعة} two {ساعتين} few {# ساعات} many {# ساعة} other {# ساعة}} بعد الاستلام | Livré en moins de {hours, plural, one {# h} other {# h}} après l'enlèvement | [ ] |
 | `order.service.delays.scheduled` | اختر موعدك | Choisissez votre créneau | [ ] |
 | `order.service.delays.standard` | {days, plural, one {يُسلَّم في يوم الاستلام} two {يُسلَّم في يومين على الأكثر من الاستلام} few {يُسلَّم في # أيام على الأكثر من الاستلام} many {يُسلَّم في # يومًا على الأكثر من الاستلام} other {يُسلَّم في # يوم على الأكثر من الاستلام}} | {days, plural, one {Livré le jour de l'enlèvement} other {Livré en # jours au plus après l'enlèvement}} | [ ] |
 | `order.service.legend` | الخدمة | Service | [ ] |

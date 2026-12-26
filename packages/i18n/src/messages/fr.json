@@ -514,7 +514,7 @@
   "offers": {
     "express": {
       "name": "Express",
-      "delay": "Moins de {hours, plural, one {# h} other {# h}} après l'enlèvement",
+      "delay": "Moins de {hours, plural, one {# h} other {# h}} après l'enlèvement",
       "tagline": "Pour ce qui ne peut pas attendre."
     },
     "standard": {
@@ -1204,7 +1204,7 @@
       "title": "Quand doit-il arriver ?",
       "legend": "Service",
       "delays": {
-        "express": "Livré en moins de {hours, plural, one {# h} other {# h}} après l'enlèvement",
+        "express": "Livré en moins de {hours, plural, one {# h} other {# h}} après l'enlèvement",
         "standard": "{days, plural, one {Livré le jour de l'enlèvement} other {Livré en # jours au plus après l'enlèvement}}",
         "scheduled": "Choisissez votre créneau"
       },
@@ -1330,7 +1330,7 @@
         "accountSuspended": "Votre compte est suspendu : vous ne pouvez pas passer de nouvelle commande. Contactez GOFAST."
       },
       "serviceLines": {
-        "express": "{service}, en moins de {hours, plural, one {# h} other {# h}} après l'enlèvement",
+        "express": "{service}, en moins de {hours, plural, one {# h} other {# h}} après l'enlèvement",
         "standard": "{service}, {days, plural, one {le jour de l'enlèvement} other {en # jours au plus après l'enlèvement}}",
         "scheduled": "{service}, {slot}"
       },
