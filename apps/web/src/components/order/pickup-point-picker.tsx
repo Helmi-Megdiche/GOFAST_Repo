@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useTranslations } from "next-intl";
 import { Button, Field, RadioCard, Select } from "@fastgo/ui";
 import { useLoader } from "@/components/account/use-loader";
@@ -97,7 +98,9 @@ function Picker({ address, landmark, mayPrefill, inAddress, onFill, onOther }: P
       const now = latest.current;
       if (now.address.text !== before.address.text || now.landmark !== before.landmark) return;
       latest.current = { address: next, landmark: point.landmark };
-      onFill(next, point.landmark);
+      // In one step with the look at the focus above: someone who enters the field right after it
+      // must find the text already there, not see it arrive under what they type.
+      flushSync(() => onFill(next, point.landmark));
     });
   }
 
