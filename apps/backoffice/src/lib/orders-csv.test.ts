@@ -61,6 +61,8 @@ describe("csvCell (RFC 4180 and formula guard)", () => {
     expect(csvCell("vu; @x;-2")).toBe("vu; '@x;'-2");
     expect(csvCell("vu\n+1")).toBe(`"vu\n'+1"`);
     expect(csvCell("a-b; c=d")).toBe("a-b; c=d");
+    expect(csvCell('x;"=1+1;')).toBe(`"x;""'=1+1;"`);
+    expect(csvCell("x;\u00a0=1")).toBe("x;\u00a0'=1");
   });
   it("quotes a guarded value that also needs quotes", () => {
     expect(csvCell("=A1,B1")).toBe(`"'=A1,B1"`);

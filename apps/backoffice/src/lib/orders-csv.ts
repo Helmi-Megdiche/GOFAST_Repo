@@ -49,7 +49,7 @@ export type CsvLabels = {
 export const BOM = "\uFEFF";
 const FORMULA_START = /^[=+\-@\t\r]/;
 /** A spreadsheet set to `;` (French Excel) cuts a cell there, and at a line break: what follows must not start a formula either. */
-const FORMULA_INSIDE = /([;\t\r\n] *)(?=[=+\-@])/g;
+const FORMULA_INSIDE = /([;\t\r\n][\s"]*)(?=[=+\-@])/g;
 
 /** One field: guarded against formulas, then quoted when it holds a comma, a quote, CR or LF (inner quotes doubled). */
 export function csvCell(value: string): string {
