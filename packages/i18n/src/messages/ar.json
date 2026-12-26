@@ -9784,7 +9784,7 @@
       "identity": "{kind}، <plate></plate>",
       "unnamed": "مركبة بدون تفاصيل",
       "none": "لا توجد مركبة",
-      "listLabel": "وثائقي",
+      "listLabel": "الوثائق",
       "papers": {
         "licence": "رخصة السياقة",
         "insurance": "التأمين",
@@ -9808,7 +9808,7 @@
         "missing": "{name}: التاريخ غير مسجَّل.",
         "noVehicle": "لا توجد مركبة مسجَّلة."
       },
-      "seeDocuments": "عرض وثائقي"
+      "seeDocuments": "الاطلاع على الوثائق"
     }
   },
   "pwa": {

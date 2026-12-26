@@ -24,7 +24,7 @@ function Camera({ onCode }: { onCode: (code: string) => void }) {
   const onCodeRef = useRef(onCode);
   const [state, setState] = useState<ScannerStart | "starting">("starting");
   const scannerRef = useRef<ScannerPort | null>(null);
-  // ZC8: null, no lamp to show; else whether it is lit. It goes away when switching fails.
+  // ZC8: null, no lamp to show; else whether it is lit. It goes away when it cannot be lit; one that does not go off keeps its button.
   const [lamp, setLamp] = useState<boolean | null>(null);
   const switching = useRef(false);
 
@@ -58,7 +58,7 @@ function Camera({ onCode }: { onCode: (code: string) => void }) {
     switching.current = true;
     const done = await scanner.setTorch(!lamp);
     switching.current = false;
-    if (scannerRef.current === scanner) setLamp(done ? !lamp : null);
+    if (scannerRef.current === scanner) setLamp(done ? !lamp : lamp || null);
   }
 
   const failure = state !== "starting" && !state.ok ? state.reason : null;

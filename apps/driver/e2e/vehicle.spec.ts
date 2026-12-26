@@ -149,7 +149,7 @@ for (const locale of LOCALES) {
  * A camera made from a canvas. `lamp`: the track says it has a torch; `refuses`: switching it fails. The constraints asked for are kept
  * in `window.__torch`.
  */
-async function fakeCamera(page: Page, mode: "lamp" | "none" | "refuses") {
+async function fakeCamera(page: Page, mode: "lamp" | "none" | "refuses" | "stuck") {
   await page.addInitScript((initial) => {
     const asked: unknown[] = [];
     (window as unknown as { __torch: unknown[] }).__torch = asked;
@@ -165,7 +165,8 @@ async function fakeCamera(page: Page, mode: "lamp" | "none" | "refuses") {
       track.getCapabilities = () => (initial === "none" ? {} : ({ torch: true } as never));
       track.applyConstraints = async (constraints) => {
         asked.push(constraints);
-        if (initial === "refuses") throw new Error("no torch");
+        const on = JSON.stringify(constraints).includes("true");
+        if (initial === "refuses" || (initial === "stuck" && !on)) throw new Error("no torch");
       };
       return stream;
     };
@@ -240,4 +241,15 @@ test("ZC8 a refused torch removes the button and manual entry still works (fr)",
   await page.getByLabel(t.scan.manualLabel).fill(barcode);
   await page.getByRole("button", { name: t.scan.add }).click();
   await expect(page.getByText(fill(t.scan.added, {}))).toBeVisible();
+});
+
+test("ZC8 a lamp that does not go off keeps its button, still pressed (fr)", async ({ page }) => {
+  await fakeCamera(page, "stuck");
+  await openScan(page, LOCALES[0]);
+  const lamp = page.getByRole("button", { name: text("fr").scan.lamp });
+  await lamp.click();
+  await expect(lamp).toHaveAttribute("aria-pressed", "true");
+  await lamp.click();
+  await expect.poll(async () => (await torchCalls(page)).length).toBe(2);
+  await expect(lamp).toHaveAttribute("aria-pressed", "true");
 });

@@ -96,7 +96,9 @@ export function createScanner(deps: ScannerDeps = {}): ScannerPort {
       if (track === undefined) return false;
       try {
         await track.applyConstraints({ advanced: [{ torch: on } as MediaTrackConstraintSet] });
-        return mine === generation;
+        // An `advanced` constraint the camera cannot meet is ignored, not refused: believe what the track says, when it says it.
+        const now = (track.getSettings?.() as { torch?: boolean } | undefined)?.torch;
+        return mine === generation && (now === undefined || now === on);
       } catch {
         return false;
       }

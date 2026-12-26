@@ -7196,7 +7196,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.vehicle.line.missing` | {name}: التاريخ غير مسجَّل. | {name} : date non renseignée. | [ ] |
 | `driverApp.vehicle.line.noVehicle` | لا توجد مركبة مسجَّلة. | Aucun véhicule enregistré. | [ ] |
 | `driverApp.vehicle.line.renew` | {name}: {count, plural, =0 {تنتهي الصلاحية اليوم} =1 {تنتهي الصلاحية غدًا} one {تنتهي الصلاحية بعد يوم واحد} two {تنتهي الصلاحية بعد يومين} few {تنتهي الصلاحية بعد <n></n> أيام} many {تنتهي الصلاحية بعد <n></n> يومًا} other {تنتهي الصلاحية بعد <n></n> يوم}}. | {name} : {count, plural, =0 {expire aujourd'hui} =1 {expire demain} other {expire dans <n></n> jours}}. | [ ] |
-| `driverApp.vehicle.listLabel` | وثائقي | Mes documents | [ ] |
+| `driverApp.vehicle.listLabel` | الوثائق | Mes documents | [ ] |
 | `driverApp.vehicle.loadError` | تعذّر تحميل المركبة والوثائق. | Le véhicule et les documents n'ont pas pu être chargés. | [ ] |
 | `driverApp.vehicle.missing` | التاريخ غير مسجَّل | Date non renseignée | [ ] |
 | `driverApp.vehicle.none` | لا توجد مركبة | Aucun véhicule | [ ] |
@@ -7205,7 +7205,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.vehicle.papers.insurance` | التأمين | Assurance | [ ] |
 | `driverApp.vehicle.papers.licence` | رخصة السياقة | Permis | [ ] |
 | `driverApp.vehicle.renew` | {count, plural, =0 {تنتهي الصلاحية اليوم} =1 {تنتهي الصلاحية غدًا} one {تنتهي الصلاحية بعد يوم واحد} two {تنتهي الصلاحية بعد يومين} few {تنتهي الصلاحية بعد <n></n> أيام} many {تنتهي الصلاحية بعد <n></n> يومًا} other {تنتهي الصلاحية بعد <n></n> يوم}} (آخر يوم صالح: {date}) | {count, plural, =0 {Expire aujourd'hui} =1 {Expire demain} other {Expire dans <n></n> jours}} (valable jusqu'au {date}) | [ ] |
-| `driverApp.vehicle.seeDocuments` | عرض وثائقي | Voir mes documents | [ ] |
+| `driverApp.vehicle.seeDocuments` | الاطلاع على الوثائق | Voir mes documents | [ ] |
 | `driverApp.vehicle.unnamed` | مركبة بدون تفاصيل | Véhicule sans détails | [ ] |
 | `driverApp.vehicle.valid` | {paper, select, licence {صالحة} other {صالح}} حتى {date} | Valable jusqu'au {date} | [ ] |
 | `driverChat.closed` | لا توجد عملية تسليم جارية: لم يعد بإمكانك الكتابة. تُمحى كل رسالة بعد 30 يومًا من إرسالها. | Aucune livraison en cours : vous ne pouvez plus écrire. Un message est effacé 30 jours après son envoi. | [ ] |

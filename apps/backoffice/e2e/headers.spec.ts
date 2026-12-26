@@ -107,21 +107,37 @@ test("#438 a page with a dot in its address has the headers too", async ({ page 
     await checkDocument(await page.goto(path));
 });
 
-// #650: names the proxy leaves out answer a 404 page of their own.
-for (const path of ["/robots.txt", "/favicon.ico", "/a/b.c"]) {
-  test(`#650 the 404 of ${path} has the headers and a policy that runs no script`, async ({
-    request,
-  }) => {
-    const response = await request.get(path);
-    expect(response.status()).toBe(404);
-    expect(response.headers()).toMatchObject(STATIC_HEADERS);
-    expect(response.headers()["content-security-policy"]).toContain("default-src 'none'");
+// #650: an address outside the languages, with a dot or not, ends on the 404 page of a language: readable, under its nonce policy.
+// Not `/favicon.ico`: Playwright aborts it when a test has routes.
+for (const path of [
+  "/robots.txt",
+  "/a/b.c",
+  "/api",
+  "/api/x",
+  "/trpc/x",
+  "/_vercel/x",
+  "/brandx",
+  "/FR/x.y",
+]) {
+  test(`#650 ${path} ends on a readable 404 page with the headers`, async ({ page, request }) => {
+    const violations = await watch(page);
+    await fakeApi(page, { me: me("admin") });
+    // The first answer, a redirect, has them too.
+    const first = await request.get(path, { maxRedirects: 0 });
+    expect(first.headers()).toMatchObject(STATIC_HEADERS);
+    expect(first.headers()["content-security-policy"]).toContain("frame-ancestors 'none'");
+    const response = await page.goto(path);
+    expect(response!.status()).toBe(404);
+    await checkDocument(response);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    expect(violations).toEqual([]);
   });
 }
 
 test("#650 a brand picture still loads", async ({ request }) => {
   const response = await request.get("/brand/logo-dark.png");
-  expect(response.headers()["content-security-policy"]).toContain("default-src 'none'");
+  expect(response.status()).toBe(200);
+  expect(response.headers()["content-type"]).toBe("image/png");
 });
 
 // An unknown section, and a path no route matches.

@@ -285,7 +285,7 @@ device as known for the fake driver Sami, with no SMS code. It exists only in `v
 - **Data:** `ActivityPort.vehicle()` reads `GET /v1/driver/vehicle` (`missions` domain; the answer is checked strictly: exactly licence, insurance, inspection). The server applies the BO-11 and R302 rules (`to_renew`, `blocks_missions`); the app only shows them. **Never kept on the phone** (no offline copy, no storage). The mock fixtures are relative to the clock (`fixtures/activity.ts`): Sami has a moto with an inspection ending in 28 days, Amine an ended insurance and no inspection date, anybody else no vehicle.
 - **`until` is the last valid day:** "Valable jusqu'au", "Était valable jusqu'au"; `days_left` 0 is "today".
 - **Screens** (`components/vehicle-papers.tsx`): the profile (AL20) shows the vehicle and the three papers; the off-duty screen (AL03) warns about the papers to act on and links to the profile. The warning shows nothing while loading, offline or on a failure. A missing paper is listed only when it blocks missions; with no vehicle, one line replaces the missing ones.
-- **Lamp (AL07):** the button shows only when the open camera track reports `torch` (looked at twice, some Android WebViews fill it late: `ScannerDeps.wait`), and goes away when switching fails. Not yet tried on a real phone.
+- **Lamp (AL07):** the button shows only when the open camera track reports `torch` (looked at twice, some Android WebViews fill it late: `ScannerDeps.wait`), and goes away when the lamp cannot be lit. Not yet tried on a real phone.
 
 ## What comes next
 

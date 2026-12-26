@@ -146,6 +146,13 @@ describe("ZC8 camera lamp", () => {
     }
   });
 
+  it("ZC8 a constraint the camera ignores without refusing is a failure", async () => {
+    const t = lampTrack(() => true);
+    const { scanner } = await open({ ...t, getSettings: () => ({ torch: false }) } as typeof t);
+    expect(await scanner.setTorch(true)).toBe(false);
+    expect(await scanner.setTorch(false)).toBe(true);
+  });
+
   it("ZC8 setTorch answers false, never throws: refusal, no track, after stop", async () => {
     const refusing = lampTrack(
       () => true,

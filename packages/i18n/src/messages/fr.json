@@ -892,19 +892,19 @@
     "app": {
       "title": "Dans l'application Android GOFAST",
       "open": "Ouvrez l'onglet {account}.",
-      "tap": "En bas de la page, touchez « {close} ».",
-      "confirm": "Confirmez avec « {confirm} »."
+      "tap": "En bas de la page, touchez «\u00a0{close}\u00a0».",
+      "confirm": "Confirmez avec «\u00a0{confirm}\u00a0»."
     },
     "site": {
       "title": "Sur le site GOFAST",
       "signIn": "Connectez-vous et ouvrez votre <link>{profile}</link>.",
-      "close": "Dans « {section} », cliquez sur « {close} ».",
-      "confirm": "Confirmez avec « {confirm} ».",
-      "appOnly": "Vous n'avez utilisé que l'application ? Choisissez d'abord un mot de passe avec votre numéro de téléphone, sur la page <link>{forgot}</link>."
+      "close": "Dans «\u00a0{section}\u00a0», cliquez sur «\u00a0{close}\u00a0».",
+      "confirm": "Confirmez avec «\u00a0{confirm}\u00a0».",
+      "appOnly": "Vous n'avez utilisé que l'application\u00a0? Choisissez d'abord un mot de passe avec votre numéro de téléphone, sur la page <link>{forgot}</link>."
     },
     "refused": {
       "title": "Quand la fermeture est refusée",
-      "intro": "Vous pourrez fermer votre compte quand :",
+      "intro": "Vous pourrez fermer votre compte quand\u00a0:",
       "orders": "vos commandes en cours seront terminées",
       "payment": "il ne restera rien à régler",
       "claims": "les réclamations sur vos commandes seront résolues"
@@ -926,8 +926,8 @@
       "feedback": "les étoiles et les mots choisis de vos évaluations, et vos demandes envoyées par le formulaire de contact"
     },
     "help": {
-      "title": "Besoin d'aide ?",
-      "text": "Vous n'arrivez pas à fermer votre compte, ou c'est le compte d'une entreprise ? Écrivez-nous avec le <link>formulaire de contact</link>."
+      "title": "Besoin d'aide\u00a0?",
+      "text": "Vous n'arrivez pas à fermer votre compte, ou c'est le compte d'une entreprise\u00a0? Écrivez-nous avec le <link>formulaire de contact</link>."
     }
   },
   "comingSoon": {
@@ -1135,7 +1135,7 @@
       }
     },
     "sender": {
-      "title": "D'où part le colis ?",
+      "title": "D'où part le colis\u00a0?",
       "address": "Adresse de collecte",
       "landmark": "Point de repère (facultatif)",
       "name": "Votre nom",
@@ -1168,7 +1168,7 @@
       "contactsFailed": "Impossible de lire ce contact."
     },
     "parcel": {
-      "title": "Que livrons-nous ?",
+      "title": "Que livrons-nous\u00a0?",
       "typeLegend": "Type d'envoi",
       "types": {
         "document": {
