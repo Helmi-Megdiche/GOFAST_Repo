@@ -275,8 +275,8 @@ jobs:
       && needs.e2e-prior.outputs.passed != 'true' }}
     runs-on: ubuntu-24.04
     # CI8: 6 to 9 min on a usual runner. The slowest seen (26 Dec) took 2.3 times the usual time and was cut at 15 min with 281 of its 316
-    # tests done, none of them stuck. The limit is 2.3 times the longest usual run; a stuck test ends by itself after 30 s. If a usual
-    # run goes over 11 min, add a shard: do not raise this again.
+    # tests done, none of them stuck. The limit is 2.3 times 11 min; a stuck test ends by itself after 30 s. When a usual run goes over
+    # 11 min, add a shard: do not raise this again.
     timeout-minutes: 25
     strategy:
       fail-fast: false
@@ -334,8 +334,8 @@ jobs:
       ${{ !cancelled() && needs.checks.result == 'success' && needs.changes.outputs.code == 'true'
       && needs.e2e-prior.outputs.passed != 'true' }}
     runs-on: ubuntu-24.04
-    # CI8: 8 to 13 min on a usual runner, and 2.3 times that on a slow one (see e2e-api).
-    timeout-minutes: 30
+    # CI8: 8 to 13 min on a usual runner, and 2.3 times that on a slow one (see e2e-api). Over 15 min on a usual one, add a shard.
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
@@ -391,8 +391,8 @@ jobs:
       ${{ !cancelled() && needs.checks.result == 'success' && needs.changes.outputs.code == 'true'
       && needs.e2e-prior.outputs.passed != 'true' }}
     runs-on: ubuntu-24.04
-    # CI8: 5 to 9 min on a usual runner, and 2.3 times that on a slow one (see e2e-api).
-    timeout-minutes: 20
+    # CI8: 5 to 9 min on a usual runner, and 2.3 times that on a slow one (see e2e-api). Over 11 min on a usual one, add a shard.
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:

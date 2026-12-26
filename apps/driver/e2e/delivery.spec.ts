@@ -334,6 +334,7 @@ for (const locale of LOCALES) {
       await checkScreen(page, locale, "al13-unsaved");
       await page.getByRole("link", { name: t.deliveryDone.next }).click();
       await expect(warning).toBeVisible();
+      // By its address: "Voir" is also in the name of the link to the phone's permissions, shown while the location is refused.
       await page.locator(`a[href$="/${locale.code}/en-attente"]`).click();
       await expect(warning).toBeVisible();
       await page.evaluate(() => (window as unknown as { freeRoom(): void }).freeRoom());
