@@ -1,0 +1,58 @@
+get:
+  operationId: listOrderNotes
+  summary: Read the internal notes of an order
+  description: >-
+    ZB7 (mockup A03 "Note interne", "Visible par l'équipe seulement"). Addition to the cahier (its route table names no note). The staff who
+    open an order (DR03) read them, on any order. No other read of this API gives a note, says that there is one, or counts them: not the
+    order itself, its slip, its labels, the tracking, the recipient's link, the driver's missions, the partner API, the webhooks or the
+    live channel. An unknown order answers 404. Answers `Cache-Control: no-store`.
+  tags: [orders]
+  x-roles: [operations, agent, logistics, customer_service, admin]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/OrderId"
+  responses:
+    "200":
+      description: The notes.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/order-note.yaml#/OrderNoteList" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+post:
+  operationId: createOrderNote
+  summary: Add an internal note to an order
+  description: >-
+    ZB7 (mockup A03, button "Ajouter"). Addition to the cahier. The order may be in any state, over or canceled too; nothing of the order
+    changes. PROVISIONAL (the cahier is silent): everyone who opens an order writes (DR03, so the customer service too); a note is signed
+    and dated, and is never changed or removed, a correction is a new note; 100 notes per order, then 409 STATE_CONFLICT (field `note`,
+    reason `tooManyNotes`); the notes of a customer's own orders are erased when the account closes (R105), as the delivery instructions, and
+    none is added afterwards (409, field `note`, reason `accountClosed`).
+  tags: [orders]
+  x-roles: [operations, agent, logistics, customer_service, admin]
+  x-replay: key
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/OrderId"
+    - $ref: "../parameters.yaml#/IdempotencyKey"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/order-note.yaml#/OrderNoteInput" }
+  responses:
+    "201":
+      description: The note is stored.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/order-note.yaml#/OrderNoteAdded" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflictOrKeyReused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

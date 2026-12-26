@@ -3917,6 +3917,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.actions.rescheduleDialog.title` | نافذة جديدة للطلب <code></code> | Nouvelle fenêtre pour la commande <code></code> | [ ] |
 | `backoffice.orders.actions.unavailable` | الخدمة لا تستجيب. أعد المحاولة: لن يُطبَّق الإجراء مرتين. | Le service ne répond pas. Réessayez : l'action ne sera pas appliquée deux fois. | [ ] |
 | `backoffice.orders.detail.addressUnconfirmed` | أحد العناوين بلا موقع على الخريطة: يجب أن يتحقق منه وكيل قبل التأكيد. | Une adresse n'a pas de repère sur la carte : un agent doit la vérifier avant la confirmation. | [ ] |
+| `backoffice.orders.detail.attemptsCount` | المحاولات: <n></n> | Tentatives : <n></n> | [ ] |
 | `backoffice.orders.detail.back` | الطلبات | Commandes | [ ] |
 | `backoffice.orders.detail.by.customer` | <date></date>، <name></name> (العميل) | <date></date>, <name></name> (client) | [ ] |
 | `backoffice.orders.detail.by.driver` | <date></date>، <name></name> (السائق) | <date></date>, <name></name> (livreur) | [ ] |
@@ -3957,14 +3958,33 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.detail.loading` | جارٍ تحميل الطلب… | Chargement de la commande… | [ ] |
 | `backoffice.orders.detail.notFound.text` | هذا الطلب غير موجود أو تمت إزالته. | Cette commande n'existe pas ou a été supprimée. | [ ] |
 | `backoffice.orders.detail.notFound.title` | الطلب غير موجود | Commande introuvable | [ ] |
-| `backoffice.orders.detail.parcelColumns.attempts` | المحاولات | Tentatives | [ ] |
+| `backoffice.orders.detail.notes.add` | إضافة | Ajouter | [ ] |
+| `backoffice.orders.detail.notes.added` | أُضيفت الملاحظة. | Note ajoutée. | [ ] |
+| `backoffice.orders.detail.notes.by` | <name></name>، <date></date> | <name></name>, <date></date> | [ ] |
+| `backoffice.orders.detail.notes.empty` | لا توجد ملاحظات. | Aucune note. | [ ] |
+| `backoffice.orders.detail.notes.error` | تعذّر تحميل الملاحظات. | Impossible de charger les notes. | [ ] |
+| `backoffice.orders.detail.notes.errors.accountClosed` | أغلق العميل حسابه: لم يعد بالإمكان إضافة ملاحظة إلى هذا الطلب. | Le client a fermé son compte : aucune note ne peut plus être ajoutée à cette commande. | [ ] |
+| `backoffice.orders.detail.notes.errors.blank` | اكتب الملاحظة. | Écrivez la note. | [ ] |
+| `backoffice.orders.detail.notes.errors.busy` | لا يزال الطلب قيد المعالجة. أعد المحاولة بعد قليل. | La demande est encore en cours. Réessayez dans un instant. | [ ] |
+| `backoffice.orders.detail.notes.errors.forbidden` | لا يحق لك إضافة ملاحظة إلى هذا الطلب. | Vous n'avez pas le droit d'ajouter une note à cette commande. | [ ] |
+| `backoffice.orders.detail.notes.errors.invalid` | يحتوي هذا النص على رمز غير مقبول. | Ce texte contient un caractère non accepté. | [ ] |
+| `backoffice.orders.detail.notes.errors.keyReused` | سبق إرسال هذا الطلب بمحتوى مختلف. أعد تحميل الصفحة. | Cette demande a déjà été envoyée avec un autre contenu. Rechargez la page. | [ ] |
+| `backoffice.orders.detail.notes.errors.notFound` | الطلب غير موجود. حدّث الصفحة. | Commande introuvable. Actualisez la page. | [ ] |
+| `backoffice.orders.detail.notes.errors.tooLong` | الحد الأقصى للأحرف: {max}. | {max} caractères au maximum. | [ ] |
+| `backoffice.orders.detail.notes.errors.tooManyNotes` | لهذا الطلب {max} ملاحظة بالفعل: لا يمكن إضافة المزيد. | Cette commande a déjà {max} notes : aucune autre ne peut être ajoutée. | [ ] |
+| `backoffice.orders.detail.notes.errors.unavailable` | الخدمة لا تستجيب. ربما حُفظت الملاحظة: اقرأ قائمة الملاحظات من جديد قبل إعادة المحاولة. | Le service ne répond pas. La note est peut-être enregistrée : relisez la liste des notes avant de réessayer. | [ ] |
+| `backoffice.orders.detail.notes.label` | ملاحظة داخلية | Note interne | [ ] |
+| `backoffice.orders.detail.notes.listLabel` | ملاحظات الطلب | Notes de la commande | [ ] |
+| `backoffice.orders.detail.notes.loading` | جارٍ تحميل الملاحظات… | Chargement des notes… | [ ] |
+| `backoffice.orders.detail.notes.placeholder` | مرئية للفريق فقط | Visible par l'équipe seulement | [ ] |
+| `backoffice.orders.detail.notes.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.orders.detail.notes.title` | ملاحظة داخلية | Note interne | [ ] |
 | `backoffice.orders.detail.parcelColumns.cod` | الدفع عند الاستلام | Contre-remboursement | [ ] |
 | `backoffice.orders.detail.parcelColumns.code` | الرمز | Code | [ ] |
-| `backoffice.orders.detail.parcelColumns.measured` | الوزن المقاس | Poids mesuré | [ ] |
 | `backoffice.orders.detail.parcelColumns.proof` | الإثبات | Preuve | [ ] |
 | `backoffice.orders.detail.parcelColumns.status` | الحالة | Statut | [ ] |
 | `backoffice.orders.detail.parcelColumns.type` | النوع | Type | [ ] |
-| `backoffice.orders.detail.parcelColumns.weight` | الوزن المصرّح به | Poids déclaré | [ ] |
+| `backoffice.orders.detail.parcelColumns.weights` | الوزن | Poids | [ ] |
 | `backoffice.orders.detail.parcels` | الطرود ({count}) | Colis ({count}) | [ ] |
 | `backoffice.orders.detail.parcelsCaption` | طرود الطلب وحالة كل طرد | Colis de la commande et état de chacun | [ ] |
 | `backoffice.orders.detail.parties` | الاستلام والتسليم | Collecte et livraison | [ ] |
@@ -3980,6 +4000,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.detail.service` | العرض | Offre | [ ] |
 | `backoffice.orders.detail.slot` | الفترة: من <start></start> إلى <end></end> | Créneau : <start></start> à <end></end> | [ ] |
 | `backoffice.orders.detail.total` | المجموع بعد الضريبة | Total TTC | [ ] |
+| `backoffice.orders.detail.weightDeclared` | المصرّح: <weight></weight> | Déclaré : <weight></weight> | [ ] |
+| `backoffice.orders.detail.weightMeasured` | المقاس: <weight></weight> | Mesuré : <weight></weight> | [ ] |
 | `backoffice.orders.detail.weightPrice.accepted` | وافق التاجر على السعر الجديد <amount></amount> في <date></date>. | Nouveau prix de <amount></amount> accepté par le marchand le <date></date>. | [ ] |
 | `backoffice.orders.detail.weightPrice.pending` | السعر الجديد <amount></amount> في انتظار التاجر منذ <date></date>. | Nouveau prix de <amount></amount> en attente du marchand depuis le <date></date>. | [ ] |
 | `backoffice.orders.detail.weightPrice.refused` | رفض التاجر السعر الجديد <amount></amount> في <date></date>. التسليم معلّق. | Nouveau prix de <amount></amount> refusé par le marchand le <date></date>. La livraison est en attente. | [ ] |
@@ -4079,6 +4101,19 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.list.export.truncated` | تم اقتطاع التصدير عند <n>{max}</n> سطر. ضيّق المعايير للحصول على بقية الطلبات. | L'export est coupé à <n>{max}</n> lignes. Affinez les filtres pour obtenir les autres commandes. | [ ] |
 | `backoffice.orders.list.filtersLabel` | تصفية الطلبات | Filtrer les commandes | [ ] |
 | `backoffice.orders.list.from` | أُنشئت من | Créée à partir du | [ ] |
+| `backoffice.orders.list.labels.busy` | جارٍ التحضير… | Préparation… | [ ] |
+| `backoffice.orders.list.labels.button` | طباعة الملصقات | Imprimer les étiquettes | [ ] |
+| `backoffice.orders.list.labels.clear` | إلغاء التحديد | Tout désélectionner | [ ] |
+| `backoffice.orders.list.labels.column` | التحديد | Sélection | [ ] |
+| `backoffice.orders.list.labels.errors.forbidden` | لا يحق لك طباعة هذه الملصقات. | Vous n'avez pas le droit d'imprimer ces étiquettes. | [ ] |
+| `backoffice.orders.list.labels.errors.notFound` | أحد الطلبات المحددة لم يعد موجودًا. ألغِ التحديد ثم حدّد من جديد. | Une commande cochée n'existe plus. Désélectionnez tout et recommencez. | [ ] |
+| `backoffice.orders.list.labels.errors.nothingToPrint` | لم يعد أي طرد من الطلبات المحددة بحاجة إلى ملصق. | Aucun colis des commandes cochées n'est encore à étiqueter. | [ ] |
+| `backoffice.orders.list.labels.errors.unavailable` | تعذّرت طباعة الملصقات. أعد المحاولة. | Impossible d'imprimer les étiquettes. Réessayez. | [ ] |
+| `backoffice.orders.list.labels.limit` | بلغت الحد الأقصى: {max} طلبًا في كل طباعة. | Maximum atteint : {max} commandes par impression. | [ ] |
+| `backoffice.orders.list.labels.none` | حدّد أولًا الطلبات المراد طباعتها. | Cochez d'abord les commandes à imprimer. | [ ] |
+| `backoffice.orders.list.labels.selectOrder` | تحديد الطلب {number} | Sélectionner la commande {number} | [ ] |
+| `backoffice.orders.list.labels.selectPage` | تحديد طلبات هذه الصفحة | Sélectionner les commandes de cette page | [ ] |
+| `backoffice.orders.list.labels.selected` | {count, plural, zero {لا طلبات محددة} one {طلب واحد محدد} two {طلبان محددان} few {# طلبات محددة} many {# طلبًا محددًا} other {# طلب محدد}} | {count, plural, one {# commande sélectionnée} other {# commandes sélectionnées}} | [ ] |
 | `backoffice.orders.list.late` | متأخرة | En retard | [ ] |
 | `backoffice.orders.list.lateBy` | متأخرة {hours, plural, =0 {<n>−{minutes}</n> د} other {<n>−{hours}</n> س <n>{mm}</n> د}} | En retard −{hours, plural, =0 {<n>{minutes}</n> min} other {<n>{hours}</n> h <n>{mm}</n>}} | [ ] |
 | `backoffice.orders.list.loading` | جارٍ تحميل الطلبات… | Chargement des commandes… | [ ] |

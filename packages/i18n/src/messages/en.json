@@ -2519,7 +2519,24 @@
         "zoneAll": "All zones",
         "zoneLoading": "Loading…",
         "zoneUnlisted": "Chosen zone, not in the list",
-        "zonesError": "Could not load the zones."
+        "zonesError": "Could not load the zones.",
+        "labels": {
+          "button": "Print labels",
+          "busy": "Preparing…",
+          "column": "Selection",
+          "selectOrder": "Select order {number}",
+          "selectPage": "Select the orders on this page",
+          "selected": "{count, plural, one {# order selected} other {# orders selected}}",
+          "clear": "Clear selection",
+          "limit": "Limit reached: {max} orders per print.",
+          "none": "Tick the orders to print first.",
+          "errors": {
+            "nothingToPrint": "No parcel of the ticked orders still needs a label.",
+            "notFound": "A ticked order no longer exists. Clear the selection and tick again.",
+            "forbidden": "You may not print these labels.",
+            "unavailable": "Could not print the labels. Try again."
+          }
+        }
       },
       "detail": {
         "back": "Orders",
@@ -2556,12 +2573,10 @@
         "parcelColumns": {
           "code": "Code",
           "type": "Type",
-          "weight": "Declared weight",
-          "measured": "Measured weight",
           "status": "Status",
-          "attempts": "Attempts",
           "proof": "Proof",
-          "cod": "Cash on delivery"
+          "cod": "Cash on delivery",
+          "weights": "Weight"
         },
         "proofCaptured": "Captured on <date></date>",
         "proofNone": "Not yet",
@@ -2613,7 +2628,35 @@
           "customer": "<date></date>, customer",
           "staff": "<date></date>, staff",
           "driver": "<date></date>, driver"
-        }
+        },
+        "notes": {
+          "title": "Internal note",
+          "label": "Internal note",
+          "placeholder": "Visible to the team only",
+          "add": "Add",
+          "added": "Note added.",
+          "by": "<name></name>, <date></date>",
+          "listLabel": "Notes on the order",
+          "loading": "Loading notes…",
+          "empty": "No note yet.",
+          "error": "The notes could not be loaded.",
+          "retry": "Try again",
+          "errors": {
+            "blank": "Write the note.",
+            "tooLong": "{max} characters at most.",
+            "invalid": "This text holds a character that is not accepted.",
+            "tooManyNotes": "This order already has {max} notes: no more can be added.",
+            "busy": "The request is still being processed. Try again in a moment.",
+            "keyReused": "This request was already sent with other content. Reload the page.",
+            "forbidden": "You may not add a note to this order.",
+            "notFound": "Order not found. Refresh the page.",
+            "unavailable": "The service is not answering. The note may be saved: read the list of notes again before you try again.",
+            "accountClosed": "The customer closed their account: no note can be added to this order any more."
+          }
+        },
+        "weightDeclared": "Declared: <weight></weight>",
+        "weightMeasured": "Measured: <weight></weight>",
+        "attemptsCount": "Attempts: <n></n>"
       },
       "actions": {
         "confirm": "Confirm",

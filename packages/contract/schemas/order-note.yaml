@@ -1,0 +1,39 @@
+OrderNote:
+  type: object
+  description: An internal note of the staff on an order (A03 "Note interne").
+  required: [id, text, author_name, created_at]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    text: { type: string }
+    author_name:
+      description: The staff member who wrote it. Null when the account holds no name.
+      type: [string, "null"]
+    created_at: { $ref: "common.yaml#/UtcTimestamp" }
+OrderNoteList:
+  type: object
+  required: [items]
+  additionalProperties: false
+  properties:
+    items:
+      description: Every note of the order, the newest first.
+      type: array
+      items: { $ref: "#/OrderNote" }
+OrderNoteInput:
+  type: object
+  required: [text]
+  additionalProperties: false
+  properties:
+    text:
+      type: string
+      minLength: 1
+      maxLength: 1000
+      description: Trimmed by the server; blank after trimming answers 400 `required`.
+OrderNoteAdded:
+  type: object
+  description: The note is stored. The text is not repeated, so the kept answer of the Idempotency-Key holds none of it.
+  required: [id, created_at]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    created_at: { $ref: "common.yaml#/UtcTimestamp" }

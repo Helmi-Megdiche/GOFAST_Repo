@@ -9,6 +9,8 @@ import { ON_INVALID_INPUT, type InvalidInputHooks } from "../http/tokens.ts";
 import { PricingRepo } from "../pricing/pricing.repo.ts";
 import { PricingService } from "../pricing/pricing.service.ts";
 import { OrderChatController } from "./chat.controller.ts";
+import { OrderNotesController } from "./notes.controller.ts";
+import { OrderNotesService } from "./notes.service.ts";
 import { OrderChatService } from "./chat.service.ts";
 import { OrderCashReceiptsController } from "./cash-receipts.controller.ts";
 import { OrderCashReceiptsService } from "./cash-receipts.service.ts";
@@ -99,6 +101,7 @@ export function ordersOptions(deps: {
       OrderDriverController,
       OrderCashReceiptsController,
       OrderChatController,
+      OrderNotesController,
       RecurringController,
       ...(proofs ? [OrderProofsController] : []),
     ],
@@ -109,6 +112,7 @@ export function ordersOptions(deps: {
       { provide: OrderRatingsService, useValue: new OrderRatingsService(deps.db, deps.now) },
       { provide: OrderDriverService, useValue: new OrderDriverService(deps.db, deps.now) },
       { provide: OrderCashReceiptsService, useValue: new OrderCashReceiptsService(deps.db) },
+      { provide: OrderNotesService, useValue: new OrderNotesService(deps.db, deps.now) },
       {
         provide: OrderChatService,
         useValue: new OrderChatService(

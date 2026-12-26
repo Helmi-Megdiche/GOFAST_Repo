@@ -296,6 +296,7 @@ describe("definer functions", () => {
       "accounts_release_claims", // BOR3 (0091), #420: a trigger
       "add_driver_application_file", // GH-62 (0121)
       "add_mileage", // GES-07 (0149)
+      "add_order_note", // ZB7 (0186)
       "address_book_backfill",
       "agent_validation_json", // RA2 (0111): internal
       "answer_weight_price", // RA9 (0126): the merchant's answer
@@ -449,6 +450,7 @@ describe("definer functions", () => {
       "equipment_rows", // GES-07 (0149)
       "erase_chat_messages", // ESP-07 (0157, R105): a trigger of the account's close
       "erase_customer_documents", // GES-02 (0133)
+      "erase_order_notes", // ZB7 (0186, R105): a trigger of the account's close
       "erase_rating_comments", // ESP-07 (0145, R105): a trigger of the account's close
       "expire_claim_uploads", // GH-413 (0110): the unsent uploads, as expire_proof_files
       "expire_documents", // GES-02 (0133)
@@ -511,6 +513,7 @@ describe("definer functions", () => {
       "order_driver", // SUI-06 (0151)
       "order_event_actors",
       "order_freight_recorded", // LIV-08 (0166): owned by fastgo_cash_writer, for core.recipient_link_view
+      "order_note_list", // ZB7 (0186)
       "order_phone_account",
       "order_proof_file", // BOR3 (0091)
       "order_proof_rows", // BOR3 (0091)
@@ -750,6 +753,17 @@ describe("definer functions", () => {
       }
       // ESP-07 (0145, R105): a trigger of the account's close; nobody calls it.
       if (f.proname === "erase_rating_comments") {
+        expect(f, f.proname).toMatchObject({
+          owner: "fastgo_order_writer",
+          app: false,
+          ro: false,
+          worker: false,
+        });
+        expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
+        continue;
+      }
+      // ZB7 (0186, R105): a trigger of the account's close; nobody calls it.
+      if (f.proname === "erase_order_notes") {
         expect(f, f.proname).toMatchObject({
           owner: "fastgo_order_writer",
           app: false,
@@ -1239,6 +1253,8 @@ describe("definer functions", () => {
         "driver_ratings", // ESP-07 (0145), as the four below
         "order_rating",
         "rate_order",
+        "add_order_note", // ZB7 (0186)
+        "order_note_list",
         "order_chat", // ESP-07 (0157), as the five below
         "mission_chat",
         "send_order_message",

@@ -1137,6 +1137,20 @@ export const deliveryRatings = core.table("delivery_ratings", {
   ratedAt: timestamp("rated_at", { withTimezone: true }).notNull(),
 });
 
+/** ZB7 (0186): the internal notes of the staff on an order. No right for the app login: definers only, never read with this view. */
+export const orderNotes = core.table("order_notes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  seq: bigint("seq", { mode: "number" }).generatedAlwaysAsIdentity(),
+  orderId: uuid("order_id")
+    .notNull()
+    .references(() => orders.id),
+  authorId: uuid("author_id")
+    .notNull()
+    .references(() => accounts.id),
+  body: text("body").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+});
+
 /** ESP-07 (0157): the messages of a delivery's chat. No right for the app login: definers only, never read with this view. */
 export const deliveryMessages = core.table("delivery_messages", {
   id: uuid("id").primaryKey().defaultRandom(),

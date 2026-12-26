@@ -1641,6 +1641,10 @@ const DEFS: Record<string, Def> = {
     }),
   },
   // ESP-07: the chat of a delivery under way, the customer's side on an order of their own and the driver's on a mission of theirs.
+  listOrderNotes: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: `/v1/orders/${shared.individualOrder.id}/notes` }),
+  },
   getOrderChat: {
     success: 200,
     prepare: async (actor) => ({

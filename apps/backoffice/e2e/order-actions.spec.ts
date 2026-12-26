@@ -1,3 +1,4 @@
+import { messages } from "@fastgo/i18n";
 import { expect, test, type Page } from "@playwright/test";
 import { LOCALES, VIEWPORTS, alertOf, apiError, checkPage, fakeApi, me } from "./helpers";
 import {
@@ -74,7 +75,8 @@ for (const locale of LOCALES) {
       });
       await page.goto(`/${locale.code}/commandes/${ID_A}`);
       await expect(page.locator("main h1")).toHaveText("FG-R9XT-4MLA");
-      await page.locator("main").getByRole("button").last().click();
+      const cancel = messages[locale.code].backoffice.orders.actions.cancel;
+      await page.locator("main").getByRole("button", { name: cancel, exact: true }).click();
       await expect(dialog(page)).toBeVisible();
       await checkPage(page, locale);
       expect(api.unexpected).toEqual([]);
