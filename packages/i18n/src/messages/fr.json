@@ -888,7 +888,7 @@
   "closeAccount": {
     "eyebrow": "Votre compte",
     "title": "Fermer votre compte GOFAST",
-    "lead": "Vous pouvez supprimer votre compte GOFAST vous-même, dans l'application ou sur le site. La fermeture est immédiate et définitive.",
+    "lead": "Vous pouvez supprimer votre compte personnel GOFAST vous-même, dans l'application ou sur le site. La fermeture est immédiate et définitive.",
     "app": {
       "title": "Dans l'application Android GOFAST",
       "open": "Ouvrez l'onglet {account}.",
@@ -923,7 +923,7 @@
       "proofs": "les photos et les signatures des livraisons réussies, {months, plural, one {# mois} other {# mois}}",
       "orders": "vos commandes, avec le nom et le téléphone de l'expéditeur, les adresses et les destinataires",
       "claims": "vos réclamations, leurs messages et leurs pièces jointes, et les photos des livraisons non abouties",
-      "feedback": "les étoiles de vos évaluations et vos demandes envoyées par le formulaire de contact"
+      "feedback": "les étoiles et les mots choisis de vos évaluations, et vos demandes envoyées par le formulaire de contact"
     },
     "help": {
       "title": "Besoin d'aide\u00a0?",

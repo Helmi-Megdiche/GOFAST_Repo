@@ -6293,12 +6293,12 @@ native-speaker review before release (CLAUDE.md).
 | `closeAccount.help.text` | لا تستطيع إغلاق حسابك، أو هو حساب شركة؟ راسلنا عبر <link>نموذج الاتصال</link>. | Vous n'arrivez pas à fermer votre compte, ou c'est le compte d'une entreprise ? Écrivez-nous avec le <link>formulaire de contact</link>. | [ ] |
 | `closeAccount.help.title` | هل تحتاج إلى مساعدة؟ | Besoin d'aide ? | [ ] |
 | `closeAccount.kept.claims` | شكاواك ورسائلها ومرفقاتها، وصور عمليات التسليم التي لم تتم | vos réclamations, leurs messages et leurs pièces jointes, et les photos des livraisons non abouties | [ ] |
-| `closeAccount.kept.feedback` | نجوم تقييماتك وطلباتك المرسلة عبر نموذج الاتصال | les étoiles de vos évaluations et vos demandes envoyées par le formulaire de contact | [ ] |
+| `closeAccount.kept.feedback` | النجوم والكلمات المختارة في تقييماتك، وطلباتك المرسلة عبر نموذج الاتصال | les étoiles et les mots choisis de vos évaluations, et vos demandes envoyées par le formulaire de contact | [ ] |
 | `closeAccount.kept.invoices` | فواتيرك وإشعارات الدائن، مع اسمك، لمدة {years, plural, zero {# سنة} one {سنة واحدة} two {سنتين} few {# سنوات} many {# سنة} other {# سنة}} | vos factures et vos avoirs, avec votre nom, {years, plural, one {# an} other {# ans}} | [ ] |
 | `closeAccount.kept.orders` | طلباتك، مع اسم المرسل وهاتفه والعناوين والمستلمين | vos commandes, avec le nom et le téléphone de l'expéditeur, les adresses et les destinataires | [ ] |
 | `closeAccount.kept.proofs` | صور عمليات التسليم الناجحة وتوقيعاتها، لمدة {months, plural, zero {# شهر} one {شهر واحد} two {شهرين} few {# أشهر} many {# شهرًا} other {# شهر}} | les photos et les signatures des livraisons réussies, {months, plural, one {# mois} other {# mois}} | [ ] |
 | `closeAccount.kept.title` | ما الذي يُحتفظ به | Ce qui est conservé | [ ] |
-| `closeAccount.lead` | يمكنك حذف حسابك في GOFAST بنفسك، من التطبيق أو من الموقع. الإغلاق فوري ونهائي. | Vous pouvez supprimer votre compte GOFAST vous-même, dans l'application ou sur le site. La fermeture est immédiate et définitive. | [ ] |
+| `closeAccount.lead` | يمكنك حذف حسابك الشخصي في GOFAST بنفسك، من التطبيق أو من الموقع. الإغلاق فوري ونهائي. | Vous pouvez supprimer votre compte personnel GOFAST vous-même, dans l'application ou sur le site. La fermeture est immédiate et définitive. | [ ] |
 | `closeAccount.refused.claims` | تُحلّ الشكاوى المتعلقة بطلباتك | les réclamations sur vos commandes seront résolues | [ ] |
 | `closeAccount.refused.intro` | يمكنك إغلاق حسابك عندما: | Vous pourrez fermer votre compte quand : | [ ] |
 | `closeAccount.refused.orders` | تنتهي طلباتك الجارية | vos commandes en cours seront terminées | [ ] |
