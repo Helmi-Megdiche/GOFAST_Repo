@@ -6,6 +6,7 @@ import { createApp } from "../app.ts";
 import { Keys, sessionKeyOf } from "../auth/crypto.ts";
 import { Passwords } from "../auth/password.ts";
 import { createRedis, type Redis } from "../auth/redis.ts";
+import { RateLimiter } from "../auth/rate-limit.ts";
 import { SessionStore } from "../auth/sessions.ts";
 import { authOptions } from "../auth/wiring.ts";
 import { Db } from "../db/index.ts";
@@ -353,14 +354,16 @@ describe("LIV-01: the refusals of a PIN change", () => {
     const d = await driverWithPhone();
     const own = await session(d);
     const other = await session(d);
-    const real = SessionStore.prototype.end;
+    // The limiter's reset is the first step after the commit: whatever lists the sessions from there on finds the late one.
+    const real = RateLimiter.prototype.reset;
     let late: Auth | undefined;
-    const spy = vi.spyOn(SessionStore.prototype, "end").mockImplementationOnce(async function (
-      this: SessionStore,
-      ...args
+    const spy = vi.spyOn(RateLimiter.prototype, "reset").mockImplementation(async function (
+      this: RateLimiter,
+      key: string,
     ) {
-      late = { bearer: (await signIn(d, NEW_PIN)).json().session_token as string };
-      return real.apply(this, args);
+      if (key.startsWith("rl:driver-pin-change:") && !late)
+        late = { bearer: (await signIn(d, NEW_PIN)).json().session_token as string };
+      return real.call(this, key);
     });
     expect((await change(own)).statusCode).toBe(204);
     spy.mockRestore();
