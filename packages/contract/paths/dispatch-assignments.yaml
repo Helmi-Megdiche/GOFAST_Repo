@@ -13,7 +13,7 @@ post:
     `alreadyAssigned` (an active mission of the leg exists, also when two requests race); 422 RULE_REFUSED on `driver_id` with the reason
     `notADriver`, or one of the rules of the driver (R302, R304, R305), checked in this order: `offDuty` (not on duty), `notAvailable` (on duty, but neither a request nor a
     position within `driver_presence_seconds` (300 s, G-40): never `on_duty` alone), `zoneNotCovered` (the pickup délégation is not in the driver's
-    profile), `insuranceExpired`, `inspectionExpired` (the dates of the profile are before today, or missing), then, only with `via: app`,
+    profile), `noVehicle` (no vehicle in service) or, with one, `insuranceExpired`, `inspectionExpired` (its dates are before today, or missing), then, only with `via: app`,
     `positionLost` (R305, iPhone) and `callOnly` (no device session able to receive an offer): a phone assignment is allowed for these two. Then
     `cashNotRemitted` and `cashCeiling` (R304, per leg: only for a mission that collects cash: on the pickup leg an order paid `cashPickup`, and for
     delivery missions COD or `cashDelivery`). The pickup driver delivers by default; the delivery waits in `GET /v1/dispatch/queue` for a new offer

@@ -418,6 +418,7 @@ for (const [reason, name, status] of [
   ["offDuty", "stops.0", 422],
   ["notAvailable", "stops.0", 422],
   ["zoneNotCovered", "stops.2", 422],
+  ["noVehicle", "stops.0", 422],
   ["insuranceExpired", "stops.0", 422],
   ["inspectionExpired", "stops.0", 422],
   ["cashNotRemitted", "stops.0", 422],

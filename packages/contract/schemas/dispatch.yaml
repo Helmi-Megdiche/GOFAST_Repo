@@ -374,7 +374,7 @@ DispatchDriverReason:
     `driver_presence_seconds` (300 s, 5 minutes, admin-editable, team decision G-40, provisional; it must stay well above the interval at which the app sends positions, raise it if the app sends less often): a driver is present when a request or a position of his devices
     is more recent than that. Blocking: `offDuty` (not on duty); `notAvailable` (on duty, but neither a request nor a position within
     `driver_presence_seconds`); `positionLost` (R305, only when `device_platform` is `ios`: on duty and no recent position, the app is not open, whether or not requests continue, and given alongside `notAvailable` when the request is stale too, `reasons` being an array); `callOnly` (no device session able to receive an offer: no enrolled phone, or the driver's phone most recently seen did not have
-    the live channel `/v1/live` open within `driver_presence_seconds`, LIVE3, provisional; see live.md); `zoneNotCovered`, `insuranceExpired`, `inspectionExpired`
+    the live channel `/v1/live` open within `driver_presence_seconds`, LIVE3, provisional; see live.md); `zoneNotCovered`, `noVehicle` (no vehicle in service; given instead of the two that follow), `insuranceExpired`, `inspectionExpired` (of the vehicle the driver has: a date before today, or missing)
     (R302; the zone is the pickup délégation for a pickup, the délégation of the recipient for a delivery); `cashCeiling`, `cashNotRemitted` (R304, only for a mission that collects cash: a pickup paid `cashPickup`, a delivery with COD or `cashDelivery`; `cashCeiling` alone can
     be lifted for one mission by the logistics manager, `AssignmentCreate.cash_approval`). `positionLost` and `callOnly` refuse `via: app` only: `via: phone` is allowed (BO-07, the dispatcher calls the driver). Every other
     blocking reason refuses both ways. An Android driver with a recent request but no recent position is available, not `positionLost`
@@ -390,6 +390,7 @@ DispatchDriverReason:
     - positionLost
     - callOnly
     - zoneNotCovered
+    - noVehicle
     - insuranceExpired
     - inspectionExpired
     - cashCeiling

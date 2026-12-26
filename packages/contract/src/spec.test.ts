@@ -2509,6 +2509,7 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
     "positionLost",
     "callOnly",
     "zoneNotCovered",
+    "noVehicle",
     "insuranceExpired",
     "inspectionExpired",
     "cashCeiling",

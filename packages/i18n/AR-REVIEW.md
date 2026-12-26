@@ -2317,7 +2317,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.filters.label` | تصفية قائمة الانتظار | Filtrer la file | [ ] |
 | `backoffice.dispatch.filters.service` | العرض | Offre | [ ] |
 | `backoffice.dispatch.filters.serviceAll` | كل العروض | Toutes les offres | [ ] |
-| `backoffice.dispatch.filters.zone` | منطقة الاستلام | Zone de collecte | [ ] |
+| `backoffice.dispatch.filters.zone` | المنطقة المطلوب تغطيتها | Zone à couvrir | [ ] |
 | `backoffice.dispatch.filters.zoneAll` | كل المناطق | Toutes les zones | [ ] |
 | `backoffice.dispatch.filters.zoneOther` | المنطقة المحددة | Zone du filtre | [ ] |
 | `backoffice.dispatch.loading` | جارٍ تحميل التوزيع… | Chargement du dispatch… | [ ] |
@@ -2424,6 +2424,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.reasons.free` | متاح | Libre | [ ] |
 | `backoffice.dispatch.reasons.inspectionExpired` | الفحص الفني منتهٍ | Visite technique à renouveler | [ ] |
 | `backoffice.dispatch.reasons.insuranceExpired` | التأمين منتهٍ | Assurance à renouveler | [ ] |
+| `backoffice.dispatch.reasons.noVehicle` | دون مركبة | Sans véhicule | [ ] |
 | `backoffice.dispatch.reasons.notAvailable` | لا إشارة حديثة | Aucun signe récent | [ ] |
 | `backoffice.dispatch.reasons.offDuty` | خارج الخدمة | Hors service | [ ] |
 | `backoffice.dispatch.reasons.offerPending` | لديه عرض دون رد | A déjà une offre sans réponse | [ ] |
@@ -2444,6 +2445,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.refusals.insuranceExpired` | تأمين هذا السائق غير محدّث. | L'assurance de ce livreur n'est pas à jour. | [ ] |
 | `backoffice.dispatch.refusals.invalid` | الطلب غير صالح. | La demande est invalide. | [ ] |
 | `backoffice.dispatch.refusals.keyReused` | أُرسل هذا الطلب سابقًا بمحتوى مختلف. أعد تحميل القائمة. | Cette demande a déjà été envoyée avec un autre contenu. Rechargez la file. | [ ] |
+| `backoffice.dispatch.refusals.noVehicle` | ليست لهذا السائق مركبة في الخدمة. | Ce livreur n'a pas de véhicule en service. | [ ] |
 | `backoffice.dispatch.refusals.notADriver` | هذا الحساب ليس سائقًا. | Ce compte n'est pas un livreur. | [ ] |
 | `backoffice.dispatch.refusals.notAssignable` | لم يعد هذا الطلب قابلًا للتعيين (غير مؤكد). | Cette commande n'est plus à affecter (elle n'est pas confirmée). | [ ] |
 | `backoffice.dispatch.refusals.notAssignableDelivery` | لم يعد في هذا الطلب تسليم لتعيينه. | Cette commande n'a plus de livraison à affecter. | [ ] |
@@ -5659,6 +5661,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.rounds.refusals.insuranceExpired` | تأمين هذا السائق غير ساري المفعول. | L'assurance de ce livreur n'est pas à jour. | [ ] |
 | `backoffice.rounds.refusals.invalid` | الطلب غير صالح. | La demande est invalide. | [ ] |
 | `backoffice.rounds.refusals.keyReused` | أُرسل هذا الطلب من قبل بمحتوى مختلف. أعد تحميل الصفحة. | Cette demande a déjà été envoyée avec un autre contenu. Rechargez la page. | [ ] |
+| `backoffice.rounds.refusals.noVehicle` | ليست لهذا السائق مركبة في الخدمة. | Ce livreur n'a pas de véhicule en service. | [ ] |
 | `backoffice.rounds.refusals.notADriver` | هذا الحساب ليس حساب سائق. | Ce compte n'est pas un livreur. | [ ] |
 | `backoffice.rounds.refusals.notAMerchant` | أحد التجار لم يعد نشطًا. | Un des commerçants n'est plus actif. | [ ] |
 | `backoffice.rounds.refusals.notAssignable` | لم تعد الطلبية تنتظر سائقًا. | La commande n'attend plus de livreur. | [ ] |

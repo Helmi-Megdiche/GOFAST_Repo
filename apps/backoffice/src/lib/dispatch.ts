@@ -74,6 +74,7 @@ const INFO_RECORD: Record<DriverReason, boolean> = {
   positionLost: false,
   callOnly: false,
   zoneNotCovered: false,
+  noVehicle: false,
   insuranceExpired: false,
   inspectionExpired: false,
   cashCeiling: false,

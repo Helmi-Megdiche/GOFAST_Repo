@@ -415,7 +415,7 @@ describe("BO-15 R302 R304: giving a round", () => {
     const d = await driver();
     await env.q("delete from core.vehicles where driver_id = $1", [d.id]);
     const round = await made([pick(a)]);
-    refused(await give(round, d.id), 422, "stops.0", "insuranceExpired");
+    refused(await give(round, d.id), 422, "stops.0", "noVehicle");
     expect(await count("core.missions", "order_id = $1", [a])).toBe(0);
     expect((await read(round.id)).revision).toBe(1);
   });

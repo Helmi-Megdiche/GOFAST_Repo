@@ -160,8 +160,13 @@ describe("GES-03 R302 0142 on a database with drivers and their papers", () => {
     expect(await link(documents.licence)).toEqual({ driver_id: drivers.all, vehicle_id: null });
   });
 
-  it("T14 R302: each driver is blocked for the same reasons before and after", () => {
-    expect(after).toEqual(before);
+  it("T14 R302: each driver is blocked for the same reasons before and after, those with no vehicle as noVehicle (0201)", () => {
+    expect(after).toEqual({
+      ...before,
+      zoneOnly: (before.zoneOnly as string[]).flatMap((r) =>
+        r === "insuranceExpired" ? ["noVehicle"] : r === "inspectionExpired" ? [] : [r],
+      ),
+    });
     // the seed does tell the cases apart
     expect(before.all).toContain("inspectionExpired");
     expect(before.all).not.toContain("insuranceExpired");

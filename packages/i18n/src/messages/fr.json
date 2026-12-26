@@ -3144,7 +3144,7 @@
       "counts": "En attente : <n>{waiting}</n> · En course : <n>{onRun}</n> · Disponibles : <n>{available}</n>",
       "filters": {
         "label": "Filtrer la file",
-        "zone": "Zone de collecte",
+        "zone": "Zone à couvrir",
         "zoneAll": "Toutes les zones",
         "zoneOther": "Zone du filtre",
         "service": "Offre",
@@ -3256,7 +3256,8 @@
         "cashCeiling": "Au-dessus du plafond d'espèces",
         "cashNotRemitted": "Caisse non remise",
         "alreadyAsked": "Déjà sollicité pour cette commande",
-        "offerPending": "A déjà une offre sans réponse"
+        "offerPending": "A déjà une offre sans réponse",
+        "noVehicle": "Sans véhicule"
       },
       "confirm": {
         "titleOffer": "Confirmer l'offre",
@@ -3311,7 +3312,8 @@
         "notAssignableDelivery": "Cette commande n'a plus de livraison à affecter.",
         "alreadyAssignedDelivery": "Un livreur a déjà cette livraison.",
         "zoneNotCoveredDelivery": "Ce livreur ne couvre pas la zone de livraison.",
-        "cashApprovalOutdated": "Le montant a changé depuis votre lecture : vérifiez les chiffres et approuvez à nouveau."
+        "cashApprovalOutdated": "Le montant a changé depuis votre lecture : vérifiez les chiffres et approuvez à nouveau.",
+        "noVehicle": "Ce livreur n'a pas de véhicule en service."
       },
       "map": {
         "title": "Carte",
@@ -7911,7 +7913,8 @@
         "alreadyMade": "La tournée de ce jour a déjà été préparée.",
         "recurringDay": "Une tournée récurrente reste sur son jour. Changez seulement l'heure.",
         "recurringRoundChanged": "Quelqu'un d'autre a modifié la tournée récurrente. La liste a été rechargée et vos changements n'ont pas été enregistrés.",
-        "notAMerchant": "Un des commerçants n'est plus actif."
+        "notAMerchant": "Un des commerçants n'est plus actif.",
+        "noVehicle": "Ce livreur n'a pas de véhicule en service."
       },
       "recurring": {
         "button": "Tournées récurrentes",

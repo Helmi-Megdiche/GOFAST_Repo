@@ -3144,7 +3144,7 @@
       "counts": "Waiting: <n>{waiting}</n> · On a run: <n>{onRun}</n> · Available: <n>{available}</n>",
       "filters": {
         "label": "Filter the queue",
-        "zone": "Pickup zone",
+        "zone": "Zone to cover",
         "zoneAll": "All zones",
         "zoneOther": "Filtered zone",
         "service": "Service",
@@ -3256,7 +3256,8 @@
         "cashCeiling": "Over the cash ceiling",
         "cashNotRemitted": "Cash not handed in",
         "alreadyAsked": "Already asked for this order",
-        "offerPending": "Already has an unanswered offer"
+        "offerPending": "Already has an unanswered offer",
+        "noVehicle": "No vehicle"
       },
       "confirm": {
         "titleOffer": "Confirm the offer",
@@ -3311,7 +3312,8 @@
         "notAssignableDelivery": "This order has no delivery left to assign.",
         "alreadyAssignedDelivery": "A driver already has this delivery.",
         "zoneNotCoveredDelivery": "This driver does not cover the delivery zone.",
-        "cashApprovalOutdated": "The amount has changed since you read it: check the figures and approve again."
+        "cashApprovalOutdated": "The amount has changed since you read it: check the figures and approve again.",
+        "noVehicle": "This driver has no vehicle in service."
       },
       "map": {
         "title": "Map",
@@ -7911,7 +7913,8 @@
         "alreadyMade": "The round of this day was already made.",
         "recurringDay": "A recurring round stays on its day. Change only the time.",
         "recurringRoundChanged": "Someone else changed the recurring round. The list was reloaded and your changes were not saved.",
-        "notAMerchant": "One of the merchants is no longer active."
+        "notAMerchant": "One of the merchants is no longer active.",
+        "noVehicle": "This driver has no vehicle in service."
       },
       "recurring": {
         "button": "Recurring rounds",
