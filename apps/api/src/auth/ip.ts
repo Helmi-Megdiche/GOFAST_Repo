@@ -24,6 +24,7 @@ export function ipKey(ip: string): string {
 /** The eight 16-bit groups of an IPv6 address (`::` expanded, a dotted tail turned into two groups). */
 function expand(ip: string): number[] {
   let text = ip;
+  // eslint-disable-next-line regexp/no-super-linear-move -- isIPv6 has passed: an address is short
   const dotted = /(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(text);
   if (dotted) {
     const [, a, b, c, d] = dotted.map(Number) as [number, number, number, number, number];

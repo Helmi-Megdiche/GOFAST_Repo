@@ -377,11 +377,10 @@ export class PricingService {
     const at = this.now();
     const buyer = await this.quoteBuyer(customerId, actor);
     return this.d.store.run(async (tx) => {
-      const [zones, base, list] = await Promise.all([
-        this.d.store.zones(tx),
-        this.d.store.settingsRow(tx),
-        this.grid(tx, at, null, buyer?.company ?? null),
-      ]);
+      // #679: one connection per transaction, so one query at a time.
+      const zones = await this.d.store.zones(tx);
+      const base = await this.d.store.settingsRow(tx);
+      const list = await this.grid(tx, at, null, buyer?.company ?? null);
       const settings = withFees(base, list.fees);
       // FE-02 (R204, R206): a price depends on the arrival zone, so "from" is the lowest over the zones.
       const perZone =

@@ -72,6 +72,7 @@ function typedPart(text: string): string {
   let main = at ? part.slice(at.index).replace(/^[\s\d]+/u, "") : part;
   main = clean(main.replace(DOOR, "")) || main;
   // "شارع X 32" and "rue X 12": a door number. "Rue 8603" and "El Menzah 6" keep theirs.
+  // eslint-disable-next-line regexp/no-super-linear-move -- main is part of the typed text: at most 200 characters by contract
   if (at && words(main.replace(/\d+$/u, "")).length > 0) main = main.replace(/\s+\d{1,3}$/u, "");
   return main;
 }
@@ -190,6 +191,7 @@ export function pickedText(typed: string, name: string, elsewhere: string[] = []
   const number = DOOR_NUMBER.exec(part);
   const door = number && !fold(name).split(" ").includes(fold(number[1]!)) ? `${number[0]} ` : "";
   const before = withoutNames(text.slice(0, at), elsewhere).replace(/^[\s,،;/–-]+/u, "");
+  // eslint-disable-next-line regexp/no-super-linear-move -- part of the typed text: at most 200 characters by contract
   const after = withoutNames(text.slice(at + part.length), elsewhere).replace(/[\s,،;/–-]+$/u, "");
   return clean(`${before}${door}${name}${after}`);
 }

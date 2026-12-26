@@ -140,13 +140,14 @@ const sessionOf = async (driver: string, status = "open") =>
 
 /** Everything the steps write, to prove a refusal wrote nothing (RV-04). */
 async function snapshot(): Promise<string> {
-  const parts = await Promise.all([
-    rows("select * from gestion.cash_sessions order by id"),
-    rows("select * from gestion.cash_entries order by id"),
-    rows("select * from gestion.cash_receipts order by id"),
-    rows("select * from gestion.staff_alerts order by id"),
-    count("gestion.audit_events"),
-  ]);
+  // #679: one connection, so one query at a time.
+  const parts = [
+    await rows("select * from gestion.cash_sessions order by id"),
+    await rows("select * from gestion.cash_entries order by id"),
+    await rows("select * from gestion.cash_receipts order by id"),
+    await rows("select * from gestion.staff_alerts order by id"),
+    await count("gestion.audit_events"),
+  ];
   return JSON.stringify(parts);
 }
 
