@@ -245,7 +245,8 @@ const STAFF_FILES = new Set([
  * The back-office dashboard (GH-26, 26d, BO-01). Read only, no resource of someone else: the contract roles say who may call it and the
  * service reads through the staff definer (`core.dashboard`), which checks the stored role.
  */
-const DASHBOARD = new Set(["getDashboard"]);
+// `getDashboardMoney` too: company totals (DR02), checked again by `DashboardMoneyService` and by `gestion.indicators`.
+const DASHBOARD = new Set(["getDashboard", "getDashboardMoney"]);
 
 /**
  * BOR9, XB3 and XB12 (BO-17, DR32), BOR10 (GES-04, DR02) and RB1 (R706): figures over the whole platform. `core.orders_report`,

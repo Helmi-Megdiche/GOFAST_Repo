@@ -909,6 +909,15 @@ describe("GH-49 driver routes", () => {
       "none",
       "addition",
     ],
+    // BO-01 (DR02): the money of the dashboard, its own read.
+    [
+      "getDashboardMoney",
+      "GET",
+      "/v1/dashboard/money",
+      ["management", "operations", "accountant", "admin"],
+      "none",
+      "addition",
+    ],
     // QB1 (GES-08, DR02): the same month by zone and by offer.
     [
       "getIndicatorsBreakdown",
@@ -4098,9 +4107,12 @@ describe("BO-01 dashboard (26d)", () => {
     expect(JSON.stringify(schemas.DashboardDrivers)).not.toMatch(/G-40|300/);
     const money = props("DashboardMoney");
     const figures = ["revenue_millimes", "cod_with_drivers_millimes", "cod_to_pay_out_millimes"];
-    expect(required("DashboardMoney")).toEqual(["month", ...figures]);
-    expect(Object.keys(money)).toEqual(["month", ...figures]);
-    for (const key of ["month", ...figures]) expect(nullable(money[key]), key).toBe(false);
+    const all = ["month", ...figures, "read_at"];
+    expect(required("DashboardMoney")).toEqual(all);
+    expect(Object.keys(money)).toEqual(all);
+    for (const key of all) expect(nullable(money[key]), key).toBe(false);
+    expect(JSON.stringify(money.read_at)).toContain("UtcTimestamp");
+    expect(String(money.read_at?.description)).toMatch(/one minute/);
     expect(String(schemas.DashboardMoney?.description)).toMatch(/getIndicators/);
     expect(String(schemas.DashboardMoney?.description)).toMatch(/PROVISIONAL/);
     expect(money.revenue_millimes).toMatchObject({
@@ -4121,16 +4133,21 @@ describe("BO-01 dashboard (26d)", () => {
     );
   });
 
-  it("money is optional, x-roles is DR02 within the route roles, and every amount is Money in millimes", () => {
-    expect(required("Dashboard")).not.toContain("money");
-    expect(props("Dashboard").money).toMatchObject({ $ref: "#/components/schemas/DashboardMoney" });
-    expect(String(props("Dashboard").money?.description)).toMatch(/DR02/);
-    const routeRoles = dash?.op["x-roles"] as string[];
-    const expected = DR02.filter((r) => routeRoles.includes(r));
-    expect(props("Dashboard").money?.["x-roles"]).toEqual(expected);
-    expect(expected).toEqual(["management", "operations", "admin"]);
+  it("the money has its own read for DR02's four roles, is not in the dashboard, and every amount is Money in millimes", () => {
+    expect(Object.keys(props("Dashboard"))).not.toContain("money");
+    expect(String(dash?.op.description)).not.toContain("`money`");
+    const read = operations.find((o) => o.id === "getDashboardMoney");
+    expect(read?.method).toBe("GET");
+    expect(read?.path).toBe("/v1/dashboard/money");
+    expect(read?.op["x-roles"]).toEqual(DR02);
+    expect(read?.op["x-replay"]).toBe("none");
+    expect(read?.op["x-cahier"]).toBe("addition");
+    expect(parametersOf(read?.op as Json)).toEqual([]);
+    expect(Object.keys(read?.op.responses as Json)).toEqual(["200", "401", "403", "500"]);
+    expect(JSON.stringify(read?.op.responses)).toContain("#/components/schemas/DashboardMoney");
+    expect(String(read?.op.description)).toMatch(/PROVISIONAL[^.]*one read a minute/);
     for (const [key, value] of Object.entries(props("DashboardMoney"))) {
-      if (key === "month") continue;
+      if (key === "month" || key === "read_at") continue;
       expect(key).toMatch(/_millimes$/);
       expect(JSON.stringify(value), key).toMatch(/#\/components\/schemas\/(IndicatorSigned)?Money/);
     }

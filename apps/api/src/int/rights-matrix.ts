@@ -111,7 +111,7 @@ export const ROWS: Row[] = [
   {
     id: "DR01",
     letters: { Dir: "V", Ops: "V", Agt: "V", Log: "V", SC: "V", Adm: "V" },
-    // BO-01: the dashboard, the activity tracking. Its `money` block is DR02's, checked in `dashboard.int.test.ts`.
+    // BO-01: the dashboard, the activity tracking. It holds no amount: the money is its own read (DR02).
     operations: [read("getDashboard")],
   },
   {
@@ -120,6 +120,8 @@ export const ROWS: Row[] = [
     // RA17: the totals above the invoice list are company figures (DR02), not an invoice (DR25).
     // XA9 (GES-05): the journals and the ledger are company figures too.
     operations: [
+      // BO-01: the money of the dashboard, the same figures.
+      read("getDashboardMoney"),
       read("getIndicators"),
       read("getIndicatorsBreakdown"),
       read("getInvoiceTotals"),

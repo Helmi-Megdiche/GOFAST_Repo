@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import type { Db } from "../db/index.ts";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
-import type { DashboardBody, DashboardPeriod, DashboardPort } from "./dashboard.service.ts";
+import type { DashboardOut, DashboardPeriod, DashboardPort } from "./dashboard.service.ts";
 
 /** The pg error code, wrapped by the driver in `cause`. */
 const pgCode = (error: unknown): string | undefined => {
@@ -17,13 +17,13 @@ const pgCode = (error: unknown): string | undefined => {
 export class DashboardRepo implements DashboardPort {
   constructor(private readonly db: Db) {}
 
-  async read(actor: Actor, period: DashboardPeriod, at: Date): Promise<DashboardBody> {
+  async read(actor: Actor, period: DashboardPeriod, at: Date): Promise<DashboardOut> {
     try {
       return await this.db.withActor(actor, async (tx) => {
         const r = await tx.execute(
           sql`select core.dashboard(${period}, ${at.toISOString()}::timestamptz) as body`,
         );
-        return (r.rows[0] as { body: DashboardBody }).body;
+        return (r.rows[0] as { body: DashboardOut }).body;
       });
     } catch (error) {
       if (pgCode(error) === "42501") throw new ApiError("ACCESS_DENIED");

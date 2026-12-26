@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import { Ajv2020 } from "ajv/dist/2020.js";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { parse } from "yaml";
 import { createApp } from "../app.ts";
 import { createRedis, type Redis } from "../auth/redis.ts";
@@ -14,14 +14,15 @@ import { DbIdempotencyStore } from "../http/idempotency-db.ts";
 import { bundledSpecPath } from "../http/spec.ts";
 import { merchantsOptions } from "../merchants/wiring.ts";
 import { mergeOptions } from "../pricing/wiring.ts";
+import { IndicatorsRepo } from "../reports/indicators.repo.ts";
 import { reportsOptions } from "../reports/wiring.ts";
 import { account, seedMission } from "./cash-seed.ts";
 import { codMerchant, countSession } from "./cod-seed.ts";
 import { startRedis, startTestDb, type TestDb } from "./harness.ts";
 import { indicatorSeed, type Order } from "./indicators-seed.ts";
 
-// BO-01, GES-04, R708, DR02: the money block of the dashboard (A01) is the figures of the indicators (A30), against a real database and
-// Redis (needs Docker). The clock is fixed and every expected figure is worked out by hand from the rows below.
+// BO-01, GES-04, R708, DR02: the money of the dashboard (A01), read on its own route, is the figures of the indicators (A30), against a
+// real database and Redis (needs Docker). The clock is fixed and every expected figure is worked out by hand from the rows below.
 
 const ORIGIN = "https://gofast.example";
 const NOW = "2026-12-30T11:00:00.000Z";
@@ -33,6 +34,10 @@ let appDb: Db;
 let app: NestFastifyApplication;
 /** The API clock (RV-08), moved by some tests. */
 let clock = new Date(NOW);
+/** The money is kept for a minute by the API clock: a test that changes data or counts reads lets it pass. */
+const passAMinute = () => {
+  clock = new Date(clock.getTime() + 60_000);
+};
 let accountant: { id: string; cookie: string };
 const { q, one, signIn, individual, order, end, invoiceOf, creditNote } = indicatorSeed({
   db: () => testDb,
@@ -43,15 +48,13 @@ const { q, one, signIn, individual, order, end, invoiceOf, creditNote } = indica
 type Json = Record<string, any>;
 const spec = parse(readFileSync(bundledSpecPath(), "utf8")) as Json;
 const ajv = new Ajv2020({ strict: false, validateSchema: false, validateFormats: false });
-const contractOf = (path: string) =>
-  ajv.compile({
+const contractOf = (path: Path) =>
+  (validators[path] ??= ajv.compile({
     ...spec.paths[path].get.responses["200"].content["application/json"].schema,
     components: spec.components,
-  });
-const validators = {
-  "/v1/dashboard": contractOf("/v1/dashboard"),
-  "/v1/indicators": contractOf("/v1/indicators"),
-};
+  }));
+type Path = "/v1/dashboard" | "/v1/dashboard/money" | "/v1/indicators";
+const validators: Partial<Record<Path, ReturnType<typeof ajv.compile>>> = {};
 
 const cookies: Record<string, string> = {};
 const get = (url: string, role: string) =>
@@ -61,15 +64,20 @@ const get = (url: string, role: string) =>
     remoteAddress: "10.27.0.6",
     headers: { cookie: `session=${cookies[role]}` },
   });
-async function read(path: keyof typeof validators, query: string, role: string): Promise<Json> {
+async function read(path: Path, query: string, role: string): Promise<Json> {
   const res = await get(`${path}${query}`, role);
   expect(res.statusCode, res.body).toBe(200);
   const body = res.json() as Json;
-  expect(validators[path](body), JSON.stringify(validators[path].errors)).toBe(true);
+  const validate = contractOf(path);
+  expect(validate(body), JSON.stringify(validate.errors)).toBe(true);
   return body;
 }
-const money = async (role = "management", query = "") =>
-  (await read("/v1/dashboard", query, role)).money as Json;
+/** The figures without `read_at`, which the tests of the minute check by itself. */
+const money = async (role = "management") => {
+  const { read_at, ...figures } = await read("/v1/dashboard/money", "", role);
+  expect(read_at).toEqual(expect.any(String));
+  return figures;
+};
 
 /** The driver collects the COD of the order, in a cash session of its own; `countedAt` null = still with the driver. */
 async function cod(o: Order, amount: number, countedAt: string | null) {
@@ -188,9 +196,56 @@ const DECEMBER = {
   cod_to_pay_out_millimes: 108_501,
 };
 
+describe("BO-01 GES-04: the dashboard's money has its own read", () => {
+  it("BO-01 GES-04: the dashboard reads no indicator, and the money is read once a minute for everyone", async () => {
+    // Pass-through: it counts the real reads of `gestion.indicators`.
+    const reads = vi.spyOn(IndicatorsRepo.prototype, "read");
+    try {
+      passAMinute();
+      for (const role of ["management", "operations", "admin"])
+        for (const query of ["", "?period=7d", "?period=30d"])
+          await read("/v1/dashboard", query, role);
+      expect(reads).toHaveBeenCalledTimes(0);
+
+      const first = await read("/v1/dashboard/money", "", "management");
+      expect(first.read_at).toBe(clock.toISOString());
+      clock = new Date(clock.getTime() + 59_999);
+      for (const role of ["management", "operations", "accountant", "admin"])
+        expect(await read("/v1/dashboard/money", "", role)).toEqual(first);
+      expect(reads).toHaveBeenCalledTimes(1);
+
+      clock = new Date(clock.getTime() + 1);
+      const second = await read("/v1/dashboard/money", "", "operations");
+      expect(second.read_at).toBe(clock.toISOString());
+      expect(reads).toHaveBeenCalledTimes(2);
+
+      passAMinute();
+      const [a, b] = await Promise.all([money("management"), money("admin")]);
+      expect(a).toEqual(b);
+      expect(reads).toHaveBeenCalledTimes(3);
+    } finally {
+      reads.mockRestore();
+    }
+  });
+
+  it("BO-01: a money read that fails leaves the dashboard up, and is not kept", async () => {
+    const reads = vi.spyOn(IndicatorsRepo.prototype, "read");
+    try {
+      passAMinute();
+      reads.mockRejectedValueOnce(new Error("indicators down"));
+      expect((await get("/v1/dashboard", "operations")).statusCode).toBe(200);
+      expect((await get("/v1/dashboard/money", "operations")).statusCode).toBe(500);
+      expect((await get("/v1/dashboard/money", "operations")).statusCode).toBe(200);
+      expect(reads).toHaveBeenCalledTimes(2);
+    } finally {
+      reads.mockRestore();
+    }
+  });
+});
+
 describe("BO-01 GES-04: the money of the dashboard is that of the indicators", () => {
-  it.each(["management", "operations", "admin"])(
-    "DR02: %s reads the same figures on both screens, whatever the period",
+  it.each(["management", "operations", "accountant", "admin"])(
+    "DR02: %s reads the same figures on both screens",
     async (role) => {
       const a30 = await read("/v1/indicators", "?month=2026-12", role);
       const same = {
@@ -199,11 +254,10 @@ describe("BO-01 GES-04: the money of the dashboard is that of the indicators", (
         cod_with_drivers_millimes: a30.cod.with_drivers_millimes,
         cod_to_pay_out_millimes: a30.cod.to_pay_out_millimes,
       };
-      for (const query of ["", "?period=today", "?period=7d", "?period=30d"]) {
-        const got = await money(role, query);
-        expect(got, query).toEqual(same);
-        expect(got, query).toEqual(DECEMBER);
-      }
+      passAMinute();
+      const got = await money(role);
+      expect(got).toEqual(same);
+      expect(got).toEqual(DECEMBER);
     },
   );
 
@@ -224,11 +278,12 @@ describe("BO-01 GES-04: the money of the dashboard is that of the indicators", (
 
   it("R708: collected COD changes the COD figures, never the revenue", async () => {
     await cod(later, 25_000, "2026-12-18T16:00:00Z");
+    passAMinute();
     expect(await money()).toEqual({ ...DECEMBER, cod_to_pay_out_millimes: 133_501 });
   });
 
-  it.each(["agent", "logistics", "customer_service"])(
-    "DR02: %s gets no `money` key and none of the amounts",
+  it.each(["management", "operations", "admin", "agent", "logistics", "customer_service"])(
+    "DR02: the dashboard of %s has no `money` key and none of the amounts",
     async (role) => {
       const body = await read("/v1/dashboard", "", role);
       expect("money" in body).toBe(false);
@@ -237,6 +292,21 @@ describe("BO-01 GES-04: the money of the dashboard is that of the indicators", (
         expect(raw).not.toContain(amount);
     },
   );
+
+  it.each(["agent", "logistics", "customer_service", "cashier", "hr", "driver", "merchant"])(
+    "DR02: %s gets 403 on the money, kept figures or not",
+    async (role) => {
+      await money();
+      const res = await get("/v1/dashboard/money", role);
+      expect(res.statusCode).toBe(403);
+      expect(res.body).not.toContain("millimes");
+    },
+  );
+
+  it("DR02: the money needs a session", async () => {
+    const res = await app.inject({ method: "GET", url: "/v1/dashboard/money" });
+    expect(res.statusCode).toBe(401);
+  });
 
   it.each(["accountant", "cashier", "hr", "driver", "individual", "merchant"])(
     "DR01: %s gets 403 on the dashboard",

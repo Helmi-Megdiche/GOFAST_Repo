@@ -362,6 +362,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "getCustomerRecord",
       "getCustomersReport",
       "getDashboard",
+      "getDashboardMoney",
       "getDelaysReport",
       "getDispatchMap",
       "getDocumentFile",

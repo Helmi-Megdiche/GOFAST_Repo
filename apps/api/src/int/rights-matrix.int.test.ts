@@ -2933,6 +2933,11 @@ const DEFS: Record<string, Def> = {
       url: "/v1/accounting-ledger?account=customers&from=2026-12-01&to=2026-12-31",
     }),
   },
+  // BO-01 (DR02): the money of the dashboard.
+  getDashboardMoney: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/dashboard/money" }),
+  },
   // BOR10 (GES-04): the indicators of screen A30.
   getIndicators: {
     success: 200,
