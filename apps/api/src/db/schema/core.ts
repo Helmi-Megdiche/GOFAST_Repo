@@ -236,6 +236,8 @@ export const pricingSettings = core.table("pricing_settings", {
   claimFlatCapMillimes: millimes("claim_flat_cap_millimes").notNull().default(100000),
   claimReopenDays: integer("claim_reopen_days").notNull().default(30),
   claimAnswerHours: integer("claim_answer_hours").notNull().default(48),
+  /** AL20 (0197): the number drivers call, as E.164 digits; NULL until set. */
+  driverManagerPhone: bigint("driver_manager_phone", { mode: "number" }),
   maxParcels: integer("max_parcels").notNull().default(10),
   maxParcelWeightG: integer("max_parcel_weight_g"),
   taxBasis: text("tax_basis"),
@@ -864,6 +866,8 @@ export const driverDevices = core.table("driver_devices", {
   /** 0106: unique among the phones in use only (`driver_devices_hash_active`). */
   deviceHash: text("device_hash").notNull(),
   pinHash: text("pin_hash").notNull(),
+  /** AL20 (0197): the last PIN change on this phone. */
+  pinChangedAt: timestamp("pin_changed_at", { withTimezone: true }),
   label: text("label"),
   enrolledAt: timestamp("enrolled_at", { withTimezone: true }).notNull().defaultNow(),
   lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
