@@ -266,6 +266,14 @@ suite() { # script
   check "a damaged device file: the message sends to remove, which cuts it live" bash -c '[[ "$1" == *"vpn.sh remove ali-phone"* ]]' _ "$OUT"
   : > "$CALLS"; run remove ali-phone
   check "remove a damaged device: its key is cut live and out of wg0.conf" bash -c 'grep -qxF "wg set wg0 peer $1 remove" "$2" && ! grep -qF "$1" "$3"' _ "$K1" "$CALLS" "$WG/wg0.conf"
+  for v in "" "PUBLIC_KEY=$K2" "ADDRESS=10.20"; do
+    ready; run add ali-phone "$K1"; run add ali-pc "$K2"; printf '%s\n' "$v" > "$WG/devices/ali-pc"; setup_ok VPN_PORT=40000
+    check "setup with a damaged device file ('${v%%=*}'): names that file, not a change of address" bash -c '[ "$1" != 0 ] && [[ "$2" == *"vpn.sh remove ali-pc"* && "$2" != *"cannot change"* ]]' _ "$RC" "$OUT"
+    : > "$CALLS"; run remove ali-pc
+    check "remove it: its key, read from wg0.conf, is cut live" bash -c '[ "$1" = 0 ] && grep -qxF "wg set wg0 peer $2 remove" "$3"' _ "$RC" "$K2" "$CALLS"
+    setup_ok; check "the setup after it restarts: the interface still ran the old port" called "systemctl restart wg-quick@wg0"
+    run add ali-new "$K3"; check "its address is not given again" conf_has "AllowedIPs = 10.20.30.4/32"
+  done
   for v in 'VPN_ADDRESS=10.20.30.1$(touch "$FAKE/ran")' "VPN_PORT=" "VPN_ENDPOINT=x y" "BACKOFFICE_PORT=18444;id"; do
     ready; printf '%s\n' "$v" >> "$WG/gofast-vpn.env"; before=$(snapshot)
     run check; check "damaged settings '$v': check refuses, runs nothing" bash -c '[ "$1" != 0 ] && [[ "$2" == *damaged* ]] && [ ! -e "$3/ran" ]' _ "$RC" "$OUT" "$T"
@@ -320,6 +328,8 @@ declare -a TWINS=(
   'endpoint|:'
   'boport|:'
   'change|:'
+  'recover|      :'
+  'recoveraddress|      :'
   'keepkey|  if true; then'
   'sysctl|  : > "$SYSCTL"'
   'restart|    :'

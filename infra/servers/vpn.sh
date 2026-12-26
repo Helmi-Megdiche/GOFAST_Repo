@@ -167,7 +167,8 @@ setup() {
   for f in "$DEVICES"/*; do
     [ -f "$f" ] || continue
     had=$(field ADDRESS "$f")
-    if [ -n "$had" ] && [ "${had%.*}" != "${address%.1}" ]; then
+    # A damaged address is not a change of address: render names that file.
+    if [[ "$had" =~ $re_ipv4 && "${had%.*}" != "${address%.1}" ]]; then
       die "VPN_ADDRESS cannot change while devices exist (vpn.sh list): remove them first" # MUT-change
     fi
   done
@@ -190,6 +191,12 @@ setup() {
   chmod 600 "$KEY"
   wg pubkey < "$KEY" > "$PUB"
   chmod 644 "$PUB"
+  # An interface that runs the old file needs a restart. The mark is set before the settings or wg0.conf change and goes only after the restart, so
+  # a run that stops anywhere in between is made good by the next one.
+  if [ -f "$CONF" ] && [ ! -e "$pending" ]; then
+    marked=1
+    : > "$pending" # MUT-restart
+  fi
   printf 'VPN_ADDRESS=%s\nVPN_ENDPOINT=%s\nVPN_PORT=%s\nBACKOFFICE_PORT=%s\n' "$address" "$endpoint" "$port" "$bo_port" > "$SETTINGS.new"
   mv "$SETTINGS.new" "$SETTINGS"
   S_ADDRESS=$address S_ENDPOINT=$endpoint S_PORT=$port S_BO_PORT=$bo_port
@@ -200,15 +207,9 @@ setup() {
   sysctl -q -p "$SYSCTL"
 
   log "WireGuard interface wg0"
-  # An interface that runs the old file needs a restart. The mark is set before the file changes and goes only after the restart, so
-  # a run that stops anywhere in between is made good by the next one.
-  if [ -f "$CONF" ] && [ ! -e "$pending" ]; then
-    marked=1
-    : > "$pending" # MUT-restart
-  fi
   write_conf || rc=$?
-  if [ "$rc" != 0 ] && [ "$marked" = 1 ]; then rm -f "$pending"; fi # nothing changed
-  [ "$rc" != 2 ] || die "cannot write $CONF"
+  [ "$rc" != 2 ] || die "cannot write $CONF" # the mark stays: the next command that writes the file may not be a setup
+  if [ "$rc" = 1 ] && [ "$marked" = 1 ]; then rm -f "$pending"; fi # nothing changed
   log "Firewall: the WireGuard port only (the back office's port is never opened)"
   ufw allow "$port/udp"
   systemctl enable --now wg-quick@wg0 9>&- # 9 is the lock: nothing that starts here may keep it
@@ -242,6 +243,7 @@ add() { # name public-key
     [ "$(field PUBLIC_KEY "$f")" != "$key" ] || die "that key is or was already used (${f##*/}): make a new one on the device" # MUT-samekey
     # The highest address ever given, removed devices included, so an old log line names one device.
     n=$(field ADDRESS "$f"); n=${n##*.} # MUT-reuse
+    [[ "$n" =~ ^[0-9]+$ ]] || continue
     if [ "$n" -gt "$max" ]; then max=$n; fi
   done < <(records)
   [ "$max" -lt 254 ] || die "no address left in ${S_ADDRESS%.1}.0/24"
@@ -267,6 +269,10 @@ add() { # name public-key
 
 trace() { logger -t gofast-vpn "$1 by=${SUDO_USER:-root}" || say "warning: not written to the system log: $1"; }
 
+peer_line() { # name field: that device's value in wg0.conf
+  sed -n "/^# $1\$/,/^AllowedIPs = /s/^$2 = //p" "$CONF"
+}
+
 cut_live() { # public key
   wg set wg0 peer "$1" remove
 }
@@ -280,6 +286,13 @@ remove() { # name
   if [ -f "$DEVICES/$name" ]; then
     key=$(field PUBLIC_KEY "$DEVICES/$name")
     address=$(field ADDRESS "$DEVICES/$name")
+    # A damaged file: wg0.conf still holds what the interface runs. The record is repaired, so its address is not given again.
+    if ! [[ "$key" =~ $re_key && "$address" =~ $re_ipv4 ]]; then
+      [[ "$key" =~ $re_key ]] || key=$(peer_line "$name" PublicKey) # MUT-recover
+      [[ "$address" =~ $re_ipv4 ]] || address=$(peer_line "$name" AllowedIPs) # MUT-recoveraddress
+      address=${address%/32}
+      printf 'PUBLIC_KEY=%s\nADDRESS=%s\n' "$key" "$address" > "$DEVICES/$name" || kept=1
+    fi
     # The connection first: nothing that fails below may keep it alive.
     if up; then
       cut_live "$key" || bad=1
