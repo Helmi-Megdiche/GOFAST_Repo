@@ -1034,6 +1034,44 @@ test("BO-12 DR21 live: a colleague's answer appears on A16 and what is typed, at
   await expect(credit(page).getByRole("combobox", { name: "Facture" })).toHaveValue(INVOICE);
 });
 
+test("BO-12 T30 live: an answer being typed when a colleague resolves the claim never becomes a note by itself", async ({
+  page,
+}) => {
+  const { api, fake, open, changed, delivered } = await liveSignIn(page);
+  await open("/fr/reclamations/T-2041");
+  await replyBox(page).fill("Bonjour, votre colis arrive demain.");
+  api.find("T-2041")!.state = "resolved";
+  changed("T-2041");
+  await delivered();
+  await page.clock.runFor(3000);
+  await expect(badge(page)).toHaveText("Résolue");
+  await expect(replyBox(page)).toHaveValue("Bonjour, votre colis arrive demain.");
+  await expect(page.getByRole("status").filter({ hasText: "Rouvrez-la" })).toBeVisible();
+  await expect(send(page)).toBeDisabled();
+  // Only the person makes it a note.
+  await chip(page, "Note interne").click();
+  await expect(noteBox(page)).toHaveValue("Bonjour, votre colis arrive demain.");
+  await expect(addNote(page)).toBeEnabled();
+  expect(sent(fake, "POST", "/v1/tickets/T-2041/messages")).toHaveLength(0);
+});
+
+test("BO-12 T30 live: a note box entered on a resolved claim stays one when a colleague reopens it", async ({
+  page,
+}) => {
+  const { api, open, changed, delivered } = await liveSignIn(page);
+  api.find("T-2041")!.state = "resolved";
+  await open("/fr/reclamations/T-2041");
+  await noteBox(page).focus();
+  api.find("T-2041")!.state = "open";
+  changed("T-2041");
+  await delivered();
+  await page.clock.runFor(3000);
+  await expect(badge(page)).toHaveText("Ouverte");
+  await noteBox(page).fill("À vérifier avec Sami.");
+  await expect(send(page)).toHaveCount(0);
+  await expect(addNote(page)).toBeEnabled();
+});
+
 test("BO-12 DR21 live: a new claim appears on A15, the loaded pages and the new-ticket dialog stay", async ({
   page,
 }) => {

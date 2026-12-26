@@ -28,7 +28,14 @@ export function Composer({ ticket, onChanged }: { ticket: Ticket; onChanged: () 
   const attachBox = useRef<HTMLDivElement>(null);
   const { busy, error, run } = useClaimStep<{ id: string }>();
   const noteOnly = ticket.contact !== null || ticket.state === "resolved";
-  const shown: Mode = noteOnly ? "note" : mode;
+  // An answer already started when a colleague resolves the claim (seen live) stays an answer, held until the claim is reopened or the
+  // person makes it a note: it never becomes one by itself.
+  const held =
+    ticket.state === "resolved" &&
+    ticket.contact === null &&
+    mode === "reply" &&
+    (text !== "" || files.files.length > 0);
+  const shown: Mode = noteOnly && !held ? "note" : mode;
   // Shown with a kept text once the person may no longer write; `can_act` is false on an archived claim.
   const closed = !ticket.can_act;
   if (closed && !text && !error && !files.files.length) return null;
@@ -56,6 +63,8 @@ export function Composer({ ticket, onChanged }: { ticket: Ticket; onChanged: () 
       (client, key) => sendMessage(client, ticket.ref, body, key),
       (refusal) => {
         if (refusal === "attachmentNotFound") files.expire();
+        // Said by the error: the text can only be a note now.
+        if (refusal === "resolved") setMode("note");
         onChanged();
       },
     );
@@ -70,7 +79,8 @@ export function Composer({ ticket, onChanged }: { ticket: Ticket; onChanged: () 
     <div className="flex flex-col gap-3 border-t border-line pt-4">
       {closed ? <Alert tone="info">{t("closed")}</Alert> : null}
       {!closed && ticket.contact ? <p className="text-sm text-muted">{t("contactOnly")}</p> : null}
-      {!closed && !ticket.contact && noteOnly ? (
+      {!closed && held ? <Alert tone="warning">{t("resolvedOnly")}</Alert> : null}
+      {!closed && !ticket.contact && noteOnly && !held ? (
         <p className="text-sm text-muted">{t("resolvedOnly")}</p>
       ) : null}
       {closed ? null : (
@@ -115,6 +125,8 @@ export function Composer({ ticket, onChanged }: { ticket: Ticket; onChanged: () 
           dir="auto"
           readOnly={closed || busy}
           value={text}
+          // The box keeps the kind it had when it was entered: a claim reopened meanwhile never makes a note an answer (T30).
+          onFocus={() => setMode(shown)}
           onChange={(e) => type(e.target.value)}
           className={shown === "note" ? "border-warning bg-warning-light" : ""}
         />
@@ -151,7 +163,7 @@ export function Composer({ ticket, onChanged }: { ticket: Ticket; onChanged: () 
         <Button
           className="ms-auto"
           onClick={() => void send()}
-          disabled={busy || closed || files.uploading}
+          disabled={busy || closed || held || files.uploading}
           aria-busy={busy}
         >
           {t(shown === "note" ? "addNote" : "send")}
