@@ -1714,6 +1714,9 @@ const ORDER_WRITER: Record<string, Rights> = {
         "assignee_id",
         "category",
         "closed_at",
+        "found_on", // 0199 (R801), as found_time and late_reason
+        "found_time",
+        "late_reason",
         "priority",
         "status",
         "updated_at",

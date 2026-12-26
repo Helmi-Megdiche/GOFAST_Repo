@@ -5794,7 +5794,9 @@
         "expense_ids": "Dépenses couvertes",
         "supplier": "Fournisseur",
         "reference": "Numéro de facture",
-        "note": "Note"
+        "note": "Note",
+        "found_on": "Date de la constatation",
+        "found_time": "Heure de la constatation"
       },
       "roles": {
         "driver": "Livreur",
@@ -6052,7 +6054,14 @@
         "release": "Rendre",
         "resolve": "Résoudre",
         "reopen": "Rouvrir",
-        "reopenableUntil": "Réouverture possible jusqu'au <date></date>."
+        "reopenableUntil": "Réouverture possible jusqu'au <date></date>.",
+        "toDated": {
+          "title": "Changer le sujet : {category}",
+          "text": "Pour un dommage ou une perte, indiquez quand le client l'a constaté. Le client voit cette date.",
+          "late": "Cette réclamation a été faite après le délai. Pour changer quand même le sujet, saisissez le motif.",
+          "submit": "Changer le sujet",
+          "cancel": "Annuler"
+        }
       },
       "client": {
         "title": "Client",
@@ -6173,7 +6182,8 @@
         "foundOnInvalid": "Cette date ou cette heure n'est pas valide.",
         "foundInFuture": "La date ou l'heure indiquée est dans le futur.",
         "foundBeforePickup": "Cette date est antérieure à la prise en charge du colis par GOFAST.",
-        "reportedLate": "Le délai pour signaler est dépassé. Pour ouvrir quand même ce ticket, saisissez le motif."
+        "reportedLate": "Le délai pour signaler est dépassé. Pour ouvrir quand même ce ticket, saisissez le motif.",
+        "foundAlreadyStated": "Une date de constatation vient d'être enregistrée. Actualisez la page."
       },
       "files": {
         "attach": "Joindre",
@@ -7708,7 +7718,8 @@
         "errors": {
           "linkNotFound": "Cet élément est introuvable. Choisissez-en un autre.",
           "forbidden": "Vous n'avez pas le droit d'ajouter ce type de document.",
-          "scanDown": "L'antivirus ou le stockage des fichiers ne répond pas. Réessayez."
+          "scanDown": "L'antivirus ou le stockage des fichiers ne répond pas. Réessayez.",
+          "unsure": "Nous ne savons pas si le fichier est arrivé. Renvoyez le même fichier : il ne sera pas ajouté deux fois."
         }
       },
       "vehicleFilter": {

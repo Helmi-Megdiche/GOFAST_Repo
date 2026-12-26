@@ -639,6 +639,18 @@ test("GES-10 R202 a file whose answer was lost, given up: the notice asks to che
   await inDialog(page, "Ajouter").click();
   await expect(dialog(page)).toContainText("nous ne savons pas si le fichier est arrivé");
   await expect(dialog(page)).not.toContainText("n'a pas été envoyé");
+  await expect(
+    dialog(page).getByRole("alert").filter({
+      hasText:
+        "Nous ne savons pas si le fichier est arrivé. Renvoyez le même fichier : il ne sera pas ajouté deux fois.",
+    }),
+  ).toBeVisible();
+  await expect(dialog(page)).not.toContainText("L'envoi n'a pas abouti");
+  // the same file sent again keeps its key
+  files.answers.push("abort");
+  await inDialog(page, "Renvoyer le fichier").click();
+  await expect.poll(() => files.uploads.length).toBe(2);
+  expect(files.uploads[1]!.key).toBe(files.uploads[0]!.key);
   // another file is chosen, then given up: the first one may still be stored
   await pick(page);
   await expect(dialog(page)).toContainText("nous ne savons pas si le fichier est arrivé");

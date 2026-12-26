@@ -13,7 +13,7 @@ export type PaymentListOut = components["schemas"]["PaymentList"];
 export type PaymentCreateIn = components["schemas"]["PaymentCreateRequest"];
 export type PaymentCancelIn = components["schemas"]["PaymentCancelRequest"];
 export type PaymentStatusOut = components["schemas"]["PaymentStatus"];
-export type PaymentMethodOut = components["schemas"]["PaymentMethod"];
+export type PaymentMethodReadOut = components["schemas"]["PaymentMethodRead"];
 
 export type PaymentListQuery = {
   invoiceId?: string;
@@ -21,7 +21,7 @@ export type PaymentListQuery = {
   /** BO-10: a company id, or a private customer's account id. */
   customerRecordId?: string;
   status?: PaymentStatusOut;
-  method?: PaymentMethodOut;
+  method?: PaymentMethodReadOut;
   /** Days in Africa/Tunis, `YYYY-MM-DD`. */
   from?: string;
   to?: string;

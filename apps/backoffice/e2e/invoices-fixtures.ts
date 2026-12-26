@@ -370,7 +370,7 @@ export function invoiceApi(
   };
   const page = <T>(items: T[], query: URLSearchParams) => {
     const from = Number(query.get("cursor") ?? 0);
-    const to = from + state.pageSize;
+    const to = from + Math.min(state.pageSize, Number(query.get("limit") ?? state.pageSize));
     return {
       status: 200,
       body: { items: items.slice(from, to), next_cursor: to < items.length ? String(to) : null },
@@ -599,9 +599,11 @@ export function invoiceApi(
     if (method === "GET" && path === "/v1/payments") {
       const invoiceId = query.get("invoice_id");
       const mode = query.get("method");
+      const status = query.get("status");
       return page(
         state.payments
           .filter((p) => !invoiceId || p.invoice_id === invoiceId)
+          .filter((p) => !status || p.status === status)
           .filter((p) => !mode || p.method === mode),
         query,
       );

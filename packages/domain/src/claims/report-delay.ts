@@ -55,7 +55,7 @@ export function findingProblem(
 
 export type ReportFacts = {
   category: string;
-  /** Null for a claim opened before the date was asked, or moved to this category by staff. */
+  /** Null for a claim opened or moved to this category by staff before the date was asked. */
   finding: Finding | null;
   deliveredAtMs: number | null;
   /** When GOFAST validated the loss of a parcel of the order (R801's finding on our side). Read for a loss only. */

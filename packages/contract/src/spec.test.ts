@@ -6101,11 +6101,14 @@ describe("BOR2: claims for staff (BO-12, R804)", () => {
     }
   });
 
-  it("an update names at least one field and nothing else than the four", () => {
+  it("an update names at least one field and nothing else than the four and the finding (R801)", () => {
     expect(schemas.TicketUpdate).toMatchObject({ minProperties: 1, additionalProperties: false });
     expect(Object.keys((schemas.TicketUpdate as Json).properties as Json).sort()).toEqual([
       "assignee_id",
       "category",
+      "found_on",
+      "found_time",
+      "late_reason",
       "priority",
       "state",
     ]);

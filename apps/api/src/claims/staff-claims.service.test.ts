@@ -101,3 +101,68 @@ describe("T48 R801: staff opening a claim late", () => {
     });
   });
 });
+
+describe("T48 R801 BO-12: a claim moved to damage or loss", () => {
+  const HOUR = 3_600_000;
+  const updating = (body: object) => {
+    let sent: { changes: object; report: Parameters<StaffClaimsPort["update"]>[4] } | undefined;
+    const port = {
+      update: async (...[, , changes, , report]: Parameters<StaffClaimsPort["update"]>) => {
+        sent = { changes, report };
+        throw new Error("stop");
+      },
+    } as unknown as StaffClaimsPort;
+    const done = new StaffClaimsService({ port, now: () => NOW }).update(actor, "T-1", body);
+    return done.catch((e: unknown) => {
+      if (!sent) throw e;
+      return sent;
+    });
+  };
+
+  it.each([
+    [{ found_on: "2026-12-01" }, [["found_on", "notAllowed"]]],
+    [
+      { category: "delay", found_time: "10:00", late_reason: "a" },
+      [
+        ["found_time", "notAllowed"],
+        ["late_reason", "notAllowed"],
+      ],
+    ],
+    [{ category: "loss", late_reason: "a" }, [["found_on", "required"]]],
+    [{ category: "loss", found_on: "2026-02-30" }, [["found_on", "invalid"]]],
+    [
+      { category: "loss", found_on: "2026-12-01", late_reason: " " },
+      [["late_reason", "minLength"]],
+    ],
+  ])("T48 R801 BO-12: %j is 400 before the database", async (body, fields) => {
+    await expect(updating(body)).rejects.toMatchObject({
+      code: "VALIDATION_FAILED",
+      fields: fields.map(([name, reason]) => ({ name, reason })),
+    });
+  });
+
+  it("T48 R801 BO-12: late is judged against the claim's opening, the future against now", async () => {
+    const { report } = (await updating({
+      category: "damage",
+      found_on: "2026-12-01",
+      late_reason: " Appel ",
+    })) as { report: (reportedAt: Date) => Report };
+    const dates = {
+      orderedAt: new Date(NOW.getTime() - 30 * 24 * HOUR),
+      pickedUpAt: null,
+      deliveredAt: null,
+      lossValidatedAt: null,
+      reportDelayHours: 48,
+    };
+    expect(report(NOW).judge(dates)).toEqual({ lateReason: "Appel" });
+    // Opened within 48 hours of the finding.
+    expect(report(new Date(Date.UTC(2026, 11, 2))).judge(dates)).toEqual({ lateReason: null });
+  });
+
+  it("T48 R801 BO-12: with no found_on nothing is judged", async () => {
+    expect((await updating({ category: "damage" })) as object).toMatchObject({
+      changes: { category: "damage" },
+      report: undefined,
+    });
+  });
+});
