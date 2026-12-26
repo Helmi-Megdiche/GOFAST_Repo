@@ -293,7 +293,11 @@ function Counted({
       {session.countReason === null ? null : (
         <p className="text-sm">{t("cashierReason", { reason: session.countReason })}</p>
       )}
-      {unanswered(session) ? <p className="text-sm font-semibold">{t("settledWithout")}</p> : null}
+      {unanswered(session) ? (
+        <p className="text-sm font-semibold">
+          {t(gap === 0 ? "closedUnconfirmed" : "settledWithout")}
+        </p>
+      ) : null}
       {due === null ? null : (
         <p className="text-sm font-semibold">
           {t.rich(at >= Date.parse(due) ? "answerOverdue" : "answerBefore", {
@@ -356,7 +360,9 @@ function Done({ session }: { session: CashSession }) {
             ? (["gapPendingTitle", "gapPendingBody"] as const)
             : (["lateTitle", "gapPendingBody"] as const);
   const title = t(titleKey);
-  const body = bodyKey === null ? null : t(bodyKey);
+  // WA8: with no gap nothing was decided before their late answer.
+  const body =
+    bodyKey === null ? null : t(late && session.gapMillimes === 0 ? "lateClosedBody" : bodyKey);
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col items-center gap-2 text-center">
