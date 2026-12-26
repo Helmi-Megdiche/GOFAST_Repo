@@ -12,17 +12,24 @@ export function QueueTable({
   answer,
   query,
   openedOn,
+  onPage,
 }: {
   answer: Extract<QueueAnswer, { status: "ok" }>;
   query: QueueQuery;
   /** The list of one customer (A11): under this heading, the day each claim was opened replaces the Client column. */
   openedOn?: string;
+  /** One more page is on screen (A15 reads as many again on a live event). */
+  onPage?: () => void;
 }) {
   const t = useTranslations("backoffice.claims");
   const customers = useTranslations("backoffice.customers");
   const category = useCategoryLabel();
   const now = useNow();
-  const paged = usePagedList(answer, (client, cursor) => fetchQueue(client, query, cursor));
+  const paged = usePagedList(answer, async (client, cursor) => {
+    const page = await fetchQueue(client, query, cursor);
+    if (page.status === "ok") onPage?.();
+    return page;
+  });
   return (
     <>
       {paged.items.length === 0 ? (

@@ -1334,3 +1334,75 @@ describe("BO-16 R804: a claim that waits 48 h for an answer", () => {
     });
   });
 });
+
+describe("BO-12 DR21: claims live (`claim.changed`)", () => {
+  const READERS = [
+    "accountant",
+    "admin",
+    "agent",
+    "customer_service",
+    "logistics",
+    "management",
+    "operations",
+  ];
+  const HANDLERS = ["admin", "agent", "customer_service", "operations"];
+  const events = async (ref: string) =>
+    (
+      await q(
+        `select payload from core.outbox
+          where topic = 'live' and payload->>'name' = 'claim.changed' and payload->'data'->>'ticket_ref' = $1`,
+        [ref],
+      )
+    ).rows.map((r) => r.payload as Json);
+  /** How many events `write` adds for the claim; each carries the ref only, and `roles` as its whole audience. */
+  const emitted = async (ref: string, write: () => Promise<unknown>, roles = READERS) => {
+    const before = (await events(ref)).length;
+    await write();
+    const after = await events(ref);
+    for (const e of after) {
+      expect(e.data).toEqual({ ticket_ref: ref });
+      expect(Object.keys(e.audience)).toEqual(["roles"]);
+      expect([...e.audience.roles].sort()).toEqual(roles);
+    }
+    return after.length - before;
+  };
+  const ok = async (r: Promise<Res>) => expect((await r).statusCode).toBeLessThan(300);
+
+  it("BO-12 DR21: a claim, an answer, a note, a priority and a status each tell the roles that read claims", async () => {
+    const me = await account("individual");
+    const agent = await account("agent");
+    const { code } = await order(me);
+    let ref = "";
+    await (async () => (ref = await open(me, code)))();
+    expect(await events(ref)).not.toHaveLength(0);
+    expect(await emitted(ref, () => ok(say(agent, ref, "Nous vérifions.")))).toBeGreaterThan(0);
+    expect(
+      await emitted(ref, () => ok(say(agent, ref, "Note", { internal: true }))),
+    ).toBeGreaterThan(0);
+    expect(await emitted(ref, () => ok(patch(agent, ref, { priority: "high" })))).toBe(1);
+    expect(await emitted(ref, () => ok(patch(agent, ref, { state: "resolved" })))).toBe(1);
+  });
+
+  it("BO-12 DR21: a contact request tells the roles that handle claims only", async () => {
+    const agent = await account("agent");
+    let ref = "";
+    await (async () => (ref = await contactRequest()))();
+    expect(await events(ref)).not.toHaveLength(0);
+    expect(await emitted(ref, () => ok(patch(agent, ref, { priority: "high" })), HANDLERS)).toBe(1);
+  });
+
+  it("BO-12: a write that changes nothing and a change rolled back tell nobody", async () => {
+    const me = await account("individual");
+    const { code } = await order(me);
+    const ref = await open(me, code);
+    const same = () => q("update core.tickets set priority = priority where ref = $1", [ref]);
+    expect(await emitted(ref, same)).toBe(0);
+    const rolledBack = async () => {
+      await q("begin");
+      await q("update core.tickets set priority = 'critical' where ref = $1", [ref]);
+      expect(await events(ref)).not.toHaveLength(0);
+      await q("rollback");
+    };
+    expect(await emitted(ref, rolledBack)).toBe(0);
+  });
+});
