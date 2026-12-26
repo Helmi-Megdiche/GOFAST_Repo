@@ -546,6 +546,8 @@ export const parcels = core.table("parcels", {
   status: text("status").notNull().default("to_collect"),
   /** INV4 R606 (0069): who caused the return (`none`, `gofast`); set by `core.hand_back_parcel`. */
   returnFault: text("return_fault"),
+  /** WA5 (0202): the driver who disappeared with it, until staff get it back or the parcel ends. */
+  recoverFrom: uuid("recover_from").references(() => accounts.id),
   createdAt: createdAt(),
   updatedAt: tstz("updated_at").notNull().defaultNow(),
 });

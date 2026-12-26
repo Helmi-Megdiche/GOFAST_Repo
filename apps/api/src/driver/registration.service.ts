@@ -57,7 +57,13 @@ const toItem = (r: Row): Item => ({
   access_closed_at: stamp(r.access_closed_at),
 });
 
-const DRIVER_REFUSALS = ["openMission", "parcelsHeld", "openCashSession", "accessClosed"];
+const DRIVER_REFUSALS = [
+  "openMission",
+  "parcelsHeld",
+  "openCashSession",
+  "accessClosed",
+  "workChanged",
+];
 
 /** ZB3: what the definers of 0185 refuse on the driver, every reason at once (the hint, comma-separated). */
 export function driverRefusal(error: unknown): ApiError | undefined {
@@ -207,6 +213,20 @@ export class RegistrationService {
       actor,
       id,
       sql`select core.close_driver(${id}::uuid, ${this.now().toISOString()}::timestamptz)`,
+    );
+  }
+
+  /** WA5: the driver cannot be reached. The definer releases the work, declares the open cash as 0 and closes the access, in one transaction. */
+  closeUnreachable(
+    actor: Actor,
+    id: string,
+    body: Schemas["DriverCloseUnreachable"],
+  ): Promise<Item> {
+    check(bad("reason", body.reason, false));
+    return this.write(
+      actor,
+      id,
+      sql`select core.close_unreachable_driver(${id}::uuid, ${body.reason}, ${this.now().toISOString()}::timestamptz)`,
     );
   }
 

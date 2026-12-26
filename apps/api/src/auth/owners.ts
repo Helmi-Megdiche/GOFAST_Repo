@@ -492,6 +492,7 @@ const DRIVER = new Set([
   "cancelDriverPhoneRegistration",
   "updateDriver",
   "closeDriverAccess",
+  "closeUnreachableDriver",
   "reopenDriverAccess",
   // GH-62: the definers of 0121 read the stored role themselves.
   "listDriverApplications",

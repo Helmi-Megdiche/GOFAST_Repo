@@ -158,6 +158,7 @@ describe("Schemathesis against the contract: drivers, their phones, missions and
         "cancelDriverPhoneRegistration",
         "updateDriver",
         "closeDriverAccess",
+        "closeUnreachableDriver",
         "reopenDriverAccess",
       ],
       ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],

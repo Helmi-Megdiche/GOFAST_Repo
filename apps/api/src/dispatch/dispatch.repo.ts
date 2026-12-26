@@ -88,6 +88,7 @@ const lockedOf = (j: Json): LockedParcel => ({
   parcelStatus: j.parcel_status as ParcelStatus,
   attempts: Number(j.attempts),
   attemptsMax: Number(j.attempts_max),
+  toRecover: j.to_recover === true,
   pickupOpen: j.pickup_open === true,
   weightDeclaredG: Number(j.weight_declared_g),
   weightMeasuredG: j.weight_measured_g == null ? null : Number(j.weight_measured_g),
@@ -99,7 +100,11 @@ const lockedAssignOf = (j: Json): LockedAssign => ({
   driverEligible: j.driver_eligible === true,
   driverReasons: (j.driver_reasons as string[] | undefined) ?? [],
   activeMission: j.active_mission ? (j.active_mission as LockedAssign["activeMission"]) : null,
-  parcels: j.parcels as LockedAssign["parcels"],
+  parcels: (j.parcels as Json[]).map((p) => ({
+    status: p.status as LockedAssign["parcels"][number]["status"],
+    attempts: Number(p.attempts),
+    toRecover: p.to_recover === true,
+  })),
   attemptsMax: Number(j.attempts_max),
 });
 const lockedMissionOf = (j: Json): LockedMission => {
@@ -323,9 +328,11 @@ export class DispatchRepo implements DispatchPort {
       if (decision.kind === "replay") return decision.parcel;
       const done = await first(
         tx,
-        decision.kind === "handBack"
-          ? sql`select core.hand_back_parcel(${parcelId}::uuid, ${decision.from}, ${decision.orderFrom}, ${decision.orderTo}, ${decision.fault}, ${decision.reasonNote}, ${now().toISOString()}::timestamptz) as r`
-          : sql`select core.move_parcel(${parcelId}::uuid, ${decision.from}, ${decision.to}, ${decision.orderFrom}, ${decision.orderTo}, ${decision.reasonNote}, ${now().toISOString()}::timestamptz) as r`,
+        decision.kind === "recover"
+          ? sql`select core.recover_returning_parcel(${parcelId}::uuid, ${now().toISOString()}::timestamptz) as r`
+          : decision.kind === "handBack"
+            ? sql`select core.hand_back_parcel(${parcelId}::uuid, ${decision.from}, ${decision.orderFrom}, ${decision.orderTo}, ${decision.fault}, ${decision.reasonNote}, ${now().toISOString()}::timestamptz) as r`
+            : sql`select core.move_parcel(${parcelId}::uuid, ${decision.from}, ${decision.to}, ${decision.orderFrom}, ${decision.orderTo}, ${decision.reasonNote}, ${now().toISOString()}::timestamptz) as r`,
       );
       return {
         id: done.id as string,

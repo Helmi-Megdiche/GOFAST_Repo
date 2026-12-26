@@ -39,6 +39,7 @@ const locked = (over: Partial<LockedParcel> = {}): LockedParcel => ({
   ],
   openDeclaration: null,
   pickupOpen: false,
+  toRecover: false,
   weightDeclaredG: 800,
   weightMeasuredG: null,
   ...over,
@@ -88,7 +89,7 @@ function port(facts: LockedParcel | LockedLoss) {
       return {
         id,
         order_id: "o1",
-        status: d.kind === "handBack" ? "returned" : d.to,
+        status: d.kind === "handBack" ? "returned" : d.kind === "recover" ? "returning" : d.to,
         attempts: 1,
       };
     },
@@ -1064,5 +1065,37 @@ describe("BOR6 BO-08 DR10: the depot and the scale", () => {
     expect((await run(taken(), weigh("taken", 1301)))[1]).toEqual([
       { kind: "weigh", from: "taken", weightG: 1301, over: true },
     ]);
+  });
+});
+
+describe("WA5 (DR10): a parcel a driver who disappeared still has", () => {
+  const lost = (parcelStatus: LockedParcel["parcelStatus"]) =>
+    port(locked({ toRecover: true, parcelStatus, attempts: 2 }));
+
+  it("WA5: retry and return are refused toRecover, also on a parcel already returning; nothing written", async () => {
+    for (const [status, move] of [
+      ["delivery_failed", "retry"],
+      ["delivery_failed", "return"],
+      ["returning", "return"],
+    ] as const) {
+      const p = lost(status);
+      const work =
+        move === "retry"
+          ? p.service.retry(ops("u1"), "p1", { from: status })
+          : p.service.returnParcel(ops("u1"), "p1", { from: status, reason: "x" });
+      expect(await reasonOf(work)).toEqual(["STATE_CONFLICT", "from", "toRecover"]);
+      expect(p.writes).toEqual([]);
+    }
+  });
+
+  it("WA5: receive takes it to the depot whatever its tries; one that is returning is only recovered", async () => {
+    const failed = lost("delivery_failed");
+    await failed.service.receive(ops("u1"), "p1", { from: "delivery_failed" });
+    expect(failed.writes).toMatchObject([{ kind: "move", to: "at_depot" }]);
+    const back = lost("returning");
+    expect(await back.service.receive(ops("u1"), "p1", { from: "returning" })).toMatchObject({
+      status: "returning",
+    });
+    expect(back.writes).toEqual([{ kind: "recover" }]);
   });
 });

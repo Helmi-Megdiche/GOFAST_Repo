@@ -1285,7 +1285,7 @@ describe("the steps: handover, count, confirm, resolve (T27, DR28, DR29, EX17, C
       )
     ).filter(
       (f) =>
-        /cash|reconcile/.test(f.proname) &&
+        /cash|reconcile|unanswered/.test(f.proname) &&
         ![
           "cash_append_only",
           "cash_entries_guard",
@@ -1315,6 +1315,8 @@ describe("the steps: handover, count, confirm, resolve (T27, DR28, DR29, EX17, C
       expect.arrayContaining([
         ...app,
         "reconcile_cash",
+        "close_unanswered_counts", // WA8 (0202)
+        "declare_unreachable_cash", // WA5 (0202): fastgo_driver_writer only, never the app
         "cash_session_json",
         "cash_lock_driver",
         "cash_offer",
@@ -1331,7 +1333,11 @@ describe("the steps: handover, count, confirm, resolve (T27, DR28, DR29, EX17, C
         app.has(f.proname),
         false,
       ]);
-      expect([f.proname, f.worker]).toEqual([f.proname, f.proname === "reconcile_cash"]);
+      expect([f.proname, f.worker]).toEqual([
+        f.proname,
+        // WA8 (0202): the worker also closes the right counts nobody confirmed
+        f.proname === "reconcile_cash" || f.proname === "close_unanswered_counts",
+      ]);
       if (f.def) expect(f.cfg).toContain("search_path=pg_catalog, core, gestion, pg_temp");
     }
   });

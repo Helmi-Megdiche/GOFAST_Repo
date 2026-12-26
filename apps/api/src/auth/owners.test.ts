@@ -270,6 +270,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "closeFormerMember",
       "closeMe",
       "closeMerchantQuote",
+      "closeUnreachableDriver", // WA5
       "confirmCashCount",
       "confirmOrder",
       "contractMerchantQuote",

@@ -432,6 +432,7 @@ export class DispatchReads {
       lost_damaged: 0,
       agent_validation: 0,
       price_answer: 0,
+      to_recover: 0,
     };
     for (const r of tabs) counts[r.tab as ParcelTab] = Number(r.n);
     return {
@@ -514,6 +515,7 @@ export class DispatchReads {
             },
       sender_name: (p.sender_name as string | null) ?? null,
       recipient_name: (p.recipient_name as string | null) ?? null,
+      recover_from: (p.recover_from as Schemas["ParcelDetail"]["recover_from"]) ?? null,
       next_action: (p.next_action as Schemas["ParcelNextAction"]) ?? null,
       deadline_at: timeOrNull(p.deadline_at),
       claim_ref: (p.claim_ref as string | null) ?? null,

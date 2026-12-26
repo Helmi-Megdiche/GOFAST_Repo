@@ -9,6 +9,7 @@ import { createApp } from "../app.ts";
 import { createRedis, type Redis } from "../auth/redis.ts";
 import { SessionStore } from "../auth/sessions.ts";
 import { authOptions } from "../auth/wiring.ts";
+import { runCashReconcile } from "../cash/cash-reconcile.ts";
 import { cashOptions } from "../cash/wiring.ts";
 import { Db } from "../db/index.ts";
 import { DbIdempotencyStore } from "../http/idempotency-db.ts";
@@ -614,5 +615,94 @@ describe("R706 T46 GH-466: the weekly control of a gap settled without the drive
     expect(await rows("select * from gestion.weekly_checks where week_start = $1", [W])).toEqual(
       marked,
     );
+  });
+});
+
+// WA8 (migration 0202, PROVISIONAL): a count with NO gap that the driver never confirms is closed by the worker after the same delay.
+describe("R702 WA8: a right count the driver never confirms is closed, not confirmed by the driver", () => {
+  const pass = async (at: string) => {
+    const worker = new Db(testDb.url("fastgo_worker"), 1);
+    try {
+      await runCashReconcile(worker, () => new Date(at));
+    } finally {
+      await worker.close();
+    }
+  };
+  const stored = async (s: string) =>
+    (
+      await rows(
+        "select status, settled_without_driver, closed_at, resolved_by, driver_agreed from gestion.cash_sessions where id = $1",
+        [s],
+      )
+    )[0]!;
+  const answer = (who: Who, s: string, agree: boolean) =>
+    call("POST", `${URL_OF(s)}/confirm`, who.cookie, agree ? { agree } : { agree, reason: "non" });
+
+  it("R702 WA8: at the delay minus 1 ms nothing moves; at the delay it closes once, audited by nobody; a gap is never touched", async () => {
+    const right = await countedSession(5000);
+    const short = await countedSession(4500);
+    await pass(BEFORE_DUE);
+    expect(await stored(right.session)).toMatchObject({ status: "counted", closed_at: null });
+    await pass(DUE);
+    expect(await stored(right.session)).toMatchObject({
+      status: "closed",
+      settled_without_driver: true,
+      closed_at: new Date(DUE),
+      resolved_by: null,
+      driver_agreed: null,
+    });
+    expect(await stored(short.session)).toMatchObject({
+      status: "counted",
+      settled_without_driver: false,
+      closed_at: null,
+    });
+    await pass(DUE);
+    expect(
+      await rows(
+        "select actor_id, actor_role from gestion.audit_events where action = 'cashClosedUnconfirmed' and entity_id = $1",
+        [right.session],
+      ),
+    ).toEqual([{ actor_id: null, actor_role: null }]);
+    clock = new Date(DUE);
+    const read = await call("GET", URL_OF(right.session), right.driver.cookie);
+    expect(read.json()).toMatchObject({
+      status: "closed",
+      settled_without_driver: true,
+      resolution: null,
+      driver_confirmed_at: null,
+    });
+  });
+
+  it("R702 T27 WA8: the late answer is kept and the session stays closed: agreed gives the receipts; disagreed raises the late alert, in the week of the answer", async () => {
+    const agreed = await countedSession(5000);
+    const disagreed = await countedSession(5000);
+    await pass(DUE);
+    clock = new Date("2026-12-08T10:00:00.000Z");
+    const yes = await answer(agreed.driver, agreed.session, true);
+    expect(yes.statusCode, JSON.stringify(yes.json())).toBe(200);
+    expect(validConfirm(yes.json()), JSON.stringify(validConfirm.errors)).toBe(true);
+    expect(yes.json()).toMatchObject({ status: "closed", driver_agreed: true });
+    expect(yes.json().receipts).toHaveLength(2);
+    const no = await answer(disagreed.driver, disagreed.session, false);
+    expect(no.json()).toMatchObject({
+      status: "closed",
+      driver_agreed: false,
+      settled_without_driver: true,
+      resolution: null,
+    });
+    expect(
+      await rows("select dedupe_key from gestion.staff_alerts where entity_id = $1", [
+        disagreed.session,
+      ]),
+    ).toEqual([{ dedupe_key: `cashGapLate:${disagreed.session}` }]);
+    const week = await call(
+      "GET",
+      "/v1/weekly-controls/2026-12-07",
+      (await as("management")).cookie,
+    );
+    expect(validWeek(week.json()), JSON.stringify(validWeek.errors)).toBe(true);
+    const listed = (week.json().cash_gaps as Json[]).map((g) => g.session_id);
+    expect(listed).toContain(disagreed.session);
+    expect(listed).not.toContain(agreed.session);
   });
 });

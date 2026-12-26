@@ -1777,6 +1777,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "id",
         "order_id",
         "position",
+        "recover_from", // WA5 (0202): the parcels of a driver who disappeared
         "size",
         "status",
         "weight_declared_g", // BOR6 R208 (0099): the parcel screen and the scale
@@ -1785,6 +1786,7 @@ const ORDER_WRITER: Record<string, Rights> = {
       // BOR6 (0099): weight_measured_g, written by weigh_parcel
       UPDATE: [
         "proof_level",
+        "recover_from",
         "return_fault",
         "size",
         "status",
@@ -2575,7 +2577,11 @@ const CASH_WRITER: Record<string, Rights> = {
   },
   "core.parcels": {
     // #437 (0097): `attempts`, a parcel with no try left does not leave (R304, R501)
-    c: { SELECT: ["attempts", "cod_millimes", "id", "order_id", "status"], UPDATE: ["updated_at"] },
+    // WA5 (0202): `recover_from`, nothing is collected for a parcel nobody has
+    c: {
+      SELECT: ["attempts", "cod_millimes", "id", "order_id", "recover_from", "status"],
+      UPDATE: ["updated_at"],
+    },
   },
   "core.pricing_settings": {
     c: {
@@ -2602,6 +2608,7 @@ const CASH_WRITER: Record<string, Rights> = {
         "counted_by",
         "counted_millimes",
         "declared_at",
+        "declared_by", // WA5 (0202)
         "declared_millimes",
         "driver_agreed",
         "driver_confirmed_at",
