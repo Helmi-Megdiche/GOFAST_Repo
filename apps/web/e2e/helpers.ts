@@ -120,3 +120,91 @@ export function watchCspViolations(page: Page): string[] {
   });
   return seen;
 }
+
+/** When the mock order below ended, after an earlier entry of the same status that must not be shown. */
+export const ENDED_AT = "2026-12-20T08:05:00.000Z";
+
+/**
+ * Ends the mock order FG-7K4M-2QXP: its status, its parcels (copies of its one parcel, one per status
+ * given) and, unless `history` is false, the history entries. The page must have shown the order once
+ * (the mock tables are then seeded); reload it after.
+ */
+export const endOrder = (
+  page: Page,
+  status: string,
+  parcelStatuses: string[],
+  { history = true } = {},
+) =>
+  page.evaluate(
+    ({ status, parcelStatuses, history, at }) => {
+      const table = (key: string) => JSON.parse(localStorage.getItem(key) ?? "{}");
+      const save = (key: string, value: unknown) =>
+        localStorage.setItem(key, JSON.stringify(value));
+      const code = "FG-7K4M-2QXP";
+      const orders = table("fg.mock.accountOrders");
+      const parcels = table("fg.mock.parcels");
+      const events = table("fg.mock.statusEvents");
+      const [id, parcel] = Object.entries(parcels).find(
+        ([, p]) => (p as { orderCode: string }).orderCode === code,
+      ) as [string, { index: number }];
+      delete parcels[id];
+      parcelStatuses.forEach((parcelStatus, i) => {
+        const copy = i === 0 ? id : `${id}-${i}`;
+        parcels[copy] = { ...parcel, id: copy, index: i + 1, status: parcelStatus };
+      });
+      orders[code].status = status;
+      if (history)
+        for (const [key, occurredAt] of [
+          ["earlier", "2026-12-19T07:00:00.000Z"],
+          ["ended", at],
+        ] as const)
+          events[`e2e-${key}`] = {
+            id: `e2e-${key}`,
+            subjectType: "order",
+            subjectId: code,
+            toStatus: status,
+            occurredAt,
+          };
+      save("fg.mock.accountOrders", orders);
+      save("fg.mock.parcels", parcels);
+      save("fg.mock.statusEvents", events);
+    },
+    { status, parcelStatuses, history, at: ENDED_AT },
+  );
+
+/** The five final states of an order, its one parcel then, and what the pages say of it. */
+export const ENDED_STATES = [
+  {
+    status: "delivered",
+    parcel: "handed_over",
+    text: { fr: "Votre colis est livré", en: "Your parcel is delivered", ar: "تم تسليم طردك" },
+  },
+  {
+    status: "partially_delivered",
+    parcel: "handed_over",
+    text: {
+      fr: "Une partie de vos colis est livrée",
+      en: "Some of your parcels are delivered",
+      ar: "تم تسليم جزء من طرودك",
+    },
+  },
+  {
+    status: "returned",
+    parcel: "returned",
+    text: {
+      fr: "Votre colis est rendu à l'expéditeur",
+      en: "Your parcel was returned to the sender",
+      ar: "تمت إعادة طردك إلى المرسل",
+    },
+  },
+  {
+    status: "lost",
+    parcel: "lost",
+    text: { fr: "Votre colis est perdu", en: "Your parcel is lost", ar: "فُقد طردك" },
+  },
+  {
+    status: "canceled",
+    parcel: "canceled",
+    text: { fr: "Votre commande est annulée", en: "Your order is canceled", ar: "تم إلغاء طلبك" },
+  },
+] as const;

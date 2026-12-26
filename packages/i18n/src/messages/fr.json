@@ -1731,6 +1731,12 @@
       "cod": "Le contre-remboursement n'est pas repris : ce formulaire ne le propose pas.",
       "continue": "Continuer",
       "cancel": "Annuler"
+    },
+    "ended": {
+      "delivered": "{count, plural, one {Votre colis est livré} other {Vos # colis sont livrés}}",
+      "partially_delivered": "Une partie de vos colis est livrée",
+      "returned": "{count, plural, one {Votre colis est rendu à l'expéditeur} other {Vos # colis sont rendus à l'expéditeur}}",
+      "lost": "{count, plural, one {Votre colis est perdu} other {Vos # colis sont perdus}}"
     }
   },
   "parcels": {
@@ -2096,7 +2102,9 @@
       "reply": {
         "label": "Votre réponse",
         "submit": "Envoyer",
-        "refresh": "Actualiser les échanges"
+        "refresh": "Actualiser les échanges",
+        "keptReopen": "Votre texte est gardé ici. Pour l'envoyer, rouvrez la réclamation.",
+        "keptClosed": "Votre texte est gardé ici, mais il ne peut plus être envoyé. Copiez-le dans une nouvelle réclamation."
       },
       "reopen": {
         "text": "Cette réclamation est close. Vous pouvez la rouvrir si le problème continue.",
@@ -10068,7 +10076,8 @@
       "ended": "Cette livraison est terminée : le créneau ne peut plus être choisi.",
       "error": "Nous n'avons pas pu enregistrer votre choix. Réessayez dans un instant."
     },
-    "keepCopy": "Gardez une capture d'écran : ce lien s'arrête {hours} h après la fin de la livraison."
+    "keepCopy": "Gardez une capture d'écran : ce lien s'arrête {hours} h après la fin de la livraison.",
+    "report": "Signaler un problème"
   },
   "cookies": {
     "label": "Mesure d'audience",

@@ -143,26 +143,17 @@ function Found({
               ))}
             </ul>
           </Card>
-          {claim.canReply ? (
-            <ReplyForm
-              reference={claim.ref}
-              onChanged={onChanged}
-              onRefresh={onRefresh}
-              onStale={(kind) => {
-                setNotice(kind);
-                onChanged();
-              }}
-            />
-          ) : null}
+          {/* Always there: a claim closed meanwhile must not throw away what was typed. */}
+          <ReplyForm
+            reference={claim.ref}
+            closed={!claim.canReply}
+            canReopen={claim.canReopen}
+            onChanged={onChanged}
+            onRefresh={onRefresh}
+            onStale={setNotice}
+          />
           {claim.canReopen ? (
-            <ReopenBlock
-              claim={claim}
-              onChanged={onChanged}
-              onStale={(kind) => {
-                setNotice(kind);
-                onChanged();
-              }}
-            />
+            <ReopenBlock claim={claim} onRefresh={onRefresh} setNotice={setNotice} />
           ) : null}
         </div>
 
@@ -262,11 +253,16 @@ function MessageItem({
 
 function ReplyForm({
   reference,
+  closed,
+  canReopen,
   onChanged,
   onRefresh,
   onStale,
 }: {
   reference: string;
+  /** No reply can be sent: the form only keeps what was typed, if anything. */
+  closed: boolean;
+  canReopen: boolean;
   onChanged: () => void;
   onRefresh: () => Promise<boolean>;
   onStale: (kind: "closedNow") => void;
@@ -319,7 +315,7 @@ function ReplyForm({
 
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    if (inFlight.current || !session) return;
+    if (closed || inFlight.current || !session) return;
     setProblem(null);
     setMaybeSent(false);
     setRefreshFailed(false);
@@ -368,7 +364,11 @@ function ReplyForm({
         attachments.clear();
         onChanged();
       } else if (result.status === "closed" || result.status === "archived") {
-        onStale("closedNow");
+        // Behind what is shown, as onReadAgain: a failed read keeps the page and the text.
+        const read = await onRefresh();
+        if (!stillHere(session.accountId)) return;
+        if (read) onStale("closedNow");
+        else setProblem(d("error.title"));
       } else if (result.status === "refused" && result.error === "attachmentsExpired") {
         if (lostSend.wasSent(files)) setMaybeSent(true);
         else {
@@ -393,13 +393,15 @@ function ReplyForm({
     release();
   };
 
+  if (closed && !message && attachments.rows.length === 0) return null;
+
   return (
     <Card>
       <form ref={formRef} onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
         <Field label={t("label")} error={error} required>
           <Textarea
             value={message}
-            readOnly={busy}
+            readOnly={busy || closed}
             onChange={(event) => setMessage(event.target.value)}
           />
         </Field>
@@ -424,13 +426,16 @@ function ReplyForm({
         <AttachmentsField
           attachments={attachments}
           blocked={filesBlocked}
-          locked={busy}
+          locked={busy || closed}
           actions={
-            <Button type="submit" aria-disabled={busy || undefined}>
-              {busy && attachments.rows.some(isPendingRow) ? n("sendingFiles") : t("submit")}
-            </Button>
+            closed ? null : (
+              <Button type="submit" aria-disabled={busy || undefined}>
+                {busy && attachments.rows.some(isPendingRow) ? n("sendingFiles") : t("submit")}
+              </Button>
+            )
           }
         />
+        {closed ? <Alert tone="info">{t(canReopen ? "keptReopen" : "keptClosed")}</Alert> : null}
       </form>
     </Card>
   );
@@ -438,14 +443,15 @@ function ReplyForm({
 
 function ReopenBlock({
   claim,
-  onChanged,
-  onStale,
+  onRefresh,
+  setNotice,
 }: {
   claim: ClaimDetail;
-  onChanged: () => void;
-  onStale: (kind: "notClosed") => void;
+  onRefresh: () => Promise<boolean>;
+  setNotice: (notice: Notice) => void;
 }) {
   const t = useTranslations("claims.detail.reopen");
+  const d = useTranslations("claims.detail");
   const e = useTranslations("claims.new.errors");
   const session = useSession();
   const locale = useLocale();
@@ -460,9 +466,14 @@ function ReopenBlock({
     try {
       const result = await claimsPort().reopen(session, claim.ref);
       if (!stillHere(session.accountId)) return;
-      if (result.status === "reopened") onChanged();
-      else if (result.status === "denied") setProblem(e("refused"));
-      else onStale("notClosed");
+      if (result.status === "denied") setProblem(e("refused"));
+      else {
+        // Behind what is shown: a failed read must not swap the page, and the typed reply, for an error.
+        const read = await onRefresh();
+        if (!stillHere(session.accountId)) return;
+        if (read) setNotice(result.status === "reopened" ? null : "notClosed");
+        else setProblem(d("error.title"));
+      }
     } catch (error) {
       if (!stillHere(session.accountId)) return;
       if (error instanceof AuthRequiredError) {

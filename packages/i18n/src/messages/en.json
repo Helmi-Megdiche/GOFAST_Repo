@@ -1731,6 +1731,12 @@
       "cod": "The cash on delivery is not carried over: this form does not offer it.",
       "continue": "Continue",
       "cancel": "Cancel"
+    },
+    "ended": {
+      "delivered": "{count, plural, one {Your parcel is delivered} other {Your # parcels are delivered}}",
+      "partially_delivered": "Some of your parcels are delivered",
+      "returned": "{count, plural, one {Your parcel was returned to the sender} other {Your # parcels were returned to the sender}}",
+      "lost": "{count, plural, one {Your parcel is lost} other {Your # parcels are lost}}"
     }
   },
   "parcels": {
@@ -2096,7 +2102,9 @@
       "reply": {
         "label": "Your reply",
         "submit": "Send",
-        "refresh": "Refresh the messages"
+        "refresh": "Refresh the messages",
+        "keptReopen": "Your text is kept here. To send it, reopen the claim.",
+        "keptClosed": "Your text is kept here, but it can no longer be sent. Copy it into a new claim."
       },
       "reopen": {
         "text": "This claim is closed. You can reopen it if the problem continues.",
@@ -10068,7 +10076,8 @@
       "ended": "This delivery is over: a window can no longer be chosen.",
       "error": "We could not save your choice. Try again in a moment."
     },
-    "keepCopy": "Keep a screenshot: this link stops {hours} h after the delivery ends."
+    "keepCopy": "Keep a screenshot: this link stops {hours} h after the delivery ends.",
+    "report": "Report a problem"
   },
   "cookies": {
     "label": "Audience measurement",

@@ -736,6 +736,42 @@ for (const [locale, t] of LOCALES) {
       await expect(page).toHaveURL(/\/connexion\?.*T-3001/);
     });
 
+    test("ESP-06 RV-39: a refresh that reads a closed claim keeps the typed reply and its file", async ({
+      page,
+    }) => {
+      let posts = 0;
+      let closed = false;
+      await fakeApi(page, {
+        [UPLOAD]: (call) => ({ status: 201, body: meta(1, sentName(call)) }),
+        [REPLY]: () =>
+          ++posts === 1
+            ? { lost: true }
+            : refuse(422, "RULE_REFUSED", "attachment_ids", "attachmentNotFound"),
+        "GET /v1/tickets/T-3001": () => ok(closed ? { ...detail(), state: "archived" } : detail()),
+      });
+      await openThread(page, locale);
+      const box = main(page).getByRole("textbox");
+      await box.fill("Voici la photo.");
+      await picker(page).setInputFiles(picture("colis.png"));
+      await expect(row(page, "colis.png")).toContainText(texts.ready);
+      await reply(page, t).click();
+      await expect(main(page).getByRole("alert")).toContainText(problems.network);
+      await box.fill("Voici la photo, corrigée.");
+      await reply(page, t).click();
+      const alert = main(page).getByRole("alert");
+      await expect(alert).toContainText(problems.maybeSent);
+
+      closed = true;
+      await alert.getByRole("button", { name: t.claims.detail.reply.refresh }).click();
+      await expect(main(page).getByText(t.claims.detail.archived)).toBeVisible();
+      await expect(box).toHaveValue("Voici la photo, corrigée.");
+      await expect(box).toHaveAttribute("readonly", "");
+      await expect(row(page, "colis.png")).toContainText(texts.ready);
+      await expect(removeButton(page, t, "colis.png")).toHaveAttribute("aria-disabled", "true");
+      await expect(reply(page, t)).toHaveCount(0);
+      await expectClean(page);
+    });
+
     for (const space of ["compte", "pro"] as const) {
       test(`EX10 RV-39 ${space}: a new claim whose answer was lost, then edited, warns before it is made twice`, async ({
         page,
