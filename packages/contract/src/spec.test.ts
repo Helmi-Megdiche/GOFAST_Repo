@@ -1,3 +1,4 @@
+import { runInNewContext } from "node:vm";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -5265,6 +5266,17 @@ describe("MER4 PRO-04 FIN-08 R707 R708 EX11 DR30 T28: COD payouts", () => {
     ])
       expect(check("CompanyIdentityUpdate", bad), JSON.stringify(bad)).not.toEqual([]);
   });
+
+  it("WA2: a long wrong tax number is refused at once (a public route reads it, and Ajv tries the pattern whatever the length)", () => {
+    const pattern = String((schemas.TaxNumberInput as { pattern?: string }).pattern);
+    // Quadratic time would take minutes here: the limit stops it, it measures nothing.
+    const refused = runInNewContext(
+      "new RegExp(pattern, 'u').test('1'.repeat(1_000_000) + '<')",
+      { pattern },
+      { timeout: 10_000 },
+    ) as boolean;
+    expect(refused).toBe(false);
+  }, 20_000);
 
   it("MER7 R211: editOrder names the credit refusals of a raised price on account", () => {
     const edit = String(op("editOrder").description);

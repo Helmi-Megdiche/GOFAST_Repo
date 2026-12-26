@@ -247,15 +247,11 @@ describe("WA2 updateMyCompany: the company's identity on its invoices", () => {
     });
     const cleared = await patch({ tax_number: null, billing_address: null }, cookie);
     expect(cleared.json()).toMatchObject({ tax_number: null, billing_address: null });
-    // the address is no address of the book or pickup point, and the replaced ones are archived
-    const kept = await q(
-      "select line, is_pickup_point, archived_at is not null as archived from core.addresses where owner_company_id = $1 and id <> $2 order by line",
-      [shop.company, shop.address],
-    );
-    expect(kept.rows).toEqual([
-      { line: "12 rue des Tests, 1000 Tunis", is_pickup_point: false, archived: true },
-      { line: "3 avenue Fictive, Sfax", is_pickup_point: false, archived: true },
+    // R105: a replaced or removed address is not kept
+    const kept = await q("select line from core.addresses where owner_company_id = $1", [
+      shop.company,
     ]);
+    expect(kept.rows).toEqual([{ line: "Rue Test" }]);
   });
 
   it("R805: each change is one audit line, the address by its name only; a call that changes nothing writes nothing", async () => {
@@ -328,6 +324,23 @@ describe("WA2 updateMyCompany: the company's identity on its invoices", () => {
       {},
     ])
       expect((await patch(body, cookie)).statusCode, JSON.stringify(body)).toBe(400);
+  });
+
+  it("an address another row uses stays when it stops being the billing address", async () => {
+    const shop = await codMerchant(testDb, { name: "Boutique Commande" });
+    await q("update core.companies set billing_address_id = $2 where id = $1", [
+      shop.company,
+      shop.address,
+    ]);
+    await q("update core.recipients set address_id = $2 where id = $1", [
+      shop.recipient,
+      shop.address,
+    ]);
+    const cookie = await signIn(shop.member, "merchant");
+    const r = await patch({ billing_address: null }, cookie);
+    expect([r.statusCode, r.json().billing_address]).toEqual([200, null]);
+    const row = await q("select line from core.addresses where id = $1", [shop.address]);
+    expect(row.rows).toEqual([{ line: "Rue Test" }]);
   });
 
   it("a pickup point that is also the billing address stays a pickup point when the billing address changes", async () => {

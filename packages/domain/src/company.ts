@@ -9,6 +9,6 @@ export const BILLING_ADDRESS_MAX_LENGTH = 300;
 export const isTaxNumber = (text: string): boolean => {
   const value = text.trim();
   return (
-    value.length <= TAX_NUMBER_MAX_LENGTH && /^[0-9A-Za-z ./-]*[0-9][0-9A-Za-z ./-]*$/.test(value)
+    value.length <= TAX_NUMBER_MAX_LENGTH && /^[A-Za-z ./-]*[0-9][0-9A-Za-z ./-]*$/.test(value)
   );
 };

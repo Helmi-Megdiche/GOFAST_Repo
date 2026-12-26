@@ -899,10 +899,10 @@ const ACCOUNT_WRITER: Record<string, Rights> = {
   },
   "core.addresses": {
     c: {
-      SELECT: ["archived_at", "id", "is_pickup_point", "line", "owner_company_id"],
+      SELECT: ["id", "is_pickup_point", "line", "owner_company_id"],
       INSERT: ["created_at", "id", "line", "owner_company_id"],
-      UPDATE: ["archived_at"],
     },
+    t: ["DELETE"], // the replaced billing address (R105)
   },
   "gestion.audit_events": {
     c: { INSERT: ["action", "actor_id", "actor_role", "details", "entity", "entity_id"] },

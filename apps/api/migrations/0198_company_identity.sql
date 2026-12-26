@@ -5,7 +5,7 @@
 
 -- ---- one writer for the company's admin and for staff ------------------------------------------------------------------------------------
 grant select (billing_address_id), update (billing_address_id) on core.companies to fastgo_account_writer;
-grant select (id, owner_company_id, line, is_pickup_point, archived_at), insert (id, owner_company_id, line, created_at), update (archived_at)
+grant select (id, owner_company_id, line, is_pickup_point), insert (id, owner_company_id, line, created_at), delete
   on core.addresses to fastgo_account_writer;
 -- ORed with account_writer_update of 0095 (staff): the caller's own company.
 create policy account_writer_own_update on core.companies for update to fastgo_account_writer
@@ -14,10 +14,9 @@ create policy account_writer_select on core.addresses for select to fastgo_accou
 create policy account_writer_insert on core.addresses for insert to fastgo_account_writer
   with check (owner_company_id = core.app_company_id()
               or (owner_company_id is not null and core.actor_has('agent', 'operations', 'admin')));
-create policy account_writer_update on core.addresses for update to fastgo_account_writer
-  using (owner_company_id = core.app_company_id()
-         or (owner_company_id is not null and core.actor_has('agent', 'operations', 'admin')))
-  with check (owner_company_id is not null);
+create policy account_writer_delete on core.addresses for delete to fastgo_account_writer
+  using (not is_pickup_point and (owner_company_id = core.app_company_id()
+         or (owner_company_id is not null and core.actor_has('agent', 'operations', 'admin'))));
 
 -- The p_set_* flags say which fields were sent: NULL is a value. Errors as core.update_customer (0095): 42501 not allowed, P0002 no such
 -- company, 22023 + detail = a field a private customer does not take, 55000 + hint closed.
@@ -75,9 +74,11 @@ begin
          updated_at = p_at
    where id = p_id;
   if v_address then
-    -- the replaced row leaves the lists; a pickup point used as billing address stays one
-    update core.addresses set archived_at = p_at
-     where id = c.billing_address_id and archived_at is null and not is_pickup_point;
+    -- R105: the replaced text is not kept (the invoices have their own copy). A pickup point, or a row that an order or a recipient points at, stays.
+    begin
+      delete from core.addresses where id = c.billing_address_id and not is_pickup_point;
+    exception when foreign_key_violation then null;
+    end;
   end if;
   insert into gestion.audit_events (actor_id, actor_role, action, entity, entity_id, details)
     values (v_actor, v_role, 'customer.updated', 'company', p_id::text,
