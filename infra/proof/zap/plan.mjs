@@ -8,6 +8,9 @@ const OWN_PAGES = { individual: ["/fr/compte"], merchant: ["/fr/pro"] };
 // reflected XSS, SQL injection (generic, PostgreSQL), path traversal, code and command injection
 const QUICK_RULES = [40012, 40018, 40022, 6, 90019, 90020];
 
+// opens each page in a browser for each attack: hours a role, so it is left to the pentest (zap.md)
+const DOM_XSS = 40026;
+
 export const QUICK_MINUTES = 2;
 
 export function plan(role, origin, surface, active) {
@@ -60,7 +63,11 @@ export function plan(role, origin, surface, active) {
       type: "activeScan",
       parameters: { context, ...limits },
       policyDefinition: full
-        ? { defaultStrength: "medium", defaultThreshold: "medium" }
+        ? {
+            defaultStrength: "medium",
+            defaultThreshold: "medium",
+            rules: [{ id: DOM_XSS, threshold: "off" }],
+          }
         : {
             defaultThreshold: "off",
             rules: QUICK_RULES.map((id) => ({ id, strength: "low", threshold: "medium" })),

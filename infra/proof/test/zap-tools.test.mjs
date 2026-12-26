@@ -198,6 +198,12 @@ test("plan: one scope, seeds per surface, rules only when active", () => {
       .maxScanDurationInMins,
     180,
   );
+  assert.deepEqual(
+    plan("driver", ORIGIN, "driver", "full").jobs.find((j) => j.type === "activeScan")
+      .policyDefinition.rules,
+    [{ id: 40026, threshold: "off" }],
+    "the only rule left out, named in zap.md",
+  );
   assert.throws(() => plan("driver", ORIGIN, "elsewhere", "none"));
   assert.equal(
     run("plan.mjs", "driver", ORIGIN, "driver", "none", join(dir, "plan.yaml")).status,

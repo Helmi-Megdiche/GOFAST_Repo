@@ -52,6 +52,7 @@ The workflow `ZAP scan (local stack)` does the same on GitHub: five roles when t
 
 - Writes outside `routes.json`: sign-in, orders, missions, payments, uploads. Their rights and input checks are in the API tests; the external pentest covers them.
 - Attacks in the address itself (`/v1/orders/<attack>`): the gate refuses them, because they could reach a route that is not on the list. The API's own tests cover these ids. Query values and the bodies of the ten writes are attacked.
+- Script attacks that only work inside the browser (ZAP rule 40026, off): it opens every page in a browser for each attack, which takes hours a role. Left to the external pentest.
 - The next pages of a list: ZAP cannot make a valid cursor, so it sends none.
 - Pages that only appear after a click in JavaScript: the spider reads links, it drives no browser.
 - Cross-site request checks: the gate adds the right `Origin` itself.
