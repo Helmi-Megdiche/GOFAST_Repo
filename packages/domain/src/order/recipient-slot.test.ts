@@ -19,6 +19,18 @@ const FAIL = "2026-11-10T14:00:00.000Z";
 const at = (iso: string) => Date.parse(iso);
 
 describe("SUI-03 R503 recipientSlotOffer", () => {
+  it("ZA3 D2: with the least keeping time (24 h), a failure at any hour leaves a window to offer", () => {
+    for (let hour = 0; hour < 24; hour += 1) {
+      const failed = Date.parse("2026-11-10T00:00:00Z") + hour * 3_600_000;
+      const offer = recipientSlotOffer(
+        [{ attempts: 1, lastFailureAt: new Date(failed).toISOString() }],
+        failed + 60_000,
+        { ...S, answerDelayHours: 1, depotKeepingHours: 24 },
+      );
+      expect(offer?.windows.length, `failure at ${hour} h UTC`).toBeGreaterThan(0);
+    }
+  });
+
   it("lists the windows after now, up to the keeping time, earliest first, with the answer limit", () => {
     const o = recipientSlotOffer(
       [{ attempts: 1, lastFailureAt: FAIL }],

@@ -1900,7 +1900,7 @@ describe("RV-21: protected columns", () => {
       ["promo_code_id", "null::uuid", false],
       // QA5 (0167): the shop's own order number, set at creation.
       ["shop_reference", "'X'", false],
-      // ZA3 (0191): the delivery values the order was told, written by the database only.
+      // ZA3 (0192): the delivery values the order was told, written by the database only.
       ["delivery_attempts_max", "9", false],
       ["recipient_answer_hours", "9", false],
       ["depot_keeping_hours", "9", false],

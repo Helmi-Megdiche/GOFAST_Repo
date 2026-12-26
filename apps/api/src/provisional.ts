@@ -6,7 +6,7 @@
 export const PROVISIONAL = {
   /**
    * SUI-03 (GH-38), R503 (docs/spec/reponses-gofast.md, 6 Nov 2026, PROVISIONAL): the windows a recipient may pick after a failed delivery,
-   * those of the day in Tunis time. The answer and keeping times are the order's own (settings, 0191). The pure rule is
+   * those of the day in Tunis time. The answer and keeping times are the order's own (settings, 0192). The pure rule is
    * `recipientSlotOffer` (packages/domain).
    */
   recipientSlotWindows: [

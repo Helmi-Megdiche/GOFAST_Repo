@@ -1,8 +1,8 @@
 -- ZA3 (R501, R503, D2, R401 D8, DR34, T12, T18): four delivery values become settings, changed by request and approval (0086).
--- Numbered 0191: 0189 and 0190 are taken by other pull requests.
 --
 -- * `delivery_attempts_max` (2 at first), `recipient_answer_hours` (24), `depot_keeping_hours` (48), `code_value_threshold_millimes` (none).
---   The answer time is never longer than the keeping time.
+--   The answer time is never longer than the keeping time. The depot keeps a parcel 24 h at least (PROVISIONAL): with less, a parcel that
+--   fails in the evening leaves before any R503 window ends, and the recipient is offered nothing.
 -- * An order under way keeps the values it was told. The first three are stamped on the order at its creation; the threshold on the quote
 --   (the review screen says the proof), the order copying its quote's. Nothing after creation reads the settings for an order.
 -- * `core.delivery_attempts_max()` is gone: each reader takes the order's own column.
@@ -25,7 +25,7 @@ alter table core.pricing_settings
   add column code_value_threshold_millimes bigint,
   add constraint pricing_settings_delivery_attempts_max check (delivery_attempts_max between 1 and 10),
   add constraint pricing_settings_recipient_answer_hours check (recipient_answer_hours between 1 and 720),
-  add constraint pricing_settings_depot_keeping_hours check (depot_keeping_hours between 1 and 720),
+  add constraint pricing_settings_depot_keeping_hours check (depot_keeping_hours between 24 and 720),
   add constraint pricing_settings_code_value_threshold check (code_value_threshold_millimes between 0 and 9007199254740991),
   add constraint pricing_settings_answer_within_keeping check (recipient_answer_hours <= depot_keeping_hours);
 
@@ -83,7 +83,7 @@ create or replace function gestion.setting_rule(p_setting text) returns table (u
       ('claims_per_hour',             'count',    false, 1,  1000),
       ('delivery_attempts_max',       'count',    false, 1,  10),
       ('recipient_answer_hours',      'hours',    false, 1,  720),
-      ('depot_keeping_hours',         'hours',    false, 1,  720),
+      ('depot_keeping_hours',         'hours',    false, 24, 720),
       ('code_value_threshold_millimes', 'millimes', true, 0, 9007199254740991),
       ('night_surcharge_millimes',    'millimes', false, 1,  100000000),
       ('night_ceiling_millimes',      'millimes', false, 1,  100000000),

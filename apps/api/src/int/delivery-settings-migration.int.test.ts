@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MIGRATIONS_DIR, migrate } from "../db/migrate.ts";
 import { startTestDb, type TestDb } from "./harness.ts";
 
-// ZA3 (R501, R503, D2): 0191 on a database with orders from before the delivery values were settings: they keep what they were told
+// ZA3 (R501, R503, D2): 0192 on a database with orders from before the delivery values were settings: they keep what they were told
 // (2 attempts, 24 h, 48 h, no threshold). All data is fake.
 let db: TestDb;
 let touched: Date;
@@ -19,7 +19,7 @@ beforeAll(async () => {
   db = await startTestDb({ migrationsDir: before });
   const account = (
     await q(
-      "insert into core.accounts (kind, role, full_name, phone_e164) values ('customer', 'individual', 'Test Valeurs', '+21622770191') returning id",
+      "insert into core.accounts (kind, role, full_name, phone_e164) values ('customer', 'individual', 'Test Valeurs', '+21622770192') returning id",
     )
   ).rows[0].id as string;
   const address = (
@@ -37,7 +37,7 @@ beforeAll(async () => {
   await q(
     `insert into core.orders (tracking_number, owner_account_id, created_by, service, payment_mode, freight_payer, total_millimes,
        pickup_address_id, recipient_id, created_at, updated_at)
-     values ('FG-M001-0191', $1, $1, 'standard', 'cashPickup', 'sender', 10000, $2, $3, '2026-12-01T10:00:00Z', '2026-12-01T10:00:00Z')`,
+     values ('FG-M001-0192', $1, $1, 'standard', 'cashPickup', 'sender', 10000, $2, $3, '2026-12-01T10:00:00Z', '2026-12-01T10:00:00Z')`,
     [account, address, recipient],
   );
   touched = (await q("select updated_at from core.orders")).rows[0].updated_at as Date;
@@ -47,10 +47,10 @@ afterAll(async () => {
   await db?.stop();
 });
 
-describe("R501 R503 D2 0191 on a database with orders already under way", () => {
+describe("R501 R503 D2 0192 on a database with orders already under way", () => {
   it("R501 R503 D2 R401: an existing order has 2, 24, 48 and no threshold, untouched otherwise, whatever the settings become", async () => {
     await q(
-      `update core.pricing_settings set delivery_attempts_max = 5, recipient_answer_hours = 10, depot_keeping_hours = 20,
+      `update core.pricing_settings set delivery_attempts_max = 5, recipient_answer_hours = 10, depot_keeping_hours = 30,
          code_value_threshold_millimes = 1000`,
     );
     const r = await q(

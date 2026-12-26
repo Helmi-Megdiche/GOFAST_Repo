@@ -202,7 +202,7 @@ export const pricingSettings = core.table("pricing_settings", {
   forbiddenObjects: jsonb("forbidden_objects").$type<{ fr: string; ar: string; en: string }>(),
   /** R803, GH-239 (0168): the claims a customer may open in a rolling hour, PROVISIONAL. */
   claimsPerHour: integer("claims_per_hour").notNull().default(20),
-  /** ZA3 (0191), PROVISIONAL: the delivery values, stamped on each new quote and order. */
+  /** ZA3 (0192), PROVISIONAL: the delivery values, stamped on each new quote and order. */
   deliveryAttemptsMax: integer("delivery_attempts_max").notNull().default(2),
   recipientAnswerHours: integer("recipient_answer_hours").notNull().default(24),
   depotKeepingHours: integer("depot_keeping_hours").notNull().default(48),
@@ -300,7 +300,7 @@ export const quotes = core.table("quotes", {
   retryFeeMillimes: millimes("retry_fee_millimes").notNull().default(0),
   returnFeeMillimes: millimes("return_fee_millimes").notNull().default(5000),
   travelFeeMillimes: millimes("travel_fee_millimes").notNull().default(5000),
-  /** ZA3 (0191): the declared-value threshold the quote was made with, written by the database; null: none. */
+  /** ZA3 (0192): the declared-value threshold the quote was made with, written by the database; null: none. */
   codeValueThresholdMillimes: millimes("code_value_threshold_millimes"),
   /** CMD-10 (0131): the promo code priced in the discount line. */
   promoCodeId: uuid("promo_code_id").references(() => promoCodes.id),
@@ -481,7 +481,7 @@ export const orders = core.table("orders", {
   retryFeeMillimes: bigint("retry_fee_millimes", { mode: "number" }).notNull().default(0),
   returnFeeMillimes: bigint("return_fee_millimes", { mode: "number" }).notNull().default(5000),
   travelFeeMillimes: bigint("travel_fee_millimes", { mode: "number" }).notNull().default(5000),
-  /** ZA3 (0191): the delivery values the order was told, written by the database at creation; never chosen by the application. */
+  /** ZA3 (0192): the delivery values the order was told, written by the database at creation; never chosen by the application. */
   deliveryAttemptsMax: integer("delivery_attempts_max").notNull().default(2),
   recipientAnswerHours: integer("recipient_answer_hours").notNull().default(24),
   depotKeepingHours: integer("depot_keeping_hours").notNull().default(48),

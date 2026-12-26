@@ -390,11 +390,11 @@ for (const locale of LOCALES) {
     const cardShot = shot("A33-livraison");
     if (cardShot) await card.screenshot({ path: cardShot });
 
-    await row(page, "depot_keeping_hours").getByRole("button").click();
+    await row(page, "recipient_answer_hours").getByRole("button").click();
     const dialog = page.getByRole("dialog", { name: t.settings.request.title });
     await expect(dialog).toContainText(t.settings.deliveryNote);
     await expect(dialog).toContainText(t.settings.answerKeepNote);
-    await dialog.getByRole("textbox", { name: t.settings.request.label.hours }).fill("12");
+    await dialog.getByRole("textbox", { name: t.settings.request.label.hours }).fill("72");
     await dialog.getByRole("button", { name: t.settings.request.submit }).click();
     await expect(dialog).toContainText(t.settings.errors.invalid);
     const dialogShot = shot("A33-livraison-demande");

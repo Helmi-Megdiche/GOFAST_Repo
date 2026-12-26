@@ -264,6 +264,7 @@ describe("DR34 ZA3 the four delivery values are settings", () => {
       ["recipient_answer_hours", 0],
       ["recipient_answer_hours", 721],
       ["depot_keeping_hours", 0],
+      ["depot_keeping_hours", 23],
       ["depot_keeping_hours", 721],
       ["code_value_threshold_millimes", -1],
     ] as const)
@@ -281,16 +282,11 @@ describe("DR34 ZA3 the four delivery values are settings", () => {
   });
 
   it("D2: an answer time longer than the keeping time is refused at the request; equal is allowed", async () => {
-    for (const [name, value] of [
-      ["recipient_answer_hours", 49],
-      ["depot_keeping_hours", 23],
-    ] as const)
-      expect(refusal(await ask(name, value)), name).toEqual([
-        400,
-        "VALIDATION_FAILED",
-        ["value:invalid"],
-      ]);
+    const refused = [400, "VALIDATION_FAILED", ["value:invalid"]];
+    expect(refusal(await ask("recipient_answer_hours", 49))).toEqual(refused);
     await change("recipient_answer_hours", 48);
+    // within its own bounds, shorter than the answer time
+    expect(refusal(await ask("depot_keeping_hours", 47))).toEqual(refused);
     await restore();
   });
 
