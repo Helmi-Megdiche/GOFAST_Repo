@@ -45,20 +45,21 @@ const person = (page: Page) => dialog(page).getByRole("combobox", { name: "Perso
 test.describe("GES-06 screens", () => {
   for (const locale of LOCALES) {
     for (const viewport of VIEWPORTS) {
-      test(`GES-06 DR36 A26 the three tabs, their dialogs and a file in ${locale.code}-${viewport.width}: lang, dir, no horizontal scroll, axe`, async ({
-        page,
-      }) => {
-        await page.setViewportSize(viewport);
-        // with a clocking left open, so that its card is checked too
-        const { api } = await open(page, "hr", `/${locale.code}/rh`, {
-          shifts: [...SHIFTS, FORGOTTEN],
-        });
-        for (const [onglet, ready] of [
-          ["employes", "Nadia Exemple"],
-          ["conges", "Mariage"],
-          ["pointage", "Sami Testeur"],
-        ] as const) {
-          await page.goto(`/${locale.code}/rh?onglet=${onglet}`);
+      const size = `${locale.code}-${viewport.width}`;
+      // One tab, one test (CI8): the three and the file in one test took 11 s of their 30.
+      for (const [onglet, ready] of [
+        ["employes", "Nadia Exemple"],
+        ["conges", "Mariage"],
+        ["pointage", "Sami Testeur"],
+      ] as const)
+        test(`GES-06 DR36 A26 the tab ${onglet} and its dialog in ${size}: lang, dir, no horizontal scroll, axe`, async ({
+          page,
+        }) => {
+          await page.setViewportSize(viewport);
+          // with a clocking left open, so that its card is checked too
+          const { api } = await open(page, "hr", `/${locale.code}/rh?onglet=${onglet}`, {
+            shifts: [...SHIFTS, FORGOTTEN],
+          });
           await expect(rows(page).filter({ hasText: ready }).first()).toBeVisible();
           await checkPage(page, locale);
           await page.locator("main button").first().click();
@@ -66,8 +67,16 @@ test.describe("GES-06 screens", () => {
           await checkPage(page, locale);
           await page.keyboard.press("Escape");
           await expect(dialog(page)).toHaveCount(0);
-        }
-        await page.goto(`/${locale.code}/rh/${F_SAMI}`);
+          expect(api.unexpected).toEqual([]);
+        });
+
+      test(`GES-06 DR36 A26 a file in ${size}: lang, dir, no horizontal scroll, axe`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(viewport);
+        const { api } = await open(page, "hr", `/${locale.code}/rh/${F_SAMI}`, {
+          shifts: [...SHIFTS, FORGOTTEN],
+        });
         await expect(page.locator("main h1")).toHaveText("Sami Testeur");
         await expect(rows(page)).toHaveCount(2);
         await checkPage(page, locale);

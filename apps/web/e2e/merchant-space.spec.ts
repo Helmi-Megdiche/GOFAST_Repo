@@ -43,17 +43,25 @@ const PAGES = [
 
 for (const locale of LOCALES) {
   for (const viewport of VIEWPORTS) {
-    test(`PRO-02 PRO-04 PRO-05 PRO-09: the pages render in ${locale.code} at ${viewport.width}`, async ({
+    // One page, one test (CI8): the eight in one test took 18 s of their 30.
+    for (const item of PAGES)
+      test(`PRO-01 PRO-02 PRO-04 PRO-05 PRO-09: ${item.name} renders in ${locale.code} at ${viewport.width}`, async ({
+        page,
+      }) => {
+        await page.clock.setFixedTime(MORNING);
+        await page.setViewportSize(viewport);
+        await signIn(page);
+        await page.goto(`/${locale.code}${item.path}`);
+        await expect(main(page).locator(item.ready).first()).toBeVisible();
+        await checkPage(page, locale, `mer7-${item.name}-${locale.code}-${viewport.width}`);
+      });
+
+    test(`PRO-02: p03, the import report, renders in ${locale.code} at ${viewport.width}`, async ({
       page,
     }) => {
       await page.clock.setFixedTime(MORNING);
       await page.setViewportSize(viewport);
       await signIn(page);
-      for (const item of PAGES) {
-        await page.goto(`/${locale.code}${item.path}`);
-        await expect(main(page).locator(item.ready).first()).toBeVisible();
-        await checkPage(page, locale, `mer7-${item.name}-${locale.code}-${viewport.width}`);
-      }
       await fillImport(page, locale.code);
       await main(page)
         .locator('main form button[type="submit"], form button[type="submit"]')

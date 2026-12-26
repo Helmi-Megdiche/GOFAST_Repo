@@ -899,8 +899,23 @@ test("BO-12: a contact file waits for the scan to be back", async ({ page }) => 
 });
 
 for (const locale of LOCALES)
-  for (const viewport of VIEWPORTS)
-    test(`BO-12 claim screens ${locale.code} at ${viewport.width}px`, async ({ page }) => {
+  for (const viewport of VIEWPORTS) {
+    const size = `${locale.code} at ${viewport.width}px`;
+    const base = `/${locale.code}/reclamations`;
+
+    // Three tests (CI8): these eight screens in one test took 10 s of its 30.
+    test(`BO-12 claim screens, the list and a new ticket, ${size}`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await signIn(page, "customer_service", { invoices: 2 });
+      await page.goto(base);
+      await expect(rows(page)).toHaveCount(5);
+      await checkPage(page, locale);
+      await page.locator("main [data-new-ticket]").click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await checkPage(page, locale);
+    });
+
+    test(`BO-12 claim screens, a ticket with files, ${size}`, async ({ page }) => {
       await page.setViewportSize(viewport);
       const { api } = await signIn(page, "customer_service", { invoices: 2 });
       const t = api.find("T-2041")!;
@@ -922,13 +937,6 @@ for (const locale of LOCALES)
           attachments: [api.stored("f-answer", "photo.png", "image/png", PNG)],
         },
       );
-      const base = `/${locale.code}/reclamations`;
-      await page.goto(base);
-      await expect(rows(page)).toHaveCount(5);
-      await checkPage(page, locale);
-      await page.locator("main [data-new-ticket]").click();
-      await expect(page.getByRole("dialog")).toBeVisible();
-      await checkPage(page, locale);
       await page.goto(`${base}/T-2041`);
       await expect(messages(page)).toHaveCount(3);
       await page.locator("main [data-templates]").click();
@@ -943,6 +951,13 @@ for (const locale of LOCALES)
       await page.locator("main [data-proof]").click();
       await expect(page.getByRole("dialog").getByRole("img")).toHaveCount(2);
       await checkPage(page, locale);
+    });
+
+    test(`BO-12 claim screens, a claim from the site and the templates, ${size}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await signIn(page, "customer_service", { invoices: 2 });
       await page.goto(`${base}/T-2030`);
       await expect(messages(page)).toHaveCount(1);
       await checkPage(page, locale);
@@ -951,6 +966,7 @@ for (const locale of LOCALES)
       await page.locator("main [data-new-template]").click();
       await checkPage(page, locale);
     });
+  }
 
 // BO-12 DR21 live: `claim.changed` on /v1/live, the socket faked as in live.spec.ts. The page's clock is installed, so the debounce is run
 // by hand and no test waits for it.

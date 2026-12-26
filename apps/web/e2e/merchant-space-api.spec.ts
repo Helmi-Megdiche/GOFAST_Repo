@@ -969,16 +969,23 @@ const PAGES = [
 
 for (const locale of LOCALES) {
   for (const viewport of VIEWPORTS) {
-    test(`PRO-02 PRO-04 PRO-05: page checks in ${locale.code} at ${viewport.width}`, async ({
+    // One page, one test (CI8): the six in one test took 12 s of their 30, and 34 s on a slow runner.
+    for (const item of PAGES)
+      test(`PRO-02 PRO-04 PRO-05: ${item.name} in ${locale.code} at ${viewport.width}`, async ({
+        page,
+      }) => {
+        await fakeApi(page);
+        await page.setViewportSize(viewport);
+        await page.goto(`/${locale.code}${item.path}`);
+        await expect(main(page).locator(item.ready).first()).toBeVisible();
+        await checkPage(page, locale, `mer7-api-${item.name}-${locale.code}-${viewport.width}`);
+      });
+
+    test(`PRO-02: p03, the import report, in ${locale.code} at ${viewport.width}`, async ({
       page,
     }) => {
       await fakeApi(page);
       await page.setViewportSize(viewport);
-      for (const item of PAGES) {
-        await page.goto(`/${locale.code}${item.path}`);
-        await expect(main(page).locator(item.ready).first()).toBeVisible();
-        await checkPage(page, locale, `mer7-api-${item.name}-${locale.code}-${viewport.width}`);
-      }
       await fillImport(page, locale.code);
       await verify(page);
       await expect(main(page).locator("tbody tr")).toHaveCount(2);

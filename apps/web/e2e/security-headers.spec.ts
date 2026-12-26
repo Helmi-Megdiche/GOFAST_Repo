@@ -109,31 +109,32 @@ test("GH-162: a script and a fetch to another origin are blocked by the policy",
   await expect.poll(() => violations.join("\n")).toContain(data);
 });
 
-test("GH-162: public pages log no CSP violation", async ({ page }) => {
-  const violations = watchCspViolations(page);
-  for (const url of [
-    "/fr",
-    "/ar",
-    "/en",
-    "/fr/services",
-    "/fr/commercants",
-    "/fr/suivi?n=FG-4B2D-0007",
-    "/fr/zones",
-    "/fr/aide",
-    "/fr/contact",
-    "/fr/livreur",
-    "/fr/installer",
-    "/fr/fermer-mon-compte",
-    "/fr/legal/cgv",
-    "/fr/connexion",
-    "/fr/inscription",
-  ]) {
+// One page, one test (CI8): the fifteen in one test took 12 s of its 30.
+for (const url of [
+  "/fr",
+  "/ar",
+  "/en",
+  "/fr/services",
+  "/fr/commercants",
+  "/fr/suivi?n=FG-4B2D-0007",
+  "/fr/zones",
+  "/fr/aide",
+  "/fr/contact",
+  "/fr/livreur",
+  "/fr/installer",
+  "/fr/fermer-mon-compte",
+  "/fr/legal/cgv",
+  "/fr/connexion",
+  "/fr/inscription",
+]) {
+  test(`GH-162: ${url} logs no CSP violation`, async ({ page }) => {
+    const violations = watchCspViolations(page);
     await page.goto(url);
     await page.evaluate(() => document.fonts.ready);
     await page.waitForLoadState("networkidle");
-  }
-  expect(violations).toEqual([]);
-});
+    expect(violations).toEqual([]);
+  });
+}
 
 test("GH-162: the order flow and the account pages log no CSP violation", async ({ page }) => {
   const violations = watchCspViolations(page);
