@@ -803,8 +803,8 @@ RecipientLink:
     last_failure:
       description: >-
         SUI-03 (D4). The latest failed delivery of a parcel of the order that is still `delivery_failed`: the reason from the
-        R502 list and when. No note and no photo (they are staff material). Null when no parcel is `delivery_failed`. Optional
-        in this version of the contract; the API sends it from SUI-03 on.
+        R502 list and when. No note and no photo (they are staff material). Null when no parcel is `delivery_failed`, or when
+        the only ones are to recover from a driver who disappeared (WA5). Optional in this version of the contract; the API sends it from SUI-03 on.
       oneOf: [{ $ref: "#/RecipientFailure" }, { type: "null" }]
     slot_offer:
       description: >-
@@ -814,7 +814,7 @@ RecipientLink:
     chosen_slot:
       description: >-
         SUI-03, R503. The window the recipient picked for the parcels of the current offer, with when; it stays until dispatch
-        moves those parcels on (a new try or a return). Null when none. The same value as `ParcelQueueItem.recipient_slot`.
+        moves those parcels on (a new try or a return), or they are to recover from a driver who disappeared (WA5). Null when none. The same value as `ParcelQueueItem.recipient_slot`.
         Optional in this version of the contract; the API sends it from SUI-03 on.
       oneOf: [{ $ref: "mission.yaml#/RecipientSlotChoice" }, { type: "null" }]
     position_shared_at:

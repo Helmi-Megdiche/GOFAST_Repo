@@ -19,6 +19,7 @@ import {
 import { formatKg, isBackofficeRole, type ParcelStatus } from "@fastgo/domain";
 import { Link } from "@/i18n/navigation";
 import { returnReason, retryParcel } from "@/lib/incidents";
+import { canOpen } from "@/lib/nav";
 import {
   declareLoss,
   explainKey,
@@ -37,6 +38,7 @@ import {
 } from "@/lib/parcels";
 import { parseWeightG } from "@/lib/phone-order";
 import { DateTime, Money } from "../format";
+import { useRole } from "../orders/order-actions";
 import { ReturnDialog } from "../incidents/deliveries-tab";
 import { useSession } from "../session";
 import { NEXT_TONES, ReturnFee } from "./parcels-screen";
@@ -88,6 +90,7 @@ export function NextActionCard({
         ) : null}
       </div>
       <p className="text-sm">{t(`action.explain.${explainKey(parcel)}`)}</p>
+      {parcel.recover_from ? <RecoverFrom from={parcel.recover_from} /> : null}
       {next === "decideReturn" || next === "handBack" ? (
         <p className="text-sm font-semibold">
           <ReturnFee millimes={parcel.return_fee_millimes} />
@@ -117,9 +120,9 @@ export function NextActionCard({
       <div className="flex flex-wrap items-start gap-2">
         {actions.receive ? (
           <DirectAction
-            label={t("action.receive")}
-            done="received"
-            run={() => receiveParcel(client, parcel.parcel_id)}
+            label={parcel.recover_from ? t("action.arrived") : t("action.receive")}
+            done={parcel.recover_from ? "recovered" : "received"}
+            run={() => receiveParcel(client, parcel.parcel_id, parcel.status)}
             onDone={onDone}
           />
         ) : null}
@@ -536,5 +539,23 @@ export function MovesCard({ moves }: { moves: ParcelDetail["moves"] }) {
         ))}
       </Timeline>
     </Card>
+  );
+}
+
+/** WA5: the driver who disappeared with it, with a link to their page for the roles that can open it. */
+function RecoverFrom({ from }: { from: NonNullable<ParcelDetail["recover_from"]> }) {
+  const t = useTranslations("backoffice.parcels.action");
+  const role = useRole();
+  const text = t.rich("recoverFrom", { name: () => <bdi>{from.name}</bdi> });
+  return (
+    <p className="text-sm font-semibold">
+      {role !== null && canOpen(role, "livreurs") ? (
+        <Link href={`/livreurs/${from.driver_id}`} className="text-orange-dark underline">
+          {text}
+        </Link>
+      ) : (
+        text
+      )}
+    </p>
   );
 }

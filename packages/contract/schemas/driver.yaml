@@ -481,3 +481,10 @@ DriverRegistrationRequest:
       type: string
       enum: [android, ios]
       description: "`ios` needs the app open to send positions (R305)."
+DriverCloseUnreachable:
+  type: object
+  description: Why GOFAST gives the driver up (WA5). Staff only, kept in the audit log.
+  required: [reason]
+  additionalProperties: false
+  properties:
+    reason: { type: string, minLength: 1, maxLength: 500, pattern: "\\S" }

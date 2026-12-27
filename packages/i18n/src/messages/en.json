@@ -2495,7 +2495,9 @@
           "driverUnavailable": "A driver reports being unavailable",
           "emailsHeld": "E-mails are waiting: daily limit reached or sending service unavailable",
           "smsHeld": "Campaign text messages are waiting: sending service unavailable or account refused",
-          "ttnLookupRefused": "<n></n>: TTN refuses to say whether it has received this document, it is waiting; check with TTN"
+          "ttnLookupRefused": "<n></n>: TTN refuses to say whether it has received this document, it is waiting; check with TTN",
+          "parcelsToRecover": "Parcels are still with an unreachable driver",
+          "pickupToCheck": "Order <n></n>: unreachable driver, had arrived at the pickup. Ask the sender whether parcels or cash were taken"
         },
         "dismissFor": "Dismiss the alert: {text}",
         "openOrderFor": "Open the order: {text}",
@@ -2522,7 +2524,9 @@
             "driver": "Technical inspection of the vehicle of <n></n> valid until <date></date>",
             "none": "Technical inspection of a vehicle with no plate valid until <date></date>"
           }
-        }
+        },
+        "openRecover": "View parcels to recover",
+        "openRecoverFor": "View parcels to recover: {text}"
       },
       "bell": {
         "label": "{count, plural, one {Alerts, # to handle} other {Alerts, # to handle}}",
@@ -3073,7 +3077,8 @@
           "attemptsExhausted": "The number of tries is reached: only the return to the sender remains.",
           "forbidden": "You are not allowed to do this.",
           "notFound": "This parcel no longer exists.",
-          "rejected": "The server refused the request. Reload the page."
+          "rejected": "The server refused the request. Reload the page.",
+          "toRecover": "This parcel is to be recovered: record its arrival at the depot first."
         },
         "photoError": "The photo could not be loaded.",
         "recipientSlot": "Window chosen by the recipient: <date></date>, <start></start> to <end></end>"
@@ -3759,8 +3764,24 @@
             "busy": "The server is busy: nothing changed. Try again.",
             "unavailable": "The service is not responding: nothing changed.",
             "unsure": "The connection dropped: the request may have gone through. Try again, it is safe.",
-            "retry": "Try again"
-          }
+            "retry": "Try again",
+            "workChanged": "Work was given to this person in the meantime: nothing changed. Try again.",
+            "invalid": "The reason was refused: nothing changed. Correct it."
+          },
+          "unreachableTitle": "Driver unreachable?",
+          "unreachableText": "If you can no longer reach this person, you can still close the access.",
+          "unreachableOpen": "Close without any news",
+          "giveUpTitle": "Close the access of an unreachable person?",
+          "giveUpMissions": "Open missions are taken back.",
+          "giveUpParcels": "Parcels this person still has are marked “to recover”. They are not declared lost.",
+          "giveUpCash": "Open cash is declared as not handed over. The cashier counts it, and the gap stays owed.",
+          "giveUpAccess": "The access is closed.",
+          "giveUpReason": "Reason",
+          "giveUpReasonHint": "500 characters at most, kept in the log.",
+          "giveUpReasonMissing": "Give the reason.",
+          "givenUp": "Access closed. Any parcels left are to be recovered. Any cash left is for the cashier to count.",
+          "givenUpParcels": "Parcels to recover",
+          "givenUpCash": "View cash"
         }
       },
       "zone": {
@@ -4087,7 +4108,9 @@
         "answerTitle": "Driver's answer",
         "lateAnswerTitle": "Driver's late answer",
         "agreed": "Agrees with the count",
-        "disagreed": "Disagrees with the count"
+        "disagreed": "Disagrees with the count",
+        "declaredFor": "Declared by <bdi>{name}</bdi>, driver unreachable",
+        "unconfirmed": "Not confirmed by the driver"
       },
       "resolve": {
         "legend": "Decision",
@@ -5688,7 +5711,10 @@
         "supplierPurchase_changed": "Purchase changed",
         "supplierPurchase_removed": "Purchase removed",
         "settingChangeRefused": "Setting change refused",
-        "settingChangeWithdrawn": "Setting change withdrawn"
+        "settingChangeWithdrawn": "Setting change withdrawn",
+        "cashDeclaredForDriver": "Cash declared in the driver's place",
+        "cashClosedUnconfirmed": "Cash closed without the driver's confirmation",
+        "parcel_recovered": "Parcel recovered"
       },
       "entities": {
         "account": "Account",
@@ -5800,6 +5826,12 @@
         "note": "Note",
         "found_on": "Date the problem was found",
         "found_time": "Time the problem was found",
+        "unreachable": "Driver unreachable",
+        "reason": "Reason",
+        "missions": "Missions",
+        "parcels": "Parcels",
+        "expected_millimes": "Expected amount",
+        "order_id": "Order",
         "replaced_km": "Last reading of the old odometer"
       },
       "roles": {
@@ -7138,7 +7170,8 @@
         "lost_damaged": "Lost or damaged",
         "agent_validation": "To validate",
         "count": "<n>({count})</n>",
-        "price_answer": "Price to accept"
+        "price_answer": "Price to accept",
+        "to_recover": "To recover"
       },
       "list": {
         "loading": "Loading parcels…",
@@ -7173,7 +7206,8 @@
         "handBack": "Return in progress",
         "validateByPhone": "Validate by phone",
         "none": "None",
-        "awaitMerchant": "Waiting for the merchant"
+        "awaitMerchant": "Waiting for the merchant",
+        "recover": "To recover"
       },
       "deadline": {
         "past": "Overdue",
@@ -7222,7 +7256,8 @@
           "awaitMerchant": "The measured weight changes the price. The delivery waits for the merchant's answer.",
           "priceRefused": "The merchant refused the new price: correct the weight or return the parcel to the sender.",
           "priceRefusedTaken": "The merchant refused the new price. Receive the parcel at the depot first, then correct the weight or send the parcel back.",
-          "priceRefusedOther": "The merchant refused the new price of another parcel of the order. This one is waiting for what comes next."
+          "priceRefusedOther": "The merchant refused the new price of another parcel of the order. This one is waiting for what comes next.",
+          "recover": "This parcel is still with an unreachable driver. Record its arrival at the depot, or declare it lost."
         },
         "proposed": "Return proposed",
         "fee": "Announced return fee: <amount></amount>",
@@ -7238,7 +7273,9 @@
         "found": "Parcel found",
         "removeOffer": "Withdraw the offer",
         "busy": "Sending…",
-        "close": "Close"
+        "close": "Close",
+        "arrived": "Arrived at the depot",
+        "recoverFrom": "With <name></name>, unreachable"
       },
       "handBack": {
         "title": "Parcel <code></code> handed back to the sender?",
@@ -7333,7 +7370,9 @@
         "notFound": "Not found: the information was reloaded.",
         "rejected": "The server refused the request. Reload the page.",
         "keyReused": "The request could not be processed. Reload the page.",
-        "unavailable": "The service is not responding. Try again: the action will not be applied twice."
+        "unavailable": "The service is not responding. Try again: the action will not be applied twice.",
+        "recovered": "Parcel arrived at the depot.",
+        "toRecover": "This parcel is to be recovered: record its arrival at the depot first."
       },
       "agentValidation": {
         "title": "Validation by phone",
@@ -7605,7 +7644,9 @@
         "driverUnavailable": "Driver unavailable",
         "emailsHeld": "E-mails waiting",
         "smsHeld": "Text messages waiting",
-        "ttnLookupRefused": "Check refused by TTN"
+        "ttnLookupRefused": "Check refused by TTN",
+        "parcelsToRecover": "Parcels to recover",
+        "pickupToCheck": "Pickup to check"
       }
     },
     "documents": {
@@ -9878,7 +9919,9 @@
       "settledOpen": "Answer",
       "loadError": "The cash could not be loaded.",
       "loadRetry": "Try again",
-      "queuedBlock": "A cash entry is waiting to be sent. Send it before you hand over your cash."
+      "queuedBlock": "A cash entry is waiting to be sent. Send it before you hand over your cash.",
+      "unconfirmedTitle": "Count not confirmed",
+      "unconfirmedBody": "The cash counted on <when></when> was closed without your confirmation. You can still confirm."
     },
     "handover": {
       "title": "Cash hand-over",
@@ -9932,7 +9975,9 @@
       "lateTitle": "Answer saved",
       "lateBody": "GOFAST had already decided on this gap without your answer. Your answer is kept with it.",
       "gapAgreedTitle": "Amount confirmed",
-      "gapAgreedBody": "You confirmed the counted amount. The accountant will look into the gap."
+      "gapAgreedBody": "You confirmed the counted amount. The accountant will look into the gap.",
+      "closedUnconfirmed": "This cash was closed without your confirmation. You can still answer the count, once.",
+      "lateClosedBody": "The cash was already closed without your confirmation. Your answer is saved."
     },
     "position": {
       "iphoneSharing": "Position shared, app open",

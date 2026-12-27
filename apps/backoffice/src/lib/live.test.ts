@@ -62,6 +62,15 @@ describe("alert kinds", () => {
 });
 
 describe("RA7 the kept list", () => {
+  it("WA5 parcels to recover: the tab of the parcels, else the driver", () => {
+    const alert = { kind: "parcelsToRecover" as const, order_id: null, driver_id: ID };
+    expect(alertTarget(alert, "logistics")).toEqual({
+      kind: "recover",
+      path: "/colis?file=to_recover",
+    });
+    expect(alertTarget(alert, "accountant")).toBeNull();
+  });
+
   it("reads alert.updated, and only a well formed one", () => {
     expect(LIVE_EVENTS).toContain("alert.updated");
     expect(LIVE_EVENTS).toContain("dispatch.pause");

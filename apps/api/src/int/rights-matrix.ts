@@ -339,6 +339,7 @@ export const ROWS: Row[] = [
       write("cancelDriverPhoneRegistration"),
       write("updateDriver"),
       write("closeDriverAccess"),
+      write("closeUnreachableDriver"),
       write("reopenDriverAccess"),
       write("updateDriverProfile"),
       read("listVehicles"),

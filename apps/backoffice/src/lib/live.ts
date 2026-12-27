@@ -53,6 +53,8 @@ const KINDS: Record<StaffAlertKind, true> = {
   claimAnswerLate: true,
   vehiclePaperEnding: true,
   driverUnavailable: true,
+  parcelsToRecover: true,
+  pickupToCheck: true,
   emailsHeld: true,
   smsHeld: true,
 };
@@ -209,7 +211,7 @@ export function alertTarget(
   alert: Pick<LiveAlert, "kind" | "order_id" | "driver_id" | "ticket_ref" | "vehicle_paper">,
   role: BackofficeRole,
 ): {
-  kind: "claim" | "order" | "driver" | "vehicle" | "parcels" | "cash" | "invoices";
+  kind: "claim" | "order" | "driver" | "vehicle" | "parcels" | "recover" | "cash" | "invoices";
   path: string;
 } | null {
   // GES-03: a paper of a vehicle is renewed on the vehicle, not on its driver.
@@ -217,6 +219,9 @@ export function alertTarget(
     return { kind: "vehicle", path: `/flotte/${alert.vehicle_paper.vehicle_id}` };
   if (alert.kind === "claimAnswerLate" && alert.ticket_ref && canOpen(role, "reclamations"))
     return { kind: "claim", path: `/reclamations/${alert.ticket_ref}` };
+  // WA5: the parcels are listed in their own tab; a role that cannot open it goes to the driver, below.
+  if (alert.kind === "parcelsToRecover" && canOpen(role, "colis"))
+    return { kind: "recover", path: "/colis?file=to_recover" };
   if (alert.kind === "agentValidationRequested" && canOpen(role, "colis"))
     return { kind: "parcels", path: "/colis?file=agent_validation" };
   if (alert.order_id && canOpen(role, "commandes"))

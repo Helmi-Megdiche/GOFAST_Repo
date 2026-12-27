@@ -698,6 +698,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.alerts.kinds.emailsHeld` | رسائل إلكترونية قيد الانتظار | E-mails en attente | [ ] |
 | `backoffice.alerts.kinds.missionRefusals` | رفض متكرر | Refus répétés | [ ] |
 | `backoffice.alerts.kinds.noDriverFound` | لم يتم العثور على سائق | Aucun livreur trouvé | [ ] |
+| `backoffice.alerts.kinds.parcelsToRecover` | طرود للاسترجاع | Colis à récupérer | [ ] |
+| `backoffice.alerts.kinds.pickupToCheck` | استلام للتحقّق | Collecte à vérifier | [ ] |
 | `backoffice.alerts.kinds.proofCodeRepeated` | تكرار رمز التسليم | Code de remise répété | [ ] |
 | `backoffice.alerts.kinds.proofFar` | تسليم بعيد عن العنوان | Remise loin de l'adresse | [ ] |
 | `backoffice.alerts.kinds.proofMissing` | إثبات مفقود | Preuve manquante | [ ] |
@@ -754,10 +756,12 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.campaignPrepared` | تم إعداد حملة | Campagne préparée | [ ] |
 | `backoffice.audit.actions.campaignStopped` | تم إيقاف حملة | Campagne arrêtée | [ ] |
 | `backoffice.audit.actions.cashCeilingApproved` | الموافقة على تجاوز سقف النقود | Dépassement du plafond d'espèces approuvé | [ ] |
+| `backoffice.audit.actions.cashClosedUnconfirmed` | إغلاق الصندوق دون تأكيد السائق | Caisse fermée sans confirmation du livreur | [ ] |
 | `backoffice.audit.actions.cashCollected` | تحصيل نقدي | Encaissement en espèces | [ ] |
 | `backoffice.audit.actions.cashConfirmed` | الرد على عدّ الصندوق | Réponse au comptage de caisse | [ ] |
 | `backoffice.audit.actions.cashCounted` | عدّ الصندوق | Comptage de caisse | [ ] |
 | `backoffice.audit.actions.cashDeclared` | التصريح بالمبلغ النقدي | Déclaration d'espèces | [ ] |
+| `backoffice.audit.actions.cashDeclaredForDriver` | تصريح بالنقود مكان السائق | Espèces déclarées à la place du livreur | [ ] |
 | `backoffice.audit.actions.cashEntered` | تسجيل تحصيل | Saisie d'un encaissement | [ ] |
 | `backoffice.audit.actions.cashEscalated` | إحالة فارق الصندوق | Écart de caisse transmis | [ ] |
 | `backoffice.audit.actions.cashNotRemittedRaised` | الإبلاغ عن أموال لم تسلّم | Espèces non remises signalées | [ ] |
@@ -810,6 +814,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.order_edit` | تعديل طلبية | Commande modifiée | [ ] |
 | `backoffice.audit.actions.order_phone_created` | إنشاء طلبية بالهاتف | Commande créée par téléphone | [ ] |
 | `backoffice.audit.actions.parcelWeighed` | وزن طرد | Pesée d'un colis | [ ] |
+| `backoffice.audit.actions.parcel_recovered` | استرجاع طرد | Colis récupéré | [ ] |
 | `backoffice.audit.actions.password_reset` | إعادة تعيين كلمة السر | Mot de passe réinitialisé | [ ] |
 | `backoffice.audit.actions.paymentCanceled` | إلغاء دفعة | Annulation de règlement | [ ] |
 | `backoffice.audit.actions.paymentEntered` | تسجيل دفعة | Saisie d'un règlement | [ ] |
@@ -985,6 +990,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.fields.due_on` | التاريخ المقرّر | Date prévue | [ ] |
 | `backoffice.audit.fields.email` | البريد الإلكتروني | E-mail | [ ] |
 | `backoffice.audit.fields.ends_on` | اليوم الأخير | Dernier jour | [ ] |
+| `backoffice.audit.fields.expected_millimes` | المبلغ المنتظر | Montant attendu | [ ] |
 | `backoffice.audit.fields.expense_ids` | المصاريف المشمولة | Dépenses couvertes | [ ] |
 | `backoffice.audit.fields.fees` | الرسوم الإضافية | Suppléments | [ ] |
 | `backoffice.audit.fields.fields` | الحقول المعدّلة | Champs modifiés | [ ] |
@@ -1004,10 +1010,13 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.fields.max_uses` | مجموع الاستعمالات | Utilisations au total | [ ] |
 | `backoffice.audit.fields.max_uses_per_customer` | الاستعمالات لكل عميل | Utilisations par client | [ ] |
 | `backoffice.audit.fields.mileage_km` | قراءة العداد (كم) | Kilométrage au compteur (km) | [ ] |
+| `backoffice.audit.fields.missions` | المهام | Missions | [ ] |
 | `backoffice.audit.fields.name` | الاسم | Nom | [ ] |
 | `backoffice.audit.fields.name_ar` | الاسم بالعربية | Nom arabe | [ ] |
 | `backoffice.audit.fields.name_en` | الاسم بالإنجليزية | Nom anglais | [ ] |
 | `backoffice.audit.fields.note` | ملاحظة | Note | [ ] |
+| `backoffice.audit.fields.order_id` | الطلب | Commande | [ ] |
+| `backoffice.audit.fields.parcels` | الطرود | Colis | [ ] |
 | `backoffice.audit.fields.payment_method` | طريقة الدفع | Mode de paiement | [ ] |
 | `backoffice.audit.fields.pending_role` | الدور المطلوب | Rôle demandé | [ ] |
 | `backoffice.audit.fields.percent` | النسبة | Pourcentage | [ ] |
@@ -1016,6 +1025,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.fields.prices` | الأسعار | Prix | [ ] |
 | `backoffice.audit.fields.priority` | الأولوية | Priorité | [ ] |
 | `backoffice.audit.fields.read_on` | يوم القراءة | Jour du relevé | [ ] |
+| `backoffice.audit.fields.reason` | السبب | Motif | [ ] |
 | `backoffice.audit.fields.reference` | رقم الفاتورة | Numéro de facture | [ ] |
 | `backoffice.audit.fields.replaced_km` | آخر قراءة للعداد القديم | Dernier kilométrage de l'ancien compteur | [ ] |
 | `backoffice.audit.fields.role` | الدور | Rôle | [ ] |
@@ -1030,6 +1040,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.fields.title` | العنوان | Titre | [ ] |
 | `backoffice.audit.fields.to` | إلى | Au | [ ] |
 | `backoffice.audit.fields.total_millimes` | المجموع | Total | [ ] |
+| `backoffice.audit.fields.unreachable` | تعذّر الوصول إلى السائق | Livreur injoignable | [ ] |
 | `backoffice.audit.fields.vehicle_id` | المركبة | Véhicule | [ ] |
 | `backoffice.audit.fields.version` | النسخة | Version | [ ] |
 | `backoffice.audit.filters.allTypes` | كل الأنواع | Tous les types | [ ] |
@@ -1563,6 +1574,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.cash.panel.counted` | المعدود | Compté | [ ] |
 | `backoffice.cash.panel.countedBy` | عدّه <bdi>{name}</bdi> | Compté par <bdi>{name}</bdi> | [ ] |
 | `backoffice.cash.panel.declared` | المبلغ الذي أعلنه السائق | Déclaré par le livreur | [ ] |
+| `backoffice.cash.panel.declaredFor` | صرّح به <bdi>{name}</bdi>، تعذّر الوصول إلى السائق | Déclaré par <bdi>{name}</bdi>, livreur injoignable | [ ] |
 | `backoffice.cash.panel.disagreed` | غير موافق على العدّ | Pas d'accord avec le comptage | [ ] |
 | `backoffice.cash.panel.driverReason` | سبب السائق | Motif du livreur | [ ] |
 | `backoffice.cash.panel.escalatedBy` | حوَّله <bdi>{name}</bdi> | Transmis par <bdi>{name}</bdi> | [ ] |
@@ -1585,6 +1597,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.cash.panel.stateWarn` | قريب من السقف | Proche du plafond | [ ] |
 | `backoffice.cash.panel.title` | صندوق <bdi>{name}</bdi> | Caisse de <bdi>{name}</bdi> | [ ] |
 | `backoffice.cash.panel.unanswered` | لم يردّ السائق منذ العدّ بتاريخ <when></when>. | Sans réponse du livreur depuis le comptage du <when></when>. | [ ] |
+| `backoffice.cash.panel.unconfirmed` | لم يؤكده السائق | Non confirmé par le livreur | [ ] |
 | `backoffice.cash.previous` | السابق | Précédent | [ ] |
 | `backoffice.cash.reset` | إعادة التعيين | Réinitialiser | [ ] |
 | `backoffice.cash.resolve.done` | تم تسجيل القرار. | La décision est enregistrée. | [ ] |
@@ -2696,10 +2709,23 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.drivers.detail.access.done` | أُغلق الدخول. | Accès fermé. | [ ] |
 | `backoffice.drivers.detail.access.errors.busy` | الخادم مشغول: لم يتغير شيء. أعد المحاولة. | Le serveur est occupé : rien n'a changé. Réessayez. | [ ] |
 | `backoffice.drivers.detail.access.errors.forbidden` | دورك لا يسمح بتغيير هذا الدخول. | Votre rôle ne permet pas de changer cet accès. | [ ] |
+| `backoffice.drivers.detail.access.errors.invalid` | رُفض السبب ولم يتغيّر شيء. صحّحه. | Le motif a été refusé : rien n'a changé. Corrigez-le. | [ ] |
 | `backoffice.drivers.detail.access.errors.notFound` | هذا السائق لم يعد موجودًا. | Ce livreur n'existe plus. | [ ] |
 | `backoffice.drivers.detail.access.errors.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `backoffice.drivers.detail.access.errors.unavailable` | الخدمة لا تستجيب: لم يتغير شيء. | Le service ne répond pas : rien n'a changé. | [ ] |
 | `backoffice.drivers.detail.access.errors.unsure` | انقطع الاتصال: قد يكون الطلب قد نُفّذ. أعد المحاولة، لا خطر في ذلك. | La connexion a été coupée : la demande a peut-être abouti. Réessayez, c'est sans risque. | [ ] |
+| `backoffice.drivers.detail.access.errors.workChanged` | أُسندت إلى هذا الشخص مهمة في الأثناء ولم يتغيّر شيء. أعد المحاولة. | Du travail a été donné à cette personne entre-temps : rien n'a changé. Réessayez. | [ ] |
+| `backoffice.drivers.detail.access.giveUpAccess` | يُغلق الدخول. | L'accès est fermé. | [ ] |
+| `backoffice.drivers.detail.access.giveUpCash` | يُصرَّح بأن النقود المفتوحة لم تُسلَّم. يعدّها أمين الصندوق ويبقى الفرق دينًا. | Les espèces ouvertes sont déclarées non remises. Le caissier les compte, et l'écart reste dû. | [ ] |
+| `backoffice.drivers.detail.access.giveUpMissions` | تُسحب المهام التي لم تنتهِ. | Les missions encore ouvertes sont reprises. | [ ] |
+| `backoffice.drivers.detail.access.giveUpParcels` | الطرود التي لا تزال عند هذا الشخص تصبح «للاسترجاع». لا يُعلن أنها ضائعة. | Les colis encore chez cette personne sont « à récupérer ». Ils ne sont pas déclarés perdus. | [ ] |
+| `backoffice.drivers.detail.access.giveUpReason` | السبب | Motif | [ ] |
+| `backoffice.drivers.detail.access.giveUpReasonHint` | 500 حرف على الأكثر، يُحفظ في السجل. | 500 caractères au maximum, gardé dans le journal. | [ ] |
+| `backoffice.drivers.detail.access.giveUpReasonMissing` | اذكر السبب. | Indiquez le motif. | [ ] |
+| `backoffice.drivers.detail.access.giveUpTitle` | إغلاق دخول شخص تعذّر الوصول إليه؟ | Fermer l'accès d'une personne injoignable ? | [ ] |
+| `backoffice.drivers.detail.access.givenUp` | أُغلق الدخول. إن بقيت طرود فيجب استرجاعها، وإن بقيت نقود فعلى أمين الصندوق عدّها. | Accès fermé. S'il restait des colis, ils sont à récupérer. S'il restait des espèces, le caissier doit les compter. | [ ] |
+| `backoffice.drivers.detail.access.givenUpCash` | عرض الصناديق | Voir les caisses | [ ] |
+| `backoffice.drivers.detail.access.givenUpParcels` | طرود للاسترجاع | Colis à récupérer | [ ] |
 | `backoffice.drivers.detail.access.links.cash` | عرض الصناديق | Voir les caisses | [ ] |
 | `backoffice.drivers.detail.access.links.dispatch` | فتح التوزيع | Ouvrir le dispatch | [ ] |
 | `backoffice.drivers.detail.access.links.parcels` | فتح الطرود | Ouvrir les colis | [ ] |
@@ -2711,6 +2737,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.drivers.detail.access.reopened` | أُعيد فتح الدخول. | Accès rouvert. | [ ] |
 | `backoffice.drivers.detail.access.reopening` | جارٍ إعادة الفتح… | Réouverture… | [ ] |
 | `backoffice.drivers.detail.access.title` | دخول السائق | Accès du livreur | [ ] |
+| `backoffice.drivers.detail.access.unreachableOpen` | إغلاق دون أي خبر | Fermer sans nouvelles | [ ] |
+| `backoffice.drivers.detail.access.unreachableText` | إذا لم يعد ممكنًا الوصول إلى هذا الشخص، يمكنك إغلاق الدخول رغم ذلك. | Si vous ne pouvez plus joindre cette personne, vous pouvez fermer l'accès quand même. | [ ] |
+| `backoffice.drivers.detail.access.unreachableTitle` | تعذّر الوصول إلى السائق؟ | Livreur injoignable ? | [ ] |
 | `backoffice.drivers.detail.activity.error` | تعذّر تحميل نشاط هذا السائق. | Impossible de charger l'activité de ce livreur. | [ ] |
 | `backoffice.drivers.detail.activity.loading` | جارٍ تحميل النشاط… | Chargement de l'activité… | [ ] |
 | `backoffice.drivers.detail.activity.missions` | المهام خلال 30 يومًا | Courses 30 j | [ ] |
@@ -3524,6 +3553,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.incidents.deliveries.outcome.retried` | تم تسجيل محاولة جديدة. الطرد في المستودع. | Nouvel essai enregistré. Le colis est au dépôt. | [ ] |
 | `backoffice.incidents.deliveries.outcome.returned` | تم تسجيل الإعادة. يُعاد الطرد إلى المرسل. | Retour enregistré. Le colis repart chez l'expéditeur. | [ ] |
 | `backoffice.incidents.deliveries.outcome.staleFrom` | لم يعد هذا الطرد في حالة تسليم فاشل. أُعيد تحميل القائمة. | Ce colis n'est plus en remise ratée. La liste a été rechargée. | [ ] |
+| `backoffice.incidents.deliveries.outcome.toRecover` | هذا الطرد للاسترجاع: سجّل أولًا وصوله إلى المستودع. | Ce colis est à récupérer : enregistrez d'abord son arrivée au dépôt. | [ ] |
 | `backoffice.incidents.deliveries.photo` | الصورة | Photo | [ ] |
 | `backoffice.incidents.deliveries.photoAlt` | صورة التسليم الفاشل للطرد {code} | Photo de la remise ratée du colis {code} | [ ] |
 | `backoffice.incidents.deliveries.photoClose` | إغلاق | Fermer | [ ] |
@@ -4403,6 +4433,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.toConfirm.open` | عرض | Voir | [ ] |
 | `backoffice.orders.toConfirm.openLabel` | عرض الطلب {code} | Voir la commande {code} | [ ] |
 | `backoffice.orders.toConfirm.order` | الأحدث أولاً. | Les plus récentes d'abord. | [ ] |
+| `backoffice.parcels.action.arrived` | وصل إلى المستودع | Arrivé au dépôt | [ ] |
 | `backoffice.parcels.action.assigned` | التوصيل جار مع <name></name> | Livraison en cours avec <name></name> | [ ] |
 | `backoffice.parcels.action.busy` | جار الإرسال… | Envoi… | [ ] |
 | `backoffice.parcels.action.claim` | عرض الشكوى <code></code> | Voir la réclamation <code></code> | [ ] |
@@ -4421,6 +4452,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.parcels.action.explain.priceRefusedOther` | رفض التاجر السعر الجديد لطرد آخر من الطلب. هذا الطرد في انتظار الخطوة التالية. | Le marchand a refusé le nouveau prix d'un autre colis de la commande. Celui-ci attend la suite. | [ ] |
 | `backoffice.parcels.action.explain.priceRefusedTaken` | رفض التاجر السعر الجديد. استلموا الطرد في المستودع أولا، ثم صححوا الوزن أو أرجعوا الطرد إلى المرسل. | Le marchand a refusé le nouveau prix. Recevez d'abord le colis au dépôt, puis corrigez le poids ou retournez le colis à l'expéditeur. | [ ] |
 | `backoffice.parcels.action.explain.receive` | عند وصول الطرد إلى المستودع، سجلوا استلامه. | Quand le colis arrive au dépôt, enregistrez sa réception. | [ ] |
+| `backoffice.parcels.action.explain.recover` | بقي هذا الطرد عند سائق تعذّر الوصول إليه. سجّل وصوله إلى المستودع أو أعلن ضياعه. | Ce colis est resté chez une personne injoignable. Enregistrez son arrivée au dépôt, ou déclarez sa perte. | [ ] |
 | `backoffice.parcels.action.explain.validateLoss` | تم التصريح بضياع. يجب على مسؤول العمليات المصادقة عليه. | Une perte est déclarée. Le responsable des opérations doit la valider. | [ ] |
 | `backoffice.parcels.action.fee` | رسوم الإرجاع المعلنة: <amount></amount> | Frais de retour annoncés : <amount></amount> | [ ] |
 | `backoffice.parcels.action.found` | تم العثور على الطرد | Colis retrouvé | [ ] |
@@ -4430,6 +4462,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.parcels.action.offerNoName` | أُرسل عرض التوصيل دون رد. | Offre de livraison envoyée, sans réponse. | [ ] |
 | `backoffice.parcels.action.proposed` | إرجاع مقترح | Retour proposé | [ ] |
 | `backoffice.parcels.action.receive` | تم استلامه في المستودع | Reçu au dépôt | [ ] |
+| `backoffice.parcels.action.recoverFrom` | عند <name></name>، تعذّر الوصول إليه | Chez <name></name>, injoignable | [ ] |
 | `backoffice.parcels.action.removeOffer` | سحب العرض | Retirer l'offre | [ ] |
 | `backoffice.parcels.action.retry` | محاولة جديدة | Nouvel essai | [ ] |
 | `backoffice.parcels.action.return` | إرجاع إلى المرسل | Retour à l'expéditeur | [ ] |
@@ -4537,6 +4570,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.parcels.next.handBack` | إرجاع جار | Retour en cours | [ ] |
 | `backoffice.parcels.next.newAttempt` | محاولة جديدة | Nouvel essai | [ ] |
 | `backoffice.parcels.next.none` | لا شيء | Aucune | [ ] |
+| `backoffice.parcels.next.recover` | للاسترجاع | À récupérer | [ ] |
 | `backoffice.parcels.next.validateByPhone` | التأكيد بالهاتف | Valider par téléphone | [ ] |
 | `backoffice.parcels.next.validateLoss` | ضياع في انتظار المصادقة | Perte à valider | [ ] |
 | `backoffice.parcels.offerDialog.submit` | سحب العرض | Retirer l'offre | [ ] |
@@ -4566,12 +4600,14 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.parcels.outcome.other` | لم يعد ذلك ممكنا: أعيد تحميل المعلومات. | Ce n'est plus possible : les informations ont été rechargées. | [ ] |
 | `backoffice.parcels.outcome.pickupOpen` | لم ينه السائق عملية الاستلام بعد. | Le livreur n'a pas encore terminé la collecte. | [ ] |
 | `backoffice.parcels.outcome.received` | تم استلام الطرد في المستودع. تأكدوا في شاشة التوزيع من تعيين سائق للتسليم. | Colis reçu au dépôt. Vérifiez dans Dispatch qu'un livreur est prévu pour la livraison. | [ ] |
+| `backoffice.parcels.outcome.recovered` | وصل الطرد إلى المستودع. | Colis arrivé au dépôt. | [ ] |
 | `backoffice.parcels.outcome.rejected` | رفض الخادم الطلب. أعيدوا تحميل الصفحة. | La demande a été refusée par le serveur. Rechargez la page. | [ ] |
 | `backoffice.parcels.outcome.requestOver` | لم يعد هذا الطلب جاريًا: لم يتم تأكيد التسليم. | Cette demande n'est plus en cours : la remise n'a pas été validée. | [ ] |
 | `backoffice.parcels.outcome.retried` | سُجلت المحاولة الجديدة. الطرد في المستودع. | Nouvel essai enregistré. Le colis est au dépôt. | [ ] |
 | `backoffice.parcels.outcome.returned` | سُجل الإرجاع. الطرد في طريقه إلى المرسل. | Retour enregistré. Le colis repart chez l'expéditeur. | [ ] |
 | `backoffice.parcels.outcome.sameActor` | لا يمكنكم المصادقة على ضياع صرحتم به. | Vous ne pouvez pas valider la perte que vous avez déclarée. | [ ] |
 | `backoffice.parcels.outcome.staleFrom` | تغيرت حالة الطرد أو العرض في الأثناء. أعيد تحميل المعلومات. | Le colis ou l'offre a changé entre-temps. Les informations ont été rechargées. | [ ] |
+| `backoffice.parcels.outcome.toRecover` | هذا الطرد للاسترجاع: سجّل أولًا وصوله إلى المستودع. | Ce colis est à récupérer : enregistrez d'abord son arrivée au dépôt. | [ ] |
 | `backoffice.parcels.outcome.unavailable` | الخدمة لا تستجيب. أعيدوا المحاولة: لن يُنفذ الإجراء مرتين. | Le service ne répond pas. Réessayez : l'action ne sera pas appliquée deux fois. | [ ] |
 | `backoffice.parcels.outcome.weighed` | تم حفظ الوزن. | Poids enregistré. | [ ] |
 | `backoffice.parcels.price.accepted` | تم قبول السعر الجديد <amount></amount> في <date></date>. | Nouveau prix de <amount></amount> accepté le <date></date>. | [ ] |
@@ -4599,6 +4635,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.parcels.tabs.lost_damaged` | مفقودة أو متضررة | Perdus ou endommagés | [ ] |
 | `backoffice.parcels.tabs.price_answer` | سعر للموافقة | Prix à accepter | [ ] |
 | `backoffice.parcels.tabs.returning` | مرتجعات في الطريق | Retours en cours | [ ] |
+| `backoffice.parcels.tabs.to_recover` | للاسترجاع | À récupérer | [ ] |
 | `backoffice.parcels.tabs.undelivered` | لم تُسلَّم | Non livrés | [ ] |
 | `backoffice.parcels.title` | الطرود والمرتجعات | Colis et retours | [ ] |
 | `backoffice.parcels.unavailable` | الخدمة لا تستجيب. أعيدوا المحاولة: لن يُنفذ الإجراء مرتين. | Le service ne répond pas. Réessayez : l'action ne sera pas appliquée deux fois. | [ ] |
@@ -5885,6 +5922,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.shell.alerts.kind.emailsHeld` | رسائل إلكترونية في الانتظار: تم بلوغ الحد اليومي أو خدمة الإرسال غير متاحة | Des e-mails attendent : limite du jour atteinte ou service d'envoi indisponible | [ ] |
 | `backoffice.shell.alerts.kind.missionRefusals` | الطلب <n></n>: تم رفضه عدة مرات، يجب إعادة تعيينه | Commande <n></n> : refusée plusieurs fois, à réaffecter | [ ] |
 | `backoffice.shell.alerts.kind.noDriverFound` | الطلب <n></n>: لم يتم العثور على سائق | Commande <n></n> : aucun livreur trouvé | [ ] |
+| `backoffice.shell.alerts.kind.parcelsToRecover` | بقيت طرود عند سائق تعذّر الوصول إليه | Des colis sont restés chez un livreur injoignable | [ ] |
+| `backoffice.shell.alerts.kind.pickupToCheck` | الطلب <n></n>: سائق تعذّر الوصول إليه كان قد وصل إلى مكان الاستلام. اسأل المرسل هل أُخذت طرود أو نقود | Commande <n></n> : livreur injoignable, arrivé à la collecte. Demandez à l'expéditeur si des colis ou des espèces ont été pris | [ ] |
 | `backoffice.shell.alerts.kind.proofCodeRepeated` | الطلب <n></n>: تم إدخال رمز التسليم عدة مرات | Commande <n></n> : code de remise saisi plusieurs fois | [ ] |
 | `backoffice.shell.alerts.kind.proofFar` | الطلب <n></n>: تم التسليم بعيداً عن العنوان | Commande <n></n> : remise loin de l'adresse | [ ] |
 | `backoffice.shell.alerts.kind.proofMissing` | الطلب <n></n>: وصل السائق منذ وقت طويل ولا يوجد إثبات تسليم إلى الآن | Commande <n></n> : livreur arrivé depuis longtemps, toujours sans preuve de remise | [ ] |
@@ -5913,6 +5952,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.shell.alerts.openOrderFor` | عرض الطلب: {text} | Voir la commande : {text} | [ ] |
 | `backoffice.shell.alerts.openParcels` | عرض الطرود للتأكيد | Voir les colis à valider | [ ] |
 | `backoffice.shell.alerts.openParcelsFor` | عرض الطرود للتأكيد: {text} | Voir les colis à valider : {text} | [ ] |
+| `backoffice.shell.alerts.openRecover` | عرض الطرود للاسترجاع | Voir les colis à récupérer | [ ] |
+| `backoffice.shell.alerts.openRecoverFor` | عرض الطرود للاسترجاع: {text} | Voir les colis à récupérer : {text} | [ ] |
 | `backoffice.shell.alerts.openVehicle` | عرض المركبة | Voir le véhicule | [ ] |
 | `backoffice.shell.alerts.openVehicleFor` | عرض المركبة: {text} | Voir le véhicule : {text} | [ ] |
 | `backoffice.shell.alerts.ranked` | {text} ({rank}) | {text} ({rank}) | [ ] |
@@ -6838,6 +6879,8 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.cash.settledOpen` | الردّ | Répondre | [ ] |
 | `driverApp.cash.settledTitle` | عولج الفرق دونك | Écart traité sans vous | [ ] |
 | `driverApp.cash.title` | صندوقي | Ma caisse | [ ] |
+| `driverApp.cash.unconfirmedBody` | أُغلق الصندوق الذي عُدّ في <when></when> دون تأكيدك. ما زال بإمكانك التأكيد. | La caisse comptée le <when></when> a été fermée sans votre confirmation. Vous pouvez encore confirmer. | [ ] |
+| `driverApp.cash.unconfirmedTitle` | عدّ لم يُؤكَّد | Comptage non confirmé | [ ] |
 | `driverApp.cash.warn` | اقتربت من السقف ({segment}). تذكّر تسليم صندوقك. | Vous approchez du plafond ({segment}). Pensez à remettre votre caisse. | [ ] |
 | `driverApp.cashEntry.amountInvalid` | أدخل مبلغًا صحيحًا بالدينار، بثلاث خانات عشرية على الأكثر. | Saisissez un montant valide en dinars, avec 3 décimales au plus. | [ ] |
 | `driverApp.cashEntry.amountLabel` | مبلغ مختلف (دينار) | Montant différent (TND) | [ ] |
@@ -7075,6 +7118,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.handover.back` | العودة إلى الصندوق | Retour à la caisse | [ ] |
 | `driverApp.handover.cashierReason` | سبب الفرق: {reason} | Motif de l'écart : {reason} | [ ] |
 | `driverApp.handover.closedTitle` | اكتمل التسليم | Remise terminée | [ ] |
+| `driverApp.handover.closedUnconfirmed` | أُغلق هذا الصندوق دون تأكيدك. ما زال بإمكانك الردّ على العدّ مرة واحدة. | Cette caisse a été fermée sans votre confirmation. Vous pouvez encore répondre au comptage, une seule fois. | [ ] |
 | `driverApp.handover.counted` | المبلغ المعدود | Montant compté | [ ] |
 | `driverApp.handover.countedBy` | تم العدّ بواسطة {name} | Compté par {name} | [ ] |
 | `driverApp.handover.countedTitle` | تم عدّ صندوقك | Votre caisse a été comptée | [ ] |
@@ -7097,6 +7141,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.handover.gapShort` | ينقص <amount></amount> | Il manque <amount></amount> | [ ] |
 | `driverApp.handover.intro` | عُدّ صندوقك ثم صرّح بالمبلغ الذي تسلّمه. | Comptez votre caisse, puis déclarez le montant que vous remettez. | [ ] |
 | `driverApp.handover.lateBody` | سبق أن قرّرت GOFAST في هذا الفرق دون ردّك. ردّك محفوظ مع القرار. | GOFAST avait déjà tranché cet écart sans votre réponse. Votre réponse est conservée avec la décision. | [ ] |
+| `driverApp.handover.lateClosedBody` | كان الصندوق قد أُغلق دون تأكيدك. تم تسجيل ردّك. | La caisse était déjà fermée sans votre confirmation. Votre réponse est enregistrée. | [ ] |
 | `driverApp.handover.lateTitle` | تم تسجيل ردّك | Réponse enregistrée | [ ] |
 | `driverApp.handover.reasonMissing` | اشرح سبب اعتراضك. | Expliquez votre désaccord. | [ ] |
 | `driverApp.handover.receipt.cashier` | وصل أمين الصندوق | Reçu de la caissière | [ ] |

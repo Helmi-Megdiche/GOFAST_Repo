@@ -79,30 +79,38 @@ export function CashScreen() {
       ) : (
         <OpenSession session={open} queued={queued} />
       )}
-      {pending.map((session) => (
-        <section
-          key={session.id}
-          className="mx-4 mb-4 flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4"
-        >
-          <h2 className="font-semibold">
-            {session.settledWithoutDriver ? t("settledTitle") : t("pendingTitle")}
-          </h2>
-          <p className="text-sm">
-            {session.settledWithoutDriver
-              ? t.rich("settledBody", {
-                  when: () => <DateTime value={session.countedAt ?? session.openedAt} />,
-                })
-              : session.status === "declared"
-                ? t.rich("pendingDeclared", {
-                    amount: () => <Money millimes={session.declaredMillimes ?? 0} />,
+      {pending.map((session) => {
+        // WA8: closed with no gap because they never confirmed: nothing was decided.
+        const unconfirmed = session.settledWithoutDriver && session.gapMillimes === 0;
+        return (
+          <section
+            key={session.id}
+            className="mx-4 mb-4 flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4"
+          >
+            <h2 className="font-semibold">
+              {unconfirmed
+                ? t("unconfirmedTitle")
+                : session.settledWithoutDriver
+                  ? t("settledTitle")
+                  : t("pendingTitle")}
+            </h2>
+            <p className="text-sm">
+              {session.settledWithoutDriver
+                ? t.rich(unconfirmed ? "unconfirmedBody" : "settledBody", {
+                    when: () => <DateTime value={session.countedAt ?? session.openedAt} />,
                   })
-                : t("pendingCounted")}
-          </p>
-          <Button as={Link} to={`/${locale}/caisse/remise/${session.id}`} variant="secondary">
-            {session.settledWithoutDriver ? t("settledOpen") : t("pendingOpen")}
-          </Button>
-        </section>
-      ))}
+                : session.status === "declared"
+                  ? t.rich("pendingDeclared", {
+                      amount: () => <Money millimes={session.declaredMillimes ?? 0} />,
+                    })
+                  : t("pendingCounted")}
+            </p>
+            <Button as={Link} to={`/${locale}/caisse/remise/${session.id}`} variant="secondary">
+              {session.settledWithoutDriver ? t("settledOpen") : t("pendingOpen")}
+            </Button>
+          </section>
+        );
+      })}
     </div>
   );
 }

@@ -12,7 +12,8 @@ post:
     paid back with a traced refund (`POST /v1/refunds`). PROVISIONAL (INV4): the fee is the one in the price settings when the order was
     created; a fee of 0 charges nothing. Replay by state: a parcel already `returned` answers 200 again with nothing written; the first `fault`
     and `reason` stand, a replay with others changes nothing. Refusals, with nothing written: 400 VALIDATION_FAILED `required` on `reason` when
-    `fault` is `gofast`; 409 STATE_CONFLICT, reason `staleFrom` (the parcel is not in `from`) or `notReturning`.
+    `fault` is `gofast`; 409 STATE_CONFLICT, reason `staleFrom` (the parcel is not in `from`), `toRecover` (WA5: with a driver who disappeared, recovered
+    at the depot first) or `notReturning`.
   tags: [dispatch]
   x-roles: [operations, agent, logistics, admin]
   x-replay: state

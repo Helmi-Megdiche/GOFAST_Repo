@@ -30,6 +30,7 @@ export const QUEUES = [
   "lost_damaged",
   "agent_validation",
   "price_answer",
+  "to_recover",
 ] as const;
 
 /** An unknown or missing `?file=` opens the first tab. */
@@ -90,14 +91,22 @@ export function parcelActions(
   const { status } = parcel;
   const open = openDeclaration(parcel);
   const lostable = PARCEL_NEXT[status].includes("lost");
+  // WA5: a driver who disappeared still has it: it comes back to the depot first (or is declared lost).
+  const away = Boolean(parcel.recover_from);
   return {
-    receive: act && status === "taken",
-    retry: act && status === "delivery_failed" && !returnProposed(parcel),
-    returnIt: act && (status === "delivery_failed" || status === "at_depot"),
-    handBack: act && status === "returning",
+    receive:
+      act &&
+      (status === "taken" || (away && (status === "delivery_failed" || status === "returning"))),
+    retry: act && !away && status === "delivery_failed" && !returnProposed(parcel),
+    returnIt: act && !away && (status === "delivery_failed" || status === "at_depot"),
+    handBack: act && !away && status === "returning",
     found: act && status === "lost",
     removeOffer: hasAccess(role, ["DR08"]) && parcel.delivery_mission?.status === "proposed",
-    weigh: act && WEIGHABLE.includes(status) && !FINAL_ORDER_STATES.includes(parcel.order_status),
+    weigh:
+      act &&
+      !away &&
+      WEIGHABLE.includes(status) &&
+      !FINAL_ORDER_STATES.includes(parcel.order_status),
     declareLoss: rightOf(role, "DR11") !== "–" && lostable && open === null,
     validate:
       rightOf(role, "DR11") === "D" && lostable && open
@@ -285,6 +294,7 @@ const REFUSALS = [
   "alreadyValidated",
   "notUnassignable",
   "requestOver",
+  "toRecover",
 ] as const;
 export type Refusal = (typeof REFUSALS)[number] | "other";
 
@@ -338,9 +348,10 @@ async function send(
 
 // Depot, found, weight, hand-back, loss and the validation by phone are replayed by state: a retry after a cut sends the same body and no Idempotency-Key.
 
-export const receiveParcel = (client: ApiClient, id: string) =>
+/** `from` is the state the person saw: `taken`, or for a parcel to recover (WA5) `delivery_failed` or `returning` too. */
+export const receiveParcel = (client: ApiClient, id: string, from: ParcelStatus = "taken") =>
   send(id, () =>
-    client.POST("/v1/parcels/{id}/depot", { params: { path: { id } }, body: { from: "taken" } }),
+    client.POST("/v1/parcels/{id}/depot", { params: { path: { id } }, body: { from } }),
   );
 
 export const foundParcel = (client: ApiClient, id: string) =>

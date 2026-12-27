@@ -309,6 +309,8 @@ export function driversFake(
     cancelRegistration?: Reply[];
     close?: Reply[];
     reopen?: Reply[];
+    /** WA5: POST close-unreachable, as `close`. */
+    closeUnreachable?: Reply[];
   } = {},
 ) {
   const drivers = (options.drivers ?? DRIVERS).map((d) => ({ ...d }));
@@ -325,7 +327,7 @@ export function driversFake(
     /** ZB3: the writes on the end of a driver, as "METHOD path". */
     ends: [] as { call: string; body: unknown }[],
   };
-  const turns = { rename: 0, cancelRegistration: 0, close: 0, reopen: 0 };
+  const turns = { rename: 0, cancelRegistration: 0, close: 0, reopen: 0, closeUnreachable: 0 };
   /** The scripted reply of a ZB3 write, or the write applied to the driver of the address. */
   const end = (
     kind: keyof typeof turns,
@@ -351,9 +353,10 @@ export function driversFake(
   let patchN = 0;
   let revokeN = 0;
   const handler = (call: Call): Reply | undefined => {
-    const ending = /^\/v1\/drivers\/([^/]+)\/(close|reopen)$/.exec(call.path);
+    const ending = /^\/v1\/drivers\/([^/]+)\/(close|reopen|close-unreachable)$/.exec(call.path);
+    const kind = ending?.[2] === "close-unreachable" ? "closeUnreachable" : ending?.[2];
     if (ending && call.method === "POST")
-      return end(ending[2] as "close" | "reopen", call, ending[1]!, (d) => {
+      return end(kind as "close" | "reopen" | "closeUnreachable", call, ending[1]!, (d) => {
         if (ending[2] === "reopen") {
           d.access_closed_at = null;
           return;

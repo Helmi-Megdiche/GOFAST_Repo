@@ -350,6 +350,7 @@ describe("definer functions", () => {
       "close_empty_delivery", // #436 (0097): internal, ends a delivery mission with nothing left
       "close_former_member", // QH2 (0174): owned by fastgo_account_writer, called by the app
       "close_merchant_quote", // GES-10 (0179)
+      "close_unreachable_driver", // WA5 (0202)
       "company_has_approved_contract", // MER1 (0068): the R104 question of the order path
       "confirm_order",
       "contact_file_verdict", // GH-413 (0110)
@@ -453,6 +454,7 @@ describe("definer functions", () => {
       "email_contact_receipt_payload", // FE-06 (0164): the receipt of a contact request, read by the worker
       "email_held_alert", // CLX4 (0159): the worker only
       "email_order_payload", // CLX1 (0082): the confirmation e-mail, read by the worker
+      "end_driver_access", // WA5 (0202)
       "equipment_rows", // GES-07 (0149)
       "erase_chat_messages", // ESP-07 (0157, R105): a trigger of the account's close
       "erase_customer_documents", // GES-02 (0133)
@@ -548,6 +550,7 @@ describe("definer functions", () => {
       "parcel_tab_counts",
       "parcel_tab_members",
       "parcel_weight_price_moved", // RA9 (0126): a trigger
+      "parcels_held_by", // WA5 (0202)
       "partner_key_actor", // XA3 (0152)
       "pause_auto_dispatch", // ZA6 (0189)
       "phone_order_caller", // BO-04 (0171): owned by fastgo_account_writer
@@ -594,6 +597,7 @@ describe("definer functions", () => {
       "record_order_import", // MER5 (0073): the write of an import report, owned by fastgo_order_writer, called by the app
       "record_positions", // GH-293 (0046): owned by fastgo_driver_writer, called by the app
       "record_test_order", // XA3 (0152)
+      "recover_returning_parcel", // WA5 (0202)
       "recurring_audit", // GES-09 (0146)
       "recurring_average", // GES-09 (0146)
       "recurring_check_companies", // GES-09 (0146)
@@ -610,6 +614,7 @@ describe("definer functions", () => {
       "refuse_driver_application", // GH-62 (0121)
       "refuse_mission",
       "rehash_password",
+      "release_driver_work", // WA5 (0202)
       "release_unproved_email", // 0103 (#213): internal, owned by fastgo_account_writer, called by definers only
       "remove_document", // GES-02 (0133)
       "remove_driver_device",
@@ -1127,6 +1132,8 @@ describe("definer functions", () => {
         "driver_list_rows",
         // ZB3 (0185): the end of a driver; lock_driver is internal
         "cancel_driver_registration",
+        "close_unreachable_driver", // WA5 (0202)
+        "end_driver_access", // WA5 (0202)
         "close_driver",
         "driver_access_check",
         "lock_driver",
@@ -1196,6 +1203,7 @@ describe("definer functions", () => {
             "driver_list_rows",
             "cancel_driver_registration", // ZB3 (0185), as the four below
             "close_driver",
+            "close_unreachable_driver", // WA5 (0202); end_driver_access is internal
             "driver_access_check",
             "rename_driver",
             "reopen_driver",
@@ -1334,6 +1342,9 @@ describe("definer functions", () => {
         "driver_block_reasons",
         "driver_performance", // RB4 (0119)
         "driver_work_open", // ZB3 (0185): internal, called by close_driver
+        "parcels_held_by", // WA5 (0202): internal
+        "release_driver_work", // WA5 (0202): internal, called by close_unreachable_driver
+        "recover_returning_parcel", // WA5 (0202): called by the app
         "edit_order", // BO-04 DR06 (0059)
         "dispatch_actor",
         "dispatch_choices", // BO-15 (0132)
@@ -1532,6 +1543,9 @@ describe("definer functions", () => {
           "driver_planning_days",
           "loss_json", // GH-26: internal, called by the other definers only
           "driver_work_open", // ZB3: internal, called by close_driver only
+          "parcels_held_by", // WA5: internal
+          "release_driver_work", // WA5: internal
+          "end_driver_access", // WA5: internal, called by the two closings
           "driver_block_reasons", // GH-290: internal, called by lock_assign and assign_mission only
           "dispatch_actor", // GH-293: internal, called by the dispatch reads only
           "dispatch_waiting",
@@ -2118,6 +2132,8 @@ describe("RV-21: protected columns", () => {
       ["barcode", "'GF000001'", true],
       ["size", "'large'", true],
       ["weight_declared_g", "1", true],
+      ["recover_from", "null", false], // WA5 (0202): set and cleared by the definers only
+      ["recovered_at", "now()", false], // WA5 (0202)
       ["weight_measured_g", "1", true],
       ["declared_value_millimes", "1", true],
       ["cod_millimes", "1", false], // GH-26 RV-21 (0028) and GH-187 (0023): no UPDATE grant, frozen at order time

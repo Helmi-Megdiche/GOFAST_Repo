@@ -333,6 +333,8 @@ paths:
     $ref: paths/driver-phone-registration.yaml
   /v1/drivers/{id}/close:
     $ref: paths/driver-close.yaml
+  /v1/drivers/{id}/close-unreachable:
+    $ref: paths/driver-close-unreachable.yaml
   /v1/drivers/{id}/reopen:
     $ref: paths/driver-reopen.yaml
   /v1/positions:

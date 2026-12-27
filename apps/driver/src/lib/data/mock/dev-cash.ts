@@ -54,7 +54,8 @@ export function createDevCashTool(auth: Pick<DriverAuthPort, "currentSession">):
       const id = driverId();
       const sessions = devCashStore.loadSessions();
       const row = [...sessions.values()].find((s) => s.driverId === id && s.status === "counted");
-      if (row === undefined || row.gapMillimes === 0) return false;
+      // A count with no gap is closed the same way, unconfirmed (WA8).
+      if (row === undefined) return false;
       return devCashStore.writeSessions(
         new Map(sessions).set(row.id, {
           ...row,

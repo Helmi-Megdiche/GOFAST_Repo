@@ -266,6 +266,18 @@ describe("T27 R702 R705 handover, count, answer, receipts", () => {
     );
   });
 
+  it("WA8 a count with no gap left without an answer closes unconfirmed, and takes one late answer", async () => {
+    const id = (await open()).id;
+    await cash.declare(id, 48_500, key());
+    tool.count(48_500);
+    expect(tool.settleWithout()).toBe(true);
+    expect(await cash.settledUnanswered()).toMatchObject([
+      { id, status: "closed", settledWithoutDriver: true, gapMillimes: 0 },
+    ]);
+    expect(await cash.confirm(id, { agree: true }, key())).toMatchObject({ ok: true });
+    expect(await cash.settledUnanswered()).toEqual([]);
+  });
+
   it("R702 R704 GH-466 a late answer is kept and changes neither the status nor the flag", async () => {
     const id = (await open()).id;
     await cash.declare(id, 48_500, key());
