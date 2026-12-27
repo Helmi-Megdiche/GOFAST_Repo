@@ -18,6 +18,7 @@ import { addressDraftFromSaved } from "@/lib/order/saved";
 import { AddressField } from "./address-field";
 import { PickupPointPicker } from "./pickup-point-picker";
 import { SavedAddressPicker } from "./saved-picker";
+import { useSavedFill } from "./use-saved-fill";
 import { useSlotLabel } from "./slot-label";
 import { formClass, StepActions, StepBody, StepCard, useAppChrome } from "./step-chrome";
 import { useOrderStep } from "./use-order-step";
@@ -61,7 +62,7 @@ function SenderForm({
   const slots = useMemo(() => exampleAvailableSlots(now()), []);
   const savedSlot = slots.find((slot) => slot.id === draft.sender.slot?.id);
 
-  const { control, register, handleSubmit, subscribe, setError, setValue, formState } =
+  const { control, register, handleSubmit, subscribe, setError, setValue, getValues, formState } =
     useForm<Values>({
       resolver: zodResolver(senderFormSchema),
       defaultValues: {
@@ -79,6 +80,10 @@ function SenderForm({
   const { field: addressField } = useController({ control, name: "address" });
   const landmark = useWatch({ control, name: "landmark" });
   const addressBox = useRef<HTMLDivElement>(null);
+  const picking = useSavedFill({
+    read: getValues,
+    inAddress: (element) => addressBox.current?.contains(element) === true,
+  });
 
   // A quote refused this address (GH-158): its field says why.
   const [refused] = useState(() => peekUnconfirmed() === "sender");
@@ -128,6 +133,7 @@ function SenderForm({
         <PickupPointPicker
           address={addressField.value}
           landmark={landmark}
+          picking={picking}
           mayPrefill={() => JSON.stringify(loadDraft()?.sender) === JSON.stringify(draft.sender)}
           inAddress={() => {
             const at = document.activeElement;
@@ -149,10 +155,14 @@ function SenderForm({
         <SavedAddressPicker
           onPick={(saved) => {
             // The zone is checked now: an address that left the zone goes to W17 (R201).
-            void addressDraftFromSaved(saved.text, saved.landmark, saved.pin).then((address) => {
-              addressField.onChange(address);
-              setValue("landmark", saved.landmark);
-            });
+            picking.fill(
+              addressDraftFromSaved(saved.text, saved.landmark, saved.pin),
+              { landmark: saved.landmark },
+              {
+                address: addressField.onChange,
+                landmark: (value) => setValue("landmark", value),
+              },
+            );
           }}
         />
         <div ref={addressBox}>

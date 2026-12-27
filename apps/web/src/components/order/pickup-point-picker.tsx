@@ -11,6 +11,7 @@ import { useSession } from "@/lib/data/use-session";
 import type { AddressDraft } from "@/lib/order/draft";
 import { samePin } from "@fastgo/domain";
 import { addressDraftFromSaved } from "@/lib/order/saved";
+import type { useSavedFill } from "./use-saved-fill";
 
 const OTHER = "other";
 /** Past this many points, cards take too much of the step: a list, as on the import page. */
@@ -25,6 +26,8 @@ type Props = {
   inAddress: () => boolean;
   /** Fill the step's address and landmark. */
   onFill: (address: AddressDraft, landmark: string) => void;
+  /** The step's picks, shared with its saved addresses: a later one of either wins. */
+  picking: Pick<ReturnType<typeof useSavedFill>, "begin" | "busy">;
   /** "Another address" was chosen; `focus` is false while the arrow keys walk the choices. */
   onOther: (focus: boolean) => void;
 };
@@ -45,7 +48,7 @@ export function PickupPointPicker(props: Props) {
  * is read from the address itself: the points with the same text and landmark, the one with the same
  * pin first.
  */
-function Picker({ address, landmark, mayPrefill, inAddress, onFill, onOther }: Props) {
+function Picker({ address, landmark, mayPrefill, inAddress, onFill, picking, onOther }: Props) {
   const t = useTranslations("order.pickupPoints");
   const { state, reload } = useLoader(
     (session) => merchantPort().listPoints(session),
@@ -75,6 +78,7 @@ function Picker({ address, landmark, mayPrefill, inAddress, onFill, onOther }: P
   /** `byItself`: the default point, which nobody chose. */
   function pick(point: PickupPoint, byItself = false) {
     const run = ++picks.current;
+    const latestPick = picking.begin();
     const before = latest.current;
     setLastPicked(point.id);
     setChoseOther(false);
@@ -93,6 +97,8 @@ function Picker({ address, landmark, mayPrefill, inAddress, onFill, onOther }: P
       // A later pick wins.
       if (run !== picks.current) return;
       setPending(null);
+      // A saved address picked since.
+      if (!latestPick()) return;
       if (byItself && inAddress()) return;
       // So does what was typed while the zone was checked.
       const now = latest.current;
@@ -113,7 +119,8 @@ function Picker({ address, landmark, mayPrefill, inAddress, onFill, onOther }: P
     prefilled.current = true;
     const { address: at, landmark: mark } = latest.current;
     const untouched = !at.text && !mark && !at.zoneId && !at.pin && !at.confirmed;
-    if (first && untouched && !choseOther && !inAddress() && mayPrefill()) pick(first, true);
+    if (first && untouched && !choseOther && !picking.busy() && !inAddress() && mayPrefill())
+      pick(first, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.status]);
 
@@ -147,6 +154,7 @@ function Picker({ address, landmark, mayPrefill, inAddress, onFill, onOther }: P
     if (point) return pick(point);
     if (value !== OTHER) return;
     picks.current += 1;
+    picking.begin();
     const wasPoint = selected !== null && selected !== OTHER;
     setPending(null);
     setChoseOther(true);

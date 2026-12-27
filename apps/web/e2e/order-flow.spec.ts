@@ -395,6 +395,129 @@ test("PRO-03 P06: the default pickup point is in the field before anyone can ent
   await expect(address).toHaveValue("Rue");
 });
 
+/**
+ * W11 as a customer with two saved addresses and one saved recipient. After `hold()`, the fake
+ * network time (25 ms here) of each zone check waits for `answer(n)`, the n-th one still held.
+ */
+async function savedBook(page: Page, phone = KNOWN_PHONE, accountId = "acc-customer") {
+  await signInAs(page, phone);
+  await page.evaluate((accountId) => {
+    const row = (id: string, label: string, text: string) => ({
+      [id]: { id, accountId, label, text, landmark: "" },
+    });
+    localStorage.setItem(
+      "fg.mock.addresses",
+      JSON.stringify({
+        ...row("a1", "Bureau", "Avenue Habib Bourguiba"),
+        ...row("a2", "Domicile", "Rue Ibn Khaldoun"),
+      }),
+    );
+    localStorage.setItem(
+      "fg.mock.recipients",
+      JSON.stringify({
+        r1: {
+          id: "r1",
+          accountId,
+          name: "Karim S.",
+          phone: "+21655000000",
+          address: "Rue Ibn Khaldoun",
+          landmark: "Porte bleue",
+          locale: "ar",
+        },
+      }),
+    );
+  }, accountId);
+  await page.addInitScript(() => {
+    const wait = window.setTimeout.bind(window);
+    const held: (() => void)[] = [];
+    let holding = false;
+    window.setTimeout = ((run: TimerHandler, ms?: number, ...args: unknown[]) =>
+      holding && typeof run === "function" && Math.round(ms ?? 0) === 25
+        ? held.push(() => run(...args))
+        : wait(run, ms, ...args)) as typeof window.setTimeout;
+    Object.assign(window, {
+      hold: () => (holding = true),
+      // Resolves once what waited on the answer has run.
+      answer: async (at: number) => {
+        held.splice(at, 1)[0]!();
+        await new Promise((done) => wait(done, 0));
+      },
+    });
+  });
+  await page.goto("/fr/commander/expediteur");
+}
+
+const hold = (page: Page) => page.evaluate(() => (window as unknown as { hold(): void }).hold());
+const answer = (page: Page, at = 0) =>
+  page.evaluate((n) => (window as unknown as { answer(n: number): Promise<void> }).answer(n), at);
+
+test("CMD-02 W11: a saved address fills nothing over what was typed while its zone was checked", async ({
+  page,
+}) => {
+  await savedBook(page);
+  const saved = page.getByLabel("Adresse enregistrée");
+  await expect(saved).toBeVisible();
+  await hold(page);
+  await saved.selectOption({ label: "Bureau" });
+  const address = textbox(page, "Adresse de collecte");
+  await address.pressSequentially("Rue de Rome");
+  await answer(page);
+  await expect(address).toHaveValue("Rue de Rome");
+});
+
+test("CMD-02 W11: of two saved addresses the later pick wins, whichever answers first", async ({
+  page,
+}) => {
+  await savedBook(page);
+  const saved = page.getByLabel("Adresse enregistrée");
+  await expect(saved).toBeVisible();
+  await hold(page);
+  await saved.selectOption({ label: "Bureau" });
+  await saved.selectOption({ label: "Domicile" });
+  await answer(page, 1);
+  await answer(page, 0);
+  await expect(textbox(page, "Adresse de collecte")).toHaveValue("Rue Ibn Khaldoun");
+});
+
+test("CMD-02 W12: a saved recipient fills only what was not typed since the pick", async ({
+  page,
+}) => {
+  await savedBook(page);
+  await fillSender(page);
+  const saved = page.getByLabel("Destinataire enregistré");
+  await expect(saved).toBeVisible();
+  await hold(page);
+  await saved.selectOption({ label: "Karim S." });
+  const phone = textbox(page, "Téléphone");
+  await phone.pressSequentially("+216 50 111 222");
+  await answer(page);
+  await expect(textbox(page, "Nom du destinataire")).toHaveValue("Karim S.");
+  await expect(textbox(page, "Adresse de livraison")).toHaveValue("Rue Ibn Khaldoun");
+  await expect(textbox(page, "Point de repère (facultatif)")).toHaveValue("Porte bleue");
+  await expect(phone).toHaveValue("+216 50 111 222");
+  await expect(page.getByLabel("Langue du SMS et du lien")).toHaveValue("ar");
+});
+
+test("CMD-02 PRO-03 W11: a pickup point picked after a saved address wins over it", async ({
+  page,
+}) => {
+  await savedBook(page, "+216 71 000 001", "acc-merchant-validated");
+  const saved = page.getByLabel("Adresse enregistrée");
+  await expect(saved).toBeVisible();
+  // The default point has filled the step.
+  const address = textbox(page, "Adresse de collecte");
+  await expect(address).toHaveValue("Avenue Habib Bourguiba");
+  await hold(page);
+  await saved.selectOption({ label: "Domicile" });
+  const point = page.locator('input[name="pickup-point"][value="pup-charguia"]');
+  await point.check();
+  // The saved address answers first: the point picked after it still fills.
+  await answer(page);
+  await answer(page);
+  await expect(point).toBeChecked();
+  await expect(address).toHaveValue("Zone industrielle Charguia");
+});
+
 test("a phone that already has an account is asked to sign in after the right code, then the order goes through (R101)", async ({
   page,
 }) => {
