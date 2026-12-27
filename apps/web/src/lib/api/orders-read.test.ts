@@ -268,6 +268,55 @@ describe("api orders adapter, list (GET /v1/orders)", () => {
   });
 });
 
+describe("R503: the list under deliveryFailed", () => {
+  const all = { filter: "all", month: null, q: "", page: 1 } as const;
+  const failed = { ...all, filter: "deliveryFailed" } as const;
+  const bounded = { bounded: true, pageSize: 25 };
+  const waiting = apiOrder({
+    status: "in_transit",
+    created_at: "2025-01-10T09:00:00Z",
+    parcels: [PARCEL, { ...PARCEL, id: "p2", index: 2, status: "delivery_failed" }],
+  });
+  const other = apiOrder({ id: "b", tracking_number: "FG-5A1C-0003" });
+  const reads = () => setup(() => json(200, { items: [waiting, other], next_cursor: null }));
+
+  it("asks parcel_status with no period, and shows the flagged rows of any age", async () => {
+    const { calls, orders } = reads();
+    const page = await orders.listOrders(SESSION, failed, bounded);
+    expect(calls[0]!.search.get("parcel_status")).toBe("delivery_failed");
+    expect(calls[0]!.search.has("from") || calls[0]!.search.has("to")).toBe(false);
+    // RV-32: the unflagged row stays out even if the server lost the filter.
+    expect(page.rows.map((r) => [r.code, r.deliveryFailed])).toEqual([[CODE, true]]);
+    expect(page.inProgressCount).toBeNull();
+  });
+
+  it("filters the month on what was read, and asks no order by its number", async () => {
+    const { calls, orders } = reads();
+    await orders.listOrders(SESSION, failed, bounded);
+    expect((await orders.listOrders(SESSION, { ...failed, month: "2025-01" }, bounded)).total).toBe(
+      1,
+    );
+    expect((await orders.listOrders(SESSION, { ...failed, month: "2025-02" }, bounded)).total).toBe(
+      0,
+    );
+    const searched = { ...failed, q: "FG-5A1C-0003" };
+    expect((await orders.listOrders(SESSION, searched, bounded)).total).toBe(0);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("is a read of its own: the period list and it never share rows", async () => {
+    const { calls, orders } = reads();
+    await orders.listOrders(SESSION, failed);
+    await orders.listOrders(SESSION, all);
+    await orders.listOrders(SESSION, failed);
+    expect(calls.map((c) => c.search.get("parcel_status"))).toEqual([
+      "delivery_failed",
+      null,
+      "delivery_failed",
+    ]);
+  });
+});
+
 describe("api orders adapter, detail (GET /v1/orders/{id})", () => {
   it("R207: carries each surcharge by name, and nothing when the order has no name for it", async () => {
     const read = async (surcharges?: components["schemas"]["Order"]["surcharges"]) => {

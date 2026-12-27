@@ -22,6 +22,7 @@ const order = (name: string) => ({
   created_at: "2026-11-04T09:00:00Z",
   total_millimes: 1,
   cod_total_millimes: 0,
+  parcels: [],
 });
 
 describe("APP-05 the list the orders port keeps", () => {

@@ -8663,12 +8663,15 @@ native-speaker review before release (CLAUDE.md).
 | `orders.list.error.title` | تعذّر تحميل طلباتك. | Impossible de charger vos commandes. | [ ] |
 | `orders.list.filters.all` | الكل | Toutes | [ ] |
 | `orders.list.filters.delivered` | تم تسليمها | Livrées | [ ] |
+| `orders.list.filters.deliveryFailed` | تسليمات متعذّرة | Livraisons ratées | [ ] |
 | `orders.list.filters.failed` | إخفاقات وإرجاعات | Échecs et retours | [ ] |
 | `orders.list.filters.inProgress` | قيد التنفيذ ({count}) | En cours ({count}) | [ ] |
+| `orders.list.filters.inProgressNoCount` | قيد التنفيذ | En cours | [ ] |
 | `orders.list.filtersLabel` | تصفية الطلبات | Filtrer les commandes | [ ] |
 | `orders.list.loading` | جارٍ تحميل طلباتك… | Chargement de vos commandes… | [ ] |
 | `orders.list.monthLabel` | الشهر | Mois | [ ] |
 | `orders.list.next` | الصفحة التالية | Page suivante | [ ] |
+| `orders.list.noFailedDelivery` | لا توجد تسليمات متعذّرة تنتظر قرارًا. | Aucune livraison ratée n'attend de décision. | [ ] |
 | `orders.list.noResults` | لا يوجد طلب يطابق بحثك. | Aucune commande ne correspond à votre recherche. | [ ] |
 | `orders.list.order` | اطلب توصيلة | Commander | [ ] |
 | `orders.list.page` | الصفحة {page} من {pages} | Page {page} sur {pages} | [ ] |

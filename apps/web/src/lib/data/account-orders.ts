@@ -100,16 +100,20 @@ export type { OrderFilter, OrderRow, OrdersPage, OrdersQuery };
 /** What C01 calls "en cours": every order that is not over, including a failed pickup the client may still act on. */
 const isOpen = (status: OrderStatus) => !FINAL_ORDER_STATES.includes(status);
 
-const rowOf = (order: StoredOrder): OrderRow => ({
-  ...(order.weightPrice?.status === "pending" ? { priceToAnswer: true } : {}),
-  code: order.code,
-  recipientName: order.recipient.name,
-  service: order.service,
-  status: order.status,
-  createdAt: order.createdAt,
-  totalMillimes: order.totalMillimes,
-  codTotalMillimes: codTotal(parcelsOf(order.code)),
-});
+const rowOf = (order: StoredOrder): OrderRow => {
+  const parcels = parcelsOf(order.code);
+  return {
+    ...(order.weightPrice?.status === "pending" ? { priceToAnswer: true } : {}),
+    ...(parcels.some((p) => p.status === "delivery_failed") ? { deliveryFailed: true } : {}),
+    code: order.code,
+    recipientName: order.recipient.name,
+    service: order.service,
+    status: order.status,
+    createdAt: order.createdAt,
+    totalMillimes: order.totalMillimes,
+    codTotalMillimes: codTotal(parcels),
+  };
+};
 
 const codTotal = (parcels: Parcel[]) => parcels.reduce((sum, p) => sum + (p.codMillimes ?? 0), 0);
 
@@ -122,7 +126,8 @@ export async function listOrders(
   await mockDelay();
   if (consumeFailNext("listOrders")) throw new NetworkError();
   const all = listAccountOrders(session).map(rowOf);
-  if (!options.bounded) return buildOrdersPage(all, query, options);
+  if (!options.bounded || query.filter === "deliveryFailed")
+    return buildOrdersPage(all, query, options);
   const period = periodOf(query.month, new Date());
   const rows = all.filter((row) => period.includes(row.createdAt));
   const code = trackingSearched(query.q);

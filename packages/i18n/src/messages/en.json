@@ -1581,6 +1581,8 @@
       "filters": {
         "all": "All",
         "inProgress": "In progress ({count})",
+        "inProgressNoCount": "In progress",
+        "deliveryFailed": "Failed deliveries",
         "delivered": "Delivered",
         "failed": "Failures and returns"
       },
@@ -1606,6 +1608,7 @@
       "emptyText": "Your orders will show here.",
       "order": "Order a delivery",
       "noResults": "No order matches your search.",
+      "noFailedDelivery": "No failed delivery is waiting for a decision.",
       "error": {
         "title": "We could not load your orders.",
         "retry": "Try again"

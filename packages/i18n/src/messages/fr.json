@@ -1581,6 +1581,8 @@
       "filters": {
         "all": "Toutes",
         "inProgress": "En cours ({count})",
+        "inProgressNoCount": "En cours",
+        "deliveryFailed": "Livraisons ratées",
         "delivered": "Livrées",
         "failed": "Échecs et retours"
       },
@@ -1606,6 +1608,7 @@
       "emptyText": "Vos commandes apparaîtront ici.",
       "order": "Commander",
       "noResults": "Aucune commande ne correspond à votre recherche.",
+      "noFailedDelivery": "Aucune livraison ratée n'attend de décision.",
       "error": {
         "title": "Impossible de charger vos commandes.",
         "retry": "Réessayer"

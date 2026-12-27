@@ -331,6 +331,8 @@ export type ListQuery = {
   tracking?: string;
   /** R208 (RA9): only the orders whose price waits for the merchant. */
   weight_price?: "pending";
+  /** R503 (P01): only the orders with a parcel whose delivery failed and waits for a decision. */
+  parcel_status?: "delivery_failed";
   /** QA5 (PRO-07): the partner list only, the shop's own order number, exactly. */
   reference?: string;
   cursor?: string;
