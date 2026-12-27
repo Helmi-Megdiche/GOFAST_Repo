@@ -13,7 +13,7 @@ import {
   me,
 } from "./helpers";
 import { delivered, openAt, ordersApi, rating, running, sample } from "./orders-fakes";
-import { routeTiles } from "../../web/e2e/tiles-fixture";
+import { routeTiles } from "@fastgo/config/e2e/tiles";
 import {
   addressBox,
   CENTRE,

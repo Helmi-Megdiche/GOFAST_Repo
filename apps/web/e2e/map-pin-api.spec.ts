@@ -4,7 +4,7 @@ import { expect, offContract, test } from "./contract";
 import { apiError } from "./contract-fixtures";
 import { fillParcel, chooseStandard, payAndAccept, start, textbox, addressBox } from "./flow";
 import { axe, MORNING, noOverflow, shot, watchCspViolations } from "./helpers";
-import { CENTRE, routeTiles } from "./tiles-fixture";
+import { CENTRE, routeTiles } from "@fastgo/config/e2e/tiles";
 import { ACCOUNTS, funnelReply, mapOutlines, meFor, orderFor, ZONES } from "./funnel-api";
 
 /**

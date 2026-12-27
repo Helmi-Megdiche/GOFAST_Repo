@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import type { components } from "@fastgo/contract";
 import { axe } from "@fastgo/config/e2e/axe";
-import { routeTiles } from "../../web/e2e/tiles-fixture";
+import { routeTiles } from "@fastgo/config/e2e/tiles";
 
 export { axe };
 

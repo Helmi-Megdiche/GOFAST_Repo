@@ -4,12 +4,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import type { Pin } from "@fastgo/domain";
 import { Button } from "../components/button";
-import { boundsOf, type Outline } from "./outline";
+import { boundsOf } from "./outline";
 import { PIN_STATUS_ROOM, PinMapFrame } from "./pin-map-frame";
+import { PinMapUnavailable, type PinMapProps, type ZoneShape } from "./pin-map-unavailable";
 import StreetMap, { type StreetMapHandle } from "./street-map";
-
-/** A délégation's shape: what the map outlines and opens on. */
-export type ZoneShape = { id: string; outline: Outline | null };
 
 /**
  * CMD-02 (GH-163): the pin of an address on the API. Optional; it decides the délégation (R201), so
@@ -25,25 +23,8 @@ export default function PinMap({
   onMap,
   loadOutlines,
   staff = false,
-}: {
-  /** The name of the address field. */
-  label: string;
-  /** The street changed after the pin: say to look at the pin again. */
-  toCheck: boolean;
-  zoneId: string | undefined;
-  pin: Pin | null;
-  onPin: (pin: Pin | null) => void;
-  /** The pin is a picked suggestion's: often the middle of the street. */
-  suggested?: boolean;
-  /** Whether the map is there, once known. */
-  onMap?: (there: boolean) => void;
-  /** The délégations' shapes, read once; null when they cannot be. */
-  loadOutlines: () => Promise<ZoneShape[] | null>;
-  /** A back-office screen: the texts do not speak to a customer. */
-  staff?: boolean;
-}) {
+}: PinMapProps) {
   const t = useTranslations("order.address.map");
-  const address = useTranslations("order.address");
   // undefined: being read; null: cannot be read, the map then opens on the country.
   const [outlines, setOutlines] = useState<ZoneShape[] | null | undefined>(undefined);
   const [handle, setHandle] = useState<StreetMapHandle | null>(null);
@@ -85,25 +66,7 @@ export default function PinMap({
     });
   }
 
-  if (unavailable) {
-    // A pin placed before is still sent: said, and it can be taken off without the map.
-    return (
-      <PinMapFrame staff={staff}>
-        <p className="text-xs text-ink">
-          {pin
-            ? toCheck
-              ? t("checkPin")
-              : address("pinText")
-            : t(staff ? "unavailableStaff" : "unavailable")}
-        </p>
-        {pin ? (
-          <Button type="button" variant="secondary" size="sm" onClick={() => onPin(null)}>
-            {t("remove")}
-          </Button>
-        ) : null}
-      </PinMapFrame>
-    );
-  }
+  if (unavailable) return <PinMapUnavailable {...{ toCheck, pin, onPin, staff }} />;
 
   // The map's code or the zones are still on their way.
   if (outlines === undefined) return <PinMapFrame staff={staff} />;

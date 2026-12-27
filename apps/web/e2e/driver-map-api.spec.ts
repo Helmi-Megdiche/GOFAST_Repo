@@ -3,7 +3,7 @@ import type { components } from "@fastgo/contract";
 import { expect, offContract, test } from "./contract";
 import { apiError, CLOSED_CHAT, NOTIFICATIONS, uuid } from "./contract-fixtures";
 import { axe, noOverflow } from "./helpers";
-import { routeTiles } from "./tiles-fixture";
+import { routeTiles } from "@fastgo/config/e2e/tiles";
 
 /**
  * SUI-06 on the API adapter: the driver's first name and map on C03 (client and merchant spaces)

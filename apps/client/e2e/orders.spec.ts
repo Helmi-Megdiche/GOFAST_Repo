@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { routeTiles } from "../../web/e2e/tiles-fixture";
+import { routeTiles } from "@fastgo/config/e2e/tiles";
 import { askCode, fill, h1, me, tab, text, typeCode } from "./helpers";
 import { back, main, money, orderOf, signedIn } from "./order-api";
 import {

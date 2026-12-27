@@ -8,12 +8,15 @@ import { usesApi } from "@/lib/api/domains";
 import { useErrorMessage } from "@/lib/forms/use-error-message";
 import { roundPin, type Pin } from "@fastgo/domain";
 import { AddressCombobox } from "../order/address-combobox";
-import { PinMapFrame, useSuggestionPick } from "@fastgo/ui/address";
+import { PinMapFrame, PinMapNotLoaded, useSuggestionPick } from "@fastgo/ui/address";
 
-const PinMap = dynamic(() => import("../order/pin-map"), {
-  ssr: false,
-  loading: () => <PinMapFrame />,
-});
+const PinMap = dynamic(
+  () => import("../order/pin-map").catch(() => ({ default: PinMapNotLoaded })),
+  {
+    ssr: false,
+    loading: () => <PinMapFrame />,
+  },
+);
 
 /** `pin` (CMD-02) is there only when the form has its map (the API). */
 export type AddressValues = { label: string; text: string; landmark: string; pin?: Pin | null };

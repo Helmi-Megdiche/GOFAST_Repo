@@ -13,6 +13,7 @@ export { canDrawMap } from "./can-draw-map";
 export { OsmCredit } from "./osm-credit";
 export { boundsOf, type Bounds, type Outline, type Position } from "./outline";
 export { PIN_STATUS_ROOM, PinMapFrame } from "./pin-map-frame";
+export { PinMapNotLoaded, type ZoneShape } from "./pin-map-unavailable";
 export { setTilesOrigin, TILES_PATH, tilesUrl } from "./tiles";
 export type { AddressSearchAnswer, AddressSuggestion } from "./types";
 export { useLocatedAddress, type ZoneCheck } from "./use-located-address";

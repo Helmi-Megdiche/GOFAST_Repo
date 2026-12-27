@@ -3,8 +3,9 @@ import path from "node:path";
 import type { Page } from "@playwright/test";
 
 /** A small cut of the centre of Tunis (zooms 13 to 15), © OpenStreetMap contributors, ODbL. */
-// From this file, not the working directory: the client app's e2e reads it too.
-const TILES = fs.readFileSync(path.join(__dirname, "fixtures/tunis-centre.pmtiles"));
+// In this package, not in an app: the image of one app is built without the other apps' packages. By the working directory (an app's own):
+// Playwright loads this file as CommonJS for one app and as ESM for another.
+const TILES = fs.readFileSync(path.resolve("../../packages/config/e2e/tunis-centre.pmtiles"));
 /** In the fixture, on Avenue Habib Bourguiba's quarter. */
 export const CENTRE = { x: 10.1805, y: 36.7988 };
 

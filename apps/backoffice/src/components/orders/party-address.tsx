@@ -14,6 +14,7 @@ import {
 import {
   AddressCombobox,
   PinMapFrame,
+  PinMapNotLoaded,
   SEARCH_TIMEOUT_MS,
   useLocatedAddress,
   useSuggestionPick,
@@ -24,10 +25,13 @@ import { useSession } from "../session";
 import { ZoneSelect } from "./order-form-fields";
 
 // MapLibre needs the browser.
-const PinMap = dynamic(() => import("@fastgo/ui/address/pin-map"), {
-  ssr: false,
-  loading: () => <PinMapFrame staff />,
-});
+const PinMap = dynamic(
+  () => import("@fastgo/ui/address/pin-map").catch(() => ({ default: PinMapNotLoaded })),
+  {
+    ssr: false,
+    loading: () => <PinMapFrame staff />,
+  },
+);
 
 /**
  * CMD-02: one address of the phone order: the street with suggested places, the délégation and an optional pin on the street map. The

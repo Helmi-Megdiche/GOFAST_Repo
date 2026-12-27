@@ -1,6 +1,5 @@
 import { isMapPin, type LocatedAddress } from "@fastgo/domain";
-import type { AddressSearchAnswer, ZoneCheck } from "@fastgo/ui/address";
-import type { ZoneShape } from "@fastgo/ui/address/pin-map";
+import type { AddressSearchAnswer, ZoneCheck, ZoneShape } from "@fastgo/ui/address";
 import type { ApiClient } from "./api";
 
 // CMD-02: what the address of the phone order (A04) reads: the places of a text, the zone of a pin or a délégation, the shapes of the

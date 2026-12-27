@@ -5,7 +5,12 @@ import { useEffect, type RefCallback } from "react";
 import { useTranslations } from "next-intl";
 import { Alert, Button, Field } from "@fastgo/ui";
 import { MIN_ADDRESS_TEXT, pinToCheck, typedAddress, withPinText } from "@fastgo/domain";
-import { PinMapFrame, useLocatedAddress, useSuggestionPick } from "@fastgo/ui/address";
+import {
+  PinMapFrame,
+  PinMapNotLoaded,
+  useLocatedAddress,
+  useSuggestionPick,
+} from "@fastgo/ui/address";
 import { useErrorMessage } from "@/lib/forms/use-error-message";
 import { pricingPort } from "@/lib/data";
 import type { AddressDraft } from "@/lib/order/draft";
@@ -14,7 +19,7 @@ import { DelegationSelect } from "./delegation-select";
 import { useCatalog } from "./use-catalog";
 
 // MapLibre needs the browser, and the home form that shares the hook below has no map.
-const PinMap = dynamic(() => import("./pin-map"), {
+const PinMap = dynamic(() => import("./pin-map").catch(() => ({ default: PinMapNotLoaded })), {
   ssr: false,
   loading: () => <PinMapFrame />,
 });

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { CENTRE, routeTiles } from "../../web/e2e/tiles-fixture";
+import { CENTRE, routeTiles } from "@fastgo/config/e2e/tiles";
 import { LOCALES, VIEWPORTS, checkPage, watchCsp } from "./helpers";
 import { MERCHANT, QUOTE, ZONE_BARDO, ZONE_LAC } from "./phone-order-fixtures";
 import {
@@ -153,6 +153,22 @@ for (const without of ["the search off", "a search refused (429)", "no tile file
     });
   });
 }
+
+test("CMD-02 when the map's own code cannot be fetched, the form stays and says so", async ({
+  page,
+}) => {
+  await page.route("**/_next/static/**/*.js", async (route) => {
+    const response = await route.fetch();
+    // The chunk of the map, told by a word of its own code.
+    if ((await response.text()).includes("cooperativeGestures")) return route.abort();
+    return route.fulfill({ response });
+  });
+  const api = await start(page);
+  await readyToCreate(page);
+  await expect(page.getByText("La carte n'est pas disponible pour le moment.")).toHaveCount(2);
+  await create(page).click();
+  await expect.poll(() => calls(api, "POST", "/v1/orders").length).toBe(1);
+});
 
 test("CMD-02 D8 what is typed while a search or a zone check is late is kept", async ({ page }) => {
   await start(page);
