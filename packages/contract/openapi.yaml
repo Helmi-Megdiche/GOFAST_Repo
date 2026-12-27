@@ -133,6 +133,8 @@ paths:
     $ref: paths/quote.yaml
   /v1/dashboard:
     $ref: paths/dashboard.yaml
+  /v1/dashboard/money:
+    $ref: paths/dashboard-money.yaml
   /v1/reports/orders:
     $ref: paths/reports-orders.yaml
   /v1/reports/drivers:

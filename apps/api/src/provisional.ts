@@ -169,6 +169,8 @@ export const PROVISIONAL = {
    * BO-01, R208: after how long an unanswered price after weighing alerts the agents. Provisional: the cahier gives no delay.
    */
   weightPriceSilenceHours: 24,
+  /** BO-01, GES-04, PROVISIONAL (cahier silent): how long the money of the dashboard is served again before the next read. */
+  dashboardMoneyKeptMs: 60_000,
   /**
    * RA7 (R407 `proofMissing`), PROVISIONAL: the cahier gives no delay. "Après la fin de la mission" cannot be seen by the server while the phone
    * has no network, and a driver cannot go off duty with a live mission, so the time since his arrival stands for it.

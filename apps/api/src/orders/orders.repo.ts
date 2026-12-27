@@ -945,6 +945,11 @@ export class OrdersRepo implements OrdersPort {
         sql`exists (select 1 from core.order_weight_prices w where w.order_id = o.id and w.status = 'pending'
                      and w.id = core.weight_price_open(o.id))`,
       );
+    // R503 (P01): the parcels `gestion.merchant_dashboard` counts, whatever the order's state.
+    if (q.parcel_status)
+      conds.push(
+        sql`exists (select 1 from core.parcels p where p.order_id = o.id and p.status = ${q.parcel_status})`,
+      );
     if (q.staff) conds.push(...staffConditions(q.staff));
     if (q.cursor) {
       const m = TIMED_CURSOR.exec(Buffer.from(q.cursor, "base64url").toString("utf8"));

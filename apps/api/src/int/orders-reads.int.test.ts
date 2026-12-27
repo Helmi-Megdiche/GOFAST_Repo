@@ -10,6 +10,7 @@ import { authOptions } from "../auth/wiring.ts";
 import { Db } from "../db/index.ts";
 import { DbIdempotencyStore } from "../http/idempotency-db.ts";
 import { meOptions } from "../me/wiring.ts";
+import { merchantsOptions } from "../merchants/wiring.ts";
 import { SessionStore } from "../auth/sessions.ts";
 import { ordersOptions } from "../orders/wiring.ts";
 import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
@@ -75,6 +76,7 @@ async function buildApp(now?: () => Date): Promise<NestFastifyApplication> {
     pricingOptions(deps),
     ordersOptions({ ...deps, webUrl: WEB }),
     meOptions(deps),
+    merchantsOptions(deps),
   );
   // The shared store of the real API (main.ts): the replay of an order lives in core.idempotency_keys, as in production.
   const idempotency = new DbIdempotencyStore(appDb, now ? () => now().getTime() : Date.now);
@@ -582,5 +584,81 @@ describe("GH-120a rights: own data, else 404; staff that read orders see the sam
       expect(list.json().items[0].cancel_option.option, `${role} list`).toBe("withFee");
     }
     expect((await getOrder(await staffSession("accountant"), order.id)).statusCode).toBe(403);
+  });
+});
+
+describe("R503 P01: parcel_status=delivery_failed, the orders whose parcel waits for a decision", () => {
+  type Listed = { id: string; parcels: { status: string }[] };
+  const list = async (who: { cookie: string }, query: string) => {
+    const res = await call("GET", `/v1/orders?${query}`, { cookie: who.cookie });
+    expect(res.statusCode, JSON.stringify(res.json())).toBe(200);
+    return res.json() as { items: Listed[]; next_cursor: string | null };
+  };
+  const ids = async (who: { cookie: string }, query = "parcel_status=delivery_failed") =>
+    (await list(who, query)).items.map((o) => o.id);
+  /** The order in transit, one of its two parcels not delivered. */
+  const fail = async (order: { id: string; parcels: { id: string }[] }) => {
+    await setStatus(order.id, "in_transit");
+    await q("update core.parcels set status = 'delivery_failed' where id = $1", [
+      order.parcels[0]!.id,
+    ]);
+  };
+
+  it("keeps the company's orders with a failed parcel, of any age, as the dashboard counts them; status and cursor apply", async () => {
+    ip = freshIp();
+    const [who, other] = [await merchant(), await merchant()];
+    const [recent, old, fine] = [await placed(who), await placed(who), await placed(who)];
+    await fail(recent);
+    await fail(old);
+    await setStatus(fine.id, "in_transit");
+    // Far outside the screen's 30 days; the triggers keep `created_at`, so they are off for this write.
+    await q("set session_replication_role = replica");
+    await q("update core.orders set created_at = '2025-01-10T09:00:00Z' where id = $1", [old.id]);
+    await q("set session_replication_role = origin");
+
+    expect(await ids(who)).toEqual([recent.id, old.id]);
+    expect(await ids(other)).toEqual([]);
+    expect(await ids(who, "parcel_status=delivery_failed&status=in_transit")).toEqual([
+      recent.id,
+      old.id,
+    ]);
+    expect(await ids(who, "parcel_status=delivery_failed&status=delivered")).toEqual([]);
+
+    const first = await list(who, "parcel_status=delivery_failed&limit=1");
+    expect(first.items.map((o) => o.id)).toEqual([recent.id]);
+    const second = await list(
+      who,
+      `parcel_status=delivery_failed&limit=1&cursor=${first.next_cursor}`,
+    );
+    expect(second.items.map((o) => o.id)).toEqual([old.id]);
+    expect(second.next_cursor).toBeNull();
+
+    const failed = (await list(who, "parcel_status=delivery_failed")).items.flatMap((o) =>
+      o.parcels.filter((p) => p.status === "delivery_failed"),
+    );
+    const dashboard = await call("GET", "/v1/me/merchant-dashboard", { cookie: who.cookie });
+    expect(dashboard.statusCode).toBe(200);
+    expect(failed).toHaveLength(2);
+    expect(dashboard.json().parcels.delivery_failed).toBe(failed.length);
+  });
+
+  it("a private customer sees their own only; staff see all; an unknown value is 400", async () => {
+    ip = freshIp();
+    const [own, stranger] = [await customer(), await customer()];
+    const order = await placed(own);
+    await fail(order);
+    expect(await ids(own)).toEqual([order.id]);
+    expect(await ids(stranger)).toEqual([]);
+    const agent = await staffSession("agent");
+    const every = (
+      await q(
+        "select distinct order_id from core.parcels where status = 'delivery_failed' order by 1",
+      )
+    ).rows.map((r) => r.order_id as string);
+    expect((await ids(agent, "parcel_status=delivery_failed&limit=100")).sort()).toEqual(
+      every.sort(),
+    );
+    const bad = await call("GET", "/v1/orders?parcel_status=returned", { cookie: own.cookie });
+    expect(bad.statusCode).toBe(400);
   });
 });

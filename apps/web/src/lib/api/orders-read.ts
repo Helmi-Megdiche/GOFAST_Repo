@@ -58,6 +58,7 @@ export const rowOf = (order: ApiOrder): OrderRow => ({
   totalMillimes: order.total_millimes,
   codTotalMillimes: order.cod_total_millimes,
   ...(order.weight_price?.status === "pending" ? { priceToAnswer: true } : {}),
+  ...(order.parcels.some((p) => p.status === "delivery_failed") ? { deliveryFailed: true } : {}),
 });
 
 /** Every page of the list, or of the orders in `status` only, or of those created `from` to `to`. */
@@ -65,7 +66,7 @@ export async function listAll(
   client: Client,
   status?: ApiOrder["status"][],
   range?: { from: string; to: string },
-  filter?: { weight_price: "pending" },
+  filter?: { weight_price: "pending" } | { parcel_status: "delivery_failed" },
 ): Promise<ApiOrder[]> {
   const all: ApiOrder[] = [];
   let cursor: string | undefined;
@@ -488,11 +489,15 @@ export function createApiOrdersRead(client: Client): OrdersRead {
   let cached: { key: string; list: Promise<ApiOrder[]> } | null = null;
   return {
     async listOrders(session, query, options) {
-      const period = options?.bounded ? periodOf(query.month, new Date()) : null;
+      // R503: a failed delivery waits whatever its order's age, so this read has no period.
+      const failedOnly = query.filter === "deliveryFailed";
+      const filter = failedOnly ? ({ parcel_status: "delivery_failed" } as const) : undefined;
+      const period = options?.bounded && !failedOnly ? periodOf(query.month, new Date()) : null;
       const range = period ? { from: period.from, to: period.to } : undefined;
-      const key = `${session.userId}|${range ? `${range.from}|${range.to}` : "all"}`;
+      const span = failedOnly ? "failed" : range ? `${range.from}|${range.to}` : "all";
+      const key = `${session.userId}|${span}`;
       if (!cached || cached.key !== key || options?.fresh) {
-        const entry = { key, list: listAll(client, undefined, range) };
+        const entry = { key, list: listAll(client, undefined, range, filter) };
         cached = entry;
         // A failed read is not kept: the next call asks again.
         entry.list.catch(() => {

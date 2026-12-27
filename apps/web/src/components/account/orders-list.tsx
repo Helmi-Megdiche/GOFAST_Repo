@@ -30,7 +30,7 @@ import { ordersPort } from "@/lib/data";
 import type { OrderFilter, OrdersPage, OrdersQuery } from "@/lib/data/account-orders";
 import type { ListOptions } from "@/lib/data/orders-page";
 import { FINAL_ORDER_STATES } from "@/lib/data/states";
-import { ordersQueryToParams, parseOrdersQuery } from "@/lib/account/orders-query";
+import { inSpace, ordersQueryToParams, parseOrdersQuery } from "@/lib/account/orders-query";
 import { ORDER_SPACES, type OrderSpace } from "@/lib/account/order-space";
 import { recentMonths } from "@/lib/data/orders-page";
 import { OrderStatusBadge } from "./order-status";
@@ -49,6 +49,13 @@ const DATE_FOLDED = "@[600px]:hidden";
 const DATE_UNDER = "hidden text-xs whitespace-nowrap text-muted @[600px]:block";
 
 const FILTERS: OrderFilter[] = ["all", "inProgress", "delivered", "failed"];
+const MERCHANT_FILTERS: OrderFilter[] = [
+  "all",
+  "inProgress",
+  "deliveryFailed",
+  "delivered",
+  "failed",
+];
 
 type Href = (next: Partial<OrdersQuery>) => { pathname: string; query: Record<string, string> };
 
@@ -68,7 +75,7 @@ export function useOrdersList(
   const { base, merchant, pageSize } = ORDER_SPACES[space];
   const params = useSearchParams();
   const router = useRouter();
-  const query = url.parse(params);
+  const query = inSpace(url.parse(params), merchant);
   // The first read and a "Try again" ask the source; filters and pages reuse the list (S6).
   const freshRef = useRef(true);
   const { state, reload: reloadList } = useLoader((session) => {
@@ -113,6 +120,9 @@ export function OrdersList({ space }: { space: OrderSpace }) {
   };
 
   const ready = state.status === "ready" ? state.data : null;
+  const failedOnly = query.filter === "deliveryFailed";
+  // Under the failed deliveries, the rows read cannot tell how many orders are in progress.
+  const inProgress = ready ? ready.inProgressCount : failedOnly ? null : 0;
 
   return (
     <div className="flex flex-col gap-4">
@@ -152,7 +162,7 @@ export function OrdersList({ space }: { space: OrderSpace }) {
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <ChipNav label={t("filtersLabel")} className="flex-row flex-wrap items-center gap-2">
-          {FILTERS.map((filter) => (
+          {(merchant ? MERCHANT_FILTERS : FILTERS).map((filter) => (
             <Chip
               key={filter}
               as={Link}
@@ -160,16 +170,18 @@ export function OrdersList({ space }: { space: OrderSpace }) {
               scroll={false}
               aria-current={query.filter === filter ? "page" : undefined}
             >
-              {filter === "inProgress"
-                ? t("filters.inProgress", { count: ready?.inProgressCount ?? 0 })
-                : t(`filters.${filter}`)}
+              {filter !== "inProgress"
+                ? t(`filters.${filter}`)
+                : inProgress === null
+                  ? t("filters.inProgressNoCount")
+                  : t("filters.inProgress", { count: inProgress })}
             </Chip>
           ))}
         </ChipNav>
         <MonthSelect
           months={merchant ? recentMonths(new Date()) : (ready?.months ?? [])}
           label={merchant ? m("period") : t("monthLabel")}
-          anyLabel={merchant ? m("lastDays") : t("allMonths")}
+          anyLabel={merchant && !failedOnly ? m("lastDays") : t("allMonths")}
           value={query.month}
           onChange={(month) => go({ month })}
         />
@@ -196,7 +208,14 @@ export function OrdersList({ space }: { space: OrderSpace }) {
           </span>
         </Alert>
       ) : (
-        <Results page={state.data} href={href} space={space} searched={query.q !== ""} />
+        <Results
+          page={state.data}
+          href={href}
+          space={space}
+          searched={query.q !== ""}
+          noneWaiting={failedOnly && !query.month && !query.q}
+          filtered={failedOnly}
+        />
       )}
     </div>
   );
@@ -256,25 +275,33 @@ function Results({
   href,
   space,
   searched,
+  noneWaiting,
+  filtered,
 }: {
   page: OrdersPage;
   href: Href;
   space: OrderSpace;
   searched: boolean;
+  /** R503: the failed-deliveries filter alone, so an empty list means none waits. */
+  noneWaiting: boolean;
+  /** R503: the read itself is filtered, so no row says nothing about the account's orders. */
+  filtered: boolean;
 }) {
   const { base, merchant } = ORDER_SPACES[space];
   const t = useTranslations("orders.list");
   const m = useTranslations("merchantOrders");
   const o = useTranslations("offers");
   const account = useTranslations("account");
+  const parcel = useTranslations("parcels.status");
   // The customer's seven columns keep their look; the merchant's table sits in a card, like P05.
   const Frame = merchant ? TableCard : Fragment;
   const tight = merchant ? TIGHT : undefined;
   const folded = merchant ? FOLDED : undefined;
   const dateFolded = merchant ? DATE_FOLDED : undefined;
 
+  if (page.total === 0 && noneWaiting) return <Alert tone="info">{t("noFailedDelivery")}</Alert>;
   // A merchant who searched is told about the search, not to search.
-  if (page.accountTotal === 0 && page.total === 0 && !(merchant && searched)) {
+  if (page.accountTotal === 0 && page.total === 0 && !(merchant && searched) && !filtered) {
     if (merchant) {
       return (
         <Card className="flex flex-col items-start gap-3">
@@ -358,12 +385,19 @@ function Results({
                     {o(`${row.service}.name`)}
                   </Td>
                   <Td label={t("columns.status")} className={tight}>
-                    {merchant && row.priceToAnswer ? (
+                    {merchant && (row.priceToAnswer || row.deliveryFailed) ? (
                       <span className="flex flex-col items-start gap-1 max-[600px]:items-end">
                         <OrderStatusBadge status={row.status} />
-                        <Badge tone="warning" icon="warn">
-                          {m("priceToAnswer")}
-                        </Badge>
+                        {row.deliveryFailed ? (
+                          <Badge tone="warning" icon="warn">
+                            {parcel("delivery_failed")}
+                          </Badge>
+                        ) : null}
+                        {row.priceToAnswer ? (
+                          <Badge tone="warning" icon="warn">
+                            {m("priceToAnswer")}
+                          </Badge>
+                        ) : null}
                       </span>
                     ) : (
                       <OrderStatusBadge status={row.status} />

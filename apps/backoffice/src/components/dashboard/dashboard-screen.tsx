@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import {
@@ -24,10 +24,12 @@ import {
   PERIODS,
   changeOf,
   fetchDashboard,
+  fetchDashboardMoney,
   parsePeriod,
   percentOf,
   splitMinutes,
   type Dashboard,
+  type DashboardMoneyAnswer,
   type Period,
 } from "@/lib/dashboard";
 import { canOpen, pathOf } from "@/lib/nav";
@@ -36,9 +38,15 @@ import { DateTime, Money } from "../format";
 import { OrderStatusBadge } from "../orders/order-status";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
+import { useLive } from "../live";
 import { useSession } from "../session";
 import { monthName } from "../indicators/month-name";
 import { HoursChart } from "./hours-chart";
+
+/** The events that make both reads stale. */
+const LIVE = ["order.status", "parcel.status", "mission.status"];
+/** The API serves the same money for a minute: figures read this long after an event hold it. */
+const MONEY_KEPT_MS = 61_000;
 
 /** Numbers, amounts and codes stay left to right inside Arabic text. */
 const n = (chunks: ReactNode) => <Ltr>{chunks}</Ltr>;
@@ -46,17 +54,36 @@ const n = (chunks: ReactNode) => <Ltr>{chunks}</Ltr>;
 /**
  * A01 (BO-01, DR01, DR02): the dashboard, read only, as of one moment (refresh button; it reads again on an order, parcel or mission event). The period is in the address.
  * The API sends counts; the percentages are worked out here. A value the API cannot compute yet is null and says "not available yet",
- * never 0. The money block is drawn only when the API sends `money`. No target is shown (none is in the spec).
+ * never 0. The money is a read of its own, for the roles of the Direction screen only (DR02): neither waits for the other, and it does
+ * not follow the period. No target is shown (none is in the spec).
  */
 export function DashboardScreen() {
   const t = useTranslations("backoffice.dashboard");
   const nav = useTranslations("backoffice.nav.items");
   const period = parsePeriod(useSearchParams().get("period"));
-  const { answer, reload } = useRead((client) => fetchDashboard(client, period), period, [
-    "order.status",
-    "parcel.status",
-    "mission.status",
-  ]);
+  const { answer, reload } = useRead((client) => fetchDashboard(client, period), period, LIVE);
+  const { state } = useSession();
+  const role = state.phase === "ready" && state.me ? state.me.role : null;
+  const seesMoney = isBackofficeRole(role) && canOpen(role, "direction");
+  // Read here, under a key without the period: a tab change keeps it. Without the right, nothing is sent and no section is drawn.
+  const money = useRead<DashboardMoneyAnswer>(
+    (client) =>
+      seesMoney ? fetchDashboardMoney(client) : Promise.resolve({ status: "forbidden" }),
+    seesMoney ? "money" : "no-money",
+    LIVE,
+  );
+  // Each event reads the money at once, but may get figures kept from before it: the last one reads once more when they are over.
+  const { refresh: refreshMoney } = money;
+  const again = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useLive(LIVE, () => {
+    clearTimeout(again.current);
+    if (seesMoney) again.current = setTimeout(refreshMoney, MONEY_KEPT_MS);
+  });
+  useEffect(() => () => clearTimeout(again.current), []);
+  const reloadBoth = () => {
+    reload();
+    money.reload();
+  };
 
   if (answer?.status === "forbidden") return <ForbiddenPage />;
   const data = answer?.status === "ok" ? answer.dashboard : null;
@@ -69,7 +96,7 @@ export function DashboardScreen() {
           t.rich("updated", { time: () => <DateTime value={data.generated_at} style="time" /> })
         }
         actions={
-          <Button variant="secondary" onClick={reload}>
+          <Button variant="secondary" onClick={reloadBoth}>
             {t("refresh")}
           </Button>
         }
@@ -80,8 +107,17 @@ export function DashboardScreen() {
       ) : !data ? (
         <ReadError message={t("error")} retry={t("retry")} onRetry={reload} />
       ) : (
-        <Body data={data} period={period} />
+        <>
+          <ToHandle data={data} />
+          <Counts data={data} period={period} />
+          {data.by_hour ? <HoursChart hours={data.by_hour} /> : null}
+          <Drivers data={data} />
+        </>
       )}
+      {seesMoney && money.answer?.status !== "forbidden" ? (
+        <MoneyBlock answer={money.answer} onRetry={money.reload} />
+      ) : null}
+      {data ? <AtRisk orders={data.at_risk} /> : null}
     </>
   );
 }
@@ -101,19 +137,6 @@ function PeriodTabs({ period }: { period: Period }) {
         </Chip>
       ))}
     </nav>
-  );
-}
-
-function Body({ data, period }: { data: Dashboard; period: Period }) {
-  return (
-    <>
-      <ToHandle data={data} />
-      <Counts data={data} period={period} />
-      {data.by_hour ? <HoursChart hours={data.by_hour} /> : null}
-      <Drivers data={data} />
-      {data.money ? <MoneyBlock money={data.money} /> : null}
-      <AtRisk orders={data.at_risk} />
-    </>
   );
 }
 
@@ -285,17 +308,23 @@ function Drivers({ data }: { data: Dashboard }) {
 }
 
 /** The figures of the indicators (A30) for the month of the read, and the COD as it stands: they do not follow the period tabs. */
-function MoneyBlock({ money }: { money: NonNullable<Dashboard["money"]> }) {
+function MoneyBlock({
+  answer,
+  onRetry,
+}: {
+  answer: DashboardMoneyAnswer | null;
+  onRetry: () => void;
+}) {
   const t = useTranslations("backoffice.dashboard.money");
+  const retry = useTranslations("backoffice.dashboard")("retry");
   const locale = useLocale() as Locale;
-  const { state } = useSession();
-  const role = state.phase === "ready" && state.me ? state.me.role : null;
+  const money = answer?.status === "ok" ? answer.money : null;
   return (
     <Section
       id="money-title"
       title={t("title")}
       aside={
-        isBackofficeRole(role) && canOpen(role, "direction") ? (
+        money ? (
           <Link
             href={`${pathOf("direction")}?month=${money.month}`}
             className="text-sm font-medium text-orange-dark underline"
@@ -305,25 +334,36 @@ function MoneyBlock({ money }: { money: NonNullable<Dashboard["money"]> }) {
         ) : null
       }
     >
-      {/* auto-fit with a floor: a tile is never narrower than "123 456,789 TND" in the tile font, beside the sidebar too */}
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),1fr))] gap-3">
-        <KpiTile
-          label={t("revenue", { month: monthName(money.month, locale) })}
-          value={<Money millimes={money.revenue_millimes} />}
-          detail={t("revenueDetail")}
-        />
-        <KpiTile
-          label={t("drivers")}
-          value={<Money millimes={money.cod_with_drivers_millimes} />}
-          detail={t("driversDetail")}
-        />
-        <KpiTile
-          label={t("cod")}
-          value={<Money millimes={money.cod_to_pay_out_millimes} />}
-          detail={t("codDetail")}
-        />
-      </div>
-      <p className="text-xs text-muted">{t("note")}</p>
+      {answer === null ? (
+        <Loading>{t("loading")}</Loading>
+      ) : !money ? (
+        <ReadError message={t("error")} retry={retry} onRetry={onRetry} />
+      ) : (
+        <>
+          {/* auto-fit with a floor: a tile is never narrower than "123 456,789 TND" in the tile font, beside the sidebar too */}
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),1fr))] gap-3">
+            <KpiTile
+              label={t("revenue", { month: monthName(money.month, locale) })}
+              value={<Money millimes={money.revenue_millimes} />}
+              detail={t("revenueDetail")}
+            />
+            <KpiTile
+              label={t("drivers")}
+              value={<Money millimes={money.cod_with_drivers_millimes} />}
+              detail={t("driversDetail")}
+            />
+            <KpiTile
+              label={t("cod")}
+              value={<Money millimes={money.cod_to_pay_out_millimes} />}
+              detail={t("codDetail")}
+            />
+          </div>
+          <p className="text-xs text-muted">
+            {t.rich("readAt", { time: () => <DateTime value={money.read_at} style="time" /> })}
+          </p>
+          <p className="text-xs text-muted">{t("note")}</p>
+        </>
+      )}
     </Section>
   );
 }

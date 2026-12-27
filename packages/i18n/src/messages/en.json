@@ -1581,6 +1581,8 @@
       "filters": {
         "all": "All",
         "inProgress": "In progress ({count})",
+        "inProgressNoCount": "In progress",
+        "deliveryFailed": "Failed deliveries",
         "delivered": "Delivered",
         "failed": "Failures and returns"
       },
@@ -1606,6 +1608,7 @@
       "emptyText": "Your orders will show here.",
       "order": "Order a delivery",
       "noResults": "No order matches your search.",
+      "noFailedDelivery": "No failed delivery is waiting for a decision.",
       "error": {
         "title": "We could not load your orders.",
         "retry": "Try again"
@@ -4011,7 +4014,10 @@
         "cod": "COD to pay out",
         "codDetail": "Current state",
         "note": "These amounts do not follow the period chosen above. They are the same as on the Executive view screen.",
-        "link": "Open the Executive view"
+        "link": "Open the Executive view",
+        "loading": "Reading the amounts…",
+        "error": "The amounts could not be read. Try again in a moment.",
+        "readAt": "Amounts read at <time></time>."
       },
       "atRisk": {
         "title": "Orders at risk",

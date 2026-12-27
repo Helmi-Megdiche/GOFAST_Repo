@@ -2211,8 +2211,11 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dashboard.money.codDetail` | الوضع الحالي | État actuel | [ ] |
 | `backoffice.dashboard.money.drivers` | مبالغ الدفع عند الاستلام لدى السائقين | COD chez les livreurs | [ ] |
 | `backoffice.dashboard.money.driversDetail` | لم تُعدّ بعد، وليست ضمن المبالغ للتحويل | Pas encore compté, pas dans le COD à reverser | [ ] |
+| `backoffice.dashboard.money.error` | تعذّرت قراءة المبالغ. أعد المحاولة بعد لحظات. | Les montants n'ont pas pu être lus. Réessayez dans un instant. | [ ] |
 | `backoffice.dashboard.money.link` | عرض شاشة نظرة الإدارة العليا | Voir l'écran Direction | [ ] |
+| `backoffice.dashboard.money.loading` | جارٍ قراءة المبالغ… | Lecture des montants… | [ ] |
 | `backoffice.dashboard.money.note` | هذه المبالغ لا تتبع الفترة المختارة أعلاه، وهي نفسها المعروضة في شاشة نظرة الإدارة العليا. | Ces montants ne suivent pas la période choisie ci-dessus. Ce sont les mêmes que sur l'écran Direction. | [ ] |
+| `backoffice.dashboard.money.readAt` | تمت قراءة المبالغ في <time></time>. | Montants lus à <time></time>. | [ ] |
 | `backoffice.dashboard.money.revenue` | رقم المعاملات، {month} | Chiffre d'affaires, {month} | [ ] |
 | `backoffice.dashboard.money.revenueDetail` | قبل الأداء على القيمة المضافة والطابع، ودون مبالغ الدفع عند الاستلام | Avant TVA et timbre, sans le COD | [ ] |
 | `backoffice.dashboard.money.title` | الأموال | Argent | [ ] |
@@ -7875,7 +7878,7 @@ native-speaker review before release (CLAUDE.md).
 | `merchantHome.error.figures` | تعذّر تحميل أرقامك. | Impossible de charger vos chiffres. | [ ] |
 | `merchantHome.error.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `merchantHome.failedAlert` | {count, plural, one {طرد واحد ينتظر قرارًا.} two {طردان ينتظران قرارًا.} few {# طرود تنتظر قرارًا.} many {# طردًا ينتظر قرارًا.} other {# طرد ينتظر قرارًا.}} | {count, plural, one {# colis attend une décision.} other {# colis attendent une décision.}} | [ ] |
-| `merchantHome.failedDetail` | تعذّر التسليم: محاولة جديدة أو إرجاع. | Livraisons en échec : nouvelle tentative ou retour. | [ ] |
+| `merchantHome.failedDetail` | تعذّر التسليم: محاولة جديدة أو إرجاع. | Livraisons ratées : nouvelle tentative ou retour. | [ ] |
 | `merchantHome.importAction` | استيراد | Importer | [ ] |
 | `merchantHome.inProgress` | طرود جارية | Colis en cours | [ ] |
 | `merchantHome.loading` | جارٍ تحميل أرقامك… | Chargement de vos chiffres… | [ ] |
@@ -8707,12 +8710,15 @@ native-speaker review before release (CLAUDE.md).
 | `orders.list.error.title` | تعذّر تحميل طلباتك. | Impossible de charger vos commandes. | [ ] |
 | `orders.list.filters.all` | الكل | Toutes | [ ] |
 | `orders.list.filters.delivered` | تم تسليمها | Livrées | [ ] |
+| `orders.list.filters.deliveryFailed` | تسليمات متعذّرة | Livraisons ratées | [ ] |
 | `orders.list.filters.failed` | إخفاقات وإرجاعات | Échecs et retours | [ ] |
 | `orders.list.filters.inProgress` | قيد التنفيذ ({count}) | En cours ({count}) | [ ] |
+| `orders.list.filters.inProgressNoCount` | قيد التنفيذ | En cours | [ ] |
 | `orders.list.filtersLabel` | تصفية الطلبات | Filtrer les commandes | [ ] |
 | `orders.list.loading` | جارٍ تحميل طلباتك… | Chargement de vos commandes… | [ ] |
 | `orders.list.monthLabel` | الشهر | Mois | [ ] |
 | `orders.list.next` | الصفحة التالية | Page suivante | [ ] |
+| `orders.list.noFailedDelivery` | لا توجد تسليمات متعذّرة تنتظر قرارًا. | Aucune livraison ratée n'attend de décision. | [ ] |
 | `orders.list.noResults` | لا يوجد طلب يطابق بحثك. | Aucune commande ne correspond à votre recherche. | [ ] |
 | `orders.list.order` | اطلب توصيلة | Commander | [ ] |
 | `orders.list.page` | الصفحة {page} من {pages} | Page {page} sur {pages} | [ ] |

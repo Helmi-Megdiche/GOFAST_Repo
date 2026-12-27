@@ -212,6 +212,25 @@ describe("the merchant's bounded list and COD (RC1, mock)", () => {
   });
 });
 
+describe("R503: the mock's deliveryFailed list", () => {
+  const query = { filter: "deliveryFailed", month: null, q: "", page: 1 } as const;
+  const mine = session("acc-customer");
+
+  it("holds the orders with a failed parcel, whatever their age", async () => {
+    const expected = listAccountOrders(mine)
+      .filter((o) => parcelsOf(o.code).some((p) => p.status === "delivery_failed"))
+      .map((o) => o.code);
+    expect(expected.length).toBeGreaterThan(0);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-06-01T10:00:00Z"));
+    const page = await listOrders(mine, query, { bounded: true, pageSize: 25 });
+    vi.useRealTimers();
+    expect(page.rows.map((r) => r.code)).toEqual(expected);
+    expect(page.rows.every((r) => r.deliveryFailed)).toBe(true);
+    expect(page.inProgressCount).toBeNull();
+  });
+});
+
 describe("getDashboard (C01)", () => {
   it("lists the orders in progress and the last three that ended, not the canceled", async () => {
     const dash = await getDashboard(session("acc-customer"));

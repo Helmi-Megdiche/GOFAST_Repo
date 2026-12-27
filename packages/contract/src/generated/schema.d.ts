@@ -1182,9 +1182,29 @@ export interface paths {
         };
         /**
          * The back-office dashboard (screen A01)
-         * @description BO-01, DR01, DR02. Read only: counters, late and failed orders, drivers, what to handle and the orders at risk, for one period. Addition to the cahier (the table has no dashboard route). `period` is `today` (default, the Tunis day so far), `7d` or `30d` (the last 7 or 30 Tunis days up to now). The interval is half-open, [`period_start`, `period_end`), and `period_end` is `generated_at`. Tunisia is UTC+1 all year; the contract uses the IANA zone Africa/Tunis. `counts.orders_created.previous` is, for `today`, the same weekday last week up to the same clock time, and for `7d` and `30d` the previous span of the same length ending at `period_start`. Times are UTC; `by_hour[].hour` is a Tunis hour (0 to 23). Whatever cannot be computed yet is null, and its field says why. `money` is in the answer only for management, operations and admin (DR02 within the roles of this route) and is absent for the others, never zero; its amounts are those of getIndicators for the Tunis month of `generated_at` and do not follow `period`. No target (the mockup shows 90 % and 95 %) is returned: no spec file or setting gives one.
+         * @description BO-01, DR01, DR02. Read only: counters, late and failed orders, drivers, what to handle and the orders at risk, for one period. Addition to the cahier (the table has no dashboard route). `period` is `today` (default, the Tunis day so far), `7d` or `30d` (the last 7 or 30 Tunis days up to now). The interval is half-open, [`period_start`, `period_end`), and `period_end` is `generated_at`. Tunisia is UTC+1 all year; the contract uses the IANA zone Africa/Tunis. `counts.orders_created.previous` is, for `today`, the same weekday last week up to the same clock time, and for `7d` and `30d` the previous span of the same length ending at `period_start`. Times are UTC; `by_hour[].hour` is a Tunis hour (0 to 23). Whatever cannot be computed yet is null, and its field says why. No amount is in this answer: the money of the screen has its own read, getDashboardMoney. No target (the mockup shows 90 % and 95 %) is returned: no spec file or setting gives one.
          */
         get: operations["getDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dashboard/money": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The money of the back-office dashboard (screen A01)
+         * @description BO-01, GES-04, DR02. Read only, addition to the cahier. The revenue of the Tunis month, the COD the drivers hold and the COD to pay out, the same figures as getIndicators for the same roles. Apart from getDashboard, so that a slow or failed money read never holds the counters. The amounts are company totals, the same for every role that may read them. PROVISIONAL (the cahier gives no value): at most one read a minute per API process; `read_at` says when the figures were read.
+         */
+        get: operations["getDashboardMoney"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7731,8 +7751,6 @@ export interface components {
             counts: components["schemas"]["DashboardCounts"];
             drivers: components["schemas"]["DashboardDrivers"];
             generated_at: components["schemas"]["UtcTimestamp"];
-            /** @description DR02 roles only; absent for the others. */
-            money?: components["schemas"]["DashboardMoney"];
             /** @enum {string} */
             period: "today" | "7d" | "30d";
             /** @description End of the half-open interval [`period_start`, `period_end`). Equal to `generated_at`. */
@@ -7766,14 +7784,16 @@ export interface components {
             /** @description Distinct drivers with a mission in `accepted` or `arrived`, whatever their duty or last-seen state (on_run even if off duty). Always computable, never null. */
             on_run: components["schemas"]["DashboardCount"];
         };
-        /** @description DR02. Present in the dashboard only for management, operations and admin on this route; absent for every other role. The three amounts are the figures of getIndicators (screen A30) for `month`, read with the same clock as the rest of the dashboard (`generated_at`), from the same calculation. They do not follow `period`: the revenue is by month (PROVISIONAL: the cahier says nothing, and the monthly billing has no day) and the two COD amounts are the state at `generated_at`. */
+        /** @description DR02. The answer of getDashboardMoney: the money of screen A01, apart from the counters of getDashboard. The three amounts are the figures of getIndicators (screen A30) for `month`, from the same calculation, as read at `read_at`. The revenue is by month (PROVISIONAL: the cahier says nothing, and the monthly billing has no day) and the two COD amounts are the state at `read_at`. PROVISIONAL: each API process reads them at most once a minute and answers the same figures meanwhile. */
         DashboardMoney: {
             /** @description `cod.to_pay_out_millimes` of getIndicators (R707, R708). */
             cod_to_pay_out_millimes: components["schemas"]["Money"];
             /** @description `cod.with_drivers_millimes` of getIndicators: the merchants' COD that drivers hold and the cashier has not counted. It is not all the cash the drivers hold. */
             cod_with_drivers_millimes: components["schemas"]["Money"];
-            /** @description The Africa/Tunis month of `generated_at`. */
+            /** @description The Africa/Tunis month of `read_at`. */
             month: components["schemas"]["IndicatorMonth"];
+            /** @description When the figures were read; up to one minute before the answer. */
+            read_at: components["schemas"]["UtcTimestamp"];
             /** @description `revenue.total_millimes` of getIndicators for `month`: before VAT and stamp, never the COD (R708). Can be below 0. */
             revenue_millimes: components["schemas"]["IndicatorSignedMoney"];
         };
@@ -16366,6 +16386,29 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    getDashboardMoney: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The figures. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardMoney"];
+                };
+            };
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     listDevices: {
         parameters: {
             query?: {
@@ -20403,6 +20446,8 @@ export interface operations {
                 late?: boolean;
                 /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
                 limit?: components["parameters"]["Limit"];
+                /** @description R503 (P01). `delivery_failed`: only the orders with at least one parcel in that state now, the parcels `parcels.delivery_failed` of getMerchantDashboard counts. */
+                parcel_status?: "delivery_failed";
                 /** @description Staff only. From P2 (#221), a customer who sends it gets 400 VALIDATION_FAILED `staffOnly`. The search box of the list (A02, "numéro, client, téléphone"): a tracking number or its prefix, or an E.164 phone (exact, sender or recipient). Names (at least 3 characters, trigram index) are searched from P2. A `q` of 1 or 2 characters that is not a tracking prefix answers an empty page (no 400). */
                 q?: string;
                 /** @description Staff only. From P2 (#221), a customer who sends it gets 400 VALIDATION_FAILED `staffOnly`. Repeatable. Keeps the orders of any of these services. */

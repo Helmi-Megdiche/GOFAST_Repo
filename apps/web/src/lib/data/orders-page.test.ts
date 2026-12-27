@@ -93,3 +93,37 @@ describe("trackingSearched", () => {
     (q) => expect(trackingSearched(q)).toBeNull(),
   );
 });
+
+describe("R503: buildOrdersPage under deliveryFailed", () => {
+  const row = (code: string, over: Partial<OrderRow> = {}): OrderRow => ({
+    code,
+    recipientName: code,
+    service: "express",
+    status: "in_transit",
+    createdAt: "2026-12-01T10:00:00Z",
+    totalMillimes: 1000,
+    codTotalMillimes: 0,
+    ...over,
+  });
+  const query = { filter: "deliveryFailed", month: null, q: "", page: 1 } as const;
+  const rows = [
+    row("FG-5A1C-0001", { deliveryFailed: true }),
+    row("FG-5A1C-0002"),
+    // 23:30 UTC on 31 October is November in Tunis.
+    row("FG-5A1C-0003", { deliveryFailed: true, createdAt: "2026-10-31T23:30:00Z" }),
+  ];
+
+  it("keeps the flagged rows only, and does not know how many are in progress", () => {
+    const page = buildOrdersPage(rows, query);
+    expect(page.rows.map((r) => r.code)).toEqual(["FG-5A1C-0001", "FG-5A1C-0003"]);
+    expect(page.inProgressCount).toBeNull();
+    expect(buildOrdersPage(rows, { ...query, month: "2026-11" }).rows.map((r) => r.code)).toEqual([
+      "FG-5A1C-0003",
+    ]);
+  });
+
+  it("a searched tracking number that does not match is not added", () => {
+    const q = { ...query, q: "FG-5A1C-0002" };
+    expect(buildOrdersPage(rows, q, { found: rows[1] }).total).toBe(0);
+  });
+});
