@@ -170,14 +170,14 @@ describe("T27 LIV-08 AL12 cash entry", () => {
         }),
       );
     };
-    const failed = (which: "some" | "last" = "last") =>
+    const failed = (which: "some" | "last" | null = "last") =>
       delivery.finished.mockReturnValue({
         trackingCode: "FG-X",
         at: "2026-12-16T09:00:00.000Z",
         cashMillimes: 62_000,
         kind: "delivery",
         cashEntered: false,
-        failed: which,
+        ...(which === null ? {} : { failed: which }),
       });
     const expected = () => host.querySelector("[data-testid=expected]");
     const noForm = () => {
@@ -216,6 +216,14 @@ describe("T27 LIV-08 AL12 cash entry", () => {
         expectedMillimes: 42_000,
         reason: "paidLess",
       });
+    });
+
+    it("LIV-08 #490 a failure this tab does not know of: the server's sum still wins", async () => {
+      failed(null);
+      recorded();
+      await open();
+      expect(expected()?.textContent).toContain("42,000");
+      expect(host.textContent).toContain(t.cashEntry.partialNote);
     });
 
     it("LIV-10 while an action of the mission waits: no amount, no read, nothing given up", async () => {

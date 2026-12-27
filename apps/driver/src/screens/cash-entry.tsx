@@ -37,8 +37,8 @@ export const afterCash = (
  * allows, and later otherwise. The line "Votre caisse passera à" is shown only when the open session could be read. The last line says
  * who will see the amount as a receipt; nothing is sent.
  *
- * When a parcel of the delivery failed, the phone does not know what is due: the amount is what the server recorded for the mission in
- * the open session, read once nothing of the mission but its cash waits.
+ * The amount is what the server recorded for the mission in the open session, read once nothing of the mission but its cash waits. Until
+ * then the phone's own figure is shown, except when a parcel of the delivery failed: that figure counts the failed parcels too.
  */
 export function CashEntryScreen() {
   const t = useTranslations("driverApp.cashEntry");
@@ -63,11 +63,10 @@ export function CashEntryScreen() {
   const [recorded, setRecorded] = useState<{ due: number | null } | "failed" | null>(null);
   /** Bumped to read the session again. */
   const [reads, setReads] = useState(0);
-  const expected = !partial
-    ? (done?.cashMillimes ?? null)
-    : !waiting && recorded !== null && recorded !== "failed"
-      ? recorded.due
-      : null;
+  const due = !waiting && recorded !== null && recorded !== "failed" ? recorded.due : null;
+  // The server's figure wins once read: a failure told by another tab may not be known here. The phone's own stands only when no
+  // parcel failed.
+  const expected = due ?? (partial ? null : (done?.cashMillimes ?? null));
 
   useEffect(() => {
     if (!partial) return;
@@ -152,11 +151,11 @@ export function CashEntryScreen() {
             >
               {to("retry")}
             </BigButton>
-            <BigButton as={Link} to={`/${locale}/missions`} variant="secondary">
-              {to("back")}
-            </BigButton>
           </>
         )}
+        <BigButton as={Link} to={`/${locale}/missions`} variant="secondary">
+          {to("back")}
+        </BigButton>
       </div>
     );
   }
@@ -209,7 +208,9 @@ export function CashEntryScreen() {
           testId="expected"
         />
       </div>
-      {partial ? <p className="-mt-2 text-center text-xs text-muted">{t("partialNote")}</p> : null}
+      {partial || expected < done.cashMillimes ? (
+        <p className="-mt-2 text-center text-xs text-muted">{t("partialNote")}</p>
+      ) : null}
       <BigButton onClick={() => finish(null)}>{t("asExpected")}</BigButton>
       <div className="flex items-center gap-2 text-xs text-muted" aria-hidden="true">
         <hr className="flex-1 border-line" />
