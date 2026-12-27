@@ -55,28 +55,54 @@ class H(BaseHTTPRequestHandler):
         if self.headers.get("Upgrade", "").lower() == "websocket":
             self.send_response(101); self.send_header("Upgrade", "websocket"); self.send_header("Connection", "Upgrade")
             self.send_header("X-Stub-Path", self.path); self.send_header("X-Stub-Name", self.server.name); self.door(); self.end_headers(); self.wfile.flush(); return
+        if self.path == "/v1/dies": # the copy breaks on this call: no answer, the connection closes
+            with open(os.path.join(os.path.dirname(sys.argv[1]), "dies"), "a") as f: f.write(self.server.server_address[0] + "\n")
+            self.close_connection = True; return
         body = b"stub"
         code = 404 if self.path.startswith("/v1/auth/reset") else 500 if self.path.startswith("/v1/boom") else 200
-        self.send_response(code); self.send_header("X-Stub-Name", self.server.name); self.send_header("X-Stub-Path", self.path); self.send_header("X-Stub-Bytes", str(got)); self.door()
+        self.send_response(code); self.send_header("X-Stub-Name", self.server.name); self.send_header("X-Stub-Path", self.path); self.send_header("X-Stub-Bytes", str(got)); self.send_header("X-Stub-Copy", self.server.server_address[0]); self.door()
         self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
     def door(self): self.send_header("X-Stub-Door", ",".join(self.headers.get_all("X-Gofast-Door") or ["none"]))
     do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = do_HEAD = handle_any
     def log_message(self, *a): pass
-# one server per upstream of the Caddyfile; they listen from here on, and the ports go to the file given, in one move
+# One server per upstream of the Caddyfile; they listen from here on, and the ports go to the file given, in one move.
+# `name` listens on 127.0.0.1 and a free port, `name@address:port` where it says.
 servers = []
-for name in sys.argv[2:]:
-    s = ThreadingHTTPServer(("127.0.0.1", 0), H); s.name = name; servers.append(s)
+for arg in sys.argv[2:]:
+    name, _, at = arg.partition("@")
+    host, _, port = at.partition(":")
+    s = ThreadingHTTPServer((host or "127.0.0.1", int(port or 0)), H); s.name = name; servers.append(s)
 with open(sys.argv[1] + ".new", "w") as f: f.write(" ".join(str(s.server_address[1]) for s in servers))
 os.replace(sys.argv[1] + ".new", sys.argv[1])
 for s in servers[1:]: threading.Thread(target=s.serve_forever, daemon=True).start()
 servers[0].serve_forever()
 PY
-python3 "$tmp/stub.py" "$tmp/stub.port" api ws web driver backoffice & pids+=($!)
-for _ in $(seq 1 100); do [ -s "$tmp/stub.port" ] && break; sleep 0.1; done
-[ -s "$tmp/stub.port" ] || { echo "the stub did not start"; exit 1; }
-read -r S_API S_WS S_WEB S_DRIVER S_BO < "$tmp/stub.port"
+# A name server in place of Docker's: `api` has the address of each copy, every other name none. T59: two copies of the api.
+cat > "$tmp/dns.py" <<'PY'
+import os, socket, struct, sys
+u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); u.bind(("127.0.0.1", 0))
+with open(sys.argv[1] + ".new", "w") as f: f.write(str(u.getsockname()[1]))
+os.replace(sys.argv[1] + ".new", sys.argv[1])
+while True:
+    q, who = u.recvfrom(2048)
+    end = q.index(b"\0", 12)
+    known = q[12:end] == b"\x03api"
+    ips = open(sys.argv[2]).read().split() if known and q[end + 1:end + 3] == b"\0\x01" else []
+    answers = b"".join(b"\xc0\x0c\0\x01\0\x01\0\0\0\x01\0\x04" + socket.inet_aton(ip) for ip in ips)
+    u.sendto(q[:2] + (b"\x81\x80" if known else b"\x81\x83") + struct.pack(">HHHH", 1, len(ips), 0, 0) + q[12:end + 5] + answers, who)
+PY
+listening() { for _ in $(seq 1 100); do [ -s "$1" ] && return 0; sleep 0.1; done; echo "a stub did not start: $1"; exit 1; }
+API1=127.0.0.11 API2=127.0.0.12
+python3 "$tmp/stub.py" "$tmp/stub.port" "api@$API1:0" ws web driver backoffice & pids+=($!)
+echo "$API1 $API2" > "$tmp/api.ips"
+python3 "$tmp/dns.py" "$tmp/dns.port" "$tmp/api.ips" & pids+=($!)
+listening "$tmp/stub.port"; listening "$tmp/dns.port"
+read -r S_API S_WS S_WEB S_DRIVER S_BO < "$tmp/stub.port"; S_DNS=$(cat "$tmp/dns.port")
+# the second copy: the same port on another address, in its own process, so that a test can stop it
+api2() { rm -f "$tmp/stub2.port"; python3 "$tmp/stub.py" "$tmp/stub2.port" "api@$API2:$S_API" & API2PID=$!; pids+=("$API2PID"); listening "$tmp/stub2.port"; }
+api2
 # a repo Caddyfile copy: upstreams -> the stub, admin -> a free port (the real file keeps 127.0.0.1:2019)
-sed -e "s/api:4000/127.0.0.1:$S_API/" -e "s/ws:4001/127.0.0.1:$S_WS/" -e "s/web:3000/127.0.0.1:$S_WEB/" -e "s/driver:8080/127.0.0.1:$S_DRIVER/" \
+sed -e "s/dynamic a api 4000 {/&\nresolvers 127.0.0.1:$S_DNS/" -e "s/a api 4000 {/a api $S_API {/" -e "s/ws:4001/127.0.0.1:$S_WS/" -e "s/web:3000/127.0.0.1:$S_WEB/" -e "s/driver:8080/127.0.0.1:$S_DRIVER/" \
   -e "s/backoffice:3000/127.0.0.1:$S_BO/" -e "s#root \* /srv#root * $tmp/srv#" "$HERE/Caddyfile" > "$tmp/Caddyfile.in"
 mkdir -p "$tmp/srv/tiles"; printf 'PMTiles-fake-map-file' > "$tmp/srv/tiles/tunisia.pmtiles"; printf 'not public' > "$tmp/srv/tiles/other.txt"
 
@@ -331,6 +357,50 @@ if ! cmp -s "$tmp/Caddyfile.in" "$tmp/Caddyfile.real" && start On; then
   stop
 else bad "twin: no MUT-vpngate line, or caddy did not start"; stop; fi
 mv "$tmp/Caddyfile.real" "$tmp/Caddyfile.in"
+
+# --- T59: two copies of the api share the calls, and a copy that goes away is not seen by the caller ----------------------
+# "<calls each copy took> <answers that are not 200>" for 20 calls to a path; the route of the order import is a route of its own
+share() { local _; for _ in $(seq 1 20); do curl -s -D - -o /dev/null --max-time 10 "$@"; done | tr -d '\r' \
+  | awk -F': ' -v a="$API1" -v b="$API2" '/^HTTP/{split($0,s," "); if(s[2]!=200) f++} tolower($1)=="x-stub-copy"{n[$2]++} END{print n[a]+0, n[b]+0, f+0}'; }
+# a read that breaks the copy it reaches: "<answer> <copies it reached> <1 when sent at most twice>". Twice: Caddy's own http client sends a
+# read again, once and to the same copy, when a connection it had kept open closes.
+dies() { local c; : > "$tmp/dies"; c=$(code "$(U /v1/dies)"); DIES="$c $(sort -u "$tmp/dies" | grep -c .) $(($(grep -c . "$tmp/dies") <= 2))"; }
+gone() { kill "$API2PID"; wait "$API2PID" 2>/dev/null; }
+if start On; then
+  for call in "GET $(U /v1/x)" "POST $(U /v1/x)" "POST $(U /v1/order-imports)" "POST http://driver.localhost:$DPORT/v1/x"; do
+    read -r m url <<< "$call"
+    r=$(share -X "$m" "$url"); [ "$r" = "10 10 0" ] && ok "two api copies: $m ${url#http://} is shared" || bad "two api copies: $m ${url#http://} gave '$r', not 10 10 0"
+  done
+  gone
+  r=$(share -X POST -H 'Content-Type: application/json' -d '{"a":1}' "$(U /v1/x)"); [ "$r" = "20 0 0" ] && ok "one api copy gone: the other takes every call" || bad "one api copy gone: '$r', not 20 0 0"
+  dies; [ "$DIES" = "502 1 1" ] && ok "a read that breaks a copy is not handed to the other" || bad "a read that breaks a copy: '$DIES', not 502 1 1"
+  stop; api2
+else bad "two api copies: caddy did not start"; stop; fi
+# a deploy of the only copy: the new container has another address, and Caddy still holds the old one
+moved() { local c; echo "$API2" > "$tmp/api.ips"; code "$(U /v1/x)" > /dev/null; gone; echo "$API1" > "$tmp/api.ips"
+  c=$(code -X POST "$(U /v1/x)"); echo "$API1 $API2" > "$tmp/api.ips"; stop; api2; MOVED=$c; }
+if start On; then moved; [ "$MOVED" = 200 ] && ok "the only api copy moved to a new address: a write waits and passes" || bad "the only api copy moved: the write got $MOVED"
+else bad "a moved api copy: caddy did not start"; stop; fi
+# twins: with a policy that keeps to the first copy, and without the second try, the checks above can fail
+api_twin() { # mark, sed program, "gone" or "both", the good answer
+  cp "$tmp/Caddyfile.in" "$tmp/Caddyfile.real"; sed -i "$2" "$tmp/Caddyfile.in"
+  if ! cmp -s "$tmp/Caddyfile.in" "$tmp/Caddyfile.real" && start On; then
+    [ "$3" = both ] || gone
+    r=$(share "$(U /v1/x)"); [ "$r" != "$4" ] && ok "twin $1: gives '$r'" || bad "twin $1: still '$4'"
+    stop; [ "$3" = both ] || api2
+  else bad "twin $1: no such line, or caddy did not start"; stop; fi
+  mv "$tmp/Caddyfile.real" "$tmp/Caddyfile.in"
+}
+api_twin MUT-turns 's/round_robin # MUT-turns$/first/' both "10 10 0"
+cp "$tmp/Caddyfile.in" "$tmp/Caddyfile.real"; sed -i 's/7s # MUT-try$/3s/' "$tmp/Caddyfile.in"
+if ! cmp -s "$tmp/Caddyfile.in" "$tmp/Caddyfile.real" && start On; then moved; [ "$MOVED" = 502 ] && ok "twin: tries shorter than the list's 5 s lose that write" || bad "twin: 3 s of tries gave $MOVED"
+else bad "twin: no 7s # MUT-try line, or caddy did not start"; stop; fi
+mv "$tmp/Caddyfile.real" "$tmp/Caddyfile.in"
+cp "$tmp/Caddyfile.in" "$tmp/Caddyfile.real"; sed -i 's/expression false # MUT-once$/method GET/' "$tmp/Caddyfile.in"
+if ! cmp -s "$tmp/Caddyfile.in" "$tmp/Caddyfile.real" && start On; then dies; [ "$DIES" = "502 2 0" ] && ok "twin: reads tried again reach both copies" || bad "twin: reads tried again: '$DIES'"; stop
+else bad "twin: no MUT-once line, or caddy did not start"; stop; fi
+mv "$tmp/Caddyfile.real" "$tmp/Caddyfile.in"
+api_twin MUT-try '/# MUT-try$/d' gone "20 0 0"
 
 # --- On: an app 404 or 500 is not an audit line (the query string of a normal request must not reach the logs) ----------
 if start On; then

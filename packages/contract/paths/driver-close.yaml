@@ -9,7 +9,7 @@ post:
     Written in the audit log. Refused, with nothing written, by 409 STATE_CONFLICT on the field `driver`, one entry for each reason that applies:
     `openMission` (an offer or a mission not finished), `parcelsHeld` (parcels the driver still carries: picked up, on the road, not delivered, or
     going back to the sender without the depot; PROVISIONAL) and `openCashSession` (cash not handed over, a count the driver has not confirmed, R702, or a gap not decided, R704). A right count
-    that the driver leaves without an answer holds it back for the delay of the setting `cash_answer_hours` only (PROVISIONAL). Unknown driver: 404.
+    that the driver leaves without an answer holds it back for the delay of the setting `cash_answer_hours` only (PROVISIONAL). For a driver who cannot be reached any more: `closeUnreachableDriver`. Unknown driver: 404.
   tags: [driver]
   x-roles: [logistics, admin]
   x-replay: state

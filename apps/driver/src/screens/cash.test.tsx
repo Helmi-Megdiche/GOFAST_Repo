@@ -496,6 +496,23 @@ describe("T45 R701 LIV-09 AL16 caisse", () => {
     },
   );
 
+  it("WA8 a count with no gap closed without their confirmation speaks of no gap decided", async () => {
+    const closed = session({
+      id: "s9",
+      status: "closed",
+      settledWithoutDriver: true,
+      gapMillimes: 0,
+      countedAt: "2026-12-16T16:00:00.000Z",
+    });
+    cash.settledUnanswered.mockResolvedValue([closed]);
+    await show(null, []);
+    expect(host.textContent).toContain(t.cash.unconfirmedTitle);
+    expect(host.textContent).not.toContain(t.cash.settledTitle);
+    expect(host.querySelector('a[href="/fr/caisse/remise/s9"]')?.textContent).toBe(
+      t.cash.settledOpen,
+    );
+  });
+
   it("R702 GH-466 a gap settled between the two reads is shown once, as settled", async () => {
     const settled = session({ id: "s9", status: "closed", settledWithoutDriver: true });
     cash.settledUnanswered.mockResolvedValue([settled]);
@@ -688,6 +705,26 @@ describe("T27 R702 AL17 handover", () => {
       expect(host.textContent).not.toContain(t.handover.settledWithout);
     },
   );
+
+  it("WA8 an unconfirmed count with no gap can be confirmed once, with no word of a decision", async () => {
+    const closed = session({
+      ...counted,
+      status: "closed",
+      settledWithoutDriver: true,
+      gapMillimes: 0,
+      driverAnswerDueAt: null,
+    });
+    await show(closed);
+    expect(host.textContent).toContain(t.handover.closedUnconfirmed);
+    expect(host.textContent).not.toContain(t.handover.settledWithout);
+    cash.confirm.mockResolvedValue({
+      ok: true,
+      value: { ...closed, driverConfirmedAt: "2026-12-19T10:00:00.000Z", driverAgreed: true },
+    });
+    await click(button(t.handover.agree));
+    expect(host.textContent).toContain(t.handover.lateClosedBody);
+    expect(host.textContent).not.toContain(t.handover.lateBody);
+  });
 
   it.each([
     [true, "agree", "gapAgreedTitle", "gapAgreedBody"],

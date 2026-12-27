@@ -2196,6 +2196,18 @@ const DEFS: Record<string, Def> = {
       return { method: "POST", url: `/v1/drivers/${d.id}/close`, snapshot: d.state };
     },
   },
+  closeUnreachableDriver: {
+    success: 200,
+    prepare: async () => {
+      const d = await loneDriver();
+      return {
+        method: "POST",
+        url: `/v1/drivers/${d.id}/close-unreachable`,
+        body: { reason: "Injoignable depuis deux jours" },
+        snapshot: d.state,
+      };
+    },
+  },
   reopenDriverAccess: {
     success: 200,
     prepare: async () => {

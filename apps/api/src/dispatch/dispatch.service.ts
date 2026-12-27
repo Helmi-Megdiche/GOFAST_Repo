@@ -75,7 +75,7 @@ export type LockedAssign = {
   /** The active mission of the order, pickup or delivery (proposed, accepted or arrived, not ended), if any. */
   activeMission: { id: string; status: MissionStatus } | null;
   /** The parcels of the order, for the leg (assignableLeg). */
-  parcels: { status: ParcelStatus; attempts: number }[];
+  parcels: { status: ParcelStatus; attempts: number; toRecover: boolean }[];
   /** R501: the order's own maximum. */
   attemptsMax: number;
 };
@@ -121,6 +121,8 @@ export type LockedParcel = {
   attempts: number;
   /** R501: the order's own maximum. */
   attemptsMax: number;
+  /** WA5: a driver who disappeared still has it. */
+  toRecover: boolean;
   /** Every parcel of the order, by id, to derive the order outcome (nextOrderOutcome). */
   parcels: { id: string; status: ParcelStatus }[];
   /** An accepted or arrived pickup mission: the driver still has the parcels. */
@@ -148,6 +150,8 @@ export type ValidateDecision =
 
 export type ParcelMoveDecision =
   | { kind: "replay"; parcel: ParcelMoveOut }
+  /** WA5: a parcel on its way back that a disappeared driver had: it only stops being to recover. */
+  | { kind: "recover" }
   | {
       kind: "move";
       from: ParcelStatus;
@@ -548,6 +552,8 @@ export class DispatchService {
             parcel: { id, order_id: f.orderId, status: f.parcelStatus, attempts: f.attempts },
           };
         if (body.from !== f.parcelStatus) throw conflict("from", "staleFrom");
+        // WA5: nobody has it, so it is not back with the sender: recovered first
+        if (f.toRecover) throw conflict("from", "toRecover");
         const checked = checkStaffParcelMove(
           "handBack",
           { status: f.parcelStatus, attempts: f.attempts },
@@ -590,16 +596,27 @@ export class DispatchService {
       actor,
       id,
       (f) => {
+        // WA5: before the replay, a parcel nobody has is neither tried again nor sent back
+        if (f.toRecover && (kind === "retry" || kind === "return"))
+          throw conflict("from", "toRecover");
         if (f.parcelStatus === to)
           return {
             kind: "replay",
             parcel: { id, order_id: f.orderId, status: f.parcelStatus, attempts: f.attempts },
           };
         if (body.from !== f.parcelStatus) throw conflict("from", "staleFrom");
+        // WA5: a parcel on its way back is recovered without a move; sent again after a lost answer, it answers the same
+        if (kind === "receive" && f.parcelStatus === "returning")
+          return f.toRecover
+            ? { kind: "recover" }
+            : {
+                kind: "replay",
+                parcel: { id, order_id: f.orderId, status: f.parcelStatus, attempts: f.attempts },
+              };
         if (kind === "receive" && f.pickupOpen) throw conflict("from", "pickupOpen");
         const checked = checkStaffParcelMove(
           kind,
-          { status: f.parcelStatus, attempts: f.attempts },
+          { status: f.parcelStatus, attempts: f.attempts, toRecover: f.toRecover },
           f.attemptsMax,
         );
         if ("refused" in checked) {

@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { Logger } from "@nestjs/common";
+import { createServer, type AddressInfo } from "node:net";
+import pg from "pg";
+import { createRedis } from "../auth/redis.ts";
 import { BUSY_FIELDS, ApiError } from "./errors.ts";
 import { ErrorFilter, describe as describeError, safeMessage } from "./error.filter.ts";
 
@@ -243,5 +246,80 @@ describe("#139: busy database (55P03 lock not given in time, 40P01 deadlock left
     expect(logs.error[0]).toContain("op=listOrders");
     expect(logs.error[0]).toContain("pg=57014");
     expect(logs.error[0]).not.toMatch(/\+216|update core/);
+  });
+});
+
+describe("T59: a lost Redis is 503 PROVIDER_UNAVAILABLE with Retry-After, and nothing else is", () => {
+  /** A port nothing listens on. */
+  async function closedPort(): Promise<number> {
+    const s = createServer();
+    await new Promise<void>((resolve) => s.listen(0, "127.0.0.1", resolve));
+    const { port } = s.address() as AddressInfo;
+    await new Promise((resolve) => s.close(resolve));
+    return port;
+  }
+
+  function answer(error: unknown) {
+    const sent: { status?: number; headers: Record<string, string>; body?: unknown } = {
+      headers: {},
+    };
+    const reply = {
+      header: (name: string, value: string) => ((sent.headers[name] = value), reply),
+      status: (status: number) => ((sent.status = status), reply),
+      send: (body: unknown) => ((sent.body = body), reply),
+    };
+    const req = {
+      id: "trace-1",
+      method: "GET",
+      headers: {},
+      routeOptions: { url: "/v1/me" },
+      operation: { operationId: "getMe" },
+    };
+    new ErrorFilter().catch(error, {
+      switchToHttp: () => ({ getRequest: () => req, getResponse: () => reply }),
+    } as never);
+    return sent;
+  }
+
+  it("answers 503 with one warn line: the operation and the trace id, no key and no value", async () => {
+    const redis = createRedis(`redis://127.0.0.1:${await closedPort()}`);
+    redis.on("error", () => undefined);
+    const error = await redis.get("sess:a-secret-key").catch((e: unknown) => e);
+    redis.disconnect();
+    const warn = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+    const fail = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+    try {
+      const sent = answer(error);
+      expect(sent.status).toBe(503);
+      expect(sent.headers["Retry-After"]).toBe("5");
+      expect(sent.body).toMatchObject({
+        error: { code: "PROVIDER_UNAVAILABLE", fields: [], trace_id: "trace-1" },
+      });
+      expect(warn.mock.calls.map((c) => c[0])).toEqual([
+        JSON.stringify({ event: "redis_unavailable", operation: "getMe", trace_id: "trace-1" }),
+      ]);
+      expect(fail).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+      fail.mockRestore();
+    }
+  });
+
+  it("a PostgreSQL that refuses the connection stays a 500", async () => {
+    const db = new pg.Client({
+      connectionString: `postgres://x:x@127.0.0.1:${await closedPort()}/x`,
+    });
+    const error = await db.connect().then(
+      () => undefined,
+      (e: unknown) => e,
+    );
+    const fail = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+    try {
+      const sent = answer(new Error("Failed query", { cause: error }));
+      expect(sent.status).toBe(500);
+      expect(sent.headers["Retry-After"]).toBeUndefined();
+    } finally {
+      fail.mockRestore();
+    }
   });
 });

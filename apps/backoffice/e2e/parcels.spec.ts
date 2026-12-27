@@ -59,6 +59,7 @@ const counts = {
   lost_damaged: 2,
   agent_validation: 1,
   price_answer: 3,
+  to_recover: 2,
 };
 
 const detail = (over: Partial<Detail> = {}): Detail => ({
@@ -985,9 +986,9 @@ for (const locale of LOCALES) {
       const api = await setup(page, { role: "agent", rows: [WAITING_ROW], parcel: waiting() });
       await page.goto(`/${locale.code}/colis?file=agent_validation`);
       await expect(page.getByText("FG-7K4M-2QXP-1")).toBeVisible();
-      // All six tabs are on screen.
+      // All seven tabs are on screen.
       const tabs = page.getByRole("navigation", { name: texts.tabs.label }).getByRole("link");
-      await expect(tabs).toHaveCount(6);
+      await expect(tabs).toHaveCount(7);
       for (const tab of await tabs.all()) await expect(tab).toBeInViewport({ ratio: 1 });
       await checkPage(page, locale);
       await page.goto(`/${locale.code}/colis/${P1}`);
@@ -1162,4 +1163,81 @@ test("T15 LIV-07 screenshots", async ({ browser }) => {
     { parcel: waiting() },
     { width: 360, height: 800 },
   );
+});
+
+// WA5: a driver who disappeared still has parcels (tab `to_recover`).
+
+const RECOVER_FROM = { driver_id: "7c1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0e01", name: "Karim T." };
+const flagged = (over: Partial<Detail> = {}) =>
+  detail({
+    recover_from: RECOVER_FROM,
+    next_action: "recover",
+    last_failure: null,
+    deadline_at: null,
+    ...over,
+  });
+const AWAY = [
+  row(P1, "FG-7K4M-2QXP-1", { next_action: "recover", last_failure: null, deadline_at: null }),
+  row(P2, "FG-A1VK-2RMJ-1", { status: "returning", next_action: "recover", deadline_at: null }),
+];
+
+for (const locale of LOCALES) {
+  for (const viewport of VIEWPORTS) {
+    test(`WA5 BO-08 the parcels to recover in ${locale.code} at ${viewport.width}px: tab, step, no scroll, axe`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      const api = await setup(page, { rows: AWAY });
+      await page.goto(`/${locale.code}/colis?file=to_recover`);
+      const next = messages[locale.code].backoffice.parcels.next.recover;
+      await expect(page.locator("main tbody").getByText(next).first()).toBeVisible();
+      await expect(page.locator("main nav a[aria-current=page]")).toContainText(
+        messages[locale.code].backoffice.parcels.tabs.to_recover,
+      );
+      await checkPage(page, locale);
+      expect(api.calls.some((c) => c.search === "?queue=to_recover")).toBe(true);
+    });
+
+    test(`WA5 BO-08 a flagged parcel page in ${locale.code} at ${viewport.width}px: no scroll, axe`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await setup(page, { parcel: flagged() });
+      await page.goto(`/${locale.code}/colis/${P1}`);
+      await expect(page.locator("main").getByText("Karim T.")).toBeVisible();
+      await checkPage(page, locale);
+    });
+  }
+}
+
+for (const status of ["taken", "delivery_failed", "returning"] as const) {
+  test(`WA5 DR10 a flagged ${status} parcel arrives at the depot, with no retry and no return`, async ({
+    page,
+  }) => {
+    const api = await openParcel(page, { parcel: flagged({ status }) });
+    await expect(page.getByRole("link", { name: "Chez Karim T., injoignable" })).toHaveAttribute(
+      "href",
+      `/fr/livreurs/${RECOVER_FROM.driver_id}`,
+    );
+    await expect(page.locator("main")).not.toContainText("Aucun échec");
+    for (const name of [fr.action.retry, fr.action.return, fr.action.handBack])
+      await expect(button(page, name)).toHaveCount(0);
+    await expect(button(page, fr.loss.declare)).toBeVisible();
+    await button(page, "Arrivé au dépôt").click();
+    await expect(notice(page, fr.outcome.recovered)).toBeVisible();
+    expect(writes(api).map((c) => [c.path, c.body])).toEqual([
+      [`/v1/parcels/${P1}/depot`, { from: status }],
+    ]);
+  });
+}
+
+test("WA5 T18 a retry refused because the parcel is to recover has its text", async ({ page }) => {
+  await openParcel(page, {
+    act: () => refusal(409, "STATE_CONFLICT", "toRecover"),
+  });
+  await button(page, "Nouvel essai").click();
+  await dialog(page).getByRole("button", { name: "Lancer un nouvel essai" }).click();
+  await expect(
+    notice(page, messages.fr.backoffice.incidents.deliveries.outcome.toRecover),
+  ).toBeVisible();
 });

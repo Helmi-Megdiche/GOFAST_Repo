@@ -14,6 +14,7 @@ export const OPEN_ALERT = {
   order: "openOrder",
   driver: "openDriver",
   parcels: "openParcels",
+  recover: "openRecover",
   cash: "openCash",
   invoices: "openInvoices",
   claim: "openClaim",

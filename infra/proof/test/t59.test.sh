@@ -172,13 +172,14 @@ if [[ "$url" == https://localhost:* ]]; then # the back office's own door: a sta
 fi
 screen_on() { [ -f "$ST/screen_out" ] && [ ! -f "$ST/screen_dead" ]; }
 newid() { printf '%08x-0000-4000-8000-%012x' "$RANDOM$RANDOM" "$((RANDOM * RANDOM))"; }
+# the copies take turns over every call, as behind the real Caddy
+n=$(<"$ST/api"); rr=0; [ ! -f "$ST/rr" ] || rr=$(<"$ST/rr"); c=$(( rr % n + 1 )); echo $(( rr + 1 )) > "$ST/rr"
 case "$method $path" in
   "GET /v1/me")
     if [ "$redis" = stopped ]; then answer "${FAKE_REDIS_STATUS:-503}"
     elif [ -f "$ST/session" ] && { [ ! -f "$ST/redis_restarted" ] || [ -z "${FAKE_SESSIONS_LOST:-}" ]; }; then answer 200 '{"name":"Client T59"}'
     else answer 401; fi
     # which container saw it
-    n=$(<"$ST/api"); rr=0; [ ! -f "$ST/rr" ] || rr=$(<"$ST/rr"); c=$(( rr % n + 1 )); echo $(( rr + 1 )) > "$ST/rr"
     [ -z "${FAKE_ONE_ANSWERS:-}" ] || c=1
     if [ -n "${FAKE_DECOY:-}" ] && [ "$c" = 2 ]; then
       echo '{"event":"http_request","method":"GET","route":"/v1/me/orders","status":401,"ms":1}' >> "$ST/log.api-$c"
@@ -213,8 +214,8 @@ case "$method $path" in
       [ -z "${FAKE_DELTA_SKEW:-}" ] || echo "$(newid)" >> "$ST/orders.ids"
       answer 201 "{\"id\":\"$id\",\"status\":\"received\"}"
       if [ -f "$ST/screen_out" ]; then # the screen is open: which copy took the order, and the event the gateway sends
-        np=$(( $(cat "$ST/rr_post" 2> /dev/null || echo 0) + 1 )); echo "$np" > "$ST/rr_post"
-        c=$(( np % $(cat "$ST/api") + 1 )); [ -z "${FAKE_ONE_TAKES:-}" ] || c=1
+        np=$(( $(cat "$ST/rr_post" 2> /dev/null || echo 0) + 1 )); echo "$np" > "$ST/rr_post" # orders so far
+        [ -z "${FAKE_ONE_TAKES:-}" ] || c=1
         echo "[Nest] LOG [http] {\"event\":\"http_request\",\"method\":\"POST\",\"route\":\"/v1/orders\",\"status\":201,\"ms\":9}" >> "$ST/log.api-$c"
         eid=$id; [ -z "${FAKE_OTHER_ORDER_EVENT:-}" ] || eid=$(newid)
         if screen_on && [ "$np" != "${FAKE_NO_EVENT_FOR:-0}" ] && { [ ! -f "$ST/live_restarted" ] || [ -z "${FAKE_NO_EVENT_AFTER:-}" ]; }; then
@@ -267,7 +268,7 @@ suite() { # script
   check "ok: exit 0, every row is a PASS (no FAIL, no SKIP)" bash -c '[ "$1" = 0 ] && ! printf "%s\n" "$2" | tail -n +2 | grep -qv "	PASS$"' _ "$RC" "$OUT"
   check "ok: header, then every row has 5 tab-separated cells" bash -c 'printf "%s\n" "$1" | head -1 | grep -qx "phase	check	expected	got	result" && ! printf "%s\n" "$1" | awk -F"\t" "NF != 5 { bad = 1 } END { exit !bad }"' _ "$OUT"
   check "ok: two api containers, 40 answers, both containers saw requests" bash -c '[ "$1" = PASS ] && [ "$2" = 2 ]' _ "$(verdict copies api-containers)" "$(got copies api-containers)"
-  check "ok: the 40 requests reached both containers" bash -c '[ "$1" = PASS ] && [ "$2" = 2 ] && [ "$3" = PASS ]' _ "$(verdict copies containers-that-answered)" "$(got copies containers-that-answered)" "$(verdict copies requests-logged-by-both)"
+  check "ok: the 40 requests reached both containers" bash -c '[ "$1" = PASS ] && [ "$2" = 2 ] && [ "$3" = PASS ]' _ "$(verdict copies containers-that-answered)" "$(got copies containers-that-answered)" "$(verdict copies requests-in-the-logs)"
   check "ok: compose scales api to 2 with --no-build --no-recreate, in the project gofast with the staging override" bash -c 'grep "^docker compose" "$1" | grep -q -- "-p gofast .*compose.staging.yaml .*up -d --no-build --no-recreate --wait --scale api=2 --scale worker=1 api worker"' _ "$CALLS"
   check "ok: replay: 20 answers 201, one order id per key, count delta 10" bash -c '[ "$1" = PASS ] && [ "$2" = PASS ] && [ "$3" = PASS ] && [ "$4" = 10 ]' _ "$(verdict replay answers-201)" "$(verdict replay same-order-id-per-key)" "$(verdict replay orders-delta)" "$(got replay orders-delta)"
   check "ok: the DB holds the 10 orders of the replay and the 11 of the live phase" test "$(orders_in_db)" = 21
@@ -299,6 +300,15 @@ suite() { # script
   for _ in $(seq 1 100); do [ -f "$ST/restoring" ] && break; sleep 0.1; done
   kill -TERM "$(cat "$T/pid")" 2> /dev/null; for _ in $(seq 1 100); do [ -f "$T/rc" ] && break; sleep 0.1; done
   check "a TERM during the restore does not cut it: work directory removed, Redis up, api=1, worker=1, account closed, exit 0" bash -c '! ls "$1"/ | grep -q t59-tmp && [ "$(cat "$2/redis")" = up ] && [ "$(cat "$2/api")" = 1 ] && [ ! -f "$2/staff_account" ] && [ "$(cat "$3/rc")" = 0 ]' _ "$ROOT" "$ST" "$T"
+  # Ctrl-\ while the staff account is open: it ends the run as Ctrl-C does. A shell starts a background job with QUIT ignored, hence python.
+  new_env
+  ( env -i PATH="$BIN:$PATH" GOFAST_ROOT="$ROOT" CALLS="$CALLS" CFGLOG="$CFGLOG" ST="$ST" FAKE_GETENT="$H" FAKE_IP="$H" T59_STOP_SECONDS=6 T59_INTERVAL=0 T59_WAIT=1 \
+      "$(command -v python3)" -c 'import os, signal, sys; signal.signal(signal.SIGQUIT, signal.SIG_DFL); os.execvp(sys.argv[1], sys.argv[1:])' \
+      bash "$s" $FLAG > "$T/out" 2> "$T/err" & echo $! > "$T/pid"; wait $!; echo $? > "$T/rc" ) > /dev/null 2>&1 &
+  for _ in $(seq 1 300); do [ -f "$ST/staff_account" ] && break; sleep 0.05; done
+  open=0; [ -f "$ST/staff_account" ] && open=1
+  kill -QUIT "$(cat "$T/pid")" 2> /dev/null; for _ in $(seq 1 100); do [ -f "$T/rc" ] && break; sleep 0.1; done
+  check "a QUIT with the staff account open: it is closed, api=1, work directory removed, exit 130" bash -c '[ "$1" = 1 ] && [ "$(cat "$4/rc")" = 130 ] && ! ls "$2"/ | grep -q t59-tmp && [ "$(cat "$3/api")" = 1 ] && [ ! -f "$3/staff_account" ]' _ "$open" "$ROOT" "$ST" "$T"
   # the pins: inside the Grand Tunis zones of 0009, not the int-test squares
   check "ok: quote and order pins are the Grand Tunis ones (10.1/36.8 and 10.17/36.87), never 36.05" bash -c 'grep -q "10.17" "$1" && grep -q "36.87" "$1" && ! grep -v "^#" "$1" | grep -q "36.05"' _ "$s"
   # user and port come from restic.env, not from the caller's environment
@@ -629,6 +639,7 @@ if [ "${1:-}" != --no-twins ]; then
   twin db-count-skipped 's/dbn=\$(sql "select count(\*) from core.orders where id in (\$list)")/dbn=$n201/'
   twin restore-failure-hidden '/# MUT-restore-rc$/d'
   twin second-signal-cuts "/trap '' HUP INT QUIT TERM PIPE/d"
+  twin quit-not-caught "s/^trap 'exit 130' HUP INT QUIT TERM/trap 'exit 130' HUP INT TERM/"
   twin cleanup-in-terminal '/# MUT-setsid$/d'
   twin loose-route-grep "s/grep -c '\"route\":\"\/v1\/me\",\"status\":401'/grep -c '\/v1\/me'/"
   twin no-since-copies 's/docker logs --since "\$since" "\$id" 2>&1 | grep -c .\"route/docker logs "$id" 2>\&1 | grep -c '"'"'"route/'
@@ -641,6 +652,7 @@ if [ "${1:-}" != --no-twins ]; then
   twin resync-not-needed 's/.*# MUT-resync$/  if true; then # MUT-resync/'
   twin live-redis-not-stopped '/# MUT-live-stop$/d'
   twin account-not-closed 's/.*# MUT-close-account$/  if false; then # MUT-close-account/'
+  twin even-calls '/# MUT-thirdcall$/d'
   twin one-copy-enough 's/row live copies-that-took-them 2 "\$took"/row live copies-that-took-them 2 2/'
   twin errexit-in-cleanup '/# MUT-errexit$/d'
   twin exported '/# MUT-exported$/d'

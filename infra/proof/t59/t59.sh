@@ -263,7 +263,7 @@ phase_copies() {
     [ "$after" -gt 0 ] && seen=$((seen + 1))
   done
   row copies containers-that-answered 2 "$seen"
-  row copies requests-logged-by-both 40 "$total" "$([ "$total" -ge 40 ] && echo PASS || echo FAIL)"
+  row copies requests-in-the-logs 40 "$total" "$([ "$total" -ge 40 ] && echo PASS || echo FAIL)"
 }
 
 # ================= phase 2: idempotent replays =================
@@ -476,6 +476,7 @@ phase_live() {
     [ "$CODE" = 201 ] || { row live orders-placed 10 "${#ids[@]}"; stop_here "quote answered $CODE"; }
     api POST /v1/orders "$WORK/order.json" "$(newkey)"
     if [ "$CODE" = 201 ]; then last=$(jfield "$WORK/body" id); ids+=("$last"); fi
+    api GET /v1/me # a third call: the copies take turns, so with a quote and an order each time one copy would take every order # MUT-thirdcall
   done
   row live orders-placed 10 "${#ids[@]}"
   for id in $(gcompose ps -q api | sort -u); do

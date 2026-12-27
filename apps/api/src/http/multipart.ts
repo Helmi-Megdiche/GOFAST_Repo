@@ -6,6 +6,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { ipKey } from "../auth/ip.ts";
 import { ApiError, type FieldError } from "./errors.ts";
 import type { Operation } from "./spec.ts";
+import { isRedisLost } from "../auth/redis.ts";
 
 /**
  * A file part, read whole into memory (at most `maxFileBytes`) with its sha256. Its declared type is not kept. `name` is what the
@@ -163,9 +164,11 @@ export function registerMultipart(
     // Review S1 (b): before any byte is read.
     if (limits.ipGate) {
       // #241: a gate that cannot count (Redis down) refuses, it never lets the body be read uncounted. No IP in the line.
-      const r = await limits.ipGate(req.ip, op.operationId).catch(() => {
-        log.warn(`multipart gate unavailable: ${op.operationId}`);
+      const r = await limits.ipGate(req.ip, op.operationId).catch((error: unknown) => {
         dropBody(req.raw, req.raw, limits.readDeadlineMs);
+        // T59: a lost Redis is the filter's 503, with its Retry-After and its one log line.
+        if (isRedisLost(error)) throw error;
+        log.warn(`multipart gate unavailable: ${op.operationId}`);
         throw new ApiError("PROVIDER_UNAVAILABLE");
       });
       if (!r.allowed) {

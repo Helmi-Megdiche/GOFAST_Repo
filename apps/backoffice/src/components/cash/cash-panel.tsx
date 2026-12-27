@@ -67,7 +67,15 @@ export function CashPanel({
       value: <Amount millimes={session.expected.total_millimes} />,
     },
     ...(session.declared_millimes !== null
-      ? [{ term: t("declared"), value: <Amount millimes={session.declared_millimes} /> }]
+      ? [
+          {
+            // WA5: a 0 declared by staff, so the cashier knows why.
+            term: session.declared_by
+              ? t.rich("declaredFor", { name: session.declared_by.name, bdi: isolate })
+              : t("declared"),
+            value: <Amount millimes={session.declared_millimes} />,
+          },
+        ]
       : []),
     ...(session.counted_millimes !== null
       ? [
@@ -275,7 +283,7 @@ function Decisions({ session }: { session: CashSession }) {
     <>
       {session.settled_without_driver ? (
         <div>
-          <WithoutDriverMark />
+          <WithoutDriverMark session={session} />
         </div>
       ) : null}
       {session.escalation

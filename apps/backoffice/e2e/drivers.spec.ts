@@ -1521,6 +1521,9 @@ const driverRefusal = (...reasons: string[]) =>
   );
 const ALL_REASONS = driverRefusal("openMission", "parcelsHeld", "openCashSession");
 
+const expectNoticeLinks = (page: Page) =>
+  expect(page.locator("main div[tabindex='-1'] a")).toHaveCount(2);
+
 async function expectClosedPage(page: Page) {
   await expect(page.locator("main").getByText("Accès fermé", { exact: true })).toBeVisible();
   await expect(page.getByText(/Accès fermé depuis le/)).toBeVisible();
@@ -1768,6 +1771,121 @@ for (const locale of LOCALES.filter((l) => l.code !== "en")) {
       await checkPage(page, locale);
       await page.goto(`/${locale.code}/livreurs?acces=fermes`);
       await expect(page.getByRole("link", { name: "Karim R." })).toBeVisible();
+      await checkPage(page, locale);
+      expect(api.unexpected).toEqual([]);
+    });
+  }
+}
+
+const giveUpButton = (page: Page) => page.getByRole("button", { name: "Fermer sans nouvelles" });
+const refuseThenGiveUp = async (page: Page) => {
+  await closeButton(page).click();
+  await confirmClose(page).click();
+  await giveUpButton(page).click();
+  return accessCard(page).getByRole("group");
+};
+
+test("WA5 DR19 the second way is offered only after a refusal; Escape and Annuler send nothing", async ({
+  page,
+}) => {
+  const { fake } = await open(page, "logistics", D_SAMI, { close: [ALL_REASONS] });
+  await closeButton(page).click();
+  await expect(giveUpButton(page)).toHaveCount(0);
+  await confirmClose(page).click();
+  await expect(accessCard(page)).toContainText("Livreur injoignable ?");
+  await giveUpButton(page).click();
+  const confirm = accessCard(page).getByRole("group");
+  await expect(confirm.getByRole("button", { name: "Annuler" })).toBeFocused();
+  await expect(confirm.getByRole("listitem")).toHaveCount(4);
+  await expect(confirm).toContainText("Ils ne sont pas déclarés perdus");
+  await page.keyboard.press("Escape");
+  await expect(giveUpButton(page)).toBeFocused();
+  await giveUpButton(page).click();
+  await confirm.getByRole("button", { name: "Oui, fermer l'accès" }).click();
+  await expect(confirm).toContainText("Indiquez le motif.");
+  await confirm.getByRole("button", { name: "Annuler" }).click();
+  await expect(giveUpButton(page)).toBeFocused();
+  expect(fake.state.ends.map((e) => e.call)).toEqual([`POST /v1/drivers/${D_SAMI}/close`]);
+});
+
+test("WA5 DR19 closing without the driver sends the reason; the closed page says what is next", async ({
+  page,
+}) => {
+  const { fake, api } = await open(page, "logistics", D_SAMI, { close: [ALL_REASONS] });
+  const confirm = await refuseThenGiveUp(page);
+  await confirm.getByRole("textbox", { name: "Motif" }).fill("Aucune réponse depuis trois jours");
+  await confirm.getByRole("button", { name: "Oui, fermer l'accès" }).click();
+  const done = notice(page, "le caissier doit les compter");
+  await expect(done).toBeFocused();
+  await expect(done.getByRole("link", { name: "Colis à récupérer" })).toHaveAttribute(
+    "href",
+    "/fr/colis?file=to_recover",
+  );
+  await expect(done.getByRole("link", { name: "Voir les caisses" })).toHaveAttribute(
+    "href",
+    "/fr/caisses",
+  );
+  await expectClosedPage(page);
+  expect(fake.state.ends.at(-1)).toEqual({
+    call: `POST /v1/drivers/${D_SAMI}/close-unreachable`,
+    body: { reason: "Aucune réponse depuis trois jours" },
+  });
+  expect(api.unexpected).toEqual([]);
+});
+
+test("WA5 DR27 Admin, with no cash page, gets no link to it after closing", async ({ page }) => {
+  await open(page, "admin", D_SAMI, { close: [driverRefusal("openCashSession")] });
+  const confirm = await refuseThenGiveUp(page);
+  await confirm.getByRole("textbox", { name: "Motif" }).fill("Injoignable");
+  await confirm.getByRole("button", { name: "Oui, fermer l'accès" }).click();
+  const done = notice(page, "le caissier doit les compter");
+  await expect(done.getByRole("link", { name: "Colis à récupérer" })).toBeVisible();
+  await expect(done.getByRole("link", { name: "Voir les caisses" })).toHaveCount(0);
+});
+
+test("WA5 DR19 work given meanwhile or a lost answer keeps the reason; the same call goes again", async ({
+  page,
+}) => {
+  const { fake } = await open(page, "logistics", D_SAMI, {
+    close: [ALL_REASONS],
+    closeUnreachable: [driverRefusal("workChanged"), { status: 504 }, { status: 200, body: SAMI }],
+  });
+  const confirm = await refuseThenGiveUp(page);
+  const reason = confirm.getByRole("textbox", { name: "Motif" });
+  const yes = confirm.getByRole("button", { name: "Oui, fermer l'accès" });
+  await reason.fill("Injoignable");
+  await yes.click();
+  await expect(confirm).toContainText("Du travail a été donné à cette personne entre-temps");
+  await yes.click();
+  await expect(confirm).toContainText("La connexion a été coupée");
+  await expect(reason).toHaveValue("Injoignable");
+  await yes.click();
+  await expect(notice(page, "le caissier doit les compter")).toBeFocused();
+  expect(fake.state.ends.slice(1).map((e) => e.call)).toEqual(
+    Array(3).fill(`POST /v1/drivers/${D_SAMI}/close-unreachable`),
+  );
+});
+
+for (const locale of LOCALES) {
+  for (const viewport of VIEWPORTS) {
+    test(`WA5 DR19 A13 the confirmation without the driver in ${locale.code} at ${viewport.width}px: no horizontal scroll, axe`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      const fake = driversFake({ close: [ALL_REASONS] });
+      const api = await fakeApi(page, { me: me("logistics"), handlers: [fake.handler] });
+      const card = page.locator("main section[aria-labelledby='access-title']");
+      await page.goto(`/${locale.code}/livreurs/${D_SAMI}`);
+      await card.getByRole("button").click();
+      await card.getByRole("group").getByRole("button").last().click();
+      await expect(card.getByRole("listitem")).toHaveCount(3);
+      await card.getByRole("button").last().click();
+      await expect(card.getByRole("group")).toBeVisible();
+      await card.getByRole("group").getByRole("button").last().click();
+      await checkPage(page, locale);
+      await card.getByRole("group").locator("textarea").fill("Injoignable");
+      await card.getByRole("group").getByRole("button").last().click();
+      await expectNoticeLinks(page);
       await checkPage(page, locale);
       expect(api.unexpected).toEqual([]);
     });

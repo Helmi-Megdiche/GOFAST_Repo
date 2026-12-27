@@ -171,6 +171,8 @@ function InfoCard({
             <DateTime value={failure.at} />
           </span>
         </span>
+      ) : parcel.recover_from ? (
+        "–"
       ) : (
         t("noFailure")
       ),

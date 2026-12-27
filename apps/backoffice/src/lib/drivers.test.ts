@@ -30,6 +30,7 @@ import {
   renameDriver,
   cancelPhoneRegistration,
   closeAccess,
+  closeUnreachableAccess,
   reopenAccess,
   type DriverItem,
   type DriverProfile,
@@ -609,6 +610,40 @@ describe.each(WRITES)("ZB3 BO-11 DR19 $name", ({ line, body, run }) => {
   it("a busy 409 wrote nothing; a cut is unsure", async () => {
     expect(await run(answering(409, busy).client)).toEqual({ status: "busy" });
     expect(await run(throwing())).toEqual({ status: "unsure" });
+  });
+});
+
+describe("WA5 BO-11 DR19 closeUnreachableAccess", () => {
+  it("sends the reason, trimmed, with no idempotency key", async () => {
+    const { client, seen } = answering(200, item());
+    expect(await closeUnreachableAccess(client, ID, "  Injoignable  ")).toEqual({
+      status: "ok",
+      driver: item(),
+    });
+    expect(seen.map((s) => [s.line, s.body])).toEqual([
+      [`POST /v1/drivers/${ID}/close-unreachable`, { reason: "Injoignable" }],
+    ]);
+    expect(seen[0]!.headers["idempotency-key"]).toBeUndefined();
+  });
+  it("says that work was given meanwhile", async () => {
+    const { client } = answering(409, conflict(reason("workChanged")));
+    expect(await closeUnreachableAccess(client, ID, "x")).toEqual({ status: "workChanged" });
+  });
+  it.each([
+    [400, "invalid"],
+    [403, "forbidden"],
+    [404, "notFound"],
+    [409, "unavailable"],
+    [500, "unavailable"],
+    [504, "unsure"],
+  ])("maps %i to %s", async (code, status) => {
+    expect(await closeUnreachableAccess(answering(code).client, ID, "x")).toEqual({ status });
+  });
+  it("a busy 409 wrote nothing; a cut is unsure", async () => {
+    expect(await closeUnreachableAccess(answering(409, busy).client, ID, "x")).toEqual({
+      status: "busy",
+    });
+    expect(await closeUnreachableAccess(throwing(), ID, "x")).toEqual({ status: "unsure" });
   });
 });
 

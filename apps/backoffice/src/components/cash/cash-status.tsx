@@ -1,6 +1,12 @@
 import { useTranslations } from "next-intl";
 import { Badge, type BadgeTone } from "@fastgo/ui";
-import { ceilingMark, type CashSession, type CashStatusKey } from "@/lib/cash";
+import {
+  ceilingMark,
+  isUnconfirmed,
+  type CashSession,
+  type CashStatusKey,
+  type Unanswered,
+} from "@/lib/cash";
 
 const TONE: Record<CashStatusKey, BadgeTone> = {
   open: "neutral",
@@ -35,12 +41,15 @@ export function CashStatusBadge({ status }: { status: CashStatusKey }) {
   );
 }
 
-/** A gap decided because the driver had not answered in time (GH-466): shown with the decision, also after a late answer. */
-export function WithoutDriverMark() {
+/**
+ * A gap decided because the driver had not answered in time (GH-466): shown with the decision, also after a late answer. WA8: a count with no
+ * gap the server closed for the same cause has nothing decided: it is only not confirmed.
+ */
+export function WithoutDriverMark({ session }: { session: Unanswered }) {
   const t = useTranslations("backoffice.cash.panel");
   return (
     <Badge tone="warning" icon="warn" className="rounded-lg! whitespace-normal! [&>svg]:shrink-0">
-      {t("settledWithoutDriver")}
+      {t(isUnconfirmed(session) ? "unconfirmed" : "settledWithoutDriver")}
     </Badge>
   );
 }
