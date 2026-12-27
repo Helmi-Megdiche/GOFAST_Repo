@@ -3992,7 +3992,7 @@
         "note": "These amounts do not follow the period chosen above. They are the same as on the Executive view screen.",
         "link": "Open the Executive view",
         "loading": "Reading the amounts…",
-        "error": "The amounts could not be read. The rest of the page is not affected.",
+        "error": "The amounts could not be read. Try again in a moment.",
         "readAt": "Amounts read at <time></time>."
       },
       "atRisk": {

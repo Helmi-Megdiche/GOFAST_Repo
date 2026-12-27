@@ -184,7 +184,7 @@ test("BO-01 the money read fails: the counters stay, the tiles say so, and Retry
   });
   await page.goto("/fr/tableau-de-bord");
   await expect(moneyOf(page)).toContainText(
-    "Les montants n'ont pas pu être lus. Le reste de la page n'est pas concerné.",
+    "Les montants n'ont pas pu être lus. Réessayez dans un instant.",
   );
   await expect(page.getByText("FG-R9XT-4MLA")).toBeVisible();
   api.dashboardMoney = { status: 200, body: MONEY };

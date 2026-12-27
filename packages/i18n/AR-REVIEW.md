@@ -2198,7 +2198,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dashboard.money.codDetail` | الوضع الحالي | État actuel | [ ] |
 | `backoffice.dashboard.money.drivers` | مبالغ الدفع عند الاستلام لدى السائقين | COD chez les livreurs | [ ] |
 | `backoffice.dashboard.money.driversDetail` | لم تُعدّ بعد، وليست ضمن المبالغ للتحويل | Pas encore compté, pas dans le COD à reverser | [ ] |
-| `backoffice.dashboard.money.error` | تعذّرت قراءة المبالغ. بقية الصفحة غير متأثرة. | Les montants n'ont pas pu être lus. Le reste de la page n'est pas concerné. | [ ] |
+| `backoffice.dashboard.money.error` | تعذّرت قراءة المبالغ. أعد المحاولة بعد لحظات. | Les montants n'ont pas pu être lus. Réessayez dans un instant. | [ ] |
 | `backoffice.dashboard.money.link` | عرض شاشة نظرة الإدارة العليا | Voir l'écran Direction | [ ] |
 | `backoffice.dashboard.money.loading` | جارٍ قراءة المبالغ… | Lecture des montants… | [ ] |
 | `backoffice.dashboard.money.note` | هذه المبالغ لا تتبع الفترة المختارة أعلاه، وهي نفسها المعروضة في شاشة نظرة الإدارة العليا. | Ces montants ne suivent pas la période choisie ci-dessus. Ce sont les mêmes que sur l'écran Direction. | [ ] |

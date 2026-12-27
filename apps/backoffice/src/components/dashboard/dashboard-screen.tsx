@@ -66,7 +66,7 @@ export function DashboardScreen() {
   const money = useRead<DashboardMoneyAnswer>(
     (client) =>
       seesMoney ? fetchDashboardMoney(client) : Promise.resolve({ status: "forbidden" }),
-    "money",
+    seesMoney ? "money" : "no-money",
     LIVE,
   );
   const reloadBoth = () => {

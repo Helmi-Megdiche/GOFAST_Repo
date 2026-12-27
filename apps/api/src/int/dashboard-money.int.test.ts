@@ -48,13 +48,16 @@ const { q, one, signIn, individual, order, end, invoiceOf, creditNote } = indica
 type Json = Record<string, any>;
 const spec = parse(readFileSync(bundledSpecPath(), "utf8")) as Json;
 const ajv = new Ajv2020({ strict: false, validateSchema: false, validateFormats: false });
-const contractOf = (path: Path) =>
-  (validators[path] ??= ajv.compile({
+const contractOf = (path: string) =>
+  ajv.compile({
     ...spec.paths[path].get.responses["200"].content["application/json"].schema,
     components: spec.components,
-  }));
-type Path = "/v1/dashboard" | "/v1/dashboard/money" | "/v1/indicators";
-const validators: Partial<Record<Path, ReturnType<typeof ajv.compile>>> = {};
+  });
+const validators = {
+  "/v1/dashboard": contractOf("/v1/dashboard"),
+  "/v1/dashboard/money": contractOf("/v1/dashboard/money"),
+  "/v1/indicators": contractOf("/v1/indicators"),
+};
 
 const cookies: Record<string, string> = {};
 const get = (url: string, role: string) =>
@@ -64,11 +67,11 @@ const get = (url: string, role: string) =>
     remoteAddress: "10.27.0.6",
     headers: { cookie: `session=${cookies[role]}` },
   });
-async function read(path: Path, query: string, role: string): Promise<Json> {
+async function read(path: keyof typeof validators, query: string, role: string): Promise<Json> {
   const res = await get(`${path}${query}`, role);
   expect(res.statusCode, res.body).toBe(200);
   const body = res.json() as Json;
-  const validate = contractOf(path);
+  const validate = validators[path];
   expect(validate(body), JSON.stringify(validate.errors)).toBe(true);
   return body;
 }

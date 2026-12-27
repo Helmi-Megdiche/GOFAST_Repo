@@ -3992,7 +3992,7 @@
         "note": "Ces montants ne suivent pas la période choisie ci-dessus. Ce sont les mêmes que sur l'écran Direction.",
         "link": "Voir l'écran Direction",
         "loading": "Lecture des montants…",
-        "error": "Les montants n'ont pas pu être lus. Le reste de la page n'est pas concerné.",
+        "error": "Les montants n'ont pas pu être lus. Réessayez dans un instant.",
         "readAt": "Montants lus à <time></time>."
       },
       "atRisk": {
