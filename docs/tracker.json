@@ -265,7 +265,7 @@
   "LIV-08": {
    "state": "done",
    "name": "Cash entry and receipt",
-   "note": "The recipient reads their receipt on the link, the sender theirs on the order page (QA2). On screen, no PDF. No receipt when the driver never enters the cash"
+   "note": "The recipient reads their receipt on the link, the sender theirs on the order page (QA2). On screen, no PDF. No receipt when the driver never enters the cash. Asked also when the last parcel fails after others were handed over (WC5)"
   },
   "LIV-09": {
    "state": "done",

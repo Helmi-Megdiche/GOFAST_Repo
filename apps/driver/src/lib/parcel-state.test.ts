@@ -22,6 +22,12 @@ describe("LIV-06 #480 the server's outcome fills in what the phone does not know
       items: [item(null), { parcelId: "p2", outcome: "delivered" as const }],
       cashMillimes: 48_500,
     };
-    expect(missionEndOf(mission)).toEqual({ parcelIds: ["p1"], cashMillimes: 48_500 });
+    expect(missionEndOf(mission)).toEqual({
+      parcelIds: ["p1"],
+      cashMillimes: 48_500,
+      someFailed: false,
+    });
+    const failed = { ...mission, items: [...mission.items, item("failed")] };
+    expect(missionEndOf(failed)).toMatchObject({ someFailed: true });
   });
 });

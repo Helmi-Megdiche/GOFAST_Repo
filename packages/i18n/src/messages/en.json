@@ -9834,7 +9834,9 @@
       "newTotal": "Your cash will be <amount></amount>.",
       "amountZero": "The amount must be at least 0.001 TND.",
       "recipientSees": "The recipient will see this amount as a receipt on their tracking link.",
-      "senderSees": "The sender will see this amount as a receipt in their order, if they have an account."
+      "senderSees": "The sender will see this amount as a receipt in their order, if they have an account.",
+      "partialNote": "Undelivered parcels are not counted.",
+      "partialWaiting": "A parcel was not delivered. The exact amount will show once the server has answered. Keep the cash you received: the entry stays offered in your missions."
     },
     "offline": {
       "bannerTitle": "{count, plural, one {# action waiting to be sent} other {# actions waiting to be sent}}",

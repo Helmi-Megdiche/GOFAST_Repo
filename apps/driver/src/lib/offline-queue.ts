@@ -43,6 +43,8 @@ export type QueuedProof = {
    * Absent in rows of an older app.
    */
   cashMillimes?: number | null;
+  /** A parcel of the mission had failed at the press: kept for a proof sent with no screen after a reload. */
+  someFailed?: true;
   queuedAt: string;
   /** Written at the press, while its images are stored and its position read (`lib/delivery-sender.ts`). */
   saving?: boolean;
@@ -169,6 +171,11 @@ export type StoredFinished = {
   cashEntered: boolean;
   /** R304: the delivery of this pickup was not offered; the driver keeps the parcels. Absent in rows of an older app. */
   deliveryOffered?: false;
+  /**
+   * A parcel of the delivery failed earlier (`some`), or the failure ended it (`last`). `cashMillimes` is then the total of the mission,
+   * not what is due: AL12 asks the server. Absent in older rows.
+   */
+  failed?: "some" | "last";
 };
 
 /** A cash entry the server refused for good (409, 422, 400): kept until the driver has read why (AL15), never sent again. */

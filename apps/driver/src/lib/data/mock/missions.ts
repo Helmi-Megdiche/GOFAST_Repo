@@ -85,6 +85,8 @@ export type Row = FixtureMission & {
   taken?: string[];
   /** R304, set by a test only: the answer to `pickedUp` says the delivery is not offered. */
   deliveryOffered?: false;
+  /** Tests only: the cash of each parcel, taken off what the finish records when the parcel failed. Never sent to the screens. */
+  parcelCash?: Record<string, number>;
 };
 
 /** A stored photo (R502): the mission it was uploaded for, the key of the upload, and whether an event used it. */
@@ -130,6 +132,7 @@ export function toMission(row: Row): Mission {
   delete mission.endEventAt;
   delete mission.taken;
   delete mission.deliveryOffered;
+  delete mission.parcelCash;
   delete mission.deliveryParcels;
   delete mission.deliveryEvents;
   // An offer shows the totals only: the contract sends `items` from `accepted` on.
@@ -325,12 +328,20 @@ export function createMockMissionPort(
       ([, p]) => p.status === "handed_over",
     );
     if (next.kind === "delivery" && handed === undefined) return true;
+    // Like the server: the cash of a failed parcel is not recorded.
+    const lost = Object.entries(next.parcelCash ?? {}).reduce(
+      (sum, [parcelId, millimes]) =>
+        next.deliveryParcels?.[parcelId]?.status === "delivery_failed" ? sum + millimes : sum,
+      0,
+    );
+    const cashMillimes = next.cashMillimes - lost;
+    if (cashMillimes <= 0) return true;
     return recordMissionCash({
       driverId: next.driverId,
       missionId: next.id,
       trackingCode: next.trackingCode,
       kind: next.kind,
-      cashMillimes: next.cashMillimes,
+      cashMillimes,
       parcelId: handed?.[0] ?? null,
     });
   }

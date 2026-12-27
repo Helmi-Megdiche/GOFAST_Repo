@@ -142,7 +142,9 @@ export function FailStep({ mission }: { mission: Mission }) {
     switch (out.kind) {
       case "done":
         if (signal.aborted) return;
-        if (out.missionStatus === "finished")
+        // A parcel of the mission was handed over before: its cash is asked (AL12).
+        if (out.due) void navigate(`${detail}/especes`, { replace: true });
+        else if (out.missionStatus === "finished")
           void navigate(`/${locale}/missions`, { state: { notice: "deliveryFailed" } });
         else void navigate(detail);
         return;

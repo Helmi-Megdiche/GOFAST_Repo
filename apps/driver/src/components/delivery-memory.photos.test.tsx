@@ -227,7 +227,10 @@ describe("LIV-10 photos kept on the phone and sent later", () => {
     port.submitProof.mockImplementation(async () => (order.push("proof"), verified));
     port.deliveryFailed.mockImplementation(async () => {
       order.push("failure");
-      return answer({ ok: true, mission: { status: "finished" } });
+      return answer({
+        ok: true,
+        mission: { status: "finished", items: [{ outcome: "failed" }], cashMillimes: null },
+      });
     });
     cash.enterMissionCash.mockImplementation(async () => (order.push("cash"), { ok: true }));
     await keep(proofItem("p0"));

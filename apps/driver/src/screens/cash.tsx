@@ -4,6 +4,8 @@ import { useLocale, useTranslations } from "use-intl";
 import { millimesInputText } from "@fastgo/domain";
 import { formatDate } from "@fastgo/i18n";
 import { Alert, Badge, Button, Icon, Ltr, cn } from "@fastgo/ui";
+import { BigAmount } from "@/components/big-amount";
+import { BigButton } from "@/components/big-button";
 import { DateTime, Money } from "@/components/format";
 import { useMissions } from "@/components/missions-provider";
 import type { CashCeiling, CashSegment, CashSession } from "@/lib/data";
@@ -125,9 +127,11 @@ function OpenSession({ session, queued }: { session: CashSession; queued: boolea
     <>
       <header className="flex flex-col gap-2 bg-inverse px-4 py-5 text-on-inverse">
         <h1 className="text-sm text-on-inverse-muted">{t("title")}</h1>
-        <p className="font-display text-4xl font-bold" data-testid="cash-total">
-          <Money millimes={session.expected.total} />
-        </p>
+        <BigAmount
+          millimes={session.expected.total}
+          className="font-display text-3xl font-bold"
+          testId="cash-total"
+        />
         {ceilings === null
           ? null
           : SEGMENTS.filter((s) => session.expected[s] > 0 || ceilings[s].heldMillimes > 0).map(
@@ -182,16 +186,17 @@ function OpenSession({ session, queued }: { session: CashSession; queued: boolea
             {t("lateBody")}
           </Alert>
         ) : null}
-        <div className="grid grid-cols-2 gap-2">
-          <div className="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-4">
+        {/* Side by side while the two amounts fit, else one under the other (large text). */}
+        <div className="flex flex-wrap gap-2">
+          <div className="flex min-w-min flex-1 basis-[45%] flex-col gap-1 rounded-2xl border border-line bg-surface p-4">
             <span className="text-xs text-muted">{t("cod")}</span>
-            <b className="text-xl">
+            <b className="text-xl whitespace-nowrap">
               <Ltr>{formatNumber(session.expected.cod, locale)}</Ltr>
             </b>
           </div>
-          <div className="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-4">
+          <div className="flex min-w-min flex-1 basis-[45%] flex-col gap-1 rounded-2xl border border-line bg-surface p-4">
             <span className="text-xs text-muted">{t("freight")}</span>
-            <b className="text-xl">
+            <b className="text-xl whitespace-nowrap">
               <Ltr>{formatNumber(session.expected.freight, locale)}</Ltr>
             </b>
           </div>
@@ -230,23 +235,19 @@ function OpenSession({ session, queued }: { session: CashSession; queued: boolea
               <Alert tone="warning" className="text-start">
                 {t("queuedBlock")}
               </Alert>
-              <Button
+              <BigButton
                 variant="secondary"
-                size="lg"
-                fullWidth
                 disabled={delivery.sending}
                 onClick={() => void delivery.retry()}
               >
                 {delivery.sending ? tOffline("sending") : tOffline("retry")}
-              </Button>
-              <Button size="lg" fullWidth disabled>
-                {t("handover")}
-              </Button>
+              </BigButton>
+              <BigButton disabled>{t("handover")}</BigButton>
             </>
           ) : (
-            <Button as={Link} to={`/${locale}/caisse/remise/${session.id}`} size="lg" fullWidth>
+            <BigButton as={Link} to={`/${locale}/caisse/remise/${session.id}`}>
               {t("handover")}
-            </Button>
+            </BigButton>
           )}
         </div>
       </div>
