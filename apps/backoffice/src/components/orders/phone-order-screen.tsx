@@ -17,10 +17,11 @@ import {
   Textarea,
 } from "@fastgo/ui";
 import type { components } from "@fastgo/contract";
-import { formatKg, normalizePhone, normalizePromoCode } from "@fastgo/domain";
+import { formatKg, normalizePhone, normalizePromoCode, type LocatedAddress } from "@fastgo/domain";
 import type { Locale } from "@fastgo/i18n";
 import { Link, useRouter } from "@/i18n/navigation";
 import {
+  codeReason,
   emptyForm,
   fetchCatalog,
   findCustomer,
@@ -49,7 +50,8 @@ import { DateTime, Money, Name } from "../format";
 import { useSession } from "../session";
 import { CallerCode } from "./caller-code";
 import { useRole } from "./order-actions";
-import { FieldError, SlotSelect, ZoneSelect, useSlotLabel } from "./order-form-fields";
+import { FieldError, SlotSelect, useSlotLabel } from "./order-form-fields";
+import { PartyAddress } from "./party-address";
 import { ForbiddenPage, Loading, ReadError } from "./read-states";
 import { useSurchargeRows } from "./surcharge-rows";
 import { useRead } from "./use-read";
@@ -110,7 +112,6 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
   const service = useTranslations("order.service");
   const offers = useTranslations("offers");
   const payments = useTranslations("order.review.payments");
-  const address = useTranslations("order.address");
   const apiErrors = useTranslations("apiErrors");
   const placeholders = useTranslations("placeholders");
   const router = useRouter();
@@ -186,6 +187,9 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
   const setRecipient = (patch: Partial<PhoneOrderForm["recipient"]>) =>
     setForm((f) => ({ ...f, recipient: { ...f.recipient, ...patch } }));
   const patch = (next: Partial<PhoneOrderForm>) => setForm((f) => ({ ...f, ...next }));
+  // Functional: a zone check that answers late keeps what was typed elsewhere meanwhile.
+  const setSenderAddress = (address: LocatedAddress) => setSender({ address });
+  const setRecipientAddress = (address: LocatedAddress) => setRecipient({ address });
 
   /**
    * The account of a lookup or of a checked code: its merchant offers, then the form. `turn` changes with the phone and with each search:
@@ -435,28 +439,23 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
                     onChange={() => undefined}
                   />
                 </Field>
-                <Field label={sender("address")} required error={err("senderAddress")}>
-                  <Input
-                    autoComplete="off"
-                    value={form.sender.address}
-                    onChange={(e) => setSender({ address: e.target.value })}
-                  />
-                </Field>
-                <Field label={sender("landmark")}>
-                  <Input
-                    autoComplete="off"
-                    value={form.sender.landmark}
-                    onChange={(e) => setSender({ landmark: e.target.value })}
-                  />
-                </Field>
-                <Field label={address("delegation")} required error={err("senderZone")}>
-                  <ZoneSelect
-                    zones={zones}
-                    placeholder={address("delegationPlaceholder")}
-                    value={form.sender.zoneId}
-                    onChange={(zoneId) => setSender({ zoneId })}
-                  />
-                </Field>
+                <PartyAddress
+                  label={sender("address")}
+                  value={form.sender.address}
+                  onChange={setSenderAddress}
+                  zones={zones}
+                  error={err("senderAddress")}
+                  zoneError={err("senderZone")}
+                  blocked={locked || frozen}
+                >
+                  <Field label={sender("landmark")}>
+                    <Input
+                      autoComplete="off"
+                      value={form.sender.landmark}
+                      onChange={(e) => setSender({ landmark: e.target.value })}
+                    />
+                  </Field>
+                </PartyAddress>
                 <Field
                   label={sender("slot")}
                   required
@@ -494,28 +493,23 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
                     onChange={(e) => setRecipient({ phone: e.target.value })}
                   />
                 </Field>
-                <Field label={recipient("address")} required error={err("recipientAddress")}>
-                  <Input
-                    autoComplete="off"
-                    value={form.recipient.address}
-                    onChange={(e) => setRecipient({ address: e.target.value })}
-                  />
-                </Field>
-                <Field label={recipient("landmark")}>
-                  <Input
-                    autoComplete="off"
-                    value={form.recipient.landmark}
-                    onChange={(e) => setRecipient({ landmark: e.target.value })}
-                  />
-                </Field>
-                <Field label={address("delegation")} required error={err("recipientZone")}>
-                  <ZoneSelect
-                    zones={zones}
-                    placeholder={address("delegationPlaceholder")}
-                    value={form.recipient.zoneId}
-                    onChange={(zoneId) => setRecipient({ zoneId })}
-                  />
-                </Field>
+                <PartyAddress
+                  label={recipient("address")}
+                  value={form.recipient.address}
+                  onChange={setRecipientAddress}
+                  zones={zones}
+                  error={err("recipientAddress")}
+                  zoneError={err("recipientZone")}
+                  blocked={locked || frozen}
+                >
+                  <Field label={recipient("landmark")}>
+                    <Input
+                      autoComplete="off"
+                      value={form.recipient.landmark}
+                      onChange={(e) => setRecipient({ landmark: e.target.value })}
+                    />
+                  </Field>
+                </PartyAddress>
                 <Field label={recipient("instructions")}>
                   <Textarea
                     value={form.recipient.instructions}
@@ -769,6 +763,7 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
           </p>
         ) : null}
         {quote ? <AttemptFees fees={quote.announced_fees} /> : null}
+        {quote ? <CodeLine reason={codeReason(form, kind, quote, locale)} /> : null}
         {current && current.status !== "ok" ? (
           <Alert tone="warning">{quoteMessage(current, t, service, tooHeavy)}</Alert>
         ) : null}
@@ -871,6 +866,19 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
         </Button>
       </Card>
     </div>
+  );
+}
+
+/** D8 (R309): the line the agent reads to the caller when the recipient will be asked for a code. */
+function CodeLine({ reason }: { reason: ReturnType<typeof codeReason> }) {
+  const t = useTranslations("backoffice.orders.phoneOrder.handoverCode");
+  if (reason === null) return null;
+  return (
+    <p className="rounded-md bg-fill p-3 text-sm font-medium text-ink">
+      {reason.kind === "cod"
+        ? t("cod")
+        : t.rich("value", { amount: () => <Money millimes={reason.thresholdMillimes} /> })}
+    </p>
   );
 }
 

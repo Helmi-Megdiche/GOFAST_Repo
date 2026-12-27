@@ -1,8 +1,8 @@
-import { expect, test, type Page, type Response } from "@playwright/test";
+import { expect, test, type Response } from "@playwright/test";
 import { NOW, claimsApi } from "./claims-fixtures";
 import { DRIVERS, DRV_OK, queue } from "./dispatch-fixtures";
 import { ZONES, dispatchMap } from "./dispatch-map-fixtures";
-import { fakeApi, me } from "./helpers";
+import { fakeApi, me, watchCsp } from "./helpers";
 import { ITEMS } from "./orders-fixtures";
 import { ZONE_MAP } from "./zones-fixtures";
 
@@ -20,23 +20,6 @@ const PNG = Buffer.from(
 );
 const ok = (body: unknown) => ({ status: 200, body });
 
-/** Every blocked resource of the page: the browser's event and its console line. Call before the first goto. */
-async function watch(page: Page): Promise<string[]> {
-  const found: string[] = [];
-  await page.exposeFunction("reportViolation", (text: string) => found.push(text));
-  await page.addInitScript(() => {
-    document.addEventListener("securitypolicyviolation", (e) => {
-      void (window as unknown as { reportViolation: (text: string) => void }).reportViolation(
-        `${e.effectiveDirective} ${e.blockedURI}`,
-      );
-    });
-  });
-  page.on("console", (message) => {
-    if (/Content Security Policy/i.test(message.text())) found.push(message.text());
-  });
-  return found;
-}
-
 /** The headers of a page, and every script of its HTML carries the nonce of its policy. Returns the nonce. */
 async function checkDocument(response: Response | null): Promise<string> {
   const headers = response!.headers();
@@ -45,6 +28,8 @@ async function checkDocument(response: Response | null): Promise<string> {
   const script = csp.split("; ").find((part) => part.startsWith("script-src ")) ?? "";
   expect(script).toMatch(/^script-src 'self' 'nonce-[A-Za-z0-9+/=_-]{20,}' 'strict-dynamic'$/);
   expect(csp).toContain("frame-ancestors 'none'");
+  // CMD-02: the street map's own worker, and no other one.
+  expect(csp.split("; ")).toContain("worker-src 'self'");
   const nonce = /'nonce-([^']+)'/.exec(script)![1]!;
   const tags = (await response!.text()).match(/<script\b[^>]*>/g) ?? [];
   expect(tags.length).toBeGreaterThan(0);
@@ -53,7 +38,7 @@ async function checkDocument(response: Response | null): Promise<string> {
 }
 
 test("#438 the sign-in page has the headers, and a new nonce at each request", async ({ page }) => {
-  const violations = await watch(page);
+  const violations = await watchCsp(page);
   await fakeApi(page);
   const first = await checkDocument(await page.goto("/fr/connexion"));
   const second = await checkDocument(await page.reload());
@@ -65,7 +50,7 @@ test("#438 the sign-in page has the headers, and a new nonce at each request", a
 test("#438 signing in, then a signed-in page: headers, live link, no violation", async ({
   page,
 }) => {
-  const violations = await watch(page);
+  const violations = await watchCsp(page);
   await fakeApi(page, { signIn: { status: 201, body: me("agent") } });
   await page.goto("/fr/connexion");
   await page.getByLabel(/E-mail professionnel/).fill("nadia@fastgo.example");
@@ -87,7 +72,7 @@ for (const [saved, target] of [
     context,
     baseURL,
   }) => {
-    const violations = await watch(page);
+    const violations = await watchCsp(page);
     await fakeApi(page);
     if (saved) await context.addCookies([{ name: "NEXT_LOCALE", value: saved, url: baseURL! }]);
     const response = await page.goto("/");
@@ -120,7 +105,7 @@ for (const path of [
   "/FR/x.y",
 ]) {
   test(`#650 ${path} ends on a readable 404 page with the headers`, async ({ page, request }) => {
-    const violations = await watch(page);
+    const violations = await watchCsp(page);
     await fakeApi(page, { me: me("admin") });
     // The first answer, a redirect, has them too.
     const first = await request.get(path, { maxRedirects: 0 });
@@ -143,7 +128,7 @@ test("#650 a brand picture still loads", async ({ request }) => {
 // An unknown section, and a path no route matches.
 for (const path of ["/fr/nimporte", "/ar/a/b/c", "/fr/x.y"]) {
   test(`#438 the 404 of ${path} has the headers and no violation`, async ({ page }) => {
-    const violations = await watch(page);
+    const violations = await watchCsp(page);
     await fakeApi(page, { me: me("admin") });
     const response = await page.goto(path);
     expect(response!.status()).toBe(404);
@@ -154,7 +139,7 @@ for (const path of ["/fr/nimporte", "/ar/a/b/c", "/fr/x.y"]) {
 }
 
 test("#438 the dispatch map and the zones map: no violation", async ({ page }) => {
-  const violations = await watch(page);
+  const violations = await watchCsp(page);
   await fakeApi(page, {
     me: me("logistics"),
     queue: ok(queue()),
@@ -179,7 +164,7 @@ test("#438 the dispatch map and the zones map: no violation", async ({ page }) =
 test("#438 a photo, an attachment opened from a blob and its download: no violation", async ({
   page,
 }) => {
-  const violations = await watch(page);
+  const violations = await watchCsp(page);
   await page.clock.setFixedTime(NOW);
   const api = claimsApi("customer_service");
   await fakeApi(page, { me: me("customer_service"), handlers: [api.handler] });
@@ -204,7 +189,7 @@ test("#438 a photo, an attachment opened from a blob and its download: no violat
 });
 
 test("#438 the CSV export: no violation", async ({ page }) => {
-  const violations = await watch(page);
+  const violations = await watchCsp(page);
   await fakeApi(page, { me: me("agent"), orders: ok({ items: ITEMS, next_cursor: null }) });
   await page.goto("/fr/commandes");
   await expect(page.getByText("FG-R9XT-4MLA").first()).toBeVisible();
@@ -217,7 +202,7 @@ test("#438 the CSV export: no violation", async ({ page }) => {
 test("#438 the dark theme is set by the inline script itself, then survives a change of language", async ({
   page,
 }) => {
-  const violations = await watch(page);
+  const violations = await watchCsp(page);
   await fakeApi(page, { me: me("admin") });
   await page.emulateMedia({ colorScheme: "dark" });
   // No bundle: only the script of the <head> can write data-theme.
@@ -234,7 +219,7 @@ test("#438 the dark theme is set by the inline script itself, then survives a ch
 });
 
 test("#438 an injected inline script or handler does not run", async ({ page }) => {
-  const violations = await watch(page);
+  const violations = await watchCsp(page);
   await fakeApi(page);
   // As an injection into the server's HTML would do: the page keeps its own headers.
   await page.route("**/fr/connexion", async (route) => {

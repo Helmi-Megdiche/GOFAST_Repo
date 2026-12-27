@@ -2920,6 +2920,10 @@
           "limited": "The code cannot be checked right now: too many attempts. Try again in a few minutes.",
           "failed": "The code could not be checked. Try again.",
           "removed": "The promo code is no longer valid: it was removed. Read the new price to the customer before creating the order."
+        },
+        "handoverCode": {
+          "value": "The recipient will be asked for a code at handover: the declared value is above <amount></amount>.",
+          "cod": "The recipient will be asked for a code at handover: this delivery has an amount to collect."
         }
       },
       "edit": {

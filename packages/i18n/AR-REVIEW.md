@@ -4382,6 +4382,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.phoneOrder.errors.zoneDeparture` | عنوان الاستلام خارج منطقة التغطية. | L'adresse de collecte est hors zone. | [ ] |
 | `backoffice.orders.phoneOrder.fixFields` | صحّح الحقول المشار إليها. | Corrigez les champs signalés. | [ ] |
 | `backoffice.orders.phoneOrder.frozen` | النموذج مقفل: لم تصل إجابة الخادم وقد يكون الطلب موجودًا. أعد المحاولة بالمعلومات نفسها، أو تحقق من قائمة الطلبات. | Le formulaire est verrouillé : la réponse du serveur n'est pas connue et la commande existe peut-être. Réessayez avec les mêmes informations, ou vérifiez dans la liste des commandes. | [ ] |
+| `backoffice.orders.phoneOrder.handoverCode.cod` | سيُطلب من المستلم رمز عند التسليم: في هذا الإرسال مبلغ يجب تحصيله. | Un code sera demandé au destinataire à la remise : l'envoi a un montant à encaisser. | [ ] |
+| `backoffice.orders.phoneOrder.handoverCode.value` | سيُطلب من المستلم رمز عند التسليم: القيمة المصرّح بها تتجاوز <amount></amount>. | Un code sera demandé au destinataire à la remise : la valeur déclarée dépasse <amount></amount>. | [ ] |
 | `backoffice.orders.phoneOrder.loading` | جارٍ تحميل المعتمديات… | Chargement des délégations… | [ ] |
 | `backoffice.orders.phoneOrder.locked` | ابحث عن العميل أولًا: يُفتح بقية النموذج بعد ذلك. | Cherchez d'abord le client : le reste du formulaire s'ouvre ensuite. | [ ] |
 | `backoffice.orders.phoneOrder.newOrder` | طلب جديد | Nouvelle commande | [ ] |

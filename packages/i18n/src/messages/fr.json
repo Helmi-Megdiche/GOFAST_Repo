@@ -2920,6 +2920,10 @@
           "limited": "Le code ne peut pas être vérifié pour le moment : trop d'essais. Réessayez dans quelques minutes.",
           "failed": "Le code n'a pas pu être vérifié. Réessayez.",
           "removed": "Le code promo n'est plus valable : il a été retiré. Relisez le nouveau prix au client avant de créer la commande."
+        },
+        "handoverCode": {
+          "value": "Un code sera demandé au destinataire à la remise : la valeur déclarée dépasse <amount></amount>.",
+          "cod": "Un code sera demandé au destinataire à la remise : l'envoi a un montant à encaisser."
         }
       },
       "edit": {

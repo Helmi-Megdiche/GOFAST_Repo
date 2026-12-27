@@ -9,6 +9,8 @@ import {
   keepsKey,
   nextAttempt,
   parseCount,
+  codeReason,
+  emptyAddress,
   orderBody,
   placeOrder,
   problems,
@@ -58,21 +60,29 @@ const CUSTOMER_ID = "6f1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0a09";
 const QUOTE_ID = "6f1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0a10";
 const SLOTS = slotOptions(NOW);
 
+const located = (text: string, zoneId?: string, pin: { x: number; y: number } | null = null) => ({
+  ...emptyAddress(),
+  text,
+  confirmed: true,
+  zoneId,
+  pin,
+});
+const PIN_A = { x: 10.1805, y: 36.7988 };
+const PIN_B = { x: 10.1806, y: 36.7989 };
+
 const filled = (over: Partial<PhoneOrderForm> = {}): PhoneOrderForm => ({
   ...emptyForm("Yasmine B."),
   sender: {
     name: "Yasmine B.",
-    address: "Avenue Habib Bourguiba",
+    address: located("Avenue Habib Bourguiba", ZONE_A),
     landmark: "Près du café",
-    zoneId: ZONE_A,
     slotId: SLOTS[1]!.id,
   },
   recipient: {
     name: "Rim A.",
     phone: "50 123 112",
-    address: "Lac 2, immeuble Omega",
+    address: located("Lac 2, immeuble Omega", ZONE_B),
     landmark: "",
-    zoneId: ZONE_B,
     instructions: "Sonner deux fois",
     smsLocale: "ar",
   },
@@ -137,13 +147,12 @@ describe("problems: what is missing before a quote or an order", () => {
     const found = problems(
       {
         ...emptyForm(""),
-        sender: { name: "", address: "", landmark: "", zoneId: "", slotId: "" },
+        sender: { name: "", address: emptyAddress(), landmark: "", slotId: "" },
         recipient: {
           name: "",
           phone: "12",
-          address: "",
+          address: emptyAddress(),
           landmark: "",
-          zoneId: "",
           instructions: "",
           smsLocale: "fr",
         },
@@ -271,7 +280,11 @@ describe("quoteRequest and quoteKey: only the priced fields", () => {
     expect(quoteRequest(filled({ weights: ["x"] }), "fr", SLOTS)).toBeNull();
     expect(quoteRequest(filled({ declaredValue: "x" }), "fr", SLOTS)).toBeNull();
     expect(
-      quoteRequest(filled({ recipient: { ...filled().recipient, zoneId: "" } }), "fr", SLOTS),
+      quoteRequest(
+        filled({ recipient: { ...filled().recipient, address: located("Lac 2, immeuble Omega") } }),
+        "fr",
+        SLOTS,
+      ),
     ).toBeNull();
     expect(quoteKey(filled({ service: "" }), "fr", SLOTS)).toBeNull();
   });
@@ -284,7 +297,11 @@ describe("quoteRequest and quoteKey: only the priced fields", () => {
     expect(quoteKey(filled({ weights: ["3"] }), "fr", SLOTS)).not.toBe(key);
     expect(quoteKey(filled({ service: "express" }), "fr", SLOTS)).not.toBe(key);
     expect(
-      quoteKey(filled({ recipient: { ...filled().recipient, address: "Autre" } }), "fr", SLOTS),
+      quoteKey(
+        filled({ recipient: { ...filled().recipient, address: located("Autre", ZONE_B) } }),
+        "fr",
+        SLOTS,
+      ),
     ).not.toBe(key);
     expect(
       quoteKey(filled({ content: "Autre contenu", payment: "cashDelivery" }), "fr", SLOTS),
@@ -921,5 +938,81 @@ describe("BO-04 R102 verifyCallerCode: POST /v1/customer-phone-checks/verify", (
     expect(await verify(401)).toEqual({ status: "unauthorized" });
     expect(await verify(403)).toEqual({ status: "forbidden" });
     expect(await verify(502)).toEqual({ status: "unavailable" });
+  });
+});
+
+describe("CMD-02 D8: the pin of an address (R201)", () => {
+  const withPins = (departure: ReturnType<typeof located>, arrival = filled().recipient.address) =>
+    filled({
+      sender: { ...filled().sender, address: departure },
+      recipient: { ...filled().recipient, address: arrival },
+    });
+  const pinned = withPins(located("Avenue Habib Bourguiba", ZONE_A, PIN_A));
+
+  it("sends the pin and no zone_id, in the quote and in the order", () => {
+    const departure = { text: "Avenue Habib Bourguiba", landmark: "Près du café", pin: PIN_A };
+    expect(quoteRequest(pinned, "fr", SLOTS)!.departure).toEqual(departure);
+    expect(orderBody(pinned, QUOTE, CUSTOMER, "fr", SLOTS)!.sender.address).toEqual(departure);
+    expect(quoteRequest(pinned, "fr", SLOTS)!.arrival).toEqual({
+      text: "Lac 2, immeuble Omega",
+      landmark: "",
+      zone_id: ZONE_B,
+    });
+  });
+
+  it("asks for no délégation when there is a pin, and for one when there is neither", () => {
+    const ctx = { kind: "customer" as const, locale: "fr" as const, slots: SLOTS };
+    const noZone = withPins(located("Avenue", undefined, PIN_A), located("Lac 2"));
+    expect(problems(noZone, ctx)).toEqual({ recipientZone: "required" });
+    expect(quoteRequest(noZone, "fr", SLOTS)).toBeNull();
+    const only = withPins(located("Avenue", undefined, PIN_A));
+    expect(quoteRequest(only, "fr", SLOTS)!.departure).toEqual({
+      text: "Avenue",
+      landmark: "Près du café",
+      pin: PIN_A,
+    });
+  });
+
+  it("changes the key when a pin is placed, moved or removed", () => {
+    const key = (form: PhoneOrderForm) => quoteKey(form, "fr", SLOTS);
+    const moved = withPins(located("Avenue Habib Bourguiba", ZONE_A, PIN_B));
+    expect(key(pinned)).not.toBe(key(filled()));
+    expect(key(moved)).not.toBe(key(pinned));
+  });
+
+  it("keeps the key when the zone check of a pin fills the délégation", () => {
+    const unchecked = withPins(located("Avenue Habib Bourguiba", undefined, PIN_A));
+    expect(quoteKey(unchecked, "fr", SLOTS)).toBe(quoteKey(pinned, "fr", SLOTS));
+  });
+});
+
+describe("D8 codeReason: when the caller is told the recipient gives a code at handover (R309)", () => {
+  const quoted = (threshold: number | null) => ({ code_value_threshold_millimes: threshold });
+  const reason = (
+    over: Partial<PhoneOrderForm>,
+    threshold: number | null,
+    kind: "customer" | "merchant" = "customer",
+  ) => codeReason(filled(over), kind, quoted(threshold), "fr");
+
+  it("says it for a declared value strictly above the quote's threshold only", () => {
+    expect(reason({ declaredValue: "100" }, 100_000)).toBeNull();
+    expect(reason({ declaredValue: "100,001" }, 100_000)).toEqual({
+      kind: "value",
+      thresholdMillimes: 100_000,
+    });
+    expect(reason({ declaredValue: "900" }, null)).toBeNull();
+    expect(reason({ declaredValue: "" }, 0)).toBeNull();
+  });
+
+  it("says it for a merchant's parcel with an amount to collect, before the value", () => {
+    const cod = { cod: ["45"], declaredValue: "500" };
+    expect(reason(cod, 100_000, "merchant")).toEqual({ kind: "cod" });
+    expect(reason({ cod: ["0"] }, null, "merchant")).toBeNull();
+    expect(reason({ cod: ["45"] }, null)).toBeNull();
+    expect(reason({ count: "2", weights: ["1", "1"], cod: ["", "5"] }, null, "merchant")).toEqual({
+      kind: "cod",
+    });
+    // An amount typed for a parcel that is not sent does not count.
+    expect(reason({ count: "1", cod: ["", "5"] }, null, "merchant")).toBeNull();
   });
 });

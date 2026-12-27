@@ -14,6 +14,7 @@ describe("#438 buildCsp of the back office", () => {
     expect(directives(buildCsp({ nonce: "abc123", production: true }))).toEqual({
       "default-src": "'self'",
       "script-src": "'self' 'nonce-abc123' 'strict-dynamic'",
+      "worker-src": "'self'",
       "style-src": "'self' 'unsafe-inline'",
       "img-src": "'self' data: blob:",
       "font-src": "'self'",

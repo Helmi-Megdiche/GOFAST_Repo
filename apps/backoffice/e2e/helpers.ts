@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import type { components } from "@fastgo/contract";
 import { axe } from "@fastgo/config/e2e/axe";
+import { routeTiles } from "../../web/e2e/tiles-fixture";
 
 export { axe };
 
@@ -179,6 +180,8 @@ export async function fakeApi(
     calls: [] as Call[],
     unexpected: [] as string[],
   };
+  // CMD-02: no street map file unless a spec serves it (`routeTiles(page)` after this call).
+  await routeTiles(page, false);
   await page.route("**/v1/**", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -378,6 +381,20 @@ export async function fakeApi(
       if (reply === "abort") return route.abort("connectionfailed");
       return json(reply);
     }
+    // CMD-02 (A04): no délégation shape, the search off, and every délégation served; a pin is served by no zone.
+    if (request.method() === "GET" && path === "/v1/zone-outlines")
+      return json({ status: 200, body: { items: [] } });
+    if (request.method() === "POST" && path === "/v1/address-searches")
+      return json({ status: 200, body: { available: false, suggestions: [] } });
+    if (request.method() === "POST" && path === "/v1/zone-checks") {
+      const zone = (body as { zone_id?: string }).zone_id;
+      return json({
+        status: 200,
+        body: zone
+          ? { status: "in_zone", zone_id: zone, services: ["express", "standard", "scheduled"] }
+          : { status: "out_of_zone", zone_id: null, services: [] },
+      });
+    }
     state.unexpected.push(`${request.method()} ${path}`);
     return route.fulfill({ status: 500, body: "unexpected" });
   });
@@ -440,4 +457,21 @@ export async function checkPage(page: Page, locale: (typeof LOCALES)[number]) {
     violations = await axe(page);
   }
   expect(violations, "axe violations").toEqual([]);
+}
+
+/** Every resource the policy blocked: the browser's event and its console line. Call before the first goto. */
+export async function watchCsp(page: Page): Promise<string[]> {
+  const found: string[] = [];
+  await page.exposeFunction("reportViolation", (text: string) => found.push(text));
+  await page.addInitScript(() => {
+    document.addEventListener("securitypolicyviolation", (e) => {
+      void (window as unknown as { reportViolation: (text: string) => void }).reportViolation(
+        `${e.effectiveDirective} ${e.blockedURI}`,
+      );
+    });
+  });
+  page.on("console", (message) => {
+    if (/Content Security Policy/i.test(message.text())) found.push(message.text());
+  });
+  return found;
 }
