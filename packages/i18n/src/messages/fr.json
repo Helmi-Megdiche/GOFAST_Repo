@@ -3990,7 +3990,10 @@
         "cod": "COD à reverser",
         "codDetail": "État actuel",
         "note": "Ces montants ne suivent pas la période choisie ci-dessus. Ce sont les mêmes que sur l'écran Direction.",
-        "link": "Voir l'écran Direction"
+        "link": "Voir l'écran Direction",
+        "loading": "Lecture des montants…",
+        "error": "Les montants n'ont pas pu être lus. Le reste de la page n'est pas concerné.",
+        "readAt": "Montants lus à <time></time>."
       },
       "atRisk": {
         "title": "Commandes à risque",

@@ -1,10 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 import { formatMillimes } from "@fastgo/i18n";
-import type { Dashboard } from "./dashboard-fixtures";
+import type { DashboardMoney } from "./dashboard-fixtures";
+import { hold } from "./held";
 import { LOCALES, VIEWPORTS, alertOf, apiError, checkPage, fakeApi, me } from "./helpers";
 import {
   BIG,
   FULL,
+  MONEY,
   MONEY_ZERO,
   REVENUE_NEGATIVE,
   RISK_ID_A,
@@ -32,7 +34,11 @@ for (const locale of LOCALES) {
       page,
     }) => {
       await page.setViewportSize(viewport);
-      const api = await fakeApi(page, { me: me("management"), dashboard: answer });
+      const api = await fakeApi(page, {
+        me: me("management"),
+        dashboard: answer,
+        dashboardMoney: { status: 200, body: MONEY },
+      });
       await page.goto(`/${locale.code}/tableau-de-bord`);
       await expect(page.locator("main h1")).toBeVisible();
       await expect(page.getByText("FG-R9XT-4MLA").first()).toBeVisible();
@@ -57,7 +63,7 @@ for (const role of NO_ACCESS) {
     const api = await fakeApi(page, { me: me(role), dashboard: answer });
     await page.goto("/fr/tableau-de-bord");
     await expect(page.locator("main h1")).toHaveText("Accès refusé");
-    expect(api.calls.filter((c) => c.path === "/v1/dashboard")).toEqual([]);
+    expect(api.calls.filter((c) => c.path.startsWith("/v1/dashboard"))).toEqual([]);
   });
 }
 
@@ -123,25 +129,112 @@ test("BO-01 the hours chart has an accessible table with the same numbers", asyn
   await expect(table.getByRole("row", { name: /^09:00/ })).toContainText("6");
 });
 
-test("DR02 the money block shows with money, in millimes formatted, and is absent without", async ({
+const MONEY_PATH = "/v1/dashboard/money";
+const reads = (api: { calls: { path: string }[] }, path: string) =>
+  api.calls.filter((c) => c.path === path).length;
+const down = apiError(500, "INTERNAL_ERROR");
+const withMoney = (dashboardMoney: DashboardMoney = MONEY) => ({
+  me: me("management"),
+  dashboard: answer,
+  dashboardMoney: { status: 200, body: dashboardMoney },
+});
+
+test("DR02 the money shows in millimes formatted, with its time, and Refresh reads both again", async ({
   page,
 }) => {
-  const api = await fakeApi(page, { me: me("management"), dashboard: answer });
+  const api = await fakeApi(page, withMoney());
   await page.goto("/fr/tableau-de-bord");
-  await expect(page.locator("#money-title")).toBeVisible();
-  await expect(page.locator("main")).toContainText("1 250,500 TND".replace(" ", " "));
-  api.dashboard = { status: 200, body: SPARSE };
+  await expect(moneyOf(page)).toContainText(formatMillimes(1250500, "fr"));
+  await expect(moneyOf(page)).toContainText("Montants lus à 10\u00a0h\u00a019.");
+  api.dashboardMoney = { status: 200, body: { ...MONEY, revenue_millimes: 2000 } };
   await page.getByRole("button", { name: "Actualiser" }).click();
-  await expect(page.getByRole("heading", { name: "À traiter maintenant" })).toBeVisible();
+  await expect(moneyOf(page)).toContainText(formatMillimes(2000, "fr"));
+  expect(reads(api, "/v1/dashboard")).toBe(2);
+  expect(reads(api, MONEY_PATH)).toBe(2);
+});
+
+test("DR02 a 403 on the money leaves the section out, and the counters stay", async ({ page }) => {
+  await fakeApi(page, {
+    me: me("management"),
+    dashboard: answer,
+    dashboardMoney: apiError(403, "ACCESS_DENIED"),
+  });
+  await page.goto("/fr/tableau-de-bord");
+  await expect(page.getByText("FG-R9XT-4MLA")).toBeVisible();
   await expect(page.locator("#money-title")).toHaveCount(0);
-  expect(api.calls.filter((c) => c.path === "/v1/dashboard")).toHaveLength(2);
+});
+
+test("DR02 agent: no money request", async ({ page }) => {
+  const api = await fakeApi(page, { me: me("agent"), dashboard: answer });
+  await page.goto("/fr/tableau-de-bord");
+  await expect(page.getByText("FG-R9XT-4MLA")).toBeVisible();
+  await expect(page.locator("#money-title")).toHaveCount(0);
+  await page.getByRole("button", { name: "Actualiser" }).click();
+  await expect(page.getByText("FG-R9XT-4MLA")).toBeVisible();
+  expect(reads(api, MONEY_PATH)).toBe(0);
+});
+
+test("BO-01 the money read fails: the counters stay, the tiles say so, and Retry brings them back", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, {
+    me: me("management"),
+    dashboard: answer,
+    dashboardMoney: down,
+  });
+  await page.goto("/fr/tableau-de-bord");
+  await expect(moneyOf(page)).toContainText(
+    "Les montants n'ont pas pu être lus. Le reste de la page n'est pas concerné.",
+  );
+  await expect(page.getByText("FG-R9XT-4MLA")).toBeVisible();
+  api.dashboardMoney = { status: 200, body: MONEY };
+  await moneyOf(page).getByRole("button", { name: "Réessayer" }).click();
+  await expect(tilesOf(page)).toHaveCount(3);
+  expect(reads(api, "/v1/dashboard")).toBe(1);
+});
+
+for (const locale of LOCALES) {
+  for (const viewport of VIEWPORTS) {
+    test(`BO-01 money error in ${locale.code} at ${viewport.width}px: no horizontal scroll, axe`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await fakeApi(page, { me: me("management"), dashboard: answer, dashboardMoney: down });
+      await page.goto(`/${locale.code}/tableau-de-bord`);
+      await expect(moneyOf(page).getByRole("button")).toBeVisible();
+      await checkPage(page, locale);
+    });
+  }
+}
+
+test("BO-01 money pending: the counters are already there", async ({ page }) => {
+  await fakeApi(page, withMoney());
+  const release = await hold(page, (url) => url.pathname === MONEY_PATH);
+  await page.goto("/fr/tableau-de-bord");
+  await expect(page.getByText("FG-R9XT-4MLA")).toBeVisible();
+  await expect(moneyOf(page)).toContainText("Lecture des montants");
+  release();
+  await expect(tilesOf(page)).toHaveCount(3);
+});
+
+test("BO-01 the money starts with the page, and the counters' failure does not hide it", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, withMoney());
+  const release = await hold(page, (url) => url.pathname === "/v1/dashboard");
+  await page.goto("/fr/tableau-de-bord");
+  await expect(tilesOf(page)).toHaveCount(3);
+  api.dashboard = down;
+  release();
+  await expect(alertOf(page)).toContainText("ne répond pas");
+  await expect(tilesOf(page)).toHaveCount(3);
 });
 
 const moneyOf = (page: Page) => page.locator("section", { has: page.locator("#money-title") });
 const tilesOf = (page: Page) => moneyOf(page).locator("[class*=grid-cols] > div");
 
 test("DR02 zero amounts read 0,000 TND, never 'not available yet'", async ({ page }) => {
-  await fakeApi(page, { me: me("admin"), dashboard: { status: 200, body: MONEY_ZERO } });
+  await fakeApi(page, { ...withMoney(MONEY_ZERO), me: me("admin") });
   await page.goto("/fr/tableau-de-bord");
   await expect(tilesOf(page)).toHaveCount(3);
   for (const tile of await tilesOf(page).all())
@@ -150,7 +243,7 @@ test("DR02 zero amounts read 0,000 TND, never 'not available yet'", async ({ pag
 });
 
 test("GES-04 a revenue below 0 is shown with its sign", async ({ page }) => {
-  await fakeApi(page, { me: me("admin"), dashboard: { status: 200, body: REVENUE_NEGATIVE } });
+  await fakeApi(page, { ...withMoney(REVENUE_NEGATIVE), me: me("admin") });
   await page.goto("/fr/tableau-de-bord");
   await expect(tilesOf(page).first().locator("span:nth-child(2)")).toHaveText(
     formatMillimes(-45500, "fr"),
@@ -160,7 +253,7 @@ test("GES-04 a revenue below 0 is shown with its sign", async ({ page }) => {
 test("R708 the tiles say what each amount is, and that they do not follow the period", async ({
   page,
 }) => {
-  await fakeApi(page, { me: me("management"), dashboard: answer });
+  await fakeApi(page, withMoney());
   const wording = {
     fr: [
       ["Chiffre d'affaires, décembre 2026", "Avant TVA et timbre, sans le COD"],
@@ -192,7 +285,7 @@ test("R708 the tiles say what each amount is, and that they do not follow the pe
 });
 
 test("GES-04 the money block links to the Direction screen of its month", async ({ page }) => {
-  await fakeApi(page, { me: me("operations"), dashboard: answer });
+  await fakeApi(page, { ...withMoney(), me: me("operations") });
   await page.goto("/fr/tableau-de-bord");
   await expect(moneyOf(page).getByRole("link")).toHaveAttribute(
     "href",
@@ -200,15 +293,16 @@ test("GES-04 the money block links to the Direction screen of its month", async 
   );
 });
 
-test("GES-04 the period does not change the money amounts", async ({ page }) => {
-  await fakeApi(page, { me: me("management"), dashboard: answer });
+test("GES-04 changing the period does not read the money again", async ({ page }) => {
+  const api = await fakeApi(page, withMoney());
   await page.goto("/fr/tableau-de-bord");
   await expect(tilesOf(page)).toHaveCount(3);
   const today = await tilesOf(page).allTextContents();
   await page.getByRole("link", { name: "7 jours" }).click();
-  await expect(page.getByRole("heading", { name: "Commandes par heure" })).toHaveCount(0);
-  // Retries while the 7 day answer loads: no tile is on the page then.
+  await expect(page.locator("main")).toContainText("Pas de comparaison");
   await expect(tilesOf(page)).toHaveText(today);
+  expect(reads(api, "/v1/dashboard")).toBe(2);
+  expect(reads(api, MONEY_PATH)).toBe(1);
 });
 
 test("BO-01 nulls are labelled 'not available yet', never 0", async ({ page }) => {
@@ -316,21 +410,18 @@ test("BO-01 the comparison with a non-zero previous period, and grouped counts",
   }
 });
 
-const SIX_DIGITS: Dashboard = {
-  ...BIG,
-  money: {
-    month: "2026-12",
-    revenue_millimes: 123456789,
-    cod_with_drivers_millimes: 234567891,
-    cod_to_pay_out_millimes: 345678912,
-  },
+const SIX_DIGITS: DashboardMoney = {
+  ...MONEY,
+  revenue_millimes: 123456789,
+  cod_with_drivers_millimes: 234567891,
+  cod_to_pay_out_millimes: 345678912,
 };
 
 for (const locale of LOCALES) {
   for (const width of [900, 1024, 1440]) {
     test(`DR02 every amount fits its tile at ${width}px in ${locale.code}`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
-      await fakeApi(page, { me: me("management"), dashboard: { status: 200, body: SIX_DIGITS } });
+      await fakeApi(page, { ...withMoney(SIX_DIGITS), dashboard: { status: 200, body: BIG } });
       await page.goto(`/${locale.code}/tableau-de-bord?period=7d`);
       const money = page.locator("section", { has: page.locator("#money-title") });
       await expect(money).toBeVisible();
@@ -346,12 +437,11 @@ for (const locale of LOCALES) {
           };
         }),
       );
-      const m = SIX_DIGITS.money!;
       const expected = [
-        m.revenue_millimes,
-        m.cod_with_drivers_millimes,
-        m.cod_to_pay_out_millimes,
-      ].map((v) => formatMillimes(v!, locale.code));
+        SIX_DIGITS.revenue_millimes,
+        SIX_DIGITS.cod_with_drivers_millimes,
+        SIX_DIGITS.cod_to_pay_out_millimes,
+      ].map((v) => formatMillimes(v, locale.code));
       expect(measured.map((x) => x.text)).toEqual(expected);
       for (const x of measured) {
         expect(x.value[0]).toBeLessThanOrEqual(x.value[1]!);

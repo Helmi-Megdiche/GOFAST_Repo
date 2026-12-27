@@ -94,6 +94,8 @@ export async function fakeApi(
     order?: Reply | ((id: string) => Reply);
     /** GET /v1/dashboard: a reply, or a function of the query. */
     dashboard?: Reply | ((query: URLSearchParams) => Reply);
+    /** GET /v1/dashboard/money: zeros unless the test says otherwise. */
+    dashboardMoney?: Reply;
     /** GET /v1/dispatch/queue: a reply, or a function of the query. */
     queue?: Reply | ((query: URLSearchParams) => Reply);
     /** GET /v1/dispatch/map (BOR1): a reply, or a function of the call number (0 is the first). Default: no driver, no ride. */
@@ -141,6 +143,18 @@ export async function fakeApi(
     order: initial.order ?? ({ status: 404 } as Reply | ((id: string) => Reply)),
     dashboard:
       initial.dashboard ?? ({ status: 404 } as Reply | ((query: URLSearchParams) => Reply)),
+    dashboardMoney:
+      initial.dashboardMoney ??
+      ({
+        status: 200,
+        body: {
+          month: "2026-12",
+          revenue_millimes: 0,
+          cod_with_drivers_millimes: 0,
+          cod_to_pay_out_millimes: 0,
+          read_at: "2026-12-15T09:19:00Z",
+        },
+      } as Reply),
     queue:
       initial.queue ??
       ({ status: 200, body: { items: [], next_cursor: null } } as
@@ -243,6 +257,10 @@ export async function fakeApi(
       const reply = typeof pick === "function" ? pick(url.searchParams) : pick;
       if (reply === "abort") return route.abort("connectionfailed");
       return json(reply);
+    }
+    if (request.method() === "GET" && path === "/v1/dashboard/money") {
+      if (state.dashboardMoney === "abort") return route.abort("connectionfailed");
+      return json(state.dashboardMoney);
     }
     if (request.method() === "GET" && path === "/v1/dispatch/queue") {
       const reply = typeof state.queue === "function" ? state.queue(url.searchParams) : state.queue;

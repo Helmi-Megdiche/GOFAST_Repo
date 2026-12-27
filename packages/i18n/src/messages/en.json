@@ -3990,7 +3990,10 @@
         "cod": "COD to pay out",
         "codDetail": "Current state",
         "note": "These amounts do not follow the period chosen above. They are the same as on the Executive view screen.",
-        "link": "Open the Executive view"
+        "link": "Open the Executive view",
+        "loading": "Reading the amounts…",
+        "error": "The amounts could not be read. The rest of the page is not affected.",
+        "readAt": "Amounts read at <time></time>."
       },
       "atRisk": {
         "title": "Orders at risk",

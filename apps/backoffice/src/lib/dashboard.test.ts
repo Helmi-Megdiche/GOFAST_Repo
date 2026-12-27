@@ -4,6 +4,7 @@ import {
   changeOf,
   chartMax,
   fetchDashboard,
+  fetchDashboardMoney,
   parsePeriod,
   percentOf,
   splitMinutes,
@@ -58,6 +59,19 @@ describe("fetchDashboard", () => {
       fetch: () => Promise.reject(new TypeError("cut")),
     });
     expect(await fetchDashboard(client, "today")).toEqual({ status: "unavailable" });
+  });
+});
+
+describe("fetchDashboardMoney", () => {
+  it("BO-01: reads the money's own route, and maps a refusal", async () => {
+    const { client, seen } = answering(200, { month: "2026-12" });
+    expect(await fetchDashboardMoney(client)).toEqual({
+      status: "ok",
+      money: { month: "2026-12" },
+    });
+    expect(seen).toEqual(["GET /v1/dashboard/money"]);
+    expect(await fetchDashboardMoney(answering(403).client)).toEqual({ status: "forbidden" });
+    expect(await fetchDashboardMoney(answering(500).client)).toEqual({ status: "unavailable" });
   });
 });
 
