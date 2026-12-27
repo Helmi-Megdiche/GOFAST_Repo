@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { useTranslations } from "next-intl";
 import type { Map as GlMap, Marker } from "maplibre-gl";
 import type { DriverPoint } from "@/lib/data/delivery-driver";
-import { corners, MapFrame, still, useStreetMap } from "./street-map-base";
+import { corners, MapFrame, still, useStreetMap } from "@fastgo/ui/address/street-map-base";
 
 /** Without a destination the view opens on the driver, at street level. */
 const STREET_ZOOM = 15;

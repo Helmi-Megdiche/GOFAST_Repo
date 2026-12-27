@@ -38,6 +38,7 @@ import { fetchCatalog, slotOptions, zoneOptions } from "@/lib/phone-order";
 import { DateTime, Money } from "../format";
 import { useSession } from "../session";
 import { useRole } from "./order-actions";
+import { useOfferDelay } from "./offer-delay";
 import { FieldError, SlotSelect, ZoneSelect, useSlotLabel } from "./order-form-fields";
 import { ForbiddenPage, Loading, ReadError } from "./read-states";
 import { DiscountTerm } from "./discount-term";
@@ -139,6 +140,7 @@ function EditFormScreen({ order, catalog }: { order: OrderDetail; catalog: Catal
   const parcel = useTranslations("order.parcel");
   const service = useTranslations("order.service");
   const offers = useTranslations("offers");
+  const offerDelay = useOfferDelay(catalog.terms);
   const address = useTranslations("order.address");
   const lines = useTranslations("orders.detail.priceLines");
   const detail = useTranslations("backoffice.orders.detail");
@@ -544,7 +546,7 @@ function EditFormScreen({ order, catalog }: { order: OrderDetail; catalog: Catal
                       checked={form.service === offer.code}
                       onChange={() => patch({ service: offer.code })}
                       title={offers(`${offer.code}.name`)}
-                      description={offers(`${offer.code}.delay`)}
+                      description={offerDelay(offer.code)}
                     />
                   ))}
                 </div>

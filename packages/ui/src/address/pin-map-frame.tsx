@@ -1,9 +1,9 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useTranslations } from "next-intl";
-import { Icon } from "@fastgo/ui";
-import { OsmCredit } from "../map/osm-credit";
+import { useTranslations } from "use-intl";
+import { Icon } from "../components/icon";
+import { OsmCredit } from "./osm-credit";
 
 /** Two lines below the wide layout, where "move the pin to the door" and "check the pin" wrap. */
 export const PIN_STATUS_ROOM = "min-h-[2lh] text-xs lg:min-h-lh";
@@ -12,13 +12,20 @@ export const PIN_STATUS_ROOM = "min-h-[2lh] text-xs lg:min-h-lh";
  * The room the pin's map takes, kept while it loads and when there is no map: what is below, such
  * as a form's button, never moves under a click. Apart from `pin-map.tsx`, which loads MapLibre.
  */
-export function PinMapFrame({ children }: { children?: ReactNode }) {
+export function PinMapFrame({
+  children,
+  staff = false,
+}: {
+  children?: ReactNode;
+  /** A back-office screen: its own help line. */
+  staff?: boolean;
+}) {
   const t = useTranslations("order.address.map");
   return (
     <div className="relative" data-testid="pin-map-frame">
       {/* The same lines as the open map: help, map, credit, button, status. */}
       <div aria-hidden="true" className="invisible flex flex-col gap-2">
-        <p className="text-2xs">{t("help")}</p>
+        <p className="text-2xs">{t(staff ? "helpStaff" : "help")}</p>
         <figure className="flex flex-col gap-1.5">
           <div className="h-55 sm:h-65" />
           <OsmCredit />

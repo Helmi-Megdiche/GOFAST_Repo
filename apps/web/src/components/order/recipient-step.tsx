@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useController, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
@@ -16,6 +16,7 @@ import { PricePending, PriceProvisional } from "./price-aside";
 import { addressDraftFromSaved } from "@/lib/order/saved";
 import { AddressField } from "./address-field";
 import { SavedAddressPicker, SavedRecipientPicker } from "./saved-picker";
+import { useSavedFill, type FillWriters } from "./use-saved-fill";
 import { formClass, StepActions, StepBody, StepCard, useAppChrome } from "./step-chrome";
 import { useOrderStep } from "./use-order-step";
 
@@ -71,23 +72,44 @@ function RecipientForm({
   // "Enregistrer ce destinataire" is mock only and needs a session (decision 23).
   const signedIn = getSession() != null;
 
-  const { control, register, handleSubmit, setValue, setError, clearErrors, subscribe, formState } =
-    useForm<Values>({
-      resolver: zodResolver(recipientFormSchema),
-      defaultValues: {
-        address: draft.recipient.address,
-        landmark: draft.recipient.address.landmark,
-        name: draft.recipient.name,
-        phone: draft.recipient.phone,
-        instructions: draft.recipient.instructions,
-        smsLanguage: draft.recipient.smsLanguage,
-        save: draft.recipient.save,
-      },
-    });
+  const {
+    control,
+    register,
+    handleSubmit,
+    setValue,
+    getValues,
+    setError,
+    clearErrors,
+    subscribe,
+    formState,
+  } = useForm<Values>({
+    resolver: zodResolver(recipientFormSchema),
+    defaultValues: {
+      address: draft.recipient.address,
+      landmark: draft.recipient.address.landmark,
+      name: draft.recipient.name,
+      phone: draft.recipient.phone,
+      instructions: draft.recipient.instructions,
+      smsLanguage: draft.recipient.smsLanguage,
+      save: draft.recipient.save,
+    },
+  });
   const { errors } = formState;
   // Registered before the other fields, so on submit the form focuses the address first when it
   // is wrong (react-hook-form focuses the first registered field in error, through field.ref).
   const { field: addressField } = useController({ control, name: "address" });
+  const addressBox = useRef<HTMLDivElement>(null);
+  const picking = useSavedFill({
+    read: getValues,
+    inAddress: (element) => addressBox.current?.contains(element) === true,
+  });
+  const write: FillWriters = {
+    address: addressField.onChange,
+    landmark: (value) => setValue("landmark", value),
+    name: (value) => setValue("name", value),
+    phone: (value) => setValue("phone", value),
+    smsLanguage: (value) => setValue("smsLanguage", value as Values["smsLanguage"]),
+  };
 
   // A quote refused this address (GH-158): its field says why.
   const [refused] = useState(() => peekUnconfirmed() === "recipient");
@@ -139,31 +161,33 @@ function RecipientForm({
       <StepCard>
         <SavedRecipientPicker
           onPick={(saved) => {
-            void addressDraftFromSaved(saved.address, saved.landmark, saved.pin).then((address) => {
-              addressField.onChange(address);
-              setValue("landmark", saved.landmark);
-              setValue("name", saved.name);
-              setValue("phone", saved.phone);
-              setValue("smsLanguage", saved.locale);
-            });
+            const { landmark, name, phone, locale } = saved;
+            picking.fill(
+              addressDraftFromSaved(saved.address, landmark, saved.pin),
+              { landmark, name, phone, smsLanguage: locale },
+              write,
+            );
           }}
         />
         <SavedAddressPicker
           onPick={(saved) => {
             // The zone is checked now: an address that left the zone goes to W17 (R201).
-            void addressDraftFromSaved(saved.text, saved.landmark, saved.pin).then((address) => {
-              addressField.onChange(address);
-              setValue("landmark", saved.landmark);
-            });
+            picking.fill(
+              addressDraftFromSaved(saved.text, saved.landmark, saved.pin),
+              { landmark: saved.landmark },
+              write,
+            );
           }}
         />
-        <AddressField
-          label={t("address")}
-          value={addressField.value}
-          onChange={addressField.onChange}
-          inputRef={addressField.ref}
-          error={errors.address?.message}
-        />
+        <div ref={addressBox}>
+          <AddressField
+            label={t("address")}
+            value={addressField.value}
+            onChange={addressField.onChange}
+            inputRef={addressField.ref}
+            error={errors.address?.message}
+          />
+        </div>
         <Field label={t("landmark")}>
           <Input {...register("landmark")} />
         </Field>

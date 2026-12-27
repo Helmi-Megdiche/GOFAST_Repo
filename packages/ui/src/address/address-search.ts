@@ -1,4 +1,4 @@
-import type { AddressSearchAnswer, AddressSuggestion } from "../data/ports";
+import type { AddressSearchAnswer, AddressSuggestion } from "./types";
 
 /** CMD-02: when the address field asks for places. Technical values. */
 export const SEARCH_MIN_LENGTH = 3;

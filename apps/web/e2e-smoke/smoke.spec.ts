@@ -921,7 +921,9 @@ test.describe("the merchant's orders: list, search, detail, slip, cancel", () =>
 // ── SMK-17 ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 /** The map's tile file, which the stack does not have: the fixture of the api specs, answered with Range as Caddy does. */
 async function serveTiles(page: Page) {
-  const tiles = readFileSync(path.join(process.cwd(), "e2e/fixtures/tunis-centre.pmtiles"));
+  const tiles = readFileSync(
+    path.join(process.cwd(), "../../packages/config/e2e/tunis-centre.pmtiles"),
+  );
   await page.route("**/tiles/tunisia.pmtiles", (route) => {
     const range = /bytes=(\d+)-(\d+)/.exec(route.request().headers().range ?? "");
     const from = range ? Number(range[1]) : 0;

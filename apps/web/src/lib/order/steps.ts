@@ -11,10 +11,10 @@ import {
   proofFor,
   type ServiceCode,
   type ZoneResult,
+  samePin,
 } from "@fastgo/domain";
 import type { QuoteAsk } from "../data/ports";
 import type { AddressDraft, DraftQuote, OrderDraft } from "./draft";
-import { samePin } from "./map-pin";
 import { phoneProofFor } from "./phone-proof";
 import { pricingPort } from "../data";
 import { parcelWeightsG, personSchema, requiredText } from "./schemas";

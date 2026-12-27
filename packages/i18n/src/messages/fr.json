@@ -1116,7 +1116,9 @@
       "map": {
         "label": "Carte : {field}",
         "help": "Touchez la carte pour placer le repère, puis faites-le glisser jusqu'à la porte. Sans repère, un agent confirme l'adresse avec vous.",
+        "helpStaff": "Touchez la carte pour placer le repère, puis faites-le glisser jusqu'à la porte. Sans repère, le livreur n'a que l'adresse écrite.",
         "unavailable": "La carte n'est pas disponible pour le moment. Un agent confirmera l'adresse avec vous.",
+        "unavailableStaff": "La carte n'est pas disponible pour le moment. La commande peut continuer avec la délégation.",
         "placeAtCentre": "Placer le repère au centre de la carte",
         "remove": "Retirer le repère",
         "pin": "Repère : {field}. Les flèches le déplacent, avec Maj pour aller plus vite.",
@@ -2921,6 +2923,10 @@
           "limited": "Le code ne peut pas être vérifié pour le moment : trop d'essais. Réessayez dans quelques minutes.",
           "failed": "Le code n'a pas pu être vérifié. Réessayez.",
           "removed": "Le code promo n'est plus valable : il a été retiré. Relisez le nouveau prix au client avant de créer la commande."
+        },
+        "handoverCode": {
+          "value": "Un code sera demandé au destinataire à la remise : la valeur déclarée dépasse <amount></amount>.",
+          "cod": "Un code sera demandé au destinataire à la remise : l'envoi a un montant à encaisser."
         }
       },
       "edit": {

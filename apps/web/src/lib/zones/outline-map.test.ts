@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { boundsOf, centroidOf, mapFrame, pathOf, type Outline } from "./outline-map";
+import type { Outline } from "@fastgo/ui/address";
+import { centroidOf, mapFrame, pathOf } from "./outline-map";
 
 /** A square of side `size` degrees at (lng, lat), as a one-polygon MultiPolygon. */
 const square = (lng: number, lat: number, size: number): Outline => [
@@ -15,17 +16,6 @@ const square = (lng: number, lat: number, size: number): Outline => [
 ];
 
 describe("FE-10 the zones map projection", () => {
-  it("FE-10 bounds hold every outline and skip the null ones", () => {
-    expect(boundsOf([square(10, 36, 1), null, square(12, 34, 1)])).toEqual({
-      minLng: 10,
-      maxLng: 13,
-      minLat: 34,
-      maxLat: 37,
-    });
-    expect(boundsOf([null, []])).toBeNull();
-    expect(boundsOf([])).toBeNull();
-  });
-
   it("FE-10 north is up, east is right, and longitude shrinks by cos(mean latitude)", () => {
     // At 60°, one degree of longitude is half a degree of latitude.
     const frame = mapFrame({ minLng: 0, maxLng: 2, minLat: 59.5, maxLat: 60.5 }, 1, 0);

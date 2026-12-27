@@ -5,7 +5,7 @@ import { apiError } from "./contract-fixtures";
 import { addressBox, start, textbox } from "./flow";
 import { axe, noOverflow } from "./helpers";
 import { ACCOUNTS, funnelReply, meFor, ZONES } from "./funnel-api";
-import { CENTRE, routeTiles } from "./tiles-fixture";
+import { CENTRE, routeTiles } from "@fastgo/config/e2e/tiles";
 
 /** CMD-02 (GH-163): the address search of W11, W12 and C08. Places and people are fake. */
 

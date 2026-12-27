@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AddressSearchAnswer, AddressSuggestion } from "../data/ports";
+import type { AddressSearchAnswer, AddressSuggestion } from "./types";
 import {
   createAddressSearcher,
   resetSearchPause,

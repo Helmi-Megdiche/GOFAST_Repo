@@ -2,7 +2,7 @@ import type { components } from "@fastgo/contract";
 import type { Catalog, PricingPort, QuoteAnswer, QuoteAsk, ZoneOutline } from "../data/ports";
 import { sessionOwner } from "../data/session";
 import type { ApiQuoteInfo, DraftQuote } from "../order/draft";
-import { isMapPin } from "../order/map-pin";
+import { isMapPin } from "@fastgo/domain";
 import type { createApiClient } from "./client";
 import { asErrorBody } from "./errors";
 

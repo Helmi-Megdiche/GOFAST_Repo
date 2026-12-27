@@ -116,7 +116,7 @@ Caddy is the only service with public ports (80 and 443). Every other port is on
 
 The driver image holds the built app and a small static Caddy (`infra/docker/driver.Caddyfile`, port 8080). Its build (`check:dist:api`: auth, missions and cash on the API) fails if a fake PIN, the fake SMS code or a dev tool is in the bundle.
 
-On the driver and back-office hosts: `/v1/live` goes to `ws:4001`, `/v1/*` to `api:4000`, everything else to `driver:8080` or `backoffice:3000`. The website's routes, in `Caddyfile`:
+On the driver and back-office hosts: `/v1/live` goes to `ws:4001`, `/v1/*` to `api:4000`, everything else to `driver:8080` or `backoffice:3000`, except `/tiles/tunisia.pmtiles` on the back office (the map of the phone order), read from `TILES_DIR` as on the website. The website's routes, in `Caddyfile`:
 
 | Path | Goes to |
 |---|---|

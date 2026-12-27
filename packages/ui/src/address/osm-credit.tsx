@@ -1,4 +1,6 @@
-import { useTranslations } from "next-intl";
+"use client";
+
+import { useTranslations } from "use-intl";
 
 /** The credit under a map drawn from OpenStreetMap data (ODbL): ZoneMap and StreetMap. */
 export function OsmCredit() {

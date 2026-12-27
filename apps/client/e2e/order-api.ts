@@ -11,7 +11,7 @@ import {
   orderFor,
   ZONES,
 } from "../../web/e2e/funnel-api";
-import { routeTiles, CENTRE } from "../../web/e2e/tiles-fixture";
+import { routeTiles, CENTRE } from "@fastgo/config/e2e/tiles";
 import { fakeApi, fill, me, PHONE, text, type Answer } from "./helpers";
 
 /** The order flow of the app on a faked `/v1`: the funnel answers are the website's. Fake data only. */

@@ -9,7 +9,7 @@ import { WaitingNotice } from "@/components/recurring/waiting-notice";
 import { Link } from "@/i18n/navigation";
 import { addressBookPort, homePort, ordersPort } from "@/lib/data";
 import type { SavedAddress, SavedRecipient } from "@/lib/data/address-book";
-import type { AddressSuggestion, HomeDashboard } from "@/lib/data/ports";
+import type { HomeDashboard } from "@/lib/data/ports";
 import type { Session } from "@/lib/data/session";
 import type { OrderStatus } from "@/lib/data/states";
 import { useSession } from "@/lib/data/use-session";
@@ -22,6 +22,7 @@ import { frequentRecipients } from "~/lib/frequent";
 import { mayWriteDraft, prepareSender } from "~/lib/prepare-sender";
 import { useStatusBarOnNavy } from "~/lib/status-bar";
 import { useName } from "~/lib/use-name";
+import type { AddressSuggestion } from "@fastgo/ui/address";
 
 /** AC05. */
 export function HomeScreen() {

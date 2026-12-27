@@ -3,7 +3,7 @@ import type { components } from "@fastgo/contract";
 import { expect, offContract, test } from "./contract";
 import { apiError, NOTIFICATIONS, uuid } from "./contract-fixtures";
 import { axe, noOverflow } from "./helpers";
-import { routeTiles } from "./tiles-fixture";
+import { routeTiles } from "@fastgo/config/e2e/tiles";
 
 /**
  * ESP-07 on the API adapter: the chat with the driver on C03 (client and merchant spaces). Every /v1

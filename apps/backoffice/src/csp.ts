@@ -5,12 +5,14 @@
  * - style-src 'unsafe-inline': React `style={}` attributes. A nonce cannot cover an attribute.
  * - img-src blob: and data: for the file previews.
  * - connect-src 'self': /v1 is rewritten to the API server-side, and the live WebSocket is on this host.
- * No worker, frame or media source: no screen uses one.
+ * - worker-src 'self': the street map's worker (MapLibre, phone order) is our own file, and 'strict-dynamic' in script-src allows none.
+ * No frame or media source: no screen uses one.
  */
 export function buildCsp({ nonce, production }: { nonce: string; production: boolean }): string {
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${production ? "" : " 'unsafe-eval'"}`,
+    "worker-src 'self'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self'",

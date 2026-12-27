@@ -7,7 +7,7 @@ import { DateTime } from "@/components/money";
 import { isTunisToday } from "@/components/recipient/tunis-day";
 import type { DeliveryDriverView } from "@/lib/data/delivery-driver";
 import DriverMap, { DESTINATION_RING, DRIVER_DOT } from "./driver-map";
-import { canDrawMap } from "./street-map-base";
+import { canDrawMap } from "@fastgo/ui/address";
 
 type Position = NonNullable<DeliveryDriverView["position"]>;
 

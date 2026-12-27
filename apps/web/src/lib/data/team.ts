@@ -1,4 +1,4 @@
-import { normalizePhone } from "@fastgo/domain";
+import { normalizePhone, type Pin } from "@fastgo/domain";
 import {
   allTeamRows,
   findByEmail,
@@ -9,7 +9,6 @@ import {
   type TeamRow,
 } from "./accounts";
 import { revokeKeysCreatedBy } from "./api-keys";
-import type { Pin } from "../order/map-pin";
 import { nextPin, type SavedAddress } from "./address-book";
 import { FIXTURE_PICKUP_POINTS } from "./fixtures/pickup-points";
 import { readTable, writeRow } from "./mock-db";

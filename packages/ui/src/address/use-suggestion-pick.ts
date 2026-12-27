@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { AddressSuggestion } from "@/lib/data/ports";
+import type { AddressSuggestion } from "./types";
 
 const WAIT_MS = 4_000;
 

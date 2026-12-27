@@ -4385,6 +4385,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.phoneOrder.errors.zoneDeparture` | عنوان الاستلام خارج منطقة التغطية. | L'adresse de collecte est hors zone. | [ ] |
 | `backoffice.orders.phoneOrder.fixFields` | صحّح الحقول المشار إليها. | Corrigez les champs signalés. | [ ] |
 | `backoffice.orders.phoneOrder.frozen` | النموذج مقفل: لم تصل إجابة الخادم وقد يكون الطلب موجودًا. أعد المحاولة بالمعلومات نفسها، أو تحقق من قائمة الطلبات. | Le formulaire est verrouillé : la réponse du serveur n'est pas connue et la commande existe peut-être. Réessayez avec les mêmes informations, ou vérifiez dans la liste des commandes. | [ ] |
+| `backoffice.orders.phoneOrder.handoverCode.cod` | سيُطلب من المستلم رمز عند التسليم: في هذا الإرسال مبلغ يجب تحصيله. | Un code sera demandé au destinataire à la remise : l'envoi a un montant à encaisser. | [ ] |
+| `backoffice.orders.phoneOrder.handoverCode.value` | سيُطلب من المستلم رمز عند التسليم: القيمة المصرّح بها تتجاوز <amount></amount>. | Un code sera demandé au destinataire à la remise : la valeur déclarée dépasse <amount></amount>. | [ ] |
 | `backoffice.orders.phoneOrder.loading` | جارٍ تحميل المعتمديات… | Chargement des délégations… | [ ] |
 | `backoffice.orders.phoneOrder.locked` | ابحث عن العميل أولًا: يُفتح بقية النموذج بعد ذلك. | Cherchez d'abord le client : le reste du formulaire s'ouvre ensuite. | [ ] |
 | `backoffice.orders.phoneOrder.newOrder` | طلب جديد | Nouvelle commande | [ ] |
@@ -8344,6 +8346,7 @@ native-speaker review before release (CLAUDE.md).
 | `order.address.map.gestureTouch` | استعمل إصبعين لتحريك الخريطة | Utilisez deux doigts pour déplacer la carte | [ ] |
 | `order.address.map.gestureWindows` | اضغط على Ctrl ومرّر للتكبير | Maintenez Ctrl et faites défiler pour zoomer | [ ] |
 | `order.address.map.help` | المس الخريطة لوضع العلامة، ثم اسحبها إلى الباب. من دون علامة، يؤكد أحد أعواننا العنوان معك. | Touchez la carte pour placer le repère, puis faites-le glisser jusqu'à la porte. Sans repère, un agent confirme l'adresse avec vous. | [ ] |
+| `order.address.map.helpStaff` | المس الخريطة لوضع العلامة، ثم اسحبها إلى الباب. بدون علامة، لا يملك السائق سوى العنوان المكتوب. | Touchez la carte pour placer le repère, puis faites-le glisser jusqu'à la porte. Sans repère, le livreur n'a que l'adresse écrite. | [ ] |
 | `order.address.map.label` | الخريطة: {field} | Carte : {field} | [ ] |
 | `order.address.map.moveToDoor` | كثيرًا ما يكون الاقتراح في وسط النهج: حرّك العلامة إلى الباب. | La suggestion est souvent au milieu de la rue : déplacez le repère jusqu'à la porte. | [ ] |
 | `order.address.map.pin` | العلامة: {field}. حرّكها بمفاتيح الأسهم، واضغط على Shift للتحرك أسرع. | Repère : {field}. Les flèches le déplacent, avec Maj pour aller plus vite. | [ ] |
@@ -8352,6 +8355,7 @@ native-speaker review before release (CLAUDE.md).
 | `order.address.map.placedNear` | تم وضع العلامة قرب {street} | Repère placé près de {street} | [ ] |
 | `order.address.map.remove` | إزالة العلامة | Retirer le repère | [ ] |
 | `order.address.map.unavailable` | الخريطة غير متاحة حاليًا. سيؤكد أحد أعواننا العنوان معك. | La carte n'est pas disponible pour le moment. Un agent confirmera l'adresse avec vous. | [ ] |
+| `order.address.map.unavailableStaff` | الخريطة غير متوفرة حاليًا. يمكن مواصلة الطلب بالمعتمدية. | La carte n'est pas disponible pour le moment. La commande peut continuer avec la délégation. | [ ] |
 | `order.address.map.zoomIn` | تكبير | Zoomer | [ ] |
 | `order.address.map.zoomOut` | تصغير | Dézoomer | [ ] |
 | `order.address.mapInstructions` | انقر على الخريطة، أو استخدم الأسهم ثم Enter لوضع العلامة. | Cliquez sur la carte, ou utilisez les flèches puis Entrée pour placer le repère. | [ ] |

@@ -1,11 +1,13 @@
 import {
   MAX_PARCELS,
   availableSlots,
+  handoverCodeRequired,
   hasAccess,
   normalizePhone,
   parseMillimes,
   toLatinDigits,
   type BackofficeRole,
+  type LocatedAddress,
   type PickupWindow,
   type Slot,
 } from "@fastgo/domain";
@@ -48,7 +50,13 @@ export const PICKUP_WINDOWS: PickupWindow[] = [
 /** The windows that have not started at `now` (a past window is never offered). */
 export const slotOptions = (now: number): Slot[] => availableSlots(now, PICKUP_WINDOWS);
 
-export type PartyForm = { name: string; address: string; landmark: string; zoneId: string };
+export type PartyForm = { name: string; address: LocatedAddress; landmark: string };
+export const emptyAddress = (): LocatedAddress => ({
+  text: "",
+  confirmed: false,
+  pin: null,
+  zone: null,
+});
 export type PhoneOrderForm = {
   sender: PartyForm & { slotId: string };
   recipient: PartyForm & { phone: string; instructions: string; smsLocale: SmsLocale };
@@ -72,13 +80,12 @@ export type PhoneOrderForm = {
 };
 
 export const emptyForm = (senderName: string): PhoneOrderForm => ({
-  sender: { name: senderName, address: "", landmark: "", zoneId: "", slotId: "" },
+  sender: { name: senderName, address: emptyAddress(), landmark: "", slotId: "" },
   recipient: {
     name: "",
     phone: "",
-    address: "",
+    address: emptyAddress(),
     landmark: "",
-    zoneId: "",
     instructions: "",
     smsLocale: "fr",
   },
@@ -154,14 +161,14 @@ export function problems(form: PhoneOrderForm, ctx: Context): Problems {
     if (value.trim() === "") found[field] = "required";
   };
   need("senderName", form.sender.name);
-  need("senderAddress", form.sender.address);
-  need("senderZone", form.sender.zoneId);
+  need("senderAddress", form.sender.address.text);
+  if (!located(form.sender.address)) found.senderZone = "required";
   if (form.sender.slotId === "") found.senderSlot = "slotRequired";
   else if (!ctx.slots.some((slot) => slot.id === form.sender.slotId)) found.senderSlot = "slotPast";
   need("recipientName", form.recipient.name);
   if (normalizePhone(form.recipient.phone) === null) found.recipientPhone = "phoneInvalid";
-  need("recipientAddress", form.recipient.address);
-  need("recipientZone", form.recipient.zoneId);
+  need("recipientAddress", form.recipient.address.text);
+  if (!located(form.recipient.address)) found.recipientZone = "required";
   if (form.parcelType === "") found.parcelType = "parcelTypeRequired";
   const n = parseCount(form.count);
   if (n === null) found.count = "countInvalid";
@@ -191,10 +198,14 @@ export function problems(form: PhoneOrderForm, ctx: Context): Problems {
   return found;
 }
 
-const address = (party: PartyForm) => ({
-  text: party.address.trim(),
-  landmark: party.landmark.trim(),
-  zone_id: party.zoneId,
+/** A pin or a délégation: with a pin, the server takes the zone from it (R201). */
+const located = ({ pin, zoneId }: LocatedAddress) => pin !== null || Boolean(zoneId);
+
+/** The pin when there is one (it reaches the driver), else the délégation; never both, as the website. */
+const address = ({ address: { text, pin, zoneId }, landmark }: PartyForm) => ({
+  text: text.trim(),
+  landmark: landmark.trim(),
+  ...(pin ? { pin } : { zone_id: zoneId! }),
 });
 
 /** The weight of each parcel in grams, or null while one is missing or unreadable (or the count is). */
@@ -205,7 +216,7 @@ function weightsG(form: PhoneOrderForm): number[] | null {
   return grams.every((value): value is number => value !== null) ? grams : null;
 }
 
-/** The body of POST /v1/quotes, or null while a field that sets the price is missing. The délégation is the picked one: no pin. */
+/** The body of POST /v1/quotes, or null while a field that sets the price is missing. */
 export function quoteRequest(
   form: PhoneOrderForm,
   locale: Locale,
@@ -220,10 +231,10 @@ export function quoteRequest(
     !declared.ok ||
     form.service === "" ||
     form.parcelType === "" ||
-    form.sender.address.trim() === "" ||
-    form.recipient.address.trim() === "" ||
-    form.sender.zoneId === "" ||
-    form.recipient.zoneId === ""
+    form.sender.address.text.trim() === "" ||
+    form.recipient.address.text.trim() === "" ||
+    !located(form.sender.address) ||
+    !located(form.recipient.address)
   )
     return null;
   return {
@@ -254,6 +265,35 @@ export const quoteKey = (
   const request = quoteRequest(form, locale, slots, customerId);
   return request === null ? null : JSON.stringify(request);
 };
+
+export type CodeReason = { kind: "cod" } | { kind: "value"; thresholdMillimes: number };
+
+/**
+ * D8 (R401): why the recipient will be asked for a code at handover, or null. The threshold is the one of the quote on screen. An amount
+ * to collect (a merchant's) is said before the declared value.
+ */
+export function codeReason(
+  form: PhoneOrderForm,
+  kind: CustomerKind,
+  quote: Pick<Quote, "code_value_threshold_millimes">,
+  locale: Locale,
+): CodeReason | null {
+  const amount = (text: string) => {
+    const parsed = parseMillimes(text, locale);
+    return parsed.ok ? parsed.millimes : null;
+  };
+  const threshold = quote.code_value_threshold_millimes;
+  const cod =
+    kind === "merchant" &&
+    form.cod.slice(0, parseCount(form.count) ?? 0).some((text) => (amount(text) ?? 0) > 0);
+  const required = handoverCodeRequired(
+    { fragile: form.fragile, codMillimes: cod ? 1 : null },
+    { totalDeclaredValueMillimes: amount(form.declaredValue), strongerProofRequested: false },
+    threshold,
+  );
+  if (!required) return null;
+  return cod ? { kind: "cod" } : { kind: "value", thresholdMillimes: threshold! };
+}
 
 type Catalog = components["schemas"]["ServiceCatalog"];
 export type CatalogAnswer = { status: "ok"; catalog: Catalog } | Failure;

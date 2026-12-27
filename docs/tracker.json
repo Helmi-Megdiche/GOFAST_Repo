@@ -55,7 +55,7 @@
   "CMD-02": {
    "state": "partial",
    "name": "Address search, map pin, landmark",
-   "note": "Map pin on W11 and W12 (#163), sent with the quote and the order. Address search on our own Photon server (CLX5b), and saved addresses, recipients and merchant pickup points keep their pin. Left: the tile file and the search server on a real machine"
+   "note": "Map pin on W11 and W12 (#163), sent with the quote and the order. Address search on our own Photon server (CLX5b), and saved addresses, recipients and merchant pickup points keep their pin. Both are on the phone order too (WB1). Left: the tile file and the search server on a real machine"
   },
   "CMD-03": {
    "state": "done",
@@ -607,6 +607,13 @@
    "title": "Dispatch says the true reason: a driver without a vehicle is refused for that, no longer for the insurance, and the zone filter is named after the zone to cover (R302, BO-06)",
    "state": "done",
    "prs": [691]
+  },
+  {
+   "id": "WB1",
+   "group": "jan15",
+   "title": "Phone orders: address search and map pin as on the website, and a line when a handover code will be asked (CMD-02, BO-04, D8)",
+   "state": "done",
+   "prs": [698]
   },
   {
    "id": "WB4",

@@ -1116,7 +1116,9 @@
       "map": {
         "label": "Map: {field}",
         "help": "Tap the map to place the pin, then drag it to the door. Without a pin, an agent confirms the address with you.",
+        "helpStaff": "Tap the map to place the pin, then drag it to the door. Without a pin, the driver only has the written address.",
         "unavailable": "The map is not available right now. An agent will confirm the address with you.",
+        "unavailableStaff": "The map is not available at the moment. The order can continue with the delegation.",
         "placeAtCentre": "Place the pin at the centre of the map",
         "remove": "Remove the pin",
         "pin": "Pin: {field}. Arrow keys move it, hold Shift to move faster.",
@@ -2921,6 +2923,10 @@
           "limited": "The code cannot be checked right now: too many attempts. Try again in a few minutes.",
           "failed": "The code could not be checked. Try again.",
           "removed": "The promo code is no longer valid: it was removed. Read the new price to the customer before creating the order."
+        },
+        "handoverCode": {
+          "value": "The recipient will be asked for a code at handover: the declared value is above <amount></amount>.",
+          "cod": "The recipient will be asked for a code at handover: this delivery has an amount to collect."
         }
       },
       "edit": {

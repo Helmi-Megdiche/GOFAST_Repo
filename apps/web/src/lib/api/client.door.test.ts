@@ -13,7 +13,7 @@ const ALLOWED: Record<string, string> = {
   "apps/client/src/lib/app-session.ts": "the transport the client is given (dev build)",
   "packages/native/src/native-fetch.ts": "the transport the client apps give to their client",
   "packages/ui/src/lib/live.ts": "the live channel, closed with the screen that opened it",
-  "apps/web/src/lib/map/tiles.ts": "the public map file",
+  "packages/ui/src/address/tiles.ts": "the public map file",
 };
 // The name `fetch` itself, wherever it stands (called, aliased, given as an argument, put in an object),
 // except as the name of a property, `fetch: x`, or behind a dot. A parameter called so is refused too: name

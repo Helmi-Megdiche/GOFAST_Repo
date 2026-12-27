@@ -3,7 +3,7 @@ import { expect, test } from "./contract";
 import { NOTIFICATIONS, apiError, uuid } from "./contract-fixtures";
 import { addressBox } from "./flow";
 import { funnelReply } from "./funnel-api";
-import { CENTRE, routeTiles } from "./tiles-fixture";
+import { CENTRE, routeTiles } from "@fastgo/config/e2e/tiles";
 import { LOCALES, VIEWPORTS, checkPage, leavesOnce, noOverflow, axe } from "./helpers";
 
 /**

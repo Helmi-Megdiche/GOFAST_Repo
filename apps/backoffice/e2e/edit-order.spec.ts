@@ -191,6 +191,7 @@ test("BO-04 DR06 an agent changes the address and a weight, sees the new price, 
   await expect(label(region(page, "Collecte"), "Délégation")).toHaveValue(ZONE_LAC);
   await expect(label(region(page, "Colis et service"), "Nombre de colis")).not.toBeEditable();
   await expect(confirm(page)).toHaveCount(0);
+  await expect(region(page, "Colis et service")).toContainText("Moins de 12 h après l'enlèvement");
 
   await edit(page);
   await preview(page).click();

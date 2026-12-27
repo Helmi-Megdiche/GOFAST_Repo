@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isMapPin, roundPin, samePin, TUNISIA_BOUNDS } from "./map-pin";
+import { isMapPin, roundPin, samePin, TUNISIA_BOUNDS } from "./pin";
 
 // CMD-02 (GH-163): x is the longitude, y the latitude.
 describe("map pins", () => {
