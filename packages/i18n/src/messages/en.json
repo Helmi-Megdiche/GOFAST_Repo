@@ -1116,7 +1116,9 @@
       "map": {
         "label": "Map: {field}",
         "help": "Tap the map to place the pin, then drag it to the door. Without a pin, an agent confirms the address with you.",
+        "helpStaff": "Tap the map to place the pin, then drag it to the door. Without a pin, the driver only has the written address.",
         "unavailable": "The map is not available right now. An agent will confirm the address with you.",
+        "unavailableStaff": "The map is not available at the moment. The order can continue with the delegation.",
         "placeAtCentre": "Place the pin at the centre of the map",
         "remove": "Remove the pin",
         "pin": "Pin: {field}. Arrow keys move it, hold Shift to move faster.",

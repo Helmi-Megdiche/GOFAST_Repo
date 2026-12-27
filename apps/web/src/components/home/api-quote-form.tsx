@@ -6,7 +6,7 @@ import { Alert, Button, Input } from "@fastgo/ui";
 import { DelegationSelect } from "@/components/order/delegation-select";
 import { useDelegationAddress } from "@/components/order/delegation-field";
 import { useRouter } from "@/i18n/navigation";
-import { typedAddress } from "@/lib/order/funnel";
+import { typedAddress } from "@fastgo/domain";
 import { seedFromHome, type AddressDraft } from "@/lib/order/draft";
 
 const empty: AddressDraft = { text: "", confirmed: false, pin: null, zone: null, landmark: "" };

@@ -8339,6 +8339,7 @@ native-speaker review before release (CLAUDE.md).
 | `order.address.map.gestureTouch` | استعمل إصبعين لتحريك الخريطة | Utilisez deux doigts pour déplacer la carte | [ ] |
 | `order.address.map.gestureWindows` | اضغط على Ctrl ومرّر للتكبير | Maintenez Ctrl et faites défiler pour zoomer | [ ] |
 | `order.address.map.help` | المس الخريطة لوضع العلامة، ثم اسحبها إلى الباب. من دون علامة، يؤكد أحد أعواننا العنوان معك. | Touchez la carte pour placer le repère, puis faites-le glisser jusqu'à la porte. Sans repère, un agent confirme l'adresse avec vous. | [ ] |
+| `order.address.map.helpStaff` | المس الخريطة لوضع العلامة، ثم اسحبها إلى الباب. بدون علامة، لا يملك السائق سوى العنوان المكتوب. | Touchez la carte pour placer le repère, puis faites-le glisser jusqu'à la porte. Sans repère, le livreur n'a que l'adresse écrite. | [ ] |
 | `order.address.map.label` | الخريطة: {field} | Carte : {field} | [ ] |
 | `order.address.map.moveToDoor` | كثيرًا ما يكون الاقتراح في وسط النهج: حرّك العلامة إلى الباب. | La suggestion est souvent au milieu de la rue : déplacez le repère jusqu'à la porte. | [ ] |
 | `order.address.map.pin` | العلامة: {field}. حرّكها بمفاتيح الأسهم، واضغط على Shift للتحرك أسرع. | Repère : {field}. Les flèches le déplacent, avec Maj pour aller plus vite. | [ ] |
@@ -8347,6 +8348,7 @@ native-speaker review before release (CLAUDE.md).
 | `order.address.map.placedNear` | تم وضع العلامة قرب {street} | Repère placé près de {street} | [ ] |
 | `order.address.map.remove` | إزالة العلامة | Retirer le repère | [ ] |
 | `order.address.map.unavailable` | الخريطة غير متاحة حاليًا. سيؤكد أحد أعواننا العنوان معك. | La carte n'est pas disponible pour le moment. Un agent confirmera l'adresse avec vous. | [ ] |
+| `order.address.map.unavailableStaff` | الخريطة غير متوفرة حاليًا. يمكن مواصلة الطلب بالمعتمدية. | La carte n'est pas disponible pour le moment. La commande peut continuer avec la délégation. | [ ] |
 | `order.address.map.zoomIn` | تكبير | Zoomer | [ ] |
 | `order.address.map.zoomOut` | تصغير | Dézoomer | [ ] |
 | `order.address.mapInstructions` | انقر على الخريطة، أو استخدم الأسهم ثم Enter لوضع العلامة. | Cliquez sur la carte, ou utilisez les flèches puis Entrée pour placer le repère. | [ ] |

@@ -14,11 +14,12 @@ import {
   type Quote,
   type Slot,
   type PaymentCode,
+  isMapPin,
+  MIN_ADDRESS_TEXT,
 } from "@fastgo/domain";
 import { usesApi } from "../api/domains";
 import { readJson, removeKey, writeJson } from "../storage";
 import { now } from "./clock";
-import { isMapPin } from "./map-pin";
 
 /**
  * The order draft (CMD-07, decision 3): the only module that touches it, one localStorage key.
@@ -34,9 +35,6 @@ export const DRAFT_KEY = "fg.order.draft.v1";
 // v2 (GH-10): a quote may lack a price line that PRICE_LINES gained later (e.g. "packaging").
 // The storage key keeps its name so a stored v1 draft is found and migrated, never dropped.
 const VERSION = 2;
-
-/** The shortest address text that continues with a délégation (GH-158, the approved plan). */
-export const MIN_ADDRESS_TEXT = 3;
 
 export type AddressDraft = {
   text: string;

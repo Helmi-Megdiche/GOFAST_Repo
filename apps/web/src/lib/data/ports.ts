@@ -1,6 +1,7 @@
 import type { NewsItem } from "./news";
 import type { OrderChatView, SendChatResult } from "./chat";
-import type { Pin } from "../order/map-pin";
+import type { Pin } from "@fastgo/domain";
+import type { AddressSearchAnswer } from "@fastgo/ui/address";
 import type { components } from "@fastgo/contract";
 import type { DriverDocumentCode, VehicleCode } from "./driver";
 import type { CompanyChanges, CompanyContract, CompanyProfile } from "./company";
@@ -397,22 +398,6 @@ export type ZoneOutline = {
   /** A GeoJSON MultiPolygon ([lng, lat]); null while the zone has none. */
   outline: number[][][][] | null;
 };
-
-/** CMD-02: a place that matches the typed address. */
-export type AddressSuggestion = {
-  name: string;
-  /** Quarter and town; may be empty. */
-  area: string;
-  /** What the address field becomes when picked. */
-  text: string;
-  pin: { x: number; y: number };
-  /** The served délégation around the pin; null outside every zone. */
-  zoneId: string | null;
-};
-
-/** "unavailable": the search is off, refused or did not answer; the form says nothing. */
-export type AddressSearchAnswer =
-  { status: "ok"; suggestions: AddressSuggestion[] } | { status: "unavailable" };
 
 export interface PricingPort {
   readonly kind: "mock" | "api";

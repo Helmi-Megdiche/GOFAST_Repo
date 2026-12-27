@@ -1,16 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { withSuggestion } from "@fastgo/domain";
 import { useMemoryStorage } from "../storage";
 import type { Catalog } from "../data/ports";
 import { loadDraft, saveDraft } from "./draft";
 import {
-  withDelegation,
-  withPin,
-  withSuggestion,
   delegationGroups,
   missingOptions,
   priceRows,
   serviceCard,
-  typedAddress,
   withZoneRefusal,
   zoneName,
 } from "./funnel";
@@ -79,15 +76,6 @@ describe("the délégation select", () => {
     expect(zoneName(catalog(), "t2", "ar", "?")).toBe("المرسى");
     expect(zoneName(catalog(), "t2", "fr", "?")).toBe("La Marsa");
     expect(zoneName(null, "t2", "ar", "La Marsa")).toBe("La Marsa");
-  });
-
-  it("an address is confirmed with a délégation and at least 3 characters", () => {
-    const base = { text: "", confirmed: false, pin: null, zone: null, landmark: "" };
-    expect(typedAddress({ ...base, zoneId: "t1" }, "12").confirmed).toBe(false);
-    expect(typedAddress({ ...base, zoneId: "t1" }, "12 rue").confirmed).toBe(true);
-    expect(typedAddress(base, "12 rue").confirmed).toBe(false);
-    // Typing never moves the délégation.
-    expect(typedAddress({ ...base, zoneId: "t1" }, "12 rue").zoneId).toBe("t1");
   });
 });
 
@@ -235,24 +223,7 @@ describe("a quote that refuses an address", () => {
 });
 
 describe("CMD-02: a picked suggestion", () => {
-  const address = { text: "rue de", confirmed: false, pin: null, zone: null, landmark: "" };
   const pin = { x: 10.180512345, y: 36.798812345 };
-
-  it("CMD-02: fills the text, rounds its pin and asks to move it", () => {
-    expect(withSuggestion(address, "Rue de Rome, Tunis", pin)).toMatchObject({
-      text: "Rue de Rome, Tunis",
-      pin: { x: 10.180512, y: 36.798812 },
-      pinText: "Rue de Rome, Tunis",
-      suggested: true,
-      confirmed: true,
-    });
-  });
-
-  it("CMD-02: a pin moved by hand or a délégation picked no longer asks", () => {
-    const picked = withSuggestion(address, "Rue de Rome", pin);
-    expect(withPin(picked, { x: 10.2, y: 36.8 }).suggested).toBeUndefined();
-    expect(withDelegation(picked, "a").suggested).toBeUndefined();
-  });
 
   it("CMD-02: the draft keeps the request to move the pin over a reload", () => {
     useMemoryStorage();

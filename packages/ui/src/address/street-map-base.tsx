@@ -2,15 +2,15 @@
 
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "use-intl";
 import type * as MapLibreModule from "maplibre-gl";
 import type { Map as GlMap, MapOptions } from "maplibre-gl";
-import { useTheme } from "@fastgo/ui";
-import { streetStyle } from "@/lib/map/style";
-import { hasTiles } from "@/lib/map/tiles";
-import { TUNISIA_BOUNDS } from "@/lib/order/map-pin";
-import type { Bounds } from "@/lib/zones/outline-map";
+import { TUNISIA_BOUNDS } from "@fastgo/domain";
+import { useTheme } from "../components/theme";
+import { canDrawMap } from "./can-draw-map";
 import { OsmCredit } from "./osm-credit";
+import type { Bounds } from "./outline";
+import { streetStyle } from "./style";
 
 /** What the street maps share (the address pin, the driver): loading, creation, theme and frame. */
 
@@ -32,11 +32,6 @@ function loadMapLibre(): Promise<MapLibre> {
     });
   return loaded;
 }
-
-const hasWebGl = () => Boolean(document.createElement("canvas").getContext("webgl2"));
-
-/** Whether a street map can be drawn here: WebGL and the tile file. MapLibre is not loaded. */
-export const canDrawMap = async (): Promise<boolean> => hasWebGl() && (await hasTiles());
 
 export const corners = (box: Bounds): [[number, number], [number, number]] => [
   [box.minLng, box.minLat],

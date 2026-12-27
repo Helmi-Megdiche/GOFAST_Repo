@@ -4,7 +4,7 @@ import { nativeApiOrigin } from "@fastgo/native/origin";
 import { createKeystoreVault, createSessionToken } from "@fastgo/native/session-token";
 import { setApiTransport } from "@/lib/api/client";
 import { sharedAuthPort } from "@/lib/data";
-import { setTilesOrigin } from "@/lib/map/tiles";
+import { setTilesOrigin } from "@fastgo/ui/address";
 import { createAppFetch, isPublicRoute } from "./app-fetch";
 import { createDevTokenVault } from "./dev-token-vault";
 import { clearingFiles, clearOpenedFiles, openFile } from "./file-viewer";

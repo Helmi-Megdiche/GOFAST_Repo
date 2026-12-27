@@ -9,7 +9,7 @@ import { merchantPort } from "@/lib/data";
 import type { PickupPoint } from "@/lib/data/team";
 import { useSession } from "@/lib/data/use-session";
 import type { AddressDraft } from "@/lib/order/draft";
-import { samePin } from "@/lib/order/map-pin";
+import { samePin } from "@fastgo/domain";
 import { addressDraftFromSaved } from "@/lib/order/saved";
 
 const OTHER = "other";

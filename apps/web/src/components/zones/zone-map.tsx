@@ -5,8 +5,8 @@ import { useLocale, useTranslations } from "next-intl";
 import { Card } from "@fastgo/ui";
 import { pricingPort } from "@/lib/data";
 import type { ZoneOutline } from "@/lib/data/ports";
-import { areaOf, boundsOf, centroidOf, mapFrame, pathOf } from "@/lib/zones/outline-map";
-import { OsmCredit } from "../map/osm-credit";
+import { areaOf, centroidOf, mapFrame, pathOf } from "@/lib/zones/outline-map";
+import { boundsOf, OsmCredit } from "@fastgo/ui/address";
 
 /** Width over height of the drawing and of its box, so the skeleton and the map take the same room. */
 const RATIO = 1.2;

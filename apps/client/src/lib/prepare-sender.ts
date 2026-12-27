@@ -11,9 +11,8 @@ import {
   type OrderDraft,
 } from "@/lib/order/draft";
 import { exampleAvailableSlots } from "@/lib/order/example-data";
-import { withPinCheck } from "@/lib/order/funnel";
 import { addressDraftFromSaved } from "@/lib/order/saved";
-import { isSlotInFuture } from "@fastgo/domain";
+import { isSlotInFuture, withPinCheck } from "@fastgo/domain";
 
 export const PREPARE_BUDGET_MS = 3_000;
 

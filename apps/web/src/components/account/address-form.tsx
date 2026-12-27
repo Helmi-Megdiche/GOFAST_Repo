@@ -6,10 +6,9 @@ import { useTranslations } from "next-intl";
 import { Alert, Button, Card, Field, Input } from "@fastgo/ui";
 import { usesApi } from "@/lib/api/domains";
 import { useErrorMessage } from "@/lib/forms/use-error-message";
-import { roundPin, type Pin } from "@/lib/order/map-pin";
+import { roundPin, type Pin } from "@fastgo/domain";
 import { AddressCombobox } from "../order/address-combobox";
-import { PinMapFrame } from "../order/pin-map-frame";
-import { useSuggestionPick } from "../order/use-suggestion-pick";
+import { PinMapFrame, useSuggestionPick } from "@fastgo/ui/address";
 
 const PinMap = dynamic(() => import("../order/pin-map"), {
   ssr: false,

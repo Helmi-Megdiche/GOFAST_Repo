@@ -6,7 +6,7 @@ import { createApiOrders } from "../api/orders";
 import { createApiRecurring } from "../api/recurring";
 import { createApiLabels, LABELS_TIMEOUT_MS } from "../api/labels";
 import { createApiPricing } from "../api/pricing";
-import { SEARCH_TIMEOUT_MS } from "../order/address-search";
+import { SEARCH_TIMEOUT_MS } from "@fastgo/ui/address";
 import { createApiProfile } from "../api/profile";
 import { createApiPush } from "../api/push";
 import { createApiAddressBook } from "../api/address-book";

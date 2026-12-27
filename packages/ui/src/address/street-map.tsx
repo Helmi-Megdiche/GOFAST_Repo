@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { useLocale } from "next-intl";
+import { useLocale } from "use-intl";
 import type { GeoJSONSource, Map as GlMap, Marker } from "maplibre-gl";
-import { nameKeys, ROADS_LAYER } from "@/lib/map/style";
-import { TUNISIA_BOUNDS, type Pin } from "@/lib/order/map-pin";
-import { boundsOf, type Bounds, type Outline } from "@/lib/zones/outline-map";
+import { TUNISIA_BOUNDS, type Pin } from "@fastgo/domain";
+import { boundsOf, type Bounds, type Outline } from "./outline";
+import { nameKeys, ROADS_LAYER } from "./style";
 import { corners, MapFrame, still, tokenColor, useStreetMap } from "./street-map-base";
 
 /** The zoom of a placed pin: streets and buildings, enough to find a door. */

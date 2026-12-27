@@ -6,9 +6,9 @@ import {
   normalizePhone,
   type PaymentCode,
   type Slot,
+  pinToCheck,
 } from "@fastgo/domain";
 import type { DraftQuote, OrderDraft } from "./draft";
-import { pinToCheck } from "./funnel";
 import { parcelWeightsG } from "./schemas";
 import { declaredValueValid } from "./steps";
 

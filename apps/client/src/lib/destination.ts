@@ -1,8 +1,7 @@
-import { canDrawMap } from "@/components/map/street-map-base";
-import type { AddressSuggestion } from "@/lib/data/ports";
+import { canDrawMap, type AddressSuggestion } from "@fastgo/ui/address";
+import { withDelegation, withSuggestion } from "@fastgo/domain";
 import { sessionOwner } from "@/lib/data/session";
 import { emptyDraft, isDraftLocked, updateDraft } from "@/lib/order/draft";
-import { withDelegation, withSuggestion } from "@/lib/order/funnel";
 import { mayWriteDraft } from "./prepare-sender";
 
 /** The address typed on home (AC05), with the place picked in the list, if any. */

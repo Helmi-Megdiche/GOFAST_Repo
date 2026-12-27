@@ -14,7 +14,7 @@ import {
   type AddressDraft,
   type OrderDraft,
 } from "./draft";
-import { typedAddress, withPinCheck } from "./funnel";
+import { typedAddress, withPinCheck } from "@fastgo/domain";
 import { confirmedText } from "./saved";
 
 /** A draft that waits for an order answer, or for its account, is never touched (R202, GH-143). */

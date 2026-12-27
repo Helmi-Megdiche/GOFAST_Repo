@@ -2,8 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setSession, type Session } from "@/lib/data/session";
 import { loadDraft, lockDraft, unlockDraft, updateDraft } from "@/lib/order/draft";
 import { forgetDestination, takeWaitingDestination, writeDestination } from "./destination";
+import type * as Address from "@fastgo/ui/address";
 
-vi.mock("@/components/map/street-map-base", () => ({ canDrawMap: async () => false }));
+vi.mock("@fastgo/ui/address", async (original) => ({
+  ...(await original<typeof Address>()),
+  canDrawMap: async () => false,
+}));
 
 const TEXT = "Rue Ibn Khaldoun";
 const at = (zoneId: string) => ({

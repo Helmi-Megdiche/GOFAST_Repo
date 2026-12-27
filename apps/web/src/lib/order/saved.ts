@@ -1,8 +1,7 @@
 import { usesApi } from "../api/domains";
 import type { SavedRecipient } from "../data/address-book";
 import { checkZone } from "../data/zones";
-import type { Pin } from "./map-pin";
-import { type ZoneResult } from "@fastgo/domain";
+import type { ZoneResult, Pin } from "@fastgo/domain";
 import { isDraftLocked, loadDraft, updateDraft, type AddressDraft } from "./draft";
 
 /**
