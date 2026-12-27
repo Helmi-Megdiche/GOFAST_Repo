@@ -160,12 +160,18 @@ const BALANCE: S["CreditBalance"] = {
   account_payment: "allowed",
 };
 
-type Options = { orders?: Order[]; role?: "admin" | "user"; kind?: "merchant" | "customer" };
+type Options = {
+  orders?: Order[];
+  role?: "admin" | "user";
+  kind?: "merchant" | "customer";
+  /** R503: what the home's figures say waits for a decision. */
+  failed?: number;
+};
 
-/** A fake /v1 that filters the list the way the API does (from, to, tracking), in pages of `size`. */
+/** A fake /v1 that filters the list the way the API does (from, to, tracking, parcel_status), in pages of `size`. */
 async function fakeApi(
   page: Page,
-  { orders = [order(1)], role = "admin", kind = "merchant" }: Options = {},
+  { orders = [order(1)], role = "admin", kind = "merchant", failed = 0 }: Options = {},
 ) {
   const state = {
     orders,
@@ -220,7 +226,8 @@ async function fakeApi(
           (!q.get("tracking") || o.tracking_number === q.get("tracking")) &&
           (!q.get("from") || utcDay(o.created_at) >= q.get("from")!) &&
           (!q.get("to") || utcDay(o.created_at) <= q.get("to")!) &&
-          (!q.get("weight_price") || o.weight_price?.status === q.get("weight_price")),
+          (!q.get("weight_price") || o.weight_price?.status === q.get("weight_price")) &&
+          (!q.get("parcel_status") || o.parcels.some((p) => p.status === q.get("parcel_status"))),
       );
       const start = Number(q.get("cursor") ?? "0");
       const end = start + Math.min(state.size, Number(q.get("limit") ?? "100"));
@@ -238,7 +245,8 @@ async function fakeApi(
         billing_address: null,
         created_at: "2026-01-05T08:00:00Z",
       });
-    if (path === "/v1/me/merchant-dashboard") return ok(DASHBOARD);
+    if (path === "/v1/me/merchant-dashboard")
+      return ok({ ...DASHBOARD, parcels: { ...DASHBOARD.parcels, delivery_failed: failed } });
     // CMD-11: the home also asks whether a recurring order waits.
     if (method === "GET" && path === "/v1/recurring-orders") return ok({ items: [] });
     if (path === "/v1/credit-balance") return ok(BALANCE);
@@ -895,3 +903,80 @@ test("R208 RA9: a failed read of the waiting prices hides the notice and keeps t
   await expect(main(page)).not.toContainText("nouveau prix");
   await expect(main(page).getByRole("alert")).toHaveCount(0);
 });
+
+/** R503: in transit, its parcel's delivery failed, older than the list's 30 days. */
+const waiting = (n: number, over: Partial<Order> = {}) => {
+  const base = order(n, {
+    status: "in_transit",
+    created_at: "2025-03-01T08:00:00Z",
+    cancel_option: { option: "none", fee_millimes: null },
+    ...over,
+  });
+  return {
+    ...base,
+    parcels: base.parcels.map((p) => ({ ...p, status: "delivery_failed" as const, attempts: 1 })),
+  };
+};
+const WAITING = "/fr/pro/commandes?statut=remise-ratee";
+const alertLink = (page: Page) => main(page).getByRole("link", { name: "Voir les commandes" });
+
+test("P01 R503: the alert leads to the orders concerned", async ({ page }) => {
+  const api = await fakeApi(page, { orders: [order(1), waiting(2)], failed: 1 });
+  await page.goto("/fr/pro");
+  await expect(main(page)).toContainText("1 colis attend une décision.");
+  await alertLink(page).click();
+  await page.waitForURL(new RegExp(`${WAITING.replace("?", "\\?")}$`));
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rowOfCode(page, codeOf(2))).toContainText("Remise ratée");
+  const asked = api.lists().filter((c) => c.search.has("parcel_status"));
+  expect(asked.map((c) => c.search.get("parcel_status"))).toEqual(["delivery_failed"]);
+  expect([asked[0]!.search.has("from"), asked[0]!.search.has("to")]).toEqual([false, false]);
+  await expect(page.getByRole("link", { name: "Livraisons ratées" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(page.getByRole("link", { name: "En cours", exact: true })).toBeVisible();
+  await expect(page.locator("select option").first()).toHaveText("Tous les mois");
+});
+
+test("R503: no failed delivery waiting says so, not to choose another month", async ({ page }) => {
+  await fakeApi(page);
+  await page.goto(WAITING);
+  await expect(main(page)).toContainText("Aucune livraison ratée n'attend de décision.");
+  await expect(main(page)).not.toContainText("Choisissez un autre mois");
+});
+
+test("R503: the customer space ignores the failed-deliveries address", async ({ page }) => {
+  const api = await fakeApi(page, { kind: "customer", orders: [order(1), waiting(2)] });
+  await page.goto("/fr/compte/commandes?statut=remise-ratee");
+  await expect(rows(page)).toHaveCount(2);
+  await expect(page.getByRole("link", { name: "Toutes" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("link", { name: "Livraisons ratées" })).toHaveCount(0);
+  await expect(main(page)).not.toContainText("Remise ratée");
+  expect(api.lists().filter((c) => c.search.has("parcel_status"))).toEqual([]);
+});
+
+for (const locale of ALL_LOCALES) {
+  for (const viewport of VIEWPORTS) {
+    test(`R503 page check: failed deliveries ${locale.code} at ${viewport.width}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      // Both badges on one row: a new price waits too.
+      const both = waiting(2, { weight_price: heavy(2).weight_price });
+      await fakeApi(page, { orders: [both] });
+      await page.goto(`/${locale.code}/pro/commandes?statut=remise-ratee`);
+      await expect(rows(page).first()).toBeVisible();
+      await checkPage(page, locale, `r503-list-${locale.code}-${viewport.width}`);
+    });
+  }
+  test(`P01 R503 page check: the home's alert ${locale.code} at 360`, async ({ page }) => {
+    await page.setViewportSize(VIEWPORTS.find((v) => v.width === 360)!);
+    await fakeApi(page, { failed: 6 });
+    await page.goto(`/${locale.code}/pro`);
+    const link = main(page).locator("a[href$='statut=remise-ratee']");
+    await expect(link).toBeVisible();
+    expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(36);
+    await checkPage(page, locale, `r503-home-${locale.code}-360`);
+  });
+}
