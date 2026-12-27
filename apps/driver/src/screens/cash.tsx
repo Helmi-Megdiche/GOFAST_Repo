@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from "use-intl";
 import { millimesInputText } from "@fastgo/domain";
 import { formatDate } from "@fastgo/i18n";
 import { Alert, Badge, Button, Icon, Ltr, cn } from "@fastgo/ui";
+import { BigAmount } from "@/components/big-amount";
 import { DateTime, Money } from "@/components/format";
 import { useMissions } from "@/components/missions-provider";
 import type { CashCeiling, CashSegment, CashSession } from "@/lib/data";
@@ -117,9 +118,11 @@ function OpenSession({ session, queued }: { session: CashSession; queued: boolea
     <>
       <header className="flex flex-col gap-2 bg-inverse px-4 py-5 text-on-inverse">
         <h1 className="text-sm text-on-inverse-muted">{t("title")}</h1>
-        <p className="font-display text-4xl font-bold" data-testid="cash-total">
-          <Money millimes={session.expected.total} />
-        </p>
+        <BigAmount
+          millimes={session.expected.total}
+          className="font-display text-3xl font-bold"
+          testId="cash-total"
+        />
         {ceilings === null
           ? null
           : SEGMENTS.filter((s) => session.expected[s] > 0 || ceilings[s].heldMillimes > 0).map(

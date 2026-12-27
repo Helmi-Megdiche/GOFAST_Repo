@@ -173,7 +173,7 @@ export function OrdersScreen() {
         as={Link}
         href="/commander"
         size="lg"
-        className="sticky bottom-[calc(5.5rem+var(--inset-bottom))] z-20 mx-4 mt-auto mb-4 self-end shadow-lg"
+        className="sticky bottom-[calc(5.5rem+var(--inset-bottom))] z-20 mx-4 mt-auto mb-4 self-end shadow-card"
       >
         <Icon name="plus" />
         {words("clientApp.orders.new")}

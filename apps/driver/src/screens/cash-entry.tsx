@@ -4,7 +4,7 @@ import { useLocale, useTranslations } from "use-intl";
 import { parseMillimes } from "@fastgo/domain";
 import { formatMillimes } from "@fastgo/i18n";
 import { Button, Field, Input, Ltr, Select, Textarea } from "@fastgo/ui";
-import { Money } from "@/components/format";
+import { BigAmount } from "@/components/big-amount";
 import { useMissions } from "@/components/missions-provider";
 import { StepHeading } from "@/components/pickup-parts";
 import { MISSION_CASH_REASONS, cashPort, type MissionCashReason } from "@/lib/data";
@@ -133,9 +133,11 @@ export function CashEntryScreen() {
       <StepHeading>{t("title")}</StepHeading>
       <div className="flex flex-col items-center gap-1 rounded-2xl border border-line bg-orange-light p-4 text-center">
         <p className="text-sm">{t("toCollect")}</p>
-        <p className="font-display text-4xl font-bold" data-testid="expected">
-          <Money millimes={expected} />
-        </p>
+        <BigAmount
+          millimes={expected}
+          className="font-display text-4xl font-bold"
+          testId="expected"
+        />
       </div>
       <Button size="lg" fullWidth onClick={() => finish(null)}>
         {t("asExpected")}

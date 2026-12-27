@@ -9,6 +9,7 @@ import {
   putMissions,
   signIn,
   text,
+  wholePage,
   type LocaleCase,
 } from "./helpers";
 
@@ -254,6 +255,8 @@ for (const locale of LOCALES) {
       await expect(page.getByTestId("ceiling-b2c-reached")).toBeVisible();
       await expect(page.getByTestId("ceiling-b2c-warn")).toHaveCount(0);
       await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "100");
+      // The page scrolls here: as tall as the page, so that the tab bar does not half cover the handover link for axe.
+      await wholePage(page);
       await checkScreen(page, locale, "al16-reached");
     });
   });
