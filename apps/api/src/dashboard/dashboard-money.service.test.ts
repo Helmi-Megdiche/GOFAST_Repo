@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 import type { IndicatorFigures, IndicatorsPort } from "../reports/indicators.service.ts";
 import { DashboardMoneyService } from "./dashboard-money.service.ts";
@@ -62,6 +63,7 @@ describe("dashboard money service", () => {
     await service.get(boss);
     move(-1);
     await service.get(boss);
+    await service.get(boss);
     expect(reads).toHaveLength(2);
   });
 
@@ -110,6 +112,43 @@ describe("dashboard money service", () => {
     expect(reads).toHaveLength(2);
     waiting[1]!.resolve(figures(5));
     expect((await next).revenue_millimes).toBe(5);
+  });
+
+  it("BO-01: a read that never ends holds nobody for more than 15 s", async () => {
+    const { service, reads, waiting, move } = setup({ auto: false });
+    void service.get(boss);
+    move(14_999);
+    void service.get(boss);
+    expect(reads).toHaveLength(1);
+    move(1);
+    const next = service.get(boss);
+    expect(reads).toHaveLength(2);
+    waiting[1]!.resolve(figures(5));
+    expect((await next).revenue_millimes).toBe(5);
+  });
+
+  it("BO-01: an old read that ends late does not replace newer figures", async () => {
+    const { service, reads, waiting, move } = setup({ auto: false });
+    const slow = service.get(boss);
+    move(15_000);
+    const next = service.get(boss);
+    waiting[1]!.resolve(figures(5));
+    await next;
+    waiting[0]!.resolve(figures(1));
+    expect((await slow).revenue_millimes).toBe(1);
+    expect((await service.get(boss)).revenue_millimes).toBe(5);
+    expect(reads).toHaveLength(2);
+  });
+
+  it("DR02: a refusal is the reader's own, those who waited with them read for themselves", async () => {
+    const { service, reads, waiting } = setup({ auto: false });
+    const closed = service.get(boss);
+    const valid = service.get(as("admin"));
+    waiting[0]!.reject(new ApiError("ACCESS_DENIED"));
+    await expect(closed).rejects.toMatchObject({ code: "ACCESS_DENIED" });
+    await vi.waitFor(() => expect(reads.map((r) => r.role)).toEqual(["management", "admin"]));
+    waiting[1]!.resolve(figures(5));
+    expect((await valid).revenue_millimes).toBe(5);
   });
 
   it.each(["agent", "logistics", "customer_service", "cashier"] as const)(

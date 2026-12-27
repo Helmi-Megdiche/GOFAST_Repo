@@ -10546,7 +10546,7 @@
     "newOrder": "Nouvelle commande",
     "loading": "Chargement de vos chiffres…",
     "failedAlert": "{count, plural, one {# colis attend une décision.} other {# colis attendent une décision.}}",
-    "failedDetail": "Livraisons en échec : nouvelle tentative ou retour.",
+    "failedDetail": "Livraisons ratées : nouvelle tentative ou retour.",
     "inProgress": "Colis en cours",
     "toCollect": "{count, plural, one {# à collecter aujourd'hui} other {# à collecter aujourd'hui}}",
     "rate": "Taux de livraison",

@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import {
@@ -38,12 +38,15 @@ import { DateTime, Money } from "../format";
 import { OrderStatusBadge } from "../orders/order-status";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
+import { useLive } from "../live";
 import { useSession } from "../session";
 import { monthName } from "../indicators/month-name";
 import { HoursChart } from "./hours-chart";
 
 /** The events that make both reads stale. */
 const LIVE = ["order.status", "parcel.status", "mission.status"];
+/** The API serves the same money for a minute: figures read this long after an event hold it. */
+const MONEY_KEPT_MS = 61_000;
 
 /** Numbers, amounts and codes stay left to right inside Arabic text. */
 const n = (chunks: ReactNode) => <Ltr>{chunks}</Ltr>;
@@ -69,6 +72,14 @@ export function DashboardScreen() {
     seesMoney ? "money" : "no-money",
     LIVE,
   );
+  // Each event reads the money at once, but may get figures kept from before it: the last one reads once more when they are over.
+  const { refresh: refreshMoney } = money;
+  const again = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useLive(LIVE, () => {
+    clearTimeout(again.current);
+    if (seesMoney) again.current = setTimeout(refreshMoney, MONEY_KEPT_MS);
+  });
+  useEffect(() => () => clearTimeout(again.current), []);
   const reloadBoth = () => {
     reload();
     money.reload();

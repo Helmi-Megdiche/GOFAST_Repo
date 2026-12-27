@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
 import { formatMillimes } from "@fastgo/i18n";
 import type { DashboardMoney } from "./dashboard-fixtures";
 import { hold } from "./held";
@@ -215,6 +215,32 @@ test("BO-01 money pending: the counters are already there", async ({ page }) => 
   await expect(moneyOf(page)).toContainText("Lecture des montants");
   release();
   await expect(tilesOf(page)).toHaveCount(3);
+});
+
+test("BO-01 GES-04 after the last event, the money is read once more when the API's minute is over", async ({
+  page,
+}) => {
+  const sockets: WebSocketRoute[] = [];
+  await page.routeWebSocket("**/v1/live", (ws) => {
+    sockets.push(ws);
+  });
+  const at = "2026-12-15T09:20:00Z";
+  await page.clock.install({ time: new Date(at) });
+  const api = await fakeApi(page, withMoney());
+  await page.goto("/fr/tableau-de-bord");
+  await expect(tilesOf(page)).toHaveCount(3);
+  await expect.poll(() => sockets.length).toBe(1);
+  // A long heartbeat: no reconnect in the minute, which would read again by itself.
+  sockets[0]!.send(JSON.stringify({ type: "ready", at, heartbeat_seconds: 3600 }));
+  const data = { order_id: RISK_ID_A, status: "delivered", from_status: "in_transit" };
+  const event = { type: "event", id: RISK_ID_A, name: "order.status", at, data };
+  sockets[0]!.send(JSON.stringify(event));
+  await expect.poll(() => reads(api, MONEY_PATH)).toBe(2);
+  api.dashboardMoney = { status: 200, body: { ...MONEY, cod_with_drivers_millimes: 7000 } };
+  await page.clock.fastForward(61_000);
+  await expect(tilesOf(page).nth(1)).toContainText(formatMillimes(7000, "fr"));
+  expect(reads(api, MONEY_PATH)).toBe(3);
+  expect(reads(api, "/v1/dashboard")).toBe(2);
 });
 
 test("BO-01 the money starts with the page, and the counters' failure does not hide it", async ({

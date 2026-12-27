@@ -7876,7 +7876,7 @@ native-speaker review before release (CLAUDE.md).
 | `merchantHome.error.figures` | تعذّر تحميل أرقامك. | Impossible de charger vos chiffres. | [ ] |
 | `merchantHome.error.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `merchantHome.failedAlert` | {count, plural, one {طرد واحد ينتظر قرارًا.} two {طردان ينتظران قرارًا.} few {# طرود تنتظر قرارًا.} many {# طردًا ينتظر قرارًا.} other {# طرد ينتظر قرارًا.}} | {count, plural, one {# colis attend une décision.} other {# colis attendent une décision.}} | [ ] |
-| `merchantHome.failedDetail` | تعذّر التسليم: محاولة جديدة أو إرجاع. | Livraisons en échec : nouvelle tentative ou retour. | [ ] |
+| `merchantHome.failedDetail` | تعذّر التسليم: محاولة جديدة أو إرجاع. | Livraisons ratées : nouvelle tentative ou retour. | [ ] |
 | `merchantHome.importAction` | استيراد | Importer | [ ] |
 | `merchantHome.inProgress` | طرود جارية | Colis en cours | [ ] |
 | `merchantHome.loading` | جارٍ تحميل أرقامك… | Chargement de vos chiffres… | [ ] |
