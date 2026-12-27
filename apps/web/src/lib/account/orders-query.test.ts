@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseOrdersQuery, ordersQueryToParams } from "./orders-query";
+import { inSpace, parseOrdersQuery, ordersQueryToParams } from "./orders-query";
 
 const parse = (search: string) => parseOrdersQuery(new URLSearchParams(search));
 
@@ -36,5 +36,19 @@ describe("C02 query", () => {
     const params = ordersQueryToParams(query);
     expect(params).toEqual({ statut: "echecs", mois: "2026-11", q: "Omar", page: "3" });
     expect(parse(new URLSearchParams(params).toString())).toEqual(query);
+  });
+});
+
+describe("R503: the failed-deliveries filter", () => {
+  it("is ?statut=remise-ratee and reads back", () => {
+    const query = { filter: "deliveryFailed", month: null, q: "", page: 1 } as const;
+    expect(ordersQueryToParams(query)).toEqual({ statut: "remise-ratee" });
+    expect(parse("statut=remise-ratee")).toEqual(query);
+  });
+
+  it("is the merchant's: the customer space reads it as all", () => {
+    expect(inSpace(parse("statut=remise-ratee&q=a"), false)).toEqual(parse("q=a"));
+    expect(inSpace(parse("statut=remise-ratee"), true).filter).toBe("deliveryFailed");
+    expect(inSpace(parse("statut=echecs"), false).filter).toBe("failed");
   });
 });
