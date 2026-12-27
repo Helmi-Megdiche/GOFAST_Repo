@@ -665,6 +665,7 @@ describe("BO-08 BO-09 DR09 the tabs and the search (GET /v1/parcels)", () => {
       lost_damaged: 2,
       agent_validation: 0,
       price_answer: 0,
+      to_recover: 0,
     });
     const mine = new Set([first, second, third].map((x) => x.parcels[0]));
     for (const limit of [1, 2, 100]) {
@@ -843,22 +844,25 @@ describe("BO-08 RV-02 the deadline has one rule", () => {
               for (const slotStart of [null, "2027-03-11T07:00:00.000Z"])
                 for (const price of [null, "pending", "refused"])
                   for (const attemptsMax of [1, 2, 3])
-                    cases.push({
-                      attemptsMax,
-                      status,
-                      orderStatus,
-                      attempts,
-                      lossOpen,
-                      failedAt,
-                      slotStart,
-                      price,
-                    });
+                    for (const toRecover of [false, true])
+                      cases.push({
+                        toRecover,
+                        attemptsMax,
+                        status,
+                        orderStatus,
+                        attempts,
+                        lossOpen,
+                        failedAt,
+                        slotStart,
+                        price,
+                      });
     const answer = 24;
     const keep = 48;
     const got = await rows(
       `select n.action, n.deadline_at from jsonb_array_elements($1::jsonb) with ordinality as c(v, i)
         cross join lateral core.parcel_next_step(v ->> 'status', (v ->> 'attempts')::int, (v ->> 'lossOpen')::boolean, (v ->> 'failedAt')::timestamptz,
-          (v ->> 'slotStart')::timestamptz, v ->> 'orderStatus', $2, $3, (v ->> 'attemptsMax')::int, v ->> 'price') n order by c.i`,
+          (v ->> 'slotStart')::timestamptz, v ->> 'orderStatus', $2, $3, (v ->> 'attemptsMax')::int, v ->> 'price',
+          (v ->> 'toRecover')::boolean) n order by c.i`,
       [JSON.stringify(cases), answer, keep],
     );
     expect(

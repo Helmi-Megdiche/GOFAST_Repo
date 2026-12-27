@@ -149,6 +149,17 @@ export class RegistrationController {
     return this.registration.close(req.actor as Signed, id);
   }
 
+  @Post("drivers/:id/close-unreachable")
+  @HttpCode(200)
+  @Operation("closeUnreachableDriver")
+  closeUnreachableDriver(
+    @Param("id") id: string,
+    @Body() body: Schemas["DriverCloseUnreachable"],
+    @Req() req: FastifyRequest,
+  ): Promise<Schemas["DriverListItem"]> {
+    return this.registration.closeUnreachable(req.actor as Signed, id, body);
+  }
+
   @Post("drivers/:id/reopen")
   @HttpCode(200)
   @Operation("reopenDriverAccess")

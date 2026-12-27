@@ -219,6 +219,7 @@ describe("retryParcel", () => {
     [409, refusal("staleFrom"), { status: "refused", reason: "staleFrom" }],
     [409, refusal("notRetryable", "status"), { status: "refused", reason: "notRetryable" }],
     [409, refusal("busy", "request"), { status: "unavailable" }],
+    [409, refusal("toRecover"), { status: "refused", reason: "toRecover" }],
     [
       422,
       refusal("attemptsExhausted", "attempts"),

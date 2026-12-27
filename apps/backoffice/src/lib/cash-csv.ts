@@ -1,6 +1,6 @@
 import { csvFile } from "@fastgo/domain";
 import { formatMillimes, type Locale } from "@fastgo/i18n";
-import { cashStatusKey, type CashSession, type CashStatusKey } from "./cash";
+import { cashStatusKey, type CashSession, type CashStatusKey, isUnconfirmed } from "./cash";
 import { todayTunis } from "./dates";
 import { tunisStamp } from "./orders-csv";
 
@@ -40,6 +40,7 @@ export type CashCsvLabels = {
   headers: Record<(typeof CASH_CSV_COLUMNS)[number], string>;
   status: (status: CashStatusKey) => string;
   settledWithoutDriver: string;
+  unconfirmed: string;
   agreed: string;
   disagreed: string;
   escalated: string;
@@ -80,7 +81,11 @@ export function cashToCsv(
       s.counted_by?.name ?? "",
       s.count_reason ?? "",
       join([
-        s.settled_without_driver ? labels.settledWithoutDriver : undefined,
+        s.settled_without_driver
+          ? isUnconfirmed(s)
+            ? labels.unconfirmed
+            : labels.settledWithoutDriver
+          : undefined,
         s.driver_agreed === null ? undefined : s.driver_agreed ? labels.agreed : labels.disagreed,
       ]),
       s.driver_reason ?? "",

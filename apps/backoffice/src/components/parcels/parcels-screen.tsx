@@ -42,7 +42,7 @@ import { ScanDialog } from "./scan-dialog";
 import { Notice, type ParcelOutcome } from "./shared";
 
 /**
- * A08 (BO-08, BO-09, DR09, DR10): five queues of parcels, in the address (`?file=`), and the scan of one parcel. The list is read again on
+ * A08 (BO-08, BO-09, DR09, DR10): the queues of parcels, in the address (`?file=`), and the scan of one parcel. The list is read again on
  * live events. Pages seen are a stack of cursors.
  */
 export function ParcelsScreen() {
@@ -226,6 +226,7 @@ export const NEXT_TONES = {
   newAttempt: "info",
   decideReturn: "danger",
   handBack: "warning",
+  recover: "danger",
 } as const;
 
 const LINK =

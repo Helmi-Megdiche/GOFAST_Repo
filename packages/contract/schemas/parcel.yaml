@@ -5,13 +5,15 @@ ParcelQueueName:
     `at_depot`: every parcel at the depot (one that failed is in `undelivered` too). `lost_damaged`: `lost`, or a loss declared and not
     validated yet, or an open claim of the order about a damage. `agent_validation`: a driver waits for an agent to validate the delivery by
     phone (`open` and not validated yet, see `StaffAgentValidation`). `price_answer` (R208, RA9): the parcels GOFAST holds of an order whose new
-    price waits for the merchant or was refused.
+    price waits for the merchant or was refused. `to_recover` (WA5): the parcels a driver who disappeared still has; they are in no other tab of
+    what waits at the depot or on its way back.
   type: string
-  enum: [undelivered, returning, at_depot, lost_damaged, agent_validation, price_answer]
+  enum: [undelivered, returning, at_depot, lost_damaged, agent_validation, price_answer, to_recover]
 ParcelQueueCounts:
   type: object
   description: The parcels in every tab, sent with `queue` only.
-  required: [undelivered, returning, at_depot, lost_damaged, agent_validation, price_answer]
+  required:
+    [undelivered, returning, at_depot, lost_damaged, agent_validation, price_answer, to_recover]
   additionalProperties: false
   properties:
     undelivered: { type: integer, minimum: 0 }
@@ -20,15 +22,18 @@ ParcelQueueCounts:
     lost_damaged: { type: integer, minimum: 0 }
     agent_validation: { type: integer, minimum: 0 }
     price_answer: { type: integer, minimum: 0 }
+    to_recover: { type: integer, minimum: 0 }
 ParcelNextAction:
   description: >-
     What staff do next with the parcel. `validateLoss`: a loss is declared and Operations has not validated it (DR11); this one comes first.
     `awaitRecipient`: the delivery failed, a try is left and the recipient has not answered (R503). `newAttempt`: a try is left and the
     recipient picked a window, or the parcel is at the depot. `decideReturn`: no try is left, the return is proposed (R501, T18).
+    `recover` (WA5): a driver who disappeared still has the parcel; staff get it back (`receiveParcel`) or declare it lost.
     `awaitMerchant` (R208, RA9): the parcel could leave, but the merchant has not accepted the price of the measured weight; once refused it is
     `decideReturn`. `handBack`: the parcel goes back to the sender. Null when staff have nothing to do on this screen.
   type: [string, "null"]
-  enum: [validateLoss, awaitRecipient, awaitMerchant, newAttempt, decideReturn, handBack, null]
+  enum:
+    [validateLoss, recover, awaitRecipient, awaitMerchant, newAttempt, decideReturn, handBack, null]
 ParcelDetail:
   type: object
   description: One parcel for staff (A08, BO-08), with everything that happened to it.
@@ -84,6 +89,16 @@ ParcelDetail:
       oneOf: [{ $ref: "mission.yaml#/RecipientSlotChoice" }, { type: "null" }]
     sender_name: { type: [string, "null"] }
     recipient_name: { type: [string, "null"] }
+    recover_from:
+      description: >-
+        WA5. The driver who disappeared with the parcel, until staff get it back or the parcel ends. Null in any other case. The API always sends
+        it; it stays out of `required` so that older answers remain valid.
+      type: [object, "null"]
+      required: [driver_id, name]
+      additionalProperties: false
+      properties:
+        driver_id: { $ref: "common.yaml#/ResourceId" }
+        name: { type: string }
     next_action: { $ref: "#/ParcelNextAction" }
     deadline_at:
       description: As on `ParcelQueueItem`.

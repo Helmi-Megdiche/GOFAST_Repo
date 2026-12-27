@@ -17,6 +17,8 @@ CashSessionStatus:
     From `gapPending` the accountant or management resolves: justified closes it; unjustified by the accountant makes it `escalated` (R704);
     management decides an `escalated` session, and its decision closes it. A `counted` session with a gap that the driver left without an answer
     until `driver_answer_due_at` is settled the same way, without the driver (`settled_without_driver`).
+    A `counted` session with no gap that the driver left without an answer for the same delay is closed by the server (WA8, PROVISIONAL): `settled_without_driver`
+    with no `resolution`, "not confirmed by the driver".
 CashParty:
   type: object
   description: A staff member or driver, by id and display name.
@@ -187,6 +189,11 @@ CashSessionFields:
       oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
     declared_at:
       oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+    declared_by:
+      description: >-
+        WA5. Who declared 0 in the place of a driver who disappeared (`closeUnreachableDriver`). Null when the driver declared, or nobody yet. The
+        API always sends it; it stays out of `required` so that older answers remain valid.
+      oneOf: [{ $ref: "#/CashParty" }, { type: "null" }]
     counted_millimes:
       description: The amount the cashier counted. Null until counted.
       oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
@@ -220,7 +227,8 @@ CashSessionFields:
       oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
     settled_without_driver:
       description: >-
-        True when the first decision on the gap was taken because the driver had not answered in time. It stays true when the driver answers
+        True when the first decision on the gap was taken because the driver had not answered in time, or when the server closed a count with
+        no gap for the same cause (WA8; `resolution` is then null). It stays true when the driver answers
         later: `driver_confirmed_at`, `driver_agreed` and `driver_reason` then hold that late answer, which changes no decision.
       type: boolean
     resolution:

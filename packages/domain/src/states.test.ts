@@ -732,6 +732,30 @@ describe("R4 B1 DR08: staff unassign a pickup mission (RV-04)", () => {
   });
 });
 
+describe("WA5 DR10: a parcel to recover from a driver who disappeared", () => {
+  const move = (kind: "receive" | "retry" | "return", status: ParcelStatus) =>
+    checkStaffParcelMove(kind, { status, attempts: 2, toRecover: true }, 2);
+
+  it("retry and return are refused toRecover", () => {
+    expect(move("retry", "delivery_failed")).toEqual({ refused: "toRecover" });
+    expect(move("return", "delivery_failed")).toEqual({ refused: "toRecover" });
+  });
+
+  it("receive takes a taken or failed parcel to the depot whatever its tries; returning has no move", () => {
+    expect(move("receive", "taken")).toEqual({ ok: true });
+    expect(move("receive", "delivery_failed")).toEqual({ ok: true });
+    expect(move("receive", "returning")).toMatchObject({ refused: "illegalTransition" });
+  });
+
+  it("it gives no delivery leg to anyone", () => {
+    const taken = { status: "taken" as const, attempts: 0, toRecover: true };
+    expect(assignableLeg("in_transit", [taken], 2)).toBeNull();
+    expect(assignableLeg("in_transit", [taken, { status: "at_depot", attempts: 0 }], 2)).toBe(
+      "delivery",
+    );
+  });
+});
+
 describe("R301 R501 R503 assignableLeg: what staff can give a driver now", () => {
   const p = (status: ParcelStatus, attempts = 0) => ({ status, attempts });
 
@@ -799,6 +823,7 @@ describe("parcelNextStep (BO-08, R501, R503, T18)", () => {
     slotStart: null as string | null,
     orderStatus: "in_transit" as OrderStatus,
     price: null as "pending" | "refused" | null,
+    toRecover: false,
   };
   const step = (over: Partial<typeof base>) => parcelNextStep({ ...base, ...over }, S);
   const day1 = "2027-03-11T09:00:00.000Z";
@@ -837,6 +862,15 @@ describe("parcelNextStep (BO-08, R501, R503, T18)", () => {
         action: "validateLoss",
         deadlineAt: null,
       });
+  });
+  it("WA5: a parcel to recover is to recover, with no deadline, whatever its state; only an open loss comes first", () => {
+    for (const status of ["taken", "delivery_failed", "returning"] as const) {
+      expect(step({ status, toRecover: true, price: "pending" })).toEqual({
+        action: "recover",
+        deadlineAt: null,
+      });
+      expect(step({ status, toRecover: true, lossOpen: true }).action).toBe("validateLoss");
+    }
   });
   it("a failure with a try left and no answer waits for the recipient: failure + 24 h", () => {
     expect(step({})).toEqual({ action: "awaitRecipient", deadlineAt: day1 });

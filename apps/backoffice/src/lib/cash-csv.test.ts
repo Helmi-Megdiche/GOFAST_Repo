@@ -8,6 +8,7 @@ const labels: CashCsvLabels = {
   headers: Object.fromEntries(CASH_CSV_COLUMNS.map((c) => [c, c])) as CashCsvLabels["headers"],
   status: (key) => `status:${key}`,
   settledWithoutDriver: "without",
+  unconfirmed: "unconfirmed",
   agreed: "agreed",
   disagreed: "disagreed",
   escalated: "escalated",
@@ -106,6 +107,11 @@ describe("ZB5 FIN-06 DR27 DR29 cashToCsv", () => {
   it("says what the driver answered", () => {
     expect(cells(session({ driver_agreed: true })).driverAnswer).toBe("agreed");
     expect(cells(session({ settled_without_driver: true })).driverAnswer).toBe("without");
+    // WA8: no gap and nothing decided: only not confirmed.
+    expect(
+      cells(session({ settled_without_driver: true, gap_millimes: 0, resolution: null }))
+        .driverAnswer,
+    ).toBe("unconfirmed");
     expect(
       cells(session({ settled_without_driver: true, driver_agreed: false })).driverAnswer,
     ).toBe("without / disagreed");

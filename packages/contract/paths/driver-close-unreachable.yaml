@@ -1,0 +1,36 @@
+post:
+  operationId: closeUnreachableDriver
+  summary: Close the access of a driver who has disappeared
+  description: >-
+    Addition to the cahier (BO-11, WA5; it says nothing of a driver who disappears, so every step here is PROVISIONAL). DR19: Logistique and Admin only, with a
+    `reason`. For a driver GOFAST cannot reach any more, whom `closeDriverAccess` refuses because of open work. In one step: an offer or a pickup not yet done is taken
+    back and the order waits for another driver (as `unassignMission`); a delivery under way ends, and each parcel still on the road becomes
+    `delivery_failed` without counting a try (R501); every parcel the driver still has is marked `to_recover` and logistics gets one
+    `parcelsToRecover` alert. A pickup they had reached and not finished raises `pickupToCheck`: nothing says what was taken there. No parcel is declared lost: that stays DR11, with its two people. The cash of an `open` session is declared as 0
+    handed over, in the driver's place (`CashSession.declared_by`), so the cashier counts it (DR28) and the gap is decided as any other gap
+    (R703 to R705, DR29): nothing is written off here. Then the access is closed as `closeDriverAccess` does. Replay by state: an access already closed
+    answers 200 and changes nothing. Written in the audit log with the reason. Work given to the driver at the same moment: 409
+    STATE_CONFLICT, field `driver`, reason `workChanged`, nothing is written, try again. Unknown driver: 404.
+  tags: [driver]
+  x-roles: [logistics, admin]
+  x-replay: state
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/DriverId"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/driver.yaml#/DriverCloseUnreachable" }
+  responses:
+    "200":
+      description: The driver, with `access_closed_at` set.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/driver.yaml#/DriverListItem" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

@@ -1214,6 +1214,20 @@ describe("GH-49 driver routes", () => {
     expect(required("DriverListItem")).toContain("access_closed_at");
   });
 
+  it("WA5 BO-11 DR19: a driver who disappeared is closed by Logistique or Admin, with a reason, replayed by state", () => {
+    expect((op("closeUnreachableDriver")!.op["x-roles"] as string[]).slice().sort()).toEqual([
+      "admin",
+      "logistics",
+    ]);
+    expect(op("closeUnreachableDriver")!.op["x-replay"]).toBe("state");
+    expect(answerRef("closeUnreachableDriver", "200")).toBe(schemaRef("DriverListItem"));
+    expect(required("DriverCloseUnreachable")).toEqual(["reason"]);
+    for (const word of ["to_recover", "declared_by", "workChanged"])
+      expect(description("closeUnreachableDriver")).toContain(word);
+    const schema = schemas.DriverCloseUnreachable as unknown as Record<string, unknown>;
+    expect(schema.additionalProperties).toBe(false);
+  });
+
   it("POST /v1/sessions points to the driver sign-in instead of saying it does not exist", () => {
     const text = description("createSession");
     expect(text).toContain("POST /v1/driver/sessions");
@@ -2901,6 +2915,7 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
     expect(additions).toEqual([
       "cancelDriverPhoneRegistration", // ZB3, with closeDriverAccess, reopenDriverAccess and updateDriver
       "closeDriverAccess",
+      "closeUnreachableDriver", // WA5
       "createDriver",
       "getDispatchMap",
       "getDriver",
@@ -4611,6 +4626,8 @@ describe("LIVE2: the events of the back office on /v1/live (BO-05, BO-06, R303, 
       ["claimAnswerLate", "R804", "customer_service"],
       ["vehiclePaperEnding", "R302", "logistics"],
       ["driverUnavailable", "R302", "logistics"],
+      ["parcelsToRecover", "R407", "logistics"],
+      ["pickupToCheck", "R407", "logistics"],
       ["emailsHeld", "R904", "operations"],
       ["smsHeld", "R904", "operations"],
     ];

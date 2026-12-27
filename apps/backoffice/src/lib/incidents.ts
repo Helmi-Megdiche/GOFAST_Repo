@@ -101,7 +101,8 @@ export const returnProposed = ({
   attempts_max,
 }: Pick<FailedParcel, "attempts" | "attempts_max">): boolean => attempts >= attempts_max;
 
-export type ParcelRefusal = "staleFrom" | "notRetryable" | "notReturnable" | "attemptsExhausted";
+export type ParcelRefusal =
+  "staleFrom" | "notRetryable" | "notReturnable" | "attemptsExhausted" | "toRecover";
 export type ParcelMoveAnswer =
   | { status: "ok" }
   | { status: "refused"; reason: ParcelRefusal }
@@ -133,7 +134,11 @@ function moveAnswer(
       return { status: "unavailable" };
     return {
       status: "refused",
-      reason: fields.some((f) => f.reason === "staleFrom") ? "staleFrom" : notMovable,
+      reason: fields.some((f) => f.reason === "staleFrom")
+        ? "staleFrom"
+        : fields.some((f) => f.reason === "toRecover")
+          ? "toRecover"
+          : notMovable,
     };
   }
   if (response.status === 422)

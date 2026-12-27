@@ -12,6 +12,7 @@ import {
   cashSession,
 } from "./cash-fixtures";
 import { parseCsv } from "./csv";
+import { messages } from "@fastgo/i18n";
 import { onToday } from "./today";
 
 // GH-234 C4 FIN-06, T27, DR27 DR28 DR29, CC2 (A22 Caisses du jour), against a faked /v1. The answers are typed on the contract (cash-fixtures.ts).
@@ -709,6 +710,45 @@ for (const query of ["", "status=counted&"]) {
     await expect.poll(() => posts(api).length).toBe(2);
     expect(posts(api)[1]!.body).toEqual({ decision: "justified", reason: "Livreur injoignable" });
   });
+}
+
+test("WA5 R702 a 0 declared for an unreachable driver says who declared it", async ({ page }) => {
+  await fakeApi(page, {
+    me: me("cashier"),
+    cash: listOf({
+      ...ITEMS[1]!,
+      declared_millimes: 0,
+      declared_by: { id: "acc-logistics", name: "Sonia A." },
+    }),
+  });
+  await page.goto(`/fr/caisses?caisse=${CASH_DECLARED}`);
+  const panel = panelOf(page);
+  await expect(panel).toContainText("Déclaré par Sonia A., livreur injoignable");
+  await expect(panel).not.toContainText("Déclaré par le livreur");
+});
+
+const unconfirmed = {
+  ...settled,
+  counted_millimes: 65000,
+  gap_millimes: 0,
+  resolution: null,
+  count_reason: null,
+};
+
+for (const locale of LOCALES) {
+  for (const viewport of VIEWPORTS) {
+    test(`WA8 A22 a count never confirmed in ${locale.code} at ${viewport.width}px: its mark, no scroll, axe`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await fakeApi(page, { me: other(), cash: listOf(unconfirmed) });
+      await page.goto(`/${locale.code}/caisses?caisse=${SILENT}`);
+      const words = messages[locale.code].backoffice.cash.panel;
+      await expect(panelOf(page)).toContainText(words.unconfirmed);
+      await expect(panelOf(page)).not.toContainText(words.settledWithoutDriver);
+      await checkPage(page, locale);
+    });
+  }
 }
 
 test("R702 T27 a late answer is shown beside the decision taken without the driver", async ({
