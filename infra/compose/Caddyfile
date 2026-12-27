@@ -19,7 +19,7 @@
 # without it these two paths answer 502). Everything else under /stats is 404: the Matomo admin is never public.
 # Next never sees /v1.
 # Driver and back-office routes: /v1/live -> ws:4001, /v1/* -> api:4000, everything else -> driver:8080 or backoffice:3000.
-# CMD-02: /tiles/tunisia.pmtiles -> the street map of the order form, one file read from /srv/tiles (infra/data/tiles/README.md). Without it
+# CMD-02: /tiles/tunisia.pmtiles (website and back office) -> the street map of the order form, one file read from /srv/tiles (infra/data/tiles/README.md). Without it
 # the answer is 404 and the form works with the délégation alone.
 {
 	# Admin API stays inside the container (the healthcheck uses it); it is never published.
@@ -246,6 +246,13 @@ Disallow: /
 	}
 }
 
+# CMD-02: the street map file, from the TILES_DIR folder. The caller's `handle` names the one file that is served.
+(tiles_file) {
+	root * /srv
+	header Cache-Control "public, max-age=86400"
+	file_server
+}
+
 {$SITE_ADDRESS:localhost} {
 	import {$CADDY_TLS:acme}
 	import {$CADDY_MODE:open} closed
@@ -284,9 +291,7 @@ Disallow: /
 			respond 204
 		}
 		handle {
-			root * /srv
-			header Cache-Control "public, max-age=86400"
-			file_server
+			import tiles_file
 		}
 	}
 	handle /stats/matomo.js {
@@ -344,6 +349,10 @@ Disallow: /
 		import restore_secret
 	}
 	import v1 {args[0]}
+	# CMD-02: the map of the phone order (A04) reads the website's file, on this origin only: no CORS here.
+	handle /tiles/tunisia.pmtiles {
+		import tiles_file
+	}
 	handle {
 		reverse_proxy backoffice:3000 {
 			import upstream {args[0]}

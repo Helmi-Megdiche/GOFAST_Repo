@@ -278,7 +278,9 @@ if start On; then
     r=$(seen "$(at /fr/x?a=1)");        [ "$r" = "$app /fr/x?a=1" ] && ok "$app host: a page reaches $app" || bad "$app host: /fr/x reached '$r'"
     r=$(seen "$(at /v1/x/y?a=1)");      [ "$r" = "api /v1/x/y?a=1" ] && ok "$app host: /v1 reaches the api with the whole path" || bad "$app host: /v1/x/y reached '$r'"
     r=$(seen "$(at /v1/live)");         [ "$r" = "ws /v1/live" ] && ok "$app host: /v1/live reaches ws" || bad "$app host: /v1/live reached '$r'"
-    for p in /ws/x /tiles/tunisia.pmtiles /stats/matomo.js; do
+    # CMD-02: the back office reads the map file too (A04); the driver app has no map.
+    paths=(/ws/x /tiles/other.txt /stats/matomo.js); [ "$app" = driver ] && paths+=(/tiles/tunisia.pmtiles)
+    for p in "${paths[@]}"; do
       r=$(seen "$(at "$p")");           [ "$r" = "$app $p" ] && ok "$app host: $p is the app's, not the website's route" || bad "$app host: $p reached '$r'"
     done
     c=$(code "$(at "/?q=%27%20OR%201%3D1--")"); [ "$c" = 403 ] && ok "$app host: SQL injection -> 403" || bad "$app host: SQLi gave $c"
@@ -290,6 +292,11 @@ if start On; then
     r=$(seen "$(at "/v1/driver/devices/$DID")"); [ "$r" = "api /v1/driver/devices/$DID" ] && ok "$app host: the device id arrives whole" || bad "$app host: device path reached '$r'"
     c=$(code -A sqlmap "$(at "/v1/driver/devices/$DID")"); [ "$c" = 403 ] && ok "$app host: a scanner on the device path -> 403" || bad "$app host: scanner on the device path gave $c"
   done
+  printf 'PMTiles-fake-map-file' > "$tmp/srv/tiles/tunisia.pmtiles"
+  hdr=$(curl -s -D - -o "$tmp/part" -H 'Range: bytes=0-6' "http://localhost:$BPORT/tiles/tunisia.pmtiles" | tr -d '\r')
+  { grep -q '^HTTP/1.1 206' <<< "$hdr" && [ "$(cat "$tmp/part")" = PMTiles ] && ! grep -qi '^access-control' <<< "$hdr"; } && ok "back office: a part of the map file -> 206, no CORS" || bad "back office: the map file gave $(head -n 1 <<< "$hdr")"
+  rm "$tmp/srv/tiles/tunisia.pmtiles"
+  c=$(code "http://localhost:$BPORT/tiles/tunisia.pmtiles"); [ "$c" = 404 ] && ok "back office: no map file -> 404" || bad "back office: no map file gave $c"
   hdr=$(curl -s -D - -o /dev/null "http://localhost:$BPORT/fr" | tr -d '\r')
   grep -qix 'x-robots-tag: noindex, nofollow' <<< "$hdr" && ok "back office: X-Robots-Tag noindex" || bad "back office: no X-Robots-Tag"
   { grep -qi '^x-content-type-options: nosniff' <<< "$hdr" && ! grep -qi '^strict-transport-security:' <<< "$hdr"; } && ok "back office: the common headers, no HSTS" || bad "back office: common headers or HSTS wrong"

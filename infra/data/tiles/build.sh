@@ -9,7 +9,7 @@ SOURCE="${TILES_SOURCE:-https://s3.us-west-2.amazonaws.com/us-west-2.opendata.so
 command -v pmtiles >/dev/null || { echo "pmtiles is not installed: https://github.com/protomaps/go-pmtiles/releases"; exit 1; }
 new="$OUT/tunisia.pmtiles.new"
 trap 'rm -f "$new"' EXIT
-# The box of Tunisia, the same as TUNISIA_BOUNDS in apps/web/src/lib/order/map-pin.ts. Zoom 15 has every street and building.
+# The box of Tunisia, the same as TUNISIA_BOUNDS in packages/domain/src/address/pin.ts. Zoom 15 has every street and building.
 pmtiles extract "$SOURCE" "$new" --bbox=7.4,30.2,11.7,37.6 --maxzoom=15
 pmtiles verify "$new"
 chmod 644 "$new"
