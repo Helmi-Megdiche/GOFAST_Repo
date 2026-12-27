@@ -50,6 +50,7 @@ import { DateTime, Money, Name } from "../format";
 import { useSession } from "../session";
 import { CallerCode } from "./caller-code";
 import { useRole } from "./order-actions";
+import { useOfferDelay } from "./offer-delay";
 import { FieldError, SlotSelect, useSlotLabel } from "./order-form-fields";
 import { PartyAddress } from "./party-address";
 import { ForbiddenPage, Loading, ReadError } from "./read-states";
@@ -111,6 +112,7 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
   const parcel = useTranslations("order.parcel");
   const service = useTranslations("order.service");
   const offers = useTranslations("offers");
+  const offerDelay = useOfferDelay(catalog.terms);
   const payments = useTranslations("order.review.payments");
   const apiErrors = useTranslations("apiErrors");
   const placeholders = useTranslations("placeholders");
@@ -661,7 +663,7 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
                       checked={form.service === offer.code}
                       onChange={() => patch({ service: offer.code })}
                       title={offers(`${offer.code}.name`)}
-                      description={offers(`${offer.code}.delay`)}
+                      description={offerDelay(offer.code)}
                     />
                   ))}
                 </div>
@@ -869,7 +871,7 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
   );
 }
 
-/** D8 (R309): the line the agent reads to the caller when the recipient will be asked for a code. */
+/** D8 (R401): the line the agent reads to the caller when the recipient will be asked for a code. */
 function CodeLine({ reason }: { reason: ReturnType<typeof codeReason> }) {
   const t = useTranslations("backoffice.orders.phoneOrder.handoverCode");
   if (reason === null) return null;

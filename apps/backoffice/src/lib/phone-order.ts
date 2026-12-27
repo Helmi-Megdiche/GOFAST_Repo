@@ -269,7 +269,7 @@ export const quoteKey = (
 export type CodeReason = { kind: "cod" } | { kind: "value"; thresholdMillimes: number };
 
 /**
- * D8 (R309): why the recipient will be asked for a code at handover, or null. The threshold is the one of the quote on screen. An amount
+ * D8 (R401): why the recipient will be asked for a code at handover, or null. The threshold is the one of the quote on screen. An amount
  * to collect (a merchant's) is said before the declared value.
  */
 export function codeReason(

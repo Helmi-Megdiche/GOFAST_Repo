@@ -263,7 +263,7 @@ const quoted = (threshold: number | null): Options => ({
 });
 const codeLine = (page: Page) => aside(page).getByText(/Un code sera demandé au destinataire/);
 
-test("D8 R309 no code line at the threshold, one above it", async ({ page }) => {
+test("D8 R401 no code line at the threshold, one above it", async ({ page }) => {
   await start(page, { ...quoted(100_000), tiles: false });
   await fillOrder(page);
   const value = region(page, "Colis et service").getByLabel(/^Valeur déclarée/);
@@ -278,7 +278,7 @@ test("D8 R309 no code line at the threshold, one above it", async ({ page }) => 
   );
 });
 
-test("D8 R309 with no threshold, no code line for a declared value", async ({ page }) => {
+test("D8 R401 with no threshold, no code line for a declared value", async ({ page }) => {
   await start(page, { ...quoted(null), tiles: false });
   await fillOrder(page);
   await region(page, "Colis et service")
@@ -289,7 +289,7 @@ test("D8 R309 with no threshold, no code line for a declared value", async ({ pa
   await expect(codeLine(page)).toHaveCount(0);
 });
 
-test("D8 R309 a parcel with an amount to collect has the code line of the amount", async ({
+test("D8 R401 a parcel with an amount to collect has the code line of the amount", async ({
   page,
 }) => {
   await start(page, {
@@ -321,6 +321,14 @@ test("CMD-02 #438 the open map, its worker and a pin break no rule of the policy
   await expect(pin(pickup(page))).toBeVisible();
   expect((await worker).url()).toContain("maplibre");
   expect(violations).toEqual([]);
+});
+
+test("FE-02 BO-04 the service cards say the delays of the settings, in words", async ({ page }) => {
+  await start(page);
+  const service = region(page, "Colis et service");
+  await expect(service).toContainText("Moins de 12 h après l'enlèvement");
+  await expect(service).toContainText("Dans la journée");
+  await expect(service).not.toContainText("{");
 });
 
 for (const locale of LOCALES) {

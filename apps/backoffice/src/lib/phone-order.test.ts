@@ -986,7 +986,7 @@ describe("CMD-02 D8: the pin of an address (R201)", () => {
   });
 });
 
-describe("D8 codeReason: when the caller is told the recipient gives a code at handover (R309)", () => {
+describe("D8 codeReason: when the caller is told the recipient gives a code at handover (R401)", () => {
   const quoted = (threshold: number | null) => ({ code_value_threshold_millimes: threshold });
   const reason = (
     over: Partial<PhoneOrderForm>,
