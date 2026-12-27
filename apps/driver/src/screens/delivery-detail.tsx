@@ -17,7 +17,7 @@ import {
 } from "@/components/pickup-parts";
 import { problemKey } from "@/lib/delivery-proof";
 import type { Mission } from "@/lib/data";
-import { parcelStateOf } from "@/lib/parcel-state";
+import { finishedPath, parcelStateOf } from "@/lib/parcel-state";
 
 /** AL09 (LIV-06, LIV-07): where to hand over, the cash to collect (read only), "Je suis arrivé", then each parcel: hand over, or the delivery is not possible. */
 export function DeliveryDetail({ mission }: { mission: Mission }) {
@@ -43,10 +43,7 @@ export function DeliveryDetail({ mission }: { mission: Mission }) {
   // The final check of the last parcel came back: the mission is done (AL13).
   useEffect(() => {
     if (finished !== null)
-      void navigate(
-        `/${locale}/missions/${mission.id}/${finished.cashMillimes !== null && !finished.cashEntered ? "especes" : "termine"}`,
-        { replace: true },
-      );
+      void navigate(finishedPath(locale, mission.id, finished), { replace: true });
   }, [finished, navigate, locale, mission.id]);
 
   const label: Record<string, string> = {

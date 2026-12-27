@@ -67,6 +67,8 @@ export type DeliveryMemory = {
   problems: StoredProblem[];
   /** The delivery ended. False when its cash is entered already: there is nothing more to ask. */
   finish(missionId: string, finished: FinishedDelivery): boolean;
+  /** AL12 has nothing to ask for this mission: nothing is queued. */
+  noCash(missionId: string): void;
   finished(missionId: string): StoredFinished | null;
   /** LIV-08: the finished missions whose cash the driver has not entered yet (AL12). */
   cashDue: { missionId: string; trackingCode: string }[];
@@ -157,6 +159,7 @@ export function useDeliveryMemory(deps: SenderDeps & { driverId: string }): Deli
       problems: Object.values(state.problems),
       clearProblem: (missionId, parcelId) => sender.clearProblem(missionId, parcelId),
       finish: (missionId, finished) => sender.finish(missionId, finished),
+      noCash: (missionId) => sender.noCash(missionId),
       finished: (missionId) => state.finished[missionId] ?? null,
       cashDue: Object.entries(state.finished)
         .filter(([, done]) => done.cashMillimes !== null && !done.cashEntered)

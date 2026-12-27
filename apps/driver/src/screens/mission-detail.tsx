@@ -17,6 +17,7 @@ import {
 } from "@/components/pickup-parts";
 import type { Mission } from "@/lib/data";
 import { DeliveryDetail } from "@/screens/delivery-detail";
+import { finishedPath } from "@/lib/parcel-state";
 
 /** AL06 (LIV-05, pickup mission): where to go, what to collect, then "Je suis arrivé" and, once arrived, the scan or "Collecte impossible". */
 export function PickupDetail({ mission }: { mission: Mission }) {
@@ -149,12 +150,7 @@ export function MissionDetailScreen() {
   // The final check of the last parcel came back and the list no longer holds the mission: AL13, not "this mission no longer exists".
   const finished = delivery.finished(id);
   if (mission === null && finished !== null)
-    return (
-      <Navigate
-        to={`/${locale}/missions/${id}/${finished.cashMillimes !== null && !finished.cashEntered ? "especes" : "termine"}`}
-        replace
-      />
-    );
+    return <Navigate to={finishedPath(locale, id, finished)} replace />;
   return (
     <MissionGate mission={mission}>
       {(m) => (m.kind === "pickup" ? <PickupDetail mission={m} /> : <DeliveryDetail mission={m} />)}

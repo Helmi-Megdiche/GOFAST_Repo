@@ -6892,6 +6892,8 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.cashEntry.noteLabel` | تعليق | Commentaire | [ ] |
 | `driverApp.cashEntry.noteMissing` | أضف تعليقًا. | Ajoutez un commentaire. | [ ] |
 | `driverApp.cashEntry.or` | أو | ou | [ ] |
+| `driverApp.cashEntry.partialNote` | دون احتساب الطرود غير المسلَّمة. | Sans les colis non remis. | [ ] |
+| `driverApp.cashEntry.partialWaiting` | لم يتم تسليم أحد الطرود. سيظهر المبلغ الدقيق بعد ردّ الخادم. احتفظ بالمال المستلم: يبقى تسجيله متاحًا ضمن مهماتك. | Un colis n'a pas été remis. Le montant exact s'affichera quand le serveur aura répondu. Gardez l'argent reçu : la saisie reste proposée dans vos missions. | [ ] |
 | `driverApp.cashEntry.reason.noChange` | لا توجد فكّة لإرجاعها | Pas de monnaie à rendre | [ ] |
 | `driverApp.cashEntry.reason.other` | أخرى (التعليق إلزامي) | Autre (commentaire obligatoire) | [ ] |
 | `driverApp.cashEntry.reason.paidLess` | دُفع أقل من المتوقع | Payé moins que prévu | [ ] |

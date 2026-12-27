@@ -227,6 +227,14 @@ describe("T27 FIN-06 R607: the cash is recorded when the last parcel is handed o
       ],
     });
     expect(failed.statusCode).toBe(200);
+    // What the phone reads to open AL12: the mission total, failed parcel included, and who was handed over.
+    expect(failed.json()).toMatchObject({ status: "finished", cash_to_collect_millimes: 62000 });
+    expect(
+      failed
+        .json()
+        .parcels.items.map((i: any) => i.outcome)
+        .sort(),
+    ).toEqual(["delivered", "failed"]);
 
     const { items, detail } = await sessions(d);
     expect(items).toHaveLength(1);
@@ -240,6 +248,20 @@ describe("T27 FIN-06 R607: the cash is recorded when the last parcel is handed o
       ["cod", 30000, mission],
       ["freight", 12000, mission],
     ]);
+    // AL12: the amount the driver types is taken against what is due, not the mission total.
+    const entered = await env.app.inject({
+      method: "POST",
+      url: `/v1/missions/${mission}/cash`,
+      remoteAddress: "127.0.0.1",
+      headers: {
+        authorization: `Bearer ${d.bearer}`,
+        origin: ORIGIN,
+        "idempotency-key": randomUUID(),
+      },
+      payload: { collected_millimes: 40000, reason: "paidLess" },
+    });
+    expect(entered.statusCode).toBe(200);
+    expect(entered.json()).toMatchObject({ expected_millimes: 42000, collected_millimes: 40000 });
   });
 
   it("T27 a finish by someone other than the mission's driver (another account signed in) records nothing and does not fail", async () => {
