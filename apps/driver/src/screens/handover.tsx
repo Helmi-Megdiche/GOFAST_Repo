@@ -3,7 +3,9 @@ import { Link, Navigate, useParams } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { millimesInputText, parseMillimes } from "@fastgo/domain";
 import { formatDate } from "@fastgo/i18n";
-import { Alert, Button, Field, Icon, Input, Ltr, Textarea } from "@fastgo/ui";
+import { Alert, Field, Icon, Input, Ltr, Textarea } from "@fastgo/ui";
+import { BigAmount } from "@/components/big-amount";
+import { BigButton } from "@/components/big-button";
 import { DateTime, Money } from "@/components/format";
 import { useMissions } from "@/components/missions-provider";
 import { StepHeading } from "@/components/pickup-parts";
@@ -193,9 +195,9 @@ function Declare({
           {alert}
         </Alert>
       )}
-      <Button type="submit" size="lg" fullWidth disabled={busy || queued}>
+      <BigButton type="submit" disabled={busy || queued}>
         {busy ? t("sending") : t("declare")}
-      </Button>
+      </BigButton>
     </form>
   );
 }
@@ -205,11 +207,13 @@ function Waiting({ session }: { session: CashSession }) {
   return (
     <div className="flex flex-col items-center gap-4 text-center">
       <p className="text-lg font-semibold">{t("waitingTitle")}</p>
-      <div>
+      <div className="self-stretch">
         <p className="text-sm text-muted">{t("waitingAmount")}</p>
-        <p className="font-display text-4xl font-bold" data-testid="declared">
-          <Money millimes={session.declaredMillimes ?? 0} />
-        </p>
+        <BigAmount
+          millimes={session.declaredMillimes ?? 0}
+          className="font-display text-5xl font-bold"
+          testId="declared"
+        />
       </div>
       <p className="text-sm" role="status">
         {t("waitingBody")}
@@ -311,24 +315,18 @@ function Counted({
           <Field label={t("disagreeLabel")} error={error ?? undefined}>
             <Textarea rows={3} value={reason} onChange={(event) => setReason(event.target.value)} />
           </Field>
-          <Button size="lg" fullWidth disabled={busy} onClick={() => void answer(false)}>
+          <BigButton disabled={busy} onClick={() => void answer(false)}>
             {t("disagreeSend")}
-          </Button>
+          </BigButton>
         </div>
       ) : (
         <div className="flex flex-col gap-2">
-          <Button size="lg" fullWidth disabled={busy} onClick={() => void answer(true)}>
+          <BigButton disabled={busy} onClick={() => void answer(true)}>
             {t("agree")}
-          </Button>
-          <Button
-            variant="secondary"
-            size="lg"
-            fullWidth
-            disabled={busy}
-            onClick={() => setDisagreeing(true)}
-          >
+          </BigButton>
+          <BigButton variant="secondary" disabled={busy} onClick={() => setDisagreeing(true)}>
             {t("disagree")}
-          </Button>
+          </BigButton>
         </div>
       )}
     </div>

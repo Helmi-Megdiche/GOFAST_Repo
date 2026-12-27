@@ -44,7 +44,7 @@ export function ScreenHeader({
         }}
         className={cn(
           "inline-flex size-12 flex-none cursor-pointer items-center justify-center rounded-full text-ink",
-          overlay && "bg-surface shadow-md",
+          overlay && "bg-surface shadow-card",
         )}
       >
         <Icon name={close ? "x" : "al"} />

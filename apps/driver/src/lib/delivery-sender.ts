@@ -538,8 +538,15 @@ export class DeliverySender {
     return true;
   }
 
-  /** The server holds no cash for this finished mission: AL12 has nothing to enter, nothing is queued. */
+  /**
+   * The server holds no cash for this finished mission: AL12 has nothing to enter, nothing is queued. Not while an action of either tab
+   * waits: the mission may not be finished there yet.
+   */
   noCash(missionId: string): void {
+    const waits = [...this.state.items, ...this.foreign].some(
+      (i) => i.kind !== "cash" && i.missionId === missionId,
+    );
+    if (waits) return;
     this.update((s) => {
       const done = s.finished[missionId];
       if (done === undefined) return s;

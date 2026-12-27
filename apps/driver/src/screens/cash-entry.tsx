@@ -3,8 +3,9 @@ import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { parseMillimes } from "@fastgo/domain";
 import { formatMillimes } from "@fastgo/i18n";
-import { Alert, Button, Field, Input, Ltr, Select, Textarea } from "@fastgo/ui";
-import { Money } from "@/components/format";
+import { Alert, Field, Input, Ltr, Select, Textarea } from "@fastgo/ui";
+import { BigAmount } from "@/components/big-amount";
+import { BigButton } from "@/components/big-button";
 import { useMissions } from "@/components/missions-provider";
 import { StepHeading } from "@/components/pickup-parts";
 import { MISSION_CASH_REASONS, cashPort, type MissionCashReason } from "@/lib/data";
@@ -130,7 +131,7 @@ export function CashEntryScreen() {
   }
 
   if (expected === null) {
-    const loading = !waiting && recorded !== "failed";
+    const loading = !waiting && recorded === null;
     return (
       <div className="flex flex-1 flex-col gap-4 bg-surface px-4 py-6">
         <StepHeading>{t("title")}</StepHeading>
@@ -143,19 +144,17 @@ export function CashEntryScreen() {
             <Alert tone="info" className="text-start">
               {t("partialWaiting")}
             </Alert>
-            <Button
-              size="lg"
-              fullWidth
+            <BigButton
               onClick={() => {
                 setRecorded(null);
                 void delivery.retry().then(() => setReads((n) => n + 1));
               }}
             >
               {to("retry")}
-            </Button>
-            <Button as={Link} to={`/${locale}/missions`} size="lg" fullWidth variant="secondary">
+            </BigButton>
+            <BigButton as={Link} to={`/${locale}/missions`} variant="secondary">
               {to("back")}
-            </Button>
+            </BigButton>
           </>
         )}
       </div>
@@ -204,14 +203,14 @@ export function CashEntryScreen() {
       <StepHeading>{t("title")}</StepHeading>
       <div className="flex flex-col items-center gap-1 rounded-2xl border border-line bg-orange-light p-4 text-center">
         <p className="text-sm">{t("toCollect")}</p>
-        <p className="font-display text-4xl font-bold" data-testid="expected">
-          <Money millimes={expected} />
-        </p>
+        <BigAmount
+          millimes={expected}
+          className="font-display text-4xl font-bold"
+          testId="expected"
+        />
       </div>
       {partial ? <p className="-mt-2 text-center text-xs text-muted">{t("partialNote")}</p> : null}
-      <Button size="lg" fullWidth onClick={() => finish(null)}>
-        {t("asExpected")}
-      </Button>
+      <BigButton onClick={() => finish(null)}>{t("asExpected")}</BigButton>
       <div className="flex items-center gap-2 text-xs text-muted" aria-hidden="true">
         <hr className="flex-1 border-line" />
         <span>{t("or")}</span>
@@ -258,9 +257,9 @@ export function CashEntryScreen() {
             })}
           </p>
         )}
-        <Button type="submit" variant="secondary" size="lg" fullWidth>
+        <BigButton type="submit" variant="secondary">
           {t("submitDifferent")}
-        </Button>
+        </BigButton>
       </form>
       <p className="text-center text-xs text-muted">
         {t(done.kind === "delivery" ? "recipientSees" : "senderSees")}

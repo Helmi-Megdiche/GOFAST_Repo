@@ -1458,6 +1458,17 @@ describe("LIV-08 LIV-10 cash of a delivery with a failed parcel", () => {
     expect(row(sender)).toMatchObject({ failed: "some" });
   });
 
+  it("LIV-08 'nothing to enter' is not believed while an action of the mission waits", async () => {
+    server.offline = true;
+    const sender = app();
+    const failed = send(sender, failure("m1", ["p2"], 1), { mission });
+    await vi.waitFor(() => expect(failed.out).not.toBeNull());
+    const got = send(sender, photo("m1", "p1", 2), { mission });
+    await vi.waitFor(() => expect(got.out).toMatchObject({ kind: "kept", due: true }));
+    sender.noCash("m1");
+    expect(row(sender)).toMatchObject({ cashEntered: false });
+  });
+
   it("LIV-08 a row whose cash is entered stays as it is", async () => {
     const sender = app();
     await handOver(sender);
