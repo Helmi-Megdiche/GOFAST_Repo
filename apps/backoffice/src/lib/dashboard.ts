@@ -2,11 +2,13 @@ import type { components } from "@fastgo/contract";
 import type { ApiClient } from "./api";
 import type { Failure } from "./orders";
 
-// 26d BO-01 DR01 DR02: the read of GET /v1/dashboard and the arithmetic the screen does on it. The API sends counts, never percentages
+// 26d BO-01 DR01 DR02: the reads of GET /v1/dashboard and of its money, and the arithmetic the screen does on it. The API sends counts, never percentages
 // (RV-13): the screen computes them, and whatever the API cannot compute yet is null and is shown as "not available yet", never as 0.
 
 export type Dashboard = components["schemas"]["Dashboard"];
 export type DashboardAnswer = { status: "ok"; dashboard: Dashboard } | Failure;
+export type DashboardMoney = components["schemas"]["DashboardMoney"];
+export type DashboardMoneyAnswer = { status: "ok"; money: DashboardMoney } | Failure;
 
 export const PERIODS = ["today", "7d", "30d"] as const;
 export type Period = (typeof PERIODS)[number];
@@ -24,6 +26,17 @@ export async function fetchDashboard(client: ApiClient, period: Period): Promise
   try {
     const { data, response } = await client.GET("/v1/dashboard", { params: { query: { period } } });
     if (response.ok && data) return { status: "ok", dashboard: data };
+    return { status: failure(response.status) };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+/** GET /v1/dashboard/money (DR02), apart from the counters; the failures are those of `fetchDashboard`. */
+export async function fetchDashboardMoney(client: ApiClient): Promise<DashboardMoneyAnswer> {
+  try {
+    const { data, response } = await client.GET("/v1/dashboard/money");
+    if (response.ok && data) return { status: "ok", money: data };
     return { status: failure(response.status) };
   } catch {
     return { status: "unavailable" };

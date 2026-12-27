@@ -1583,6 +1583,8 @@
       "filters": {
         "all": "Toutes",
         "inProgress": "En cours ({count})",
+        "inProgressNoCount": "En cours",
+        "deliveryFailed": "Livraisons ratées",
         "delivered": "Livrées",
         "failed": "Échecs et retours"
       },
@@ -1608,6 +1610,7 @@
       "emptyText": "Vos commandes apparaîtront ici.",
       "order": "Commander",
       "noResults": "Aucune commande ne correspond à votre recherche.",
+      "noFailedDelivery": "Aucune livraison ratée n'attend de décision.",
       "error": {
         "title": "Impossible de charger vos commandes.",
         "retry": "Réessayer"
@@ -4017,7 +4020,10 @@
         "cod": "COD à reverser",
         "codDetail": "État actuel",
         "note": "Ces montants ne suivent pas la période choisie ci-dessus. Ce sont les mêmes que sur l'écran Direction.",
-        "link": "Voir l'écran Direction"
+        "link": "Voir l'écran Direction",
+        "loading": "Lecture des montants…",
+        "error": "Les montants n'ont pas pu être lus. Réessayez dans un instant.",
+        "readAt": "Montants lus à <time></time>."
       },
       "atRisk": {
         "title": "Commandes à risque",
@@ -9834,7 +9840,9 @@
       "newTotal": "Votre caisse passera à <amount></amount>.",
       "amountZero": "Le montant doit être d'au moins 0,001 TND.",
       "recipientSees": "Le destinataire verra ce montant comme reçu sur son lien de suivi.",
-      "senderSees": "L'expéditeur verra ce montant comme reçu dans sa commande, s'il a un compte."
+      "senderSees": "L'expéditeur verra ce montant comme reçu dans sa commande, s'il a un compte.",
+      "partialNote": "Sans les colis non remis.",
+      "partialWaiting": "Un colis n'a pas été remis. Le montant exact s'affichera quand le serveur aura répondu. Gardez l'argent reçu : la saisie reste proposée dans vos missions."
     },
     "offline": {
       "bannerTitle": "{count, plural, one {# action en attente d'envoi} other {# actions en attente d'envoi}}",
@@ -10546,7 +10554,7 @@
     "newOrder": "Nouvelle commande",
     "loading": "Chargement de vos chiffres…",
     "failedAlert": "{count, plural, one {# colis attend une décision.} other {# colis attendent une décision.}}",
-    "failedDetail": "Livraisons en échec : nouvelle tentative ou retour.",
+    "failedDetail": "Livraisons ratées : nouvelle tentative ou retour.",
     "inProgress": "Colis en cours",
     "toCollect": "{count, plural, one {# à collecter aujourd'hui} other {# à collecter aujourd'hui}}",
     "rate": "Taux de livraison",

@@ -47,6 +47,13 @@
   --text-xl--line-height: 1.25;
   --text-2xl: 26px;
   --text-2xl--line-height: 1.2;
+  /* The driver app's big amounts (AL16, AL12, AL17). */
+  --text-3xl: 36px;
+  --text-3xl--line-height: 1.1;
+  --text-4xl: 40px;
+  --text-4xl--line-height: 1.1;
+  --text-5xl: 44px;
+  --text-5xl--line-height: 1.1;
 
   --shadow-card: 0 12px 32px rgba(10, 13, 18, 0.35);
   --shadow-offset: 8px 8px 0 var(--fg-navy-deep);

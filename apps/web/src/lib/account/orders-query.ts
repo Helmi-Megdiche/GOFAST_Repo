@@ -8,11 +8,13 @@ const SLUG_TO_FILTER: Record<string, Exclude<OrderFilter, "all">> = {
   "en-cours": "inProgress",
   livrees: "delivered",
   echecs: "failed",
+  "remise-ratee": "deliveryFailed",
 };
 const FILTER_TO_SLUG: Record<Exclude<OrderFilter, "all">, string> = {
   inProgress: "en-cours",
   delivered: "livrees",
   failed: "echecs",
+  deliveryFailed: "remise-ratee",
 };
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -28,6 +30,11 @@ export function parseOrdersQuery(params: { get(name: string): string | null }): 
     q: (params.get("q") ?? "").trim().slice(0, MAX_SEARCH_LENGTH),
     page: Number.isInteger(page) && page >= 1 ? Math.min(page, MAX_PAGE) : 1,
   };
+}
+
+/** R503: the failed-deliveries filter is the merchant space's; elsewhere its address reads as "all". */
+export function inSpace(query: OrdersQuery, merchant: boolean): OrdersQuery {
+  return !merchant && query.filter === "deliveryFailed" ? { ...query, filter: "all" } : query;
 }
 
 /** The URL parameters of a query: defaults are left out, so "all orders" is a clean URL. */

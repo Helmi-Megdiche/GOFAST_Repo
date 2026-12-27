@@ -6,8 +6,11 @@ import type { OrderStatus } from "./states";
  * both feed it rows and get the same page (same filters, search, months and counts).
  */
 
-/** Chips of C02: "en cours", "livrées", "échecs et retours". A canceled order shows under "all" only. */
-export type OrderFilter = "all" | "inProgress" | "delivered" | "failed";
+/**
+ * Chips of C02: "en cours", "livrées", "échecs et retours". A canceled order shows under "all" only.
+ * `deliveryFailed` (R503, merchant only) is about the parcels, not the order's state.
+ */
+export type OrderFilter = "all" | "inProgress" | "delivered" | "failed" | "deliveryFailed";
 
 export const IN_PROGRESS: readonly OrderStatus[] = [
   "received",
@@ -16,7 +19,8 @@ export const IN_PROGRESS: readonly OrderStatus[] = [
   "picked_up",
   "in_transit",
 ];
-const FILTER_STATES: Record<Exclude<OrderFilter, "all">, readonly OrderStatus[]> = {
+type StatusFilter = Exclude<OrderFilter, "all" | "deliveryFailed">;
+const FILTER_STATES: Record<StatusFilter, readonly OrderStatus[]> = {
   inProgress: IN_PROGRESS,
   delivered: ["delivered"],
   failed: ["pickup_failed", "partially_delivered", "returned", "lost"],
@@ -35,6 +39,8 @@ export type OrderRow = {
   codTotalMillimes: number;
   /** R208: a new price waits for the merchant's answer; absent otherwise. */
   priceToAnswer?: boolean;
+  /** R503: a parcel's delivery failed and waits for a decision; absent otherwise. */
+  deliveryFailed?: true;
   /** APP-05: the estimated arrival, for the Android app's list. */
   etaUtc?: string | null;
 };
@@ -69,7 +75,8 @@ export type OrdersPage = {
   total: number;
   /** Orders of the account, whatever the filter. */
   accountTotal: number;
-  inProgressCount: number;
+  /** Null when the rows read cannot tell (the `deliveryFailed` read holds those orders only). */
+  inProgressCount: number | null;
   /** Months with at least one order, newest first, "YYYY-MM". */
   months: string[];
   page: number;
@@ -174,8 +181,13 @@ export function buildOrdersPage(
   const needle = plain(query.q);
   const open: readonly OrderStatus[] = forApp ? [...IN_PROGRESS, "pickup_failed"] : IN_PROGRESS;
   const states = { ...FILTER_STATES, inProgress: open };
-  const inFilter = (row: OrderRow) =>
-    query.filter === "all" || states[query.filter].includes(row.status);
+  const failedOnly = query.filter === "deliveryFailed";
+  const inFilter = (row: OrderRow) => {
+    if (query.filter === "all") return true;
+    // The flag, not the source's word for it (RV-32): a lost server filter shows no other order.
+    if (query.filter === "deliveryFailed") return row.deliveryFailed === true;
+    return states[query.filter].includes(row.status);
+  };
   const matching = all.filter(
     (row) =>
       inFilter(row) &&
@@ -189,7 +201,7 @@ export function buildOrdersPage(
     rows: matching.slice((page - 1) * pageSize, page * pageSize),
     total: matching.length,
     accountTotal: all.length,
-    inProgressCount: all.filter((row) => open.includes(row.status)).length,
+    inProgressCount: failedOnly ? null : all.filter((row) => open.includes(row.status)).length,
     months: [...new Set(all.map((row) => monthOf(row.createdAt)))],
     page,
     pages,

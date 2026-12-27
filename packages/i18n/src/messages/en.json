@@ -1583,6 +1583,8 @@
       "filters": {
         "all": "All",
         "inProgress": "In progress ({count})",
+        "inProgressNoCount": "In progress",
+        "deliveryFailed": "Failed deliveries",
         "delivered": "Delivered",
         "failed": "Failures and returns"
       },
@@ -1608,6 +1610,7 @@
       "emptyText": "Your orders will show here.",
       "order": "Order a delivery",
       "noResults": "No order matches your search.",
+      "noFailedDelivery": "No failed delivery is waiting for a decision.",
       "error": {
         "title": "We could not load your orders.",
         "retry": "Try again"
@@ -4017,7 +4020,10 @@
         "cod": "COD to pay out",
         "codDetail": "Current state",
         "note": "These amounts do not follow the period chosen above. They are the same as on the Executive view screen.",
-        "link": "Open the Executive view"
+        "link": "Open the Executive view",
+        "loading": "Reading the amounts…",
+        "error": "The amounts could not be read. Try again in a moment.",
+        "readAt": "Amounts read at <time></time>."
       },
       "atRisk": {
         "title": "Orders at risk",
@@ -9834,7 +9840,9 @@
       "newTotal": "Your cash will be <amount></amount>.",
       "amountZero": "The amount must be at least 0.001 TND.",
       "recipientSees": "The recipient will see this amount as a receipt on their tracking link.",
-      "senderSees": "The sender will see this amount as a receipt in their order, if they have an account."
+      "senderSees": "The sender will see this amount as a receipt in their order, if they have an account.",
+      "partialNote": "Undelivered parcels are not counted.",
+      "partialWaiting": "A parcel was not delivered. The exact amount will show once the server has answered. Keep the cash you received: the entry stays offered in your missions."
     },
     "offline": {
       "bannerTitle": "{count, plural, one {# action waiting to be sent} other {# actions waiting to be sent}}",

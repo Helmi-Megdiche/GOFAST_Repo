@@ -171,7 +171,7 @@
   "BO-01": {
    "state": "done",
    "name": "Dashboard",
-   "note": "Alerts are kept in a list (/alertes) with the open count on every page. The money block shows the figures of A30 (ZB4)"
+   "note": "Alerts are kept in a list (/alertes) with the open count on every page. The money block shows the figures of A30 (ZB4), read on their own at most once a minute (WA6)"
   },
   "BO-02": {
    "state": "done",
@@ -265,7 +265,7 @@
   "LIV-08": {
    "state": "done",
    "name": "Cash entry and receipt",
-   "note": "The recipient reads their receipt on the link, the sender theirs on the order page (QA2). On screen, no PDF. No receipt when the driver never enters the cash"
+   "note": "The recipient reads their receipt on the link, the sender theirs on the order page (QA2). On screen, no PDF. No receipt when the driver never enters the cash. Asked also when the last parcel fails after others were handed over (WC5)"
   },
   "LIV-09": {
    "state": "done",
@@ -614,6 +614,20 @@
    "title": "Fleet: a replaced odometer is recorded with the last km of the old one and a reason, and the planned maintenance keeps its km left (GES-07, level 2)",
    "state": "done",
    "prs": [691]
+  },
+  {
+   "id": "WA6",
+   "group": "jan15",
+   "title": "Dashboard: the three money figures are read at most once a minute, apart from the counters, and a failed money read no longer takes the page down (BO-01, GES-04)",
+   "state": "done",
+   "prs": [695]
+  },
+  {
+   "id": "WC6",
+   "group": "jan15",
+   "title": "Merchant home: \"parcels need a decision\" links to the orders concerned, with a filter for failed deliveries whatever their date (PRO-02, R503)",
+   "state": "done",
+   "prs": [695]
   },
   {
    "id": "S13",

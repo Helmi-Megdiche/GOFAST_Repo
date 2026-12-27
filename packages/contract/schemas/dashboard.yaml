@@ -127,15 +127,15 @@ DashboardToHandle:
 DashboardMoney:
   type: object
   description: >-
-    DR02. Present in the dashboard only for management, operations and admin on this route; absent for every other role. The three amounts
-    are the figures of getIndicators (screen A30) for `month`, read with the same clock as the rest of the dashboard (`generated_at`), from
-    the same calculation. They do not follow `period`: the revenue is by month (PROVISIONAL: the cahier says nothing, and the monthly
-    billing has no day) and the two COD amounts are the state at `generated_at`.
-  required: [month, revenue_millimes, cod_with_drivers_millimes, cod_to_pay_out_millimes]
+    DR02. The answer of getDashboardMoney: the money of screen A01, apart from the counters of getDashboard. The three amounts are the
+    figures of getIndicators (screen A30) for `month`, from the same calculation, as read at `read_at`. The revenue is by month
+    (PROVISIONAL: the cahier says nothing, and the monthly billing has no day) and the two COD amounts are the state at `read_at`.
+    PROVISIONAL: each API process reads them at most once a minute and answers the same figures meanwhile.
+  required: [month, revenue_millimes, cod_with_drivers_millimes, cod_to_pay_out_millimes, read_at]
   additionalProperties: false
   properties:
     month:
-      description: The Africa/Tunis month of `generated_at`.
+      description: The Africa/Tunis month of `read_at`.
       $ref: "indicators.yaml#/IndicatorMonth"
     revenue_millimes:
       description: >-
@@ -149,6 +149,9 @@ DashboardMoney:
     cod_to_pay_out_millimes:
       description: "`cod.to_pay_out_millimes` of getIndicators (R707, R708)."
       $ref: "common.yaml#/Money"
+    read_at:
+      description: When the figures were read; up to one minute before the answer.
+      $ref: "common.yaml#/UtcTimestamp"
 AtRiskOrder:
   type: object
   description: An order that is late or has no driver. It carries no phone number or address.
@@ -200,10 +203,6 @@ Dashboard:
         - type: "null"
     drivers: { $ref: "#/DashboardDrivers" }
     to_handle: { $ref: "#/DashboardToHandle" }
-    money:
-      description: DR02 roles only; absent for the others.
-      x-roles: [management, operations, admin]
-      $ref: "#/DashboardMoney"
     at_risk:
       description: >-
         Up to 10 orders, late or with no driver (`confirmed` with no pickup mission in `proposed`, `accepted` or `arrived`, as `to_handle.unassigned`), ordered by `eta_at` ascending (the most late first), nulls last, then `created_at` ascending (oldest order first), then `id` ascending.

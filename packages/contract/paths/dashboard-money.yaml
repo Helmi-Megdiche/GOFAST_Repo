@@ -1,0 +1,21 @@
+get:
+  operationId: getDashboardMoney
+  summary: The money of the back-office dashboard (screen A01)
+  description: >-
+    BO-01, GES-04, DR02. Read only, addition to the cahier. The revenue of the Tunis month, the COD the drivers hold and the COD to pay
+    out, the same figures as getIndicators for the same roles. Apart from getDashboard, so that a slow or failed money read never holds
+    the counters. The amounts are company totals, the same for every role that may read them. PROVISIONAL (the cahier gives no value):
+    at most one read a minute per API process; `read_at` says when the figures were read.
+  tags: [dashboard]
+  x-roles: [management, operations, accountant, admin]
+  x-replay: none
+  x-cahier: addition
+  responses:
+    "200":
+      description: The figures.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/dashboard.yaml#/DashboardMoney" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

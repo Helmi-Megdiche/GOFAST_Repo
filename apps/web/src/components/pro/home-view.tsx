@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Alert, Card, KpiTile, Ltr } from "@fastgo/ui";
+import { Alert, Button, Card, KpiTile, Ltr } from "@fastgo/ui";
 import { useLoader } from "@/components/account/use-loader";
 import { Money } from "@/components/money";
 import { Link } from "@/i18n/navigation";
@@ -20,6 +20,7 @@ import { CodDue, ShareBar, amountTag } from "./parts";
  */
 export function HomeView() {
   const t = useTranslations("merchantHome");
+  const m = useTranslations("merchantOrders");
   // H5: the money tiles are the admins'. A `user` asks for no balance.
   const admin = useSession()?.role === "admin";
   const figures = useLoader(
@@ -48,8 +49,20 @@ export function HomeView() {
       ) : null}
       {data && data.parcels.delivery_failed > 0 ? (
         <Alert tone="warning">
-          <strong>{t("failedAlert", { count: data.parcels.delivery_failed })}</strong>{" "}
-          {t("failedDetail")}
+          <span className="flex flex-wrap items-center justify-between gap-2">
+            <span>
+              <strong>{t("failedAlert", { count: data.parcels.delivery_failed })}</strong>{" "}
+              {t("failedDetail")}
+            </span>
+            <Button
+              as={Link}
+              href="/pro/commandes?statut=remise-ratee"
+              size="sm"
+              variant="secondary"
+            >
+              {m("viewOrders")}
+            </Button>
+          </span>
         </Alert>
       ) : null}
       {figures.state.status === "error" ? (
