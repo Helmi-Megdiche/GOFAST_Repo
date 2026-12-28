@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { BackofficeRole } from "@fastgo/domain";
 import type { Locale } from "@fastgo/i18n";
@@ -17,6 +17,7 @@ import {
 import { parseAmount } from "@/lib/invoices";
 import { CreditStatusBadge } from "../invoices/shared";
 import { LINK } from "../merchants/shared";
+import { useHeldFocus } from "../use-step";
 import { SideCard, useClaimStep } from "./shared";
 
 /** A16 "Geste commercial" (R802, R803, DR22): what is left, the claim's credit notes, and the proposal of customer service. */
@@ -104,6 +105,8 @@ function ProposeForm({
   const { busy, error, unsure, run } = useClaimStep<unknown>();
   // Changed values would make a second proposal while the first may be saved (R202).
   const locked = busy || unsure;
+  const send = useId();
+  useHeldFocus({ busy, locked: unsure }, send);
   // The first invoice that can still be credited, until another one is picked.
   const invoice =
     credit.invoices.find((i) => i.id === invoiceId) ??
@@ -191,6 +194,7 @@ function ProposeForm({
             />
           </Field>
           <Button
+            id={send}
             variant="secondary"
             disabled={busy}
             aria-busy={busy}

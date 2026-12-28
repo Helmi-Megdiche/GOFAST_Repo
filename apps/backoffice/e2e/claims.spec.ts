@@ -360,6 +360,20 @@ for (const [{ code: locale, dir }, t] of [
   });
 }
 
+test("R202 R802: a refused credit note proposal gives the focus back to its button", async ({
+  page,
+}) => {
+  const { api } = await signIn(page, "customer_service", { invoices: 2 });
+  await page.goto("/fr/reclamations/T-2041");
+  await credit(page).getByLabel("Montant proposé (TND)").fill("60");
+  await credit(page).getByLabel("Motif").fill("Article abîmé");
+  api.state.refuseCredit = "exceedsInvoice";
+  const submit = credit(page).getByRole("button", { name: "Proposer un avoir" });
+  await submit.click();
+  await expect(credit(page)).toContainText("Le montant dépasse ce qui reste à créditer");
+  await expect(submit).toBeFocused();
+});
+
 test("DR22 R802: customer service proposes a credit note linked to the claim, never above the maximum", async ({
   page,
 }) => {
