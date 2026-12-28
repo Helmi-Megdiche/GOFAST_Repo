@@ -4,8 +4,9 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { localeLabels, switcherOrder, type Locale } from "@fastgo/i18n";
-import { LanguageSwitcher } from "@fastgo/ui";
+import { cn, LanguageSwitcher } from "@fastgo/ui";
 import { Link, usePathname } from "@/i18n/navigation";
+import { arabicLabelFont } from "./arabic-label-font";
 
 type Variant = "on-dark" | "on-light";
 
@@ -67,7 +68,7 @@ function Switcher({ variant, search }: { variant: Variant; search: string }) {
               profilePort().saveLocaleIfSignedIn(item.code as Locale),
             );
           }}
-          className={className}
+          className={cn(className, arabicLabelFont(item.code, locale))}
         >
           {children}
         </Link>
