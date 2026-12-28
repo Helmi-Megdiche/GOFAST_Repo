@@ -3,13 +3,15 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
+    "./brand": "./src/brand.ts",
     "./locales": "./src/locales.ts",
     "./format": "./src/format/index.ts",
-    "./messages/fr.json": "./src/messages/fr.json",
-    "./messages/en.json": "./src/messages/en.json",
-    "./messages/ar.json": "./src/messages/ar.json"
+    "./fr": "./src/fr.ts",
+    "./en": "./src/en.ts",
+    "./ar": "./src/ar.ts"
   },
   "scripts": {
     "lint": "eslint .",

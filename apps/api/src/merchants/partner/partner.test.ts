@@ -13,6 +13,7 @@ import {
   PartnerOrdersService,
   partnerField,
 } from "./partner-orders.service.ts";
+import { brandText } from "@fastgo/i18n/brand";
 
 const PARTNER_OPERATIONS = [
   "answerPartnerWeightPrice",
@@ -40,7 +41,7 @@ describe("RV-07 the limits written in the texts", () => {
       `../../../../../packages/i18n/src/messages/${locale}.json`,
       import.meta.url,
     );
-    const { apiDocs, apiKeys } = JSON.parse(readFileSync(file, "utf8"));
+    const { apiDocs, apiKeys } = JSON.parse(brandText(readFileSync(file, "utf8")));
     const numbers = (text: string) =>
       (text.replace(/<[^>]*>/g, "").match(/\d+/g) ?? []).map(Number);
     const P = PROVISIONAL;

@@ -1,3 +1,4 @@
+import { BRAND } from "@fastgo/i18n/brand";
 import { connectOperator } from "../db/operator.ts";
 import { encryptSecret, newSecret, otpauthUri, parseTotpKey } from "./totp.ts";
 
@@ -66,7 +67,7 @@ export async function enrol(
     encryptSecret(secret, key, accountId),
     by ?? null,
   ]);
-  return otpauthUri({ secret, account: label ?? accountId, issuer: "GOFAST" });
+  return otpauthUri({ secret, account: label ?? accountId, issuer: BRAND.short });
 }
 
 /** T60, p.67: the emergency reset by a second admin. The definer refuses the target itself, a non-admin and a blank reason. */

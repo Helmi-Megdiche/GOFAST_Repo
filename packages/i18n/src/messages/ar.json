@@ -1,263 +1,263 @@
 {
   "meta": {
-    "title": "GOFAST",
+    "title": "__BRAND__",
     "description": "توصيل سريع للوثائق والطرود.",
     "pages": {
       "home": {
-        "title": "GOFAST: توصيل سريع للوثائق والطرود",
+        "title": "__BRAND__: توصيل سريع للوثائق والطرود",
         "description": "اطلب توصيلًا داخل المدينة، واطّلع على السعر قبل التأكيد، وتتبع طردك حتى التسليم مع إثبات."
       },
       "services": {
-        "title": "الخدمات والأسعار | GOFAST",
-        "description": "سريع أو عادي أو مجدول: قارن عروض GOFAST وأنواع الشحنات والخيارات."
+        "title": "الخدمات والأسعار | __BRAND__",
+        "description": "سريع أو عادي أو مجدول: قارن عروض __BRAND__ وأنواع الشحنات والخيارات."
       },
       "merchants": {
-        "title": "عرض التجار | GOFAST",
-        "description": "استورد طلباتك وتتبع كل طرد وكل مبلغ مدفوع عند الاستلام مع GOFAST."
+        "title": "عرض التجار | __BRAND__",
+        "description": "استورد طلباتك وتتبع كل طرد وكل مبلغ مدفوع عند الاستلام مع __BRAND__."
       },
       "tracking": {
-        "title": "تتبع طرد | GOFAST",
-        "description": "أدخل رقم تتبع GOFAST لمعرفة حالة الطرد ووقت الوصول المقدّر."
+        "title": "تتبع طرد | __BRAND__",
+        "description": "أدخل رقم تتبع __BRAND__ لمعرفة حالة الطرد ووقت الوصول المقدّر."
       },
       "zones": {
-        "title": "المناطق المشمولة | GOFAST",
-        "description": "تحقق في ثوانٍ مما إذا كان عنوانك ضمن مناطق خدمة GOFAST."
+        "title": "المناطق المشمولة | __BRAND__",
+        "description": "تحقق في ثوانٍ مما إذا كان عنوانك ضمن مناطق خدمة __BRAND__."
       },
       "help": {
-        "title": "المساعدة | GOFAST",
+        "title": "المساعدة | __BRAND__",
         "description": "أجوبة عن الأسئلة الشائعة حول الطلب والتتبع والدفع والشكاوى."
       },
       "contact": {
-        "title": "اتصل بنا | GOFAST",
-        "description": "سؤال أو عرض سعر أو شكوى: اكتب إلى GOFAST، برقم تتبع أو بدونه."
+        "title": "اتصل بنا | __BRAND__",
+        "description": "سؤال أو عرض سعر أو شكوى: اكتب إلى __BRAND__، برقم تتبع أو بدونه."
       },
       "driver": {
-        "title": "كن عامل توصيل | GOFAST",
-        "description": "اطّلع على شروط التوصيل مع GOFAST وأرسل ترشحك."
+        "title": "كن عامل توصيل | __BRAND__",
+        "description": "اطّلع على شروط التوصيل مع __BRAND__ وأرسل ترشحك."
       },
       "cgv": {
-        "title": "شروط البيع | GOFAST",
-        "description": "شروط البيع الخاصة بـ GOFAST."
+        "title": "شروط البيع | __BRAND__",
+        "description": "شروط البيع الخاصة بـ __BRAND__."
       },
       "privacy": {
-        "title": "الخصوصية | GOFAST",
-        "description": "سياسة الخصوصية الخاصة بـ GOFAST."
+        "title": "الخصوصية | __BRAND__",
+        "description": "سياسة الخصوصية الخاصة بـ __BRAND__."
       },
       "notice": {
-        "title": "البيانات القانونية | GOFAST",
-        "description": "البيانات القانونية الخاصة بـ GOFAST."
+        "title": "البيانات القانونية | __BRAND__",
+        "description": "البيانات القانونية الخاصة بـ __BRAND__."
       },
       "cookies": {
-        "title": "ملفات تعريف الارتباط | GOFAST",
-        "description": "معلومات حول ملفات تعريف الارتباط في موقع GOFAST."
+        "title": "ملفات تعريف الارتباط | __BRAND__",
+        "description": "معلومات حول ملفات تعريف الارتباط في موقع __BRAND__."
       },
       "order": {
-        "title": "اطلب الآن | GOFAST",
+        "title": "اطلب الآن | __BRAND__",
         "description": "الطلب عبر الإنترنت قريبًا."
       },
       "signIn": {
-        "title": "تسجيل الدخول | GOFAST",
+        "title": "تسجيل الدخول | __BRAND__",
         "description": "تسجيل الدخول إلى حسابك قريبًا."
       },
       "signUp": {
-        "title": "إنشاء حساب | GOFAST",
+        "title": "إنشاء حساب | __BRAND__",
         "description": "إنشاء الحساب قريبًا."
       },
       "orderSender": {
-        "title": "الطلب: المرسل | GOFAST",
+        "title": "الطلب: المرسل | __BRAND__",
         "description": "أدخل عنوان استلام طردك."
       },
       "orderRecipient": {
-        "title": "الطلب: المستلم | GOFAST",
+        "title": "الطلب: المستلم | __BRAND__",
         "description": "أدخل عنوان التسليم والمستلم."
       },
       "orderParcel": {
-        "title": "الطلب: الطرد | GOFAST",
+        "title": "الطلب: الطرد | __BRAND__",
         "description": "صف ما سنوصله."
       },
       "orderService": {
-        "title": "الطلب: الخدمة | GOFAST",
+        "title": "الطلب: الخدمة | __BRAND__",
         "description": "اختر متى يجب أن يصل الطرد."
       },
       "orderReview": {
-        "title": "الطلب: المراجعة | GOFAST",
+        "title": "الطلب: المراجعة | __BRAND__",
         "description": "راجع تفاصيل السعر وأكّد طلبك."
       },
       "orderCode": {
-        "title": "الطلب: رمز التحقق | GOFAST",
+        "title": "الطلب: رمز التحقق | __BRAND__",
         "description": "أدخل الرمز الذي وصلك برسالة نصية لتأكيد الطلب."
       },
       "orderConfirmation": {
-        "title": "تم تسجيل الطلب | GOFAST",
+        "title": "تم تسجيل الطلب | __BRAND__",
         "description": "رقم التتبع والخطوات التالية لتوصيلك."
       },
       "orderOutOfZone": {
-        "title": "عنوان خارج مناطق الخدمة | GOFAST",
+        "title": "عنوان خارج مناطق الخدمة | __BRAND__",
         "description": "لا نوصل إلى هذا العنوان بعد."
       },
       "code": {
-        "title": "رمز التحقق | GOFAST",
+        "title": "رمز التحقق | __BRAND__",
         "description": "أدخل الرمز الذي وصلك."
       },
       "passwordForgot": {
-        "title": "نسيت كلمة المرور | GOFAST",
+        "title": "نسيت كلمة المرور | __BRAND__",
         "description": "احصل على رمز لاختيار كلمة مرور جديدة."
       },
       "passwordNew": {
-        "title": "كلمة مرور جديدة | GOFAST",
+        "title": "كلمة مرور جديدة | __BRAND__",
         "description": "اختر كلمة المرور الجديدة."
       },
       "googlePhone": {
-        "title": "الخطوة الأخيرة | GOFAST",
+        "title": "الخطوة الأخيرة | __BRAND__",
         "description": "أضف هاتفك بعد تسجيل الدخول عبر Google."
       },
       "account": {
-        "title": "حسابي | GOFAST",
-        "description": "مساحة عميل GOFAST الخاصة بك."
+        "title": "حسابي | __BRAND__",
+        "description": "مساحة عميل __BRAND__ الخاصة بك."
       },
       "pro": {
-        "title": "مساحة التاجر | GOFAST",
-        "description": "مساحة التاجر الخاصة بك في GOFAST."
+        "title": "مساحة التاجر | __BRAND__",
+        "description": "مساحة التاجر الخاصة بك في __BRAND__."
       },
       "accountOrders": {
-        "title": "طلباتي | GOFAST",
-        "description": "طلباتك لدى GOFAST: بحث وتصفية وتفاصيل."
+        "title": "طلباتي | __BRAND__",
+        "description": "طلباتك لدى __BRAND__: بحث وتصفية وتفاصيل."
       },
       "accountOrder": {
-        "title": "طلبي | GOFAST",
-        "description": "تفاصيل طلب GOFAST: التتبع والطرود والسعر وإثبات التسليم."
+        "title": "طلبي | __BRAND__",
+        "description": "تفاصيل طلب __BRAND__: التتبع والطرود والسعر وإثبات التسليم."
       },
       "accountInvoices": {
-        "title": "الفواتير والإيصالات | GOFAST",
-        "description": "فواتيرك وإيصالاتك وإشعارات الدائن لدى GOFAST مع حالة السداد."
+        "title": "الفواتير والإيصالات | __BRAND__",
+        "description": "فواتيرك وإيصالاتك وإشعارات الدائن لدى __BRAND__ مع حالة السداد."
       },
       "accountInvoice": {
-        "title": "فاتورة | GOFAST",
-        "description": "تفاصيل فاتورة أو إشعار دائن من GOFAST."
+        "title": "فاتورة | __BRAND__",
+        "description": "تفاصيل فاتورة أو إشعار دائن من __BRAND__."
       },
       "accountClaims": {
-        "title": "الشكاوى | GOFAST",
-        "description": "شكاواك لدى GOFAST ومتابعتها."
+        "title": "الشكاوى | __BRAND__",
+        "description": "شكاواك لدى __BRAND__ ومتابعتها."
       },
       "accountClaimNew": {
-        "title": "شكوى جديدة | GOFAST",
-        "description": "فتح شكوى متعلقة بطلب لدى GOFAST."
+        "title": "شكوى جديدة | __BRAND__",
+        "description": "فتح شكوى متعلقة بطلب لدى __BRAND__."
       },
       "accountClaim": {
-        "title": "شكوى | GOFAST",
-        "description": "متابعة شكوى لدى GOFAST والمراسلات مع خدمة العملاء."
+        "title": "شكوى | __BRAND__",
+        "description": "متابعة شكوى لدى __BRAND__ والمراسلات مع خدمة العملاء."
       },
       "accountAddresses": {
-        "title": "العناوين والمستلمون | GOFAST",
-        "description": "عناوينك ومستلموك المحفوظون في GOFAST."
+        "title": "العناوين والمستلمون | __BRAND__",
+        "description": "عناوينك ومستلموك المحفوظون في __BRAND__."
       },
       "accountProfile": {
-        "title": "الملف الشخصي والتفضيلات | GOFAST",
-        "description": "معلوماتك وإشعاراتك ولغتك في GOFAST."
+        "title": "الملف الشخصي والتفضيلات | __BRAND__",
+        "description": "معلوماتك وإشعاراتك ولغتك في __BRAND__."
       },
       "accountEmail": {
-        "title": "البريد الإلكتروني | GOFAST",
-        "description": "إضافة أو تغيير البريد الإلكتروني لحسابك في GOFAST."
+        "title": "البريد الإلكتروني | __BRAND__",
+        "description": "إضافة أو تغيير البريد الإلكتروني لحسابك في __BRAND__."
       },
       "installer": {
-        "title": "تثبيت GOFAST على هاتفك | GOFAST",
-        "description": "أضف GOFAST إلى الشاشة الرئيسية لهاتف آيفون أو أندرويد في بضع لمسات."
+        "title": "تثبيت __BRAND__ على هاتفك | __BRAND__",
+        "description": "أضف __BRAND__ إلى الشاشة الرئيسية لهاتف آيفون أو أندرويد في بضع لمسات."
       },
       "proPoints": {
-        "title": "نقاط الاستلام | GOFAST",
-        "description": "نقاط الاستلام الخاصة بمؤسستك لدى GOFAST."
+        "title": "نقاط الاستلام | __BRAND__",
+        "description": "نقاط الاستلام الخاصة بمؤسستك لدى __BRAND__."
       },
       "proTeam": {
-        "title": "الفريق | GOFAST",
-        "description": "أشخاص مؤسستك لدى GOFAST."
+        "title": "الفريق | __BRAND__",
+        "description": "أشخاص مؤسستك لدى __BRAND__."
       },
       "proLabels": {
-        "title": "الملصقات | GOFAST",
+        "title": "الملصقات | __BRAND__",
         "description": "اطبع ملصقات طرودك التي تنتظر الاستلام."
       },
       "proImport": {
-        "title": "استيراد الطلبات | GOFAST",
+        "title": "استيراد الطلبات | __BRAND__",
         "description": "استورد طلباتك من ملف CSV أو Excel."
       },
       "proCod": {
-        "title": "الدفع عند الاستلام | GOFAST",
+        "title": "الدفع عند الاستلام | __BRAND__",
         "description": "تحويلاتك، طردًا بطرد."
       },
       "proPayout": {
-        "title": "كشف التحويل | GOFAST",
+        "title": "كشف التحويل | __BRAND__",
         "description": "تفاصيل تحويل واحد، طردًا بطرد."
       },
       "proStatements": {
-        "title": "الكشوفات | GOFAST",
+        "title": "الكشوفات | __BRAND__",
         "description": "رصيدك المستحق وكشوفاتك الشهرية."
       },
       "proOrders": {
-        "title": "الطلبات | GOFAST",
-        "description": "طلبات مؤسستك لدى GOFAST: البحث والتصفية والتفاصيل."
+        "title": "الطلبات | __BRAND__",
+        "description": "طلبات مؤسستك لدى __BRAND__: البحث والتصفية والتفاصيل."
       },
       "proOrder": {
-        "title": "الطلب | GOFAST",
-        "description": "تفاصيل طلب GOFAST: التتبع والطرود ومبلغ الدفع عند الاستلام وإثبات التسليم."
+        "title": "الطلب | __BRAND__",
+        "description": "تفاصيل طلب __BRAND__: التتبع والطرود ومبلغ الدفع عند الاستلام وإثبات التسليم."
       },
       "proClaims": {
-        "title": "الشكاوى | GOFAST",
-        "description": "شكاوى مؤسستكم لدى GOFAST ومتابعتها."
+        "title": "الشكاوى | __BRAND__",
+        "description": "شكاوى مؤسستكم لدى __BRAND__ ومتابعتها."
       },
       "proClaimNew": {
-        "title": "شكوى جديدة | GOFAST",
+        "title": "شكوى جديدة | __BRAND__",
         "description": "فتح شكوى بخصوص طلب من طلبات مؤسستكم."
       },
       "proClaim": {
-        "title": "الشكوى | GOFAST",
+        "title": "الشكوى | __BRAND__",
         "description": "متابعة شكوى لمؤسستكم والمراسلات مع خدمة العملاء."
       },
       "proCompany": {
-        "title": "مؤسستي | GOFAST",
-        "description": "معلومات مؤسستكم وعقدكم مع GOFAST."
+        "title": "مؤسستي | __BRAND__",
+        "description": "معلومات مؤسستكم وعقدكم مع __BRAND__."
       },
       "proApi": {
-        "title": "API | GOFAST",
-        "description": "مفاتيح API الخاصة بمؤسستك لدى GOFAST."
+        "title": "API | __BRAND__",
+        "description": "مفاتيح API الخاصة بمؤسستك لدى __BRAND__."
       },
       "proApiDocs": {
-        "title": "توثيق API | GOFAST",
-        "description": "أرسل طلباتك إلى GOFAST من متجرك."
+        "title": "توثيق API | __BRAND__",
+        "description": "أرسل طلباتك إلى __BRAND__ من متجرك."
       },
       "proApiWooCommerce": {
-        "title": "إضافة WooCommerce | GOFAST",
-        "description": "حمّل إضافة GOFAST لمتجرك على WooCommerce."
+        "title": "إضافة WooCommerce | __BRAND__",
+        "description": "حمّل إضافة __BRAND__ لمتجرك على WooCommerce."
       },
       "proInvoices": {
-        "title": "الفواتير | GOFAST",
+        "title": "الفواتير | __BRAND__",
         "description": "فواتير مؤسستكم وإشعاراتها الدائنة."
       },
       "proInvoice": {
-        "title": "الفاتورة | GOFAST",
+        "title": "الفاتورة | __BRAND__",
         "description": "تفاصيل إحدى فواتير مؤسستكم."
       },
       "proReturns": {
-        "title": "المرتجعات | GOFAST",
+        "title": "المرتجعات | __BRAND__",
         "description": "مرتجعات مؤسستك حسب السبب والمدينة والمنتج."
       },
       "recurringOrders": {
-        "title": "الطلبات المتكررة | GOFAST",
-        "description": "طلباتك المتكررة لدى GOFAST: الأيام والتوقيت والسعر المتفق عليه."
+        "title": "الطلبات المتكررة | __BRAND__",
+        "description": "طلباتك المتكررة لدى __BRAND__: الأيام والتوقيت والسعر المتفق عليه."
       },
       "recurringNew": {
-        "title": "تكرار طلب | GOFAST",
+        "title": "تكرار طلب | __BRAND__",
         "description": "اختر أيام وتوقيت الطلب الذي تريد تكراره."
       },
       "closeAccount": {
-        "title": "إغلاق حسابك | GOFAST",
-        "description": "كيف تحذف حسابك في GOFAST من التطبيق أو من الموقع، وما الذي يُمحى وما الذي يُحتفظ به."
+        "title": "إغلاق حسابك | __BRAND__",
+        "description": "كيف تحذف حسابك في __BRAND__ من التطبيق أو من الموقع، وما الذي يُمحى وما الذي يُحتفظ به."
       }
     },
     "cityPage": {
-      "title": "التوصيل في {city} | GOFAST",
+      "title": "التوصيل في {city} | __BRAND__",
       "description": "توصيل الوثائق والطرود في {city}: سريع أو عادي أو مجدول. يظهر السعر قبل الطلب."
     },
     "offerPage": {
-      "title": "عرض {offer} | GOFAST",
+      "title": "عرض {offer} | __BRAND__",
       "description": "{offer}: {tagline} يظهر السعر قبل الطلب."
     }
   },
@@ -333,7 +333,7 @@
       "h4": "رقم التتبع",
       "eyebrow": "تتبع",
       "lead": "توصيل سريع للوثائق والطرود.",
-      "body": "تستلم GOFAST وثائقك وطرودك وتوصلها داخل المدينة. يظهر السعر قبل أن تطلب."
+      "body": "تستلم __BRAND_SHORT__ وثائقك وطرودك وتوصلها داخل المدينة. يظهر السعر قبل أن تطلب."
     },
     "buttons": {
       "primary": "اطلب الآن",
@@ -473,7 +473,7 @@
     "time": "[الساعة]",
     "limit": "[الحد]",
     "fee": "[التعرفة]",
-    "list": "[قائمة يعتمدها GOFAST]",
+    "list": "[قائمة يعتمدها __BRAND_SHORT__]",
     "text": "[النص]",
     "answer": "[الجواب]",
     "ceiling": "[سقف]",
@@ -643,7 +643,7 @@
     "historyLabel": "سجل الطرد",
     "notFound": {
       "title": "الرقم غير موجود",
-      "text": "لا يوجد طرد بهذا الرقم. تحقق منه أو تواصل مع GOFAST."
+      "text": "لا يوجد طرد بهذا الرقم. تحقق منه أو تواصل مع __BRAND__."
     },
     "unavailable": {
       "title": "التتبع غير متاح مؤقتًا",
@@ -655,7 +655,7 @@
     },
     "problem": {
       "title": "هل من مشكلة؟",
-      "cta": "تواصل مع GOFAST"
+      "cta": "تواصل مع __BRAND_SHORT__"
     },
     "parcelLine": "الطرد <n></n>: {status}"
   },
@@ -722,7 +722,7 @@
       },
       "deliveryCode": {
         "q": "ما فائدة رمز التسليم؟",
-        "a": "يُستخدم لإثبات التسليم: لا يُعدّ الطرد مسلَّمًا إلا بإثبات. يجد المستلم هذا الرمز في رابطه الشخصي ويعطيه للسائق عند التسليم. في غياب الرمز، يطلب السائق إثباتًا آخر حسب نوع الطرد: صورة، أو توقيعًا وصورة. وفي غياب الرمز لبعض الطرود، مثل التي يُدفع ثمنها عند الاستلام، يجب أيضًا أن يوافق موظف من GOFAST على التسليم عبر الهاتف. بعد إدخال رمز خاطئ عدة مرات، يتولّى موظف الأمر."
+        "a": "يُستخدم لإثبات التسليم: لا يُعدّ الطرد مسلَّمًا إلا بإثبات. يجد المستلم هذا الرمز في رابطه الشخصي ويعطيه للسائق عند التسليم. في غياب الرمز، يطلب السائق إثباتًا آخر حسب نوع الطرد: صورة، أو توقيعًا وصورة. وفي غياب الرمز لبعض الطرود، مثل التي يُدفع ثمنها عند الاستلام، يجب أيضًا أن يوافق موظف من __BRAND__ على التسليم عبر الهاتف. بعد إدخال رمز خاطئ عدة مرات، يتولّى موظف الأمر."
       },
       "damaged": {
         "q": "متى يجب أن أبلغ عن طرد تالف؟",
@@ -788,8 +788,8 @@
     }
   },
   "driver": {
-    "eyebrow": "انضم إلى GOFAST",
-    "title": "وصّل مع GOFAST.",
+    "eyebrow": "انضم إلى __BRAND__",
+    "title": "وصّل مع __BRAND__.",
     "needs": {
       "title": "ما تحتاج إليه",
       "licence": "رخصة سياقة سارية، إذا كانت مركبتك تتطلبها",
@@ -878,7 +878,7 @@
       "notice": "البيانات القانونية",
       "cookies": "ملفات تعريف الارتباط"
     },
-    "note": "نص يقدمه المستشار القانوني لـ GOFAST ويعتمده.",
+    "note": "نص يقدمه المستشار القانوني لـ __BRAND__ ويعتمده.",
     "cgvSections": {
       "purpose": "الموضوع",
       "cancellation": "الإلغاء والرسوم",
@@ -888,16 +888,16 @@
   },
   "closeAccount": {
     "eyebrow": "حسابك",
-    "title": "إغلاق حسابك في GOFAST",
-    "lead": "يمكنك حذف حسابك الشخصي في GOFAST بنفسك، من التطبيق أو من الموقع. الإغلاق فوري ونهائي.",
+    "title": "إغلاق حسابك في __BRAND__",
+    "lead": "يمكنك حذف حسابك الشخصي في __BRAND__ بنفسك، من التطبيق أو من الموقع. الإغلاق فوري ونهائي.",
     "app": {
-      "title": "في تطبيق GOFAST على أندرويد",
+      "title": "في تطبيق __BRAND__ على أندرويد",
       "open": "افتح علامة التبويب «{account}».",
       "tap": "في أسفل الصفحة، المس «{close}».",
       "confirm": "أكّد بالضغط على «{confirm}»."
     },
     "site": {
-      "title": "على موقع GOFAST",
+      "title": "على موقع __BRAND__",
       "signIn": "سجّل الدخول وافتح <link>{profile}</link>.",
       "close": "في قسم «{section}»، انقر على «{close}».",
       "confirm": "أكّد بالضغط على «{confirm}».",
@@ -980,7 +980,7 @@
   "home": {
     "hero": {
       "title": "طردك ينطلق اليوم، وتعرف أين هو.",
-      "subtitle": "تستلم GOFAST وثائقك وطرودك وتوصلها داخل المدينة. يظهر السعر قبل الطلب.",
+      "subtitle": "تستلم __BRAND__ وثائقك وطرودك وتوصلها داخل المدينة. يظهر السعر قبل الطلب.",
       "departure": "من",
       "arrival": "إلى",
       "addressPlaceholder": "الشارع أو الحي أو المدينة",
@@ -1061,7 +1061,7 @@
     "track": "تتبع طرد"
   },
   "cmd": {
-    "homeLabel": "GOFAST، الرئيسية",
+    "homeLabel": "__BRAND_SHORT__، الرئيسية",
     "saveAndQuit": "حفظ والخروج",
     "stepperLabel": "مراحل الطلب",
     "stepStates": {
@@ -1201,7 +1201,7 @@
       "declaredValueParsed": "أي <amount></amount>",
       "option": "خيارات",
       "fragile": "طرد هش",
-      "packaging": "تغليف GOFAST (لكل طرد)",
+      "packaging": "تغليف __BRAND_SHORT__ (لكل طرد)",
       "tooHeavy": "الحد الأقصى لهذا النوع من الشحنات هو {kg} كغ لكل طرد."
     },
     "service": {
@@ -1218,7 +1218,7 @@
       "submit": "مراجعة طلبي",
       "pricing": "جارٍ حساب السعر…",
       "unavailable": "غير متاح بعد لهذين العنوانين.",
-      "unavailablePackaging": "لا يوجد سعر بعد مع تغليف GOFAST.",
+      "unavailablePackaging": "لا يوجد سعر بعد مع تغليف __BRAND_SHORT__.",
       "notAvailable": "غير متاح بعد.",
       "quoteFailed": "تعذّر حساب السعر حاليًا.",
       "retry": "أعد المحاولة",
@@ -1245,7 +1245,7 @@
         "discount": "تخفيض",
         "vat": "الأداء على القيمة المضافة",
         "stamp": "الطابع الجبائي",
-        "packaging": "تغليف GOFAST",
+        "packaging": "تغليف __BRAND_SHORT__",
         "noSurcharge": "رسوم إضافية",
         "namedSurcharge": "رسوم إضافية: {name}"
       },
@@ -1281,7 +1281,7 @@
       "parcel": "الطرد",
       "proof": "الإثبات",
       "person": "{name}، {address}",
-      "parcelSummary": "{type, select, document {{count, plural, one {مظروف واحد} two {مظروفان} few {# مظاريف} many {# مظروفًا} other {# مظروف}}} small {{count, plural, one {طرد صغير واحد} two {طردان صغيران} few {# طرود صغيرة} many {# طردًا صغيرًا} other {# طرد صغير}}} medium {{count, plural, one {طرد متوسط واحد} two {طردان متوسطان} few {# طرود متوسطة} many {# طردًا متوسطًا} other {# طرد متوسط}}} large {{count, plural, one {طرد كبير واحد} two {طردان كبيران} few {# طرود كبيرة} many {# طردًا كبيرًا} other {# طرد كبير}}} other {{count, plural, one {طرد واحد} two {طردان} few {# طرود} many {# طردًا} other {# طرد}}}}، <w>{weight} كغ</w>{packaging, select, yes {، تغليف GOFAST} other {}}{fragile, select, yes {، هش} other {}}",
+      "parcelSummary": "{type, select, document {{count, plural, one {مظروف واحد} two {مظروفان} few {# مظاريف} many {# مظروفًا} other {# مظروف}}} small {{count, plural, one {طرد صغير واحد} two {طردان صغيران} few {# طرود صغيرة} many {# طردًا صغيرًا} other {# طرد صغير}}} medium {{count, plural, one {طرد متوسط واحد} two {طردان متوسطان} few {# طرود متوسطة} many {# طردًا متوسطًا} other {# طرد متوسط}}} large {{count, plural, one {طرد كبير واحد} two {طردان كبيران} few {# طرود كبيرة} many {# طردًا كبيرًا} other {# طرد كبير}}} other {{count, plural, one {طرد واحد} two {طردان} few {# طرود} many {# طردًا} other {# طرد}}}}، <w>{weight} كغ</w>{packaging, select, yes {، تغليف __BRAND__} other {}}{fragile, select, yes {، هش} other {}}",
       "proofs": {
         "codeOrPhotoPosition": "رمز يُرسل إلى المستلم، أو صورة مع الموقع",
         "codeOrSignaturePhoto": "رمز يُرسل إلى المستلم، أو توقيع وصورة",
@@ -1332,7 +1332,7 @@
         "accountNotAllowed": "لا يمكن لهذا الحساب تقديم طلب.",
         "invoiceOverdue": "إحدى فواتير شركتك متأخرة، لذلك عُلّق الدفع على الحساب. سدّدها أو اختر طريقة دفع أخرى.",
         "creditLimitExceeded": "سيتجاوز هذا الطلب الرصيد المسموح به لشركتك. اختر طريقة دفع أخرى.",
-        "accountSuspended": "حسابك موقوف: لا يمكنك تسجيل طلب جديد. اتصل بـ GOFAST."
+        "accountSuspended": "حسابك موقوف: لا يمكنك تسجيل طلب جديد. اتصل بـ __BRAND__."
       },
       "serviceLines": {
         "express": "{service}، في أقل من {hours, plural, one {ساعة} two {ساعتين} few {# ساعات} many {# ساعة} other {# ساعة}} بعد الاستلام",
@@ -1410,8 +1410,8 @@
     "suspended": {
       "title": "حسابك موقوف",
       "companyTitle": "حساب شركتك موقوف",
-      "text": "لا يمكنك تسجيل طلب جديد في الوقت الحالي. طلباتك المسجلة سابقاً مستمرة ويمكنك دائماً متابعتها. لاستعادة حسابك، اتصل بـ GOFAST.",
-      "contact": "اتصل بـ GOFAST",
+      "text": "لا يمكنك تسجيل طلب جديد في الوقت الحالي. طلباتك المسجلة سابقاً مستمرة ويمكنك دائماً متابعتها. لاستعادة حسابك، اتصل بـ __BRAND__.",
+      "contact": "اتصل بـ __BRAND_SHORT__",
       "orders": "عرض طلباتي"
     },
     "promo": {
@@ -1538,10 +1538,10 @@
       "text": "يحتاجه السائق والتتبع. نتحقق منه مرة واحدة برسالة نصية.",
       "phone": "الهاتف",
       "submit": "احصل على الرمز",
-      "knownEmail": "لهذا البريد الإلكتروني حساب GOFAST. أكّده بالرمز المرسل بالبريد الإلكتروني، ثم أضف هاتفك.",
+      "knownEmail": "لهذا البريد الإلكتروني حساب __BRAND__. أكّده بالرمز المرسل بالبريد الإلكتروني، ثم أضف هاتفك.",
       "emailSubmit": "احصل على الرمز بالبريد الإلكتروني",
       "missing": "لا يوجد تسجيل دخول جارٍ عبر Google.",
-      "phoneMismatch": "هذا الرقم ليس رقم حسابك. أدخل الهاتف المسجّل في حسابك على GOFAST.",
+      "phoneMismatch": "هذا الرقم ليس رقم حسابك. أدخل الهاتف المسجّل في حسابك على __BRAND__.",
       "changePhone": "تغيير الرقم",
       "proofInvalid": "لم يعد التحقق من هاتفك صالحًا. أعد التحقق للمتابعة عبر Google."
     },
@@ -1640,7 +1640,7 @@
         "discount": "خصم",
         "vat": "الأداء على القيمة المضافة",
         "stamp": "الطابع الجبائي",
-        "packaging": "تغليف GOFAST"
+        "packaging": "تغليف __BRAND_SHORT__"
       },
       "total": "المجموع مع احتساب الأداءات",
       "payment": "الدفع",
@@ -1686,8 +1686,8 @@
         "title": "سعر جديد في انتظار موافقتك",
         "waiting": "{count, plural, one {يوجد طرد وزنه أكبر من المصرَّح به. التسليم في انتظار ردك.} two {يوجد طردان وزنهما أكبر من المصرَّح به. التسليم في انتظار ردك.} few {توجد طرود وزنها أكبر من المصرَّح به. التسليم في انتظار ردك.} many {توجد طرود وزنها أكبر من المصرَّح به. التسليم في انتظار ردك.} other {توجد طرود وزنها أكبر من المصرَّح به. التسليم في انتظار ردك.}}",
         "refusedTitle": "تم رفض السعر الجديد",
-        "refused": "لقد رفضت هذا السعر. التسليم معلّق وستتصل بك GOFAST.",
-        "refusedOn": "لقد رفضت هذا السعر في <date></date>. التسليم معلّق وستتصل بك GOFAST.",
+        "refused": "لقد رفضت هذا السعر. التسليم معلّق وستتصل بك __BRAND__.",
+        "refusedOn": "لقد رفضت هذا السعر في <date></date>. التسليم معلّق وستتصل بك __BRAND__.",
         "parcel": "الطرد <n></n>: الوزن المصرَّح به <declared></declared>، الوزن المقاس <measured></measured>.",
         "oldPrice": "السعر السابق",
         "newPrice": "السعر الجديد",
@@ -1696,7 +1696,7 @@
         "refuse": "رفض",
         "confirm": {
           "title": "هل تريد رفض السعر الجديد؟",
-          "text": "لا يخرج الطرد للتسليم ويبقى السعر <amount></amount>. تقرر GOFAST معك الخطوة التالية.",
+          "text": "لا يخرج الطرد للتسليم ويبقى السعر <amount></amount>. تقرر __BRAND__ معك الخطوة التالية.",
           "back": "رجوع",
           "refuse": "رفض السعر"
         },
@@ -1715,7 +1715,7 @@
       "title": "هل تريد إلغاء هذا الطلب؟",
       "free": "الإلغاء مجاني: لم يصل السائق بعد.",
       "withFee": "وصل السائق. تُطبَّق رسوم إلغاء حسب الشروط العامة للبيع: <fee></fee>.",
-      "mayHaveFee": "تعذّر الاستلام. قد تُطبَّق رسوم تنقل حسب الشروط العامة للبيع. وتقرّر GOFAST ذلك.",
+      "mayHaveFee": "تعذّر الاستلام. قد تُطبَّق رسوم تنقل حسب الشروط العامة للبيع. وتقرّر __BRAND__ ذلك.",
       "changed": "تغيّرت حالة طلبك. أعد القراءة قبل التأكيد.",
       "keep": "الاحتفاظ بالطلب",
       "confirm": "نعم، ألغِ",
@@ -1728,9 +1728,9 @@
         "title": "تم إلغاء الطلب",
         "none": "تم الإلغاء دون رسوم.",
         "applies": "رسوم الإلغاء: <fee></fee>.",
-        "backOfficeDecides": "قد تُطبَّق رسوم: ستؤكد لك GOFAST ذلك.",
+        "backOfficeDecides": "قد تُطبَّق رسوم: ستؤكد لك __BRAND__ ذلك.",
         "noneApartFromTravel": "لا توجد رسوم إلغاء.",
-        "travelFees": "رسوم التنقل بسبب تعذّر الاستلام، مفوترة أو بانتظار تأكيد GOFAST: <fee></fee>."
+        "travelFees": "رسوم التنقل بسبب تعذّر الاستلام، مفوترة أو بانتظار تأكيد __BRAND__: <fee></fee>."
       },
       "freeApartFromTravel": "لا رسوم إلغاء: لم يصل السائق بعد.",
       "travelFees": "بمعزل عن رسوم الإلغاء، قد تبقى رسوم التنقل لاستلام تعذّر مستحقة: <fee></fee>.",
@@ -1820,7 +1820,7 @@
       "orderLine": "{count, plural, zero {لا طرود} one {طرد واحد} two {طردان} few {# طرود} many {# طردًا} other {# طرد}} · {service}",
       "seeDetailOf": "عرض تفاصيل الطلب {code}",
       "install": {
-        "title": "أضف GOFAST إلى هاتفك",
+        "title": "أضف __BRAND_SHORT__ إلى هاتفك",
         "text": "افتحه مثل أي تطبيق من شاشتك الرئيسية.",
         "link": "اطّلع على الطريقة"
       },
@@ -1896,7 +1896,7 @@
       "heading": "الفاتورة <num></num>",
       "issuedOn": "تاريخ الإصدار",
       "issuer": "صادرة عن",
-      "issuerName": "GOFAST",
+      "issuerName": "__BRAND__",
       "issuerTaxId": "المعرّف الجبائي {value}",
       "buyer": "الحريف",
       "buyerTaxId": "المعرّف الجبائي <num></num>",
@@ -2062,7 +2062,7 @@
         "foundOnRequired": "أدخل تاريخ ملاحظة المشكلة.",
         "foundOnInvalid": "هذا التاريخ أو هذه الساعة غير صالحين.",
         "foundInFuture": "التاريخ أو الساعة المدخلة في المستقبل.",
-        "foundBeforePickup": "هذا التاريخ يسبق استلام GOFAST للطرد.",
+        "foundBeforePickup": "هذا التاريخ يسبق استلام __BRAND__ للطرد.",
         "reportedLate": "انتهت مهلة الإبلاغ.",
         "notOnInvoice": "هذا الرقم غير وارد في هذه الفاتورة."
       },
@@ -2079,7 +2079,7 @@
       "foundOn": "تاريخ ملاحظة المشكلة",
       "foundOnHint": "اليوم الذي رأيت فيه الضرر أو لاحظت فيه أن الطرد مفقود.",
       "foundTime": "الساعة (إن كنت تعرفها)",
-      "contact": "التواصل مع GOFAST",
+      "contact": "التواصل مع __BRAND_SHORT__",
       "reportedLate": "انتهت مهلة الإبلاغ عن فقدان أو ضرر. تُحتسب المهلة من التسليم أو من وقت ملاحظة المشكلة. لم تُرسل شكواك.",
       "takePhoto": "التقاط صورة",
       "photoPreparing": "جارٍ تجهيز الصورة…"
@@ -2110,7 +2110,7 @@
       "ref": "المرجع",
       "thread": "المراسلات",
       "you": "أنت",
-      "staff": "خدمة عملاء GOFAST",
+      "staff": "خدمة عملاء __BRAND_SHORT__",
       "attachments": "المرفقات",
       "linkedOrder": "الطلب المرتبط",
       "viewOrder": "عرض الطلب",
@@ -2221,7 +2221,7 @@
       "title": "الإشعارات",
       "sms": "رسائل SMS لتوصيلاتي",
       "email": "بريد إلكتروني لفواتيري",
-      "offers": "عروض GOFAST"
+      "offers": "عروض __BRAND_SHORT__"
     },
     "google": {
       "title": "حساب Google",
@@ -2311,7 +2311,7 @@
     "notWaitingForConfirmation": "هذا الطلب لا ينتظر التأكيد.",
     "activeOrder": "لا تزال هناك طلبية قيد التنفيذ. يمكنك إغلاق حسابك بعد انتهائها.",
     "termsRequired": "يرجى قبول الشروط والأحكام لإنشاء حسابك.",
-    "otherGoogleAccount": "هذا الحساب في GOFAST مرتبط بالفعل بحساب Google آخر.",
+    "otherGoogleAccount": "هذا الحساب في __BRAND_SHORT__ مرتبط بالفعل بحساب Google آخر.",
     "linkCodeRequired": "تم إرسال رمز عبر رسالة نصية قصيرة إلى الهاتف المسجَّل في هذا الحساب. أدخله لربط حسابك في Google.",
     "surchargeIncomplete": "لا يمكن تفعيل هذه الرسوم الإضافية: ينقصها مبلغ أو حد أقصى أو ساعة.",
     "promoInvalid": "هذا الرمز الترويجي غير صالح لهذا الطلب.",
@@ -2320,54 +2320,54 @@
   },
   "apiSms": {
     "campaignOptOut": "للتوقف عن تلقي عروضنا: {link}",
-    "code": "GOFAST: رمزك هو {code}. صالح لمدة {minutes} دقائق. لا تشاركه مع أحد.",
-    "tracking": "GOFAST: لديك طرد قادم. رقم التتبع {tracking_number}. تابعه هنا: {link}",
-    "slotChosen": "GOFAST: اختار مستلم الطرد {tracking_number} موعد توصيل جديد بتاريخ {date}، بين {from} و{to}.",
-    "weightOver": "GOFAST: وزن الطرد {parcel_number} هو {measured} كغ بدل {declared} كغ المصرح بها. نعلمكم قبل الفاتورة.",
-    "weightPrice": "GOFAST: الطرد {parcel_number} يزن {measured} كغ بدل {declared} كغ. السعر الجديد: {total}. اقبلوه من فضاء التاجر: التسليم في انتظار جوابكم.",
-    "departure": "GOFAST: السائق في الطريق إليك مع الطرد {tracking_number}.",
-    "deliveryFailed": "GOFAST: لم يتم تسليم الطرد {tracking_number}. اختر موعدًا جديدًا هنا: {link}",
-    "deliveryFailedFinal": "GOFAST: لم تنجح عملية تسليم الطرد {tracking_number}. سيعود الطرد إلى المرسل. تابعوه هنا: {link}",
-    "delivered": "GOFAST: تم تسليم الطرد {tracking_number}.",
-    "invoiceReminderDueToday": "GOFAST: يحلّ أجل الفاتورة {number} اليوم. المبلغ المتبقي للدفع: {amount}.",
-    "invoiceReminderOverdue": "GOFAST: حلّ أجل الفاتورة {number} منذ {date}. المبلغ المتبقي للدفع: {amount}.",
-    "phoneOrderCode": "GOFAST: رمزك هو {code}، صالح لمدة {minutes} دقائق. أعطه فقط لوكيل GOFAST الذي يسجل طلبك على الهاتف.",
+    "code": "__BRAND_SHORT__: رمزك هو {code}. صالح لمدة {minutes} دقائق. لا تشاركه مع أحد.",
+    "tracking": "__BRAND_SHORT__: لديك طرد قادم. رقم التتبع {tracking_number}. تابعه هنا: {link}",
+    "slotChosen": "__BRAND_SHORT__: اختار مستلم الطرد {tracking_number} موعد توصيل جديد بتاريخ {date}، بين {from} و{to}.",
+    "weightOver": "__BRAND_SHORT__: وزن الطرد {parcel_number} هو {measured} كغ بدل {declared} كغ المصرح بها. نعلمكم قبل الفاتورة.",
+    "weightPrice": "__BRAND_SHORT__: الطرد {parcel_number} يزن {measured} كغ بدل {declared} كغ. السعر الجديد: {total}. اقبلوه من فضاء التاجر: التسليم في انتظار جوابكم.",
+    "departure": "__BRAND_SHORT__: السائق في الطريق إليك مع الطرد {tracking_number}.",
+    "deliveryFailed": "__BRAND_SHORT__: لم يتم تسليم الطرد {tracking_number}. اختر موعدًا جديدًا هنا: {link}",
+    "deliveryFailedFinal": "__BRAND_SHORT__: لم تنجح عملية تسليم الطرد {tracking_number}. سيعود الطرد إلى المرسل. تابعوه هنا: {link}",
+    "delivered": "__BRAND_SHORT__: تم تسليم الطرد {tracking_number}.",
+    "invoiceReminderDueToday": "__BRAND_SHORT__: يحلّ أجل الفاتورة {number} اليوم. المبلغ المتبقي للدفع: {amount}.",
+    "invoiceReminderOverdue": "__BRAND_SHORT__: حلّ أجل الفاتورة {number} منذ {date}. المبلغ المتبقي للدفع: {amount}.",
+    "phoneOrderCode": "__BRAND_SHORT__: رمزك هو {code}، صالح لمدة {minutes} دقائق. أعطه فقط لوكيل __BRAND_SHORT__ الذي يسجل طلبك على الهاتف.",
     "recurring": {
-      "priceChanged": "GOFAST: تغيّر سعر أو رسوم طلبك المتكرر ليوم {date}. لن يتم تسجيل أي طلب دون موافقتك: {url}",
-      "notPlaced": "GOFAST: تعذّر تسجيل طلبك المتكرر ليوم {date}. التفاصيل: {url}"
+      "priceChanged": "__BRAND_SHORT__: تغيّر سعر أو رسوم طلبك المتكرر ليوم {date}. لن يتم تسجيل أي طلب دون موافقتك: {url}",
+      "notPlaced": "__BRAND_SHORT__: تعذّر تسجيل طلبك المتكرر ليوم {date}. التفاصيل: {url}"
     }
   },
   "apiEmail": {
     "campaignOptOut": "للتوقف عن تلقي عروضنا: {link}",
     "invoiceReminder": {
       "dueToday": {
-        "subject": "GOFAST: يحلّ أجل الفاتورة {number} اليوم",
-        "text": "يحلّ أجل الفاتورة {number} اليوم.\nالمبلغ المتبقي للدفع: {amount}.\n\nكشوف حسابكم:\n{link}\n\nإذا سبق لكم الدفع، فتجاهلوا هذه الرسالة.\n\nGOFAST"
+        "subject": "__BRAND_SHORT__: يحلّ أجل الفاتورة {number} اليوم",
+        "text": "يحلّ أجل الفاتورة {number} اليوم.\nالمبلغ المتبقي للدفع: {amount}.\n\nكشوف حسابكم:\n{link}\n\nإذا سبق لكم الدفع، فتجاهلوا هذه الرسالة.\n\n__BRAND__"
       },
       "overdue": {
-        "subject": "GOFAST: تأخر سداد الفاتورة {number}",
-        "text": "حلّ أجل الفاتورة {number} منذ {date}.\nالمبلغ المتبقي للدفع: {amount}.\n\nكشوف حسابكم:\n{link}\n\nإذا سبق لكم الدفع، فتجاهلوا هذه الرسالة.\n\nGOFAST"
+        "subject": "__BRAND_SHORT__: تأخر سداد الفاتورة {number}",
+        "text": "حلّ أجل الفاتورة {number} منذ {date}.\nالمبلغ المتبقي للدفع: {amount}.\n\nكشوف حسابكم:\n{link}\n\nإذا سبق لكم الدفع، فتجاهلوا هذه الرسالة.\n\n__BRAND__"
       }
     },
     "orderConfirmation": {
-      "subject": "GOFAST: تم تسجيل طلبك {tracking_number}",
-      "text": "تم تسجيل طلبك.\n\nرقم التتبع: {tracking_number}\n\nسجّل الدخول لتنزيل وصل الطلب:\n{link}\n\nGOFAST"
+      "subject": "__BRAND_SHORT__: تم تسجيل طلبك {tracking_number}",
+      "text": "تم تسجيل طلبك.\n\nرقم التتبع: {tracking_number}\n\nسجّل الدخول لتنزيل وصل الطلب:\n{link}\n\n__BRAND__"
     },
     "staffInvitation": {
-      "subject": "GOFAST: فعّل حساب الفريق الخاص بك",
-      "text": "تم إنشاء حساب لك ضمن فريق GOFAST.\n\nاختر كلمة المرور واربط تطبيق المصادقة:\n{link}\n\nهذا الرابط صالح لمدة {hours} ساعة ويُستعمل مرة واحدة فقط.\n\nGOFAST"
+      "subject": "__BRAND_SHORT__: فعّل حساب الفريق الخاص بك",
+      "text": "تم إنشاء حساب لك ضمن فريق __BRAND__.\n\nاختر كلمة المرور واربط تطبيق المصادقة:\n{link}\n\nهذا الرابط صالح لمدة {hours} ساعة ويُستعمل مرة واحدة فقط.\n\n__BRAND__"
     },
     "emailCode": {
-      "subject": "GOFAST: رمز التأكيد الخاص بك",
-      "text": "رمزك هو {code}. وهو صالح لمدة {minutes} دقيقة.\n\nأدخله في موقع GOFAST لتأكيد عنوان البريد الإلكتروني هذا.\n\nإذا لم تطلب ذلك، فتجاهل هذه الرسالة.\n\nGOFAST"
+      "subject": "__BRAND_SHORT__: رمز التأكيد الخاص بك",
+      "text": "رمزك هو {code}. وهو صالح لمدة {minutes} دقيقة.\n\nأدخله في موقع __BRAND__ لتأكيد عنوان البريد الإلكتروني هذا.\n\nإذا لم تطلب ذلك، فتجاهل هذه الرسالة.\n\n__BRAND__"
     },
     "test": {
-      "subject": "GOFAST: رسالة اختبار",
-      "text": "هذه رسالة اختبار من GOFAST.\n\nإذا وصلتك، فالإرسال يعمل.\n\nGOFAST"
+      "subject": "__BRAND_SHORT__: رسالة اختبار",
+      "text": "هذه رسالة اختبار من __BRAND__.\n\nإذا وصلتك، فالإرسال يعمل.\n\n__BRAND__"
     },
     "contactReceipt": {
-      "subject": "GOFAST: تم تسجيل طلبك {reference}",
-      "text": "تم تسجيل طلبك.\n\nالمرجع: {reference}\n\nاحتفظ بهذا المرجع لأي استفسار عن طلبك.\n\nإذا لم تطلب ذلك، فتجاهل هذه الرسالة.\n\nGOFAST"
+      "subject": "__BRAND_SHORT__: تم تسجيل طلبك {reference}",
+      "text": "تم تسجيل طلبك.\n\nالمرجع: {reference}\n\nاحتفظ بهذا المرجع لأي استفسار عن طلبك.\n\nإذا لم تطلب ذلك، فتجاهل هذه الرسالة.\n\n__BRAND__"
     }
   },
   "backoffice": {
@@ -2377,7 +2377,7 @@
       "home": "العودة إلى الشاشة الرئيسية"
     },
     "meta": {
-      "title": "فضاء فرق GOFAST"
+      "title": "فضاء فرق __BRAND_SHORT__"
     },
     "nav": {
       "groups": {
@@ -2868,7 +2868,7 @@
           "name": "اسم المرسل",
           "phone": "هاتف المرسل",
           "phoneHint": "هذا هو هاتف حساب الزبون: لا يمكن تغييره.",
-          "slotsProvisional": "مواعيد تجريبية: لم تحدد GOFAST ساعات عملها بعد."
+          "slotsProvisional": "مواعيد تجريبية: لم تحدد __BRAND_SHORT__ ساعات عملها بعد."
         },
         "parcels": {
           "cod": "الدفع عند التسليم (د.ت)",
@@ -2980,7 +2980,7 @@
           "parcel_content": "المحتوى",
           "parcel_declared_value_millimes": "القيمة المصرّح بها",
           "parcel_fragile": "طرد هش",
-          "parcel_packaging": "تغليف GOFAST",
+          "parcel_packaging": "تغليف __BRAND_SHORT__",
           "service_code": "الخدمة",
           "service_slot": "موعد التسليم"
         },
@@ -6235,7 +6235,7 @@
         "foundOnRequired": "أدخل تاريخ ملاحظة المشكلة.",
         "foundOnInvalid": "هذا التاريخ أو هذه الساعة غير صالحين.",
         "foundInFuture": "التاريخ أو الساعة المدخلة في المستقبل.",
-        "foundBeforePickup": "هذا التاريخ يسبق استلام GOFAST للطرد.",
+        "foundBeforePickup": "هذا التاريخ يسبق استلام __BRAND_SHORT__ للطرد.",
         "reportedLate": "انتهت مهلة الإبلاغ. لفتح هذه التذكرة رغم ذلك، أدخل السبب.",
         "foundAlreadyStated": "تم للتوّ تسجيل تاريخ ملاحظة المشكلة. حدّث الصفحة."
       },
@@ -6412,7 +6412,7 @@
         "offer": "العرض",
         "zone": "منطقة الوصول",
         "base": "السعر الأساسي (TND)",
-        "packaging": "تغليف GOFAST (TND)",
+        "packaging": "تغليف __BRAND_SHORT__ (TND)",
         "allZones": "كل المناطق",
         "zoneInactive": "منطقة غير نشطة",
         "before": "بدلاً من <v></v>",
@@ -6509,7 +6509,7 @@
         "offer": "العرض",
         "zone": "منطقة الوصول",
         "base": "السعر الأساسي (TND)",
-        "packaging": "تغليف GOFAST (TND)",
+        "packaging": "تغليف __BRAND_SHORT__ (TND)",
         "remove": "حذف",
         "removeOf": "حذف السطر {n}",
         "add": "إضافة سطر",
@@ -7301,12 +7301,12 @@
       "handBack": {
         "title": "هل سُلِّم الطرد <code></code> إلى المرسل؟",
         "legend": "سبب الإرجاع",
-        "none": "ليس بخطأ من GOFAST",
-        "gofast": "خطأ من GOFAST",
+        "none": "ليس بخطأ من __BRAND_SHORT__",
+        "gofast": "خطأ من __BRAND_SHORT__",
         "charged": "تُحتسب على المرسل رسوم الإرجاع المعلنة (<amount></amount>).",
         "nothing": "لا توجد رسوم إرجاع للاحتساب.",
-        "free": "الإرجاع مجاني: الخطأ من GOFAST.",
-        "reason": "ما الخطأ الذي ارتكبته GOFAST",
+        "free": "الإرجاع مجاني: الخطأ من __BRAND_SHORT__.",
+        "reason": "ما الخطأ الذي ارتكبته __BRAND_SHORT__",
         "reasonHint": "إجباري، 500 حرف على الأكثر.",
         "required": "اذكروا ما حدث.",
         "submit": "تأكيد التسليم"
@@ -9374,7 +9374,7 @@
   },
   "driverApp": {
     "skip": "الانتقال إلى المحتوى",
-    "logoAlt": "GOFAST",
+    "logoAlt": "__BRAND_SHORT__",
     "tabs": {
       "label": "التنقل الرئيسي",
       "missions": "المهام",
@@ -9385,7 +9385,7 @@
     "language": {
       "title": "اللغة",
       "back": "رجوع",
-      "intro": "ستستخدم شاشات المهام ورسائل GOFAST هذه اللغة.",
+      "intro": "ستستخدم شاشات المهام ورسائل __BRAND_SHORT__ هذه اللغة.",
       "rtlHint": "عند اختيار العربية، تُعرض الشاشة من اليمين إلى اليسار. أزرارك وإعداداتك لا تتغير.",
       "save": "حفظ",
       "options": {
@@ -9413,10 +9413,10 @@
       "footer": "تم التعرّف على الجهاز. نسيت الرمز؟ اتصل بمسؤولك.",
       "greetingNoName": "مرحبًا، أدخل رمزك",
       "alreadyRegistered": "هذا الهاتف مسجّل من قبل. أدخل رمز PIN الذي تم اختياره عند التسجيل.",
-      "offline": "لا توجد شبكة. يعيد GOFAST المحاولة تلقائيًا عند عودتها."
+      "offline": "لا توجد شبكة. يعيد __BRAND_DRIVER__ المحاولة تلقائيًا عند عودتها."
     },
     "install": {
-      "title": "ثبّت GOFAST Livreur",
+      "title": "ثبّت __BRAND_DRIVER__",
       "body": "أضف التطبيق إلى شاشتك الرئيسية قبل إدخال رقمك، ثم افتحه من أيقونته."
     },
     "unknownDevice": {
@@ -9499,7 +9499,7 @@
       },
       "offline": {
         "question": "ليست لديّ شبكة",
-        "answer": "واصل مهمتك. تبقى عمليات الاستلام والتسليم والمبالغ النقدية والصور في الهاتف وتُرسل عند عودة الشبكة. على iPhone، افتح GOFAST من جديد عند عودة الشبكة."
+        "answer": "واصل مهمتك. تبقى عمليات الاستلام والتسليم والمبالغ النقدية والصور في الهاتف وتُرسل عند عودة الشبكة. على iPhone، افتح __BRAND_DRIVER__ من جديد عند عودة الشبكة."
       },
       "noCode": {
         "question": "المستلم ليس لديه الرمز",
@@ -9889,15 +9889,15 @@
       "proofSignatureSub": "{time}، التوقيع والصورة، <ltr>{size}</ltr> ك.ب",
       "photoSub": "{time}، صورة، <ltr>{size}</ltr> ك.ب",
       "failureTitle": "تعذّر التسليم <ltr>{code}</ltr>",
-      "keepOpen": "على iPhone، لا يتم الإرسال إلا عندما يكون GOFAST مفتوحًا. ابقَ في هذه الشاشة حتى نهاية الإرسال.",
-      "bannerKeepOpen": "أبقِ GOFAST مفتوحًا حتى يتم الإرسال.",
+      "keepOpen": "على iPhone، لا يتم الإرسال إلا عندما يكون __BRAND_DRIVER__ مفتوحًا. ابقَ في هذه الشاشة حتى نهاية الإرسال.",
+      "bannerKeepOpen": "أبقِ __BRAND_DRIVER__ مفتوحًا حتى يتم الإرسال.",
       "refusedActionsHeading": "إجراءات لم تُسجَّل",
       "refusedActionsBanner": "لم يتم تسجيل أحد الإجراءات",
       "proofFirst": "هناك تسليم لم يُرسل بعد، ويجب إرساله أولًا. أعد المحاولة بعد لحظات.",
       "stuck": "الخادم لا يرد على هذا الإرسال. ستُعاد المحاولة بعد الإرسالات الأخرى.",
       "cashDueLine": "مبلغ مقبوض ينتظر التسجيل: <ltr>{code}</ltr>",
       "cashDueOpen": "تسجيل",
-      "unsaved": "لم يعد في الهاتف مكان: هذا الإرسال غير محفوظ. أبقِ GOFAST مفتوحًا حتى يتم إرساله.",
+      "unsaved": "لم يعد في الهاتف مكان: هذا الإرسال غير محفوظ. أبقِ __BRAND_DRIVER__ مفتوحًا حتى يتم إرساله.",
       "arrivalTitle": "الوصول <ltr>{code}</ltr>",
       "pickupTitle": "استلام الطرود <ltr>{code}</ltr>",
       "pickupFailureTitle": "تعذّر الاستلام <ltr>{code}</ltr>",
@@ -9994,11 +9994,11 @@
       },
       "escalatedTitle": "تم تحويل التسليم إلى الإدارة",
       "escalatedBody": "تتولى الإدارة معالجة الفرق.",
-      "answerBefore": "ردّ قبل <when></when>، وإلا تقرّر GOFAST دون ردّك.",
-      "answerOverdue": "انتهت مهلة الردّ (<when></when>). يمكن لـ GOFAST أن تقرّر دونك: ردّ الآن.",
-      "settledWithout": "عالجت GOFAST هذا الفرق دون ردّك. ما زال بإمكانك الردّ، وسيُحفظ ردّك مع القرار.",
+      "answerBefore": "ردّ قبل <when></when>، وإلا تقرّر __BRAND_SHORT__ دون ردّك.",
+      "answerOverdue": "انتهت مهلة الردّ (<when></when>). يمكن لـ __BRAND_SHORT__ أن تقرّر دونك: ردّ الآن.",
+      "settledWithout": "عالجت __BRAND_SHORT__ هذا الفرق دون ردّك. ما زال بإمكانك الردّ، وسيُحفظ ردّك مع القرار.",
       "lateTitle": "تم تسجيل ردّك",
-      "lateBody": "سبق أن قرّرت GOFAST في هذا الفرق دون ردّك. ردّك محفوظ مع القرار.",
+      "lateBody": "سبق أن قرّرت __BRAND_SHORT__ في هذا الفرق دون ردّك. ردّك محفوظ مع القرار.",
       "gapAgreedTitle": "تم تأكيد المبلغ",
       "gapAgreedBody": "لقد أكدت المبلغ المحسوب. سيراجع المحاسب الفرق.",
       "closedUnconfirmed": "أُغلق هذا الصندوق دون تأكيدك. ما زال بإمكانك الردّ على العدّ مرة واحدة.",
@@ -10006,15 +10006,15 @@
     },
     "position": {
       "iphoneSharing": "تتم مشاركة الموقع والتطبيق مفتوح",
-      "iphoneKeep": "أبقِ GOFAST على الشاشة. إذا غادرته فلن يتمكن المنسق من رؤيتك.",
-      "denied": "اسمح لـ GOFAST بالوصول إلى الموقع. بدونه لن يراك المنسق أثناء الخدمة.",
-      "approximate": "لا يملك GOFAST سوى موقعك التقريبي. اسمح بالموقع الدقيق حتى يراك المنسق.",
+      "iphoneKeep": "أبقِ __BRAND_DRIVER__ على الشاشة. إذا غادرته فلن يتمكن المنسق من رؤيتك.",
+      "denied": "اسمح لـ __BRAND_DRIVER__ بالوصول إلى الموقع. بدونه لن يراك المنسق أثناء الخدمة.",
+      "approximate": "لا يملك __BRAND_DRIVER__ سوى موقعك التقريبي. اسمح بالموقع الدقيق حتى يراك المنسق.",
       "unavailable": "تعذّر تحديد موقعك. تأكد من تفعيل خدمة الموقع في هاتفك.",
       "lostTitle": "توقّف موقعك",
-      "lostBody": "لم يكن GOFAST على الشاشة منذ {n, plural, one {دقيقة واحدة} two {دقيقتين} few {# دقائق} many {# دقيقة} other {# دقيقة}}. تم إبلاغ المنسق وقد يتصل بك.",
+      "lostBody": "لم يكن __BRAND_DRIVER__ على الشاشة منذ {n, plural, one {دقيقة واحدة} two {دقيقتين} few {# دقائق} many {# دقيقة} other {# دقيقة}}. تم إبلاغ المنسق وقد يتصل بك.",
       "resume": "استئناف الخدمة",
       "notificationTitle": "أنت في الخدمة",
-      "notificationBody": "يشارك GOFAST موقعك مع المنسق حتى نهاية خدمتك.",
+      "notificationBody": "يشارك __BRAND_DRIVER__ موقعك مع المنسق حتى نهاية خدمتك.",
       "openPermissions": "عرض الأذونات"
     },
     "permissions": {
@@ -10039,8 +10039,8 @@
       "approximate": "الموقع الدقيق ضروري.",
       "missing": "غير متاح هنا",
       "announce": "{permission}: {state}",
-      "noteEnergy": "في بعض الهواتف، أوقف توفير الطاقة لتطبيق GOFAST حتى لا تفوتك أي مهمة وتبقى ظاهرًا والشاشة مقفلة.",
-      "noteIphone": "على iPhone، لا يرى المنسق موقعك إلا عندما يكون GOFAST مفتوحًا على الشاشة. أبقِ التطبيق مفتوحًا أثناء مهامك.",
+      "noteEnergy": "في بعض الهواتف، أوقف توفير الطاقة لتطبيق __BRAND_DRIVER__ حتى لا تفوتك أي مهمة وتبقى ظاهرًا والشاشة مقفلة.",
+      "noteIphone": "على iPhone، لا يرى المنسق موقعك إلا عندما يكون __BRAND_DRIVER__ مفتوحًا على الشاشة. أبقِ التطبيق مفتوحًا أثناء مهامك.",
       "continue": "متابعة",
       "startDuty": "بدء الخدمة",
       "link": "الأذونات"
@@ -10154,7 +10154,7 @@
         "renew": "للتجديد",
         "expired": "{paper, select, licence {منتهية} other {منتهٍ}}"
       },
-      "blocked": "لا يمكن إسناد أي مهمة إليك ما لم تحدّث GOFAST هذه المعلومات. اتصل بمسؤولك.",
+      "blocked": "لا يمكن إسناد أي مهمة إليك ما لم تحدّث __BRAND_SHORT__ هذه المعلومات. اتصل بمسؤولك.",
       "offline": "تلزم الشبكة لعرض المركبة والوثائق.",
       "loadError": "تعذّر تحميل المركبة والوثائق.",
       "line": {
@@ -10167,11 +10167,11 @@
     }
   },
   "pwa": {
-    "name": "GOFAST",
-    "shortName": "GOFAST"
+    "name": "__BRAND__",
+    "shortName": "__BRAND_SHORT__"
   },
   "install": {
-    "title": "أضف GOFAST إلى هاتفك",
+    "title": "أضف __BRAND_SHORT__ إلى هاتفك",
     "lead": "ستفتحه بعد ذلك مثل أي تطبيق، دون المرور عبر متجر التطبيقات.",
     "iphone": {
       "title": "آيفون (Safari)",
@@ -10180,7 +10180,7 @@
       "home": "اختر «إضافة إلى الشاشة الرئيسية»",
       "homeHint": "مرّر القائمة إلى الأسفل عند الحاجة.",
       "add": "المس «إضافة»",
-      "addHint": "تظهر أيقونة GOFAST على شاشتك."
+      "addHint": "تظهر أيقونة __BRAND_SHORT__ على شاشتك."
     },
     "android": {
       "title": "أندرويد (Chrome)",
@@ -10189,13 +10189,13 @@
       "install": "اختر «تثبيت التطبيق»",
       "installHint": "في بعض الهواتف: «إضافة إلى الشاشة الرئيسية».",
       "confirm": "المس «تثبيت»",
-      "confirmHint": "تظهر أيقونة GOFAST على شاشتك."
+      "confirmHint": "تظهر أيقونة __BRAND_SHORT__ على شاشتك."
     },
     "smsNote": "حتى دون إشعارات، ستصلك الرسائل المهمة عبر SMS.",
     "continue": "المتابعة دون التثبيت"
   },
   "recipientLink": {
-    "metaTitle": "توصيلتك | GOFAST",
+    "metaTitle": "توصيلتك | __BRAND__",
     "arrival": "يصل طردك حوالي",
     "arrivalEndOfDay": "يصل طردك",
     "sender": "مرسل من {name}.",
@@ -10207,7 +10207,7 @@
     "address": "عنوان التسليم",
     "dead": {
       "title": "الرابط غير موجود",
-      "text": "هذا الرابط لم يعد صالحًا. تواصل مع GOFAST إن كنت تنتظر طردًا."
+      "text": "هذا الرابط لم يعد صالحًا. تواصل مع __BRAND__ إن كنت تنتظر طردًا."
     },
     "instructions": "تعليمات التسليم",
     "title": "توصيلتك",
@@ -10233,7 +10233,7 @@
       "reason": "السبب: {reason}، <time></time>.",
       "question": "ماذا تريد أن تفعل؟",
       "answerBy": "اختر موعدًا جديدًا قبل <time></time>، وإلا سيعود الطرد إلى المرسل.",
-      "closed": "انتهت مهلة اختيار موعد آخر. تواصل مع GOFAST بخصوص طردك."
+      "closed": "انتهت مهلة اختيار موعد آخر. تواصل مع __BRAND__ بخصوص طردك."
     },
     "slot": {
       "legend": "المواعيد المتاحة",
@@ -10309,7 +10309,7 @@
     "number": "الرقم",
     "date": "تاريخ الإصدار",
     "seller": "صادرة عن",
-    "sellerName": "GOFAST",
+    "sellerName": "__BRAND__",
     "taxId": "المعرّف الجبائي",
     "buyer": "الحريف",
     "columns": {
@@ -10658,7 +10658,7 @@
       "forbidden": "لا تملك صلاحية استيراد الطلبات.",
       "checkFailed": "لم يكتمل التحقق. لم يتم إنشاء أي شيء: أعد المحاولة.",
       "lost": "لم يصلنا الرد. أعد المحاولة: يُستأنف الإرسال نفسه ولا يُنشأ أي شيء مرتين.",
-      "accountSuspended": "حسابك موقوف: لا يمكن استيراد أي طلب. اتصل بـ GOFAST."
+      "accountSuspended": "حسابك موقوف: لا يمكن استيراد أي طلب. اتصل بـ __BRAND_SHORT__."
     },
     "needFile": "اختر ملفًا.",
     "needAddress": "أدخل عنوان الاستلام.",
@@ -10723,7 +10723,7 @@
       "phoneNotVerified": "هاتف الحساب غير مؤكَّد",
       "quoteChanged": "تغيّر السعر أو الرسوم، يجب التحقّق من جديد",
       "unknown": "السطر مرفوض",
-      "accountSuspended": "الحساب موقوف: اتصل بـ GOFAST"
+      "accountSuspended": "الحساب موقوف: اتصل بـ __BRAND_SHORT__"
     },
     "required": "(إجباري)",
     "surcharge": "رسوم إضافية ({name}) بقيمة <amount></amount> لكل طلبية، بحد أقصى <ceiling></ceiling>."
@@ -10871,7 +10871,7 @@
     },
     "back": "العودة إلى المفاتيح",
     "title": "ربط WooCommerce",
-    "intro": "تُرسل طلبات WooCommerce إلى GOFAST وتعود حالتها إلى متجرك.",
+    "intro": "تُرسل طلبات WooCommerce إلى __BRAND_SHORT__ وتعود حالتها إلى متجرك.",
     "download": "تنزيل الإضافة",
     "stepsTitle": "التثبيت",
     "steps": {
@@ -10887,17 +10887,17 @@
       },
       "settings": {
         "title": "اضبط الإضافة",
-        "text": "في WordPress، افتح <path>WooCommerce > GOFAST</path>، والصق المفتاح، ثم أدخل عنوان الاستلام وأيام وساعات الاستلام والعرض وطريقة الدفع."
+        "text": "في WordPress، افتح <path>WooCommerce > __BRAND_SHORT__</path>، والصق المفتاح، ثم أدخل عنوان الاستلام وأيام وساعات الاستلام والعرض وطريقة الدفع."
       },
       "orders": {
         "title": "تُرسل طلباتك",
-        "text": "يُرسل إلى GOFAST كل طلب يصبح «قيد التنفيذ». والطلب المدفوع عند التسليم يحمل المبلغ المطلوب تحصيله.",
+        "text": "يُرسل إلى __BRAND_SHORT__ كل طلب يصبح «قيد التنفيذ». والطلب المدفوع عند التسليم يحمل المبلغ المطلوب تحصيله.",
         "status": "تعود الحالة تلقائيًا: يصبح الطلب المُسلَّم «مكتملًا»."
       }
     },
     "knowTitle": "معلومات مفيدة",
     "know": {
-      "changes": "الطلب الذي أُرسل لا يتغيّر عندما تعدّله في WooCommerce. لإلغائه، افتحه في فضائك لدى GOFAST.",
+      "changes": "الطلب الذي أُرسل لا يتغيّر عندما تعدّله في WooCommerce. لإلغائه، افتحه في فضائك لدى __BRAND_SHORT__.",
       "refused": "الطلب المرفوض يبيّن السبب في صفحته على WooCommerce ويمكن إعادة إرساله.",
       "addresses": "تُقبل فقط العناوين التونسية الواقعة في معتمديات مشمولة بالخدمة.",
       "currency": "بالنسبة إلى الدفع عند التسليم، يجب أن تكون المبالغ بالدينار التونسي."
@@ -10908,51 +10908,51 @@
     "price": "سعر التوصيل",
     "toCollect": "المبلغ المطلوب تحصيله من الحريف",
     "area": "معتمدية التسليم",
-    "looked": "اطّلعت على فضائي لدى GOFAST: هذا الطلب غير موجود فيه",
-    "howToSend": "لإرساله، اختر «إرسال إلى GOFAST» من إجراءات الطلب.",
+    "looked": "اطّلعت على فضائي لدى __BRAND_SHORT__: هذا الطلب غير موجود فيه",
+    "howToSend": "لإرساله، اختر «إرسال إلى __BRAND_SHORT__» من إجراءات الطلب.",
     "testStatus": "تجربة: {status}",
     "waiting": "في انتظار الإرسال",
     "notSentShort": "لم يُرسل",
-    "toCheck": "يجب التحقق لدى GOFAST",
-    "notSentYet": "لم يُرسل إلى GOFAST",
-    "send": "إرسال إلى GOFAST",
-    "refresh": "قراءة الحالة لدى GOFAST",
-    "refreshFailed": "تعذّرت قراءة الحالة لدى GOFAST. أعد المحاولة بعد بضع دقائق.",
-    "closedAfterSend": "أُرسل هذا الطلب سابقا إلى GOFAST. ألغِ التوصيل من فضائك لدى GOFAST.",
-    "changedAfterSend": "تغيّر هذا الطلب بعد إرساله. تحتفظ GOFAST بما استلمته، وسيحصّل السائق {amount}. إذا كان ذلك غير صحيح، ألغِ التوصيل في فضائك لدى GOFAST ثم أعد إرسال الطلب.",
-    "sentTest": "أُرسل إلى GOFAST على سبيل التجربة: {tracking}. لم يُنشأ أي توصيل. سعر توصيل حقيقي: {price}.",
-    "sentNote": "أُرسل إلى GOFAST: {tracking}. سعر التوصيل: {price}.",
-    "statusNote": "GOFAST: {status}.",
-    "notSentNote": "لم يُرسل إلى GOFAST. {reason}",
+    "toCheck": "يجب التحقق لدى __BRAND_SHORT__",
+    "notSentYet": "لم يُرسل إلى __BRAND_SHORT__",
+    "send": "إرسال إلى __BRAND_SHORT__",
+    "refresh": "قراءة الحالة لدى __BRAND_SHORT__",
+    "refreshFailed": "تعذّرت قراءة الحالة لدى __BRAND_SHORT__. أعد المحاولة بعد بضع دقائق.",
+    "closedAfterSend": "أُرسل هذا الطلب سابقا إلى __BRAND_SHORT__. ألغِ التوصيل من فضائك لدى __BRAND_SHORT__.",
+    "changedAfterSend": "تغيّر هذا الطلب بعد إرساله. تحتفظ __BRAND_SHORT__ بما استلمته، وسيحصّل السائق {amount}. إذا كان ذلك غير صحيح، ألغِ التوصيل في فضائك لدى __BRAND_SHORT__ ثم أعد إرسال الطلب.",
+    "sentTest": "أُرسل إلى __BRAND_SHORT__ على سبيل التجربة: {tracking}. لم يُنشأ أي توصيل. سعر توصيل حقيقي: {price}.",
+    "sentNote": "أُرسل إلى __BRAND_SHORT__: {tracking}. سعر التوصيل: {price}.",
+    "statusNote": "__BRAND_SHORT__: {status}.",
+    "notSentNote": "لم يُرسل إلى __BRAND_SHORT__. {reason}",
     "newPrice": "السعر الجديد بعد الوزن",
     "newPriceTitle": "سعر جديد في انتظار موافقتك",
     "newPriceRefused": "تم رفض السعر الجديد",
     "howToAnswer": "التسليم في انتظار ردك. اختره من إجراءات الطلب.",
-    "acceptPrice": "قبول سعر GOFAST الجديد",
-    "refusePrice": "رفض سعر GOFAST الجديد",
-    "priceWaitsNote": "وزنت GOFAST الطرد: يتغير سعر التوصيل من {old} إلى {new}. التسليم في انتظار ردك.",
-    "priceRefusedNote": "تم رفض السعر الجديد. لن يُفوتر أي مبلغ إضافي، ويبقى الطرد لدى GOFAST وستتصل بك.",
-    "priceAcceptedNote": "تم قبول سعر GOFAST الجديد: {new}.",
+    "acceptPrice": "قبول سعر __BRAND_SHORT__ الجديد",
+    "refusePrice": "رفض سعر __BRAND_SHORT__ الجديد",
+    "priceWaitsNote": "وزنت __BRAND_SHORT__ الطرد: يتغير سعر التوصيل من {old} إلى {new}. التسليم في انتظار ردك.",
+    "priceRefusedNote": "تم رفض السعر الجديد. لن يُفوتر أي مبلغ إضافي، ويبقى الطرد لدى __BRAND_SHORT__ وستتصل بك.",
+    "priceAcceptedNote": "تم قبول سعر __BRAND_SHORT__ الجديد: {new}.",
     "priceFinalNote": "سعر التوصيل بعد الوزن: {new}. لا يُنتظر أي رد.",
-    "answerNotWaiting": "لم تعد GOFAST تنتظر ردًا على هذا السعر.",
+    "answerNotWaiting": "لم تعد __BRAND_SHORT__ تنتظر ردًا على هذا السعر.",
     "answerRunning": "السائق في الطريق بهذا الطلب. اقبل السعر الجديد بعد انتهاء هذا التسليم.",
     "answerChanged": "تغيّر السعر منذ فتحت الطلب. لم يُؤخذ بردك: تحقّق من السعر الجديد ثم اختر من جديد.",
-    "answerTooMany": "تلقّت GOFAST طلبات كثيرة جدًا. لم يُؤخذ بردك: أعد المحاولة بعد بضع دقائق.",
-    "answerNone": "لم ترد GOFAST. تحقّق من السعر في الطلب قبل أن ترد من جديد.",
-    "answerFailed": "تعذّر إرسال ردك إلى GOFAST. أعد المحاولة بعد بضع دقائق.",
+    "answerTooMany": "تلقّت __BRAND_SHORT__ طلبات كثيرة جدًا. لم يُؤخذ بردك: أعد المحاولة بعد بضع دقائق.",
+    "answerNone": "لم ترد __BRAND_SHORT__. تحقّق من السعر في الطلب قبل أن ترد من جديد.",
+    "answerFailed": "تعذّر إرسال ردك إلى __BRAND_SHORT__. أعد المحاولة بعد بضع دقائق.",
     "answerUnseen": "لم يُرسل ردك: لم يكن السعر الجديد في الصفحة. افتح الطلب من جديد.",
     "settings": "الإعدادات",
     "notAllowed": "لا يحق لك القيام بهذا.",
-    "connected": "المتجر مرتبط بـ GOFAST.",
-    "disconnected": "لم يعد المتجر مرتبطا بـ GOFAST.",
-    "disconnectedHere": "مُحي المفتاح هنا، لكن GOFAST لم يُجب. احذف webhook هذا المتجر من فضائك لدى GOFAST.",
+    "connected": "المتجر مرتبط بـ __BRAND_SHORT__.",
+    "disconnected": "لم يعد المتجر مرتبطا بـ __BRAND_SHORT__.",
+    "disconnectedHere": "مُحي المفتاح هنا، لكن __BRAND_SHORT__ لم يُجب. احذف webhook هذا المتجر من فضائك لدى __BRAND_SHORT__.",
     "saved": "حُفظت الإعدادات.",
-    "badKey": "هذا ليس مفتاح GOFAST. يبدأ المفتاح بـ fg_live_ أو fg_test_.",
-    "needAdmin": "يجب أن يُنشئ المفتاح أحد مسؤولي شركتك لدى GOFAST.",
-    "needHttps": "يجب أن يبدأ عنوان متجرك بـ https:// حتى ترسل GOFAST الحالات.",
-    "urlRefused": "لا يمكن لـ GOFAST إرسال الحالات إلى هذا المتجر: يجب أن يكون عنوانه عموميا، باسم نطاق ودون رقم منفذ.",
-    "tooManyWebhooks": "لدى شركتك عدد كبير من webhooks لدى GOFAST. احذف واحدا منها من فضائك لدى GOFAST.",
-    "noAnswer": "لا تُجيب GOFAST. أعد المحاولة بعد بضع دقائق.",
+    "badKey": "هذا ليس مفتاح __BRAND_SHORT__. يبدأ المفتاح بـ fg_live_ أو fg_test_.",
+    "needAdmin": "يجب أن يُنشئ المفتاح أحد مسؤولي شركتك لدى __BRAND_SHORT__.",
+    "needHttps": "يجب أن يبدأ عنوان متجرك بـ https:// حتى ترسل __BRAND_SHORT__ الحالات.",
+    "urlRefused": "لا يمكن لـ __BRAND_SHORT__ إرسال الحالات إلى هذا المتجر: يجب أن يكون عنوانه عموميا، باسم نطاق ودون رقم منفذ.",
+    "tooManyWebhooks": "لدى شركتك عدد كبير من webhooks لدى __BRAND_SHORT__. احذف واحدا منها من فضائك لدى __BRAND_SHORT__.",
+    "noAnswer": "لا تُجيب __BRAND_SHORT__. أعد المحاولة بعد بضع دقائق.",
     "needAddress": "لم يُحفظ: عنوان الاستلام ومعتمديته ضروريان.",
     "badHours": "لم يُحفظ: اختر يوما واحدا على الأقل، ووقت نهاية بعد وقت البداية.",
     "badWeight": "لم يُحفظ: يجب أن يكون الوزن المعتاد غراما واحدا على الأقل.",
@@ -10961,9 +10961,9 @@
     "connectedLive": "مرتبط. الطلبات توصيلات حقيقية.",
     "connectedTest": "مرتبط بمفتاح تجربة. لا يُوصَّل أي طلب ولا يُفوتر.",
     "keyLabel": "المفتاح:",
-    "howToConnect": "أنشئ مفتاحا في فضائك لدى GOFAST (واجهة API و webhooks) ثم ألصقه هنا. ابدأ بمفتاح تجربة.",
+    "howToConnect": "أنشئ مفتاحا في فضائك لدى __BRAND_SHORT__ (واجهة API و webhooks) ثم ألصقه هنا. ابدأ بمفتاح تجربة.",
     "anotherKey": "مفتاح آخر",
-    "gofastKey": "مفتاح GOFAST",
+    "gofastKey": "مفتاح __BRAND_SHORT__",
     "connect": "ربط",
     "disconnect": "فك ربط المتجر",
     "pickupAndOffer": "الاستلام والعرض",
@@ -10988,12 +10988,12 @@
     "usualWeight": "الوزن بالغرام عندما لا يكون للمنتج وزن",
     "sending": "الإرسال",
     "auto": "إرسال كل طلب آليا عندما يصبح «قيد التنفيذ»",
-    "manual": "وإلا فافتح الطلب واختر «إرسال إلى GOFAST» من إجراءات الطلب.",
+    "manual": "وإلا فافتح الطلب واختر «إرسال إلى __BRAND_SHORT__» من إجراءات الطلب.",
     "save": "حفظ",
     "chooseArea": "اختر معتمدية",
     "cityOfOrder": "مدينة الطلب",
     "status": {
-      "received": "استلمت GOFAST الطلب",
+      "received": "استلمت __BRAND_SHORT__ الطلب",
       "confirmed": "مؤكد",
       "assigned": "عُيّن سائق",
       "pickup_failed": "تعذّر الاستلام",
@@ -11003,33 +11003,33 @@
       "partially_delivered": "سُلّم جزئيا",
       "returned": "أُرجع",
       "lost": "مفقود",
-      "canceled": "أُلغي لدى GOFAST"
+      "canceled": "أُلغي لدى __BRAND_SHORT__"
     },
     "reason": {
-      "notConnected": "المتجر غير مرتبط بـ GOFAST. افتح WooCommerce > GOFAST.",
-      "notReady": "أدخل عنوان الاستلام في WooCommerce > GOFAST.",
+      "notConnected": "المتجر غير مرتبط بـ __BRAND_SHORT__. افتح WooCommerce > __BRAND_SHORT__.",
+      "notReady": "أدخل عنوان الاستلام في WooCommerce > __BRAND_SHORT__.",
       "nothingToShip": "لا يوجد في هذا الطلب ما يُوصَّل.",
       "localPickup": "يستلم الحريف هذا الطلب من المتجر.",
-      "country": "توصّل GOFAST داخل تونس فقط.",
+      "country": "توصّل __BRAND_SHORT__ داخل تونس فقط.",
       "phone": "رقم الهاتف ليس رقما تونسيا من 8 أرقام. صحّحه في الطلب.",
       "address": "اسم المستلم أو عنوانه أو مدينته ناقص.",
       "codCurrency": "يجب أن يكون المبلغ المطلوب تحصيله بالدينار التونسي.",
       "noSlot": "لا يوجد موعد استلام خلال الأسبوعين القادمين. تحقق من أيام الاستلام وساعاته.",
       "orderClosed": "الطلب ملغى أو فاشل أو مُسترجع ثمنه.",
       "interrupted": "انقطع الإرسال. أعد إرسال الطلب من إجراءات الطلب.",
-      "key": "ترفض GOFAST المفتاح. إما أنه أُلغي أو أنه ليس المفتاح الصحيح.",
-      "unknown": "لم تُجب GOFAST بوضوح: قد يكون التوصيل موجودا بالفعل. اطّلع على فضائك لدى GOFAST قبل إعادة الإرسال.",
-      "cityUnknown": "لا تعرف GOFAST هذه المدينة أو لا توصّل إليها. اختر المعتمدية أسفله ثم أعد إرسال الطلب.",
-      "pickupCity": "لا تستلم GOFAST من هذه المدينة. صحّحها في WooCommerce > GOFAST.",
-      "phoneNotVerified": "على من أنشأ المفتاح أن يتحقق من هاتفه في فضاء GOFAST.",
-      "suspended": "حسابك لدى GOFAST موقوف.",
-      "contract": "يتطلب الدفع على الحساب عقدا مصادقا عليه من GOFAST.",
-      "overdue": "توجد فاتورة GOFAST متأخرة: الدفع على الحساب متوقف.",
-      "credit": "بلغت سقف رصيدك لدى GOFAST.",
+      "key": "ترفض __BRAND_SHORT__ المفتاح. إما أنه أُلغي أو أنه ليس المفتاح الصحيح.",
+      "unknown": "لم تُجب __BRAND_SHORT__ بوضوح: قد يكون التوصيل موجودا بالفعل. اطّلع على فضائك لدى __BRAND_SHORT__ قبل إعادة الإرسال.",
+      "cityUnknown": "لا تعرف __BRAND_SHORT__ هذه المدينة أو لا توصّل إليها. اختر المعتمدية أسفله ثم أعد إرسال الطلب.",
+      "pickupCity": "لا تستلم __BRAND_SHORT__ من هذه المدينة. صحّحها في WooCommerce > __BRAND_SHORT__.",
+      "phoneNotVerified": "على من أنشأ المفتاح أن يتحقق من هاتفه في فضاء __BRAND_SHORT__.",
+      "suspended": "حسابك لدى __BRAND_SHORT__ موقوف.",
+      "contract": "يتطلب الدفع على الحساب عقدا مصادقا عليه من __BRAND_SHORT__.",
+      "overdue": "توجد فاتورة __BRAND_SHORT__ متأخرة: الدفع على الحساب متوقف.",
+      "credit": "بلغت سقف رصيدك لدى __BRAND_SHORT__.",
       "slot": "موعد الاستلام غير ممكن. تحقق من أيام الاستلام وساعاته.",
-      "heavy": "الطرد أثقل مما تقبله GOFAST.",
-      "codTooHigh": "المبلغ المطلوب تحصيله يتجاوز الحد لدى GOFAST.",
-      "other": "رفضت GOFAST الطلب ({reason})."
+      "heavy": "الطرد أثقل مما تقبله __BRAND_SHORT__.",
+      "codTooHigh": "المبلغ المطلوب تحصيله يتجاوز الحد لدى __BRAND_SHORT__.",
+      "other": "رفضت __BRAND_SHORT__ الطلب ({reason})."
     }
   },
   "merchantCompany": {
@@ -11041,7 +11041,7 @@
       "name": "الاسم الاجتماعي",
       "taxNumber": "المعرّف الجبائي",
       "since": "عميل منذ",
-      "correct": "لتصحيح الاسم الاجتماعي، <link>اتصلوا بـ GOFAST</link>.",
+      "correct": "لتصحيح الاسم الاجتماعي، <link>اتصلوا بـ __BRAND__</link>.",
       "error": "تعذّر تحميل المعلومات القانونية.",
       "billingAddress": "عنوان الفوترة",
       "notGiven": "غير مذكور",
@@ -11066,7 +11066,7 @@
       "cod": "تحويل مبالغ الدفع عند الاستلام",
       "codWeekly": "كل أسبوع، يوم الثلاثاء",
       "approvedOn": "اعتُمد في",
-      "closed": "يُفتح الدفع على الحساب بعد أن تعتمد GOFAST العقد.",
+      "closed": "يُفتح الدفع على الحساب بعد أن تعتمد __BRAND__ العقد.",
       "link": "عرض الكشوفات",
       "error": "تعذّر تحميل العقد."
     },
@@ -11105,8 +11105,8 @@
     "on": "الإشعارات مفعّلة على هذا الهاتف.",
     "disable": "إيقافها على هذا الهاتف",
     "back": "العودة إلى حسابي",
-    "blocked": "إشعارات GOFAST محظورة. اسمح بها في إعدادات هاتفك، ثم عُد إلى هنا.",
-    "notInstalled": "تصل الإشعارات في تطبيق GOFAST المثبّت على هاتفك.",
+    "blocked": "إشعارات __BRAND_SHORT__ محظورة. اسمح بها في إعدادات هاتفك، ثم عُد إلى هنا.",
+    "notInstalled": "تصل الإشعارات في تطبيق __BRAND_SHORT__ المثبّت على هاتفك.",
     "install": "كيفية التثبيت",
     "unavailable": "الإشعارات غير متوفرة على هذا الهاتف.",
     "failed": "تعذّرت العملية. أعد المحاولة.",
@@ -11247,7 +11247,7 @@
   },
   "apiDocs": {
     "title": "توثيق API",
-    "intro": "أرسل طلباتك إلى GOFAST من متجرك أو برنامجك.",
+    "intro": "أرسل طلباتك إلى __BRAND__ من متجرك أو برنامجك.",
     "back": "العودة إلى المفاتيح",
     "base": {
       "title": "العنوان الأساسي",
@@ -11340,10 +11340,10 @@
     },
     "webhooks": {
       "title": "Webhooks",
-      "intro": "الـ webhook هو عنوان على خادمك يتصل به GOFAST كلما تغيّرت حالة طلب، وعند إنشائه أيضًا، وعندما يتغير سعره بعد الوزن. لا تحتاج إلى السؤال عن طلباتك واحدًا واحدًا.",
-      "body": "يرسل GOFAST طلب POST بهذا المحتوى. لا يحتوي على اسم ولا هاتف ولا عنوان: اقرأ الطلب عبر <code>order_id</code> لمعرفة المزيد. قيمة <code>previous_status</code> هي <code>null</code> لطلب جديد.",
+      "intro": "الـ webhook هو عنوان على خادمك يتصل به __BRAND__ كلما تغيّرت حالة طلب، وعند إنشائه أيضًا، وعندما يتغير سعره بعد الوزن. لا تحتاج إلى السؤال عن طلباتك واحدًا واحدًا.",
+      "body": "يرسل __BRAND__ طلب POST بهذا المحتوى. لا يحتوي على اسم ولا هاتف ولا عنوان: اقرأ الطلب عبر <code>order_id</code> لمعرفة المزيد. قيمة <code>previous_status</code> هي <code>null</code> لطلب جديد.",
       "headers": "ترافق كل إرسال ثلاث ترويسات: <code>webhook-id</code> (نفسه في كل محاولة لنفس الرسالة) و<code>webhook-timestamp</code> (وقت هذه المحاولة بالثواني) و<code>webhook-signature</code>.",
-      "verifyTitle": "التأكد من أن الرسالة من GOFAST",
+      "verifyTitle": "التأكد من أن الرسالة من __BRAND__",
       "verify": "التوقيع هو <code>v1,</code> يليه HMAC-SHA256 بصيغة base64 للنص <code>id.timestamp.body</code>. مفتاح الحساب هو البايتات المكتوبة بصيغة base64 بعد <code>whsec_</code> في سرّك.",
       "ruleRaw": "احسب على المحتوى كما استُلم، قبل قراءته كـ JSON.",
       "ruleCompare": "قارن بدالة ذات زمن ثابت، كما في المثالين.",
@@ -11353,7 +11353,7 @@
       "answerTitle": "الرد",
       "answer": "أجب برمز 2xx خلال 7 ثوانٍ. احفظ الرسالة أولًا، ثم أجب، وأنجز الأعمال الطويلة بعد ذلك.",
       "once": "قد تصل الرسالة نفسها مرتين. احتفظ بقيم <code>webhook-id</code> التي حفظتها وتجاهلها.",
-      "retries": "إذا لم يصل رد 2xx، يعيد GOFAST الإرسال بعد دقيقة، ثم 5 دقائق، و30 دقيقة، وساعتين، و5 ساعات، و10 ساعات، ثم 24 ساعة: 8 محاولات في المجموع. بعدها يُترك الإرسال. هذه المهل هي الحد الأدنى. عندما يفشل خادمك، تُجرَّب رسائله واحدة تلو الأخرى إلى أن تُستلم إحداها. لذلك قد تصل متأخرة.",
+      "retries": "إذا لم يصل رد 2xx، يعيد __BRAND__ الإرسال بعد دقيقة، ثم 5 دقائق، و30 دقيقة، وساعتين، و5 ساعات، و10 ساعات، ثم 24 ساعة: 8 محاولات في المجموع. بعدها يُترك الإرسال. هذه المهل هي الحد الأدنى. عندما يفشل خادمك، تُجرَّب رسائله واحدة تلو الأخرى إلى أن تُستلم إحداها. لذلك قد تصل متأخرة.",
       "order": "تصل رسائل الطلب الواحد بالترتيب: الرسالة التالية تنتظر استلام السابقة أو التخلي عنها.",
       "address": "العنوان عمومي وله اسم نطاق، ويبدأ بـ <code>https://</code> ولا يحتوي على رقم منفذ. لا يتم اتباع أي إعادة توجيه. 5 webhooks كحد أقصى لكل مؤسسة، الحقيقية والتجريبية معًا.",
       "manageTitle": "إدارة webhooks بمفتاح",
@@ -11364,8 +11364,8 @@
     },
     "weighed": {
       "title": "السعر بعد الوزن",
-      "text": "إذا كان وزن طرد أكبر من المصرَّح به، فقد تطلب GOFAST سعرًا جديدًا. يعطيه الطلب في <code>weight_price</code>: <code>status</code> (<code>pending</code> أو <code>refused</code> أو <code>accepted</code>) و<code>previous_total_millimes</code> و<code>total_millimes</code>.",
-      "answer": "ما دام السؤال مفتوحًا، ينتظر التسليم. أجب بـ <code>accept</code> أو <code>refuse</code> مع قيمة <code>total_millimes</code> التي قرأتها. بعد الرفض لا يُفوتر أي مبلغ إضافي، ويبقى الطرد لدى GOFAST وتتصل بك؛ ويمكنك القبول ما دام السؤال مفتوحًا.",
+      "text": "إذا كان وزن طرد أكبر من المصرَّح به، فقد تطلب __BRAND__ سعرًا جديدًا. يعطيه الطلب في <code>weight_price</code>: <code>status</code> (<code>pending</code> أو <code>refused</code> أو <code>accepted</code>) و<code>previous_total_millimes</code> و<code>total_millimes</code>.",
+      "answer": "ما دام السؤال مفتوحًا، ينتظر التسليم. أجب بـ <code>accept</code> أو <code>refuse</code> مع قيمة <code>total_millimes</code> التي قرأتها. بعد الرفض لا يُفوتر أي مبلغ إضافي، ويبقى الطرد لدى __BRAND__ وتتصل بك؛ ويمكنك القبول ما دام السؤال مفتوحًا.",
       "refusals": "حالات الرفض الممكنة: 422 <code>quoteChanged</code>، تغيّر المجموع، أعد قراءة الطلب؛ 409 <code>notWaiting</code>، لا يوجد سعر ينتظر ردًا (وكذلك مع طلب تجريبي)؛ 409 <code>deliveryRunning</code>، السائق في الطريق بالطلب، اقبل بعد انتهاء هذا التسليم."
     }
   },
@@ -11425,7 +11425,7 @@
         "required": "أدخل العنوان.",
         "https": "يجب أن يبدأ العنوان بـ https://.",
         "invalid": "هذا العنوان غير صالح. تأكد من كتابته كاملًا.",
-        "urlNotAllowed": "هذا العنوان غير مقبول. أدخل عنوانًا عموميًا يستخدم https، باسم نطاق ودون رقم منفذ، مثلًا https://boutique.example/gofast.",
+        "urlNotAllowed": "هذا العنوان غير مقبول. أدخل عنوانًا عموميًا يستخدم https، باسم نطاق ودون رقم منفذ، مثلًا https://boutique.example/livraison.",
         "alreadyExists": "هذا العنوان موجود في القائمة لهذا الوضع.",
         "tooMany": "5 webhooks كحد أقصى. احذف أحدها قبل إضافة آخر.",
         "unavailable": "هذه الخدمة غير متوفرة حاليًا. أعد المحاولة لاحقًا."
@@ -11437,7 +11437,7 @@
       "copy": "نسخ",
       "copied": "تم نسخ السرّ.",
       "copyFailed": "تعذّر النسخ. حدّد السرّ وانسخه.",
-      "warning": "انسخه قبل مغادرة هذه الصفحة: لن يُعرض مرة أخرى. يستعمله برنامجك للتأكد من أن الرسالة من GOFAST. احتفظ به على خادمك فقط.",
+      "warning": "انسخه قبل مغادرة هذه الصفحة: لن يُعرض مرة أخرى. يستعمله برنامجك للتأكد من أن الرسالة من __BRAND_SHORT__. احتفظ به على خادمك فقط.",
       "done": "لقد نسخت السرّ",
       "leave": "مغادرة هذه الصفحة؟ لن يُعرض السرّ مرة أخرى."
     }
@@ -11477,13 +11477,13 @@
     "signIn": {
       "title": "ما هو رقم هاتفك؟",
       "intro": "سنرسل إليك رمزًا عبر رسالة قصيرة للتأكد من أنك صاحب الرقم.",
-      "notCustomer": "التطبيق مخصّص للأفراد. يستعمل التجّار موقع GOFAST.",
+      "notCustomer": "التطبيق مخصّص للأفراد. يستعمل التجّار موقع __BRAND_SHORT__.",
       "newCode": "لم يعد التحقق من رقمك صالحاً: يلزم رمز جديد."
     },
     "home": {
       "greeting": "مرحبًا",
       "greetingName": "مرحبًا {name}",
-      "signedOut": "سجّل الدخول للوصول إلى حسابك في GOFAST.",
+      "signedOut": "سجّل الدخول للوصول إلى حسابك في __BRAND_SHORT__.",
       "where": "إلى أين يذهب طردك؟",
       "from": "من {label}، {address}",
       "fromAddress": "من {address}",
@@ -11499,7 +11499,7 @@
       "savedCount": "{count, plural, one {# محفوظ} two {# محفوظان} few {# محفوظة} many {# محفوظًا} other {# محفوظ}}"
     },
     "language": {
-      "intro": "ستُستعمل هذه اللغة في شاشات GOFAST ورسائلها القصيرة."
+      "intro": "ستُستعمل هذه اللغة في شاشات __BRAND_SHORT__ ورسائلها القصيرة."
     },
     "tabs": {
       "account": "الحساب",
@@ -11552,7 +11552,7 @@
   "offerOptOut": {
     "metaTitle": "إيقاف العروض",
     "title": "هل تريد إيقاف عروضنا؟",
-    "text": "لن تتلقى عروض GOFAST بعد الآن، لا عبر الرسائل القصيرة ولا عبر البريد الإلكتروني.",
+    "text": "لن تتلقى عروض __BRAND__ بعد الآن، لا عبر الرسائل القصيرة ولا عبر البريد الإلكتروني.",
     "orders": "تستمر الرسائل المتعلقة بطلباتك.",
     "button": "إيقاف العروض",
     "sending": "لحظة من فضلك…",
@@ -11654,7 +11654,7 @@
     },
     "refusals": {
       "returnFeeDue": "يجب تسديد رسوم الإرجاع المستحقة قبل طلب جديد.",
-      "accountSuspended": "حسابك موقوف. اتصل بـ GOFAST.",
+      "accountSuspended": "حسابك موقوف. اتصل بـ __BRAND_SHORT__.",
       "invoiceOverdue": "توجد فاتورة متأخرة: الدفع على الحساب معلّق. اختر طريقة دفع أخرى.",
       "creditLimitExceeded": "سيتجاوز هذا الطلب سقف الدين المسموح لشركتك. اختر طريقة دفع أخرى.",
       "contractRequired": "يتطلب الدفع على الحساب عقدًا مصادقًا عليه.",
@@ -11662,7 +11662,7 @@
       "outOfZone": "أحد العنوانين لم يعد ضمن نطاق الخدمة.",
       "tooHeavy": "أحد الطرود يتجاوز الوزن الأقصى.",
       "priceUnavailable": "لا يتوفر سعر لهذا الطلب في الوقت الحالي.",
-      "phoneRequired": "لا يوجد في حسابك رقم هاتف مؤكَّد، لذلك لا يمكن إرسال أي طلب متكرر. اتصل بـ GOFAST.",
+      "phoneRequired": "لا يوجد في حسابك رقم هاتف مؤكَّد، لذلك لا يمكن إرسال أي طلب متكرر. اتصل بـ __BRAND_SHORT__.",
       "slotInvalid": "هذا التوقيت غير مقبول. اختر توقيتًا آخر.",
       "tooMany": "لديك بالفعل 20 طلبًا متكررًا نشطًا. أوقف أحدها أولًا.",
       "notFinished": "لم ينتهِ هذا الطلب بعد.",
@@ -11674,7 +11674,7 @@
     },
     "reasons": {
       "priceChanged": "تغيّر السعر أو الرسوم منذ موافقتك.",
-      "accountSuspended": "حسابك موقوف. اتصل بـ GOFAST.",
+      "accountSuspended": "حسابك موقوف. اتصل بـ __BRAND_SHORT__.",
       "returnFeeDue": "يجب تسديد رسوم الإرجاع المستحقة قبل طلب جديد.",
       "invoiceOverdue": "توجد فاتورة متأخرة: الدفع على الحساب معلّق.",
       "creditLimitExceeded": "سيتجاوز هذا الطلب سقف الدين المسموح لشركتك.",
@@ -11682,7 +11682,7 @@
       "outOfZone": "أحد العنوانين لم يعد ضمن نطاق الخدمة. أوقف هذا الطلب المتكرر.",
       "tooHeavy": "أحد الطرود يتجاوز الوزن الأقصى.",
       "priceUnavailable": "لا يتوفر سعر لهذا الطلب في الوقت الحالي.",
-      "phoneRequired": "لا يوجد في حسابك رقم هاتف مؤكَّد، لذلك لا يمكن إرسال أي طلب. اتصل بـ GOFAST.",
+      "phoneRequired": "لا يوجد في حسابك رقم هاتف مؤكَّد، لذلك لا يمكن إرسال أي طلب. اتصل بـ __BRAND_SHORT__.",
       "holderGone": "لم يعد الشخص الذي وافق على السعر يملك حق الدخول. وافق على السعر للمتابعة.",
       "unavailable": "لم يعد الطلب الأصلي يحتوي على كل معلوماته. أوقفه وكرّر طلبًا آخر.",
       "late": "تعذّر إرسال الطلب في الوقت المناسب.",

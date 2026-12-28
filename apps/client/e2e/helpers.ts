@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, type Page, type Request, type Route } from "@playwright/test";
+import { brandText } from "@fastgo/i18n/brand";
 import { axe } from "@fastgo/config/e2e/axe";
 import type { components, ErrorBody } from "@fastgo/contract";
 import type { Locale } from "@fastgo/i18n/locales";
@@ -31,7 +32,7 @@ export function text(locale: Locale): Messages {
       "../../../packages/i18n/src/messages",
       `${locale}.json`,
     );
-    found = JSON.parse(readFileSync(file, "utf8")) as Messages;
+    found = JSON.parse(brandText(readFileSync(file, "utf8"))) as Messages;
     catalogs.set(locale, found);
   }
   return found;

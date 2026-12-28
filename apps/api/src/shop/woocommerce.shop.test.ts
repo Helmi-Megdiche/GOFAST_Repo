@@ -390,9 +390,9 @@ describe("PRO-08 a WooCommerce shop", () => {
   beforeEach(() => redis.del(`rl:partner:${company}:live`, `rl:partner:${company}:test`));
 
   it("PRO-08: refuses what is not a key and a key GOFAST does not know", async () => {
-    expect(words((await connect("bonjour")).body)).toContain("This is not a GOFAST key");
+    expect(words((await connect("bonjour")).body)).toContain("This is not an Apex Express key");
     expect(words((await connect(`fg_live_${"0".repeat(64)}`)).body)).toContain(
-      "GOFAST refuses the key",
+      "Apex Express refuses the key",
     );
     expect(await q("select 1 from core.webhooks")).toEqual([]);
   });
@@ -466,7 +466,7 @@ describe("PRO-08 a WooCommerce shop", () => {
     await tell();
     const now = await inShop(first);
     expect(now).toMatchObject({ status: "completed", gofast: "delivered" });
-    expect(now.notes.join("\n")).toContain("GOFAST: On the way.");
+    expect(now.notes.join("\n")).toContain("Apex Express: On the way.");
   });
 
   it("PRO-08: an order that is not GOFAST's to deliver is left alone", async () => {
@@ -545,7 +545,7 @@ describe("PRO-08 a WooCommerce shop", () => {
     await shop.runQueue();
     const now = await inShop(id);
     expect(now).toMatchObject({ state: "sent", status: "cancelled" });
-    expect(now.notes.join()).toContain("Cancel the delivery in your GOFAST space.");
+    expect(now.notes.join()).toContain("Cancel the delivery in your Apex Express space.");
   });
 
   it("PRO-08: a lost answer is not asked again with another key, which may be of another company", async () => {
@@ -726,7 +726,9 @@ describe("PRO-08 a WooCommerce shop", () => {
     await shop.runQueue();
     const [x, y] = [await inShop(a), await inShop(b)];
     await shop.php(`wc_get_order(${b})->update_status('cancelled');`);
-    expect((await inShop(b)).notes.join()).toContain("Cancel the delivery in your GOFAST space.");
+    expect((await inShop(b)).notes.join()).toContain(
+      "Cancel the delivery in your Apex Express space.",
+    );
     await move(x.id, "returned");
     await move(y.id, "delivered");
     await tell();
@@ -772,7 +774,7 @@ describe("PRO-08 a WooCommerce shop", () => {
     expect(await totalAtGofast(gofastId)).toBe(total);
     expect(await priceAtGofast(gofastId)).toBe("accepted");
     expect((await inShop(id)).notes.join()).toContain(
-      `The new GOFAST price is accepted: ${tnd(total)}.`,
+      `The new Apex Express price is accepted: ${tnd(total)}.`,
     );
     expect((await inShop(id)).status).toBe("processing");
     expect(after).not.toContain('value="gofast_accept_price"');

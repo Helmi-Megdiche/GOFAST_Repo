@@ -25,7 +25,7 @@ self.addEventListener("push", (event) => {
           icon: ICON,
           data: { url: message.url },
         })
-      : self.registration.showNotification("GOFAST", { icon: ICON });
+      : self.registration.showNotification("Apex Express", { icon: ICON });
   event.waitUntil(shown);
 });
 

@@ -18,8 +18,8 @@ describe("LIV-01 ZC2 the web app manifest", () => {
       start_url: "/",
       scope: "/",
       display: "standalone",
-      name: "GOFAST Livreur",
-      short_name: "GOFAST Livreur",
+      name: "Apex Livreur",
+      short_name: "Apex Livreur",
       lang: "fr",
       theme_color: PWA_THEME_COLOR,
       background_color: PWA_BACKGROUND_COLOR,
@@ -44,6 +44,6 @@ describe("LIV-01 ZC2 the web app manifest", () => {
       '<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />',
     );
     expect(html).toContain('<link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />');
-    expect(html).toContain('<meta name="apple-mobile-web-app-title" content="GOFAST Livreur" />');
+    expect(html).toContain('<meta name="apple-mobile-web-app-title" content="Apex Livreur" />');
   });
 });

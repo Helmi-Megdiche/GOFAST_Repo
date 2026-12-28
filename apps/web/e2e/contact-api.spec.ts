@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { type Page, type Route } from "@playwright/test";
 import { expect, offContract, test } from "./contract";
-import ar from "@fastgo/i18n/messages/ar.json";
+import ar from "@fastgo/i18n/ar";
 import type { components } from "@fastgo/contract";
 import { axe, noOverflow, openForm, watchCspViolations } from "./helpers";
 

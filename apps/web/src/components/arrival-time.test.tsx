@@ -1,9 +1,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import ar from "@fastgo/i18n/messages/ar.json";
-import en from "@fastgo/i18n/messages/en.json";
-import fr from "@fastgo/i18n/messages/fr.json";
+import ar from "@fastgo/i18n/ar";
+import en from "@fastgo/i18n/en";
+import fr from "@fastgo/i18n/fr";
 import { ArrivalTime } from "./arrival-time";
 
 const messages = { fr, en, ar };

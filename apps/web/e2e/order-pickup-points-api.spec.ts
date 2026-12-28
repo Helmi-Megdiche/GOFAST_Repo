@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { type Page, type Route } from "@playwright/test";
+import { brandText } from "@fastgo/i18n/brand";
 import type { components } from "@fastgo/contract";
 import type frMessages from "../../../packages/i18n/src/messages/fr.json";
 import { expect, test } from "./contract";
@@ -20,7 +21,7 @@ type Point = S["PickupPoint"];
 
 const messages = (code: string) =>
   JSON.parse(
-    readFileSync(`../../packages/i18n/src/messages/${code}.json`, "utf8"),
+    brandText(readFileSync(`../../packages/i18n/src/messages/${code}.json`, "utf8")),
   ) as typeof frMessages;
 
 const COMPANY = uuid(1);

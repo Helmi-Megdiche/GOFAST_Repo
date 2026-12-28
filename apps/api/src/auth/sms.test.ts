@@ -9,7 +9,7 @@ describe("BO-04 R102: the SMS of a code", () => {
       const plain = codeText(locale, "123456", 10, "signUp");
       expect(order).toContain("123456");
       expect(order).toContain("10");
-      expect(order).toContain("GOFAST");
+      expect(order).toContain("Apex Express");
       expect(order).not.toBe(plain);
       expect(codeText(locale, "123456", 10)).toBe(plain);
       expect(order).not.toMatch(/[{}]/);

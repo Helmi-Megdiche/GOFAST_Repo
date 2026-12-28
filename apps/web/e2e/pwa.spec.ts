@@ -62,8 +62,8 @@ for (const locale of ALL_LOCALES) {
       lang: locale.code,
       dir: locale.dir,
       display: "standalone",
-      name: "GOFAST",
-      short_name: "GOFAST",
+      name: "Apex Express Delivery",
+      short_name: "Apex Express",
     });
     expect(manifest.description.trim()).not.toBe("");
     expect(manifest.theme_color).toMatch(/^#[0-9a-f]{6}$/i);
@@ -115,7 +115,7 @@ for (const locale of ALL_LOCALES) {
       );
       await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute(
         "content",
-        "GOFAST",
+        "Apex Express",
       );
 
       // The theme color of the page is the one of the manifest.
@@ -168,8 +168,8 @@ test("FE-13 T02: /fr/installer shows both platforms, the SMS note, and the conti
     "href",
     "/fr/compte",
   );
-  // The brand is GOFAST, never FastGo.
-  expect(await page.locator("main").innerText()).not.toMatch(/fastgo/i);
+  // The working names never reach the page.
+  expect(await page.locator("main").innerText()).not.toMatch(/fastgo|gofast/i);
 });
 
 test("FE-13 T02: C01 invites to install, and says nothing inside the installed app", async ({

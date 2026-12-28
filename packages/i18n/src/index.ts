@@ -1,8 +1,9 @@
-import fr from "./messages/fr.json";
-import en from "./messages/en.json";
-import ar from "./messages/ar.json";
+import fr from "./fr";
+import en from "./en";
+import ar from "./ar";
 import type { Locale } from "./locales";
 
+export { BRAND, brandText } from "./brand";
 export {
   defaultLocale,
   isLocale,
