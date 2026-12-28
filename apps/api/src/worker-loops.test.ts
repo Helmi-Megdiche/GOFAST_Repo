@@ -578,3 +578,65 @@ describe("BO-18: the campaigns loop of the worker", () => {
     }
   });
 });
+
+// WC8 (#32): every finished pass is reported by its job name, for the metrics. Nothing of an error goes with it.
+describe("WC8: the loops report their passes", () => {
+  const every = {
+    smsMs: 5,
+    emailMs: 1_000_000,
+    quotesMs: 1_000_000,
+    idempotencyMs: 1_000_000,
+    cashMs: 1_000_000,
+    positionsMs: 1_000_000,
+    offersMs: 1_000_000,
+    confirmationsMs: 1_000_000,
+    alertsMs: 1_000_000,
+    recipientReturnsMs: 600_000,
+    liveMs: 1_000_000,
+    ttnMs: 1_000_000,
+    auditMs: 1_000_000,
+  };
+  const start = (
+    withWorker: () => Promise<unknown>,
+    onPass: (job: string, ok: boolean) => void,
+    whatsapp?: boolean,
+  ) =>
+    startWorkerLoops(
+      { withWorker } as unknown as Db,
+      {
+        sender: { send: vi.fn() } as never,
+        mailer: { send: vi.fn() },
+        onPass,
+        ...(whatsapp ? { whatsapp: { send: vi.fn() } as never } : {}),
+      },
+      every,
+    );
+  const empty = () => Promise.resolve([]);
+
+  it("a failing pass, then a succeeding one", async () => {
+    let down = true;
+    const onPass = vi.fn();
+    const loops = start(() => (down ? Promise.reject(new Error("+21620000000")) : empty()), onPass);
+    await vi.waitFor(() => expect(onPass).toHaveBeenCalledWith("sms", false));
+    down = false;
+    await vi.waitFor(() => expect(onPass).toHaveBeenCalledWith("sms", true));
+    await loops.stop();
+    expect(JSON.stringify(onPass.mock.calls)).not.toContain("+216");
+  });
+
+  it("an onPass that throws does not break the loop", async () => {
+    const onPass = vi.fn(() => {
+      throw new Error("boom");
+    });
+    const loops = start(empty, onPass);
+    await vi.waitFor(() => expect(onPass.mock.calls.length).toBeGreaterThan(2));
+    await expect(loops.stop()).resolves.toBeUndefined();
+  });
+
+  it("whatsapp is a job of its own: its failure does not make `notices` fail", async () => {
+    const onPass = vi.fn();
+    const loops = start(() => Promise.reject(new Error("down")), onPass, true);
+    await vi.waitFor(() => expect(onPass).toHaveBeenCalledWith("whatsapp", false));
+    await loops.stop();
+  });
+});

@@ -1,0 +1,27 @@
+{{ define "gofast.subject" }}{{ if eq .Status "firing" }}{{ if eq .CommonLabels.severity "critical" }}[GOFAST] Urgent: {{ else }}[GOFAST] To check: {{ end }}{{ else }}[GOFAST] Solved: {{ end }}{{ (index .Alerts 0).Annotations.summary }}{{ if gt (len .Alerts) 1 }} (+{{ len (slice .Alerts 1) }}){{ end }}{{ end }}
+
+{{ define "gofast.when" }}{{ .StartsAt | tz "Africa/Tunis" | date "02/01/2006 15:04" }}{{ end }}
+
+{{ define "gofast.text" }}{{ range .Alerts }}{{ if eq .Status "firing" }}{{ .Annotations.summary }}
+{{ .Annotations.description }}
+Since {{ template "gofast.when" . }} (Tunis)
+{{ else }}Solved: {{ .Annotations.summary }}
+It began on {{ template "gofast.when" . }} (Tunis)
+{{ end }}
+{{ end }}Dashboard: open the SSH tunnel to Grafana (infra/servers/README.md, "Watching the server").
+{{ end }}
+
+{{ define "gofast.html" }}<!doctype html>
+<html lang="en"><body style="margin:0;padding:24px;background:#f4f5f7;font-family:Arial,Helvetica,sans-serif;color:#1b2430">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">
+<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%">
+{{ range .Alerts }}{{ $c := "#1d7a46" }}{{ $w := "Solved" }}{{ if eq .Status "firing" }}{{ if eq .Labels.severity "critical" }}{{ $c = "#b3261e" }}{{ $w = "Urgent" }}{{ else }}{{ $c = "#8a5a00" }}{{ $w = "To check" }}{{ end }}{{ end }}
+<tr><td style="background:#ffffff;border-radius:8px;border-left:6px solid {{ $c }};padding:20px 24px">
+<div style="font-size:13px;font-weight:bold;color:{{ $c }}">{{ $w }}</div>
+<div style="font-size:19px;font-weight:bold;margin:6px 0 8px">{{ .Annotations.summary }}</div>
+{{ if eq .Status "firing" }}<div style="font-size:15px;line-height:22px">{{ .Annotations.description }}</div>{{ end }}
+<div style="font-size:13px;color:#5a6472;margin-top:12px">{{ if eq .Status "firing" }}Since{{ else }}It began on{{ end }} {{ template "gofast.when" . }} (Tunis)</div>
+</td></tr><tr><td height="12"></td></tr>
+{{ end }}
+<tr><td style="font-size:13px;color:#5a6472;padding:4px 24px">Dashboard: open the SSH tunnel to Grafana (infra/servers/README.md, "Watching the server").</td></tr>
+</table></td></tr></table></body></html>{{ end }}

@@ -7,6 +7,7 @@ import { Db } from "./db/index.ts";
 import { serveHealth } from "./health-server.ts";
 import { startLiveGateway } from "./live/gateway.ts";
 import { stampLivePresence } from "./live/presence.ts";
+import { createRegistry, dbPoolGauge, liveSocketsGauge, serveMetrics } from "./metrics/metrics.ts";
 import { onShutdown } from "./shutdown.ts";
 
 // The `ws` process (LIVE1): the live channel at /v1/live (packages/contract/live.md) on the same port as its health check.
@@ -30,9 +31,18 @@ const gateway = startLiveGateway({
   onPresent: stampLivePresence(db),
 });
 new Logger("ws").log("live channel on /v1/live");
+// WC8: off without METRICS_PORT.
+let metrics: ReturnType<typeof serveMetrics> | undefined;
+if (config.metricsPort !== undefined) {
+  const registry = createRegistry();
+  liveSocketsGauge(registry, () => gateway.openSockets());
+  dbPoolGauge(registry, () => db.poolStats());
+  metrics = serveMetrics("ws", config.metricsPort, config.host, registry);
+}
 onShutdown("ws", [
   { name: "gateway", run: () => gateway.close() },
   { name: "health", run: () => health.close() },
+  { name: "metrics", run: async () => metrics?.close() },
   { name: "redis", run: async () => void (await redis.quit()) },
   { name: "redis_sub", run: async () => void (await redisSub.quit()) },
   { name: "db", run: () => db.close() },

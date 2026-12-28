@@ -1,0 +1,32 @@
+# WC8 (#32): takes the lines Docker sends (syslog over UDP, compose.monitoring.yaml), redacts them, hands them to Loki.
+service:
+  flush: 1
+  log_level: warn
+  parsers_file: /etc/gofast/parsers.conf
+  http_server: on
+  http_listen: 0.0.0.0
+  http_port: 2020
+pipeline:
+  inputs:
+    - name: syslog
+      tag: app
+      mode: udp
+      listen: 0.0.0.0
+      port: 5140
+      parser: docker-rfc5424
+      buffer_chunk_size: 65535
+      buffer_max_size: 65535
+      mem_buf_limit: 16M
+  filters:
+    - { name: lua, match: app, script: /etc/gofast/redact.lua, call: redact }
+  outputs:
+    - name: loki
+      match: app
+      host: loki
+      port: 3100
+      labels: job=gofast
+      label_keys: $service,$level
+      remove_keys: service,level
+      drop_single_key: raw
+      line_format: key_value
+      retry_limit: 5

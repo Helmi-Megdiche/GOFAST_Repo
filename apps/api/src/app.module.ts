@@ -1,5 +1,6 @@
 import { type DynamicModule, Module } from "@nestjs/common";
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
+import type { onResponseHookHandler } from "fastify";
 import { CSRF_OPTIONS, type CsrfOptions, CsrfGuard } from "./auth/csrf.ts";
 import { HealthController } from "./health.controller.ts";
 import { ApiGuard } from "./http/api-guard.ts";
@@ -22,6 +23,8 @@ export type AppOptions = {
   owners?: OwnerCheck;
   idempotency?: IdempotencyStore;
   specPath?: string;
+  /** WC8: the request-duration hook (metrics/metrics.ts); absent when metrics are off. */
+  httpMetrics?: onResponseHookHandler;
   /** Extra providers (the auth service and what it needs). */
   providers?: NonNullable<DynamicModule["providers"]>;
   /** Same-origin write check; runs before the API guard. */

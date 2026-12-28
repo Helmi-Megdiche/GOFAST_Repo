@@ -15,6 +15,8 @@ const Env = z.object({
   /** Health port of the `worker` process. */
   WORKER_PORT: port(4002),
   HOST: z.string().min(1).default("0.0.0.0"),
+  /** WC8: the port of `GET /metrics` in each process (metrics/metrics.ts). Unset: no metrics. */
+  METRICS_PORT: z.coerce.number().int().min(1).max(65535).optional(),
   /**
    * How many reverse proxies stand between the internet and this process (0 = none). The client
    * address is the one that many hops from the socket in X-Forwarded-For; entries further left are
@@ -119,6 +121,8 @@ export type Config = {
   port: number;
   wsPort: number;
   workerPort: number;
+  /** WC8: undefined when metrics are off. */
+  metricsPort: number | undefined;
   host: string;
   nodeEnv: "development" | "test" | "production";
   /** Proxy hops to trust; 0 trusts none and `req.ip` is the socket address. */
@@ -364,6 +368,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     port: e.PORT,
     wsPort: e.WS_PORT,
     workerPort: e.WORKER_PORT,
+    metricsPort: e.METRICS_PORT,
     host: e.HOST,
     nodeEnv: e.NODE_ENV,
     trustProxy: e.TRUST_PROXY,

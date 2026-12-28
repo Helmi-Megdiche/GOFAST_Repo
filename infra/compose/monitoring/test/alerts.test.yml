@@ -1,0 +1,178 @@
+# WC8 (#32): the alert rules against made-up figures. Run by monitoring.test.sh (promtool test rules). Each alert: it fires, and the case
+# next to it does not.
+rule_files: [/etc/gofast/alerts.yml]
+evaluation_interval: 15s
+tests:
+  - name: a stopped service is told after 2 minutes, once, and the others are not
+    interval: 15s
+    input_series:
+      - {
+          series: 'probe_success{job="service", service="ws", instance="http://ws:4001/health"}',
+          values: "1x3 0x20 1x4",
+        }
+      - {
+          series: 'probe_success{job="service", service="api", instance="http://api:4000/v1/health"}',
+          values: "1x28",
+        }
+      # 1 minute of a deploy: nobody is told.
+      - {
+          series: 'probe_success{job="service", service="web", instance="http://web:3000/fr"}',
+          values: "1x3 0x4 1x20",
+        }
+    alert_rule_test:
+      - { eval_time: 2m30s, alertname: ServiceDown, exp_alerts: [] }
+      - eval_time: 3m30s
+        alertname: ServiceDown
+        exp_alerts:
+          - exp_labels:
+              { severity: critical, job: service, service: ws, instance: "http://ws:4001/health" }
+            exp_annotations:
+              summary: "ws does not answer"
+              description: "No answer for 2 minutes. On the server: docker compose ps, then the logs of ws."
+      - { eval_time: 6m30s, alertname: ServiceDown, exp_alerts: [] }
+  - name: a public address that fails, and a certificate near its end
+    interval: 1m
+    input_series:
+      - { series: 'probe_success{job="public", instance="staging.example.tn"}', values: "0x120" }
+      - {
+          series: 'probe_ssl_earliest_cert_expiry{job="public", instance="staging.example.tn"}',
+          values: "600000x120",
+        }
+      - {
+          series: 'probe_ssl_earliest_cert_expiry{job="public", instance="driver.example.tn"}',
+          values: "900000x120",
+        }
+    promql_expr_test:
+      - expr: count by (alertname, instance) (ALERTS{alertstate="firing"})
+        eval_time: 90m
+        exp_samples:
+          - { labels: '{alertname="PublicAddressDown", instance="staging.example.tn"}', value: 1 }
+          - {
+              labels: '{alertname="CertificateEndingSoon", instance="staging.example.tn"}',
+              value: 1,
+            }
+          - { labels: '{alertname="Watchdog"}', value: 1 }
+  - name: one call in ten fails, and the health check does not hide it
+    interval: 1m
+    input_series:
+      - {
+          series: 'gofast_http_request_duration_seconds_count{status="2xx", route="/v1/orders", method="GET"}',
+          values: "0+90x20",
+        }
+      - {
+          series: 'gofast_http_request_duration_seconds_count{status="5xx", route="/v1/orders", method="GET"}',
+          values: "0+10x20",
+        }
+      - {
+          series: 'gofast_http_request_duration_seconds_count{status="2xx", route="/v1/health", method="GET"}',
+          values: "0+5000x20",
+        }
+    promql_expr_test:
+      - expr: ALERTS{alertname="ApiErrors", alertstate="firing"}
+        eval_time: 15m
+        exp_samples:
+          [
+            {
+              labels: 'ALERTS{alertname="ApiErrors", alertstate="firing", severity="critical"}',
+              value: 1,
+            },
+          ]
+  - name: one call in a hundred fails, or a single failure at night - nobody is told
+    interval: 1m
+    input_series:
+      - {
+          series: 'gofast_http_request_duration_seconds_count{status="2xx", route="/v1/orders", method="GET"}',
+          values: "0+990x20",
+        }
+      - {
+          series: 'gofast_http_request_duration_seconds_count{status="5xx", route="/v1/orders", method="GET"}',
+          values: "0+10x20",
+        }
+    alert_rule_test: [{ eval_time: 15m, alertname: ApiErrors, exp_alerts: [] }]
+  - name: a single failure on a quiet night
+    interval: 1m
+    input_series:
+      - {
+          series: 'gofast_http_request_duration_seconds_count{status="5xx", route="/v1/orders", method="GET"}',
+          values: "0x5 1x15",
+        }
+    alert_rule_test: [{ eval_time: 8m, alertname: ApiErrors, exp_alerts: [] }]
+  - name: a job that keeps failing, one that failed once, a full pool, a process that restarts
+    interval: 1m
+    input_series:
+      - {
+          series: 'gofast_worker_job_failing{job="app", exported_job="sms", instance="a"}',
+          values: "1x30",
+        }
+      - {
+          series: 'gofast_worker_job_failing{job="app", exported_job="email", instance="a"}',
+          values: "0x5 1x2 0x23",
+        }
+      - {
+          series: 'gofast_db_pool_connections{job="app", service="api", state="waiting", instance="a"}',
+          values: "3x30",
+        }
+      - {
+          series: 'gofast_db_pool_connections{job="app", service="ws", state="waiting", instance="b"}',
+          values: "0x30",
+        }
+      - {
+          series: 'process_start_time_seconds{job="app", service="ws", instance="b"}',
+          values: "100x3 200x3 300x3 400x3 500x14",
+        }
+      - {
+          series: 'process_start_time_seconds{job="app", service="api", instance="a"}',
+          values: "100x10 200x20",
+        }
+      - { series: 'up{job="monitoring", service="loki"}', values: "0x30" }
+      - { series: 'up{job="service", service="web"}', values: "0x30" }
+    promql_expr_test:
+      - {
+          expr: 'ALERTS{alertname="WorkerJobFailing", alertstate="firing"}',
+          eval_time: 7m,
+          exp_samples: [],
+        }
+      - expr: count by (alertname, exported_job, service) (ALERTS{alertstate="firing", severity!="none"})
+        eval_time: 25m
+        exp_samples:
+          - { labels: '{alertname="WorkerJobFailing", exported_job="sms"}', value: 1 }
+          - { labels: '{alertname="DatabasePoolFull", service="api"}', value: 1 }
+          - { labels: '{alertname="ProcessRestarting", service="ws"}', value: 1 }
+          - { labels: '{alertname="MonitoringPartDown", service="loki"}', value: 1 }
+  - name: a tired machine
+    interval: 1m
+    input_series:
+      - {
+          series: 'node_filesystem_avail_bytes{mountpoint="/etc/hosts", device="/dev/vda"}',
+          values: "4x40",
+        }
+      - {
+          series: 'node_filesystem_size_bytes{mountpoint="/etc/hosts", device="/dev/vda"}',
+          values: "100x40",
+        }
+      - { series: "node_memory_MemAvailable_bytes", values: "9x40" }
+      - { series: "node_memory_MemTotal_bytes", values: "100x40" }
+      - { series: 'node_cpu_seconds_total{mode="idle", cpu="0"}', values: "0+3x40" }
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing", severity!="none"})
+        eval_time: 35m
+        exp_samples:
+          - { labels: '{alertname="DiskFilling"}', value: 1 }
+          - { labels: '{alertname="DiskAlmostFull"}', value: 1 }
+          - { labels: '{alertname="MemoryLow"}', value: 1 }
+          - { labels: '{alertname="ProcessorBusy"}', value: 1 }
+  - name: a machine that is well
+    interval: 1m
+    input_series:
+      - {
+          series: 'node_filesystem_avail_bytes{mountpoint="/etc/hosts", device="/dev/vda"}',
+          values: "40x40",
+        }
+      - {
+          series: 'node_filesystem_size_bytes{mountpoint="/etc/hosts", device="/dev/vda"}',
+          values: "100x40",
+        }
+      - { series: "node_memory_MemAvailable_bytes", values: "30x40" }
+      - { series: "node_memory_MemTotal_bytes", values: "100x40" }
+      - { series: 'node_cpu_seconds_total{mode="idle", cpu="0"}', values: "0+40x40" }
+    promql_expr_test: [{ expr: 'ALERTS{severity!="none"}', eval_time: 35m, exp_samples: [] }]

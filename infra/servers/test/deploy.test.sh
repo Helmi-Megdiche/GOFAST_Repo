@@ -42,6 +42,7 @@ new_env() { # fresh server root, fake bin, empty call log
   # ZC3: the checkout's VPN file (the fake git writes none), and the kernel setting vpn.sh makes.
   mkdir -p "$ROOT/repo/infra/compose" "$T/proc/sys/net/ipv4"; : > "$ROOT/repo/infra/compose/compose.vpn.yaml"
   : > "$ROOT/repo/infra/compose/compose.analytics.yaml" # FE-09: the Matomo file of the checkout
+  : > "$ROOT/repo/infra/compose/compose.monitoring.yaml" # WC8: the monitoring file of the checkout
   echo 1 > "$T/proc/sys/net/ipv4/ip_nonlocal_bind"
   printf '%s\n' "$TOKEN" > "$ROOT/secrets/ghcr-token"
   printf '%s\n' "$PW" > "$ROOT/secrets/staging-basic-password"
@@ -52,8 +53,8 @@ echo "docker $*" >> "$CALLS"
 case "$1" in
   login) cat > /dev/null ;;
   pull) if [ -n "${FAKE_PULL_FAIL:-}" ] && [[ "$*" == *"$FAKE_PULL_FAIL"* ]]; then exit 1; fi ;;
-  # FAKE_MATOMO_FAIL: the `up` of the matomo service fails.
-  compose) if [[ " $* " == *" up "* ]]; then [ -z "${FAKE_MATOMO_FAIL:-}" ] || [ "${!#}" != matomo ] || failed=1; [ "${!#}" != matomo ] || cp "$GOFAST_ROOT/state/current" "$FAKE_LAST_UP.recorded" 2> /dev/null; up="API_IMAGE=$API_IMAGE WEB_IMAGE=$WEB_IMAGE CADDY_IMAGE=$CADDY_IMAGE BACKOFFICE_IMAGE=$BACKOFFICE_IMAGE DRIVER_IMAGE=$DRIVER_IMAGE"; echo "up $up" >> "$CALLS"; echo "${BACKOFFICE_DOMAIN:-}" > "$FAKE_LAST_UP.bo"; echo "$up" > "$FAKE_LAST_UP"; [ -z "${failed:-}" ] || exit 1; fi ;;
+  # FAKE_MATOMO_FAIL: the `up` of the matomo service fails. FAKE_MONITORING_FAIL: the `up` of the monitoring services (blackbox last) fails.
+  compose) if [[ " $* " == *" up "* ]]; then [ -z "${FAKE_MATOMO_FAIL:-}" ] || [ "${!#}" != matomo ] || failed=1; [ "${!#}" != matomo ] || cp "$GOFAST_ROOT/state/current" "$FAKE_LAST_UP.recorded" 2> /dev/null; [ -z "${FAKE_MONITORING_FAIL:-}" ] || [ "${!#}" != blackbox ] || failed=1; [ "${!#}" != blackbox ] || cp "$GOFAST_ROOT/state/current" "$FAKE_LAST_UP.monitored" 2> /dev/null; up="API_IMAGE=$API_IMAGE WEB_IMAGE=$WEB_IMAGE CADDY_IMAGE=$CADDY_IMAGE BACKOFFICE_IMAGE=$BACKOFFICE_IMAGE DRIVER_IMAGE=$DRIVER_IMAGE"; echo "up $up" >> "$CALLS"; echo "${BACKOFFICE_DOMAIN:-}" > "$FAKE_LAST_UP.bo"; echo "$up" > "$FAKE_LAST_UP"; [ -z "${failed:-}" ] || exit 1; fi ;;
   # The revision label of an image: the commit its digest was built from (FAKE_REVMAP: "<digest> <sha>" lines).
   # FAKE_MISLABEL="<digest>=<value>" overrides it; an empty value is an image with no label at all.
   # FAKE_SITE: the address label of the web image ("none" = no label).
@@ -507,6 +508,133 @@ analytics_suite() { # script
   done
 }
 
+# WC8: the monitoring settings (fake values, each one recognisable so that a leak shows).
+AK=(ALERT_EMAIL_TO ALERT_EMAIL_FROM ALERT_SMTP_HOST ALERT_SMTP_USER ALERT_SMTP_PASSWORD)
+AS=("ALERT_EMAIL_TO=FAKE-ALERT-TO@example.invalid" "ALERT_EMAIL_FROM=FAKE-ALERT-FROM@example.invalid" "ALERT_SMTP_HOST=fake-alert-smtp.example.invalid:587"
+  "ALERT_SMTP_USER=FAKE-ALERT-USER" "ALERT_SMTP_PASSWORD=FAKE-ALERT-PASS")
+WD="ALERT_WATCHDOG_URL=https://watchdog.example.invalid/FAKE-ALERT-URL"
+GP="GRAFANA_ADMIN_PASSWORD=FAKE-GRAFANA-PASS"
+mon_env() { staging_env "DRIVER_DOMAIN=$DRIVER" "$GP" "$@"; } # extra lines; a later line wins
+# The call that starts the stack with the monitoring file, and the one that starts the monitoring. $1: more `-f` files, after it.
+mon_main_call() { printf 'docker compose --project-directory %s -f %s/compose.yaml -f %s/compose.staging.yaml -f %s/compose.monitoring.yaml --env-file %s up -d --wait --no-build' "$C_DIR" "$C_DIR" "$C_DIR" "$C_DIR" "$ROOT/secrets/staging.env"; }
+mon_call() { printf 'docker compose --project-directory %s -f %s/compose.yaml -f %s/compose.staging.yaml -f %s/compose.monitoring.yaml%s --env-file %s up -d --wait --wait-timeout 300 --no-build --force-recreate prometheus alertmanager grafana loki fluent-bit node-exporter blackbox' "$C_DIR" "$C_DIR" "$C_DIR" "$C_DIR" "${1:-}" "$ROOT/secrets/staging.env"; }
+mon_count() { grep -c '^docker compose .* blackbox$' "$CALLS"; }
+no_mon_leak() { ! grep -qiF -e FAKE-ALERT -e FAKE-GRAFANA "$CALLS" && ! printf '%s' "$OUT" | grep -qiF -e FAKE-ALERT -e FAKE-GRAFANA && no_secret_leak; }
+MAIL_WARN="warning: alerts are shown in Grafana only (no ALERT_* e-mail settings in staging.env)"
+
+monitoring_suite() { # script
+  local s="$1" v k i label
+  local -a lines
+  # Off: exactly today's docker calls.
+  for label in none empty quoted emptied; do
+    new_env; C_DIR="$ROOT/repo/infra/compose"
+    case "$label" in
+      none) ;;
+      empty) staging_env "DRIVER_DOMAIN=$DRIVER" GRAFANA_ADMIN_PASSWORD= "${AK[@]/%/=}" ALERT_WATCHDOG_URL= ;;
+      quoted) staging_env "DRIVER_DOMAIN=$DRIVER" 'GRAFANA_ADMIN_PASSWORD=""' "ALERT_SMTP_HOST=''" 'ALERT_WATCHDOG_URL=""' ;;
+      emptied) mon_env GRAFANA_ADMIN_PASSWORD= ;; # a later empty line wins, as for compose
+    esac
+    run_deploy "$s" "deploy $A $DA"
+    check "monitoring $label: deployed, one compose call, the two files, no word about it" bash -c '[ "$1" = 0 ] && [ "$2" = "$3" ] && ! grep -q -e monitoring -e grafana "$4" && ! grep -qiE "monitoring|grafana|alert" <<< "$5"' _ "$RC" "$(compose_calls)" "$(main_call)" "$CALLS" "$OUT"
+  done
+  new_env; staging_env "DRIVER_DOMAIN=$DRIVER" GRAFANA_PORT=abc LOGS_PORT=x; run_deploy "$s" "deploy $A $DA"
+  check "monitoring off: GRAFANA_PORT and LOGS_PORT are not looked at" test "$RC" = 0
+
+  # On, without e-mail.
+  new_env; C_DIR="$ROOT/repo/infra/compose"; mon_env; run_deploy "$s" "deploy $A $DA"
+  check "monitoring: deployed, with the Grafana only warning" bash -c '[ "$1" = 0 ] && [[ "$2" == *"$3"* ]]' _ "$RC" "$OUT" "$MAIL_WARN"
+  check "monitoring: the stack with the file first, then the seven services, recreated" test "$(compose_calls)" = "$(mon_main_call)"$'\n'"$(mon_call)"
+  check "monitoring: both calls run the same images" bash -c '[ "$(grep -c "^up " "$1")" = 2 ] && [ "$(grep "^up " "$1" | sort -u | wc -l)" = 1 ]' _ "$CALLS"
+  check "monitoring: started after the last health probe" bash -c '[ "$(grep -n "^curl " "$1" | tail -1 | cut -d: -f1)" -lt "$(grep -n "^docker .* blackbox$" "$1" | cut -d: -f1)" ]' _ "$CALLS"
+  check "monitoring: the release is recorded before it starts" test "$(cat "$T/lastup.monitored" 2> /dev/null)" = "$RA"
+  check "monitoring: 10 minutes at most, the main call has no limit" bash -c '[ "$(grep "^timeout" "$1" | cut -d" " -f1-6)" = "timeout -k 10 600 docker compose" ] && grep "^timeout" "$1" | grep -q " blackbox$"' _ "$CALLS"
+  check "monitoring: no value of its settings in a call or the output" no_mon_leak
+
+  # With e-mail.
+  new_env; mon_env "${AS[@]}" "$WD" GRAFANA_PORT=13500; printf 'LOGS_PORT=443' >> "$ROOT/secrets/staging.env"; run_deploy "$s" "deploy $A $DA"
+  check "monitoring with e-mail and a watchdog (LOGS_PORT is UDP: 443 is fine): started, no warning" bash -c '[ "$1" = 0 ] && [ "$2" = 1 ] && [[ "$3" != *warning* ]]' _ "$RC" "$(mon_count)" "$OUT"
+  check "monitoring with e-mail: no value in a call or the output" no_mon_leak
+  new_env; mon_env "$WD"; run_deploy "$s" "deploy $A $DA"
+  check "a watchdog without e-mail is fine, and the Grafana only warning stays" bash -c '[ "$1" = 0 ] && [[ "$2" == *"$3"* ]]' _ "$RC" "$OUT" "$MAIL_WARN"
+
+  # ALERT_* settings without the Grafana password.
+  for v in "${AS[@]}" "$WD"; do
+    new_env; staging_env "DRIVER_DOMAIN=$DRIVER" "$v"; refused_env "$s" "${v%%=*} without the password" "need GRAFANA_ADMIN_PASSWORD"
+    check "${v%%=*} alone: no value in the output" no_mon_leak
+  done
+  new_env; staging_env "DRIVER_DOMAIN=$DRIVER" "${AS[@]}"; set_state current "$RB"; set_state previous "$RA"; run_deploy "$s" rollback
+  check "no password: rollback is refused too, zero docker calls" bash -c '[ "$1" != 0 ] && ! grep -q "^docker" "$2"' _ "$RC" "$CALLS"
+
+  # The five e-mail settings: all or none.
+  for i in 0 1 2 3 4; do
+    for v in absent empty quoted; do
+      new_env; lines=("${AS[@]}")
+      case "$v" in absent) unset 'lines[i]' ;; empty) lines[i]="${AK[i]}=" ;; quoted) lines[i]="${AK[i]}=\"\"" ;; esac
+      mon_env "${lines[@]}"; refused_env "$s" "${AK[i]} $v" "Missing: ${AK[i]}"
+      check "${AK[i]} $v: the other names are not named as missing" bash -c '[ "${1#*Missing:}" = " $2" ]' _ "$OUT" "${AK[i]}"
+      check "${AK[i]} $v: no value in the output" no_mon_leak
+    done
+    new_env; mon_env "${AS[i]}"; refused_env "$s" "only ${AK[i]}" "all five or none"
+  done
+
+  # The ports.
+  for k in GRAFANA_PORT LOGS_PORT; do
+    for v in "" 1 123456 13001x ' 13001' 127.0.0.1:13001; do
+      new_env; mon_env "$k=$v"; refused_env "$s" "$k '$v'" "$k in staging.env is invalid"
+    done
+  done
+  # 18443 is HTTPS_PORT and 18444 BACKOFFICE_PORT here.
+  for v in 80 443 18443 18444 0080 00443; do
+    new_env; mon_env "GRAFANA_PORT=$v"; refused_env "$s" "GRAFANA_PORT $v" "GRAFANA_PORT in staging.env is taken"
+  done
+  new_env; mon_env HTTPS_PORT=13001; refused_env "$s" "the default GRAFANA_PORT taken by HTTPS_PORT" "GRAFANA_PORT in staging.env is taken"
+  new_env; mon_env BACKOFFICE_PORT=13001 BACKOFFICE_DOMAIN=localhost:13001; refused_env "$s" "the default GRAFANA_PORT taken by BACKOFFICE_PORT" "GRAFANA_PORT in staging.env is taken"
+  for v in 18081 "8090 MATOMO_PORT=8090" "08090 MATOMO_PORT=8090"; do
+    read -ra lines <<< "GRAFANA_PORT=$v"; new_env; mon_env "${MS[@]}" "${lines[@]}"; refused_env "$s" "GRAFANA_PORT $v with Matomo on it" "GRAFANA_PORT in staging.env is taken by MATOMO_PORT"
+  done
+  new_env; mon_env GRAFANA_PORT=18081; run_deploy "$s" "deploy $A $DA"
+  check "Matomo off: its port is free for Grafana" test "$RC" = 0
+
+  # The SMTP host and the watchdog address (which may hold a secret).
+  for v in fake-alert-smtp.example.invalid fake-alert:1 fake-alert:123456 FAKE-ALERT:587 'fake-alert:587 ' smtp://fake-alert:587; do
+    new_env; mon_env "${AS[@]}" "ALERT_SMTP_HOST=$v"; refused_env "$s" "ALERT_SMTP_HOST '$v'" "ALERT_SMTP_HOST in staging.env must be host:port"
+    check "ALERT_SMTP_HOST '$v': not shown" no_mon_leak
+  done
+  for v in http://FAKE-ALERT.invalid https:// FAKE-ALERT 'https://x.invalid/FAKE-ALERT?k=1' 'https://x.invalid/FAKE-ALERT ' 'https://u@x.invalid/FAKE-ALERT'; do
+    new_env; mon_env "ALERT_WATCHDOG_URL=$v"; refused_env "$s" "ALERT_WATCHDOG_URL '$v'" "ALERT_WATCHDOG_URL in staging.env must be"
+    check "ALERT_WATCHDOG_URL '$v': not shown" no_mon_leak
+  done
+
+  # Never a gate.
+  new_env; mon_env; set_state current "$RB"; set_state previous "$RA"; EXTRA="FAKE_MONITORING_FAIL=1" run_deploy "$s" "deploy $C $DC"
+  check "monitoring does not start: exit 0, deployed, a warning, no rollback" bash -c '[ "$1" = 0 ] && [[ "$2" == *"warning: the monitoring did not start: "* && "$2" == *"deployed cccccccccccc"* && "$2" != *"rolling back"* ]] && [ "$3" = 1 ]' _ "$RC" "$OUT" "$(mon_count)"
+  check "monitoring does not start: state/current and state/previous are written" bash -c '[ "$1" = "$2" ] && [ "$3" = "$4" ]' _ "$(state current)" "$C $DC" "$(state previous)" "$RB"
+  check "monitoring does not start: no value in the output" no_mon_leak
+  new_env; mon_env; set_state current "$RB"; EXTRA="FAKE_HEALTH_FAIL=$CD" run_deploy "$s" "deploy $C $DC"
+  check "health fails: rolled back, monitoring started once, with the release that stays" bash -c '[ "$1" = 1 ] && [[ "$2" == *"rolled back"* ]] && [ "$3" = 1 ]' _ "$RC" "$OUT" "$(mon_count)"
+  check "health fails: the last up is the running release" last_up_is "$BD" "$BW" "$BC" "$BB" "$BV"
+  new_env; mon_env; set_state current "$RB"; EXTRA="FAKE_HEALTH_FAIL=$CD FAKE_MONITORING_FAIL=1" run_deploy "$s" "deploy $C $DC"
+  check "health fails and monitoring does not start: still a good rollback (exit 1, not 2)" bash -c '[ "$1" = 1 ] && [[ "$2" == *"rolled back"* && "$2" == *"warning: the monitoring did not start"* ]]' _ "$RC" "$OUT"
+  new_env; C_DIR="$ROOT/repo/infra/compose"; mon_env; set_state current "$RB"; set_state previous "$RA"; run_deploy "$s" rollback
+  check "the rollback command starts the monitoring too" bash -c '[ "$1" = 0 ] && [ "$2" = "$3" ]' _ "$RC" "$(compose_calls)" "$(mon_main_call)"$'\n'"$(mon_call)"
+  new_env; C_DIR="$ROOT/repo/infra/compose"; mon_env; rm "$C_DIR/compose.monitoring.yaml"; set_state current "$RB"; set_state previous "$RA"; run_deploy "$s" rollback
+  check "a release without compose.monitoring.yaml: the usual call alone, rolled back" bash -c '[ "$1" = 0 ] && [ "$2" = "$3" ] && [ "$4" = "$5" ]' _ "$RC" "$(compose_calls)" "$(main_call)" "$(state current)" "$RA"
+  check "that release: one warning about it, and none about e-mail" bash -c '[ "$(grep -c warning <<< "$1")" = 1 ] && [[ "$1" == *"warning: this release has no compose.monitoring.yaml"* ]]' _ "$OUT"
+
+  # With Matomo and the VPN.
+  new_env; C_DIR="$ROOT/repo/infra/compose"; mon_env "${MS[@]}"; run_deploy "$s" "deploy $A $DA"
+  check "Matomo and monitoring: the stack, then matomo, then the monitoring" test "$(compose_calls)" = "$(mon_main_call)"$'\n'"$(matomo_call | sed "s|-f $C_DIR/compose.analytics.yaml|-f $C_DIR/compose.monitoring.yaml &|")"$'\n'"$(mon_call " -f $C_DIR/compose.analytics.yaml")"
+  check "Matomo and monitoring: each second call has the limit, once" bash -c '[ "$(grep -c "^timeout -k 10 600 docker compose" "$1")" = 2 ] && ! grep -q "timeout -k.*timeout -k" "$1"' _ "$CALLS"
+  new_env; vpn_env "$GP"; run_deploy "$s" "deploy $A $DA"
+  check "VPN and monitoring: the monitoring file after the VPN file, in both calls" bash -c '[ "$1" = 0 ] && [ "$2" = 2 ] && [ "$3" = "compose.yaml compose.staging.yaml compose.vpn.yaml compose.monitoring.yaml " ]' _ "$RC" "$(compose_calls | grep -c 'compose\.vpn\.yaml .*compose\.monitoring\.yaml')" "$(up_files)"
+
+  # A line compose reads and deploy.sh would not.
+  for k in GRAFANA_ADMIN_PASSWORD GRAFANA_PORT LOGS_PORT "${AK[@]}" ALERT_WATCHDOG_URL; do
+    new_env; staging_env "DRIVER_DOMAIN=$DRIVER" "export $k=FAKE-ALERT-X"; refused_env "$s" "staging.env line 'export $k'" "as KEY=value"
+    check "that line's value is not shown" no_mon_leak
+  done
+}
+
 # ---- twins: broken copies of deploy.sh. Each marker is a comment at the end of the line it breaks.
 mutate() { # marker, replacement line, output file
   local marker="$1" repl="$2" out="$3" line n=0
@@ -521,6 +649,7 @@ echo "== deploy.sh against the suite"
 suite "$REAL"
 vpn_suite "$REAL"
 analytics_suite "$REAL"
+monitoring_suite "$REAL"
 real_fail=$fail
 echo "   $pass ok, $fail failed"
 
@@ -577,16 +706,34 @@ declare -a TWINS=(
   'matomoquotes|given() { [ -z "$1" ] || echo 1; }'
   'matomolimit|    LIMIT=()'
   'matomoafter|matomo_up; printf "%s %s %s %s %s %s\n" "$sha" "$api" "$web" "$caddy" "$backoffice" "$driver" > "$ST/current"'
+  'oddnames|odd=$(grep -Ev '"'"'^[A-Z_]+='"'"' "$SEC/staging.env" | grep -Eom 1 '"'"'^[[:space:]]*(export[[:space:]]+)?(STAGING_DOMAIN|DRIVER_DOMAIN|STAGING_USER|HTTPS_PORT|BACKOFFICE_DOMAIN|BACKOFFICE_PORT|VPN_ADDRESS|VPN_SUBNET|STAFF_ACCESS|STAGING_DRIVER_APP|MATOMO_DB_ROOT_PASSWORD|MATOMO_DATABASE_USERNAME|MATOMO_DATABASE_PASSWORD|MATOMO_DATABASE_DBNAME|MATOMO_DATABASE_HOST|MATOMO_PORT)[[:space:]]*[=:]'"'"')'
+  'monalone|  :'
+  'monpartial|  :'
+  'monport|  :'
+  'monlogsport|  :'
+  'montaken|  :'
+  'monmatomoport|  :'
+  'monsmtp|  :'
+  'monwatchdog|  :'
+  'monoff|  :'
+  'monfile|  :'
+  'monfile|  [ -z "$MONITORING" ] || FILES+=(-f "$REPO/infra/compose/compose.monitoring.yaml")'
+  'monnofile|  if true; then'
+  'monmail|    :'
+  'monwarn|    compose_up --wait-timeout 300 --no-build --force-recreate prometheus alertmanager grafana loki fluent-bit node-exporter blackbox || exit 1'
+  'monlimit|    LIMIT=()'
+  'monafter|monitoring_up; printf "%s %s %s %s %s %s\n" "$sha" "$api" "$web" "$caddy" "$backoffice" "$driver" > "$ST/current"'
 )
 # Each twin runs in a background subshell (at most DEPLOY_TEST_JOBS at once) and writes its result line to $RES/<n>; the lines
 # are printed in the order of the list after the last twin. A twin with no result is a failure.
 twin_run() { # n, name, replacement line
-  local n="$1" name="$2" repl="$3" f="$TMP/mut-$1-$2.sh" u order="suite vpn_suite analytics_suite"
+  local n="$1" name="$2" repl="$3" f="$TMP/mut-$1-$2.sh" u order="suite vpn_suite analytics_suite monitoring_suite"
   if ! mutate "$name" "$repl" "$f"; then echo "  FAIL twin $name: marker MUT-$name not found in deploy.sh" > "$RES/$n"; return; fi
   # The suite most likely to catch it goes first. One failed check is enough; a twin that passes it still meets all three.
   case "$name" in
-    vpn* | nonlocal | oddline | oldorigin | staffaccess | driverapp) order="vpn_suite suite analytics_suite" ;;
-    matomo* | oddnames) order="analytics_suite suite vpn_suite" ;;
+    vpn* | nonlocal | oddline | oldorigin | staffaccess | driverapp) order="vpn_suite suite analytics_suite monitoring_suite" ;;
+    matomo* | oddnames) order="analytics_suite monitoring_suite suite vpn_suite" ;;
+    mon*) order="monitoring_suite suite vpn_suite analytics_suite" ;;
   esac
   pass=0; fail=0; VERBOSE=0
   for u in $order; do "$u" "$f"; [ "$fail" = 0 ] || break; done

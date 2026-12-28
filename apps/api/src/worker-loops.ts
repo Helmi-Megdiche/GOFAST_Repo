@@ -176,6 +176,8 @@ export function startWorkerLoops(
     webhooks?: { sender: WebhookSender; key: Buffer };
     /** INV8 (FIN-03): given only when TTN_MODE is not `off`; no TTN, no loop. */
     ttn?: { client: TtnClient; signer: TeifSigner; sendFrom: Date; sellerTaxId: string };
+    /** WC8: told the job name and the outcome of each finished pass (the metrics); what it throws is ignored. */
+    onPass?: (job: string, ok: boolean) => void;
   },
   every: WorkerEvery = WORKER_EVERY,
 ): WorkerLoops {
@@ -190,17 +192,31 @@ export function startWorkerLoops(
     if (code === "55P03" || code === "57014")
       logger.warn(JSON.stringify({ event: "worker_db_limit", job: name, code }));
   };
+  const report = (name: string, ok: boolean) => {
+    try {
+      deps.onPass?.(name, ok);
+    } catch {
+      // a metric is never worth a loop
+    }
+  };
+  /** Reports how `pass` ended; the failure itself is handled by `failed`, so nothing rejects. */
+  const reported = (name: string, pass: Promise<unknown>) =>
+    pass.then(
+      () => report(name, true),
+      (error: unknown) => {
+        failed(name)(error);
+        report(name, false);
+      },
+    );
   /** `firstMs`: one more pass, that long after the start. */
   const loop = (name: string, ms: number, job: () => Promise<unknown>, firstMs?: number) => {
     let current: Promise<void> | undefined;
     const run = () => {
       if (current) return;
-      current = job()
-        .then(() => undefined, failed(name))
-        .finally(() => {
-          inFlight.delete(pass);
-          current = undefined;
-        });
+      current = reported(name, job()).finally(() => {
+        inFlight.delete(pass);
+        current = undefined;
+      });
       const pass = current;
       inFlight.add(pass);
     };
@@ -219,14 +235,10 @@ export function startWorkerLoops(
   const after = whatsapp !== undefined;
   loop("notices", every.smsMs, () =>
     (whatsapp
-      ? runWhatsappPass(
-          db,
-          whatsapp,
-          deps.publicWebUrl,
-          undefined,
-          undefined,
-          () => stopping,
-        ).catch(failed("whatsapp"))
+      ? reported(
+          "whatsapp",
+          runWhatsappPass(db, whatsapp, deps.publicWebUrl, undefined, undefined, () => stopping),
+        )
       : Promise.resolve()
     )
       .then(() =>
