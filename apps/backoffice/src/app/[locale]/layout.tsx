@@ -3,11 +3,12 @@ import type { ReactNode } from "react";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
-import { getTranslations, setRequestLocale } from "next-intl/server";
+import { getMessages, getTranslations, setRequestLocale } from "next-intl/server";
 import { localeDir } from "@fastgo/i18n";
 import { THEME_SCRIPT, ThemeSync } from "@fastgo/ui";
 import { AnswerLost } from "@/components/answer-lost";
 import { SessionProvider } from "@/components/session";
+import { clientMessages } from "@/i18n/client-messages";
 import { routing } from "@/i18n/routing";
 import { fontVariables } from "../fonts";
 import "../globals.css";
@@ -58,7 +59,7 @@ export default async function LocaleLayout({ children, params }: Props) {
         >
           {t("skipToContent")}
         </a>
-        <NextIntlClientProvider>
+        <NextIntlClientProvider messages={clientMessages(await getMessages())}>
           <SessionProvider>{children}</SessionProvider>
           <AnswerLost />
         </NextIntlClientProvider>

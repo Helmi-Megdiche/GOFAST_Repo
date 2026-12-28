@@ -1,9 +1,11 @@
 // GH-49 S2: a production bundle must not hold the dev-only enrolment screen (it marks a device as known without a PIN).
 // Usage: node scripts/check-dist-no-dev.mjs [distDir] [--api-auth]   (default: dist). Run after `vite build` without VITE_FG_DEV=1.
 // The markers are `DEV_SCREEN_MARKER` of src/screens/dev.tsx and `DEV_OFFER_TOOL_MARKER` of src/lib/data/mock/dev-offers.ts (the
-// "send a new offer" tool, which is built from the dev screen only). The catalogs are bundled whole, so a catalog text would always be found.
+// "send a new offer" tool, which is built from the dev screen only).
+// X1: nor the texts of the other apps (`@fastgo/i18n/driver` is what this one carries).
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { groupsIn } from "@fastgo/i18n/foreign-texts";
 
 const MARKERS = [
   ["the dev enrolment screen", "fg-driver-dev-enrolment-screen"],
@@ -51,6 +53,19 @@ if (apiAuth) {
   });
   if (codes.length > 0) leaks.push(`the fixture SMS code (${codes.join(", ")})`);
 }
+/** Only the back office, the customer's app and the shop plugin show them. */
+const FOREIGN_GROUPS = ["backoffice", "clientApp", "woocommercePlugin"];
+const foreign = files.flatMap((name) =>
+  groupsIn(readFileSync(path.join(assets, name), "utf8"), FOREIGN_GROUPS).map(
+    (group) => `${group} (${name})`,
+  ),
+);
+if (foreign.length > 0) {
+  console.error(
+    `check-dist-no-dev: the texts of other apps are in the bundle: ${foreign.join(", ")}. Import texts from @fastgo/i18n/driver, never the whole catalogue.`,
+  );
+  process.exit(1);
+}
 // ZC2: the service worker of the installed web app: there, and listing files of this build only, never anything of the API.
 function checkServiceWorker() {
   let text;
@@ -84,5 +99,5 @@ if (leaks.length > 0) {
   process.exit(1);
 }
 console.log(
-  `check-dist-no-dev: ${files.length} file(s) and sw.js checked, no dev enrolment screen, no dev offer tool and no dev cash tool${apiAuth ? ", no fixture PIN and no fixture SMS code" : ""}.`,
+  `check-dist-no-dev: ${files.length} file(s) and sw.js checked, no dev enrolment screen, no dev offer tool, no dev cash tool and no text of another app${apiAuth ? ", no fixture PIN and no fixture SMS code" : ""}.`,
 );

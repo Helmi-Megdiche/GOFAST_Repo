@@ -6,7 +6,7 @@ App id `tn.gofast.driver`, app name `Apex Livreur` (see `capacitor.config.ts`).
 
 ## Stack
 
-Vite 8, React 19, react-router 8 (`BrowserRouter`, SPA), use-intl 4 (the same catalogs as the web, namespace `driverApp`),
+Vite 8, React 19, react-router 8 (`BrowserRouter`, SPA), use-intl 4 (the groups of the shared catalogs listed in `@fastgo/i18n/driver`, mostly `driverApp`; never import `messages` from `@fastgo/i18n` in app code),
 Tailwind CSS v4 with the `@fastgo/ui` theme and components, TypeScript strict, vitest (happy-dom), Playwright + axe-core.
 The mock is the default everywhere. Since A1 (GH-49) the `auth` domain can run on the API (see "API adapter" below); duty and missions stay on the mock until A2. The driver routes are in `packages/contract` (merged, #186) and the mock answers like them.
 
