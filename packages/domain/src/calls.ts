@@ -8,5 +8,7 @@ export type CallKey = { key: string; madeAtMs: number };
  * later tap asks for a new call (the same key would replay the first answer and ring nobody).
  */
 export function callKey(kept: CallKey | null, nowMs: number, make: () => string): CallKey {
-  return kept && nowMs - kept.madeAtMs < CALL_KEY_LIFE_MS ? kept : { key: make(), madeAtMs: nowMs };
+  // a negative age is a clock moved back: nothing says how old the key is
+  const age = kept ? nowMs - kept.madeAtMs : -1;
+  return kept && age >= 0 && age < CALL_KEY_LIFE_MS ? kept : { key: make(), madeAtMs: nowMs };
 }

@@ -135,6 +135,8 @@ test("SUI-08 callLimit is said, and the button is gone once closed", async ({ pa
 
 test("SUI-08 callClosed reads the missions again", async ({ page, stack }) => {
   const { state, confirm, alert } = await setup(page, stack, { status: 409, reason: "callClosed" });
+  // the clock stands still: the reading every few seconds cannot pass for the one asked here
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1_000);
   const reads = state.missionReads;
   await confirm.click();
   await expect(alert).toHaveText(t.error.callClosed);

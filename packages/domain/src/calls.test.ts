@@ -17,4 +17,8 @@ describe("SUI-08 the key of a call", () => {
       madeAtMs: 1_000 + CALL_KEY_LIFE_MS,
     });
   });
+
+  it("SUI-08 a clock moved back: a new key", () => {
+    expect(callKey(kept, 999, make)).toEqual({ key: "new", madeAtMs: 999 });
+  });
 });
