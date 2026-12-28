@@ -10,7 +10,7 @@ import { account, asApp, codeOf } from "./cash-seed.ts";
 import { type Env, ORIGIN, startDelivery } from "./driver-delivery-setup.ts";
 import { loseAnswer } from "./flaky-store.ts";
 
-// SUI-08 (0205): a masked call between the customer and the driver. Fake names, fake phones.
+// SUI-08 (0206): a masked call between the customer and the driver. Fake names, fake phones.
 
 const DAY = 86_400_000;
 const SENDER = "+21620555000";
@@ -282,19 +282,16 @@ describe("SUI-08 who", () => {
     expect([...(await rows(x.order)), ...(await rows(m.order))]).toEqual([]);
   });
 
-  it("SUI-08 a suspended customer or company does not call: nobody is rung", async () => {
+  it("SUI-08 a suspended customer or company still calls the driver: a placed order goes on (BO-10)", async () => {
     for (const merchant of [false, true]) {
       const x = await open({ merchant });
       await env.q(
         `update core.${merchant ? "companies" : "accounts"} set suspended_at = now(), suspension_reason = 'test' where id = $1`,
         [x.company ?? x.owner.id],
       );
-      expect(refused(await ring(x.owner, x.order)), `merchant ${merchant}`).toEqual(
-        conflict("callClosed"),
-      );
-      expect(await rows(x.order)).toEqual([]);
+      expect((await ring(x.owner, x.order)).status, `merchant ${merchant}`).toBe(201);
     }
-    expect(bridge.requests).toEqual([]);
+    expect(bridge.requests).toHaveLength(2);
   });
 
   it("SUI-08 a closed account does not call, on either side: nobody is rung", async () => {
