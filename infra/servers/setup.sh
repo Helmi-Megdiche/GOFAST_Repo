@@ -121,7 +121,7 @@ chmod 644 "$DEPLOY_AK"
 # Template only when absent: a person fills it in, a second run never overwrites it.
 if [ ! -e /opt/gofast/deploy.env ]; then
   printf '%s\n' '# Read as data by deploy.sh, never sourced. Fill in on the server; do not commit real values.' \
-    'GHCR_OWNER=' 'GHCR_USER=' 'REPO_URL=' > /opt/gofast/deploy.env
+    'GHCR_OWNER=' 'GHCR_USER=' 'REPO_URL=' 'IMAGE_PREFIX=' > /opt/gofast/deploy.env
 fi
 chown root:deploy /opt/gofast/deploy.env
 chmod 640 /opt/gofast/deploy.env

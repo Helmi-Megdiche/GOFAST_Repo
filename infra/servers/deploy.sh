@@ -46,14 +46,16 @@ fi
 [ -n "$action" ] || refuse "only 'deploy <40-hex sha> <api sha256:digest> <web sha256:digest> <caddy sha256:digest> <backoffice sha256:digest> <driver sha256:digest>' and 'rollback' are allowed"
 
 # --- 2. Configuration, read as data (never sourced). Checked before the first docker call.
-GHCR_OWNER=""; GHCR_USER=""; REPO_URL=""
+GHCR_OWNER=""; GHCR_USER=""; REPO_URL=""; IMAGE_PREFIX=""
 [ -r "$ROOT/deploy.env" ] || die "missing $ROOT/deploy.env"
 while IFS='=' read -r k v; do
-  case "$k" in GHCR_OWNER) GHCR_OWNER=$v ;; GHCR_USER) GHCR_USER=$v ;; REPO_URL) REPO_URL=$v ;; *) ;; esac
+  case "$k" in GHCR_OWNER) GHCR_OWNER=$v ;; GHCR_USER) GHCR_USER=$v ;; REPO_URL) REPO_URL=$v ;; IMAGE_PREFIX) IMAGE_PREFIX=$v ;; *) ;; esac
 done < "$ROOT/deploy.env"
 [[ "$GHCR_OWNER" =~ ^[a-z0-9][a-z0-9-]*$ ]] || die "GHCR_OWNER in deploy.env must be a plain lowercase name" # MUT-owner
 [[ "$GHCR_USER" =~ ^[A-Za-z0-9][A-Za-z0-9-]*$ ]] || die "GHCR_USER in deploy.env is missing or not a plain login"
 [[ "$REPO_URL" =~ ^https://[A-Za-z0-9./_-]+$ ]] || die "REPO_URL in deploy.env must be a plain https URL"
+[[ "$IMAGE_PREFIX" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] || die "IMAGE_PREFIX in deploy.env must be the one of the repository variable IMAGE_PREFIX: lowercase words joined by hyphens" # MUT-imageprefix
+[ "$IMAGE_PREFIX" != gofast ] || die "the gofast-* images are public: IMAGE_PREFIX must name the private ones (infra/servers/README.md)" # MUT-publicimages
 
 DOMAIN=""; DRIVER=""; BO_DOMAIN=""; BASIC_USER=""; PORT=443; BO_PORT=18444
 VPN_ADDR=""; VPN_SUBNET=""; STAFF=""; STAFF_SET=""; BO_HOST=""; DRIVER_APP=""; DRIVER_APP_SET=""; CLIENT_PASS=""
@@ -191,7 +193,7 @@ trap 'rm -rf "$DOCKER_CONFIG"' EXIT
 docker login ghcr.io -u "$GHCR_USER" --password-stdin < "$SEC/ghcr-token" > /dev/null || die "registry login failed" # MUT-tokenargv
 
 # Pull the five images, then put that commit's compose files in place. Fails here change nothing.
-img() { printf 'ghcr.io/%s/gofast-%s@%s' "$GHCR_OWNER" "$1" "$2"; } # name digest: the only image form ever pulled or run # MUT-pulltag
+img() { printf 'ghcr.io/%s/%s-%s@%s' "$GHCR_OWNER" "$IMAGE_PREFIX" "$1" "$2"; } # name digest: the only image form ever pulled or run # MUT-pulltag
 # The commit a pulled image says it was built from (CI sets this label on all five images). A digest and a commit
 # arrive as separate words, so a valid commit of main could be paired with another real image of the same owner;
 # the label ties each digest to the commit. It is not proof against a forged build (that needs signing, L2).
