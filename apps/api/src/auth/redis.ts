@@ -34,12 +34,18 @@ export function isRedisLost(error: unknown): boolean {
   return false;
 }
 
+/** The word of the log line: the system's code, `noAnswer` for a Redis that hangs, else what Redis answered. */
+const causeOf = (error: Error & { code?: string }): string =>
+  error.code ?? (/^(Socket|Command) time/.test(error.message) ? "noAnswer" : error.message);
+
 /**
  * One connection for sessions, codes and counters. It fails fast instead of queueing forever: a command is refused after three tries
  * to connect. T59: the tries are at most 1 s apart and each gives up after 2 s (ioredis waits up to 5 s and 10 s), so that the 503
  * reaches a caller before it stops waiting (10 s for the web client).
- * A Redis that hangs keeps its connections open and answers nothing: a connection that waits 2 s for a reply is cut and opened again (it
- * may also be a dead one), and a command gives up after 5 s, whatever the tries came to.
+ * A Redis that hangs keeps its connections open and answers nothing: a command gives up after 5 s, and a connection that still waits
+ * for a reply after 6 s is cut and opened again (it may be a dead one). Never the other way round, and nothing is sent twice: a Redis that
+ * was only slow would run both copies, and answer "no code" for a code that the first copy had just used up. A command given up on may
+ * still run later: the caller hears 503, not "it was not done".
  * One log line when the connection is lost and one when it is back, whatever the number of tries. `name` says which connection.
  */
 export function createRedis(url: string, name = "main"): Redis {
@@ -47,8 +53,9 @@ export function createRedis(url: string, name = "main"): Redis {
     maxRetriesPerRequest: 2,
     enableReadyCheck: true,
     connectTimeout: 2000,
-    socketTimeout: 2000,
     commandTimeout: 5000,
+    socketTimeout: 6000,
+    autoResendUnfulfilledCommands: false,
     retryStrategy: (times) => Math.min(times * 100, 1000),
   });
   const log = new Logger("Redis");
@@ -56,9 +63,7 @@ export function createRedis(url: string, name = "main"): Redis {
   redis.on("error", (error: Error & { code?: string }) => {
     if (away) return;
     away = true;
-    log.warn(
-      JSON.stringify({ event: "redis_lost", connection: name, cause: error.code ?? error.message }),
-    );
+    log.warn(JSON.stringify({ event: "redis_lost", connection: name, cause: causeOf(error) }));
   });
   redis.on("ready", () => {
     if (!away) return;

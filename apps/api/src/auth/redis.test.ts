@@ -6,8 +6,8 @@ import { createRedis, isRedisLost, type Redis } from "./redis.ts";
 
 // T59: what tells a lost Redis from everything else. A stand-in server speaks just enough RESP to make ioredis give each error.
 
-/** What the stand-in does with a command: a raw RESP reply, `die` to cut the connection, or `hang`: from then on it answers nothing. */
-type Reply = string | "die" | "hang";
+/** What the stand-in does with a command: a raw RESP reply, `die` to cut the connection, `hang` to answer nothing, or a slow reply. */
+type Reply = string | "die" | "hang" | { after: number; reply: string };
 let behaviour: (command: string) => Reply = () => "+OK\r\n";
 let server: Server;
 let url: string;
@@ -27,16 +27,17 @@ async function standIn(reply: (command: string) => Reply, onDie?: () => void, po
         const count = Number(parts[i]!.slice(1));
         const name = parts[i + 2]!.toLowerCase();
         i += 1 + count * 2;
-        if (reply(name) === "hang") return;
+        const answer = reply(name);
+        if (answer === "hang") return;
         if (name === "info") socket.write("$9\r\nloading:0\r\n");
         else if (name === "client") socket.write("+OK\r\n");
         else {
-          const answer = reply(name);
           if (answer === "die") {
             onDie?.();
             return void socket.destroy();
           }
-          socket.write(answer);
+          if (typeof answer === "string") socket.write(answer);
+          else setTimeout(() => socket.write(answer.reply), answer.after);
         }
       }
     });
@@ -192,8 +193,35 @@ describe("T59: a Redis that hangs without closing its connections", () => {
     // Asked while it already hangs: the same limit.
     expect(isRedisLost(await failureOf(redis.get("k")))).toBe(true);
     behaviour = () => "+OK\r\n";
-    await vi.waitFor(async () => expect(await redis.get("k")).toBe("OK"), { timeout: 15_000 });
-  }, 40_000);
+    await vi.waitFor(async () => expect(await redis.get("k")).toBe("OK"), { timeout: 20_000 });
+  }, 50_000);
+
+  it("a Redis that is only slow runs each command once, and the caller gets that answer", async () => {
+    // Cut and sent again, a one-shot command (GETDEL of a code, SET NX, INCR) would run twice and answer "already used".
+    const redis = client();
+    await redis.ping();
+    let runs = 0;
+    behaviour = (name) => {
+      if (name !== "getdel") return "+OK\r\n";
+      runs++;
+      return { after: 3500, reply: runs === 1 ? "$5\r\nproof\r\n" : "$-1\r\n" };
+    };
+    expect(await redis.getdel("k")).toBe("proof");
+    expect(runs).toBe(1);
+  }, 20_000);
+
+  it("a command in flight when the connection dies is not sent again", async () => {
+    const redis = client();
+    await redis.ping();
+    const seen: string[] = [];
+    behaviour = (name) => {
+      seen.push(name);
+      return name === "getdel" ? "die" : "+OK\r\n";
+    };
+    expect(isRedisLost(await failureOf(redis.getdel("k")))).toBe(true);
+    expect(await redis.ping()).toBe("OK");
+    expect(seen.filter((name) => name === "getdel")).toHaveLength(1);
+  }, 20_000);
 
   it("a subscribed connection that hears nothing stays open", async () => {
     // No command waits for a reply, so silence is normal: the live channel can be quiet for hours.
