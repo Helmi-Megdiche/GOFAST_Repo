@@ -4,6 +4,7 @@
 -- The cahier says "appel masqué" and nothing else. PROVISIONAL, the protective choice each time:
 -- * Customer to driver: the owner of the order, while the delivery mission is `accepted` or `arrived` (the window of the chat, 0157).
 --   Driver to the person at the stop: the driver's own mission, pickup or delivery, `accepted` or `arrived`. Never on an ended order.
+-- * A suspended customer or company (0101) places no call: `callClosed`. The driver still calls the sender and the recipient.
 -- * A side asks `p_max` (5) calls per mission; one that certainly did not start (`failed`) does not count.
 -- * No phone is kept: the definers that start a call read the two numbers and give them to the API for that one call to the provider.
 -- * Kept `p_days` (30), then deleted by the worker; an account that closes takes its rows with it (R105), as its chat messages.
@@ -40,6 +41,8 @@ create policy order_writer_select on core.masked_calls for select to fastgo_orde
 create policy order_writer_insert on core.masked_calls for insert to fastgo_order_writer with check (true);
 create policy order_writer_update on core.masked_calls for update to fastgo_order_writer using (true) with check (true);
 create policy order_writer_delete on core.masked_calls for delete to fastgo_order_writer using (true);
+
+grant select (suspended_at) on core.accounts to fastgo_order_writer;
 
 grant create on schema core to fastgo_order_writer;
 select set_config('role', 'fastgo_order_writer', true);
@@ -98,7 +101,11 @@ begin
   perform 1 from core.orders o
    where o.id = p_order and (o.owner_account_id = core.app_user_id() or o.owner_company_id = core.app_company_id());
   if not found then raise exception 'order not found' using errcode = 'no_data_found'; end if;
-  if not p_on then return jsonb_build_object('refused', 'callClosed'); end if;
+  if not p_on
+     or exists (select 1 from core.accounts a where a.id = core.app_user_id() and a.suspended_at is not null)
+     or exists (select 1 from core.companies c where c.id = core.app_company_id() and c.suspended_at is not null) then
+    return jsonb_build_object('refused', 'callClosed');
+  end if;
   -- missions_one_active_delivery (0037): one row at most
   select m.id, d.phone_e164 into v_mission, v_to
     from core.missions m join core.accounts d on d.id = m.driver_id

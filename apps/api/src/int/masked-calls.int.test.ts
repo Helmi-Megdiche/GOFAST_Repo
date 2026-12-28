@@ -8,6 +8,7 @@ import { CallBridge, type CallRequest } from "../orders/call-bridge.ts";
 import { purgeMaskedCalls } from "../orders/chat-purge.ts";
 import { account, asApp, codeOf } from "./cash-seed.ts";
 import { type Env, ORIGIN, startDelivery } from "./driver-delivery-setup.ts";
+import { loseAnswer } from "./flaky-store.ts";
 
 // SUI-08 (0205): a masked call between the customer and the driver. Fake names, fake phones.
 
@@ -281,6 +282,42 @@ describe("SUI-08 who", () => {
     expect([...(await rows(x.order)), ...(await rows(m.order))]).toEqual([]);
   });
 
+  it("SUI-08 a suspended customer or company does not call: nobody is rung", async () => {
+    for (const merchant of [false, true]) {
+      const x = await open({ merchant });
+      await env.q(
+        `update core.${merchant ? "companies" : "accounts"} set suspended_at = now(), suspension_reason = 'test' where id = $1`,
+        [x.company ?? x.owner.id],
+      );
+      expect(refused(await ring(x.owner, x.order)), `merchant ${merchant}`).toEqual(
+        conflict("callClosed"),
+      );
+      expect(await rows(x.order)).toEqual([]);
+    }
+    expect(bridge.requests).toEqual([]);
+  });
+
+  it("SUI-08 a closed account does not call, on either side: nobody is rung", async () => {
+    const x = await open();
+    await env.q(
+      `update core.accounts set status = 'closed', closed_at = now(), full_name = null, phone_e164 = null, email = null,
+         google_sub = null, password_hash = null, phone_verified_at = null where id = any ($1::uuid[])`,
+      [[x.owner.id, x.d.id]],
+    );
+    expect((await ring(x.owner, x.order)).status).toBe(401);
+    expect((await dRing(x.d, x.mission)).status).toBe(401);
+    // a session that outlived the closing would still meet the definers
+    for (const [q, who, id] of [
+      ["start_order_call", { user: x.owner.id, role: "individual" }, x.order],
+      ["start_mission_call", { user: x.d.id, role: "driver" }, x.mission],
+    ] as const)
+      expect(
+        await codeOf(asApp(env.testDb, who, `select core.${q}($1, 'k', true, now(), 5)`, [id])),
+      ).toBe("P0002");
+    expect(bridge.requests).toEqual([]);
+    expect(await rows(x.order)).toEqual([]);
+  });
+
   it("SUI-08 a colleague of the company calls; the company's side shares the limit", async () => {
     const x = await open({ merchant: true });
     const colleague = await member(x.company!);
@@ -376,6 +413,23 @@ describe("SUI-08 the provider and the key", () => {
     expect(await rows(x.order)).toMatchObject([{ state: "unknown" }]);
     // the number the provider put in its error is in no log line
     expect(written.join("")).not.toContain(x.phone);
+  });
+
+  it("SUI-08 R202 GH-438: a process that died after the row was written: the same key is callUnknown and rings nobody again", async () => {
+    for (const side of ["customer", "driver"] as const) {
+      const x = await open();
+      const key = randomUUID();
+      const send = () =>
+        side === "customer" ? ring(x.owner, x.order, key) : dRing(x.d, x.mission, key);
+      expect((await send()).status).toBe(201);
+      // dead before the provider's answer was written: the key holds no answer and the row is still `requested`
+      await loseAnswer(env.testDb.superClient, key);
+      await env.q("update core.masked_calls set state = 'requested' where order_id = $1", [x.order]);
+      bridge.requests = [];
+      expect(refused(await send()), side).toEqual(unavailable("callUnknown"));
+      expect(bridge.requests, side).toEqual([]);
+      expect(await rows(x.order), side).toMatchObject([{ state: "requested" }]);
+    }
   });
 
   it("SUI-08 calls off: can_call is false everywhere and a call is callClosed", async () => {
