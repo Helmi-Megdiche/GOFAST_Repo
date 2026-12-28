@@ -1,6 +1,7 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { FIRST_CODE, LOCALES, MORNING, VIEWPORTS, checkPage, openForm } from "./helpers";
 import { chooseStandard, fillParcel, start, textbox } from "./flow";
+import { expect, test } from "./texts";
 
 /** C08, C09 and the e-mail screen (ESP-02, CMD-02, R101, R105, R902, T37) on mock data. Fixture values only. */
 

@@ -1,6 +1,7 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { axe, FIRST_CODE, LOCALES, noOverflow, VIEWPORTS } from "./helpers";
 import { payAndAccept, start, toReview } from "./flow";
+import { expect, test } from "./texts";
 
 /**
  * FE-09: audience measurement (Matomo, same origin) only after consent. The build has the flag on

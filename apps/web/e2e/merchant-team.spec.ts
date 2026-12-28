@@ -1,5 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { LOCALES, VIEWPORTS, axe, checkPage, noOverflow, openForm } from "./helpers";
+import { expect, test } from "./texts";
 
 /** MER6 (PRO-01, PRO-03, EX12): P06 and P07 on the mock data layer. Fixture accounts and fake data. */
 

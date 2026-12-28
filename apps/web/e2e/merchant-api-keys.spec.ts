@@ -1,5 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { LOCALES, VIEWPORTS, axe, checkPage, openForm } from "./helpers";
+import { expect, test } from "./texts";
 
 /** PRO-07 (P08): the API keys page on the mock data layer. Fixture accounts and fake data. */
 

@@ -1,5 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { axe, MORNING, noOverflow, openForm, VIEWPORTS } from "./helpers";
+import { expect, test } from "./texts";
 
 // ESP-07 on the mock. FG-5A1D-0008 (customer) was delivered on 2 November 2026; its link is still alive.
 const CODE = "FG-5A1D-0008";

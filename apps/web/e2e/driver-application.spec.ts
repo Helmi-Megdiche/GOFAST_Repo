@@ -1,5 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { axe, noOverflow, openForm, shot, VIEWPORTS } from "./helpers";
+import { expect, test } from "./texts";
 
 // FE-05, W08-Livreur on the mock build. The API flow is in driver-application-api.spec.ts.
 

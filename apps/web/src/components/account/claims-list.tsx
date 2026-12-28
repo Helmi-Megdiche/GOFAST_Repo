@@ -111,7 +111,6 @@ function ClaimTable({ rows, space, look }: Required<Props> & { rows: ClaimsPage[
   const { claims, merchant } = ORDER_SPACES[space];
   const t = useTranslations("claims.list");
   const c = useTranslations("claims.category");
-  const app = useTranslations("clientApp.help");
   const rowsLook = look === "rows";
   if (rows.length === 0 && rowsLook) {
     return (
@@ -138,7 +137,7 @@ function ClaimTable({ rows, space, look }: Required<Props> & { rows: ClaimsPage[
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="text-sm font-semibold">{c(row.category)}</span>
                 <span className="text-xs text-muted">
-                  {app.rich("claimLine", {
+                  {t.rich("rowLine", {
                     ref: () => <Ltr>{row.ref}</Ltr>,
                     date: () => <DateTime value={row.updatedAt} style="mediumDate" />,
                   })}

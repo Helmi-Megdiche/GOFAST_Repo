@@ -1,5 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { LOCALES, axe, checkPage, openForm } from "./helpers";
+import { expect, test } from "./texts";
 
 // T35 (ESP-07): light and dark. The page follows the device, the choice stays, and the contrasts hold in both modes. Every other spec
 // reads the contrasts of its pages in both modes too (packages/config/e2e/axe.ts).
