@@ -1342,6 +1342,13 @@ export const emailSends = core.table("email_sends", {
   sentAt: timestamp("sent_at", { withTimezone: true }).notNull(),
 });
 
+/** #733 (0204): one row per SMS that left or may have, to stay under the platform's daily ceiling. No phone; the worker only. */
+export const smsSends = core.table("sms_sends", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  kind: text("kind", { enum: ["code", "notice", "campaign"] }).notNull(),
+  sentAt: timestamp("sent_at", { withTimezone: true }).notNull(),
+});
+
 /** CMD-11 (0181): a finished order repeated on chosen weekdays; no personal data, the content is read from the source order. */
 export const recurringOrders = core.table("recurring_orders", {
   id: uuid("id").primaryKey().defaultRandom(),

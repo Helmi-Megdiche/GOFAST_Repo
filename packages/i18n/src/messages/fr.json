@@ -2502,7 +2502,7 @@
           "vehiclePaperEnding": "Un document de véhicule arrive à échéance",
           "driverUnavailable": "Un livreur signale une indisponibilité",
           "emailsHeld": "Des e-mails attendent : limite du jour atteinte ou service d'envoi indisponible",
-          "smsHeld": "Des SMS de campagne attendent : service d'envoi indisponible ou compte refusé",
+          "smsHeld": "Des SMS attendent : limite du jour atteinte ou service d'envoi indisponible",
           "ttnLookupRefused": "<n></n> : TTN refuse de dire si ce document lui est parvenu ; il reste en attente, à vérifier auprès de TTN",
           "parcelsToRecover": "Des colis sont restés chez un livreur injoignable",
           "pickupToCheck": "Commande <n></n> : livreur injoignable, arrivé à la collecte. Demandez à l'expéditeur si des colis ou des espèces ont été pris"

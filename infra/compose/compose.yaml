@@ -335,6 +335,7 @@ services:
       EMAIL_FROM_ADDRESS: ${EMAIL_FROM_ADDRESS:-}
       EMAIL_FROM_NAME: ${EMAIL_FROM_NAME:-}
       EMAIL_DAILY_LIMIT: ${EMAIL_DAILY_LIMIT:-}
+      SMS_DAILY_LIMIT: ${SMS_DAILY_LIMIT:-}
       # Same origin as the api's: the worker sends the tracking SMS (GH-162).
       PUBLIC_WEB_URL: ${SITE_URL:-http://localhost:13000}
       # ADM5: the link of a staff invitation (the back-office origin, no trailing slash). No default: empty, the invitations wait, and with

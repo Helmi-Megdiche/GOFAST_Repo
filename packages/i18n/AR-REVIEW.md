@@ -5946,7 +5946,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.shell.alerts.kind.proofRejected` | الطلب <n></n>: تم رفض إثبات التسليم | Commande <n></n> : preuve de remise refusée | [ ] |
 | `backoffice.shell.alerts.kind.proofStateChanged` | الطلب <n></n>: تغيّرت الحالة بعد إثبات التسليم | Commande <n></n> : l'état a changé après la preuve de remise | [ ] |
 | `backoffice.shell.alerts.kind.proofTampered` | يبدو أن إثبات تسليم قد تم تعديله | Une preuve de remise semble modifiée | [ ] |
-| `backoffice.shell.alerts.kind.smsHeld` | رسائل SMS للحملة في الانتظار: خدمة الإرسال غير متاحة أو الحساب مرفوض | Des SMS de campagne attendent : service d'envoi indisponible ou compte refusé | [ ] |
+| `backoffice.shell.alerts.kind.smsHeld` | رسائل SMS في الانتظار: تم بلوغ الحد اليومي أو خدمة الإرسال غير متاحة | Des SMS attendent : limite du jour atteinte ou service d'envoi indisponible | [ ] |
 | `backoffice.shell.alerts.kind.ttnCreditNoteRejected` | إشعار الدائن <n></n> مرفوض من منصة TTN، يجب التحقق منه | Avoir <n></n> refusé par TTN, à vérifier | [ ] |
 | `backoffice.shell.alerts.kind.ttnDown` | منصة TTN لا تستجيب: الفواتير في الانتظار وسترسل لاحقا | TTN ne répond pas : les factures attendent et partiront plus tard | [ ] |
 | `backoffice.shell.alerts.kind.ttnDuplicate` | <n></n>: تقول منصة TTN إنها استلمت هذه الوثيقة من قبل لكنها لا تجدها، يجب التحقق لدى TTN | <n></n> : TTN dit avoir déjà reçu ce document mais ne le retrouve pas, à vérifier auprès de TTN | [ ] |

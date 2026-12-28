@@ -2502,7 +2502,7 @@
           "vehiclePaperEnding": "A vehicle paper is ending",
           "driverUnavailable": "A driver reports being unavailable",
           "emailsHeld": "E-mails are waiting: daily limit reached or sending service unavailable",
-          "smsHeld": "Campaign text messages are waiting: sending service unavailable or account refused",
+          "smsHeld": "Text messages are waiting: daily limit reached or sending service unavailable",
           "ttnLookupRefused": "<n></n>: TTN refuses to say whether it has received this document, it is waiting; check with TTN",
           "parcelsToRecover": "Parcels are still with an unreachable driver",
           "pickupToCheck": "Order <n></n>: unreachable driver, had arrived at the pickup. Ask the sender whether parcels or cash were taken"

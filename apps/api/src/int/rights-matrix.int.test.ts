@@ -395,6 +395,9 @@ async function newOrder(owner: Actor, pending = false) {
         }
       : {},
   );
+  // #733: the matrix places far more orders for one account than a day allows
+  const counted = await redis.keys("rl:orders-day:*");
+  if (counted.length > 0) await redis.del(...counted);
   const res = await call("POST", "/v1/orders", { body, cookie: owner.cookie, key: randomUUID() });
   expect(res.statusCode).toBe(201);
   return res.json() as { id: string; status: string; tracking_number: string };

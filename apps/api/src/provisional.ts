@@ -259,6 +259,13 @@ export const PROVISIONAL = {
    */
   emailPause: { refusedMs: 5 * 60_000, firstMs: 30_000, maxMs: 15 * 60_000 },
   /**
+   * #733, PROVISIONAL (team choice, not in the cahier): the part of the day's SMS ceiling (`SMS_DAILY_LIMIT`) that may be filled when
+   * each kind asks. Codes may use all of it; notices (tracking, recipient, slot, weight, reminders) stop before, campaigns earlier.
+   */
+  smsShare: { code: [1, 1], notice: [5, 6], campaign: [1, 2] },
+  /** #733, PROVISIONAL (team choice): the pause after a failed SMS, as `emailPause`. */
+  smsPause: { refusedMs: 5 * 60_000, firstMs: 30_000, maxMs: 15 * 60_000 },
+  /**
    * GH-62 (BO-11, FE-05): the public driver application. Provisional, admin-editable: no figure in the cahier or in GOFAST's answers.
    * - `driverApplicationStartsPerIp`: captcha answers turned into an upload token, per IP;
    * - `driverApplicationSendsPerIp`: applications sent, per IP;

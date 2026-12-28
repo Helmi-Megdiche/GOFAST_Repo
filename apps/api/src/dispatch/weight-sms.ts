@@ -71,6 +71,10 @@ export async function runWeightSms(
     const { measured_g: measured, declared_g: declared } = row.payload;
     if (!p || measured === undefined || declared === undefined) return null;
     return () =>
-      sender.send(p.phone, weightText(p.locale, p.parcel_number, measured, declared, p.total));
+      sender.send(
+        p.phone,
+        weightText(p.locale, p.parcel_number, measured, declared, p.total),
+        "notice",
+      );
   });
 }

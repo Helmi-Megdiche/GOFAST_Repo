@@ -8,7 +8,7 @@ import en from "@fastgo/i18n/en";
 import fr from "@fastgo/i18n/fr";
 import type { SmsSender } from "../auth/sms.ts";
 import { type Db, pgCode } from "../db/index.ts";
-import { MailHeldError, NotSentError, ProviderRefusal } from "../mail/not-sent.ts";
+import { MailHeldError, NotSentError, ProviderRefusal, SmsCapError } from "../mail/not-sent.ts";
 import type { Email, EmailSender } from "../mail/sender.ts";
 import type { WorkerWarn } from "../orders/tracking-sms.ts";
 import { PROVISIONAL } from "../provisional.ts";
@@ -80,6 +80,8 @@ async function pauseSms(db: Db, failure: unknown, at: Date, warn: WorkerWarn): P
   ).rows[0] as { pauses: number } | undefined;
   const atMax = !!opened && firstMs * 2 ** (opened.pauses - 1) >= maxMs;
   const oneMessage = failure instanceof NotSentError && !(failure instanceof MailHeldError);
+  // #733: our own ceiling raises its own alert
+  if (failure instanceof SmsCapError) return;
   const reason =
     failure instanceof ProviderRefusal && failure.reason !== "busy"
       ? failure.reason
@@ -162,6 +164,7 @@ export async function runCampaigns(
         await deps.sms.send(
           row.address,
           withWayOut(row.sms![l], catalogs[l].apiSms.campaignOptOut, link, "\n"),
+          "campaign",
         );
       else
         await deps.mailer.send({
