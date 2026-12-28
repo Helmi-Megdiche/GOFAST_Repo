@@ -1,5 +1,6 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
+import { CALL_KEY_LIFE_MS, type CallKey, callKey } from "@fastgo/domain";
 import { Button, Dialog, Icon } from "@fastgo/ui";
 import { useMissions } from "@/components/missions-provider";
 import { callPort, type CallRefusal, type Mission } from "@/lib/data";
@@ -25,8 +26,14 @@ export function CallButton({ mission }: { mission: Mission }) {
   /** The server refused for good: the button goes with this screen. */
   const [refused, setRefused] = useState(false);
   const busy = useRef(false);
-  /** After a lost answer the same key is sent again, so nobody is rung twice. */
-  const key = useRef<string | null>(null);
+  /** After a lost answer the same key is sent again, so nobody is rung twice (`callKey`). */
+  const key = useRef<CallKey | null>(null);
+  // the news is old after a minute: the phone has rung or it will not
+  useEffect(() => {
+    if (!ringing) return;
+    const timer = setTimeout(() => setRinging(false), CALL_KEY_LIFE_MS);
+    return () => clearTimeout(timer);
+  }, [ringing]);
 
   const offered =
     mission.canCall && !refused && (mission.status === "accepted" || mission.status === "arrived");
@@ -37,8 +44,8 @@ export function CallButton({ mission }: { mission: Mission }) {
     busy.current = true;
     setSending(true);
     setError(null);
-    key.current ??= crypto.randomUUID();
-    const result = await callPort().call(mission.id, key.current);
+    key.current = callKey(key.current, Date.now(), () => crypto.randomUUID());
+    const result = await callPort().call(mission.id, key.current.key);
     busy.current = false;
     setSending(false);
     if (result === "ringing") {

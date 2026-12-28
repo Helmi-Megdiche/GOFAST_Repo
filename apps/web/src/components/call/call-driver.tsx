@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import { CALL_KEY_LIFE_MS, type CallKey, callKey } from "@fastgo/domain";
 import { Button, Dialog, Icon } from "@fastgo/ui";
 import { canRetryCall, type CallRefusal } from "@/lib/data/call";
 import { ordersPort } from "@/lib/data";
@@ -32,8 +33,8 @@ export function CallDriver({
   /** The server refused for good: the button goes until the driver is read again with the window closed, then open. */
   const [refused, setRefused] = useState(false);
   const busy = useRef(false);
-  /** The key of a request that may be sent again: after a lost answer the same one, so nobody is rung twice. */
-  const key = useRef<string | null>(null);
+  /** The key of a request that may be sent again: after a lost answer the same one, so nobody is rung twice (`callKey`). */
+  const key = useRef<CallKey | null>(null);
 
   // A new window (another delivery attempt) starts clean.
   const [seen, setSeen] = useState(canCall);
@@ -45,6 +46,12 @@ export function CallDriver({
   useEffect(() => {
     if (!canCall) key.current = null;
   }, [canCall]);
+  // the news is old after a minute: the phone has rung or it will not
+  useEffect(() => {
+    if (!ringing) return;
+    const timer = setTimeout(() => setRinging(false), CALL_KEY_LIFE_MS);
+    return () => clearTimeout(timer);
+  }, [ringing]);
 
   const call = async () => {
     const session = getSession();
@@ -52,8 +59,8 @@ export function CallDriver({
     busy.current = true;
     setSending(true);
     setError(null);
-    key.current ??= crypto.randomUUID();
-    const result = await ordersPort().callDriver(session, code, key.current);
+    key.current = callKey(key.current, Date.now(), () => crypto.randomUUID());
+    const result = await ordersPort().callDriver(session, code, key.current.key);
     busy.current = false;
     setSending(false);
     if (result === "ringing") {
