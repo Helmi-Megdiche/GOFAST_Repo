@@ -8,6 +8,12 @@ import { isVapidPair, isVapidPublicKey } from "./push/vapid.ts";
 
 const port = (fallback: number) => z.coerce.number().int().min(1).max(65535).default(fallback);
 
+/** A header value: printable ASCII only, so that a bad paste stops the start and never the sends. */
+const emailApiKey = z
+  .string()
+  .regex(/^[!-~]+$/, "no space, line break or control character")
+  .optional();
+
 const Env = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: port(4000),
@@ -61,21 +67,21 @@ const Env = z.object({
   GOOGLE_CLIENT_ID: z.string().optional(),
   /** Only `fake` exists for now (it sends nothing); the provider is not chosen yet. */
   SMS_PROVIDER: z.enum(["fake"]).default("fake"),
-  /** CLX4: `fake` sends nothing (refused in production); `brevo` sends through Brevo's API. The next four are the worker's (`requireEmail`). */
-  EMAIL_PROVIDER: z.enum(["fake", "brevo"]).default("fake"),
-  /** A header value: printable ASCII only, so that a bad paste stops the start and never the sends. */
-  BREVO_API_KEY: z
-    .string()
-    .regex(/^[!-~]+$/, "no space, line break or control character")
-    .optional(),
+  /** CLX4: `fake` sends nothing (refused in production); `brevo` or `resend` sends through that API. The next five are the worker's (`requireEmail`). */
+  EMAIL_PROVIDER: z.enum(["fake", "brevo", "resend"]).default("fake"),
+  BREVO_API_KEY: emailApiKey,
+  RESEND_API_KEY: emailApiKey,
   EMAIL_FROM_ADDRESS: z.email().optional(),
   EMAIL_FROM_NAME: z
     .string()
     .max(70)
     .regex(/^[^\p{Cc}\u2028\u2029]*$/u, "no line break")
     .default(BRAND.name),
-  /** The provider's limit of e-mails a day (300 on Brevo's free plan). */
-  EMAIL_DAILY_LIMIT: z.coerce.number().int().min(1).default(300),
+  /**
+   * The provider's limit of e-mails a day; unset: 300 (Brevo's free plan), 100 with `resend` (its free plan counts a UTC day, so our
+   * rolling 24 hours stay within it). No monthly count of our own: Resend's 3,000 is 30 full days, then a clear `monthly_quota_exceeded`.
+   */
+  EMAIL_DAILY_LIMIT: z.coerce.number().int().min(1).optional(),
   /** SUI-07: `off` = SMS only; `fake` sends nothing and reports every message delivered (refused in production). No provider yet. */
   WHATSAPP_PROVIDER: z.enum(["off", "fake"]).default("off"),
   /** INV8 (FIN-03): `off` sends nothing to TTN; `fake` uses an in-memory TTN (refused in production). The real client arrives with TTN's access. */
@@ -147,9 +153,15 @@ export type Config = {
   smsProvider: "fake";
   /** SUI-07: WhatsApp first for the tracking notices, SMS as the fallback; `off` = SMS only. */
   whatsappProvider: "off" | "fake";
-  emailProvider: "fake" | "brevo";
-  /** CLX4: `requireEmail` gives the worker the complete set. */
-  email: { apiKey?: string; fromAddress?: string; fromName: string; dailyLimit: number };
+  emailProvider: "fake" | "brevo" | "resend";
+  /** CLX4: `requireEmail` gives the worker the complete set of the chosen provider. */
+  email: {
+    brevoApiKey?: string;
+    resendApiKey?: string;
+    fromAddress?: string;
+    fromName: string;
+    dailyLimit: number;
+  };
   /** #139: the API's lock and statement limits, per transaction (ms, 0 = not set by the API). */
   dbTimeouts: { lockTimeoutMs: number; statementTimeoutMs: number };
   /** #139: the worker's (a longer statement limit). */
@@ -389,10 +401,11 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     whatsappProvider: e.WHATSAPP_PROVIDER,
     emailProvider: e.EMAIL_PROVIDER,
     email: {
-      apiKey: e.BREVO_API_KEY,
+      brevoApiKey: e.BREVO_API_KEY,
+      resendApiKey: e.RESEND_API_KEY,
       fromAddress: e.EMAIL_FROM_ADDRESS,
       fromName: e.EMAIL_FROM_NAME,
-      dailyLimit: e.EMAIL_DAILY_LIMIT,
+      dailyLimit: e.EMAIL_DAILY_LIMIT ?? (e.EMAIL_PROVIDER === "resend" ? 100 : 300),
     },
     ttn: {
       mode: e.TTN_MODE,
@@ -469,17 +482,25 @@ export function requireBackofficeUrl(config: Config): string | undefined {
   return config.publicBackofficeUrl;
 }
 
-/** CLX4: the worker's Brevo set, undefined with the fake sender. Throws at start-up, naming what is missing, never a value. */
-export function requireEmail(
-  config: Config,
-): { apiKey: string; from: { email: string; name: string }; dailyLimit: number } | undefined {
-  if (config.emailProvider !== "brevo") return undefined;
-  const { apiKey, fromAddress, fromName, dailyLimit } = config.email;
-  const missing = [!apiKey && "BREVO_API_KEY", !fromAddress && "EMAIL_FROM_ADDRESS"].filter(
-    Boolean,
-  );
+/** CLX4: the worker's e-mail set, undefined with the fake sender. Throws at start-up, naming what is missing, never a value. */
+export function requireEmail(config: Config):
+  | {
+      provider: "brevo" | "resend";
+      apiKey: string;
+      from: { email: string; name: string };
+      dailyLimit: number;
+    }
+  | undefined {
+  const provider = config.emailProvider;
+  if (provider === "fake") return undefined;
+  const { fromAddress, fromName, dailyLimit } = config.email;
+  const [keyName, apiKey] =
+    provider === "resend"
+      ? ["RESEND_API_KEY", config.email.resendApiKey]
+      : ["BREVO_API_KEY", config.email.brevoApiKey];
+  const missing = [!apiKey && keyName, !fromAddress && "EMAIL_FROM_ADDRESS"].filter(Boolean);
   if (!apiKey || !fromAddress) throw new Error(`Missing environment: ${missing.join(", ")}`);
-  return { apiKey, from: { email: fromAddress, name: fromName }, dailyLimit };
+  return { provider, apiKey, from: { email: fromAddress, name: fromName }, dailyLimit };
 }
 
 /** FE-13: the worker's VAPID set, undefined when push is off. Part of it set is a start-up error (nothing would be sent). */
