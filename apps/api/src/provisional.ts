@@ -294,6 +294,16 @@ export const PROVISIONAL = {
   chatMaxMessages: 100,
   /** ESP-07, PROVISIONAL (cahier silent): the messages one account may send in a minute. The contract states it. */
   chatPerMinute: 20,
+  /** SUI-08, PROVISIONAL (cahier silent): the masked calls one side asks during one mission; one that did not start does not count. */
+  callMaxPerMission: 5,
+  /** SUI-08, PROVISIONAL (cahier silent): the masked calls one account asks in a minute. The contract states it. */
+  callPerMinute: 3,
+  /** SUI-08, PROVISIONAL (cahier silent): the longest a call lasts, given to the provider. The contract states it. */
+  callMaxSeconds: 600,
+  /** SUI-08, PROVISIONAL (cahier silent): the days the trace of a call (never a number) is kept. */
+  callKeepDays: 30,
+  /** SUI-08, PROVISIONAL: technical. The wait for the telephony provider before the outcome is "unknown". */
+  callProviderTimeoutMs: 10_000,
   /** ZB7, PROVISIONAL (cahier silent): the internal notes one order takes. The contract states it. */
   orderNotesMax: 100,
   /**

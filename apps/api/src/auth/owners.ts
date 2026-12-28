@@ -64,6 +64,7 @@ const ORDERS = new Set([
   "getOrderChat", // ESP-07: the sender only, checked by the definers of 0157
   "readOrderChat",
   "sendOrderChatMessage",
+  "createOrderCall", // SUI-08: the sender only, checked by the definer of 0204
   "listOrderNotes", // ZB7: staff only (the contract roles), and the definers of 0186 read the stored role
   "createOrderNote",
   "cancelOrder",
@@ -548,6 +549,7 @@ const MISSIONS = new Set([
   "getMissionChat",
   "readMissionChat",
   "sendMissionChatMessage",
+  "createMissionCall", // SUI-08: the driver's own mission, checked by the definer of 0204
 ]);
 
 /**

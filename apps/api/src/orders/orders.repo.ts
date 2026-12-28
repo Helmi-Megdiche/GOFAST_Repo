@@ -1274,7 +1274,9 @@ export class OrdersRepo implements OrdersPort {
         sql`select core.recipient_driver(${tokenHash}, ${at.toISOString()}::timestamptz,
               ${PROVISIONAL.driverViewMaxAccuracyM}::double precision) as d`,
       );
-      return ((r.rows as Raw[])[0]?.d ?? null) as RecipientDriverOut | null;
+      const d = (r.rows as Raw[])[0]?.d ?? null;
+      // SUI-08: the recipient's link has no call
+      return d === null ? null : ({ ...(d as object), can_call: false } as RecipientDriverOut);
     });
   }
 

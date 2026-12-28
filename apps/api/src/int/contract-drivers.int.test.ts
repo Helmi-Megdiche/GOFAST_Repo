@@ -110,6 +110,28 @@ describe("Schemathesis against the contract: drivers, their phones, missions and
     await c.resetChatLimits();
     await chatRun();
   });
+  // SUI-08: first on a delivery under way (201, then 429 and callLimit), then a made-up mission (404).
+  const callRun = (bearer: string, pathId?: string) =>
+    schemathesis(
+      ["createMissionCall"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection", "ignored_auth"],
+      [`Authorization: Bearer ${bearer}`],
+      pathId,
+    );
+  it("SUI-08 finds no difference on the masked call of a delivery under way, with the bearer", async () => {
+    const { mission, bearer } = await c.seedChat();
+    chatBearer = bearer;
+    await callRun(bearer, mission);
+    const n = await c.testDb.superClient.query(
+      "select count(*)::int as n from core.masked_calls where mission_id = $1 and state = 'started'",
+      [mission],
+    );
+    expect(n.rows[0].n).toBeGreaterThan(0);
+  });
+  it("SUI-08 finds no difference on the masked call of made-up missions, with the bearer", async () => {
+    await c.resetChatLimits();
+    await callRun(chatBearer);
+  });
   // GH-230 (LIV-10, R502): the failure photo with the bearer. A mission id made by Schemathesis is 404 (documented, as another driver's)
   // and a file it makes is almost never a jpeg or a png (400 `invalidType`, documented), so `positive_data_acceptance` is off; the 201,
   // the 200 `stored: false`, the 409, the 422 and the 503 are in driver-photos.int.test.ts. `ignored_auth` as above.

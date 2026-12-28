@@ -30,6 +30,7 @@ import { customersOptions } from "./customers/wiring.ts";
 import { driverApplicationsOptions } from "./driver-applications/wiring.ts";
 import { driverOptions } from "./driver/wiring.ts";
 import { meOptions } from "./me/wiring.ts";
+import { FakeCallBridge } from "./orders/call-bridge.ts";
 import { ordersOptions } from "./orders/wiring.ts";
 import { mergeOptions, pricingOptions } from "./pricing/wiring.ts";
 import { loadConfig, requireBackends, requireContact, requireScanner } from "./config.ts";
@@ -88,7 +89,16 @@ const scanner = new ClamdScanner(clamd);
 const claims = claimsOptions({ db, redis, attachments: { files, scanner } });
 const contact = contactOptions({ db, redis, authSecret, altchaHmacKey, files });
 // GH-22: the orders; SUI-05 reads the images of the proofs from the same store.
-const orders = ordersOptions({ db, redis, authSecret, guest: auth.csrf, proofs: { files } });
+// SUI-08: masked calls; only the fake provider exists, and production refuses it (config).
+const callBridge = config.callProvider === "fake" ? new FakeCallBridge() : undefined;
+const orders = ordersOptions({
+  db,
+  redis,
+  authSecret,
+  guest: auth.csrf,
+  proofs: { files },
+  ...(callBridge ? { calls: { bridge: callBridge } } : {}),
+});
 const dispatch = dispatchOptions({ db, authSecret });
 // GH-221 (P2a): the customer lookup of the phone order.
 const customers = customersOptions({ db, redis, authSecret });
@@ -126,6 +136,7 @@ const drivers = driverOptions({
   redis,
   authSecret,
   photos: { files, scanner },
+  callsOn: callBridge !== undefined,
 });
 // GH-62 (BO-11, FE-05): the public driver applications and their review.
 const driverApplications = driverApplicationsOptions({

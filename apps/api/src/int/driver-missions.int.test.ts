@@ -523,6 +523,7 @@ describe("GH-205 DA3 LIV-04: the list", () => {
       parcels: { count: 2, size: "medium", weight_grams: 1000 },
       cash_to_collect_millimes: 12000,
       proof_level: "codeOrPhotoWithPosition",
+      can_call: false, // SUI-08: an offer is never called from (and calls are off in this file)
     });
     expect(r.body).not.toMatch(/\+216|phone|Leila|555 000|999 111/);
     // once accepted the recipient's name and both landmarks show

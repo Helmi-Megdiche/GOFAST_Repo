@@ -117,6 +117,20 @@ describe("loadConfig", () => {
       }),
     ).toThrow(/WHATSAPP_PROVIDER/);
   });
+
+  it("SUI-08: CALL_PROVIDER is off by default, takes fake, and production refuses fake", () => {
+    expect(loadConfig({}).callProvider).toBe("off");
+    expect(loadConfig({ CALL_PROVIDER: "fake" }).callProvider).toBe("fake");
+    expect(() => loadConfig({ CALL_PROVIDER: "twilio" })).toThrow(/CALL_PROVIDER/);
+    expect(() =>
+      loadConfig({
+        NODE_ENV: "production",
+        CALL_PROVIDER: "fake",
+        ALLOWED_ORIGINS: "https://gofast.example",
+        TOTP_KEY: Buffer.alloc(32, 5).toString("base64"),
+      }),
+    ).toThrow(/CALL_PROVIDER/);
+  });
   it("CMD-11: APP_DATABASE_URL is the worker's second login, unset by default", () => {
     expect(loadConfig({}).appDatabaseUrl).toBeUndefined();
     expect(loadConfig({ APP_DATABASE_URL: "" }).appDatabaseUrl).toBeUndefined();

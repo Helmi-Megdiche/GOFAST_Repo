@@ -14,3 +14,16 @@ export async function purgeChatMessages(
     return (r.rows[0] as { n: number }).n;
   });
 }
+
+/** SUI-08: deletes the masked calls asked `callKeepDays` ago or more (login `fastgo_worker`, 0204). Returns how many. */
+export async function purgeMaskedCalls(
+  db: Db,
+  now: () => Date = () => new Date(),
+): Promise<number> {
+  return db.withWorker(async (tx) => {
+    const r = await tx.execute(
+      sql`select core.purge_masked_calls(${now().toISOString()}::timestamptz, ${PROVISIONAL.callKeepDays}::integer) as n`,
+    );
+    return (r.rows[0] as { n: number }).n;
+  });
+}

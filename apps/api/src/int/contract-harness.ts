@@ -37,6 +37,7 @@ import { MemoryFileStore } from "../files/file-store.ts";
 import { FakeScanner } from "../files/scan.ts";
 import { meOptions } from "../me/wiring.ts";
 import { usersOptions } from "../users/wiring.ts";
+import { FakeCallBridge } from "../orders/call-bridge.ts";
 import { ordersOptions } from "../orders/wiring.ts";
 import { alertsOptions } from "../alerts/wiring.ts";
 import { auditOptions } from "../audit/wiring.ts";
@@ -206,7 +207,12 @@ export function startContractApi(): void {
       auth,
       pricingOptions(deps),
       // SUI-05: the proofs of delivery, with a memory store.
-      ordersOptions({ ...deps, proofs: { files: new MemoryFileStore() } }),
+      ordersOptions({
+        ...deps,
+        proofs: { files: new MemoryFileStore() },
+        // SUI-08: calls on, so the two call routes can answer 201
+        calls: { bridge: new FakeCallBridge() },
+      }),
       meOptions(deps),
       claimsOptions({
         ...deps,
@@ -225,6 +231,7 @@ export function startContractApi(): void {
       // GH-230: the failure photo, with a memory store and a fake scan (the real ones are tested in driver-photos.int.test.ts).
       driverOptions({
         ...deps,
+        callsOn: true,
         photos: { files: new MemoryFileStore(), scanner: new FakeScanner() },
       }),
       cashOptions(deps),
@@ -441,7 +448,12 @@ export function startContractApi(): void {
       let chats = 0;
       let chatDriver = "";
       c.resetChatLimits = async () => {
-        await redis.del(keys.mac("chat-send", account), keys.mac("chat-send", chatDriver));
+        await redis.del(
+          keys.mac("chat-send", account),
+          keys.mac("chat-send", chatDriver),
+          keys.mac("call-account", account),
+          keys.mac("call-account", chatDriver),
+        );
       };
       c.seedChat = async () => {
         chats += 1;

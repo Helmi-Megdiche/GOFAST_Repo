@@ -120,7 +120,7 @@ suite_refuse() {
   refused_on "staging resolving elsewhere" staging "$STAGING_UP" FAKE_GETENT=100.64.0.99
   refused_on "not on the staging host" staging "$STAGING_UP" FAKE_IP=100.64.0.99
   refused_on "staging without a worker" staging
-  for one in SMS_PROVIDER=twilio EMAIL_PROVIDER=brevo WHATSAPP_PROVIDER=meta NEW_PROVIDER=x TTN_MODE=live; do
+  for one in SMS_PROVIDER=twilio EMAIL_PROVIDER=brevo WHATSAPP_PROVIDER=meta CALL_PROVIDER=twilio NEW_PROVIDER=x TTN_MODE=live; do
     refused_on "api with $one" local "FAKE_ENV_API=NODE_ENV=development\n$one"
     check "api with $one: the name is said, never the value" bash -c 'grep -q "^k6: refused: ${2%=*} of api" "$1" && ! grep -qF -- "${2#*=}" <(sed "s/^k6: refused: [A-Z_]* of api//" "$1")' _ "$STATE/stderr" "${one/=x/=zzz-secret}"
     refused_on "staging worker with $one" staging "$STAGING_UP" "FAKE_ENV_WORKER=NODE_ENV=development\n$one"

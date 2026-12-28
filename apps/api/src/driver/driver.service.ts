@@ -58,6 +58,8 @@ export type DriverDeps = {
   sessions: SessionStore;
   limiter: RateLimiter;
   now?: () => Date;
+  /** SUI-08: masked calls are on. */
+  callsOn?: boolean;
 };
 
 export type SignedInDriver = {
@@ -141,6 +143,7 @@ function toMission(
   r: MissionRow,
   items?: Schemas["MissionParcel"][],
   round?: Schemas["MissionRound"],
+  canCall = false,
 ): Schemas["Mission"] {
   const stop = (p: "pickup" | "delivery") => ({
     name: (r[`${p}_name`] as string | null) ?? null,
@@ -183,6 +186,7 @@ function toMission(
     },
     cash_to_collect_millimes: num(r.cash_to_collect_millimes),
     proof_level: r.proof_level as Schemas["Mission"]["proof_level"],
+    can_call: canCall,
     ...(round === undefined ? {} : { round }),
   };
 }
@@ -653,9 +657,26 @@ export class DriverService {
     const items = await this.itemsOf(tx, [row], at);
     const rounds = await this.roundsOf(tx, [row], at);
     return {
-      mission: toMission(row, items.get(row.id as string), rounds.get(row.id as string)),
+      mission: toMission(
+        row,
+        items.get(row.id as string),
+        rounds.get(row.id as string),
+        (await this.callableOf(tx, [row])).has(row.id as string),
+      ),
       acceptedAt: row.accepted_at === null ? null : new Date(row.accepted_at as string | Date),
     };
+  }
+
+  /** SUI-08: the missions a masked call can be asked on now (`core.callable_missions`, the window of the call itself). */
+  private async callableOf(tx: Tx, rows: MissionRow[]): Promise<Set<string>> {
+    const ids = rows
+      .filter((r) => ["accepted", "arrived"].includes(r.status as string))
+      .map((r) => r.id as string);
+    if (!this.d.callsOn || ids.length === 0) return new Set();
+    const found = (
+      await tx.execute(sql`select core.callable_missions(${`{${ids.join(",")}}`}::uuid[]) as id`)
+    ).rows as { id: string }[];
+    return new Set(found.map((r) => r.id));
   }
 
   /**
@@ -760,12 +781,20 @@ export class DriverService {
     ).rows as MissionRow[];
     const page = rows.slice(0, q.limit);
     const last = page[page.length - 1];
-    const { items, rounds } = await this.d.db.withActor(actor, async (tx) => ({
+    const { items, rounds, callable } = await this.d.db.withActor(actor, async (tx) => ({
       items: await this.itemsOf(tx, page, at),
       rounds: await this.roundsOf(tx, page, at),
+      callable: await this.callableOf(tx, page),
     }));
     return {
-      items: page.map((r) => toMission(r, items.get(r.id as string), rounds.get(r.id as string))),
+      items: page.map((r) =>
+        toMission(
+          r,
+          items.get(r.id as string),
+          rounds.get(r.id as string),
+          callable.has(r.id as string),
+        ),
+      ),
       next_cursor:
         rows.length > q.limit && last
           ? Buffer.from(`${last.cursor_at as string}|${last.id as string}`, "utf8").toString(

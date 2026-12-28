@@ -23,6 +23,9 @@ export const DEADLOCK_RETRY = [
   "createOrderNote",
   "sendOrderChatMessage",
   "sendMissionChatMessage",
+  // SUI-08: the transaction only writes the row; the provider is asked after its commit
+  "createOrderCall",
+  "createMissionCall",
   "closeMe",
   "deleteAddress",
   "deleteRecipient",

@@ -176,6 +176,28 @@ describe("Schemathesis against the contract: the public site and the customer", 
     );
     expect(n.rows[0].n).toBeGreaterThan(1);
   });
+  // SUI-08: the seeded delivery under way (201, then 429 and callLimit, all documented), then made-up ids (404).
+  const callRun = (pathId?: string) =>
+    schemathesis(
+      ["createOrderCall"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+      [`Cookie: session=${c.sessionCookie}`, `Origin: ${ORIGIN}`],
+      pathId,
+    );
+  it("SUI-08 finds no difference on the masked call of an order under way, signed in", async () => {
+    const { order } = await c.seedChat();
+    await callRun(order);
+    const n = await c.testDb.superClient.query(
+      "select count(*)::int as n from core.masked_calls where order_id = $1 and state = 'started'",
+      [order],
+    );
+    expect(n.rows[0].n).toBeGreaterThan(0);
+  });
+  it("SUI-08 finds no difference on the masked call of made-up orders, signed in", async () => {
+    await c.resetChatLimits();
+    await callRun();
+  });
+
   it("ESP-07 finds no difference on the chat of made-up orders, signed in", async () => {
     await c.resetChatLimits();
     await chatRun();

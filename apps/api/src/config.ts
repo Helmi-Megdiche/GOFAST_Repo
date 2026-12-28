@@ -78,6 +78,8 @@ const Env = z.object({
   EMAIL_DAILY_LIMIT: z.coerce.number().int().min(1).default(300),
   /** SUI-07: `off` = SMS only; `fake` sends nothing and reports every message delivered (refused in production). No provider yet. */
   WHATSAPP_PROVIDER: z.enum(["off", "fake"]).default("off"),
+  // SUI-08: the telephony provider of the masked calls. `off` = no call button anywhere. Only the fake exists.
+  CALL_PROVIDER: z.enum(["off", "fake"]).default("off"),
   /** INV8 (FIN-03): `off` sends nothing to TTN; `fake` uses an in-memory TTN (refused in production). The real client arrives with TTN's access. */
   TTN_MODE: z.enum(["off", "fake"]).default("off"),
   /** INV8: the invoices issued before this instant are never sent to TTN (the TTN membership opens then). ISO datetime. Required unless TTN_MODE=off. */
@@ -147,6 +149,8 @@ export type Config = {
   smsProvider: "fake";
   /** SUI-07: WhatsApp first for the tracking notices, SMS as the fallback; `off` = SMS only. */
   whatsappProvider: "off" | "fake";
+  /** SUI-08: masked calls between the customer and the driver; `off` = none. */
+  callProvider: "off" | "fake";
   emailProvider: "fake" | "brevo";
   /** CLX4: `requireEmail` gives the worker the complete set. */
   email: { apiKey?: string; fromAddress?: string; fromName: string; dailyLimit: number };
@@ -318,6 +322,11 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       "Invalid environment: WHATSAPP_PROVIDER=fake sends nothing and is refused in production",
     );
   }
+  if (e.NODE_ENV === "production" && e.CALL_PROVIDER === "fake") {
+    throw new Error(
+      "Invalid environment: CALL_PROVIDER=fake rings nobody and is refused in production",
+    );
+  }
   if (e.NODE_ENV === "production" && e.TTN_MODE === "fake") {
     throw new Error(
       "Invalid environment: TTN_MODE=fake sends nothing to TTN and is refused in production",
@@ -387,6 +396,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     googleClientIds,
     smsProvider: e.SMS_PROVIDER,
     whatsappProvider: e.WHATSAPP_PROVIDER,
+    callProvider: e.CALL_PROVIDER,
     emailProvider: e.EMAIL_PROVIDER,
     email: {
       apiKey: e.BREVO_API_KEY,

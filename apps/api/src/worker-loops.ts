@@ -14,7 +14,7 @@ import {
   runPublicUploadsWatch,
 } from "./files/upload-watch.ts";
 import { CASH_RECONCILE_EVERY_MS, runCashReconcile } from "./cash/cash-reconcile.ts";
-import { purgeChatMessages } from "./orders/chat-purge.ts";
+import { purgeChatMessages, purgeMaskedCalls } from "./orders/chat-purge.ts";
 import { IDEMPOTENCY_PURGE_EVERY_MS, purgeExpiredIdempotency } from "./http/idempotency-purge.ts";
 import { POSITION_PURGE_EVERY_MS, purgeOldPositions } from "./driver/position-purge.ts";
 import { OFFER_TIMEOUT_EVERY_MS, runOfferTimeouts } from "./dispatch/offer-timeouts.ts";
@@ -351,7 +351,12 @@ export function startWorkerLoops(
   // ESP-07: the chat messages older than 30 days are deleted (the reads already give nothing older). A failure of one job does not stop the others.
   loop("positions", every.positionsMs, async () => {
     let failed: unknown;
-    for (const run of [purgeOldPositions, runPurgeRecipientPositions, purgeChatMessages]) {
+    for (const run of [
+      purgeOldPositions,
+      runPurgeRecipientPositions,
+      purgeChatMessages,
+      purgeMaskedCalls,
+    ]) {
       try {
         await run(db);
       } catch (error) {
