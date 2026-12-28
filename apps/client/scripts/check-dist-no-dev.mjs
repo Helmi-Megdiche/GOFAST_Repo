@@ -7,7 +7,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadEnv } from "vite";
-import { foreignGroupsIn } from "@fastgo/i18n/foreign-texts";
+import { groupsIn } from "@fastgo/i18n/foreign-texts";
 import { isStagingPass } from "@fastgo/native/staging-pass";
 
 const FORBIDDEN = [
@@ -42,8 +42,10 @@ for (const [what, marker] of FORBIDDEN) {
   const found = texts.filter(([, text]) => text.includes(marker)).map(([name]) => name);
   if (found.length > 0) problems.push(`${what} is in the bundle (${found.join(", ")})`);
 }
+/** Only the back office and the shop plugin show them; this app does show a few texts of the driver app. */
+const FOREIGN_GROUPS = ["backoffice", "woocommercePlugin"];
 const foreign = texts.flatMap(([name, text]) =>
-  foreignGroupsIn(text).map((group) => `${group} (${name})`),
+  groupsIn(text, FOREIGN_GROUPS).map((group) => `${group} (${name})`),
 );
 if (foreign.length > 0)
   problems.push(

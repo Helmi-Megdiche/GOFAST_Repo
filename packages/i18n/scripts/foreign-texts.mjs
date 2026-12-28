@@ -1,8 +1,5 @@
 import { readFileSync } from "node:fs";
 
-/** Groups that neither phone app shows: the whole catalogue is in a bundle when a text of theirs is. */
-const FOREIGN_GROUPS = ["backoffice", "woocommercePlugin"];
-
 const catalog = JSON.parse(
   readFileSync(new URL("../src/messages/fr.json", import.meta.url), "utf8"),
 );
@@ -16,6 +13,5 @@ const probe = (group) => {
   return plain.reduce((longest, text) => (text.length > longest.length ? text : longest));
 };
 
-/** X1: the groups of the other apps found in a built script. The two `check:dist` read it. */
-export const foreignGroupsIn = (script) =>
-  FOREIGN_GROUPS.filter((group) => script.includes(probe(group)));
+/** X1: which of these groups, all of other apps, a built script holds. The two `check:dist` read it. */
+export const groupsIn = (script, groups) => groups.filter((group) => script.includes(probe(group)));

@@ -5,7 +5,7 @@
 // X1: nor the texts of the other apps (`@fastgo/i18n/driver` is what this one carries).
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { foreignGroupsIn } from "@fastgo/i18n/foreign-texts";
+import { groupsIn } from "@fastgo/i18n/foreign-texts";
 
 const MARKERS = [
   ["the dev enrolment screen", "fg-driver-dev-enrolment-screen"],
@@ -53,8 +53,10 @@ if (apiAuth) {
   });
   if (codes.length > 0) leaks.push(`the fixture SMS code (${codes.join(", ")})`);
 }
+/** Only the back office, the customer's app and the shop plugin show them. */
+const FOREIGN_GROUPS = ["backoffice", "clientApp", "woocommercePlugin"];
 const foreign = files.flatMap((name) =>
-  foreignGroupsIn(readFileSync(path.join(assets, name), "utf8")).map(
+  groupsIn(readFileSync(path.join(assets, name), "utf8"), FOREIGN_GROUPS).map(
     (group) => `${group} (${name})`,
   ),
 );
