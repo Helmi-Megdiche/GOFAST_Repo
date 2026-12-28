@@ -80,7 +80,11 @@ T=(
   "redact|$R|s/(FROM, TO = )\"%f\[%w%-\]\", \"%f\[\^%w%-\]\"/\1\"\", \"\"/|dates and trace ids are cut"
   "redact|$R|/removed\\]\" .. q/d|query strings stay"
   "redact|$R|/s = waf\(s\)/d|the WAF's quotes stay"
-  "redact|$R|/%1\.x/d|internet addresses stay"
+  "redact|$R|s/net \.\. \"\.x\"/nil/|internet addresses stay"
+  "redact|$R|s/return not \(net/return (net/|the middle of an internet address becomes a telephone"
+  "redact|$R|/nrt/d|a telephone after an escaped line end stays"
+  "redact|$R|/^local PHONES/s/\{.*\}/{}/|two telephones joined by a hyphen stay"
+  "redact|$R|s/, 2\) ~= '\{\"'/, 1) ~= '{'/|a piece that starts with a visitor's brace stays"
   "redact|$R|/\[ipv6\]/d|IPv6 addresses stay"
   "redact|$R|/key not found/d|the WAF's noise stays"
   "redact|$R|/nodb/d|PgBouncer's health checks stay"
@@ -98,6 +102,19 @@ done
 wait
 cat "$tmp"/out.*; ! grep -q '^FAIL' "$tmp"/out.* || fail=1
 is "every twin ran" "$(cat "$tmp"/out.* | grep -c .)" "${#T[@]}"
+
+# One request can hold 16 KB with no space in it, in several lines. Twin: the pattern that read them in 4 seconds each.
+{ for _ in 1 2 3; do head -c 16000 /dev/zero | tr '\0' a; echo; done
+  for w in '[data \"' '@a' 'a@' '+1' '.aa-' '20' '"ip' '[data' '?a' '%2B'; do yes "$w" | head -n 16000 | tr -d '\n' | head -c 16000; echo; done; } > "$tmp/long"
+seconds() { # redact.lua -> seconds to read the long lines
+  local t=$SECONDS
+  docker run --rm --network none -v "$1:/e/redact.lua:ro" -v "$tmp/long:/in:ro" "$FB" /fluent-bit/bin/fluent-bit -q -f 0.2 -i tail -p path=/in -p buffer_chunk_size=64k -p buffer_max_size=64k \
+    -p read_from_head=true -p exit_on_eof=true -F lua -p script=/e/redact.lua -p call=redact -m '*' -o stdout -p format=json_lines 2>&1 | grep -c '"log"' > "$tmp/long.n"
+  echo $((SECONDS - t))
+}
+n=$(seconds "$PWD/monitoring/fluent-bit/redact.lua"); [ "$n" -le 5 ] && [ "$(cat "$tmp/long.n")" = 13 ] && ok "13 long words are read in $n s" || bad "$(cat "$tmp/long.n") of 13 long words read in $n s"
+sed 's/^  s = s:gsub("\[^%s.*function(w)$/  s = s:gsub("[^%s]+@([%w-]+%.[%w.-]+)", function(w)/' monitoring/fluent-bit/redact.lua > "$tmp/slow.lua"; chmod 644 "$tmp/slow.lua"
+n=$(seconds "$tmp/slow.lua"); [ "$n" -gt 5 ] && ok "twin seen: the slow pattern takes $n s" || bad "twin not seen: the slow pattern takes $n s"
 
 # --- 3. Alertmanager's configuration, as the entrypoint writes it.
 am() { # KEY=value ... -- command run after the entrypoint has written the file

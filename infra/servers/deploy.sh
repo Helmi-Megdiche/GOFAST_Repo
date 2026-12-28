@@ -139,7 +139,7 @@ else
   port_ok "$LOGS_PORT" || die "LOGS_PORT in staging.env is invalid" # MUT-monlogsport
   case "$((10#$G_PORT))" in 80 | 443 | "$((10#$PORT))" | "$((10#$BO_PORT))") die "GRAFANA_PORT in staging.env is taken (80, 443, HTTPS_PORT or BACKOFFICE_PORT)" ;; esac # MUT-montaken
   [ -z "$MATOMO" ] || [ "$((10#$G_PORT))" != "$((10#$M_PORT))" ] || die "GRAFANA_PORT in staging.env is taken by MATOMO_PORT" # MUT-monmatomoport
-  [ -z "$A_HOST" ] || [[ "$A_HOST" =~ ^[a-z0-9.-]+:[0-9]{2,5}$ ]] || die "ALERT_SMTP_HOST in staging.env must be host:port" # MUT-monsmtp
+  [ -z "$A_HOST" ] || { [[ "$A_HOST" =~ ^[a-z0-9.-]+:[0-9]+$ ]] && port_ok "${A_HOST##*:}"; } || die "ALERT_SMTP_HOST in staging.env must be host:port" # MUT-monsmtp
   [ -z "$A_URL" ] || [[ "$A_URL" =~ ^https://[A-Za-z0-9./_-]+$ ]] || die "ALERT_WATCHDOG_URL in staging.env must be a plain https URL" # MUT-monwatchdog
   MONITORING=1
 fi

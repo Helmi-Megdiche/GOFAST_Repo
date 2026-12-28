@@ -599,7 +599,7 @@ monitoring_suite() { # script
   check "Matomo off: its port is free for Grafana" test "$RC" = 0
 
   # The SMTP host and the watchdog address (which may hold a secret).
-  for v in fake-alert-smtp.example.invalid fake-alert:1 fake-alert:123456 FAKE-ALERT:587 'fake-alert:587 ' smtp://fake-alert:587; do
+  for v in fake-alert-smtp.example.invalid fake-alert:1 fake-alert:123456 fake-alert:99999 FAKE-ALERT:587 'fake-alert:587 ' smtp://fake-alert:587; do
     new_env; mon_env "${AS[@]}" "ALERT_SMTP_HOST=$v"; refused_env "$s" "ALERT_SMTP_HOST '$v'" "ALERT_SMTP_HOST in staging.env must be host:port"
     check "ALERT_SMTP_HOST '$v': not shown" no_mon_leak
   done
