@@ -1,6 +1,6 @@
 "use client";
 
-import { waitText } from "@/lib/auth/wait";
+import { WAIT_IN_HOURS_FROM_S, waitText } from "@/lib/auth/wait";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { formatDate, type Locale } from "@fastgo/i18n";
@@ -51,16 +51,22 @@ export function CodeVerification({
   const sent = useRef(false);
   const input = useRef<HTMLInputElement>(null);
   const noticeId = useId();
-  const time = (iso: string) => formatDate(iso, locale, "time");
+  /** The hour it ends. From two hours the wait itself (#732): an hour alone could be today's or tomorrow's. */
+  const until = (key: "tooMany" | "locked", iso: string) => {
+    const left = Date.parse(iso) - Date.now();
+    return left >= WAIT_IN_HOURS_FROM_S * 1000
+      ? waitText(left, tNotice)
+      : t(`results.${key}`, { time: formatDate(iso, locale, "time") });
+  };
 
   async function send(isResend: boolean) {
     const result = auth
       ? await auth.port.sendCode(target.value, auth.purpose)
       : await sendCode(target, purpose);
     if (result.status === "wait") {
-      const until = Date.parse(result.retryAt);
-      setWaitUntil(until);
-      setResendAt(until);
+      const at = Date.parse(result.retryAt);
+      setWaitUntil(at);
+      setResendAt(at);
       setNotice(null);
     } else if (result.status === "unavailable") {
       setNotice({ tone: "error", text: tNotice("unavailable") });
@@ -76,7 +82,7 @@ export function CodeVerification({
       setResendAt(Date.parse(result.resendAt));
       if (isResend) setNotice({ tone: "info", text: t("results.tooSoon") });
     } else if (result.status === "tooMany") {
-      setNotice({ tone: "error", text: t("results.tooMany", { time: time(result.retryAt) }) });
+      setNotice({ tone: "error", text: until("tooMany", result.retryAt) });
     } else {
       const key = target.channel === "email" ? "results.invalidEmail" : "results.invalidTarget";
       setNotice({ tone: "error", text: t(key) });
@@ -118,7 +124,7 @@ export function CodeVerification({
       setNotice({ tone: "error", text: t("results.wrong", { count: result.attemptsLeft }) });
     else if (result.status === "expired") setNotice({ tone: "error", text: t("results.expired") });
     else if (result.status === "locked")
-      setNotice({ tone: "error", text: t("results.locked", { time: time(result.retryAt) }) });
+      setNotice({ tone: "error", text: until("locked", result.retryAt) });
     else setNotice({ tone: "error", text: t("results.noCode") });
   }
 

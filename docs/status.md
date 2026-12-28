@@ -312,6 +312,8 @@ The platform is built and tested on fake data. It does not go to production whil
 | Item | Why | Who |
 |---|---|---|
 | Pricing limit `PRICING_LIMIT_PER_MINUTE` (120 per minute, PROVISIONAL) | Signed-in callers are counted by account, but guests behind one mobile carrier IP are still counted together: raise the value (or measure it on staging) before launch | Ala |
+| Limits on SMS and orders, all PROVISIONAL (not in the cahier): 10 wrong codes a day for a phone and a purpose, 15 codes a day to one address (`packages/domain/src/order/constants.ts`); 30 orders a day for a private customer, 2,000 for a company (`ORDER_LIMITS`); `SMS_DAILY_LIMIT` 500 a day for the platform, codes all of it, notices 5/6, campaigns 1/2 | From the security review of 28 Dec (#732, #733). GOFAST should confirm the numbers, and the ceiling has to fit the SMS provider's offer | Helmi |
+| Low findings of the security review: #736 | The whole code was read on 28 Dec (ZA10): no high finding; the four medium ones are fixed (#732 to #735). The low ones are settings to tighten before the production server | Helmi |
 
 ## Rule kept
 

@@ -76,8 +76,8 @@ export function ReviewStep({ heading }: { heading: ReactNode }) {
 
 type Problem =
   | { kind: "error"; code: string }
-  /** `cause` "server": an answer came back (api), so it is not called a network cut. */
-  | { kind: "lost"; cause?: "server" }
+  /** `cause`: an answer came back (api), so it is not called a network cut. */
+  | { kind: "lost"; cause?: "server" | "limited" }
   | { kind: "unavailable" }
   /** Api: no price could be had. No amount is shown. `limited`: too many quotes asked. */
   | { kind: "quoteFailed"; limited?: boolean }
@@ -752,7 +752,11 @@ function Review({
       {problem?.kind === "lost" ? (
         <Alert tone="warning">
           <div className="flex flex-col gap-2">
-            <b>{t(problem.cause === "server" ? "lost.serverTitle" : "lost.title")}</b>
+            <b>
+              {problem.cause === "limited"
+                ? apiErrors("TOO_MANY_ATTEMPTS")
+                : t(problem.cause === "server" ? "lost.serverTitle" : "lost.title")}
+            </b>
             <span>{t("lost.text")}</span>
             <span className="text-2xs">{t("lost.editBlocked")}</span>
           </div>

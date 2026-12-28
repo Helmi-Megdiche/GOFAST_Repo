@@ -11,11 +11,13 @@ import { rememberKey, rememberPlaced } from "./placed-here";
 import { quoteDesk } from "./quotes";
 import { buildOrderRequest, fingerprint } from "./request";
 
+export type LostCause = "server" | "limited";
+
 export type SubmitResult =
   | { status: "created"; code: string }
   | { status: "refused"; error: OrderError }
-  /** `cause` "server": an answer came back, but it does not say whether the order exists. */
-  | { status: "lost"; cause?: "server" }
+  /** `cause`: an answer came back, but it does not say whether the order exists. "limited": a 429 (#733). */
+  | { status: "lost"; cause?: LostCause }
   /**
    * 401: no session; the caller goes to sign-in and back. A guest keeps the draft; a session that
    * ended leaves it locked to its owner (GH-143), and nothing is sent while it is.
@@ -43,11 +45,11 @@ async function existingOrder(idempotencyKey: string): Promise<SubmitResult | nul
  * draft says so after a reload too. Written only while this attempt is still the saved one: a
  * cleared draft is never written back.
  */
-function unknownOutcome(attempt: OrderDraft): SubmitResult {
+function unknownOutcome(attempt: OrderDraft, cause: LostCause = "server"): SubmitResult {
   if (attempt.pendingSubmit && loadDraft()?.idempotencyKey === attempt.idempotencyKey) {
-    saveDraft({ ...attempt, pendingSubmit: { ...attempt.pendingSubmit, cause: "server" } });
+    saveDraft({ ...attempt, pendingSubmit: { ...attempt.pendingSubmit, cause } });
   }
-  return { status: "lost", cause: "server" };
+  return { status: "lost", cause };
 }
 
 /**
@@ -164,7 +166,8 @@ export async function submitOrder(draft: OrderDraft): Promise<SubmitResult> {
     if (error instanceof AuthRequiredError) return { status: "signIn" };
     // 5xx, 429 or 409 STATE_CONFLICT: the order may exist. Retrying with the same key and bytes is
     // safe.
-    if (error instanceof ServerError) return unknownOutcome(attempt);
+    if (error instanceof ServerError)
+      return unknownOutcome(attempt, error.reason === "server" ? "server" : "limited");
     throw error;
   }
 

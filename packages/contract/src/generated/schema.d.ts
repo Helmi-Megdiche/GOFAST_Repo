@@ -9344,7 +9344,7 @@ export interface components {
         /** @description The number of the account in the chart of accounts. Null while no number is agreed with the expert-comptable; the screen then shows `[COMPTE]`. */
         LedgerAccountCode: string | null;
         /**
-         * @description An account of the ledger, as a stable key (its number is `account_code`). `customers`, `bank`, `revenue`, `vat` and `stamp` are those of the mockup A24. The others are PROVISIONAL and carry no number until the expert-comptable gives the chart of accounts: `cashDesk` (the cash counted by the cashier), `driverCash` (cash the drivers hold, not counted yet), `cashToAllocate` (freight a driver collected, not put on an invoice yet), `merchantCod` (COD owed to the merchants), `cashGap` (difference found at a count).
+         * @description An account of the ledger, as a stable key (its number is `account_code`). `customers`, `bank`, `revenue`, `vat` and `stamp` are those of the mockup A24. The others are PROVISIONAL and carry no number until the expert-comptable gives the chart of accounts: `cashDesk` (the cash counted by the cashier), `driverCash` (cash the drivers hold, not counted yet), `cashToAllocate` (freight a driver collected, not put on an invoice yet), `merchantCod` (COD owed to the merchants), `cashGap` (difference found at a count, and what a driver entered above the COD of a parcel, #734).
          * @enum {string}
          */
         LedgerAccountKey: "customers" | "bank" | "revenue" | "vat" | "stamp" | "cashDesk" | "driverCash" | "cashToAllocate" | "merchantCod" | "cashGap";
@@ -9742,7 +9742,7 @@ export interface components {
             to_prepare_millimes: components["schemas"]["Money"];
             /** @description The net of the payouts already prepared whose transfer is not recorded yet (`prepared`). */
             to_transfer_millimes: components["schemas"]["Money"];
-            /** @description COD collected by the drivers whose cash session is not counted yet (P04 "Encore chez les livreurs"). */
+            /** @description COD collected by the drivers whose cash session is not counted yet, at most the COD of each parcel (P04 "Encore chez les livreurs"). */
             with_drivers_millimes: components["schemas"]["Money"];
         };
         MerchantDashboard: {

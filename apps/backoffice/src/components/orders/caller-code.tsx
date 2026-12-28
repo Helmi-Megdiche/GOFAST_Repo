@@ -17,12 +17,19 @@ type Found = Extract<CustomerAnswer, { status: "found" }>;
 type Notice =
   | { kind: "required" | "expired" | "phoneTaken" | "forbidden" | "unavailable" }
   | { kind: "wrong"; left: number }
-  | { kind: "limited"; until: number };
+  /** `day`: the wait is so long (#732) that the hour alone could be today's or tomorrow's. */
+  | { kind: "limited"; until: number; day: boolean };
 
 /**
  * QH1 (BO-04, R102): the caller has no verified account. An SMS code goes to their phone, they read it to the agent, and the API finds or
  * makes the account. The screen unmounts this panel when the phone changes or a new search starts: a late answer is then dropped.
  */
+const limited = (seconds: number): Notice => ({
+  kind: "limited",
+  until: Date.now() + seconds * 1000,
+  day: seconds >= 2 * 3600,
+});
+
 export function CallerCode({
   phone,
   onFound,
@@ -96,7 +103,7 @@ export function CallerCode({
       case "limited":
         // An earlier SMS may still be valid (the phone was typed again): its code can be entered.
         setAsked(true);
-        setNotice({ kind: "limited", until: Date.now() + answer.seconds * 1000 });
+        setNotice(limited(answer.seconds));
         return setFocus((n) => n + 1);
       case "unavailable":
         // The answer is lost: the SMS may have left.
@@ -137,8 +144,7 @@ export function CallerCode({
       setNotice({ kind: "wrong", left: answer.attemptsLeft });
       return setFocus((n) => n + 1);
     }
-    if (answer.status === "limited")
-      return setNotice({ kind: "limited", until: Date.now() + answer.seconds * 1000 });
+    if (answer.status === "limited") return setNotice(limited(answer.seconds));
     setNotice({ kind: answer.status });
   };
 
@@ -220,7 +226,9 @@ export function CallerCode({
       {asked ? sendRow : null}
       {notice?.kind === "limited" ? (
         <Alert tone="warning">
-          {t.rich("limited", { time: () => <DateTime value={notice.until} style="time" /> })}
+          {notice.day
+            ? t.rich("limitedDay", { time: () => <DateTime value={notice.until} /> })
+            : t.rich("limited", { time: () => <DateTime value={notice.until} style="time" /> })}
         </Alert>
       ) : notice?.kind === "phoneTaken" ? (
         <Alert tone="error">{t("phoneTaken")}</Alert>

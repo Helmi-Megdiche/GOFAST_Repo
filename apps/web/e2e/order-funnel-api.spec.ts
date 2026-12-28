@@ -760,6 +760,22 @@ test("R202: a 500 keeps the key and bytes and says the service did not answer", 
   expect(second!.idempotencyKey).toBe(first!.idempotencyKey);
 });
 
+test("R202 #733: a 429 on the order says too many attempts, and a retry sends the same key and bytes", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  api.plan("POST /v1/orders", refused(429, "TOO_MANY_ATTEMPTS"));
+  await review(page);
+  await validate(page).click();
+  await expect(main(page).getByText("Trop de tentatives, réessayez plus tard.")).toBeVisible();
+  await expect(main(page).getByText("Le service n'a pas répondu.")).toHaveCount(0);
+  await page.getByRole("button", { name: "Réessayer" }).click();
+  await expect(page).toHaveURL(/\/commander\/confirmation/);
+  const [first, second] = orders(api);
+  expect(second!.body).toEqual(first!.body);
+  expect(second!.idempotencyKey).toBe(first!.idempotencyKey);
+});
+
 test("RV-39: KEY_REUSED on a retry keeps the key, never a new order", async ({ page }) => {
   const api = await fakeApi(page);
   const reused = refused(409, "KEY_REUSED");

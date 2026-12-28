@@ -553,6 +553,15 @@ test("code: wrong shows the attempts left, locked shows a time, expired asks for
   await enterCode(page, "000000");
   await expect(page.getByText(/Trop d'essais\. Réessayez à \d{2}\s?h\s?\d{2}\./)).toBeVisible();
 
+  // #732: locked for the day, the wait is told in hours: an hour alone could be today's or tomorrow's.
+  api.state.on["POST /v1/phone-checks/verify"] = () => ({
+    status: 429,
+    headers: { "retry-after": "82800" },
+    body: serverText(429),
+  });
+  await enterCode(page, "000000");
+  await expect(page.getByText("Trop de tentatives. Réessayez dans 23 h.")).toBeVisible();
+
   api.state.on["POST /v1/phone-checks/verify"] = () => ({
     status: 422,
     body: refused("expired"),

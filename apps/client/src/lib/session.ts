@@ -12,6 +12,7 @@ import {
   expireSession,
   hasSessionCopy,
   isIndividual,
+  signOut,
   type Session,
 } from "@/lib/data/session";
 
@@ -103,7 +104,10 @@ export function createClientSession(options: {
       // The website's adapter: DELETE /v1/sessions. The phone forgets the person whatever the answer,
       // while the website keeps them signed in when the server did not end the session.
       const { ok } = await auth.signOut();
-      if (!ok) clearSessionCopy();
+      if (!ok) {
+        signOut();
+        clearSessionCopy();
+      }
       await tokens.clear();
     },
   };

@@ -1456,7 +1456,8 @@
       "wait": "Too many attempts. Try again in {seconds} s.",
       "unavailable": "The service is not answering right now. Your details are kept: try again in a moment.",
       "maybeChanged": "Your password may already be changed. Try signing in with the new one.",
-      "waitMinutes": "Too many attempts. Try again in {minutes} min."
+      "waitMinutes": "Too many attempts. Try again in {minutes} min.",
+      "waitHours": "Too many attempts. Try again in {hours} h."
     },
     "signUp": {
       "title": "Create an account",
@@ -2860,6 +2861,7 @@
             "wrong": "Wrong code. {left, plural, one {# try left.} other {# tries left.}}",
             "expired": "This code is no longer valid. Send another one.",
             "limited": "Too many tries or sends. Try again at <time></time>.",
+            "limitedDay": "Too many tries or sends. Try again on <time></time>.",
             "phoneTaken": "This phone belongs to a staff member or a driver: it cannot be used for an order.",
             "unavailable": "The service is not answering. Try again."
           }

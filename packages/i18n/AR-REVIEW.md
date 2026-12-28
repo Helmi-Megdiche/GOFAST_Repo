@@ -511,6 +511,7 @@ native-speaker review before release (CLAUDE.md).
 | `auth.notices.retry` | أعد المحاولة | Réessayer | [ ] |
 | `auth.notices.unavailable` | الخدمة لا تستجيب حاليًا. بياناتك محفوظة: أعد المحاولة بعد قليل. | Le service ne répond pas pour le moment. Vos informations sont conservées : réessayez dans un instant. | [ ] |
 | `auth.notices.wait` | محاولات كثيرة. أعد المحاولة بعد {seconds} ث. | Trop de tentatives. Réessayez dans {seconds} s. | [ ] |
+| `auth.notices.waitHours` | محاولات كثيرة. أعد المحاولة بعد {hours} س. | Trop de tentatives. Réessayez dans {hours} h. | [ ] |
 | `auth.notices.waitMinutes` | محاولات كثيرة. أعد المحاولة بعد {minutes} د. | Trop de tentatives. Réessayez dans {minutes} min. | [ ] |
 | `auth.or` | أو | ou | [ ] |
 | `auth.signIn.forgot` | نسيت كلمة المرور | Mot de passe oublié | [ ] |
@@ -4357,6 +4358,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.phoneOrder.customer.code.label` | الرمز الذي يقرؤه المتصل | Code lu par l'appelant | [ ] |
 | `backoffice.orders.phoneOrder.customer.code.language` | لغة الرسالة القصيرة | Langue du SMS | [ ] |
 | `backoffice.orders.phoneOrder.customer.code.limited` | محاولات أو رسائل كثيرة. أعد المحاولة على الساعة <time></time>. | Trop d'essais ou d'envois. Réessayez à <time></time>. | [ ] |
+| `backoffice.orders.phoneOrder.customer.code.limitedDay` | محاولات أو رسائل كثيرة. أعد المحاولة يوم <time></time>. | Trop d'essais ou d'envois. Réessayez le <time></time>. | [ ] |
 | `backoffice.orders.phoneOrder.customer.code.phoneTaken` | هذا الهاتف لأحد الموظفين أو السائقين: لا يمكن استعماله لطلب. | Ce téléphone est celui d'un membre du personnel ou d'un livreur : il ne peut pas servir à une commande. | [ ] |
 | `backoffice.orders.phoneOrder.customer.code.required` | أدخل الرمز المكوّن من 6 أرقام. | Saisissez le code à 6 chiffres. | [ ] |
 | `backoffice.orders.phoneOrder.customer.code.resend` | إرسال رمز آخر | Renvoyer un code | [ ] |

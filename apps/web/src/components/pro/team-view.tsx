@@ -19,7 +19,7 @@ import {
 import { useLoader } from "@/components/account/use-loader";
 import { useRouter } from "@/i18n/navigation";
 import { merchantPort, sharedAuthPort } from "@/lib/data";
-import { clearSessionCopy, sessionOwner, type Session } from "@/lib/data/session";
+import { clearSessionCopy, sessionOwner, signOut, type Session } from "@/lib/data/session";
 import type { TeamMember, TeamRole } from "@/lib/data/team";
 import { useSession } from "@/lib/data/use-session";
 import { AdminOnly } from "./admin-only";
@@ -142,7 +142,10 @@ function Team({
     if (accountId === session.userId) {
       const { ok } = await sharedAuthPort().signOut();
       // The removal already ended this person's sessions on the server: the copy goes without an answer.
-      if (!ok && sessionOwner() === session.userId) clearSessionCopy();
+      if (!ok && sessionOwner() === session.userId) {
+        signOut();
+        clearSessionCopy();
+      }
       router.replace("/connexion");
       return;
     }
