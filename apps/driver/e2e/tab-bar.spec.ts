@@ -173,4 +173,22 @@ for (const locale of LOCALES) {
     }
     expect(hidden).toEqual([]);
   });
+
+  for (const times of [1, 2])
+    test(`LIV-04 the page stays in place when a tab takes the focus, text ${times} times (${locale.code})`, async ({
+      page,
+    }) => {
+      await PAGES[1]!.open(page, locale);
+      if (times > 1) await scaleText(page, { times });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      const tabs = page.locator("#main + nav a");
+      const moved: number[] = [];
+      await tabs.first().focus();
+      for (let i = 0; i < (await tabs.count()); i++) {
+        if (i > 0) await page.keyboard.press("Tab");
+        await expect(tabs.nth(i)).toBeFocused();
+        moved.push(await page.evaluate(() => window.scrollY));
+      }
+      expect(moved).toEqual([0, 0, 0, 0]);
+    });
 }
