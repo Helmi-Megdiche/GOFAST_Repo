@@ -63,31 +63,31 @@ export function useCreateStepWith<T, R extends string>(text: (refusal: R) => str
  * (`send`, its id) when the fields stay locked.
  */
 export function useHeldFocus({ busy, locked }: { busy: boolean; locked: boolean }, send: string) {
+  const last = useRef<Element | null>(null);
   const was = useRef<Element | null>(null);
+  useEffect(() => {
+    last.current = document.activeElement;
+    const note = (event: FocusEvent) => {
+      last.current = event.target instanceof Element ? event.target : null;
+    };
+    document.addEventListener("focusin", note);
+    return () => document.removeEventListener("focusin", note);
+  }, []);
   useLayoutEffect(() => {
-    if (busy) was.current = document.activeElement;
+    if (!busy) return;
+    const at = document.activeElement;
+    // Some browsers (Chrome 156) have already dropped the focus of the field that this same draw disabled.
+    was.current = at && at !== document.body ? at : last.current;
   }, [busy]);
   useEffect(() => {
     if (busy || !was.current) return;
     const before = was.current;
     was.current = null;
-    const restore = () => {
-      const at = document.activeElement;
-      // A dialog takes the focus that its button lost.
-      if (at && at !== document.body && at.tagName !== "DIALOG" && !at.matches(":disabled")) return;
-      const to = locked ? document.getElementById(send) : before;
-      if (to instanceof HTMLElement && to.isConnected) to.focus();
-    };
-    restore();
-    // Once more after the next frame: the browser drops the focus of a disabled field late, on its own time.
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const frame = requestAnimationFrame(() => {
-      timer = setTimeout(restore, 0);
-    });
-    return () => {
-      cancelAnimationFrame(frame);
-      clearTimeout(timer);
-    };
+    const at = document.activeElement;
+    // A dialog takes the focus that its button lost.
+    if (at && at !== document.body && at.tagName !== "DIALOG" && !at.matches(":disabled")) return;
+    const to = locked ? document.getElementById(send) : before;
+    if (to instanceof HTMLElement && to.isConnected) to.focus();
   }, [busy, locked, send]);
 }
 
