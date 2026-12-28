@@ -726,7 +726,9 @@ describe("PRO-08 a WooCommerce shop", () => {
     await shop.runQueue();
     const [x, y] = [await inShop(a), await inShop(b)];
     await shop.php(`wc_get_order(${b})->update_status('cancelled');`);
-    expect((await inShop(b)).notes.join()).toContain("Cancel the delivery in your Apex Express space.");
+    expect((await inShop(b)).notes.join()).toContain(
+      "Cancel the delivery in your Apex Express space.",
+    );
     await move(x.id, "returned");
     await move(y.id, "delivered");
     await tell();
