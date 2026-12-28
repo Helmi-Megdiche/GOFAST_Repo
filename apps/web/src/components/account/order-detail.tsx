@@ -155,14 +155,15 @@ function DriverRow({
   return (
     <div className="flex flex-wrap items-center gap-3 empty:hidden">
       {firstName ? (
-        <>
+        // The face and the name stay together: on a narrow screen the button goes below them.
+        <div className="flex min-w-0 flex-auto items-center gap-3">
           <span aria-hidden="true">
             <Avatar name={firstName} tone="navy" />
           </span>
-          <p className="min-w-0 flex-1 font-semibold break-words">
+          <p className="min-w-0 font-semibold break-words">
             <bdi>{firstName}</bdi>
           </p>
-        </>
+        </div>
       ) : null}
       <CallDriver code={code} canCall={driver?.canCall ?? false} onClosed={onClosed} />
     </div>

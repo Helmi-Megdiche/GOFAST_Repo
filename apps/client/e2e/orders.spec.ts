@@ -252,6 +252,40 @@ test.describe("APP-04 an order under way", () => {
       .toContain("J'arrive");
   });
 
+  test("SUI-08 calls the driver from the driver's row, which keeps its two buttons", async ({
+    page,
+  }) => {
+    const order = running();
+    const api = await ordersApi(page, "fr", [order]);
+    await routeTiles(page, false);
+    api.answers[`GET /v1/orders/${order.id}/driver`] = () => ({
+      status: 200,
+      body: {
+        state: "onTheWay",
+        can_call: true,
+        first_name: "Sami",
+        position: null,
+        destination: null,
+      },
+    });
+    api.answers[`POST /v1/orders/${order.id}/calls`] = () => ({
+      status: 201,
+      body: {
+        id: "00000000-0000-4000-8000-000000000990",
+        requested_at: "2026-11-04T08:30:00Z",
+      },
+    });
+    await openAt(page, detail(order));
+    const call = button(page, t.maskedCall.button);
+    await call.click();
+    const dialog = page.getByRole("dialog", { name: t.maskedCall.title });
+    await dialog.getByRole("button", { name: t.maskedCall.confirm, exact: true }).click();
+    await expect(page.getByRole("status").filter({ hasText: t.maskedCall.ringing })).toBeVisible();
+    expect(api.sent(`POST /v1/orders/${order.id}/calls`)).toHaveLength(1);
+    const chatButton = button(page, t.driverChat.open).first();
+    expect((await chatButton.boundingBox())!.y).toBe((await call.boundingBox())!.y);
+  });
+
   test("APP-04 with a map file: the map on top, under a round back button", async ({ page }) => {
     await ordersApi(page);
     await routeTiles(page);
