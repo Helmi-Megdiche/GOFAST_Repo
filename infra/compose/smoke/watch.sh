@@ -24,7 +24,7 @@ until_is() { # seconds expected command...
 got=$(until_is 210 "ServiceDown:worker" told) && ok "the stopped worker is told, and only it" || bad "told: '$got' instead of 'ServiceDown:worker'"
 got=$(query 'probe_success{job="service"} == 1' .metric.service)
 [ "$got" = "api backoffice caddy clamav driver pgbouncer postgres redis s3 web ws" ] && ok "the eleven others answer" || bad "answering: $got"
-got=$(query 'sum by (service) (up{job="app"})' .metric.service); [ "$got" = "api ws" ] && ok "the figures of api and ws are read" || bad "figures read: $got"
+got=$(query 'up{job="app"} == 1' .metric.service); [ "$got" = "api ws" ] && ok "the figures of api and ws are read" || bad "figures read: $got"
 n=$(query 'sum(gofast_http_request_duration_seconds_count{route!="/v1/health"})' '.value[1]')
 [ "${n:-0}" -gt 100 ] 2> /dev/null && ok "the api counted the calls of the tests ($n)" || bad "the api counted '$n' calls"
 got=$(query 'count(node_memory_MemAvailable_bytes) + count(node_filesystem_avail_bytes{mountpoint="/etc/hosts"}) + count(count(node_cpu_seconds_total))' '.value[1]')
@@ -32,7 +32,7 @@ got=$(query 'count(node_memory_MemAvailable_bytes) + count(node_filesystem_avail
 # /metrics is not on a public door: /ws/* goes to ws:4001 without its prefix.
 port=$(dc port caddy 443 | sed 's/.*://')
 for p in /metrics /v1/metrics /ws/metrics; do
-  curl -sk "https://localhost:$port$p" | grep -q '^# HELP' && bad "$p shows the figures to the public" || ok "$p shows no figure to the public"
+  page=$(curl -sk "https://localhost:$port$p"); grep -q '^# HELP' <<< "$page" && bad "$p shows the figures to the public" || ok "$p shows no figure to the public"
 done
 code=$(curl -s -o /dev/null -w '%{http_code}' "http://$(dc port grafana 3000)/api/search")
 [ "$code" = 401 ] && ok "Grafana asks for a password" || bad "Grafana without a password answers $code"

@@ -2,6 +2,7 @@
 # WC8 (#32): tests of the watch over the server, with the real programs in their pinned images. No stack needed, only Docker.
 #   bash infra/compose/monitoring/test/monitoring.test.sh
 # Each check has twins: a copy with one line broken, which must fail (they run side by side).
+# shellcheck disable=SC2015 # ok and bad always succeed
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 2 # infra/compose
 C=compose.monitoring.yaml
@@ -145,7 +146,7 @@ is "the profile starts the seven" "$(jq -c --argjson w "$WATCH" '[.services|keys
 is "two ports, on 127.0.0.1 only" "$(jq -r --argjson w "$WATCH" '.services|to_entries[]|select(.key|IN($w[]))|.key as $k|.value.ports//[]|.[]|"\($k) \(.host_ip) \(.target)/\(.protocol)"' "$tmp/on.json")" "fluent-bit 127.0.0.1 5140/udp"$'\n'"grafana 127.0.0.1 3000/tcp"
 is "nothing of the machine is mounted, only these folders, read only" "$(jq -r --argjson w "$WATCH" --arg d "$PWD/monitoring/" '.services|to_entries[]|select(.key|IN($w[]))|.value.volumes//[]|.[]|select(.type=="bind" and (((.source|startswith($d))|not) or .read_only!=true))|.source' "$tmp/on.json")" ""
 # Else Docker makes the folder itself, as root, when it is missing (a rollback to a release without it), and no later checkout can fill it.
-is "a missing folder is never made by Docker" "$(jq -r --argjson w "$WATCH" '[.services|to_entries[]|select(.key|IN($w[]))|.value.volumes//[]|.[]|select(.type=="bind" and .bind.create_host_path!=false)]|length' "$tmp/on.json") $(grep -c 'create_host_path: false' "$C")" "0 6"
+is "a missing folder is never made by Docker" "$(jq -r --argjson w "$WATCH" '[.services|to_entries[]|select(.key|IN($w[]))|.value.volumes//[]|.[]|select(.type=="bind" and .bind.create_host_path!=true)]|length' "$tmp/on.json") $(grep -c 'create_host_path: false' "$C")" "6 6"
 is "each is read only, without rights, with a memory limit" "$(jq -c --argjson w "$WATCH" '[.services|to_entries[]|select(.key|IN($w[]))|select(.value.read_only!=true or .value.cap_drop!=["ALL"] or .value.mem_limit==null or .value.security_opt!=["no-new-privileges:true"])|.key]' "$tmp/on.json")" '[]'
 is "every other service sends its lines, under its own name" "$(jq -c --argjson w "$WATCH" '[.services|to_entries[]|select(.key|IN($w[])|not)|select(.key!="db-setup")|select(.value.logging.driver!="syslog" or .value.logging.options.tag!=.key)|.key]' "$tmp/on.json")" '[]'
 is "every long-running service is asked whether it answers" "$(jq -r --argjson w "$WATCH" '.services|keys[]|select(IN($w[])|not)|select(IN("db-setup","migrate")|not)' "$tmp/on.json")" "$(sed -nE '/job_name: service$/,/relabel/s/.*labels: \{ service: ([a-z0-9-]+).*/\1/p' monitoring/prometheus/prometheus.yml | sort)"
