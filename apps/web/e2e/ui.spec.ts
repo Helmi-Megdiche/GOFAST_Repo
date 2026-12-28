@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
-import { expect, test } from "@playwright/test";
 import { axe } from "./helpers";
+import { expect, test } from "./texts";
 
 // Screenshots for visual comparison with docs/ui/screenshots. test-results/ is git-ignored.
 const SHOTS = path.join(process.cwd(), "test-results", "shots");

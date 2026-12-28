@@ -1,5 +1,6 @@
-import { test as base, expect, type Response } from "@playwright/test";
+import type { Response } from "@playwright/test";
 import { loadContractChecker } from "@fastgo/contract/check";
+import { expect, test as base } from "./texts";
 
 /**
  * Api-mode specs import `test` and `expect` from here, not from @playwright/test (#183 change 2).

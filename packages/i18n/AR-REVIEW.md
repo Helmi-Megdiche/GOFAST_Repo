@@ -6414,6 +6414,7 @@ native-speaker review before release (CLAUDE.md).
 | `claims.list.new` | طلب جديد | Nouvelle demande | [ ] |
 | `claims.list.open` | فتح | Ouvrir | [ ] |
 | `claims.list.openOf` | فتح {ref} | Ouvrir {ref} | [ ] |
+| `claims.list.rowLine` | <ref></ref>، <date></date> | <ref></ref>, <date></date> | [ ] |
 | `claims.list.title` | الشكاوى | Réclamations | [ ] |
 | `claims.new.attach` | إضافة صور أو ملف PDF | Ajouter des photos ou un PDF | [ ] |
 | `claims.new.attachHelp` | صور وملفات PDF، حتى {size} ميغابايت للملف الواحد، وحتى {count} ملفات. | Images et PDF, {size} Mo au maximum par fichier, {count} fichiers au maximum. | [ ] |
@@ -6465,6 +6466,7 @@ native-speaker review before release (CLAUDE.md).
 | `claims.new.order` | الطلب المعني | Commande concernée | [ ] |
 | `claims.new.orderOption` | {code}، {service} | {code}, {service} | [ ] |
 | `claims.new.orderPlaceholder` | اختر طلبًا | Choisissez une commande | [ ] |
+| `claims.new.photoPreparing` | جارٍ تجهيز الصورة… | Préparation de la photo… | [ ] |
 | `claims.new.pick.continue` | متابعة | Continuer | [ ] |
 | `claims.new.pick.text` | تشمل هذه الفاتورة عدة طلبات. حدّد الطلب الذي توجد به مشكلة. | Cette facture porte sur plusieurs commandes. Indiquez celle qui pose problème. | [ ] |
 | `claims.new.pick.title` | اختر الطلب المعني | Choisissez la commande concernée | [ ] |
@@ -6476,6 +6478,7 @@ native-speaker review before release (CLAUDE.md).
 | `claims.new.sending` | جارٍ الإرسال… | Envoi en cours… | [ ] |
 | `claims.new.sendingFiles` | جارٍ إرسال الملفات… | Envoi des fichiers… | [ ] |
 | `claims.new.submit` | إرسال الشكوى | Envoyer la réclamation | [ ] |
+| `claims.new.takePhoto` | التقاط صورة | Prendre une photo | [ ] |
 | `claims.new.title` | شكوى جديدة | Nouvelle réclamation | [ ] |
 | `claims.new.uploading` | جارٍ الإرسال والتحقق… | Envoi et vérification… | [ ] |
 | `claims.new.viewClaims` | عرض شكاواي | Voir mes réclamations | [ ] |
@@ -6495,7 +6498,6 @@ native-speaker review before release (CLAUDE.md).
 | `clientApp.account.privacy` | الخصوصية والبيانات | Confidentialité et données | [ ] |
 | `clientApp.account.savedCount` | {count, plural, one {# محفوظ} two {# محفوظان} few {# محفوظة} many {# محفوظًا} other {# محفوظ}} | {count, plural, one {# enregistré} other {# enregistrés}} | [ ] |
 | `clientApp.account.signOut` | تسجيل الخروج | Se déconnecter | [ ] |
-| `clientApp.help.claimLine` | <ref></ref>، <date></date> | <ref></ref>, <date></date> | [ ] |
 | `clientApp.help.requests` | طلباتك | Vos demandes | [ ] |
 | `clientApp.help.title` | المساعدة والشكاوى | Aide et réclamations | [ ] |
 | `clientApp.help.write` | راسلنا | Écrire | [ ] |

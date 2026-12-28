@@ -35,7 +35,6 @@ export function AttachmentsField({
   actions?: ReactNode;
 }) {
   const t = useTranslations("claims.new");
-  const a = useTranslations("driverApp");
   const app = useAppFrame();
   const camera = useRef<HTMLInputElement>(null);
   const [photo, setPhoto] = useState<"preparing" | null>(null);
@@ -172,14 +171,14 @@ export function AttachmentsField({
             }}
           >
             <Icon name="cam" className="shrink-0" />
-            {a("deliveryProof.photo")}
+            {t("takePhoto")}
           </Button>
         ) : null}
         {actions}
       </div>
       {app ? (
         <p role="status" className="text-2xs text-muted">
-          {photo === "preparing" ? a("pickup.photoPreparing") : ""}
+          {photo === "preparing" ? t("photoPreparing") : ""}
         </p>
       ) : null}
       <p id={helpId} className="mt-2 text-2xs text-muted">
