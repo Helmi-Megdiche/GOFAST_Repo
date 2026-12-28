@@ -26,7 +26,15 @@ import { HIDE_EMPTY, ViewChips } from "../merchants/shared";
 import { Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { useSession } from "../session";
-import { AllTexts, LocalText, SettingValueText, useSettingName, useSettingStep } from "./shared";
+import {
+  AllTexts,
+  LocalText,
+  SettingValueText,
+  useSettingName,
+  useSettingStep,
+  PointText,
+  isWritten,
+} from "./shared";
 
 const STACKED_TEXT =
   "group-data-stacked/table:@max-[600px]:block group-data-stacked/table:@max-[600px]:text-start";
@@ -179,7 +187,7 @@ function DecisionText({ change, decision }: { change: SettingChange; decision: D
             </dd>
           </>
         ) : null}
-        {change.unit === "texts" ? null : (
+        {isWritten(change.unit) ? null : (
           <>
             <dt>{r("before")}</dt>
             <dd>
@@ -192,19 +200,25 @@ function DecisionText({ change, decision }: { change: SettingChange; decision: D
           </>
         )}
       </dl>
-      {change.unit === "texts" ? (
+      {isWritten(change.unit) ? (
         // One column: two columns leave a long text a few words wide on a phone.
         <dl className="flex flex-col gap-3 text-ink">
           <div>
             <dt className="text-base font-bold">{r("before")}</dt>
             <dd className="mt-1">
-              <AllTexts texts={change.texts_before} />
+              <AllTexts texts={change.texts_before} address={change.unit === "place"} />
+              <PointText point={change.point_before} />
             </dd>
           </div>
           <div className="border-t border-line pt-3">
             <dt className="text-base font-bold">{r("after")}</dt>
             <dd className="mt-1">
-              <AllTexts texts={change.texts_after} empty={request("noTexts")} />
+              <AllTexts
+                texts={change.texts_after}
+                empty={request(change.unit === "place" ? "noPlace" : "noTexts")}
+                address={change.unit === "place"}
+              />
+              <PointText point={change.point_after} />
             </dd>
           </div>
         </dl>
@@ -242,7 +256,9 @@ function RequestsTable({
 }) {
   const t = useTranslations("backoffice.settings.requests");
   const name = useSettingName();
-  const noTexts = useTranslations("backoffice.settings.request")("noTexts");
+  const request = useTranslations("backoffice.settings.request");
+  const noTexts = request("noTexts");
+  const noPlace = request("noPlace");
   const paged = usePagedList(answer, (client, cursor) =>
     fetchSettingChanges(client, changesQuery(view), cursor),
   );
@@ -300,18 +316,23 @@ function RequestsTable({
                   </Td>
                   <Td
                     // A text takes the whole width of a stacked row, and names its own two halves.
-                    label={change.unit === "texts" ? undefined : t("change")}
-                    className={change.unit === "texts" ? STACKED_TEXT : undefined}
+                    label={isWritten(change.unit) ? undefined : t("change")}
+                    className={isWritten(change.unit) ? STACKED_TEXT : undefined}
                   >
-                    {change.unit === "texts" ? (
+                    {isWritten(change.unit) ? (
                       <span className="flex max-w-sm min-w-0 flex-col gap-2">
                         <span className="block text-muted">
                           <span className="block text-2xs font-semibold">{t("before")}</span>
                           <LocalText texts={change.texts_before} />
+                          <PointText point={change.point_before} />
                         </span>
                         <span className="block">
                           <span className="block text-2xs font-semibold">{t("after")}</span>
-                          <LocalText texts={change.texts_after} empty={noTexts} />
+                          <LocalText
+                            texts={change.texts_after}
+                            empty={change.unit === "place" ? noPlace : noTexts}
+                          />
+                          <PointText point={change.point_after} />
                         </span>
                       </span>
                     ) : (

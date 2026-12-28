@@ -785,6 +785,12 @@
       "waitSoon": "Too many requests. Try again in a few moments.",
       "unavailable": "The request could not be sent. You can safely try again: it will be saved only once.",
       "keyReused": "Your request could not be matched with an earlier one. Send it again: you will get a reference."
+    },
+    "office": {
+      "title": "How to find us",
+      "mapLabel": "Map: our head office",
+      "directions": "Directions",
+      "newTab": "(new tab)"
     }
   },
   "driver": {
@@ -5926,7 +5932,8 @@
         "claim_flat_cap_millimes": "Highest compensation with no declared value",
         "claim_reopen_days": "Time to reopen a claim (days)",
         "claim_answer_hours": "Time to answer a claim",
-        "driver_manager_phone": "Number drivers call"
+        "driver_manager_phone": "Number drivers call",
+        "head_office": "Head office address"
       },
       "words": {
         "state_open": "Open",
@@ -6743,7 +6750,8 @@
         "parcels": "Parcel limits and prohibited items",
         "claims": "Claims",
         "delivery": "Delivery",
-        "price": "Prices"
+        "price": "Prices",
+        "office": "Head office"
       },
       "lastChange": "Changed on <date></date>",
       "initial": "Starting value",
@@ -6820,7 +6828,25 @@
         },
         "textsHint": "1000 characters at most. The website shows this text as it is.",
         "textsRequired": "Enter the list in all three languages.",
-        "textsTooLong": "This text is over 1000 characters."
+        "textsTooLong": "This text is over 1000 characters.",
+        "noPlace": "No address",
+        "addressRequired": "Enter the address in all three languages.",
+        "addressTooLong": "This address is over 300 characters.",
+        "pointRequired": "Enter the latitude and the longitude.",
+        "pointInvalid": "Enter degrees, for example 36.80650.",
+        "pointOutside": "This point is not in Tunisia. Check that latitude and longitude are not swapped.",
+        "place": {
+          "fr": "Address in French",
+          "ar": "Address in Arabic",
+          "en": "Address in English",
+          "lat": "Latitude",
+          "lng": "Longitude",
+          "addressHint": "At most {max} characters. The contact page shows this text as written.",
+          "pointHint": "You can paste “<pair></pair>” into the latitude: both fields are filled.",
+          "mapHelp": "Tap the map to place the marker on the head office, then drag it.",
+          "mapLabel": "Map: head office",
+          "pin": "Head office marker. The arrow keys move it, with Shift to go faster."
+        }
       },
       "requests": {
         "viewsLabel": "Filter the requests",

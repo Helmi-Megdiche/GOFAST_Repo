@@ -368,6 +368,7 @@ describe("CLX4: the e-mail settings", () => {
   it("requireEmail gives the worker the complete set", () => {
     const env = { ...brevo, EMAIL_FROM_NAME: "Apex Delivery Test", EMAIL_DAILY_LIMIT: "50" };
     expect(requireEmail(loadConfig(env))).toEqual({
+      provider: "brevo",
       apiKey: "xkeysib-fake-key",
       from: { email: "envoi@example.tn", name: "Apex Delivery Test" },
       dailyLimit: 50,
@@ -381,7 +382,34 @@ describe("CLX4: the e-mail settings", () => {
     );
   });
 
+  const resend = {
+    EMAIL_PROVIDER: "resend",
+    RESEND_API_KEY: "re_fake_key",
+    EMAIL_FROM_ADDRESS: "envoi@example.tn",
+  };
+
+  it("resend takes its own key and 100 a day, unless the limit is set", () => {
+    const env = { ...resend, BREVO_API_KEY: "xkeysib-fake-key", EMAIL_DAILY_LIMIT: "" };
+    expect(requireEmail(loadConfig(env))).toEqual({
+      provider: "resend",
+      apiKey: "re_fake_key",
+      from: { email: "envoi@example.tn", name: "Apex Delivery" },
+      dailyLimit: 100,
+    });
+    expect(loadConfig({ ...resend, EMAIL_DAILY_LIMIT: "2000" }).email.dailyLimit).toBe(2000);
+  });
+
+  it("the api loads with resend and no key; the worker is told the chosen provider's key", () => {
+    const config = loadConfig({ EMAIL_PROVIDER: "resend", BREVO_API_KEY: "xkeysib-fake-key" });
+    expect(config.email.dailyLimit).toBe(100);
+    expect(() => requireEmail(config)).toThrow(
+      "Missing environment: RESEND_API_KEY, EMAIL_FROM_ADDRESS",
+    );
+  });
+
   it.each([
+    ["RESEND_API_KEY", "re_secret key"],
+    ["RESEND_API_KEY", "re_secret\n"],
     ["BREVO_API_KEY", "xkeysib secret"],
     ["BREVO_API_KEY", "xkeysib-secret\n"],
     ["BREVO_API_KEY", "xkeysib-secret\u0007"],

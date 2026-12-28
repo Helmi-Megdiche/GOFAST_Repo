@@ -17,6 +17,7 @@ import { SessionResolver } from "../http/session.ts";
 import { STAFF_ACCESS } from "../http/tokens.ts";
 import {
   type CatalogOut,
+  type HeadOfficeOut,
   type Ctx,
   PricingService,
   type QuoteOut,
@@ -66,6 +67,13 @@ export class PricingController {
   ): Promise<CatalogOut> {
     // R206: a signed-in merchant sees the services and prices of its grid; the staff those of `customer_id`.
     return this.pricing.listServices((await this.ctxOf(req)).actor, customerId);
+  }
+
+  @Get("head-office")
+  @HttpCode(200)
+  @Operation("getHeadOffice")
+  getHeadOffice(): Promise<HeadOfficeOut> {
+    return this.pricing.headOffice();
   }
 
   @Get("zone-outlines")

@@ -245,6 +245,7 @@ describe("DR34 CC3: who asks and who approves", () => {
       unit: "hour",
       value: 17,
       texts: null,
+      point: null,
       nullable: false,
       minimum: 0,
       maximum: 23,
@@ -423,9 +424,9 @@ describe("DR34: the refusals", () => {
         ],
       )
     ).rows as Json[];
-    expect(rules).toHaveLength(56);
+    expect(rules).toHaveLength(57);
     // FE-03: `forbidden_objects` takes a text, not a value; its bounds are those of each text (FE-03 below).
-    for (const rule of rules.filter((r) => r.unit !== "texts")) {
+    for (const rule of rules.filter((r) => r.unit !== "texts" && r.unit !== "place")) {
       const name = rule.setting as string;
       const over = name === "credit_limit_millimes" ? { contract_id: c.id } : {};
       const [min, max] = [Number(rule.minimum), Number(rule.maximum)];
@@ -1039,6 +1040,180 @@ describe("FE-02 FE-03: cut-off times, parcel limits and forbidden objects", () =
         q("update core.pricing_settings set forbidden_objects = $1::jsonb", [wrong]),
         /pricing_settings_forbidden_objects/,
       );
+  });
+});
+
+describe("FE-12: the head office, an address and a point", () => {
+  // Fake data.
+  const address = {
+    fr: "12 rue de l'Essai, Tunis",
+    ar: "12 نهج التجربة، تونس",
+    en: "12 Test Street, Tunis",
+  };
+  const point = { lat: 36.8065, lng: 10.1815 };
+  const moved = { lat: 36.81, lng: 10.19 };
+  const askOffice = (texts: unknown, at: unknown, over: Json = {}) =>
+    ask("head_office", null, { texts, point: at, ...over });
+  const askedOffice = async (texts: unknown, at: unknown) => {
+    const res = await askOffice(texts, at);
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    return res.body;
+  };
+  const inForce = async () =>
+    (await one("select head_office as v from core.pricing_settings")).v as unknown;
+  const shown = async () => {
+    const res = await call("GET", "/v1/head-office");
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    return res.body.head_office as unknown;
+  };
+
+  it("FE-12: null at first, asked, approved by another person, read by anyone, changed and taken away", async () => {
+    expect(await shown()).toBeNull();
+    expect(await setting("head_office")).toMatchObject({
+      unit: "place",
+      value: null,
+      texts: null,
+      point: null,
+      nullable: true,
+      minimum: 1,
+      maximum: 300,
+    });
+    const first = await askedOffice(address, point);
+    expect(first).toMatchObject({
+      unit: "place",
+      value_before: null,
+      value_after: null,
+      texts_before: null,
+      texts_after: address,
+      point_before: null,
+      point_after: point,
+      status: "pending",
+      outdated: false,
+    });
+    expect(await shown()).toBeNull();
+    expect(refusal(await approve(first.id as string, admin))[0]).toBe(403);
+    const done = await approve(first.id as string);
+    expect(done.status, JSON.stringify(done.body)).toBe(200);
+    expect(await shown()).toEqual({ address, point });
+    expect(await inForce()).toEqual({ ...address, ...point });
+    expect(await setting("head_office")).toMatchObject({ texts: address, point });
+    // The same address and point again, in another key order.
+    expect(
+      refusal(await askOffice({ en: address.en, ar: address.ar, fr: address.fr }, point)),
+    ).toEqual([422, "RULE_REFUSED", ["value:unchanged"]]);
+    // The point alone is a change, and a second request for the same value becomes outdated.
+    const next = await askedOffice(address, moved);
+    const other = await askedOffice(address, { lat: 36.82, lng: 10.2 });
+    expect(next).toMatchObject({ texts_before: address, point_before: point, point_after: moved });
+    expect((await approve(next.id as string)).status).toBe(200);
+    expect(await shown()).toEqual({ address, point: moved });
+    expect(await listed("&setting=head_office&status=pending")).toMatchObject([
+      { id: other.id, outdated: true },
+    ]);
+    expect(refusal(await approve(other.id as string))).toEqual([
+      409,
+      "STATE_CONFLICT",
+      ["status:outdated"],
+    ]);
+    const refused = await call("POST", `/v1/setting-changes/${other.id}/refuse`, { who: mgmt });
+    expect(refused.body).toMatchObject({
+      status: "refused",
+      point_after: { lat: 36.82, lng: 10.2 },
+    });
+    const away = await askedOffice(null, null);
+    expect(away).toMatchObject({
+      texts_before: address,
+      texts_after: null,
+      point_before: moved,
+      point_after: null,
+    });
+    expect((await approve(away.id as string)).status).toBe(200);
+    expect(await inForce()).toBeNull();
+    expect(await shown()).toBeNull();
+    const details = (
+      await q(
+        "select details from gestion.audit_events where entity = 'setting' and entity_id = $1 order by at",
+        [away.id],
+      )
+    ).rows.map((r: Json) => [r.details.before, r.details.after]);
+    const before = { ...address, ...moved };
+    expect(details).toEqual([
+      [before, null],
+      [before, null],
+    ]);
+  });
+
+  it("FE-12: a withdrawn request keeps both in the audit line", async () => {
+    const made = await askedOffice(address, point);
+    const res = await call("POST", `/v1/setting-changes/${made.id}/withdraw`, { who: admin });
+    expect(res.body).toMatchObject({
+      status: "withdrawn",
+      texts_after: address,
+      point_after: point,
+    });
+    const last = await one(
+      "select details from gestion.audit_events where entity_id = $1 and action = 'settingChangeWithdrawn'",
+      [made.id],
+    );
+    expect([last.details.before, last.details.after]).toEqual([null, { ...address, ...point }]);
+  });
+
+  it("FE-12: bad bodies are 400 and write nothing", async () => {
+    const before = await counts();
+    const fields = async (body: Json) =>
+      refusal(await call("POST", "/v1/setting-changes", { who: admin, body }));
+    const bad = (names: string[]) => [400, "VALIDATION_FAILED", names];
+    const body = { setting: "head_office", value: null, texts: address, point };
+    expect(await fields({ setting: "head_office", value: null })).toEqual(bad(["texts:required"]));
+    expect(await fields({ ...body, point: undefined })).toEqual(bad(["point:required"]));
+    expect(await fields({ ...body, point: null })).toEqual(bad(["point:required"]));
+    expect(await fields({ ...body, texts: null })).toEqual(bad(["point:invalid"]));
+    expect(await fields({ ...body, value: 1 })).toEqual(bad(["value:invalid"]));
+    for (const fr of ["x".repeat(301), "a\nb", "a\u0000", "a\u007f"])
+      expect(await fields({ ...body, texts: { ...address, fr } }), JSON.stringify(fr)).toEqual(
+        bad(["texts:invalid"]),
+      );
+    for (const wrong of [{ lat: 91, lng: 0 }, { lat: 0, lng: 181 }, { lat: 1 }])
+      expect((await askOffice(address, wrong)).status, JSON.stringify(wrong)).toBe(400);
+    expect((await askOffice({ ...address, ar: "  " }, point)).status).toBe(400);
+    expect(await fields({ setting: "cash_warn_percent", value: 50, point })).toEqual(
+      bad(["point:invalid"]),
+    );
+    expect(
+      await fields({ setting: "forbidden_objects", value: null, texts: address, point }),
+    ).toEqual(bad(["point:invalid"]));
+    expect(await counts()).toEqual(before);
+  });
+
+  it("FE-12: the definer and the column refuse what the API would (last line)", async () => {
+    const stored = { ...address, ...point };
+    for (const wrong of [
+      "null",
+      '"a"',
+      JSON.stringify(address),
+      JSON.stringify({ ...stored, de: "x" }),
+      JSON.stringify({ ...stored, fr: "   " }),
+      JSON.stringify({ ...stored, fr: "x".repeat(301) }),
+      JSON.stringify({ ...stored, fr: "a\tb" }),
+      JSON.stringify({ ...stored, lat: "36" }),
+      JSON.stringify({ ...stored, lat: 91 }),
+      JSON.stringify({ ...stored, lng: -181 }),
+      JSON.stringify({ ...stored, lng: null }),
+    ]) {
+      await expectDbError(
+        q("update core.pricing_settings set head_office = $1::jsonb", [wrong]),
+        /pricing_settings_head_office/,
+      );
+      await expectDbError(
+        asApp(
+          testDb,
+          { user: admin.id, role: "admin" },
+          "select gestion.request_setting_change('head_office', null, null, $1::jsonb, now())",
+          [wrong],
+        ),
+        /head office/,
+      );
+    }
   });
 });
 

@@ -5,9 +5,9 @@ import fr from "@fastgo/i18n/fr";
 import { z } from "zod";
 import { type Config, requireEmail } from "../config.ts";
 import type { Db } from "../db/index.ts";
-import { BrevoEmailSender } from "./brevo.ts";
 import { CappedEmailSender } from "./capped.ts";
 import { MailHeldError, NotSentError, ProviderRefusal } from "./not-sent.ts";
+import { providerSender } from "./provider-sender.ts";
 
 const templates = { fr: fr.apiEmail.test, ar: ar.apiEmail.test, en: en.apiEmail.test } as const;
 
@@ -33,7 +33,7 @@ export async function runTestEmail(
     return 1;
   }
   const locale = lang as keyof typeof templates;
-  const sender = new CappedEmailSender(db, new BrevoEmailSender(email, transport), {
+  const sender = new CappedEmailSender(db, providerSender(email, transport), {
     dailyLimit: email.dailyLimit,
   });
   try {
@@ -51,6 +51,6 @@ export async function runTestEmail(
     print(`not sent: ${reason}`);
     return 1;
   }
-  print("accepted by Brevo");
+  print(`accepted by ${email.provider === "resend" ? "Resend" : "Brevo"}`);
   return 0;
 }

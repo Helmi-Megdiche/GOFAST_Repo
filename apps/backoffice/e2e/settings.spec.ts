@@ -3,6 +3,7 @@ import { messages } from "@fastgo/i18n";
 import { LOCALES, VIEWPORTS, checkPage, fakeApi, me } from "./helpers";
 import { YASMINE, merchantApi } from "./merchant-fixtures";
 import { pricingApi } from "./pricing-fixtures";
+import { routeTiles } from "@fastgo/config/e2e/tiles";
 import { onToday } from "./today";
 
 // ADM8 DR34 CC3 T54 (A33 Paramètres, and the credit ceiling asked from A25), against a stateful fake /v1.
@@ -777,3 +778,121 @@ test("ZA4 CC3: a request decided meanwhile is said, and the list is read again",
   await expect(page.getByText("Aucune demande.")).toBeVisible();
   expect(fake.unexpected).toEqual([]);
 });
+
+// ---- FE-12: the head office, an address and a point --------------------------------------------------------------------------------
+
+const OFFICE = {
+  fr: "12 rue de l'Essai, 1000 Tunis",
+  ar: "12 نهج التجربة، 1000 تونس",
+  en: "12 Test Street, 1000 Tunis",
+};
+
+async function askOffice(page: Page) {
+  await page.goto("/fr/parametres");
+  await row(page, "head_office").getByRole("button").click();
+  const dialog = page.getByRole("dialog", { name: "Demander un changement" });
+  return {
+    dialog,
+    field: (name: string) => dialog.getByRole("textbox", { name, exact: false }),
+    send: dialog.getByRole("button", { name: "Envoyer la demande" }),
+  };
+}
+
+test("FE-12: admin asks for the address by typing; a missing language is refused; the requests tab shows it", async ({
+  page,
+}) => {
+  const f = fakes();
+  const admin = await signIn(page, f, "admin");
+  const { dialog, field, send } = await askOffice(page);
+  await expect(dialog).toContainText("À fixer");
+  await field("Adresse en français").fill(OFFICE.fr);
+  await field("Adresse en anglais").fill(OFFICE.en);
+  await send.click();
+  await expect(dialog).toContainText("Saisissez l'adresse dans les trois langues.");
+  await expect(field("Adresse en arabe")).toBeFocused();
+  await expect(field("Adresse en arabe")).toHaveAttribute("dir", "rtl");
+  await field("Adresse en arabe").fill(OFFICE.ar);
+  await send.click();
+  await expect(dialog).toContainText("Indiquez la latitude et la longitude.");
+  await expect(field("Latitude")).toBeFocused();
+  await field("Latitude").fill("36,80650");
+  await field("Longitude").fill("200");
+  await send.click();
+  await expect(dialog).toContainText("Saisissez des degrés");
+  await expect(field("Longitude")).toBeFocused();
+  await field("Longitude").fill("10,18150");
+  await send.click();
+  await expect(dialog).toBeHidden();
+  expect(admin.calls.filter((c) => c.method === "POST").map((c) => c.body)).toEqual([
+    { setting: "head_office", value: null, texts: OFFICE, point: { lat: 36.8065, lng: 10.1815 } },
+  ]);
+  await expect(row(page, "head_office")).toContainText("Demande en attente");
+  await page.getByRole("tab", { name: "Demandes" }).click();
+  await expect(changes(page)).toContainText(OFFICE.fr);
+  await expect(changes(page).getByTestId("setting-point")).toHaveText("36.8065, 10.1815");
+  expect(admin.unexpected).toEqual([]);
+});
+
+test("FE-12: a pair pasted into the latitude fills both fields, and needs no map", async ({
+  page,
+}) => {
+  const f = fakes();
+  const admin = await signIn(page, f, "admin");
+  await routeTiles(page, false);
+  const { dialog, field, send } = await askOffice(page);
+  for (const [lang, text] of [
+    ["français", OFFICE.fr],
+    ["arabe", OFFICE.ar],
+    ["anglais", OFFICE.en],
+  ] as const)
+    await field(`Adresse en ${lang}`).fill(text);
+  await field("Latitude").evaluate((input) => {
+    const data = new DataTransfer();
+    data.setData("text/plain", "36.80650, 10.18150");
+    input.dispatchEvent(
+      new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }),
+    );
+  });
+  await expect(field("Latitude")).toHaveValue("36.80650");
+  await expect(field("Longitude")).toHaveValue("10.18150");
+  await expect(dialog.getByTestId("street-map")).toHaveCount(0);
+  await send.click();
+  await expect(dialog).toBeHidden();
+  expect(admin.calls.find((c) => c.method === "POST")!.body).toMatchObject({
+    point: { lat: 36.8065, lng: 10.1815 },
+  });
+  expect(admin.unexpected).toEqual([]);
+});
+
+test("FE-12: a pin placed on the map fills the two fields", async ({ page }) => {
+  const f = fakes();
+  await signIn(page, f, "admin");
+  await routeTiles(page);
+  const { dialog, field } = await askOffice(page);
+  const map = dialog.getByTestId("street-map");
+  await expect(map).toHaveAttribute("data-ready", "");
+  await map.locator("canvas").click({ position: { x: 100, y: 80 } });
+  await expect(field("Latitude")).toHaveValue(/^3\d\.\d{6}$/);
+  await expect(field("Longitude")).toHaveValue(/^\d+\.\d{6}$/);
+  await expect(dialog.getByTestId("map-pin")).toBeVisible();
+});
+
+for (const locale of LOCALES) {
+  for (const viewport of VIEWPORTS) {
+    test(`FE-12 A33 the address dialog in ${locale.code} at ${viewport.width}px: no horizontal scroll, axe`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      const f = fakes();
+      await signIn(page, f, "admin");
+      await routeTiles(page);
+      await page.goto(`/${locale.code}/parametres`);
+      await row(page, "head_office").getByRole("button").click();
+      await expect(page.getByRole("dialog").getByTestId("street-map")).toHaveAttribute(
+        "data-ready",
+        "",
+      );
+      await checkPage(page, locale);
+    });
+  }
+}

@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import axeCore from "axe-core";
+import { spills } from "./spills";
 
 /** The accessibility check of the three e2e suites. One copy: three copies had drifted apart (#504, #515). */
 
@@ -40,12 +41,15 @@ const setMode = (page: Page, mode: string) =>
 /**
  * WCAG 2.0 to 2.2, A and AA, plus the text that has the very colour of its background. The colours are read twice, in light and in dark
  * (ESP-07, T35): a finding of the second reading ends with "(other mode)". The page is given back in its own mode.
+ * Also the buttons and badges whose text goes past their edge ("text-spills", ./spills.ts): every page of every suite comes here.
  */
 export async function axe(page: Page): Promise<AxeFinding[]> {
   await stopTransitions(page);
   const findings = await read(page, (builder) =>
     builder.withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]),
   );
+  const spilled = await spills(page);
+  if (spilled.length > 0) findings.push({ id: "text-spills", impact: "serious", nodes: spilled });
   // No data-theme: a page of the check's own test, not one of our apps (theme.spec.ts of each app checks that it is there).
   const theme = await page.evaluate(() => document.documentElement.dataset.theme);
   if (!theme) return findings;

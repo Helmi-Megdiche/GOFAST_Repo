@@ -6,6 +6,7 @@ import { DeliveryGate } from "@/components/delivery-gate";
 import { useLeft } from "@/components/use-left";
 import { useMissions } from "@/components/missions-provider";
 import { BackLink, RefusalAlert, StepHeading } from "@/components/pickup-parts";
+import { apart } from "@/lib/apart";
 import type { Mission, MissionRefusal, ProofPosition, ProofRefusal } from "@/lib/data";
 import { checkOfflineProof } from "@/lib/delivery-proof";
 import { missionEndOf } from "@/lib/parcel-state";
@@ -195,7 +196,7 @@ export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: st
           {t.rich("parcel", { barcode: item.barcode, ltr: (c) => <Ltr mono>{c}</Ltr> })}
         </p>
       )}
-      <p>{name === null ? t("ask") : t("askNamed", { name })}</p>
+      <p>{name === null ? t("ask") : t("askNamed", { name: apart(name) })}</p>
 
       <div dir="ltr" className="flex justify-center gap-2.5">
         {Array.from({ length: CODE_LENGTH }, (_, index) => (

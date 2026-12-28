@@ -1,0 +1,18 @@
+get:
+  operationId: getHeadOffice
+  summary: The head office, when an address is set
+  description: >-
+    FE-12 (YC3). Addition to the cahier. The address and map point of the head office, as management approved them; null while none is set.
+  tags: [pricing]
+  x-roles: [public]
+  x-replay: none
+  x-cahier: addition
+  security: []
+  responses:
+    "200":
+      description: The head office, or null.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/setting.yaml#/HeadOfficeView" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

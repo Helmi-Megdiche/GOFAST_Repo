@@ -228,6 +228,8 @@ export type AnnouncedFees = components["schemas"]["Quote"]["announced_fees"];
 /** What the database writes on a quote from the settings, read back from the saved row. */
 export type SavedQuote = Pick<ReadQuote, "announcedFees" | "codeValueThresholdMillimes">;
 
+export type HeadOfficeOut = components["schemas"]["HeadOfficeView"];
+
 /** What the service needs from the database. `Tx` stays opaque here: only the repo knows it. */
 export interface PricingStore<Tx = never> {
   /** With an actor when a company's grid may be read: `core.price_grid_at` checks it. */
@@ -238,6 +240,8 @@ export interface PricingStore<Tx = never> {
   zoneAt(tx: Tx, pin: { x: number; y: number }): Promise<ZoneRow | null>;
   activeZone(tx: Tx, id: string): Promise<ZoneRow | null>;
   settingsRow(tx: Tx): Promise<Settings>;
+  /** FE-12: the address and point of the head office, or null. */
+  headOffice(tx: Tx): Promise<HeadOfficeOut["head_office"]>;
   priceList(tx: Tx, at: Date, zoneId: string | null, company: string | null): Promise<PriceList>;
   /** The grid of each zone of `zoneIds`, in the same order, read at once. */
   priceLists(tx: Tx, at: Date, zoneIds: string[], company: string | null): Promise<PriceList[]>;
@@ -368,6 +372,12 @@ export class PricingService {
         },
       ];
     });
+  }
+
+  // ---- GET /v1/head-office -------------------------------------------------------------------
+
+  async headOffice(): Promise<HeadOfficeOut> {
+    return this.d.store.run(async (tx) => ({ head_office: await this.d.store.headOffice(tx) }));
   }
 
   // ---- GET /v1/services ----------------------------------------------------------------------

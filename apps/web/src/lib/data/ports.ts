@@ -738,6 +738,13 @@ export type ContactResult =
   /** 503, 500, any answer with no meaning here, or a lost answer: the key and the captcha answer are kept. */
   | { status: "unavailable" };
 
+/** FE-12: the head office, as an approved setting gives it. */
+export type HeadOffice = components["schemas"]["HeadOffice"];
+export interface HeadOfficePort {
+  /** GET /v1/head-office. Null while no address is set, and when it cannot be read. Never throws. */
+  read(): Promise<HeadOffice | null>;
+}
+
 export interface ContactPort {
   readonly kind: "mock" | "api";
   /**

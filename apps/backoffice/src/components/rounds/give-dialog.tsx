@@ -234,7 +234,7 @@ function Drivers({
                 <ul className="flex flex-col items-start gap-1">
                   {driver.refusals.map((r) => (
                     <li key={r.reason}>
-                      <Badge tone="danger" className="whitespace-normal">
+                      <Badge tone="danger" className="whitespace-normal!">
                         <span>
                           {g.rich("blocked", {
                             reason: () => <Reason reason={r.reason} />,
@@ -268,7 +268,7 @@ function Who({ driver, current }: { driver: RoundDriver; current: boolean }) {
         <bdi>{driver.name}</bdi>
       </span>
       {driver.on_leave ? (
-        <Badge tone={reasonTone("onLeave")} className="self-start whitespace-normal">
+        <Badge tone={reasonTone("onLeave")} className="self-start whitespace-normal!">
           <Reason reason="onLeave" />
         </Badge>
       ) : null}

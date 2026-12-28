@@ -60,9 +60,25 @@ for (const locale of LOCALES) {
       await expect(next.getByRole("listitem")).toHaveCount(2);
       await expect(next.getByRole("listitem").nth(0)).toContainText("Amel B.");
       await expect(next.getByRole("listitem").nth(0)).toContainText(
-        fill(t.missions.itemNoCash, { name: "Amel B." }),
+        fill(t.missions.itemNoCash, { name: "\u2068Amel B.\u2069" }),
       );
       await expect(next.getByRole("listitem").nth(1)).toContainText("Karim S.");
+      // X2: the name keeps its own direction, its last point on its right ("Amel B.", not ".Amel B" in Arabic).
+      const [first, point] = await next
+        .getByRole("listitem")
+        .nth(0)
+        .getByText("Amel B.")
+        .evaluate((line) => {
+          const text = [...line.childNodes].find((node) => node.textContent?.includes("Amel B."))!;
+          const at = text.textContent!.indexOf("Amel B.");
+          return [at, at + 6].map((start) => {
+            const range = document.createRange();
+            range.setStart(text, start);
+            range.setEnd(text, start + 1);
+            return range.getBoundingClientRect().left;
+          });
+        });
+      expect(point).toBeGreaterThan(first!);
 
       // no distance (location is D6)
       await expect(page.getByText(/km/)).toHaveCount(0);

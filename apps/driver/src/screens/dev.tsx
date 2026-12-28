@@ -13,7 +13,7 @@ import { enrollDevice, getDeviceId } from "@/lib/data/mock/auth";
 import { SAMI } from "@/lib/data/fixtures/drivers";
 
 /**
- * A string that exists only in this screen's code (the catalogs are bundled whole, so a catalog text proves nothing).
+ * A string that exists only in this screen's code (all the texts of the driver app are bundled, this screen's too, so a text proves nothing).
  * `scripts/check-dist-no-dev.mjs` fails the build check if it is found in a production bundle.
  */
 export const DEV_SCREEN_MARKER = "fg-driver-dev-enrolment-screen";

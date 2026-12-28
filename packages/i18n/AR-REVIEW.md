@@ -1125,6 +1125,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.settings.driver_manager_phone` | الرقم الذي يتصل به السائقون | Numéro que les livreurs appellent | [ ] |
 | `backoffice.audit.settings.driver_presence_seconds` | مدة حضور السائق (ث) | Présence du livreur (s) | [ ] |
 | `backoffice.audit.settings.forbidden_objects` | الأشياء الممنوعة | Objets interdits | [ ] |
+| `backoffice.audit.settings.head_office` | عنوان المقر | Adresse du siège | [ ] |
 | `backoffice.audit.settings.mission_offer_seconds` | مهلة الرد على المهمة (ث) | Délai de réponse à une mission (s) | [ ] |
 | `backoffice.audit.settings.mission_refusals_alert` | عدد حالات الرفض قبل التنبيه | Refus avant alerte | [ ] |
 | `backoffice.audit.settings.night` | الليل | Nuit | [ ] |
@@ -5796,6 +5797,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.settings.groups.dispatch` | التوزيع | Dispatch | [ ] |
 | `backoffice.settings.groups.documents` | مدة حفظ الوثائق | Conservation des documents | [ ] |
 | `backoffice.settings.groups.fees` | الرسوم | Frais | [ ] |
+| `backoffice.settings.groups.office` | المقر | Siège | [ ] |
 | `backoffice.settings.groups.other` | أخرى | Autres | [ ] |
 | `backoffice.settings.groups.parcels` | حدود الطرود والأشياء الممنوعة | Limites des colis et objets interdits | [ ] |
 | `backoffice.settings.groups.price` | الأسعار | Prix | [ ] |
@@ -5809,6 +5811,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.settings.off` | غير مفعّل | Désactivé | [ ] |
 | `backoffice.settings.parcelsNote` | يُرفض عند الطلب كل طرد أثقل من حد نوعه. أطول ضلع يُعرض فقط. بدون قيمة لا يوجد حد. | Un colis plus lourd que la limite de son type est refusé à la commande. Le plus grand côté est seulement affiché. Sans valeur, aucune limite. | [ ] |
 | `backoffice.settings.priceNote` | تحتفظ عروض الأسعار والطلبات السابقة بقيمها. | Les devis et les commandes déjà faits gardent leurs valeurs. | [ ] |
+| `backoffice.settings.request.addressRequired` | أدخل العنوان باللغات الثلاث. | Saisissez l'adresse dans les trois langues. | [ ] |
+| `backoffice.settings.request.addressTooLong` | يتجاوز هذا العنوان 300 حرف. | Cette adresse dépasse 300 caractères. | [ ] |
 | `backoffice.settings.request.already` | يوجد طلب بانتظار الموافقة: <value></value>. | Une demande attend déjà la validation : <value></value>. | [ ] |
 | `backoffice.settings.request.bounds` | بين <min></min> و<max></max>. | Entre <min></min> et <max></max>. | [ ] |
 | `backoffice.settings.request.cancel` | إلغاء | Annuler | [ ] |
@@ -5839,12 +5843,26 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.settings.request.noLimit` | بدون حد | Aucune limite | [ ] |
 | `backoffice.settings.request.noPeriod` | بدون مدة: لا يُمحى أي شيء | Aucune durée : rien n'est effacé | [ ] |
 | `backoffice.settings.request.noPhone` | بدون رقم: لا يعرض التطبيق الاتصال | Aucun numéro : l'application ne montre pas l'appel | [ ] |
+| `backoffice.settings.request.noPlace` | لا يوجد عنوان | Aucune adresse | [ ] |
 | `backoffice.settings.request.noTexts` | بدون قائمة | Aucune liste | [ ] |
 | `backoffice.settings.request.noTime` | بدون ساعة قصوى | Aucune heure limite | [ ] |
 | `backoffice.settings.request.note` | لا يتغير شيء قبل موافقة الإدارة. | Rien ne change avant la validation par la Direction. | [ ] |
 | `backoffice.settings.request.outOfBounds` | هذه القيمة خارج الحدود المسموح بها. | Cette valeur est hors des limites autorisées. | [ ] |
 | `backoffice.settings.request.periodNote` | المدة المعتمدة تمحو نهائيًا الملفات الأقدم من هذه المدة. | Une durée approuvée efface définitivement les fichiers plus anciens que cette durée. | [ ] |
 | `backoffice.settings.request.phoneHint` | مسؤول اللوجستيك. ما دام فارغًا، لا يعرض التطبيق الاتصال. | Le responsable logistique. Tant qu'il est vide, l'application ne montre pas l'appel. | [ ] |
+| `backoffice.settings.request.place.addressHint` | {max} حرف على الأكثر. تعرض صفحة الاتصال هذا النص كما هو. | {max} caractères au plus. La page de contact affiche ce texte tel quel. | [ ] |
+| `backoffice.settings.request.place.ar` | العنوان بالعربية | Adresse en arabe | [ ] |
+| `backoffice.settings.request.place.en` | العنوان بالإنجليزية | Adresse en anglais | [ ] |
+| `backoffice.settings.request.place.fr` | العنوان بالفرنسية | Adresse en français | [ ] |
+| `backoffice.settings.request.place.lat` | خط العرض | Latitude | [ ] |
+| `backoffice.settings.request.place.lng` | خط الطول | Longitude | [ ] |
+| `backoffice.settings.request.place.mapHelp` | المس الخريطة لوضع العلامة على المقر، ثم اسحبها. | Touchez la carte pour placer le repère sur le siège, puis faites-le glisser. | [ ] |
+| `backoffice.settings.request.place.mapLabel` | الخريطة: المقر | Carte : siège | [ ] |
+| `backoffice.settings.request.place.pin` | علامة المقر. تحرّكها مفاتيح الأسهم، ومع Shift تتحرك أسرع. | Repère du siège. Les flèches le déplacent, avec Maj pour aller plus vite. | [ ] |
+| `backoffice.settings.request.place.pointHint` | يمكنك لصق «<pair></pair>» في خانة خط العرض فتُملأ الخانتان. | Vous pouvez coller « <pair></pair> » dans la latitude : les deux champs se remplissent. | [ ] |
+| `backoffice.settings.request.pointInvalid` | أدخل الدرجات، مثلًا 36.80650. | Saisissez des degrés, par exemple 36.80650. | [ ] |
+| `backoffice.settings.request.pointOutside` | هذه النقطة ليست في تونس. تأكد من أن خط العرض وخط الطول غير معكوسين. | Ce point n'est pas en Tunisie. Vérifiez que la latitude et la longitude ne sont pas inversées. | [ ] |
+| `backoffice.settings.request.pointRequired` | أدخل خط العرض وخط الطول. | Indiquez la latitude et la longitude. | [ ] |
 | `backoffice.settings.request.required` | أدخل قيمة. | Saisissez une valeur. | [ ] |
 | `backoffice.settings.request.sending` | جارٍ الإرسال… | Envoi… | [ ] |
 | `backoffice.settings.request.submit` | إرسال الطلب | Envoyer la demande | [ ] |
@@ -6646,6 +6664,10 @@ native-speaker review before release (CLAUDE.md).
 | `contact.form.types.question` | سؤال | Question | [ ] |
 | `contact.form.types.quote` | عرض سعر | Devis | [ ] |
 | `contact.lead` | برقم التتبع، يُربط طلبك مباشرة بالطرد. | Avec un numéro de suivi, votre demande est rattachée directement au colis. | [ ] |
+| `contact.office.directions` | الاتجاهات | Itinéraire | [ ] |
+| `contact.office.mapLabel` | الخريطة: مقرنا | Carte : notre siège | [ ] |
+| `contact.office.newTab` | (علامة تبويب جديدة) | (nouvel onglet) | [ ] |
+| `contact.office.title` | كيف تصل إلينا | Plan d'accès | [ ] |
 | `contact.success.again` | إرسال طلب آخر | Envoyer une autre demande | [ ] |
 | `contact.success.text` | يصلك إشعار بالاستلام تلقائيًا. | Un accusé de réception vous est envoyé automatiquement. | [ ] |
 | `contact.success.textApi` | هذا المرجع هو إشعار استلام طلبك. احتفظ به لأي استفسار عن طلبك. | Cette référence est votre accusé de réception. Gardez-la pour toute question sur votre demande. | [ ] |

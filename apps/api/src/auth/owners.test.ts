@@ -36,6 +36,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
   it.each([
     "listServices",
     "listZoneOutlines",
+    "getHeadOffice",
     "createZoneCheck",
     "createQuote",
     "getQuote",
@@ -384,6 +385,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "getDriverSession",
       "getDriversReport",
       "getFleetExpense",
+      "getHeadOffice",
       "getIndicators",
       "getIndicatorsBreakdown",
       "getInvoice",

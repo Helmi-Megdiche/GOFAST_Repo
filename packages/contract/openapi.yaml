@@ -127,6 +127,8 @@ paths:
     $ref: paths/address-searches.yaml
   /v1/zone-outlines:
     $ref: paths/zone-outlines.yaml
+  /v1/head-office:
+    $ref: paths/head-office.yaml
   /v1/quotes:
     $ref: paths/quotes.yaml
   /v1/quotes/{id}:

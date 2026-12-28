@@ -36,7 +36,7 @@
   "FE-06": {
    "state": "done",
    "name": "Contact form with attachment and captcha",
-   "note": "The reference also leaves by e-mail (QA3); real sending needs the Brevo account"
+   "note": "The reference also leaves by e-mail (QA3); real sending needs the Resend account"
   },
   "FE-07": {
    "state": "done",
@@ -74,7 +74,7 @@
   "CMD-06": {
    "state": "done",
    "name": "Tracking number, order slip PDF, SMS and e-mail",
-   "note": "E-mails can leave through Brevo (CLX4); SMS provider not chosen"
+   "note": "E-mails can leave through Resend or Brevo (CLX4, CLX9); SMS provider not chosen"
   },
   "CMD-07": {
    "state": "done",
@@ -108,7 +108,7 @@
   "ESP-01": {
    "state": "done",
    "name": "Sign-up, sign-in, forgotten password",
-   "note": "The e-mail of an account is added or changed with a code; it leaves through Brevo once the server has the key (CLX4)"
+   "note": "The e-mail of an account is added or changed with a code; it leaves through Resend or Brevo once the server has the key (CLX4, CLX9)"
   },
   "ESP-02": {
    "state": "done",
@@ -308,7 +308,7 @@
   "FIN-07": {
    "state": "done",
    "name": "Unpaid invoices list, automatic reminders",
-   "note": "Reminders on the due day, +15 and +30 days (level 2); e-mails through Brevo once set up (CLX4), SMS on the fake sender"
+   "note": "Reminders on the due day, +15 and +30 days (level 2); e-mails through Resend or Brevo once set up (CLX4, CLX9), SMS on the fake sender"
   },
   "FIN-08": {
    "state": "done",
@@ -346,6 +346,11 @@
   "FE-11": {
    "state": "done",
    "name": "Merchants page with a quote request"
+  },
+  "FE-12": {
+   "state": "done",
+   "name": "Access map to the head office",
+   "note": "The address and the point are a setting of A33, empty until GOFAST gives them"
   }
  },
  "groups": [
@@ -1992,6 +1997,13 @@
    "prs": [613]
   },
   {
+   "id": "YC3",
+   "group": "clientextras",
+   "title": "Head office on the contact page: address, map, directions (FE-12)",
+   "state": "done",
+   "prs": [739]
+  },
+  {
    "id": "XC7",
    "group": "borest",
    "title": "WooCommerce plugin: the shop's orders come in, their status goes back",
@@ -2097,6 +2109,14 @@
    "state": "done",
    "prs": [569],
    "note": "On once the server has the Brevo key and a verified sender; the fake stays the default"
+  },
+  {
+   "id": "CLX9",
+   "group": "clientextras",
+   "title": "Second e-mail provider: Resend, 100 e-mails a day",
+   "state": "done",
+   "prs": [738],
+   "note": "On once the server has the Resend key; without a verified domain only the account's own address receives"
   },
   {
    "id": "CLX5",

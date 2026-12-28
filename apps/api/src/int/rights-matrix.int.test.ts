@@ -1893,6 +1893,7 @@ const DEFS: Record<string, Def> = {
     },
   },
   listServices: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/services" }) },
+  getHeadOffice: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/head-office" }) },
   listZoneOutlines: {
     success: 200,
     prepare: async () => ({ method: "GET", url: "/v1/zone-outlines" }),
