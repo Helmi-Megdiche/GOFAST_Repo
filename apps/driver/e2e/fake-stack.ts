@@ -95,6 +95,7 @@ const mission = (driver: FakeDriver, arrived: boolean) => ({
     ],
   },
   cash_to_collect_millimes: 48_500,
+  can_call: false,
   proof_level: "codeOrPhotoWithPosition",
 });
 
