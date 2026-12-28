@@ -2132,6 +2132,15 @@
    "state": "done",
    "prs": [690],
    "note": "Never started on a server"
+  },
+  {
+   "id": "V1",
+   "group": "clientextras",
+   "title": "A first visit to the website loads only the fonts it uses, with a size limit checked in CI (FE-01)",
+   "state": "done",
+   "prs": [
+    719
+   ]
   }
  ],
  "serverProofRows": [
