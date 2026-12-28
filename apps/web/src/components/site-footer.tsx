@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Container, Logo } from "@fastgo/ui";
 import { ManageCookies } from "@/components/analytics/manage-cookies";
+import { MotionToggle } from "@/components/motion-toggle";
 import { Link } from "@/i18n/navigation";
 import { ANALYTICS_ON } from "@/lib/analytics/matomo";
 
@@ -81,9 +82,12 @@ export function SiteFooter() {
             }
           />
         </div>
-        <p className="border-t border-inverse-line pt-6 text-xs text-on-inverse-muted">
-          {p("phone")} · {p("email")} · {p("address")}
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-inverse-line pt-6 text-xs text-on-inverse-muted">
+          <p>
+            {p("phone")} · {p("email")} · {p("address")}
+          </p>
+          <MotionToggle />
+        </div>
       </Container>
     </footer>
   );

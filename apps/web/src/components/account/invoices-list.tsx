@@ -138,7 +138,7 @@ export function InvoicesTable({
         </THead>
         <TBody>
           {rows.map((row) => (
-            <Tr key={row.number} className={merchant ? "bg-surface" : undefined}>
+            <Tr key={row.number}>
               <Td label={t("columns.number")} className={tight}>
                 <span>
                   <Ltr mono className={merchant ? "whitespace-nowrap" : undefined}>

@@ -82,7 +82,7 @@ export function Sidebar({
         <div
           aria-hidden="true"
           onClick={() => setOpen(false)}
-          className="fixed inset-0 z-30 bg-navy-deep/60 md:hidden"
+          className="fixed inset-0 z-30 bg-scrim md:hidden"
         />
       ) : null}
       <nav

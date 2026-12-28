@@ -86,6 +86,8 @@ export function Tr({
     <tr
       {...props}
       className={cn(
+        // Its own ground: a table without a card stands on the page, where the background of the website moves.
+        "bg-surface",
         tone === "highlight" && "[&>td]:bg-orange-light",
         tone === "error" &&
           // In the first cell: on the row itself a ::before becomes one more cell and moves the others.

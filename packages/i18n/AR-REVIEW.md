@@ -7601,6 +7601,7 @@ native-speaker review before release (CLAUDE.md).
 | `footer.offers` | الخدمات والأسعار | Offres et tarifs | [ ] |
 | `footer.privacy` | الخصوصية | Confidentialité | [ ] |
 | `footer.servicesTitle` | الخدمات | Services | [ ] |
+| `footer.stopMotion` | إيقاف الحركة | Arrêter l'animation | [ ] |
 | `footer.tagline` | توصيل سريع للوثائق والطرود. | Livraison express de plis et de colis. | [ ] |
 | `footer.terms` | شروط البيع | CGV | [ ] |
 | `footer.zones` | المناطق المشمولة | Zones desservies | [ ] |

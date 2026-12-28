@@ -61,7 +61,7 @@ export function FirstRows({ rows, columns }: { rows: string[][]; columns: BankCo
   const width = widthOf(rows);
   const cells = [...Array(width).keys()];
   return (
-    <div className="rounded-lg border border-line">
+    <div className="overflow-clip rounded-lg border border-line">
       <Table label={t("rawCaption")} caption={t("rawCaption")}>
         <THead>
           <Tr>
@@ -396,7 +396,7 @@ export function Preview({ read }: { read: BankRead }) {
       {read.lines.length === 0 ? (
         <p className="text-sm font-semibold text-danger">{t("nothing")}</p>
       ) : (
-        <div className="rounded-lg border border-line">
+        <div className="overflow-clip rounded-lg border border-line">
           <Table label={t("firstLines")} caption={t("firstLines")} stacked>
             <THead>
               <Tr>

@@ -509,7 +509,8 @@
     "terms": "شروط البيع",
     "privacy": "الخصوصية",
     "closeAccount": "إغلاق حسابي",
-    "notice": "البيانات القانونية"
+    "notice": "البيانات القانونية",
+    "stopMotion": "إيقاف الحركة"
   },
   "offers": {
     "express": {

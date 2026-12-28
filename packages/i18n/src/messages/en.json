@@ -509,7 +509,8 @@
     "terms": "Terms of sale",
     "privacy": "Privacy",
     "closeAccount": "Close my account",
-    "notice": "Legal notice"
+    "notice": "Legal notice",
+    "stopMotion": "Stop the animation"
   },
   "offers": {
     "express": {

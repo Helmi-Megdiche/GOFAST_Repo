@@ -1,0 +1,230 @@
+/*
+ * The moving background of the website (BG1, Helmi, 28 Dec 2026): the streets of our map, two soft glows, small lights that drive
+ * along the streets. Only transform and opacity move, so the browser neither lays out nor paints while it runs.
+ *  - Behind text a light stays faint enough for AA at every moment (contrast.test.ts in packages/ui); on a wide screen it is
+ *    brighter in the margins.
+ *  - A page with data-calm (order steps, sign-in): no lights, and the glows settle once. While somebody types, all of it waits.
+ *  - data-motion="off" on <html> is the visitor's own stop (lib/motion.ts, WCAG 2.2.2).
+ */
+:root:has(.bk) {
+  --fg-muted: var(--fg-street-muted);
+  --fg-orange-dark: var(--fg-street-link);
+  --fg-success: var(--fg-street-success);
+}
+
+.bk {
+  position: fixed;
+  inset: 0;
+  height: 100lvh; /* the address bar of a phone comes and goes without a new drawing */
+  z-index: -1;
+  overflow: hidden;
+  contain: strict;
+  pointer-events: none;
+  --glow: 420px;
+  --bk-text: 0.19;
+  --bk-margin: var(--bk-text);
+}
+.bk i {
+  position: absolute;
+  display: block;
+}
+
+.bk-warm,
+.bk-cool {
+  width: var(--glow);
+  height: var(--glow);
+  border-radius: 50%;
+}
+.bk-warm {
+  inset-block-start: -120px;
+  inset-inline-end: -150px;
+  background: radial-gradient(closest-side, var(--fg-street-warm), transparent);
+  animation: bk-warm 26s ease-in-out -8s infinite alternate;
+}
+.bk-cool {
+  inset-block-end: -90px;
+  inset-inline-start: -170px;
+  background: radial-gradient(closest-side, var(--fg-street-cool), transparent);
+  animation: bk-cool 32s ease-in-out -14s infinite alternate;
+}
+
+.bk-map {
+  --s: linear-gradient(var(--fg-street), var(--fg-street));
+  position: absolute;
+  inset: -22% -12%;
+  transform: rotate(-9deg);
+  background:
+    var(--s) 0 16% / 100% 9px no-repeat,
+    var(--s) 0 45% / 100% 7px no-repeat,
+    var(--s) 0 74% / 100% 9px no-repeat,
+    var(--s) 14% 0 / 7px 100% no-repeat,
+    var(--s) 52% 0 / 9px 100% no-repeat,
+    var(--s) 86% 0 / 7px 100% no-repeat;
+}
+
+/* A light is a box as long as its street; its end is the head of the light. The transform and opacity here are where it rests. */
+.bk-map i {
+  opacity: var(--bk-text);
+}
+.bk-map i::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 auto;
+  border-radius: 3px;
+  background: linear-gradient(var(--to), transparent, var(--fg-street-light) calc(100% - 6px));
+}
+.bk-x {
+  --to: 90deg;
+  left: 0;
+  width: 100%;
+  height: 6px;
+  transform: translateX(-45%);
+  animation: bk-x 20s linear -6s infinite;
+}
+.bk-x::after {
+  width: 130px;
+  height: 6px;
+}
+.bk-y {
+  --to: 180deg;
+  top: 0;
+  width: 6px;
+  height: 100%;
+  transform: translateY(-34%);
+  animation: bk-y 19s linear -9s infinite;
+}
+.bk-y::after {
+  width: 6px;
+  height: 110px;
+}
+/* The middle of a street: its % counts the width of the street, as background-position does. */
+.bk-x1 {
+  top: calc(74% - 5.2px);
+}
+.bk-y1 {
+  left: calc(52% - 3.2px);
+}
+.bk .bk-wide {
+  display: none;
+}
+
+@media (min-width: 720px) {
+  .bk {
+    --glow: 860px;
+  }
+  .bk .bk-wide {
+    display: block;
+  }
+  .bk-warm {
+    inset-block-start: -260px;
+    inset-inline-end: -180px;
+  }
+  .bk-cool {
+    inset-block-end: -320px;
+    inset-inline-start: -220px;
+  }
+  .bk-map {
+    background:
+      var(--s) 0 25% / 100% 12px no-repeat,
+      var(--s) 0 46% / 100% 8px no-repeat,
+      var(--s) 0 69% / 100% 12px no-repeat,
+      var(--s) 0 82% / 100% 8px no-repeat,
+      var(--s) 13% 0 / 12px 100% no-repeat,
+      var(--s) 32% 0 / 8px 100% no-repeat,
+      var(--s) 55% 0 / 12px 100% no-repeat,
+      var(--s) 74% 0 / 8px 100% no-repeat,
+      var(--s) 87% 0 / 12px 100% no-repeat;
+  }
+  .bk-x1 {
+    top: calc(69% - 5.3px);
+  }
+  .bk-x2 {
+    top: 25%;
+    animation-duration: 24s;
+    animation-delay: -16s;
+  }
+  .bk-y1 {
+    left: calc(13% + 1.4px);
+  }
+  .bk-y2 {
+    left: calc(87% - 7.4px);
+    animation-duration: 22s;
+    animation-delay: -7s;
+  }
+}
+/* From here the two outer streets, and the ends of the others, stay in the margins of the 1200 px column. */
+@media (min-width: 1500px) {
+  .bk {
+    --bk-margin: 0.7;
+  }
+  .bk .bk-y {
+    opacity: var(--bk-margin);
+  }
+}
+
+@keyframes bk-x {
+  0% {
+    transform: translateX(-100%);
+    opacity: var(--bk-margin);
+  }
+  12%,
+  76% {
+    opacity: var(--bk-text);
+  }
+  88% {
+    opacity: var(--bk-margin);
+  }
+  100% {
+    transform: translateX(12%);
+    opacity: var(--bk-margin);
+  }
+}
+@keyframes bk-y {
+  from {
+    transform: translateY(-100%);
+  }
+  to {
+    transform: translateY(14%);
+  }
+}
+@keyframes bk-warm {
+  to {
+    transform: translate(90px, 56px) scale(1.12);
+  }
+}
+@keyframes bk-cool {
+  from {
+    transform: scale(1.1);
+  }
+  to {
+    transform: translate(-80px, -60px);
+  }
+}
+
+:root:has([data-calm]) .bk-map i {
+  display: none;
+}
+:root:has([data-calm]) .bk > i {
+  animation-duration: 4.8s;
+  animation-delay: 0s;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  animation-iteration-count: 1;
+  animation-direction: normal;
+  animation-fill-mode: both;
+}
+
+:root[data-motion="off"] :is(.bk i, .hz-dot),
+:root:has(:is(input:not([type="checkbox"], [type="radio"]), textarea, select):focus) .bk i {
+  animation-play-state: paused;
+}
+/* Without scripts the control of the footer cannot stop it: it does not start. */
+@media (prefers-reduced-motion: reduce), (scripting: none) {
+  .bk i {
+    animation: none;
+  }
+}
+@media print, (forced-colors: active) {
+  .bk {
+    display: none;
+  }
+}

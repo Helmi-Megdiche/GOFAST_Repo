@@ -10,7 +10,8 @@ export type SectionTone = "default" | "tint" | "dark" | "deep";
 
 const TONES: Record<SectionTone, string> = {
   default: "bg-surface text-ink",
-  tint: "bg-page text-ink",
+  // The page itself shows through, with the moving background of the website.
+  tint: "text-ink",
   dark: "bg-inverse text-on-inverse",
   deep: "bg-inverse-deep text-on-inverse",
 };

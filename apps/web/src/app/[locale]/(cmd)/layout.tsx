@@ -14,7 +14,7 @@ export default async function CmdLayout({ children, params }: Props) {
   return (
     <>
       <CmdHeader />
-      <main id="main" className="min-h-[calc(100dvh-56px)] bg-surface">
+      <main id="main" data-calm="" className="min-h-[calc(100dvh-56px)]">
         {children}
       </main>
       <AnalyticsConsent />

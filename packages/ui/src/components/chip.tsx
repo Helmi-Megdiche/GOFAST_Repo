@@ -19,8 +19,8 @@ export function Chip<T extends ElementType = "button">({ as, className, ...rest 
       {...rest}
       className={cn(
         "inline-flex h-[34px] cursor-pointer items-center gap-1.5 rounded-full border border-field-border bg-surface px-3 text-xs font-medium whitespace-nowrap text-ink no-underline",
-        "aria-[current=page]:border-selected aria-[current=page]:bg-selected aria-[current=page]:text-on-selected",
-        "aria-pressed:border-selected aria-pressed:bg-selected aria-pressed:text-on-selected",
+        "aria-[current=page]:border-selected-edge aria-[current=page]:bg-selected aria-[current=page]:text-on-selected",
+        "aria-pressed:border-selected-edge aria-pressed:bg-selected aria-pressed:text-on-selected",
         className,
       )}
     />

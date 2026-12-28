@@ -509,7 +509,8 @@
     "terms": "CGV",
     "privacy": "Confidentialité",
     "closeAccount": "Fermer mon compte",
-    "notice": "Mentions légales"
+    "notice": "Mentions légales",
+    "stopMotion": "Arrêter l'animation"
   },
   "offers": {
     "express": {

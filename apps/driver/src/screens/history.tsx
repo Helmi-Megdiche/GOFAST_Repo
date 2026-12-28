@@ -94,7 +94,7 @@ function Month({ history }: { history: DriverHistory }) {
 
   return (
     <div className="flex flex-col gap-3 px-4 py-4">
-      <section className="flex flex-col gap-1 rounded-2xl border border-inverse-line bg-inverse p-4 text-on-inverse">
+      <section className="flex flex-col gap-1 rounded-2xl border border-hero-edge bg-hero p-4 text-on-inverse">
         <h2 className="text-sm text-on-inverse-muted">
           {week === null ? formatMonth(history.month, locale) : t("week")}
         </h2>

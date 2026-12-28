@@ -45,7 +45,7 @@ function GoogleMockChooser({ next, kind }: { next: string | null; kind: "custome
       <dialog
         ref={dialog}
         aria-labelledby="google-chooser-title"
-        className="m-auto w-[min(420px,calc(100vw-32px))] rounded-xl border border-line bg-surface p-6 text-ink backdrop:bg-navy-deep/60"
+        className="m-auto w-[min(420px,calc(100vw-32px))] rounded-xl border border-line bg-surface p-6 text-ink backdrop:bg-scrim"
       >
         <h2 id="google-chooser-title" className="text-h4">
           {t("chooserTitle")}
