@@ -2111,7 +2111,7 @@
    "group": "clientextras",
    "title": "Real SMS for tests: textbee, an Android phone as the gateway",
    "state": "done",
-   "prs": [],
+   "prs": [744],
    "note": "Only to the listed test phones, never in production; on once the server has the textbee key"
   },
   {
