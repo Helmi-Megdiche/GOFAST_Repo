@@ -28,7 +28,11 @@ local function clean(s)
   s = s:gsub("\27%[[%d;]*m", "") -- colours
   -- What follows the `?` of an address can hold a search, a name, a token: the path is enough. Up to a space or a quote; the backslash
   -- that escapes that quote in a JSON line stays.
-  s = s:gsub('%?([^%s"]+)', function(q) return "?[removed]" .. q:match("\\*$") end)
+  s = s:gsub('%?([^%s"]+)', function(q)
+    local n = #q
+    while q:byte(n) == 92 do n = n - 1 end -- a search for "\\*$" would start again at each backslash
+    return "?[removed]" .. q:sub(n + 1)
+  end)
   -- The same signs written another way: escaped in an address, or in Arabic digits.
   s = s:gsub("%%2[Bb]", "+"):gsub("%%20", " "):gsub("%%40", "@")
   s = s:gsub("\217([\160-\169])", function(d) return string.char(d:byte() - 112) end) -- Arabic digits
@@ -39,8 +43,8 @@ local function clean(s)
   end)
   -- An address on the internet is a person's too: the last part goes, the network stays for an investigation. Before the telephones, which
   -- would take its middle; but four pairs of digits are more often a telephone.
-  s = s:gsub("%f[%w](%d%d?%d?%.%d%d?%d?%.%d%d?%d?)%.(%d%d?%d?)%f[^%w]", function(net, last)
-    return not (net .. "." .. last):find("^%d%d%.%d%d%.%d%d%.%d%d$") and net .. ".x" or nil
+  s = s:gsub("%f[%w](%d%d?%d?%.%d%d?%d?%.%d%d?%d?)%.(%d%d?%d?)%f[^%w](%.?%d?)", function(net, last, more)
+    return not more:find("%d") and not (net .. "." .. last):find("^%d%d%.%d%d%.%d%d%.%d%d$") and net .. ".x" .. more or nil
   end)
   -- After a +, whatever the country: 8 digits or more.
   s = s:gsub("%+%d[%d ./()-]+%d", function(n) return select(2, n:gsub("%d", "")) >= 8 and "[phone]" or nil end)
@@ -60,7 +64,7 @@ local function waf(s)
   local out, from = "", 1
   while true do
     local a = s:find('[data \\"', from, true)
-    local b = a and s:find('\\"] [severity', a, true)
+    local b = a and s:find('\\"] [severity', a + 8, true)
     if not b then break end
     out, from = out .. s:sub(from, a - 1) .. "[data removed]", b + 3
   end

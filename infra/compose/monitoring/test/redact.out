@@ -22,7 +22,7 @@
 {"level":"info","log":"\"msg\":\"[data removed] [severity \\\"critical\\\"] [msg_match_1 \\\"XSS\\\"] [data removed, line cut]","service":"unknown"}
 {"level":"info","log":"\"data\":\"[data removed, line cut]","service":"unknown"}
 {"level":"info","log":"{\"stack\":\"x\\n[phone]\\t[phone]\\nend\",\"two\":\"[phone]\",\"pair\":\"[phone]\",\"bytes\":25000000}","service":"unknown"}
-{"level":"info","log":"from 41.226.10.x and 197.5.128.x and [phone] and pkg@1.2.3 end","service":"unknown"}
+{"level":"info","log":"from 41.226.10.x and 197.5.128.x and [phone] and [phone] and 10.1.2.x. and pkg@1.2.3 end","service":"unknown"}
 {"level":"info","log":"[rest of a long line removed]","service":"caddy"}
 {"level":"info","log":"{\"level\":\"info\",\"ts\":1.2,\"msg\":\"kept\"}","service":"caddy"}
 {"level":"info","log":"[rest of a long line removed]","service":"caddy"}

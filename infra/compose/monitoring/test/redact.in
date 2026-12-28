@@ -26,7 +26,7 @@ at /app/node_modules/drizzle-orm@0.45.4/x.js on 2026-12-28 and 28/12/2026
 "msg":"[data \"Matched Data: a found within ARGS:x: Selma\"] [severity \"critical\"] [msg_match_1 \"XSS\"] [data_match_1 \"Selma Ghribi\"][msg_match_2 \"XSS\"] [data_match_2 \"rue de Carthage\"]"
 "data":"Matched Data: XSS found within ARGS:json.name2: Selma Ghribi"
 {"stack":"x\n20123456\t20 123 456\nend","two":"20  123  456","pair":"20123456-98765432","bytes":25000000}
-from 41.226.10.200 and 197.5.128.7 and 20.12.34.56 and pkg@1.2.3 end
+from 41.226.10.200 and 197.5.128.7 and 20.12.34.56 and 216.20.12.34.56 and 10.1.2.3. and pkg@1.2.3 end
 <CADDY>Ghribi, rue de Carthage\"] [severity \"critical\"]
 <CADDY>{"level":"info","ts":1.2,"msg":"kept"}
 <CADDY>{Selma Ghribi, rue de Carthage \"] [severity \"critical\"]
