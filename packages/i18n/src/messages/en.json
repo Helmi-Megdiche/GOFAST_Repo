@@ -10726,7 +10726,8 @@
       "phoneNotVerified": "account phone not verified",
       "quoteChanged": "price or fees changed, check it again",
       "unknown": "line refused",
-      "accountSuspended": "account suspended: contact __BRAND_SHORT__"
+      "accountSuspended": "account suspended: contact __BRAND_SHORT__",
+      "dailyLimit": "Limit of orders reached for today. Send this line again later."
     },
     "required": "(required)",
     "surcharge": "{name} surcharge of <amount></amount> per order, capped at <ceiling></ceiling>."
@@ -11673,7 +11674,8 @@
       "unavailable": "The original order no longer has all its details. Repeat another order.",
       "unknown": "The request was not accepted. Check your choices.",
       "alreadyActive": "This order is already repeated on these days at this time.",
-      "promoNotRepeatable": "A price with a promo code cannot be repeated."
+      "promoNotRepeatable": "A price with a promo code cannot be repeated.",
+      "dailyLimit": "You have reached the limit of orders in 24 hours. Try again later."
     },
     "reasons": {
       "priceChanged": "The price or the fees have changed since you agreed.",

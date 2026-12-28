@@ -10726,7 +10726,8 @@
       "phoneNotVerified": "téléphone du compte non vérifié",
       "quoteChanged": "prix ou frais changés, à vérifier à nouveau",
       "unknown": "ligne refusée",
-      "accountSuspended": "compte suspendu : contactez __BRAND_SHORT__"
+      "accountSuspended": "compte suspendu : contactez __BRAND_SHORT__",
+      "dailyLimit": "Limite de commandes atteinte pour aujourd'hui. Renvoyez cette ligne plus tard."
     },
     "required": "(obligatoire)",
     "surcharge": "Majoration {name} de <amount></amount> par commande, plafonnée à <ceiling></ceiling>."
@@ -11673,7 +11674,8 @@
       "unavailable": "La commande d'origine n'a plus toutes ses informations. Répétez une autre commande.",
       "unknown": "La demande n'a pas été acceptée. Vérifiez vos choix.",
       "alreadyActive": "Cette commande est déjà répétée avec ces jours et cet horaire.",
-      "promoNotRepeatable": "Un prix avec un code promo ne peut pas être répété."
+      "promoNotRepeatable": "Un prix avec un code promo ne peut pas être répété.",
+      "dailyLimit": "Vous avez atteint la limite de commandes en 24 heures. Réessayez plus tard."
     },
     "reasons": {
       "priceChanged": "Le prix ou les frais ont changé depuis votre accord.",

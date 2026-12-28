@@ -155,6 +155,8 @@ export function createApiRecurring(client: ReturnType<typeof createApiClient>): 
           },
         },
       );
+      // #733: past the orders of the day. The limit is checked before anything is written.
+      if (response.status === 429) return { status: "refused", reason: "dailyLimit" };
       return response.ok && data
         ? { status: "ok", value: data.tracking_number }
         : refused(response.status, error, "requote");

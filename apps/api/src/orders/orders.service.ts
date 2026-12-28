@@ -235,7 +235,7 @@ export const TRACKING_LIMITS = {
 
 /**
  * PROVISIONAL (#733, not in the cahier): the orders one customer places in 24 h, a private account or a company (all its members).
- * Phone orders of staff, the lines of a file (their own limit) and the worker's recurring orders are not counted. A guest order
+ * The lines of a file count; phone orders of staff and the worker's recurring orders do not. A guest order
  * is not counted either: it takes an SMS code each time, and a phone gets few a day.
  */
 export const ORDER_LIMITS = {
@@ -550,8 +550,6 @@ export class OrdersService {
       confirmationEmail?: boolean;
       shopReference?: string;
       recurring?: OrderPlan["recurring"];
-      /** #733: a line of a file, which has its own limit. */
-      uncounted?: boolean;
     },
   ): Promise<OrderOut> {
     // BO-04, DR04: `customer_id` is the staff's. Checked first: a customer never reaches a read with it, and staff cannot order for nobody.
@@ -581,9 +579,7 @@ export class OrdersService {
     // #733: counted after every refusal and before the proof is spent; given back when nothing is written. The worker's
     // recurring orders (`agree: false`) are left out: refused, a day could pass with no order.
     const giveBack =
-      !phone && !ctx.uncounted && ctx.recurring?.agree !== false
-        ? await this.countOrder(actor)
-        : undefined;
+      !phone && ctx.recurring?.agree !== false ? await this.countOrder(actor) : undefined;
 
     // 6. The proof, last of all the refusals. A proof for another sender phone lets this order through; the
     // account is marked verified only when the proved phone is the account's own.
@@ -609,8 +605,7 @@ export class OrdersService {
 
   /** #733: takes one place of the day's orders, or refuses with 429. Returns what gives the place back. */
   private async countOrder(actor: Actor): Promise<() => Promise<void>> {
-    const { limit, windowMs } =
-      ORDER_LIMITS[actor.role === "merchant" ? "company" : "individual"];
+    const { limit, windowMs } = ORDER_LIMITS[actor.role === "merchant" ? "company" : "individual"];
     const key = `rl:orders-day:${this.d.keys.mac("orders-day", actor.accountId)}`;
     const giveBack = () => this.d.limiter.undo(key).catch(() => undefined);
     const hit = await this.d.limiter.hit(key, limit, windowMs);

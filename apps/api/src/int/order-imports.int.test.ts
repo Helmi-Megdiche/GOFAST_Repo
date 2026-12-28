@@ -12,6 +12,7 @@ import { SAMPLES } from "../files/samples.ts";
 import { DbIdempotencyStore } from "../http/idempotency-db.ts";
 import { xlsxOf } from "../merchants/import/xlsx-fixture.ts";
 import { merchantsOptions } from "../merchants/wiring.ts";
+import { ORDER_LIMITS } from "../orders/orders.service.ts";
 import { mergeOptions } from "../pricing/wiring.ts";
 import { account } from "./cash-seed.ts";
 import { startRedis, startTestDb, type TestDb } from "./harness.ts";
@@ -434,6 +435,22 @@ describe("T08 PRO-02: the good lines pass and every bad line is explained", () =
       total_millimes: general - 1000,
       lines: [{ status: "created", price_millimes: general - 1000 }],
     });
+  });
+
+  it("T08 #733: each line counts as an order of the day; past the limit a line is refused and the others stay", async () => {
+    const m = await merchant();
+    const before = new Set(await redis.keys("rl:orders-day:*"));
+    expect((await send(m, csvOf(GOOD))).json()).toMatchObject({ valid_count: 1 });
+    const key = (await redis.keys("rl:orders-day:*")).filter((k) => !before.has(k));
+    expect(key).toHaveLength(1);
+    expect(await redis.get(key[0]!)).toBe("1");
+    await redis.set(key[0]!, ORDER_LIMITS.company.limit - 1, "KEEPTTL");
+    const report = (await send(m, csvOf(GOOD, GOOD))).json();
+    expect(report.lines.map((l: any) => [l.status, l.errors])).toEqual([
+      ["created", []],
+      ["refused", [{ name: "order", reason: "dailyLimit" }]],
+    ]);
+    expect(await ordersOf(m)).toHaveLength(2);
   });
 
   it("R104 T08: on account only with an approved contract", async () => {

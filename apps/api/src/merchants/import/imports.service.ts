@@ -127,6 +127,9 @@ function columnOf(field: string): string {
  * (a busy database, a failure, a closed account) is the failure of the whole call and is thrown again.
  */
 function lineErrors(error: unknown): FieldError[] {
+  // #733: past the orders of the day, the other lines wait for the next file; the orders already created stay.
+  if (error instanceof ApiError && error.code === "TOO_MANY_ATTEMPTS")
+    return [{ name: "order", reason: "dailyLimit" }];
   if (
     !(error instanceof ApiError) ||
     (error.code !== "RULE_REFUSED" && error.code !== "VALIDATION_FAILED")
@@ -379,8 +382,6 @@ export class OrderImportsService {
             scope: scopeOfLine(line.out.line),
             // CLX1 PROVISIONAL: no confirmation e-mail per line of a file.
             confirmationEmail: false,
-            // #733: a file has its own limit
-            uncounted: true,
           });
           line.out = created(line.out, order);
         } catch (error) {

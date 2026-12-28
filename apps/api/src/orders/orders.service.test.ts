@@ -1819,9 +1819,8 @@ describe("#733: the orders of one customer in a day", () => {
     expect(t.limiter.undo).toHaveBeenCalledTimes(1);
   });
 
-  it("the lines of a file and the worker's recurring orders are not counted; a customer's yes to a day is", async () => {
+  it("the worker's recurring orders are not counted; a customer's yes to a day is", async () => {
     const t = build(verified);
-    await t.service.create(actor, body(), { scope: null, uncounted: true });
     await t.service.create(actor, body(), {
       scope: null,
       recurring: { id: "r", day: "2027-01-05", agree: false },

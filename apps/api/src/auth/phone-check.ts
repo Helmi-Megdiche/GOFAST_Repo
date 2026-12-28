@@ -74,6 +74,7 @@ return {'ok', exp, now + tonumber(ARGV[4])}
  * Verify. The tries counter is raised BEFORE the compare and in the same script, so parallel wrong
  * codes cannot get more than the allowed tries: the (max+1)th and later find the lock.
  * #732: the wrong codes are also counted apart from the code; at `maxWrong` the lock lasts until that count expires.
+ * Not for `driverRegistration`: the database counts those and closes the registration, and staff who open it again start from zero.
  * KEYS: hash, lock, verified, wrong. ARGV: now, codeMac, maxTries, lockMs, verifiedTtl, binding, maxWrong, wrongWindow.
  */
 const VERIFY = `
@@ -171,7 +172,7 @@ export class PhoneChecks {
       CODE_LOCK_MS,
       CODE_VERIFIED_WINDOW_MS,
       s.binding,
-      CODE_MAX_WRONG,
+      purpose === "driverRegistration" ? Number.MAX_SAFE_INTEGER : CODE_MAX_WRONG,
       CODE_WRONG_WINDOW_MS,
     )) as [string, number?];
     switch (r[0]) {

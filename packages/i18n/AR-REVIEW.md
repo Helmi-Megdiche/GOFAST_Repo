@@ -7997,6 +7997,7 @@ native-speaker review before release (CLAUDE.md).
 | `merchantImport.reason.codAboveCeiling` | يتجاوز السقف المسموح | au-dessus du plafond autorisé | [ ] |
 | `merchantImport.reason.contractRequired` | يلزم عقد معتمد | contrat validé nécessaire | [ ] |
 | `merchantImport.reason.creditLimitExceeded` | يتجاوز الرصيد المسموح به | dépasse l'encours autorisé | [ ] |
+| `merchantImport.reason.dailyLimit` | بلغت الحد الأقصى للطلبات اليوم. أعد إرسال هذا السطر لاحقًا. | Limite de commandes atteinte pour aujourd'hui. Renvoyez cette ligne plus tard. | [ ] |
 | `merchantImport.reason.invalid` | قيمة غير صالحة | valeur non valide | [ ] |
 | `merchantImport.reason.invoiceOverdue` | فاتورة متأخرة: الدفع على الحساب معلّق | facture en retard : paiement sur compte suspendu | [ ] |
 | `merchantImport.reason.notNumber` | ليست عددًا (3 أرقام عشرية على الأكثر) | ce n'est pas un nombre (3 décimales au maximum) | [ ] |
@@ -9089,6 +9090,7 @@ native-speaker review before release (CLAUDE.md).
 | `recurring.refusals.alreadyActive` | هذا الطلب مكرَّر بالفعل في هذه الأيام وبهذا التوقيت. | Cette commande est déjà répétée avec ces jours et cet horaire. | [ ] |
 | `recurring.refusals.contractRequired` | يتطلب الدفع على الحساب عقدًا مصادقًا عليه. | Le paiement sur compte demande un contrat validé. | [ ] |
 | `recurring.refusals.creditLimitExceeded` | سيتجاوز هذا الطلب سقف الدين المسموح لشركتك. اختر طريقة دفع أخرى. | Cette commande dépasserait l'encours autorisé de votre entreprise. Choisissez un autre mode de paiement. | [ ] |
+| `recurring.refusals.dailyLimit` | بلغت الحد الأقصى للطلبات خلال 24 ساعة. أعد المحاولة لاحقًا. | Vous avez atteint la limite de commandes en 24 heures. Réessayez plus tard. | [ ] |
 | `recurring.refusals.freightPayerRequired` | وافق على شروط الدفع عند التسليم للتفعيل. | Acceptez les conditions du paiement à la livraison pour activer. | [ ] |
 | `recurring.refusals.invoiceOverdue` | توجد فاتورة متأخرة: الدفع على الحساب معلّق. اختر طريقة دفع أخرى. | Une facture est en retard : le paiement sur compte est suspendu. Choisissez un autre mode de paiement. | [ ] |
 | `recurring.refusals.notFinished` | لم ينتهِ هذا الطلب بعد. | Cette commande n'est pas encore terminée. | [ ] |
