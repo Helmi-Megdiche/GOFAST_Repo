@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { randomToken } from "../auth/random-token.ts";
 import type { components } from "@fastgo/contract";
 import { PASSWORD_MIN_LENGTH } from "@fastgo/domain";
 import {
@@ -102,7 +102,7 @@ export class UsersService {
     const at = this.now();
     return {
       at,
-      token: randomBytes(32).toString("base64url"),
+      token: randomToken(32),
       expiresAt: new Date(at.getTime() + PROVISIONAL.staffInvitationHours * 3_600_000),
     };
   }

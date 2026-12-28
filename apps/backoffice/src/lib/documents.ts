@@ -16,6 +16,7 @@ import { readsExpenses } from "./fleet-view";
 import { canReadCompany } from "./merchants";
 import { readsPurchases } from "./purchases";
 import { canOpen, type ShellRole } from "./nav";
+import { UNAVAILABLE_REFUSALS, unavailableRefusalOf, type UnavailableRefusal } from "./unavailable";
 
 // GES-02 (DR31, screen A28): the documents library. Who reads, adds and removes each kind is data of packages/domain; the API checks again.
 
@@ -214,7 +215,7 @@ export type DocumentRefusal =
   | "badDate"
   | "forbidden"
   | "rateLimited"
-  | "scanDown"
+  | UnavailableRefusal
   | "busy"
   | "keyReused";
 
@@ -226,7 +227,7 @@ export function uploadDocumentRefusalOf(status: number, body: unknown): Document
   if (status === 403) return "forbidden";
   if (status === 409) return error?.code === "KEY_REUSED" ? "keyReused" : "busy";
   if (status === 429) return "rateLimited";
-  if (status === 503) return "scanDown";
+  if (status === 503) return unavailableRefusalOf(body);
   if (status !== 400 && status !== 422) return null;
   if (fields.some((f) => f.name === "link_id")) return "linkNotFound";
   if (fields.some((f) => f.name === "expires_on")) return "badDate";
@@ -243,7 +244,11 @@ export function uploadDocumentRefusalOf(status: number, body: unknown): Document
 export function uploadTextKeyOf(problem: DocumentRefusal | "unavailable") {
   if (problem === "badDate") return "expiryInvalid" as const;
   if (problem === "unavailable") return "errors.unsure" as const;
-  return problem === "linkNotFound" || problem === "forbidden" || problem === "scanDown"
+  return problem === "linkNotFound" ||
+    problem === "forbidden" ||
+    problem === "scanDown" ||
+    problem === "storeDown" ||
+    problem === "serviceDown"
     ? (`errors.${problem}` as const)
     : null;
 }
@@ -251,7 +256,7 @@ export function uploadTextKeyOf(problem: DocumentRefusal | "unavailable") {
 /** A problem with no text of the form. */
 export type FileTextProblem = Exclude<
   DocumentRefusal,
-  "badDate" | "linkNotFound" | "forbidden" | "scanDown"
+  "badDate" | "linkNotFound" | "forbidden" | "scanDown" | "storeDown" | "serviceDown"
 >;
 
 /** Where the form shows a refusal; null is the whole form. */
@@ -268,7 +273,7 @@ export function uploadFieldOf(refusal: DocumentRefusal | "unavailable") {
 
 /** R202: while nothing is decided the retry keeps its key, so the server replays a stored answer. */
 export const keepsDocumentKey = (refusal: DocumentRefusal | "unavailable"): boolean =>
-  ["unavailable", "busy", "rateLimited", "scanDown"].includes(refusal);
+  ["unavailable", "busy", "rateLimited", ...UNAVAILABLE_REFUSALS].includes(refusal);
 
 /** An expiry date the form does not send: typed in part (the value then reads ""), or with a year of more than four digits. */
 export const badExpiry = (value: string, badInput: boolean): boolean =>

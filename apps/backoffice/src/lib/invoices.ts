@@ -14,6 +14,7 @@ import type { ApiClient } from "./api";
 import { wireName } from "./file-name";
 import type { CreditNoteQuery, InvoiceQuery } from "./invoices-filters";
 import type { PaymentQuery } from "./payments-filters";
+import { unavailableRefusalOf, type UnavailableRefusal } from "./unavailable";
 
 // INV5 FIN-04 FIN-05 FIN-07: the reads and the steps of A19, A20 and A21, mapped to what the screens do with them. A cut or a timeout is
 // `unavailable` (the screen says the service does not answer and offers a retry); a 401 asks the session to read again; a 403 on a list is the
@@ -62,7 +63,7 @@ export type Refusal =
   | "infected"
   | "invalidType"
   | "tooLarge"
-  | "scanDown"
+  | UnavailableRefusal
   | "invalid";
 export type StepAnswer<T> = StepAnswerOf<T, Refusal>;
 
@@ -81,7 +82,7 @@ export function refusalOf(status: number, body: unknown): Refusal | null {
     if (has("proofExists")) return "proofExists";
     return "stale"; // notProposed, notApproved, alreadyCanceled: the state moved, read again
   }
-  if (status === 503) return "scanDown";
+  if (status === 503) return unavailableRefusalOf(body);
   if (status === 400 || status === 422) {
     for (const reason of [
       "reasonRequired",
@@ -286,7 +287,7 @@ export async function createRefund(
       params: { header: { "Idempotency-Key": key } },
       body,
     });
-    // This route scans no file: a 503 comes from a proxy and says nothing about an earlier try, so it is no refusal (the key is kept).
+    // This route takes no file: a 503 (a lost Redis, a proxy) says nothing about an earlier try, so it is no refusal (the key is kept).
     if (response.status === 503) return { status: "unavailable" };
     return step(response, data, error);
   } catch {

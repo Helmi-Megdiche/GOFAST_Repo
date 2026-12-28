@@ -118,9 +118,25 @@ describe("refusalOf", () => {
     expect(refusalOf(400, body("VALIDATION_FAILED", "required"))).toBe("required");
     expect(refusalOf(422, body("RULE_REFUSED", "creditNoteNotFound"))).toBe("creditNoteNotFound");
     expect(refusalOf(422, body("RULE_REFUSED", "exceedsRefundable"))).toBe("exceedsRefundable");
-    expect(refusalOf(503, body("PROVIDER_UNAVAILABLE"))).toBe("scanDown");
+    expect(refusalOf(503, body("PROVIDER_UNAVAILABLE"))).toBe("serviceDown");
     expect(refusalOf(400, body("VALIDATION_FAILED"))).toBe("invalid");
     expect(refusalOf(500, body("INTERNAL_ERROR"))).toBeNull();
+  });
+});
+
+describe("T59 FIN-05: a 503 says its cause", () => {
+  it.each([
+    ["scanUnavailable", "scanDown"],
+    ["storeUnavailable", "storeDown"],
+    ["storageFull", "storageFull"],
+  ] as const)("T59 FIN-05: reason %s is %s", (reason, said) => {
+    const answer = { error: { code: "PROVIDER_UNAVAILABLE", fields: [{ name: "file", reason }] } };
+    expect(refusalOf(503, answer)).toBe(said);
+  });
+
+  it("T59 FIN-05: a 503 with no reason, or no JSON body, says nothing of the scan", () => {
+    for (const answer of ["", undefined, {}, { error: { fields: [] } }])
+      expect(refusalOf(503, answer)).toBe("serviceDown");
   });
 });
 

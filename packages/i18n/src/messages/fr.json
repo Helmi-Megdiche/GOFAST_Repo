@@ -4387,6 +4387,9 @@
         "invalidType": "Le justificatif doit être un PDF, un JPEG ou un PNG.",
         "tooLarge": "Le justificatif dépasse 5 Mo.",
         "scanDown": "L'analyse du fichier est indisponible. Réessayez dans un instant.",
+        "storeDown": "Le stockage des fichiers ne répond pas. Réessayez dans un instant.",
+        "storageFull": "L'espace de stockage des fichiers est plein pour le moment. Réessayez plus tard.",
+        "serviceDown": "Le service n'est pas disponible pour le moment. Réessayez dans un instant.",
         "invalid": "Les informations envoyées ne sont pas valides.",
         "unavailable": "Le service ne répond pas. Réessayez.",
         "monthClosed": "Le mois de cette date est clôturé. Choisissez une date du mois ouvert.",
@@ -6256,6 +6259,9 @@
           "tooManyUnsent": "Trop de fichiers attendent d'être envoyés avec un message. Réessayez plus tard.",
           "rateLimited": "Trop d'envois en peu de temps. Réessayez dans un instant.",
           "scanDown": "L'analyse antivirus ne répond pas. Réessayez.",
+          "storeDown": "Le stockage des fichiers ne répond pas. Réessayez.",
+          "storageFull": "L'espace de stockage des fichiers est plein pour le moment. Réessayez plus tard.",
+          "serviceDown": "Le service n'est pas disponible pour le moment. Réessayez.",
           "busy": "L'envoi est encore en cours. Réessayez dans un instant.",
           "keyReused": "L'envoi a échoué. Réessayez.",
           "forbidden": "Vous n'avez pas le droit de joindre un fichier.",
@@ -7775,7 +7781,9 @@
         "errors": {
           "linkNotFound": "Cet élément est introuvable. Choisissez-en un autre.",
           "forbidden": "Vous n'avez pas le droit d'ajouter ce type de document.",
-          "scanDown": "L'antivirus ou le stockage des fichiers ne répond pas. Réessayez.",
+          "scanDown": "L'analyse antivirus ne répond pas. Réessayez.",
+          "storeDown": "Le stockage des fichiers ne répond pas. Réessayez.",
+          "serviceDown": "Le service n'est pas disponible pour le moment. Réessayez.",
           "unsure": "Nous ne savons pas si le fichier est arrivé. Renvoyez le même fichier : il ne sera pas ajouté deux fois."
         }
       },

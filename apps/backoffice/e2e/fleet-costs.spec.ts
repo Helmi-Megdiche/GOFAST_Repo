@@ -411,7 +411,7 @@ test("GES-07 A27 the receipt fails: the dialog stays on the receipt and the expe
   await pick(page);
   await inDialog(page, "Ajouter").click();
   await expect(dialog(page)).toContainText("La dépense est enregistrée, mais le justificatif");
-  await expect(dialog(page)).toContainText("L'antivirus ou le stockage des fichiers ne répond pas");
+  await expect(dialog(page)).toContainText("Le service n'est pas disponible pour le moment");
   await expect(field(page, /^Montant/)).toHaveCount(0);
   await inDialog(page, "Renvoyer le justificatif").click();
   await expect(page.getByRole("status").filter({ hasText: "Dépense ajoutée." })).toBeVisible();

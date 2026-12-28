@@ -56,6 +56,9 @@ const stopRedis = () => run("docker", ["stop", container.getId()]);
 /** Started again with its data (it saves when it is stopped), and both clients back. */
 async function startRedisAgain() {
   await run("docker", ["start", container.getId()]);
+  await bothBack();
+}
+async function bothBack() {
   const end = Date.now() + 60_000;
   for (;;) {
     try {
@@ -143,7 +146,7 @@ beforeAll(async () => {
     .start();
   const url = `redis://${container.getHost()}:${hostPort}`;
   redis = createRedis(url);
-  redisSub = createRedis(url);
+  redisSub = createRedis(url, "live");
   redis.on("error", () => undefined);
   redisSub.on("error", () => undefined);
   db = new Db(testDb.url("fastgo_app"), 4);
@@ -242,6 +245,26 @@ afterAll(async () => {
   redisSub?.disconnect();
   await container?.stop();
   await testDb?.stop();
+});
+
+describe("T59: Redis hangs, its connections open", () => {
+  beforeAll(async () => {
+    await run("docker", ["pause", container.getId()]);
+  });
+  afterAll(async () => {
+    await run("docker", ["unpause", container.getId()]);
+    await bothBack();
+  }, 60_000);
+
+  it("a signed-in read, a sign-in and the live channel are 503 with Retry-After: no call waits forever", async () => {
+    const [read, opened, live] = await Promise.all([
+      call("GET", "/v1/me", { cookie }),
+      signIn(),
+      upgrade(cookie),
+    ]);
+    expect([unavailable(read), unavailable(opened), live]).toEqual([REFUSED, REFUSED, REFUSED]);
+    expect(unavailable(await call("GET", "/v1/me", { cookie }))).toEqual(REFUSED);
+  }, 30_000);
 });
 
 describe("T59: Redis stopped, then started again", () => {

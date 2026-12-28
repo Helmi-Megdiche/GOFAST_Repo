@@ -45,7 +45,7 @@ const listen = async (
   staffAccess: Parameters<typeof startLiveGateway>[0]["staffAccess"] = "any",
 ) => {
   server = createServer();
-  redisSub = sub ?? createRedis(redisUrl);
+  redisSub = sub ?? createRedis(redisUrl, "live");
   gateway = startLiveGateway({
     server,
     sessions: new RedisSessions(store, db, COOKIE),
@@ -652,7 +652,7 @@ describe("LIVE1 gateway start and stop", () => {
   });
 
   it("LIVE1 a subscribe refused at start is tried again: events still reach the sockets", async () => {
-    const sub = createRedis(redisUrl);
+    const sub = createRedis(redisUrl, "live");
     const real = sub.subscribe.bind(sub);
     let refusals = 0;
     // the first call is refused, as when Redis is still booting

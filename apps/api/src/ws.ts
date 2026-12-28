@@ -19,7 +19,7 @@ if (!config.redisUrl) throw new Error("Missing environment: REDIS_URL");
 const db = new Db(config.databaseUrl, undefined, undefined, undefined, config.dbTimeouts);
 const redis = createRedis(config.redisUrl);
 // A subscribed connection can do nothing else; it keeps retrying (the gateway sends `resync` when it is back).
-const redisSub = createRedis(config.redisUrl);
+const redisSub = createRedis(config.redisUrl, "live");
 const health = serveHealth("ws", config.wsPort, config.host);
 const gateway = startLiveGateway({
   server: health.server,
