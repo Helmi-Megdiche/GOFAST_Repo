@@ -18,6 +18,7 @@ import {
 // ADM6 BO-13 R201 DR18 (A17): the zones screen, against a faked /v1 typed on the contract.
 
 const fr = messages.fr.backoffice.zones;
+const UNSURE = messages.fr.backoffice.hr.failures.unsure;
 type Reply = { status: number; body?: unknown } | "abort";
 
 async function setup(
@@ -409,12 +410,36 @@ test("BO-13 DR18 a name already taken, a refused outline and a cut keep the draw
   await save(page).click();
   await expect(page.getByText(fr.errors.badOutline.replace("{max}", "2"))).toBeVisible();
   await save(page).click();
-  await expect(page.getByText(fr.errors.unavailable)).toBeVisible();
+  await expect(page.getByText(UNSURE)).toBeVisible();
   await save(page).click();
   await expect(page.getByText(fr.errors.forbidden)).toBeVisible();
   await expect(corners(page)).toHaveCount(3);
   await expect(page.getByLabel(fr.panel.nameFr)).toHaveValue("Lac 2");
   expect(writes).toHaveLength(4);
+});
+
+test("BO-13: a zone saved without an answer is said to be perhaps saved, and the list shows it", async ({
+  page,
+}) => {
+  const { state } = await setup(page, {
+    write: () => {
+      state.items = [...state.items, { ...LAC, id: Z_NEW, name: "Lac Sud" }];
+      return "abort";
+    },
+  });
+  await page.goto("/fr/zones");
+  await button(page, fr.draw).click();
+  await fill(page, "Lac Sud");
+  await tap(page, 150, 150);
+  await tap(page, 350, 150);
+  await tap(page, 350, 300);
+  await expect(card(page, Z_NEW)).toHaveCount(0);
+  await save(page).click();
+  await expect(page.getByText(UNSURE)).toBeVisible();
+  await expect(corners(page)).toHaveCount(3);
+  await button(page, fr.form.cancel).click();
+  await page.getByRole("dialog").getByRole("button", { name: fr.leave.confirm }).click();
+  await expect(card(page, Z_NEW)).toBeVisible();
 });
 
 test("BO-13 DR18 switch off asks first, switch on does not, and the overlaps are named", async ({
@@ -892,7 +917,7 @@ test("BO-13 the Zones link during a changed redraw asks first, then leaves", asy
 });
 
 const FAILURES: [string, Reply, string][] = [
-  ["503", apiError(503, "UNAVAILABLE"), fr.errors.unavailable],
+  ["503", apiError(503, "UNAVAILABLE"), UNSURE],
   [
     "400",
     {
@@ -908,7 +933,7 @@ const FAILURES: [string, Reply, string][] = [
     },
     fr.errors.badOutline.replace("{max}", "2"),
   ],
-  ["network", "abort", fr.errors.unavailable],
+  ["network", "abort", UNSURE],
 ];
 
 for (const [how, reply, message] of FAILURES) {

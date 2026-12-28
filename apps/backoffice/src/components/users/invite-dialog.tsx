@@ -11,6 +11,7 @@ import {
   type StaffRole,
   type StaffUser,
 } from "@/lib/users";
+import { useUnsureText } from "../use-step";
 import { useUserStep } from "./shared";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -21,7 +22,7 @@ export function InviteUser({ onDone }: { onDone: (message: string | null) => voi
   const roles = useTranslations("backoffice.roles");
   const users = useTranslations("backoffice.users");
   const current = useLocale() as Locale;
-  const { busy, error, setError, run } = useUserStep<StaffUser>();
+  const { busy, error, setError, run } = useUserStep<StaffUser>(useUnsureText());
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");

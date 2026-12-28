@@ -34,7 +34,7 @@ import { useRole } from "../merchants/shared";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { useSession } from "../session";
-import { useStepWith } from "../use-step";
+import { useStepWith, useUnsureText } from "../use-step";
 import { DrawPanel } from "./draw-panel";
 import { useLeaveGuard } from "./use-leave-guard";
 import type { TakenNames } from "./zone-fields";
@@ -65,8 +65,9 @@ function Zones({ canWrite }: { canWrite: boolean }) {
   const pathname = usePathname();
   const selectedId = useSearchParams().get("zone");
   const { answer, refresh, reload } = useRead(fetchZonesMap, "zones");
+  const unsure = useUnsureText();
   const step = useStepWith<ZoneSaved, ZoneRefusal>((refusal) =>
-    t(`errors.${refusal}`, { max: MAX_DEGREES }),
+    refusal === "unavailable" ? unsure : t(`errors.${refusal}`, { max: MAX_DEGREES }),
   );
 
   const [drawing, setDrawing] = useState<Drawing | null>(() =>
@@ -241,7 +242,11 @@ function Zones({ canWrite }: { canWrite: boolean }) {
     setTaken(null);
     const result = await step.run("zone", send, setRefusal);
     sending.current = false;
-    if (!result) return false;
+    if (!result) {
+      // The answer may be lost and the zone saved: the map, and the list once the drawing is closed, must show it.
+      refresh();
+      return false;
+    }
     // Saved while the session ended under it: that drawing must not come back.
     if (kept && kept.drawing === drawing) kept = null;
     if (!mounted.current) return false;
