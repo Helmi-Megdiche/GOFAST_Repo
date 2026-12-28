@@ -149,7 +149,8 @@ test("LIV-01 AL20: the PIN changes on the server, and the app reopened without n
   expect(stack.writes.filter((w) => w.path === "/v1/driver/pin")).toEqual([
     { method: "PUT", path: "/v1/driver/pin", body: { current_pin: FIRST.pin, new_pin: "9753" } },
   ]);
-  expect(await keptCopy(page)).not.toContain("9753");
+  // As a whole value (#712): the copy holds a time in milliseconds, which can contain the same digits.
+  expect(await keptCopy(page)).not.toMatch(/(?<![\w.-])9753(?![\w.-])/);
 
   await cut(stack, context);
   const again = await reopen(page, context, stack.url);

@@ -54,7 +54,8 @@ test.describe("LIV-01 sign-in", () => {
     const storage = await page.evaluate(() =>
       JSON.stringify(Object.fromEntries(Object.entries(localStorage))),
     );
-    expect(storage).not.toContain(GOOD_PIN);
+    // As a whole value (#712): the random device id can contain the same digits.
+    expect(storage).not.toMatch(new RegExp(`(?<![\\w.-])${GOOD_PIN}(?![\\w.-])`));
     const session = await page.evaluate(
       () => JSON.parse(localStorage.getItem("fg.driver.session") ?? "null") as unknown,
     );

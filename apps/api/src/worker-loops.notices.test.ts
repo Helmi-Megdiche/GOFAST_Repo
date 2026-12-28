@@ -38,7 +38,7 @@ const run = async (whatsapp: object | undefined, seen: () => void) => {
     },
     { ...every, smsMs: 5 },
   );
-  await vi.waitFor(seen, 10_000);
+  await vi.waitFor(seen, 4_000);
   return loops;
 };
 

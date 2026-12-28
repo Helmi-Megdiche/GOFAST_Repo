@@ -17,6 +17,7 @@ import { ordersOptions } from "../orders/wiring.ts";
 import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
 import { onShutdown } from "../shutdown.ts";
 import { startWorkerLoops } from "../worker-loops.ts";
+import { freePort } from "./free-port.ts";
 import { startRedis, startTestDb, type TestDb } from "./harness.ts";
 
 // GH-118: SIGTERM on the api and the worker, in-process (a fake signal source and a fake exit, so it runs on
@@ -324,7 +325,7 @@ describe("GH-118: a real SIGTERM on a real process", () => {
   it.skipIf(process.platform === "win32")(
     "answers the request in flight, exits 0 and leaves no connection",
     async () => {
-      const port = 20_000 + Math.floor(Math.random() * 20_000);
+      const port = await freePort();
       const child = spawn(process.execPath, [join(BUNDLE, "main.js")], {
         cwd: process.cwd(),
         env: {
@@ -342,8 +343,8 @@ describe("GH-118: a real SIGTERM on a real process", () => {
       try {
         const up = Date.now() + 60_000;
         while (!output.includes("listening on")) {
-          if (Date.now() > up)
-            throw new Error(`The api did not start. Output: ${output.slice(-600)}`);
+          if (child.exitCode !== null || Date.now() > up)
+            throw new Error(`The api did not start. Output: ${output.slice(-3000)}`);
           await settle(100);
         }
 
@@ -397,7 +398,7 @@ describe("GH-118: a real SIGTERM on a real process", () => {
         env: {
           ...processEnv(),
           REDIS_URL: "redis://127.0.0.1:9",
-          WS_PORT: String(20_000 + Math.floor(Math.random() * 20_000)),
+          WS_PORT: String(await freePort()),
         },
         stdio: ["ignore", "pipe", "pipe"],
       });
@@ -408,7 +409,12 @@ describe("GH-118: a real SIGTERM on a real process", () => {
         child.on("exit", (code, signal) => resolve({ code, signal })),
       );
       try {
-        await until(async () => output.includes("redis_lost"), "the live process to start", 30_000);
+        const up = Date.now() + 30_000;
+        while (!output.includes("redis_lost")) {
+          if (child.exitCode !== null || Date.now() > up)
+            throw new Error(`The live process did not start. Output: ${output.slice(-3000)}`);
+          await settle(25);
+        }
         child.kill("SIGTERM");
         const end = await Promise.race([exited, settle(15_000).then(() => "hung" as const)]);
         expect(end, `Output: ${output.slice(-800)}`).toEqual({ code: 0, signal: null });

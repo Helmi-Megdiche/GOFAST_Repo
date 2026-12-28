@@ -1,15 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { serveHealth } from "./health-server.ts";
-
-const freePort = async () => {
-  const { createServer } = await import("node:net");
-  return new Promise<number>((resolve) => {
-    const s = createServer().listen(0, "127.0.0.1", () => {
-      const port = (s.address() as { port: number }).port;
-      s.close(() => resolve(port));
-    });
-  });
-};
+import { freePort } from "./int/free-port.ts";
 
 describe("serveHealth (#118): it answers /health and closes on request, with no signal handling of its own", () => {
   it("answers 200, then close() resolves and the port refuses", async () => {
