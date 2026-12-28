@@ -649,6 +649,75 @@ test("T26 DR26: only the accountant sees Règlements and enters a payment; a can
   expect(api.state.invoices.find((i) => i.id === INV_UNPAID)!.due_millimes).toBe(1638000);
 });
 
+/**
+ * R202 (#704): a proxy answers 503 to a write the API has done. The API replays an answer by its key; with another key it writes again.
+ * Returns the keys the page sent.
+ */
+async function answerLostToA503(page: Page, api: ReturnType<typeof invoiceApi>, path: RegExp) {
+  const keys: string[] = [];
+  const answers = new Map<string, { status: number; body?: unknown }>();
+  await page.route(path, async (route) => {
+    const request = route.request();
+    if (request.method() !== "POST") return route.fallback();
+    const key = request.headers()["idempotency-key"]!;
+    keys.push(key);
+    const answer =
+      answers.get(key) ??
+      api.handler({
+        method: "POST",
+        path: new URL(request.url()).pathname,
+        search: "",
+        body: request.postDataJSON(),
+        headers: request.headers(),
+      })!;
+    answers.set(key, answer);
+    if (keys.length === 1) return route.fulfill({ status: 503, body: "" });
+    return route.fulfill({ status: answer.status, json: answer.body });
+  });
+  return keys;
+}
+
+test("R202 R608 A21: a saved payment whose answer is a 503 is not entered twice by the retry", async ({
+  page,
+}) => {
+  const api = invoiceApi();
+  await signIn(page, api, "accountant");
+  const keys = await answerLostToA503(page, api, /\/v1\/payments$/);
+  const before = api.state.payments.length;
+  await page.goto("/fr/reglements?facture=FAC-2026-0000012");
+  // A part of what is due, so that nothing but the key stops a second one.
+  await page.getByLabel("Montant (TND)").fill("100,000");
+  await page.getByRole("textbox", { name: "Référence" }).fill("VIR-704");
+  const save = page.getByRole("button", { name: "Enregistrer", exact: true });
+  await save.click();
+  await expect(page.getByRole("alert").filter({ hasText: "Réessayez" })).toBeVisible();
+  await save.click();
+  await expect(page.getByText("Le règlement est enregistré.")).toBeVisible();
+  expect(keys).toHaveLength(2);
+  expect(new Set(keys).size).toBe(1);
+  expect(api.state.payments).toHaveLength(before + 1);
+});
+
+test("R202 R803 A20: a saved credit note proposal whose answer is a 503 is not made twice by the retry", async ({
+  page,
+}) => {
+  const api = invoiceApi({ notes: [] });
+  await signIn(page, api, "customer_service");
+  const keys = await answerLostToA503(page, api, /\/v1\/credit-notes$/);
+  await page.goto(`/fr/factures/${INV_UNPAID}`);
+  await page.getByRole("button", { name: "Créer un avoir" }).click();
+  await page.getByLabel("Montant de l'avoir (TND)").fill("10,000");
+  await page.getByLabel("Motif").fill("Geste commercial");
+  const send = page.getByRole("button", { name: "Envoyer pour validation" });
+  await send.click();
+  await expect(page.getByRole("alert").filter({ hasText: "Réessayez" })).toBeVisible();
+  await send.click();
+  await expect(page.locator("[data-credit-note]")).toHaveCount(1);
+  expect(keys).toHaveLength(2);
+  expect(new Set(keys).size).toBe(1);
+  expect(api.state.notes).toHaveLength(1);
+});
+
 test("A21: the Mode filter is in the address; entered by is Système for the cash a driver collected; a canceled payment keeps its reason", async ({
   page,
 }) => {

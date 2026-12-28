@@ -4,11 +4,12 @@ import { useRef, useState } from "react";
 import type { StepAnswerOf } from "@/lib/answers";
 import type { ApiClient } from "@/lib/api";
 import { createAttemptKeys } from "@/lib/cash";
+import { endsAttempt } from "@/lib/unavailable";
 import { useSession } from "./session";
 
 /**
- * Runs a step and shows what came of it: a refusal says why in the person's language (`text`), never with the server's text. A cut keeps the
- * key (the retry replays the first answer, R202); an answer that ends the attempt (success or a refusal other than busy) takes a new key next time.
+ * Runs a step and shows what came of it: a refusal says why in the person's language (`text`), never with the server's text. A cut or a
+ * 503 keeps the key (the retry replays the first answer, R202); an answer that ends the attempt (`endsAttempt`) takes a new key next time.
  */
 export function useStepWith<T, R extends string>(text: (refusal: R | "unavailable") => string) {
   const { client, reload } = useSession();
@@ -31,7 +32,7 @@ export function useStepWith<T, R extends string>(text: (refusal: R | "unavailabl
     }
     if (answer.status === "unauthorized") reload();
     else if (answer.status === "refused") {
-      if (answer.refusal !== "busy") keys.current.done();
+      if (endsAttempt(answer.refusal)) keys.current.done();
       setError(text(answer.refusal));
       onRefused?.(answer.refusal);
     } else setError(text("unavailable"));
