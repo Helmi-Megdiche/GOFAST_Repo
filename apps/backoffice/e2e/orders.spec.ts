@@ -1119,8 +1119,12 @@ test("ZB7 A03 R202 a note whose answer was lost is cleared only once the notes h
 });
 
 test("ZB7 A03 R202 a cleared note that the list does not show keeps its key", async ({ page }) => {
-  // It may still be on its way to the database: the same text must not be added beside it.
-  const { api } = await openNotes(page, { post: (_call, n) => (n === 0 ? "abort" : added) });
+  // It may still be on its way to the database: the same text must not be added beside it. An older note with these words proves nothing.
+  const { api } = await openNotes(page, {
+    notes: [{ ...NOTES[0]!, text: "Appeler avant." }],
+    post: (_call, n) => (n === 0 ? "abort" : added),
+  });
+  await expect(noteCard(page).getByRole("listitem")).toHaveCount(1);
   await noteField(page).fill("Appeler avant.");
   await addButton(page).click();
   await startOver(page).click();

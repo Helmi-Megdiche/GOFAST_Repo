@@ -39,8 +39,12 @@ export function useNoteDraft(orderId: string) {
   // A ref, not `busy`: two clicks in the same tick must not add two notes.
   const sending = useRef(false);
 
-  async function add() {
+  /** The notes on screen when this text was first sent; null when they were not read. */
+  const known = useRef<OrderNote[] | null>(null);
+
+  async function add(shown: OrderNote[] | null) {
     if (sending.current) return;
+    if (!unsure) known.current = shown;
     setAdded(false);
     setError(null);
     const found = noteProblem(text);
@@ -65,7 +69,10 @@ export function useNoteDraft(orderId: string) {
   };
   /** Gives up a note whose answer was lost: only once the notes have been read, so the person sees if it is there. */
   const clear = (read: OrderNote[]) => {
-    giveUp(read.some((note) => note.text === text.trim()));
+    const before = known.current;
+    // An older note with the same words proves nothing.
+    const added = (note: OrderNote) => before !== null && !before.some((b) => b.id === note.id);
+    giveUp(read.some((note) => added(note) && note.text === text.trim()));
     type("");
   };
   return {
@@ -157,7 +164,7 @@ export function OrderNotes({ orderId, draft }: { orderId: string; draft: NoteDra
             onClick={() => {
               if (checking) return;
               setUnread(false);
-              void add();
+              void add(answer?.status === "ok" ? answer.items : null);
             }}
           >
             {t("add")}

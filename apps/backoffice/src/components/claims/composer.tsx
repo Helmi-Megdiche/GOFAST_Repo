@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { CLAIM_MESSAGE_MAX_CHARS, claimMessageProblem } from "@fastgo/domain";
 import { Alert, Button, Checkbox, Chip, Field, Textarea } from "@fastgo/ui";
@@ -46,6 +46,8 @@ export function Composer({
   const { busy, error, unsure, giveUp, run } = step;
   // While an earlier send may have written, other content would be a second message (R202).
   const locked = busy || unsure;
+  /** The messages on screen when this one was first sent. */
+  const known = useRef(ticket.messages);
   const [checking, setChecking] = useState(false);
   const [unread, setUnread] = useState(false);
   const noteOnly = ticket.contact !== null || ticket.state === "resolved";
@@ -59,7 +61,13 @@ export function Composer({
   const shown: Mode = noteOnly && !held ? "note" : mode;
   // Shown with a kept text once the person may no longer write; `can_act` is false on an archived claim.
   const closed = !ticket.can_act;
-  if (closed && !text && !error && !files.files.length) return null;
+  const gone = closed && !text && !error && !files.files.length;
+  const wasGone = useRef(gone);
+  useEffect(() => {
+    if (gone && !wasGone.current && document.activeElement === document.body) onCleared();
+    wasGone.current = gone;
+  }, [gone, onCleared]);
+  if (gone) return null;
 
   // What is typed or attached stays what it was typed as, when a resolved claim is reopened (T30).
   const type = (value: string) => {
@@ -79,7 +87,9 @@ export function Composer({
     setChecking(false);
     setUnread(!read);
     if (!read) return;
-    giveUp(read.messages.some((message) => message.body.trim() === text.trim()));
+    // An older message with the same words proves nothing.
+    const added = read.messages.filter((m) => !known.current.some((before) => before.id === m.id));
+    giveUp(added.some((message) => message.body.trim() === text.trim()));
     clear();
     onCleared();
   }
@@ -91,6 +101,7 @@ export function Composer({
     // Never sent without a file that was picked.
     setStopped(files.failed);
     if (found || files.failed || files.uploading) return;
+    if (!unsure) known.current = ticket.messages;
     const body: MessageInput = {
       message: text,
       ...(files.ids.length ? { attachment_ids: files.ids } : {}),
@@ -108,7 +119,6 @@ export function Composer({
     );
     if (!sent) return;
     clear();
-    if (closed) onCleared();
     void onChanged();
   }
 

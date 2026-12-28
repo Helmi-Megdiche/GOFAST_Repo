@@ -1556,3 +1556,56 @@ test("R202 R804 BO-12 live: a lost answer can still be sent again once the claim
   expect(posts).toHaveLength(2);
   expect(posts[1]!.headers["idempotency-key"]).toBe(posts[0]!.headers["idempotency-key"]);
 });
+
+test("R202 BO-12: an older message with the same words does not prove that the lost one was saved", async ({
+  page,
+}) => {
+  const { fake } = await signIn(page, "customer_service");
+  await page.goto("/fr/reclamations/T-2041");
+  await replyBox(page).fill("Nous regardons.");
+  await send(page).click();
+  await expect(messages(page)).toHaveCount(2);
+  // Cut before it reaches the API: nothing is stored.
+  const keys: string[] = [];
+  let cut = true;
+  await page.route(/\/v1\/tickets\/T-2041\/messages$/, (route) => {
+    keys.push(route.request().headers()["idempotency-key"]!);
+    return cut ? route.abort() : route.fallback();
+  });
+  await replyBox(page).fill("Nous regardons.");
+  await send(page).click();
+  await expect(page.getByText(UNCONFIRMED)).toBeVisible();
+  cut = false;
+  await startOver(page).click();
+  await expect(replyBox(page)).toHaveValue("");
+  await replyBox(page).fill("Nous regardons.");
+  await send(page).click();
+  await expect(messages(page)).toHaveCount(3);
+  expect(keys).toHaveLength(2);
+  expect(keys[1]).toBe(keys[0]);
+  expect(sent(fake, "POST", "/v1/tickets/T-2041/messages")).toHaveLength(2);
+});
+
+test("R804 BO-12 live: the focus goes to the title when the claim is archived while a message is sent", async ({
+  page,
+}) => {
+  const { api, open, changed, delivered } = await liveSignIn(page);
+  await open("/fr/reclamations/T-2041");
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/v1\/tickets\/T-2041\/messages$/, async (route) => {
+    const id = "9c1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0d09";
+    await held;
+    await route.fulfill({ status: 201, json: { id } });
+  });
+  await replyBox(page).fill("Nous regardons.");
+  await send(page).click();
+  api.find("T-2041")!.state = "archived";
+  changed("T-2041");
+  await delivered();
+  await page.clock.runFor(3000);
+  await expect(badge(page)).toHaveText("Archivée");
+  release();
+  await expect(replyBox(page)).toHaveCount(0);
+  await expect(page.locator("main h1")).toBeFocused();
+});
