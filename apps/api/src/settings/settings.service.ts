@@ -34,7 +34,7 @@ export interface SettingsPort {
 
 /** FE-12: an address is one line of at most 300 characters (`gestion.head_office_ok`). */
 const addressRefuses = (text: string): boolean =>
-  text.length > 300 || /[\p{Cc}\p{Surrogate}]/u.test(text);
+  [...text].length > 300 || /[\p{Cc}\p{Surrogate}]/u.test(text);
 
 /**
  * The 400s the body alone decides: a contract goes with the credit ceiling and with nothing else, a text with `forbidden_objects` and

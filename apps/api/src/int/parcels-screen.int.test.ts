@@ -505,7 +505,7 @@ describe("BO-08 R208 the measured weight (POST /v1/parcels/{id}/weight)", () => 
     expect(sent).toEqual([
       [
         "+21620555000",
-        `Apex Express : le colis ${barcode} pèse ${formatKg(2500, "fr")} kg, au lieu de ${formatKg(800, "fr")} kg déclarés. Nous vous prévenons avant la facture.`,
+        `Apex Delivery : le colis ${barcode} pèse ${formatKg(2500, "fr")} kg, au lieu de ${formatKg(800, "fr")} kg déclarés. Nous vous prévenons avant la facture.`,
       ],
     ]);
     expect(

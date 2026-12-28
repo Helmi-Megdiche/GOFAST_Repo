@@ -15,7 +15,7 @@ export async function purgeChatMessages(
   });
 }
 
-/** SUI-08: deletes the masked calls asked `callKeepDays` ago or more (login `fastgo_worker`, 0204). Returns how many. */
+/** SUI-08: deletes the masked calls asked `callKeepDays` ago or more (login `fastgo_worker`, 0205). Returns how many. */
 export async function purgeMaskedCalls(
   db: Db,
   now: () => Date = () => new Date(),

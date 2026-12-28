@@ -317,7 +317,7 @@ describe("definer functions", () => {
       "auto_dispatch_pause_audit", // ZA6 (0189): internal
       "auto_dispatch_plan", // ZA6 (0189): internal
       "auto_dispatch_state", // BO-15 (0132): internal, the one rule of automatic dispatch
-      "callable_missions", // SUI-08 (0204)
+      "callable_missions", // SUI-08 (0205)
       "campaign_claim", // BO-18 (0172)
       "campaign_counts", // BO-18 (0172)
       "campaign_done", // BO-18 (0172)
@@ -459,7 +459,7 @@ describe("definer functions", () => {
       "equipment_rows", // GES-07 (0149)
       "erase_chat_messages", // ESP-07 (0157, R105): a trigger of the account's close
       "erase_customer_documents", // GES-02 (0133)
-      "erase_masked_calls", // SUI-08 (0204, R105): a trigger of the account's close
+      "erase_masked_calls", // SUI-08 (0205, R105): a trigger of the account's close
       "erase_order_notes", // ZB7 (0186, R105): a trigger of the account's close
       "erase_rating_comments", // ESP-07 (0145, R105): a trigger of the account's close
       "expire_claim_uploads", // GH-413 (0110): the unsent uploads, as expire_proof_files
@@ -573,7 +573,7 @@ describe("definer functions", () => {
       "proof_gate_closed", // RA2 (0111): internal, the gate of R401
       "public_upload_usage", // #497 (0125): counts and sizes only, called by the app and the worker
       "purge_delivery_messages", // ESP-07 (0157): the worker only
-      "purge_masked_calls", // SUI-08 (0204): the worker only
+      "purge_masked_calls", // SUI-08 (0205): the worker only
       "purge_recipient_positions", // GH-38 SUI-03 (0057): the worker erases the shared positions (R406), owned by fastgo_order_writer
       "push_enqueue", // CLX6 (0135): the trigger of core.status_events, writes the notification rows
       "push_forget_closed", // CLX6 (0135), R105: the trigger of core.accounts
@@ -678,7 +678,7 @@ describe("definer functions", () => {
       "set_customer_suspension", // BOR8 (0101): owned by fastgo_account_writer, called by the app
       "set_driver_duty",
       "set_driver_shifts", // LIV-11 (0154)
-      "set_masked_call_state", // SUI-08 (0204)
+      "set_masked_call_state", // SUI-08 (0205)
       "set_member_role",
       "set_password",
       "set_staff_alert_handled", // RA7 (0113): PATCH /v1/alerts/{id}, owned by fastgo_order_writer
@@ -705,8 +705,8 @@ describe("definer functions", () => {
       "staff_totp_use",
       "staff_user_rows", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
       "start_driver_application", // GH-62 (0121)
-      "start_mission_call", // SUI-08 (0204)
-      "start_order_call", // SUI-08 (0204)
+      "start_mission_call", // SUI-08 (0205)
+      "start_order_call", // SUI-08 (0205)
       "stop_campaign", // BO-18 (0172)
       "stop_promo_code", // CMD-10 (0131)
       "store_image_proofs", // GH-230 (0050): internal, owned by fastgo_driver_writer
@@ -814,7 +814,7 @@ describe("definer functions", () => {
         expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
         continue;
       }
-      // SUI-08 (0204): the trigger of the account's close (nobody calls it) and the purge (the worker only).
+      // SUI-08 (0205): the trigger of the account's close (nobody calls it) and the purge (the worker only).
       if (["erase_masked_calls", "purge_masked_calls"].includes(f.proname)) {
         expect(f, f.proname).toMatchObject({
           owner: "fastgo_order_writer",
@@ -1314,7 +1314,7 @@ describe("definer functions", () => {
         "resume_auto_dispatch", // ZA6 (0189)
         "order_chat", // ESP-07 (0157), as the five below
         "mission_chat",
-        "start_order_call", // SUI-08 (0204), as the three below
+        "start_order_call", // SUI-08 (0205), as the three below
         "start_mission_call",
         "set_masked_call_state",
         "callable_missions",

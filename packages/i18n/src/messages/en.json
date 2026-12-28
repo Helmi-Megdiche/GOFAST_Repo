@@ -884,7 +884,7 @@
       "notice": "Legal notice",
       "cookies": "Cookies"
     },
-    "note": "Text to be provided and validated by __BRAND__'s legal adviser.",
+    "note": "Text to be provided and validated by __BRAND_COMPANY__'s legal adviser.",
     "cgvSections": {
       "purpose": "Purpose",
       "cancellation": "Cancellation and fees",
@@ -1902,7 +1902,7 @@
       "heading": "Invoice <num></num>",
       "issuedOn": "Issue date",
       "issuer": "Issued by",
-      "issuerName": "__BRAND__",
+      "issuerName": "__BRAND_COMPANY__",
       "issuerTaxId": "Tax ID {value}",
       "buyer": "Customer",
       "buyerTaxId": "Tax ID <num></num>",
@@ -6831,6 +6831,7 @@
         "addressTooLong": "This address is over 300 characters.",
         "pointRequired": "Enter the latitude and the longitude.",
         "pointInvalid": "Enter degrees, for example 36.80650.",
+        "pointOutside": "This point is not in Tunisia. Check that latitude and longitude are not swapped.",
         "place": {
           "fr": "Address in French",
           "ar": "Address in Arabic",
@@ -10356,7 +10357,7 @@
     "number": "Number",
     "date": "Issue date",
     "seller": "Issued by",
-    "sellerName": "__BRAND__",
+    "sellerName": "__BRAND_COMPANY__",
     "taxId": "Tax number",
     "buyer": "Customer",
     "columns": {

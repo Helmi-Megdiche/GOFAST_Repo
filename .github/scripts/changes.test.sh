@@ -192,7 +192,7 @@ suite() { # script -> sets pass/fail
   expect "$s" "smoke: infra/compose/README.md"                "$F $F $F $T" "infra/compose/README.md$nl"
   expect "$s" "smoke: infra/compose/smoke/ is read by a test" "$T $F $F $T" "infra/compose/smoke/sms-code.sh$nl"
   expect "$s" "smoke: infra/servers does not start it"        "$F $F $F $F" "infra/servers/deploy.sh$nl"
-  expect "$s" "smoke: infra/servers/db-setup.sql is mounted by compose" "$F $F $F $T" "infra/servers/db-setup.sql$nl"
+  expect "$s" "smoke: infra/servers/db-setup.sql is mounted by compose, read by an API test" "$T $T $F $T" "infra/servers/db-setup.sql$nl"
   for p in vpn.sh setup.sh offboard.sh test/vpn-net.test.sh; do
     expect "$s" "smoke: infra/servers/$p is rehearsed by the smoke job" "$F $F $F $T" "infra/servers/$p$nl"
   done

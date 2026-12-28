@@ -94,3 +94,28 @@ for (const [name, status] of [
     await expect(page.locator("main address")).toHaveCount(0);
     await expect(page.locator("main").getByRole("alert")).toHaveCount(0);
   });
+
+test("FE-12: on a phone, a long address that arrives late does not move the form", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  const long = "Immeuble de l'Essai, bloc B, 4e étage, 12 rue de l'Essai, zone de test, 1000 Tunis";
+  await routeTiles(page, false);
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  await answer(page, 200);
+  await page.route("**/v1/head-office", async (route) => {
+    await held;
+    await route.fulfill({
+      json: { head_office: { ...OFFICE, address: { ...OFFICE.address, fr: long } } },
+    });
+  });
+  await page.goto("/fr/contact");
+  const form = page.locator("main form");
+  await page.evaluate(() => document.fonts.ready);
+  const before = (await form.boundingBox())!.y;
+  release();
+  await expect(way(page).getByText(long)).toBeVisible();
+  expect((await form.boundingBox())!.y).toBe(before);
+  expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+});

@@ -254,7 +254,7 @@ describe("SUI-04 recipient SMS: one row per useful moment, written with the chan
       expect(sent[0]!.phone).toBe(s.phone);
       expect(sent[0]!.text).not.toContain("http");
       expect(sent[0]!.text).not.toMatch(/millimes|TND|DT|code/i);
-      expect(sent[0]!.text.startsWith("Apex Express")).toBe(true);
+      expect(sent[0]!.text.startsWith("Apex Delivery")).toBe(true);
       expect(sent[0]!.text).toMatch(
         { fr: /en route/, ar: /السائق/, en: /on the way/ }[locale] as RegExp,
       );
@@ -348,7 +348,7 @@ describe("SUI-04 recipient SMS: one row per useful moment, written with the chan
     expect(await rows(s, "sms.delivered")).toBe(1);
     const sent = await send(s);
     expect(sent).toHaveLength(1);
-    expect(sent[0]!.text).toBe(`Apex Express: تم تسليم الطرد ${s.tracking}.`);
+    expect(sent[0]!.text).toBe(`Apex Delivery: تم تسليم الطرد ${s.tracking}.`);
     const whole = await seed({ orderStatus: "in_transit" });
     await orderTo(whole, "in_transit", "delivered");
     expect(await rows(whole, "sms.delivered")).toBe(1);

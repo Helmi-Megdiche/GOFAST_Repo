@@ -66,7 +66,8 @@ type FieldProblem =
   | "addressRequired"
   | "addressTooLong"
   | "pointRequired"
-  | "pointInvalid";
+  | "pointInvalid"
+  | "pointOutside";
 const UNITS = [
   "millimes",
   "percent",

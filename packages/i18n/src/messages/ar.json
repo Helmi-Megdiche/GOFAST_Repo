@@ -884,7 +884,7 @@
       "notice": "البيانات القانونية",
       "cookies": "ملفات تعريف الارتباط"
     },
-    "note": "نص يقدمه المستشار القانوني لـ __BRAND__ ويعتمده.",
+    "note": "نص يقدمه المستشار القانوني لـ __BRAND_COMPANY__ ويعتمده.",
     "cgvSections": {
       "purpose": "الموضوع",
       "cancellation": "الإلغاء والرسوم",
@@ -1902,7 +1902,7 @@
       "heading": "الفاتورة <num></num>",
       "issuedOn": "تاريخ الإصدار",
       "issuer": "صادرة عن",
-      "issuerName": "__BRAND__",
+      "issuerName": "__BRAND_COMPANY__",
       "issuerTaxId": "المعرّف الجبائي {value}",
       "buyer": "الحريف",
       "buyerTaxId": "المعرّف الجبائي <num></num>",
@@ -6831,6 +6831,7 @@
         "addressTooLong": "يتجاوز هذا العنوان 300 حرف.",
         "pointRequired": "أدخل خط العرض وخط الطول.",
         "pointInvalid": "أدخل الدرجات، مثلًا 36.80650.",
+        "pointOutside": "هذه النقطة ليست في تونس. تأكد من أن خط العرض وخط الطول غير معكوسين.",
         "place": {
           "fr": "العنوان بالفرنسية",
           "ar": "العنوان بالعربية",
@@ -10356,7 +10357,7 @@
     "number": "الرقم",
     "date": "تاريخ الإصدار",
     "seller": "صادرة عن",
-    "sellerName": "__BRAND__",
+    "sellerName": "__BRAND_COMPANY__",
     "taxId": "المعرّف الجبائي",
     "buyer": "الحريف",
     "columns": {

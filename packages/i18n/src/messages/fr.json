@@ -884,7 +884,7 @@
       "notice": "Mentions légales",
       "cookies": "Cookies"
     },
-    "note": "Texte à fournir et à valider par le conseil juridique d'__BRAND__.",
+    "note": "Texte à fournir et à valider par le conseil juridique d'__BRAND_COMPANY__.",
     "cgvSections": {
       "purpose": "Objet",
       "cancellation": "Annulation et frais",
@@ -1902,7 +1902,7 @@
       "heading": "Facture <num></num>",
       "issuedOn": "Date d'émission",
       "issuer": "Émise par",
-      "issuerName": "__BRAND__",
+      "issuerName": "__BRAND_COMPANY__",
       "issuerTaxId": "Matricule fiscal {value}",
       "buyer": "Client",
       "buyerTaxId": "Matricule fiscal <num></num>",
@@ -6831,6 +6831,7 @@
         "addressTooLong": "Cette adresse dépasse 300 caractères.",
         "pointRequired": "Indiquez la latitude et la longitude.",
         "pointInvalid": "Saisissez des degrés, par exemple 36.80650.",
+        "pointOutside": "Ce point n'est pas en Tunisie. Vérifiez que la latitude et la longitude ne sont pas inversées.",
         "place": {
           "fr": "Adresse en français",
           "ar": "Adresse en arabe",
@@ -10356,7 +10357,7 @@
     "number": "Numéro",
     "date": "Date d'émission",
     "seller": "Émise par",
-    "sellerName": "__BRAND__",
+    "sellerName": "__BRAND_COMPANY__",
     "taxId": "Matricule fiscal",
     "buyer": "Client",
     "columns": {

@@ -9,7 +9,7 @@ import { purgeMaskedCalls } from "../orders/chat-purge.ts";
 import { account, asApp, codeOf } from "./cash-seed.ts";
 import { type Env, ORIGIN, startDelivery } from "./driver-delivery-setup.ts";
 
-// SUI-08 (0204): a masked call between the customer and the driver. Fake names, fake phones.
+// SUI-08 (0205): a masked call between the customer and the driver. Fake names, fake phones.
 
 const DAY = 86_400_000;
 const SENDER = "+21620555000";

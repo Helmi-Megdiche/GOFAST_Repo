@@ -374,16 +374,16 @@ describe("CLX4: the e-mail settings", () => {
     for (const env of [{}, { EMAIL_PROVIDER: "", BREVO_API_KEY: "", EMAIL_DAILY_LIMIT: "" }]) {
       const config = loadConfig(env);
       expect(config.emailProvider).toBe("fake");
-      expect(config.email).toEqual({ fromName: "Apex Express Delivery", dailyLimit: 300 });
+      expect(config.email).toEqual({ fromName: "Apex Delivery", dailyLimit: 300 });
       expect(requireEmail(config)).toBeUndefined();
     }
   });
 
   it("requireEmail gives the worker the complete set", () => {
-    const env = { ...brevo, EMAIL_FROM_NAME: "Apex Express Test", EMAIL_DAILY_LIMIT: "50" };
+    const env = { ...brevo, EMAIL_FROM_NAME: "Apex Delivery Test", EMAIL_DAILY_LIMIT: "50" };
     expect(requireEmail(loadConfig(env))).toEqual({
       apiKey: "xkeysib-fake-key",
-      from: { email: "envoi@example.tn", name: "Apex Express Test" },
+      from: { email: "envoi@example.tn", name: "Apex Delivery Test" },
       dailyLimit: 50,
     });
   });

@@ -13,7 +13,7 @@ import type { CallBridge, CallRequest } from "./call-bridge.ts";
 import { definerErrorOf } from "./orders.repo.ts";
 
 type Requested = components["schemas"]["CallRequested"];
-/** What `core.store_masked_call` answers (0204). `from` and `to` go to the provider and nowhere else. */
+/** What `core.store_masked_call` answers (0205). `from` and `to` go to the provider and nowhere else. */
 type Start =
   | { refused: string }
   | (Requested & { prior: "requested" | "started" | "unknown" })
@@ -24,7 +24,7 @@ const unavailable = (reason: "callNotStarted" | "callUnknown") =>
   new ApiError("PROVIDER_UNAVAILABLE", [{ name: "call", reason }]);
 
 /**
- * SUI-08: a masked call. The definers of 0204 check who calls (any other order or mission is "not found"), the window and the limit, and
+ * SUI-08: a masked call. The definers of 0205 check who calls (any other order or mission is "not found"), the window and the limit, and
  * give the two numbers; the row is committed before the provider is asked (RV-22). No error of the provider is logged: it may quote a
  * number. `bridge` null = calls are off.
  */
