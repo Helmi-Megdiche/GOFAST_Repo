@@ -2161,6 +2161,11 @@
   },
   {
    "on": "Helmi",
+   "what": "Yes or no: the Android driver app reaches staging without the staging password",
+   "why": "Its own calls only, with fake data. Off until the answer (#678)."
+  },
+  {
+   "on": "Helmi",
    "what": "Company data after its last member closes the account",
    "why": "R105 speaks of the person only: what happens to the company's address and pickup points.",
    "issue": 682
@@ -2173,7 +2178,7 @@
   {
    "on": "GOFAST",
    "what": "Payment provider and driver pay rule",
-   "why": "Online payment (CMD-09, APP-07, FIN-10) waits for a signed provider. The pay rule holds LIV-11, GES-06 and the row DR36."
+   "why": "Online payment (CMD-09, APP-07, FIN-10) waits for a signed provider. The pay rule holds LIV-11, GES-06, part of GES-08 and the rows DR36 and T29."
   },
   {
    "on": "GOFAST",
