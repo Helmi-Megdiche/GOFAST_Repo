@@ -132,8 +132,7 @@ async function setup(page: Page, ...answers: Answer[]) {
     else if (key === `GET /v1/orders/${ID}`) {
       state.orderReads += 1;
       body = { ...ORDER, events: [] };
-    }
-    else if (key === `GET /v1/orders/${ID}/proofs`) body = { items: [] };
+    } else if (key === `GET /v1/orders/${ID}/proofs`) body = { items: [] };
     else if (key === `GET /v1/orders/${ID}/cash-receipts`) body = { items: [] };
     else if (key === `GET /v1/tracking/${CODE}`)
       body = {

@@ -162,7 +162,8 @@ describe("SUI-08 the call service", () => {
     const written: string[] = [];
     const out = vi.spyOn(process.stdout, "write").mockImplementation((c) => !!written.push(`${c}`));
     try {
-      await new FakeCallBridge().connect(
+      const fake: CallBridge = new FakeCallBridge();
+      await fake.connect(
         { from: ROW.from, to: ROW.to, reference: ROW.id, maxSeconds: 600 },
         new AbortController().signal,
       );

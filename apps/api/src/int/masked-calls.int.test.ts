@@ -424,7 +424,9 @@ describe("SUI-08 the provider and the key", () => {
       expect((await send()).status).toBe(201);
       // dead before the provider's answer was written: the key holds no answer and the row is still `requested`
       await loseAnswer(env.testDb.superClient, key);
-      await env.q("update core.masked_calls set state = 'requested' where order_id = $1", [x.order]);
+      await env.q("update core.masked_calls set state = 'requested' where order_id = $1", [
+        x.order,
+      ]);
       bridge.requests = [];
       expect(refused(await send()), side).toEqual(unavailable("callUnknown"));
       expect(bridge.requests, side).toEqual([]);
