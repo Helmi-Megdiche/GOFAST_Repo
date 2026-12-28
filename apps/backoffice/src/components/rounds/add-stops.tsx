@@ -142,7 +142,7 @@ function Choices({
               })}
             </span>
             {holders?.has(stopKey(stop)) ? (
-              <Badge tone="info" className="self-start whitespace-normal">
+              <Badge tone="info" className="self-start whitespace-normal!">
                 {queue("heldBy", { name: `\u2068${holders.get(stopKey(stop))}\u2069` })}
               </Badge>
             ) : null}

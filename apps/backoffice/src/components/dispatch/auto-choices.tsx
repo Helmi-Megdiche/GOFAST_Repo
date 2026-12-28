@@ -126,7 +126,7 @@ function Candidate({ candidate }: { candidate: AutoCandidate }) {
         <span className="text-sm font-semibold text-ink">
           <Name>{candidate.name ?? "–"}</Name>
         </span>
-        <Badge tone={RESULT_TONE[candidate.result]} className="whitespace-normal">
+        <Badge tone={RESULT_TONE[candidate.result]} className="whitespace-normal!">
           {t(`results.${candidate.result}`)}
         </Badge>
       </div>

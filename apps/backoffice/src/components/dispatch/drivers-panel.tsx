@@ -204,7 +204,7 @@ export function ReasonBadges({
       {children}
       {reasons.map((r) => (
         <li key={r}>
-          <Badge tone={reasonTone(r)} className="whitespace-normal">
+          <Badge tone={reasonTone(r)} className="whitespace-normal!">
             {t(r)}
           </Badge>
         </li>

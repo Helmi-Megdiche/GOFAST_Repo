@@ -53,7 +53,7 @@ function Stop({ stop, current, day }: { stop: RoundStop; current: boolean; day: 
           {stop.state === "arrived" ? <Badge tone="info">{t("arrived")}</Badge> : null}
           {failed ? <Badge tone="danger">{t("failed")}</Badge> : null}
           {stop.state === "gone" ? (
-            <Badge tone="neutral" className="whitespace-normal">
+            <Badge tone="neutral" className="whitespace-normal!">
               {t("gone")}
             </Badge>
           ) : null}

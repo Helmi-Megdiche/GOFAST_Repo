@@ -160,7 +160,7 @@ function UsersTable({
                     <span className="flex flex-col items-start gap-1">
                       <Badge
                         tone={user.id === myId ? "orange" : "neutral"}
-                        className="whitespace-normal"
+                        className="whitespace-normal!"
                       >
                         {roles(user.role)}
                       </Badge>

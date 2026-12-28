@@ -148,7 +148,7 @@ function Row({
           })}
         </Alert>
       ) : waiting ? (
-        <Badge tone="warning" className="self-start whitespace-normal">
+        <Badge tone="warning" className="self-start whitespace-normal!">
           {t.rich("waiting", {
             value: () => <SettingValueText value={waiting.value_after} unit={waiting.unit} />,
           })}

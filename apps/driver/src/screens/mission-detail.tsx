@@ -16,6 +16,7 @@ import {
   useBase,
   useRouteMission,
 } from "@/components/pickup-parts";
+import { apart } from "@/lib/apart";
 import type { Mission } from "@/lib/data";
 import { DeliveryDetail } from "@/screens/delivery-detail";
 import { finishedPath } from "@/lib/parcel-state";
@@ -57,9 +58,11 @@ export function PickupDetail({ mission }: { mission: Mission }) {
           {t("stop")}
         </h2>
         {stop.name === null ? null : (
-          <p className="font-display text-lg font-semibold">{stop.name}</p>
+          <p className="font-display text-lg font-semibold">
+            <bdi>{stop.name}</bdi>
+          </p>
         )}
-        <p>{`${stop.street}, ${stop.delegation}`}</p>
+        <p>{`${apart(stop.street)}, ${apart(stop.delegation)}`}</p>
         <CallButton mission={mission} />
         <p className="pt-1 text-sm font-semibold">{t("navigate")}</p>
         <Directions mission={mission} />

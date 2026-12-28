@@ -9,6 +9,7 @@ import { BigButton } from "@/components/big-button";
 import { DateTime, Money } from "@/components/format";
 import { useMissions } from "@/components/missions-provider";
 import { StepHeading } from "@/components/pickup-parts";
+import { apart } from "@/lib/apart";
 import { cashPort, type CashRefusal, type CashSession } from "@/lib/data";
 import { now } from "@/lib/clock";
 import { POLL_MS } from "@/lib/poll";
@@ -274,7 +275,9 @@ function Counted({
     <div className="flex flex-col gap-4">
       <h2 className="font-semibold">{t("countedTitle")}</h2>
       {session.countedBy === null ? null : (
-        <p className="text-sm text-muted">{t("countedBy", { name: session.countedBy.name })}</p>
+        <p className="text-sm text-muted">
+          {t("countedBy", { name: apart(session.countedBy.name) })}
+        </p>
       )}
       <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-2xl border border-line bg-surface p-4 text-sm">
         <dt className="text-muted">{t("declared")}</dt>
