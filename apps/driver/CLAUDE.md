@@ -376,3 +376,7 @@ D2 pickup and scan, D3 proof and location, D4 cash (the offline queue is done, L
 - No offline queue: an unsent text stays in the field (memory) and is never sent later by itself; a retry of the same text reuses its Idempotency-Key.
 - `/:locale/missions/:id/messages` (`screens/chat.tsx`), the button on AL09, and the notice in the shell (`components/chat-notice.tsx`, hidden while an offer waits; no sound, no vibration). No mockup of a chat screen exists (AL09's style).
 - The live event is tested with a fake in `chat-provider.test.tsx` (no e2e runs the app against a faked server). Not tried on a phone: the composer above the keyboard in particular.
+
+## Masked call (SUI-08)
+
+- `CallPort` (`lib/data/api/calls.ts`, `mock/calls.ts`, on the `missions` domain). `components/call-button.tsx` on AL06 and AL09 shows only when `mission.canCall`; the driver's phone rings first and no number is ever on the screen. Offline: disabled, nothing is queued. The same key is sent again after a lost answer.

@@ -98,7 +98,10 @@ export function CallDriver({
         )
       ) : null}
       {/* always there while the button is, so that the news is announced; last, so no button of the row moves under it */}
-      <p role="status" className="order-last basis-full text-sm font-semibold text-ink empty:sr-only">
+      <p
+        role="status"
+        className="order-last basis-full text-sm font-semibold text-ink empty:sr-only"
+      >
         {ringing ? t("ringing") : null}
       </p>
       <Dialog

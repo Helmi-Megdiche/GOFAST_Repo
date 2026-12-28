@@ -57,6 +57,8 @@ AC01 to AC20 (base, home, order in five screens, confirmation, orders, tracking,
 - `screens/orders.tsx` (AC12), `order-detail.tsx` (AC13 running, AC14 over) and `order-rating.tsx` (AC15) compose pieces exported by `@/components/account/order-detail` and `orders-list`: change the piece, not a copy.
 - `lib/orders-url.ts`: no `?statut=` is "En cours" (`statut=toutes` is "Toutes"); the app's "En cours" keeps a failed pickup (`forApp`).
 
+- SUI-08: the driver's row has a call button (`CallDriver` from the website) when the server says `can_call`. Nothing dials from the phone: the server rings both sides.
+
 ## On the phone (GH-609 to GH-617)
 - The clock is drawn over the page: a screen's top element takes `UNDER_CLOCK` (`components/screen-header.tsx`), or its text scrolls under the clock.
 - Android multiplies font sizes and line heights by the phone's text size (up to 2), not px or rem lengths: no fixed height around text. `e2e/phone-display.spec.ts` checks every screen of `screen-list.ts` at 1.3, 1.6 and 2.
