@@ -43,7 +43,7 @@ export function MatrixTab() {
               <Tr key={row} data-right={row}>
                 <th
                   scope="row"
-                  className="min-w-40 border-b border-row-line px-3.5 py-2 text-start font-medium text-ink"
+                  className="min-w-40 border-b border-row-line px-cell-x py-2 text-start font-medium text-ink"
                 >
                   {t(`rows.${row}`)}
                 </th>

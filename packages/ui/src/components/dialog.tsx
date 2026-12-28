@@ -67,7 +67,7 @@ export function Dialog({
       onCancel={(event) => {
         if (locked) event.preventDefault();
       }}
-      className={`m-auto ${wide ? "w-[min(880px,calc(100vw-32px))]" : "w-[min(420px,calc(100vw-32px))]"} rounded-xl border border-line bg-surface p-6 text-ink backdrop:bg-navy-deep/60`}
+      className={`m-auto ${wide ? "w-[min(880px,calc(100vw-32px))]" : "w-[min(420px,calc(100vw-32px))]"} rounded-xl border border-line bg-surface p-6 text-ink backdrop:bg-scrim`}
     >
       <h2 id={titleId} className="text-h4">
         {title}

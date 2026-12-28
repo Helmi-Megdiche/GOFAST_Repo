@@ -62,7 +62,7 @@
   --text-5xl: 44px;
   --text-5xl--line-height: 1.1;
 
-  --shadow-card: 0 12px 32px rgba(10, 13, 18, 0.35);
+  --shadow-card: var(--fg-shadow-card);
   --shadow-offset: 8px 8px 0 var(--fg-navy-deep);
 }
 
@@ -117,10 +117,14 @@
   --color-on-inverse-muted: var(--fg-on-inverse-muted);
   --color-accent-on-inverse: var(--fg-accent-on-inverse);
   --color-inverse-edge: var(--fg-inverse-edge);
+  --color-hero: var(--fg-hero);
+  --color-hero-edge: var(--fg-hero-edge);
+  --color-scrim: var(--fg-scrim);
   --color-sidebar: var(--fg-sidebar);
   --color-sidebar-edge: var(--fg-sidebar-edge);
   --color-selected: var(--fg-selected);
   --color-on-selected: var(--fg-on-selected);
+  --color-selected-edge: var(--fg-selected-edge);
   --color-solid: var(--fg-solid);
   --color-bar: var(--fg-bar);
   --color-bar-past: var(--fg-bar-past);

@@ -6,7 +6,7 @@ export type KpiTone = "default" | "alert" | "navy";
 const TONES: Record<KpiTone, string> = {
   default: "border-line bg-surface",
   alert: "border-danger-border bg-danger-tint",
-  navy: "border-inverse-edge bg-inverse text-on-inverse [--fg-muted:var(--fg-on-inverse-muted)]",
+  navy: "border-hero-edge bg-hero text-on-inverse [--fg-muted:var(--fg-on-inverse-muted)]",
 };
 
 export function KpiTile({

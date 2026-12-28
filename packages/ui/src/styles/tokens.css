@@ -66,13 +66,17 @@
   --fg-on-inverse: #ffffff;
   --fg-on-inverse-muted: #c9cfd9;
   --fg-accent-on-inverse: #ff9a57; /* orange text on navy */
-  --fg-inverse-edge: #2a303c; /* edge of a navy header or card: only seen in dark */
+  --fg-inverse-edge: #2a303c; /* edge of a navy header: only seen in dark */
+  /* The card with the main message of a page (navy). In dark, navy melts into the page: a surface with an orange edge. */
+  --fg-hero: #2a303c;
+  --fg-hero-edge: #2a303c;
   --fg-sidebar: #1b202a; /* back-office navigation (.ad-s) */
   --fg-sidebar-edge: #1b202a;
 
   /* ── Navy marks on light surfaces: they turn around in dark ── */
   --fg-selected: #2a303c; /* chosen chip (.chip.on) */
   --fg-on-selected: #ffffff;
+  --fg-selected-edge: #2a303c;
   --fg-solid: #2a303c; /* disc with white text: avatar, step number (.av.n) */
   --fg-bar: #2a303c; /* bar of a chart or a progress track (.prog.k) */
   --fg-bar-past: #8a93a3; /* the earlier period beside today's bars */
@@ -93,6 +97,11 @@
   --fg-google-hover: #f8f9fa;
   --fg-google-border: #747775;
   --fg-google-ink: #1f1f1f;
+
+  /* Behind an open dialog or menu. */
+  --fg-scrim: rgb(27 32 42 / 0.6);
+  /* What floats over the page. A shadow does not show on a dark page: there it is a line. */
+  --fg-shadow-card: 0 12px 32px rgb(10 13 18 / 0.35);
 
   color-scheme: light;
 }
@@ -148,14 +157,21 @@
     --fg-inverse-deep: #0d1016;
     --fg-inverse-line: #343c4a;
     --fg-inverse-edge: #343c4a;
+    --fg-hero: #1c222c;
+    --fg-hero-edge: #6b4a2c;
     --fg-sidebar: #141921;
     --fg-sidebar-edge: #343c4a;
 
-    --fg-selected: #f0721e;
-    --fg-on-selected: #1b202a;
+    /* Not orange (A01-Sombre): orange is for the one action of the page (Helmi, 28 Dec 2026). */
+    --fg-selected: #343c4a;
+    --fg-on-selected: #ffffff;
+    --fg-selected-edge: #aeb7c4;
     --fg-solid: #3b4352;
     --fg-bar: #aeb7c4;
     --fg-bar-past: #7a8392;
+
+    --fg-scrim: rgb(0 0 0 / 0.65);
+    --fg-shadow-card: 0 0 0 1px #566072;
 
     --fg-logo-navy: none;
     --fg-logo-white: block;
