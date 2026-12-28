@@ -6,7 +6,7 @@ describe("capacitor.config (GH-49: app id of the driver app)", () => {
 
   it("uses the ruled app id and no server override", () => {
     expect(config.appId).toBe("tn.gofast.driver");
-    expect(config.appName).toBe("GOFAST Livreur");
+    expect(config.appName).toBe("Apex Livreur");
     expect(config.server).toBeUndefined();
   });
 

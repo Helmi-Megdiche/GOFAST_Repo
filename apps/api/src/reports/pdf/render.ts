@@ -2,9 +2,9 @@ import { setImmediate } from "node:timers/promises";
 import PDFDocument from "pdfkit";
 import type { components } from "@fastgo/contract";
 import { formatDate } from "@fastgo/i18n/format";
-import ar from "@fastgo/i18n/messages/ar.json" with { type: "json" };
-import en from "@fastgo/i18n/messages/en.json" with { type: "json" };
-import fr from "@fastgo/i18n/messages/fr.json" with { type: "json" };
+import ar from "@fastgo/i18n/ar";
+import en from "@fastgo/i18n/en";
+import fr from "@fastgo/i18n/fr";
 import { PRINT_COLORS } from "@fastgo/ui/print-colors";
 import { canvas, open, type Box, type Style, type TextValue } from "../../pdf/canvas.ts";
 

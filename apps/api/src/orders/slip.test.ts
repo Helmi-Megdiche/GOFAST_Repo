@@ -1,6 +1,6 @@
 import { messages } from "@fastgo/i18n";
 import { formatMillimes } from "@fastgo/i18n/format";
-import fr from "@fastgo/i18n/messages/fr.json" with { type: "json" };
+import fr from "@fastgo/i18n/fr";
 import { describe, expect, it } from "vitest";
 import { render } from "../invoices/documents/render.ts";
 import { pdfPages, scanPdf, type Rect } from "../pdf/scan.test-util.ts";

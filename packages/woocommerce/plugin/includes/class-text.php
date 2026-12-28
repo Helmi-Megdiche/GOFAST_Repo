@@ -55,7 +55,7 @@ final class Text {
 	 */
 	public static function status( $status ) {
 		$names = array(
-			'received'            => __( 'Received by GOFAST', 'gofast-delivery' ),
+			'received'            => __( 'Received by __BRAND_SHORT__', 'gofast-delivery' ),
 			'confirmed'           => __( 'Confirmed', 'gofast-delivery' ),
 			'assigned'            => __( 'Driver assigned', 'gofast-delivery' ),
 			'pickup_failed'       => __( 'Pickup failed', 'gofast-delivery' ),
@@ -65,7 +65,7 @@ final class Text {
 			'partially_delivered' => __( 'Partially delivered', 'gofast-delivery' ),
 			'returned'            => __( 'Returned', 'gofast-delivery' ),
 			'lost'                => __( 'Lost', 'gofast-delivery' ),
-			'canceled'            => __( 'Canceled at GOFAST', 'gofast-delivery' ),
+			'canceled'            => __( 'Canceled at __BRAND_SHORT__', 'gofast-delivery' ),
 		);
 		return isset( $names[ $status ] ) ? $names[ $status ] : $status;
 	}
@@ -78,32 +78,32 @@ final class Text {
 	 */
 	public static function reason( $reason ) {
 		$texts = array(
-			'notConnected'                     => __( 'The shop is not connected to GOFAST. Open WooCommerce > GOFAST.', 'gofast-delivery' ),
-			'notReady'                         => __( 'Fill in the pickup address in WooCommerce > GOFAST.', 'gofast-delivery' ),
+			'notConnected'                     => __( 'The shop is not connected to __BRAND_SHORT__. Open WooCommerce > __BRAND_SHORT__.', 'gofast-delivery' ),
+			'notReady'                         => __( 'Fill in the pickup address in WooCommerce > __BRAND_SHORT__.', 'gofast-delivery' ),
 			'nothingToShip'                    => __( 'This order has nothing to deliver.', 'gofast-delivery' ),
 			'localPickup'                      => __( 'The customer collects this order in the shop.', 'gofast-delivery' ),
-			'country'                          => __( 'GOFAST delivers in Tunisia only.', 'gofast-delivery' ),
+			'country'                          => __( '__BRAND_SHORT__ delivers in Tunisia only.', 'gofast-delivery' ),
 			'phone'                            => __( 'The phone number is not a Tunisian number of 8 digits. Correct it in the order.', 'gofast-delivery' ),
 			'address'                          => __( 'The name, the address or the city of the recipient is missing.', 'gofast-delivery' ),
 			'codCurrency'                      => __( 'The amount to collect must be in Tunisian dinars.', 'gofast-delivery' ),
 			'noSlot'                           => __( 'No pickup time is open in the next two weeks. Check the pickup days and hours.', 'gofast-delivery' ),
 			'orderClosed'                      => __( 'The order is canceled, failed or refunded.', 'gofast-delivery' ),
 			'interrupted'                      => __( 'The sending was interrupted. Send the order again from the order actions.', 'gofast-delivery' ),
-			'key'                              => __( 'GOFAST refuses the key. It was revoked, or it is not the right one.', 'gofast-delivery' ),
-			'unknown'                          => __( 'GOFAST did not answer clearly: the delivery may exist already. Look in your GOFAST space before you send it again.', 'gofast-delivery' ),
-			'recipient.city:outOfZone'         => __( 'GOFAST does not know this city or does not deliver there. Choose the area below, then send the order again.', 'gofast-delivery' ),
-			'pickup.city:outOfZone'            => __( 'GOFAST does not pick up in this city. Correct it in WooCommerce > GOFAST.', 'gofast-delivery' ),
-			'account:phoneNotVerified'         => __( 'The person who created the key must verify their phone in the GOFAST space.', 'gofast-delivery' ),
-			'account:accountSuspended'         => __( 'Your GOFAST account is suspended.', 'gofast-delivery' ),
-			'payment_mode:contractRequired'    => __( 'Payment on account needs a contract approved by GOFAST.', 'gofast-delivery' ),
-			'payment_mode:invoiceOverdue'      => __( 'A GOFAST invoice is overdue: payment on account is stopped.', 'gofast-delivery' ),
-			'payment_mode:creditLimitExceeded' => __( 'Your GOFAST credit limit is reached.', 'gofast-delivery' ),
+			'key'                              => __( '__BRAND_SHORT__ refuses the key. It was revoked, or it is not the right one.', 'gofast-delivery' ),
+			'unknown'                          => __( '__BRAND_SHORT__ did not answer clearly: the delivery may exist already. Look in your __BRAND_SHORT__ space before you send it again.', 'gofast-delivery' ),
+			'recipient.city:outOfZone'         => __( '__BRAND_SHORT__ does not know this city or does not deliver there. Choose the area below, then send the order again.', 'gofast-delivery' ),
+			'pickup.city:outOfZone'            => __( '__BRAND_SHORT__ does not pick up in this city. Correct it in WooCommerce > __BRAND_SHORT__.', 'gofast-delivery' ),
+			'account:phoneNotVerified'         => __( 'The person who created the key must verify their phone in the __BRAND_SHORT__ space.', 'gofast-delivery' ),
+			'account:accountSuspended'         => __( 'Your __BRAND_SHORT__ account is suspended.', 'gofast-delivery' ),
+			'payment_mode:contractRequired'    => __( 'Payment on account needs a contract approved by __BRAND_SHORT__.', 'gofast-delivery' ),
+			'payment_mode:invoiceOverdue'      => __( 'An __BRAND_SHORT__ invoice is overdue: payment on account is stopped.', 'gofast-delivery' ),
+			'payment_mode:creditLimitExceeded' => __( 'Your __BRAND_SHORT__ credit limit is reached.', 'gofast-delivery' ),
 			'pickup.start_at:slotInvalid'      => __( 'The pickup time is not possible. Check the pickup days and hours.', 'gofast-delivery' ),
-			'parcels.0.weight_g:tooHeavy'      => __( 'The parcel is too heavy for GOFAST.', 'gofast-delivery' ),
-			'parcels:codAboveCeiling'          => __( 'The amount to collect is above the GOFAST limit.', 'gofast-delivery' ),
+			'parcels.0.weight_g:tooHeavy'      => __( 'The parcel is too heavy for __BRAND_SHORT__.', 'gofast-delivery' ),
+			'parcels:codAboveCeiling'          => __( 'The amount to collect is above the __BRAND_SHORT__ limit.', 'gofast-delivery' ),
 		);
 		return isset( $texts[ $reason ] )
 			? $texts[ $reason ]
-			: self::fill( __( 'GOFAST refused the order ({reason}).', 'gofast-delivery' ), array( 'reason' => $reason ) );
+			: self::fill( __( '__BRAND_SHORT__ refused the order ({reason}).', 'gofast-delivery' ), array( 'reason' => $reason ) );
 	}
 }

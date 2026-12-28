@@ -94,7 +94,7 @@ final class Sender {
 			return;
 		}
 		if ( ! in_array( $order->get_meta( self::STATUS ), array( 'delivered', 'returned', 'lost', 'canceled' ), true ) ) {
-			$order->add_order_note( __( 'This order was already sent to GOFAST. Cancel the delivery in your GOFAST space.', 'gofast-delivery' ) );
+			$order->add_order_note( __( 'This order was already sent to __BRAND_SHORT__. Cancel the delivery in your __BRAND_SHORT__ space.', 'gofast-delivery' ) );
 		}
 	}
 
@@ -120,7 +120,7 @@ final class Sender {
 	 * @param \WC_Order $order A sent order.
 	 */
 	private static function say_changed( \WC_Order $order ) {
-		$text = __( 'This order changed after it was sent. GOFAST keeps what it received, and the driver will collect {amount}. If that is wrong, cancel the delivery in your GOFAST space, then send the order again.', 'gofast-delivery' );
+		$text = __( 'This order changed after it was sent. __BRAND_SHORT__ keeps what it received, and the driver will collect {amount}. If that is wrong, cancel the delivery in your __BRAND_SHORT__ space, then send the order again.', 'gofast-delivery' );
 		$order->add_order_note( esc_html( Text::fill( $text, array( 'amount' => Text::money( $order->get_meta( self::COD ) ) ) ) ) );
 	}
 
@@ -377,8 +377,8 @@ final class Sender {
 		self::keep_link( $order, $made );
 		$order->save_meta_data();
 		$text = $test
-			? __( 'Sent to GOFAST as a test: {tracking}. No delivery was created. Price of a real one: {price}.', 'gofast-delivery' )
-			: __( 'Sent to GOFAST: {tracking}. Price of the delivery: {price}.', 'gofast-delivery' );
+			? __( 'Sent to __BRAND_SHORT__ as a test: {tracking}. No delivery was created. Price of a real one: {price}.', 'gofast-delivery' )
+			: __( 'Sent to __BRAND_SHORT__: {tracking}. Price of the delivery: {price}.', 'gofast-delivery' );
 		$order->add_order_note(
 			esc_html(
 				Text::fill(
@@ -459,11 +459,11 @@ final class Sender {
 				return;
 			}
 			$text = 'refused' === $new['status']
-				? __( 'The new price is refused. Nothing more is charged, the parcel stays at GOFAST and GOFAST will contact you.', 'gofast-delivery' )
-				: __( 'GOFAST weighed the parcel: the price of the delivery changes from {old} to {new}. The delivery waits until you answer.', 'gofast-delivery' );
+				? __( 'The new price is refused. Nothing more is charged, the parcel stays at __BRAND_SHORT__ and __BRAND_SHORT__ will contact you.', 'gofast-delivery' )
+				: __( '__BRAND_SHORT__ weighed the parcel: the price of the delivery changes from {old} to {new}. The delivery waits until you answer.', 'gofast-delivery' );
 		} elseif ( $was_open || $price !== $before ) {
 			$text = $new
-				? __( 'The new GOFAST price is accepted: {new}.', 'gofast-delivery' )
+				? __( 'The new __BRAND_SHORT__ price is accepted: {new}.', 'gofast-delivery' )
 				: __( 'Price of the delivery after weighing: {new}. No answer is expected.', 'gofast-delivery' );
 		} else {
 			return;
@@ -554,20 +554,20 @@ final class Sender {
 					$reason = Api::reason( $answer );
 					self::log( $order->get_id(), $reason );
 					if ( 'decision:notWaiting' === $reason ) {
-						$text = __( 'GOFAST no longer waits for an answer on this price.', 'gofast-delivery' );
+						$text = __( '__BRAND_SHORT__ no longer waits for an answer on this price.', 'gofast-delivery' );
 					} elseif ( 'decision:deliveryRunning' === $reason ) {
 						$text = __( 'A driver is on the way with this order. Accept the new price once this delivery is over.', 'gofast-delivery' );
 					} elseif ( 'total_millimes:quoteChanged' === $reason ) {
 						$text = __( 'The price changed since you opened the order. Your answer was not taken: check the new price, then choose again.', 'gofast-delivery' );
 					} elseif ( 429 === $status ) {
-						$text = __( 'GOFAST received too many requests. Your answer was not taken: try again in a few minutes.', 'gofast-delivery' );
+						$text = __( '__BRAND_SHORT__ received too many requests. Your answer was not taken: try again in a few minutes.', 'gofast-delivery' );
 					} elseif ( in_array( $status, array( 401, 403, 404 ), true ) ) {
 						// Another try does not help: the key was revoked, or it is of another company.
 						$text = Text::reason( 'key' );
 					} elseif ( 0 === $status ) {
-						$text = __( 'GOFAST did not answer. Check the price on the order before you answer again.', 'gofast-delivery' );
+						$text = __( '__BRAND_SHORT__ did not answer. Check the price on the order before you answer again.', 'gofast-delivery' );
 					} else {
-						$text = __( 'Your answer could not be sent to GOFAST. Try again in a few minutes.', 'gofast-delivery' );
+						$text = __( 'Your answer could not be sent to __BRAND_SHORT__. Try again in a few minutes.', 'gofast-delivery' );
 					}
 					$order->add_order_note( esc_html( $text ) );
 				}
@@ -577,7 +577,7 @@ final class Sender {
 		);
 		$order = true === $done ? null : wc_get_order( $id );
 		if ( $order instanceof \WC_Order ) {
-			$order->add_order_note( esc_html__( 'Your answer could not be sent to GOFAST. Try again in a few minutes.', 'gofast-delivery' ) );
+			$order->add_order_note( esc_html__( 'Your answer could not be sent to __BRAND_SHORT__. Try again in a few minutes.', 'gofast-delivery' ) );
 		}
 	}
 
@@ -597,7 +597,7 @@ final class Sender {
 		}
 		$order = wc_get_order( $id );
 		if ( $order instanceof \WC_Order ) {
-			$order->add_order_note( __( 'The GOFAST status could not be read. Try again in a few minutes.', 'gofast-delivery' ) );
+			$order->add_order_note( __( 'The __BRAND_SHORT__ status could not be read. Try again in a few minutes.', 'gofast-delivery' ) );
 		}
 	}
 
@@ -640,7 +640,7 @@ final class Sender {
 			$order->save_meta_data();
 			return;
 		}
-		$note = Text::fill( __( 'GOFAST: {status}.', 'gofast-delivery' ), array( 'status' => Text::status( $status ) ) );
+		$note = Text::fill( __( '__BRAND_SHORT__: {status}.', 'gofast-delivery' ), array( 'status' => Text::status( $status ) ) );
 		$to   = self::shop_status( $order, $status );
 		if ( '' === $to ) {
 			$order->save_meta_data();
@@ -766,7 +766,7 @@ final class Sender {
 		$order->update_meta_data( self::STATE, 'unknown' === $reason ? 'unknown' : 'refused' );
 		$order->update_meta_data( self::REASON, $reason );
 		$order->save_meta_data();
-		$order->add_order_note( esc_html( Text::fill( __( 'Not sent to GOFAST. {reason}', 'gofast-delivery' ), array( 'reason' => Text::reason( $reason ) ) ) ) );
+		$order->add_order_note( esc_html( Text::fill( __( 'Not sent to __BRAND_SHORT__. {reason}', 'gofast-delivery' ), array( 'reason' => Text::reason( $reason ) ) ) ) );
 		return true;
 	}
 

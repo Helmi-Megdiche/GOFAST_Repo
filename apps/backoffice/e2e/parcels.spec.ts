@@ -541,14 +541,14 @@ test("T44 DR10 hand back with GOFAST at fault is free and needs a reason; a cut 
     act: (_, n) => (n === 0 ? "abort" : ok()),
   });
   await button(page, "Rendu à l'expéditeur").click();
-  await dialog(page).getByText("Faute de GOFAST", { exact: true }).click();
-  await expect(dialog(page)).toContainText("Retour gratuit : GOFAST est en tort.");
+  await dialog(page).getByText("Faute d'Apex Express", { exact: true }).click();
+  await expect(dialog(page)).toContainText("Retour gratuit : Apex Express est en tort.");
   const send = dialog(page).getByRole("button", { name: "Confirmer la remise" });
   await send.click();
   await expect(dialog(page)).toContainText("Indiquez ce qui s'est passé.");
   expect(writes(api)).toEqual([]);
   await dialog(page)
-    .getByLabel(/Ce que GOFAST a mal fait/)
+    .getByLabel(/Ce qu'Apex Express a mal fait/)
     .fill("Mauvaise adresse saisie");
   await send.click();
   await expect(dialog(page)).toContainText("ne répond pas");

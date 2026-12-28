@@ -149,7 +149,7 @@ test("GES-01 DR15: errors, then the exact body, and the same key after a cut", a
   await page.goto("/fr/contrats/grilles/nouvelle");
   const group = (n: number) => page.getByRole("group", { name: `Ligne ${n}`, exact: true });
   await expect(group(4)).toBeVisible();
-  await expect(group(3).getByRole("textbox", { name: "Emballage GOFAST (TND)" })).toHaveValue(
+  await expect(group(3).getByRole("textbox", { name: "Emballage Apex Express (TND)" })).toHaveValue(
     "0,500",
   );
   await expect(page.getByRole("textbox", { name: "Poids inclus (kg)" })).toHaveValue("5");

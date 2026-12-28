@@ -65,7 +65,7 @@ test("GH-162: an account page carries the same headers", async ({ page }) => {
 });
 
 test("GH-162: static files are not given the page policy", async ({ request }) => {
-  const response = await request.get("/brand/logo-dark.png");
+  const response = await request.get("/brand/logo-dark.svg");
   expect(response.status()).toBe(200);
   expect(response.headers()["content-security-policy"]).toBeUndefined();
 });

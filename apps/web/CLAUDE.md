@@ -12,7 +12,7 @@ Playwright + axe-core for end-to-end checks. Everything runs on mock data for no
 
 ```
 apps/web/
-├─ public/brand/            logo-dark.png (navy backgrounds), logo-light.png (light backgrounds), TEMP app icons (icon-192, icon-512, icon-maskable-512, apple-touch-icon)
+├─ public/brand/            logo-dark.svg (navy backgrounds), logo-light.svg (light backgrounds), TEMP app icons (icon-192, icon-512, icon-maskable-512, apple-touch-icon)
 ├─ public/sw.js             web push worker (IP02): push and notificationclick only, no fetch handler, no cache
 ├─ public/examples/         bon-de-commande-exemple.pdf (W16 sample slip, marked EXEMPLE, fake data)
 ├─ e2e/                     Playwright tests (ui, routing, public-site, order-flow, auth) + helpers.ts

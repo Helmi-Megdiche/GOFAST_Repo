@@ -10,7 +10,7 @@ import {
   type Page,
   type Response,
 } from "@playwright/test";
-import fr from "@fastgo/i18n/messages/fr.json";
+import fr from "@fastgo/i18n/fr";
 import { formatMillimes } from "@fastgo/i18n/format";
 import { openForm } from "../e2e/helpers";
 import {

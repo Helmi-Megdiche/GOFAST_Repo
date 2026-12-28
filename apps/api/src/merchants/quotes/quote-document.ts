@@ -1,7 +1,7 @@
 import { formatDate } from "@fastgo/i18n/format";
-import ar from "@fastgo/i18n/messages/ar.json" with { type: "json" };
-import en from "@fastgo/i18n/messages/en.json" with { type: "json" };
-import fr from "@fastgo/i18n/messages/fr.json" with { type: "json" };
+import ar from "@fastgo/i18n/ar";
+import en from "@fastgo/i18n/en";
+import fr from "@fastgo/i18n/fr";
 import {
   code,
   money,

@@ -1,9 +1,9 @@
 import { Logger } from "@nestjs/common";
 import { sql } from "drizzle-orm";
 import { formatDate, formatMillimes } from "@fastgo/i18n/format";
-import ar from "@fastgo/i18n/messages/ar.json" with { type: "json" };
-import en from "@fastgo/i18n/messages/en.json" with { type: "json" };
-import fr from "@fastgo/i18n/messages/fr.json" with { type: "json" };
+import ar from "@fastgo/i18n/ar";
+import en from "@fastgo/i18n/en";
+import fr from "@fastgo/i18n/fr";
 import type { SmsSender } from "../auth/sms.ts";
 import type { Db } from "../db/index.ts";
 import { MailHeldError, NotSentError } from "../mail/not-sent.ts";

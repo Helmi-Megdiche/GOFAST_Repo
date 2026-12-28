@@ -29,9 +29,9 @@ describe.each(locales)("FE-13 manifest (%s)", (locale) => {
     }
   });
 
-  it("brand name is GOFAST", () => {
-    expect(manifest.name).toBe("GOFAST");
-    expect(manifest.short_name).toBe("GOFAST");
+  it("brand name is the product's, the short one under the icon", () => {
+    expect(manifest.name).toBe("Apex Express Delivery");
+    expect(manifest.short_name).toBe("Apex Express");
   });
 
   it("uses the shared colors", () => {

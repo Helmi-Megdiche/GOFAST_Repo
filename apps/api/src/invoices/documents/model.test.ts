@@ -46,7 +46,7 @@ describe("ESP-05: the invoice", () => {
       ["Timbre fiscal", "[TIMBRE]"],
       ["Total TTC", nb("8,000 TND")],
     ]);
-    expect(m.seller.lines.map((l) => l.text)).toEqual(["GOFAST", "[ADRESSE]"]);
+    expect(m.seller.lines.map((l) => l.text)).toEqual(["Apex Express Delivery", "[ADRESSE]"]);
     expect(m.seller.taxId?.value.text).toBe("[MATRICULE]");
     expect(m.footer).toBe("[MENTIONS LÉGALES]");
     expect(m.fileName).toBe("FAC-2026-0000001.pdf");

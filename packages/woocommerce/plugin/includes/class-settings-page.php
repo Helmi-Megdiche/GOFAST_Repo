@@ -32,7 +32,7 @@ final class Settings_Page {
 
 	/** Adds the page to the WooCommerce menu. */
 	public static function menu() {
-		add_submenu_page( 'woocommerce', 'GOFAST', 'GOFAST', self::CAP, self::SLUG, array( __CLASS__, 'render' ) );
+		add_submenu_page( 'woocommerce', '__BRAND_SHORT__', '__BRAND_SHORT__', self::CAP, self::SLUG, array( __CLASS__, 'render' ) );
 	}
 
 	/** The address of the page. */
@@ -99,17 +99,17 @@ final class Settings_Page {
 	 */
 	private static function notice( $code ) {
 		$texts = array(
-			'connected'        => array( true, __( 'The shop is connected to GOFAST.', 'gofast-delivery' ) ),
-			'disconnected'     => array( true, __( 'The shop is no longer connected to GOFAST.', 'gofast-delivery' ) ),
-			'disconnectedHere' => array( true, __( 'The key is erased here, but GOFAST did not answer. Delete the webhook of this shop in your GOFAST space.', 'gofast-delivery' ) ),
+			'connected'        => array( true, __( 'The shop is connected to __BRAND_SHORT__.', 'gofast-delivery' ) ),
+			'disconnected'     => array( true, __( 'The shop is no longer connected to __BRAND_SHORT__.', 'gofast-delivery' ) ),
+			'disconnectedHere' => array( true, __( 'The key is erased here, but __BRAND_SHORT__ did not answer. Delete the webhook of this shop in your __BRAND_SHORT__ space.', 'gofast-delivery' ) ),
 			'saved'            => array( true, __( 'Settings saved.', 'gofast-delivery' ) ),
-			'badKey'           => array( false, __( 'This is not a GOFAST key. A key starts with fg_live_ or fg_test_.', 'gofast-delivery' ) ),
+			'badKey'           => array( false, __( 'This is not an __BRAND_SHORT__ key. A key starts with fg_live_ or fg_test_.', 'gofast-delivery' ) ),
 			'keyRefused'       => array( false, Text::reason( 'key' ) ),
-			'needAdmin'        => array( false, __( 'The key must be created by an administrator of your company at GOFAST.', 'gofast-delivery' ) ),
-			'needHttps'        => array( false, __( 'The address of your shop must start with https:// so that GOFAST can send the statuses.', 'gofast-delivery' ) ),
-			'urlRefused'       => array( false, __( 'GOFAST cannot send the statuses to this shop: its address must be public, with a domain name and no port number.', 'gofast-delivery' ) ),
-			'tooManyWebhooks'  => array( false, __( 'Your company has too many webhooks at GOFAST. Delete one in your GOFAST space.', 'gofast-delivery' ) ),
-			'noAnswer'         => array( false, __( 'GOFAST does not answer. Try again in a few minutes.', 'gofast-delivery' ) ),
+			'needAdmin'        => array( false, __( 'The key must be created by an administrator of your company at __BRAND_SHORT__.', 'gofast-delivery' ) ),
+			'needHttps'        => array( false, __( 'The address of your shop must start with https:// so that __BRAND_SHORT__ can send the statuses.', 'gofast-delivery' ) ),
+			'urlRefused'       => array( false, __( '__BRAND_SHORT__ cannot send the statuses to this shop: its address must be public, with a domain name and no port number.', 'gofast-delivery' ) ),
+			'tooManyWebhooks'  => array( false, __( 'Your company has too many webhooks at __BRAND_SHORT__. Delete one in your __BRAND_SHORT__ space.', 'gofast-delivery' ) ),
+			'noAnswer'         => array( false, __( '__BRAND_SHORT__ does not answer. Try again in a few minutes.', 'gofast-delivery' ) ),
 			'needAddress'      => array( false, __( 'Not saved: the pickup address and its area are needed.', 'gofast-delivery' ) ),
 			'badHours'         => array( false, __( 'Not saved: choose at least one day, and an end time after the start time.', 'gofast-delivery' ) ),
 			'badWeight'        => array( false, __( 'Not saved: the usual weight must be at least 1 gram.', 'gofast-delivery' ) ),
@@ -140,7 +140,7 @@ final class Settings_Page {
 		}
 		?>
 		<div class="wrap">
-			<h1>GOFAST</h1>
+			<h1>__BRAND_SHORT__</h1>
 			<?php if ( $notice ) : ?>
 				<div class="notice <?php echo $notice[0] ? 'notice-success' : 'notice-error'; ?>" role="<?php echo $notice[0] ? 'status' : 'alert'; ?>"><p><?php echo esc_html( $notice[1] ); ?></p></div>
 			<?php endif; ?>
@@ -156,12 +156,12 @@ final class Settings_Page {
 					<code dir="ltr"><?php echo esc_html( 'fg_' . $c['mode'] . '_…' . substr( $c['key'], -4 ) ); ?></code>
 				</p>
 			<?php else : ?>
-				<p><?php esc_html_e( 'Create a key in your GOFAST space (API and webhooks), then paste it here. Start with a test key.', 'gofast-delivery' ); ?></p>
+				<p><?php esc_html_e( 'Create a key in your __BRAND_SHORT__ space (API and webhooks), then paste it here. Start with a test key.', 'gofast-delivery' ); ?></p>
 			<?php endif; ?>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<input type="hidden" name="action" value="gofast_connect">
 				<?php wp_nonce_field( 'gofast_connect' ); ?>
-				<label for="gofast_key"><?php echo $c ? esc_html__( 'Another key', 'gofast-delivery' ) : esc_html__( 'GOFAST key', 'gofast-delivery' ); ?></label>
+				<label for="gofast_key"><?php echo $c ? esc_html__( 'Another key', 'gofast-delivery' ) : esc_html__( '__BRAND_SHORT__ key', 'gofast-delivery' ); ?></label>
 				<input type="password" id="gofast_key" name="gofast_key" class="regular-text" dir="ltr" autocomplete="off" required>
 				<?php submit_button( __( 'Connect', 'gofast-delivery' ), $c ? 'secondary' : 'primary', 'submit', false ); ?>
 			</form>
@@ -336,7 +336,7 @@ final class Settings_Page {
 					<tr>
 						<th scope="row"><?php esc_html_e( 'Sending', 'gofast-delivery' ); ?></th>
 						<td><label><input type="checkbox" name="gofast[auto]" value="1" <?php checked( ! empty( $s['auto'] ) ); ?>> <?php esc_html_e( 'Send each order by itself when it becomes "Processing"', 'gofast-delivery' ); ?></label>
-						<p class="description"><?php esc_html_e( 'Otherwise open the order and choose "Send to GOFAST" in the order actions.', 'gofast-delivery' ); ?></p></td>
+						<p class="description"><?php esc_html_e( 'Otherwise open the order and choose "Send to __BRAND_SHORT__" in the order actions.', 'gofast-delivery' ); ?></p></td>
 					</tr>
 				</table>
 				<?php submit_button( __( 'Save', 'gofast-delivery' ) ); ?>
