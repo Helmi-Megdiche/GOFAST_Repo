@@ -234,6 +234,16 @@ export const TRACKING_LIMITS = {
 } as const;
 
 /**
+ * PROVISIONAL (#733, not in the cahier): the orders one customer places in 24 h, a private account or a company (all its members).
+ * Phone orders of staff, the lines of a file (their own limit) and the worker's recurring orders are not counted. A guest order
+ * is not counted either: it takes an SMS code each time, and a phone gets few a day.
+ */
+export const ORDER_LIMITS = {
+  individual: { limit: 30, windowMs: 24 * 60 * 60_000 },
+  company: { limit: 2_000, windowMs: 24 * 60 * 60_000 },
+} as const;
+
+/**
  * The print of the order's body, kept on the order with its idempotency scope (R202). The same key with another body must never
  * be answered with the order of the first one, even in the hours between the expiry of the key and its purge.
  */
@@ -540,6 +550,8 @@ export class OrdersService {
       confirmationEmail?: boolean;
       shopReference?: string;
       recurring?: OrderPlan["recurring"];
+      /** #733: a line of a file, which has its own limit. */
+      uncounted?: boolean;
     },
   ): Promise<OrderOut> {
     // BO-04, DR04: `customer_id` is the staff's. Checked first: a customer never reaches a read with it, and staff cannot order for nobody.
@@ -566,15 +578,25 @@ export class OrdersService {
     const { at, quote, codMillimes, account, customer, needsProof, returnFeeApplies } = admitted;
     const proofId = body.phone_check_id ?? null;
 
+    // #733: counted after every refusal and before the proof is spent; given back when nothing is written. The worker's
+    // recurring orders (`agree: false`) are left out: refused, a day could pass with no order.
+    const giveBack =
+      !phone && !ctx.uncounted && ctx.recurring?.agree !== false
+        ? await this.countOrder(actor)
+        : undefined;
+
     // 6. The proof, last of all the refusals. A proof for another sender phone lets this order through; the
     // account is marked verified only when the proved phone is the account's own.
     if (needsProof && proofId) {
       // RV-22: a spent proof is never restored. A database failure after this costs the user one more SMS; restoring it could let one proof be used twice.
-      if (!(await this.d.checks.consume(proofId, body.sender.phone, "order")))
+      if (!(await this.d.checks.consume(proofId, body.sender.phone, "order"))) {
+        await giveBack?.();
         throw refuse("phone_check_id", "invalid");
+      }
     }
 
     return this.write(actor, body, ctx.scope, at, quote, codMillimes, {
+      giveBack,
       verifiedBefore: account.phoneVerified,
       markPhoneVerified: needsProof && proofId !== null && account.phone === body.sender.phone,
       returnFeeApplies,
@@ -583,6 +605,18 @@ export class OrdersService {
       shopReference: ctx.shopReference ?? null,
       recurring: ctx.recurring,
     });
+  }
+
+  /** #733: takes one place of the day's orders, or refuses with 429. Returns what gives the place back. */
+  private async countOrder(actor: Actor): Promise<() => Promise<void>> {
+    const { limit, windowMs } =
+      ORDER_LIMITS[actor.role === "merchant" ? "company" : "individual"];
+    const key = `rl:orders-day:${this.d.keys.mac("orders-day", actor.accountId)}`;
+    const giveBack = () => this.d.limiter.undo(key).catch(() => undefined);
+    const hit = await this.d.limiter.hit(key, limit, windowMs);
+    if (hit.allowed) return giveBack;
+    await giveBack();
+    throw new ApiError("TOO_MANY_ATTEMPTS", [], Math.max(1, Math.ceil(hit.retryAfterMs / 1000)));
   }
 
   /**
@@ -721,6 +755,8 @@ export class OrdersService {
       confirmationEmail: boolean;
       shopReference: string | null;
       recurring?: OrderPlan["recurring"];
+      /** #733: gives the day's place back. */
+      giveBack?: () => Promise<void>;
     },
   ): Promise<OrderOut> {
     const { port } = this.d;
@@ -739,6 +775,8 @@ export class OrdersService {
     try {
       return await port.insert(plan);
     } catch (error) {
+      // #733: nothing was written by this call, the order of the same key included
+      await phone.giveBack?.();
       if (!(error instanceof ScopeTaken) || !scope) throw error;
       // The same key created the order in another transaction: answer that order (R202).
       const done = await port.findByScope(actor, scope);

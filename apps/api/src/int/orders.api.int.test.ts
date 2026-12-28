@@ -12,6 +12,7 @@ import { authOptions } from "../auth/wiring.ts";
 import { Db } from "../db/index.ts";
 import { DbIdempotencyStore } from "../http/idempotency-db.ts";
 import { purgeExpiredIdempotency } from "../http/idempotency-purge.ts";
+import { ORDER_LIMITS } from "../orders/orders.service.ts";
 import { ordersOptions } from "../orders/wiring.ts";
 import { runTrackingSms } from "../orders/tracking-sms.ts";
 import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
@@ -1035,6 +1036,25 @@ describe("GH-22 R202 R203 R204: POST /v1/orders creates the order from the quote
     );
     expect(res.statusCode).toBe(201);
     expect(res.json()).toMatchObject({ status: "received", address_unconfirmed: true }); // never confirmed by the system
+  });
+});
+
+describe("#733: the orders of one customer in a day", () => {
+  it("past the limit: 429 with Retry-After and no order; the replay of an earlier key is still answered", async () => {
+    ip = "10.20.33.1";
+    const who = await customer();
+    const body = orderBody(await newQuote(), who);
+    const key = randomUUID();
+    expect((await place(who, body, key)).statusCode).toBe(201);
+    for (let i = 1; i < ORDER_LIMITS.individual.limit; i += 1)
+      expect((await place(who, body)).statusCode).toBe(201);
+    const before = await orders();
+    const over = await place(who, body);
+    expect([over.statusCode, over.json().error.code]).toEqual([429, "TOO_MANY_ATTEMPTS"]);
+    expect(Number(over.headers["retry-after"])).toBeGreaterThan(0);
+    expect(await orders()).toBe(before);
+    expect((await place(who, body, key)).statusCode).toBe(201);
+    expect(await orders()).toBe(before);
   });
 });
 

@@ -379,6 +379,8 @@ export class OrderImportsService {
             scope: scopeOfLine(line.out.line),
             // CLX1 PROVISIONAL: no confirmation e-mail per line of a file.
             confirmationEmail: false,
+            // #733: a file has its own limit
+            uncounted: true,
           });
           line.out = created(line.out, order);
         } catch (error) {
