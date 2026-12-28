@@ -1,6 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
 import { DELIVERY_PARCEL_COD, FIXTURE_DELIVERY_COD } from "../src/lib/data/fixtures/missions";
-import { LOCALES, devCash, goOnDuty, putMissions, signIn, text, type LocaleCase } from "./helpers";
+import {
+  LOCALES,
+  devCash,
+  goOnDuty,
+  putMissions,
+  scaleText,
+  signIn,
+  text,
+  type LocaleCase,
+} from "./helpers";
 
 /** AL12, AL16 and AL17: the big amounts, at their mockup size and under Android's largest text (WC5). */
 
@@ -41,27 +50,6 @@ const SCREENS = [
   { name: "LIV-09 AL16", testId: "cash-total", size: 36, open: openAl16 },
   { name: "LIV-09 AL17", testId: "declared", size: 44, open: openAl17 },
 ];
-
-/**
- * Android's text size multiplies every font size and line height (as in apps/client/e2e/phone-display.spec.ts). The spans inside the
- * amount's fitting box are left to inherit: a fixed size there would not follow the box, as a percentage does on a phone.
- */
-const doubleText = (page: Page, testId: string) =>
-  page.evaluate((id) => {
-    const elements = [
-      ...document.querySelectorAll<HTMLElement>(`body, body *:not([data-testid="${id}"] > span *)`),
-    ];
-    const read = elements.map((element) => {
-      const style = getComputedStyle(element);
-      return [parseFloat(style.fontSize), parseFloat(style.lineHeight)] as const;
-    });
-    elements.forEach((element, i) => {
-      const [size, line] = read[i]!;
-      element.style.fontSize = `${size * 2}px`;
-      // NaN is "normal", which follows the font size by itself.
-      if (!Number.isNaN(line)) element.style.lineHeight = `${line * 2}px`;
-    });
-  }, testId);
 
 /** What does not fit around the amount, in words. */
 const misfits = (page: Page, testId: string) =>
@@ -120,9 +108,8 @@ for (const locale of LOCALES.filter(({ code }) => code !== "en")) {
       await screen.open(page, locale, AMOUNT);
       await expect(page.locator(box)).toContainText("180");
 
-      await doubleText(page, screen.testId);
-      // The tab bar at this size is a separate matter.
-      await page.addStyleTag({ content: "nav { display: none !important }" });
+      // The spans inside the amount's fitting box inherit: a fixed size there would not follow the box.
+      await scaleText(page, { inherit: `${box} > span *` });
       await expect.poll(() => misfits(page, screen.testId)).toEqual([]);
       // Shrunk only as far as needed: the amount still fills its block.
       const filled = await page.locator(box).evaluate((element) => {

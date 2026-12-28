@@ -43,12 +43,10 @@ async function check(page: Page) {
   }
   await page.emulateMedia({ colorScheme: "light" });
   expect(await noOverflow(page)).toBeLessThanOrEqual(0);
-  // Twice the text size. Only the screen itself: the tab bar (not of this change) is wider than 360 px at that size, so it is left out.
-  const bare = await page.addStyleTag({ content: "nav { display: none !important }" });
+  // Twice the text size, in rem.
   await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
   expect(await noOverflow(page)).toBeLessThanOrEqual(0);
   await page.evaluate(() => (document.documentElement.style.fontSize = ""));
-  await bare.evaluate((style) => style.parentNode?.removeChild(style));
 }
 
 for (const locale of LOCALES) {

@@ -25,3 +25,14 @@
   --font-arabic: system-ui;
   --font-jetbrains-mono: ui-monospace;
 }
+
+/* The focused element is scrolled clear of the two sticky bars: the tab bar takes up to two rows with a large phone text (WC10).
+   Only with the keyboard: a tap on a button near the tab bar would scroll the page too. */
+html:has(#main + nav):has(:focus-visible) {
+  --tab-bar-room: calc(12.5rem + var(--inset-bottom));
+  scroll-padding-block: calc(3.5rem + var(--inset-top)) var(--tab-bar-room);
+}
+/* The tabs themselves are always in view: without this, a focused tab scrolls the page. */
+#main + nav a {
+  scroll-margin-bottom: calc(-1 * var(--tab-bar-room));
+}
