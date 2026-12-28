@@ -54,27 +54,36 @@ function ShellFrame() {
         <ChatNotice />
         <Outlet />
       </main>
+      {/* One row of four equal tabs while every name fits its quarter; with a large text size, two rows of two equal tabs, so that no
+          name is shrunk or cut and no target gets narrower (as apps/client does). A name still wider than its half wraps between words. */}
       {!isStep && (
         <nav
           aria-label={t("tabs.label")}
-          className="sticky bottom-0 z-30 grid flex-none grid-cols-4 border-t border-line bg-surface pb-[var(--inset-bottom)]"
+          className="sticky bottom-0 z-30 flex flex-none flex-wrap border-t border-line bg-surface pb-[var(--inset-bottom)]"
         >
-          {TABS.map((tab) => (
-            <NavLink
-              key={tab.to}
-              to={`/${locale}/${tab.to}`}
-              className="group flex h-20 flex-col items-center justify-center gap-1 text-xs font-medium text-muted aria-[current=page]:font-semibold aria-[current=page]:text-ink"
+          {[TABS.slice(0, 2), TABS.slice(2)].map((pair) => (
+            <div
+              key={pair[0]!.to}
+              className="grid min-w-[50%] grow basis-[max-content] grid-cols-2"
             >
-              <span
-                className={cn(
-                  "flex h-8 w-16 items-center justify-center rounded-full",
-                  "group-aria-[current=page]:bg-orange-light",
-                )}
-              >
-                <Icon name={tab.icon} />
-              </span>
-              {t(`tabs.${tab.label}`)}
-            </NavLink>
+              {pair.map((tab) => (
+                <NavLink
+                  key={tab.to}
+                  to={`/${locale}/${tab.to}`}
+                  className="group flex min-h-20 flex-col items-center justify-center gap-1 text-center text-xs font-medium text-muted aria-[current=page]:font-semibold aria-[current=page]:text-ink"
+                >
+                  <span
+                    className={cn(
+                      "flex h-8 w-16 items-center justify-center rounded-full",
+                      "group-aria-[current=page]:bg-orange-light",
+                    )}
+                  >
+                    <Icon name={tab.icon} />
+                  </span>
+                  {t(`tabs.${tab.label}`)}
+                </NavLink>
+              ))}
+            </div>
           ))}
         </nav>
       )}

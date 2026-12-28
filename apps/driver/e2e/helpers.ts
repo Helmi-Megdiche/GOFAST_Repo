@@ -60,6 +60,33 @@ export function fill(message: string, params: Record<string, string>): string {
 export const noOverflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
+/**
+ * Android's text size multiplies every font size and line height; px and rem lengths stay (as in
+ * apps/client/e2e/phone-display.spec.ts). Twice is its largest. Once per page load. `inherit` names elements left without a size of
+ * their own, so that they follow their parent, as a percentage does on a phone.
+ */
+export const scaleText = (page: Page, { times = 2, inherit = "" } = {}) =>
+  page.evaluate(
+    ({ times, skip }) => {
+      const elements = [
+        ...document.querySelectorAll<HTMLElement>(
+          skip ? `body, body *:not(${skip})` : "body, body *",
+        ),
+      ];
+      const read = elements.map((element) => {
+        const style = getComputedStyle(element);
+        return [parseFloat(style.fontSize), parseFloat(style.lineHeight)] as const;
+      });
+      elements.forEach((element, i) => {
+        const [size, line] = read[i]!;
+        element.style.fontSize = `${size * times}px`;
+        // NaN is "normal", which follows the font size by itself.
+        if (!Number.isNaN(line)) element.style.lineHeight = `${line * times}px`;
+      });
+    },
+    { times, skip: inherit },
+  );
+
 /** As tall as the page, so that the tab bar hides no row from axe (a half-covered target reads as too small). */
 export const wholePage = async (page: Page) =>
   page.setViewportSize({
