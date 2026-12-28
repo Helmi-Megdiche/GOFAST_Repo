@@ -57,7 +57,7 @@ import { useSession } from "../session";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { MoreFooter, usePagedList } from "../list";
-import { PaymentStatusBadge, ReceiptLink, useRefusalText, useStep } from "./shared";
+import { PaymentStatusBadge, ReceiptLink, useEntryStep, useRefusalText, useStep } from "./shared";
 import { useAddressFilters } from "../use-address-filters";
 
 type Notice = "saved" | "savedNoProof" | "proofAdded" | "canceled";
@@ -81,7 +81,7 @@ export function PaymentsScreen() {
   // A saved payment starts a clean form.
   const [round, setRound] = useState(0);
   const query = paymentQuery(filters);
-  const { answer, reload } = useRead(
+  const { answer, reload, refresh } = useRead(
     (client) => fetchPayments(client, query),
     paymentFiltersToSearch({ ...filters, invoice: "" }),
   );
@@ -148,6 +148,7 @@ export function PaymentsScreen() {
           // A saved payment starts a new form; so does another invoice number in the address.
           key={`${filters.invoice}#${round}`}
           prefill={filters.invoice}
+          onNotSaved={refresh}
           onSaved={(proofFailed) => {
             setNotice(proofFailed ? "savedNoProof" : "saved");
             setRound((n) => n + 1);
@@ -434,9 +435,12 @@ type Found =
 
 function PaymentForm({
   prefill,
+  onNotSaved,
   onSaved,
 }: {
   prefill: string;
+  /** Refused, or the answer is lost: the list says if the payment is there. */
+  onNotSaved: () => void;
   onSaved: (proofFailed: boolean) => void;
 }) {
   const t = useTranslations("backoffice.payments.form");
@@ -455,7 +459,7 @@ function PaymentForm({
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [problem, setProblem] = useState<"invoice" | "amount" | "date" | "reference" | null>(null);
-  const create = useStep<Payment>();
+  const create = useEntryStep<Payment>();
   const proof = useStep<Payment>();
   const typed = number.trim().toUpperCase();
 
@@ -496,6 +500,8 @@ function PaymentForm({
   const shownAmount = amountTouched ? amount : dueText;
 
   const busy = create.busy || proof.busy;
+  // Changed values would enter a second payment while the first may be saved (R202): they wait for the API's answer.
+  const locked = busy || create.unsure;
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (found.state !== "ok") return setProblem("invoice");
@@ -525,7 +531,7 @@ function PaymentForm({
           key,
         ),
     );
-    if (!payment) return;
+    if (!payment) return onNotSaved();
     // The payment is saved. A proof that fails now does not undo it: the row offers the upload again.
     const proofDone = file
       ? await proof.run(`${payment.id}\n${file.name}\n${file.size}`, (c, key) =>
@@ -558,6 +564,7 @@ function PaymentForm({
             spellCheck={false}
             placeholder="FAC-2026-0000001"
             value={number}
+            disabled={locked}
             onChange={(e) => setNumber(e.target.value)}
           />
         </Field>
@@ -589,6 +596,7 @@ function PaymentForm({
               inputMode="decimal"
               autoComplete="off"
               value={shownAmount}
+              disabled={locked}
               onChange={(e) => {
                 setAmountTouched(true);
                 setAmount(e.target.value);
@@ -596,7 +604,11 @@ function PaymentForm({
             />
           </Field>
           <Field label={t("mode")} required>
-            <Select value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>
+            <Select
+              value={method}
+              disabled={locked}
+              onChange={(e) => setMethod(e.target.value as PaymentMethod)}
+            >
               {PAYMENT_METHODS.map((m) => (
                 <option key={m} value={m}>
                   {methods(m)}
@@ -616,6 +628,7 @@ function PaymentForm({
               dir="ltr"
               max={today}
               value={date}
+              disabled={locked}
               onChange={(e) => setDate(e.target.value)}
             />
           </Field>
@@ -629,6 +642,7 @@ function PaymentForm({
               dir="ltr"
               autoComplete="off"
               value={reference}
+              disabled={locked}
               onChange={(e) => setReference(e.target.value)}
             />
           </Field>

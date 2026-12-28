@@ -21,6 +21,12 @@ const PROVES_NOTHING: readonly string[] = ["busy", "forbidden", ...UNAVAILABLE_R
 /** R202: does this refusal end the attempt? Then the next send takes a new Idempotency-Key; else the retry keeps its key. */
 export const endsAttempt = (refusal: string): boolean => !PROVES_NOTHING.includes(refusal);
 
+/** R202: may an earlier send have written, after this answer? `before` is what was known until now. While it may, other content would be a second write. */
+export const unsureAfter = (before: boolean, answer: string): boolean =>
+  answer === "unavailable" || (UNAVAILABLE_REFUSALS as readonly string[]).includes(answer)
+    ? true
+    : before && !endsAttempt(answer);
+
 export function unavailableRefusalOf(body: unknown): UnavailableRefusal {
   const fields = (body as { error?: { fields?: { reason?: string }[] } } | undefined)?.error
     ?.fields;
