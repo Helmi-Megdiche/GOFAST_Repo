@@ -6838,7 +6838,7 @@
           "lat": "Latitude",
           "lng": "Longitude",
           "addressHint": "{max} caractères au plus. La page de contact affiche ce texte tel quel.",
-          "pointHint": "Vous pouvez coller « 36.80650, 10.18150 » dans la latitude : les deux champs se remplissent.",
+          "pointHint": "Vous pouvez coller « <pair></pair> » dans la latitude : les deux champs se remplissent.",
           "mapHelp": "Touchez la carte pour placer le repère sur le siège, puis faites-le glisser.",
           "mapLabel": "Carte : siège",
           "pin": "Repère du siège. Les flèches le déplacent, avec Maj pour aller plus vite."

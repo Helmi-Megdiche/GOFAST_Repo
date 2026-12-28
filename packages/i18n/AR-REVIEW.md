@@ -5856,7 +5856,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.settings.request.place.mapHelp` | المس الخريطة لوضع العلامة على المقر، ثم اسحبها. | Touchez la carte pour placer le repère sur le siège, puis faites-le glisser. | [ ] |
 | `backoffice.settings.request.place.mapLabel` | الخريطة: المقر | Carte : siège | [ ] |
 | `backoffice.settings.request.place.pin` | علامة المقر. تحرّكها مفاتيح الأسهم، ومع Shift تتحرك أسرع. | Repère du siège. Les flèches le déplacent, avec Maj pour aller plus vite. | [ ] |
-| `backoffice.settings.request.place.pointHint` | يمكنك لصق «36.80650, 10.18150» في خانة خط العرض فتُملأ الخانتان. | Vous pouvez coller « 36.80650, 10.18150 » dans la latitude : les deux champs se remplissent. | [ ] |
+| `backoffice.settings.request.place.pointHint` | يمكنك لصق «<pair></pair>» في خانة خط العرض فتُملأ الخانتان. | Vous pouvez coller « <pair></pair> » dans la latitude : les deux champs se remplissent. | [ ] |
 | `backoffice.settings.request.pointInvalid` | أدخل الدرجات، مثلًا 36.80650. | Saisissez des degrés, par exemple 36.80650. | [ ] |
 | `backoffice.settings.request.pointRequired` | أدخل خط العرض وخط الطول. | Indiquez la latitude et la longitude. | [ ] |
 | `backoffice.settings.request.required` | أدخل قيمة. | Saisissez une valeur. | [ ] |

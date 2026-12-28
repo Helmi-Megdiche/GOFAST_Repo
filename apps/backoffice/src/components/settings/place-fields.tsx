@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Field, Input, Textarea } from "@fastgo/ui";
+import { Field, Input, Ltr, Textarea } from "@fastgo/ui";
 import { canDrawMap } from "@fastgo/ui/address";
 import {
   ADDRESS_MAX,
@@ -97,7 +97,9 @@ export function PlaceFields({
           </Field>
         ))}
       </div>
-      <p className="text-2xs text-muted">{t("place.pointHint")}</p>
+      <p className="text-2xs text-muted">
+        {t.rich("place.pointHint", { pair: () => <Ltr>36.80650, 10.18150</Ltr> })}
+      </p>
       {hasMap && !off ? (
         <div className="flex flex-col gap-1.5">
           <p className="text-2xs text-muted">{t("place.mapHelp")}</p>

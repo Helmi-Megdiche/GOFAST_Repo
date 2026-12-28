@@ -6838,7 +6838,7 @@
           "lat": "Latitude",
           "lng": "Longitude",
           "addressHint": "At most {max} characters. The contact page shows this text as written.",
-          "pointHint": "You can paste “36.80650, 10.18150” into the latitude: both fields are filled.",
+          "pointHint": "You can paste “<pair></pair>” into the latitude: both fields are filled.",
           "mapHelp": "Tap the map to place the marker on the head office, then drag it.",
           "mapLabel": "Map: head office",
           "pin": "Head office marker. The arrow keys move it, with Shift to go faster."
