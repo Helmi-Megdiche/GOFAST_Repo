@@ -785,6 +785,12 @@
       "waitSoon": "Trop de demandes. Réessayez dans quelques instants.",
       "unavailable": "La demande n'a pas pu être envoyée. Vous pouvez réessayer sans risque : elle ne sera enregistrée qu'une fois.",
       "keyReused": "Votre demande n'a pas pu être rapprochée d'un envoi précédent. Envoyez-la à nouveau : vous recevrez une référence."
+    },
+    "office": {
+      "title": "Plan d'accès",
+      "mapLabel": "Carte : notre siège",
+      "directions": "Itinéraire",
+      "newTab": "(nouvel onglet)"
     }
   },
   "driver": {
@@ -5923,7 +5929,8 @@
         "claim_flat_cap_millimes": "Indemnisation maximale sans valeur déclarée",
         "claim_reopen_days": "Délai pour rouvrir une réclamation (jours)",
         "claim_answer_hours": "Délai de réponse à une réclamation",
-        "driver_manager_phone": "Numéro que les livreurs appellent"
+        "driver_manager_phone": "Numéro que les livreurs appellent",
+        "head_office": "Adresse du siège"
       },
       "words": {
         "state_open": "Ouverte",
@@ -6740,7 +6747,8 @@
         "parcels": "Limites des colis et objets interdits",
         "claims": "Réclamations",
         "delivery": "Livraison",
-        "price": "Prix"
+        "price": "Prix",
+        "office": "Siège"
       },
       "lastChange": "Modifié le <date></date>",
       "initial": "Valeur de départ",
@@ -6817,7 +6825,24 @@
         },
         "textsHint": "1000 caractères au plus. Le site affiche ce texte tel quel.",
         "textsRequired": "Saisissez la liste dans les trois langues.",
-        "textsTooLong": "Ce texte dépasse 1000 caractères."
+        "textsTooLong": "Ce texte dépasse 1000 caractères.",
+        "noPlace": "Aucune adresse",
+        "addressRequired": "Saisissez l'adresse dans les trois langues.",
+        "addressTooLong": "Cette adresse dépasse 300 caractères.",
+        "pointRequired": "Indiquez la latitude et la longitude.",
+        "pointInvalid": "Saisissez des degrés, par exemple 36.80650.",
+        "place": {
+          "fr": "Adresse en français",
+          "ar": "Adresse en arabe",
+          "en": "Adresse en anglais",
+          "lat": "Latitude",
+          "lng": "Longitude",
+          "addressHint": "{max} caractères au plus. La page de contact affiche ce texte tel quel.",
+          "pointHint": "Vous pouvez coller « 36.80650, 10.18150 » dans la latitude : les deux champs se remplissent.",
+          "mapHelp": "Touchez la carte pour placer le repère sur le siège, puis faites-le glisser.",
+          "mapLabel": "Carte : siège",
+          "pin": "Repère du siège. Les flèches le déplacent, avec Maj pour aller plus vite."
+        }
       },
       "requests": {
         "viewsLabel": "Filtrer les demandes",

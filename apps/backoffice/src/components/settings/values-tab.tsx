@@ -15,7 +15,7 @@ import { DateTime } from "../format";
 import { Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import type { RequestTarget } from "./request-dialog";
-import { LocalText, SettingValueText, useSettingName } from "./shared";
+import { LocalText, SettingValueText, useSettingName, PointText, isWritten } from "./shared";
 
 async function load(client: Parameters<typeof fetchSettings>[0]) {
   const [settings, pending] = await Promise.all([fetchSettings(client), fetchAllPending(client)]);
@@ -107,7 +107,7 @@ function Row({
   const t = useTranslations("backoffice.settings");
   const name = useSettingName();
   const label = name(setting.setting);
-  const isText = setting.unit === "texts";
+  const isText = isWritten(setting.unit);
   return (
     <li
       data-setting={setting.setting}
@@ -120,6 +120,7 @@ function Row({
         {isText && setting.texts ? (
           <span className="w-full min-w-0 text-sm text-ink">
             <LocalText texts={setting.texts} />
+            <PointText point={setting.point} />
           </span>
         ) : (
           <span className="ms-auto text-base font-semibold text-ink">
@@ -135,7 +136,15 @@ function Row({
         // A text is too long for a badge.
         <Alert tone="warning">
           {t.rich("waiting", {
-            value: () => <LocalText texts={waiting.texts_after} empty={t("request.noTexts")} />,
+            value: () => (
+              <>
+                <LocalText
+                  texts={waiting.texts_after}
+                  empty={t(waiting.unit === "place" ? "request.noPlace" : "request.noTexts")}
+                />
+                <PointText point={waiting.point_after} />
+              </>
+            ),
           })}
         </Alert>
       ) : waiting ? (

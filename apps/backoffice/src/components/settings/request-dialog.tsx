@@ -12,11 +12,15 @@ import {
   formatTime,
   isDeliverySetting,
   isKeptSetting,
+  parseSettingPlace,
   parseSettingTexts,
   parseSettingValue,
   pendingFor,
   type SettingChange,
+  type PlaceDraft,
+  type PlaceField,
   type SettingChangeName,
+  type SettingPoint,
   type SettingRefusal,
   type SettingTexts,
   type TextLang,
@@ -25,14 +29,24 @@ import { Money, Name } from "../format";
 import { useRead } from "../orders/use-read";
 import { StepFields } from "../step-fields";
 import { useCreateStepWith } from "../use-step";
-import { AllTexts, LocalText, SettingValueText, useSettingName } from "./shared";
+import { PlaceFields } from "./place-fields";
+import {
+  AllTexts,
+  LocalText,
+  PointText,
+  SettingValueText,
+  isWritten,
+  useSettingName,
+} from "./shared";
 
 export type RequestTarget = {
   setting: SettingChangeName;
   unit: string;
   value: number | null;
-  /** The text in force, for the unit `texts`. */
+  /** The text in force, for the unit `texts`, or the address, for the unit `place`. */
   texts?: SettingTexts | null;
+  /** The point in force, for the unit `place`. */
+  point?: SettingPoint | null;
   nullable: boolean;
   minimum: number;
   maximum: number;
@@ -48,7 +62,11 @@ type FieldProblem =
   | "outOfBounds"
   | "unchanged"
   | "textsRequired"
-  | "textsTooLong";
+  | "textsTooLong"
+  | "addressRequired"
+  | "addressTooLong"
+  | "pointRequired"
+  | "pointInvalid";
 const UNITS = [
   "millimes",
   "percent",
@@ -66,7 +84,11 @@ const UNITS = [
   "phone",
 ] as const;
 /** What the box that takes the value away says, by unit. */
-const OFF_LABELS: Record<string, "noPeriod" | "noLimit" | "noTime" | "noTexts" | "noPhone"> = {
+const OFF_LABELS: Record<
+  string,
+  "noPeriod" | "noLimit" | "noTime" | "noTexts" | "noPhone" | "noPlace"
+> = {
+  place: "noPlace",
   months: "noPeriod",
   grams: "noLimit",
   centimeters: "noLimit",
@@ -75,6 +97,12 @@ const OFF_LABELS: Record<string, "noPeriod" | "noLimit" | "noTime" | "noTexts" |
   phone: "noPhone",
 };
 const NO_TEXTS: SettingTexts = { fr: "", ar: "", en: "" };
+/** The fields of an address as they open: what is in force. */
+const placeOf = ({ texts, point }: RequestTarget): PlaceDraft => ({
+  ...(texts ?? NO_TEXTS),
+  lat: point ? String(point.lat) : "",
+  lng: point ? String(point.lng) : "",
+});
 
 /**
  * "Demander un changement" (DR34, CC3), for a setting, a surcharge value or a credit ceiling. It stays mounted, so a cut keeps the key for
@@ -100,6 +128,10 @@ export function RequestDialog({
   const [draft, setDraft] = useState<SettingTexts | null>(null);
   const [badLang, setBadLang] = useState<TextLang>("fr");
   const areas = useRef<Partial<Record<TextLang, HTMLTextAreaElement>>>({});
+  // FE-12: as `draft`, for an address and its point.
+  const [place, setPlace] = useState<PlaceDraft | null>(null);
+  const [badField, setBadField] = useState<PlaceField>("fr");
+  const placeInputs = useRef<Partial<Record<PlaceField, HTMLElement>>>({});
   const bound = (n: number, unit: string) => (unit === "grams" ? formatKg(n, locale) : n);
   // A tolerance is a gap, not a largest weight.
   const labelKey =
@@ -119,10 +151,12 @@ export function RequestDialog({
     setOff(false);
     setProblem(null);
     setDraft(null);
+    setPlace(null);
     onClose(sent, stale);
   };
   async function submit(to: RequestTarget) {
-    const change = to.unit === "texts" ? readTexts(to) : readValue(to);
+    const change =
+      to.unit === "texts" ? readTexts(to) : to.unit === "place" ? readPlace(to) : readValue(to);
     if (!change) return;
     setProblem(null);
     const body = {
@@ -155,6 +189,18 @@ export function RequestDialog({
     (off ? box.current : areas.current[lang])?.focus();
     return null;
   }
+  function readPlace(to: RequestTarget) {
+    const parsed = parseSettingPlace(place ?? placeOf(to), off, {
+      texts: to.texts ?? null,
+      point: to.point ?? null,
+    });
+    if (parsed.ok) return { value: null, texts: parsed.texts, point: parsed.point };
+    const field = parsed.error === "unchanged" ? "fr" : parsed.field;
+    setBadField(field);
+    setProblem(parsed.error);
+    (off ? box.current : placeInputs.current[field])?.focus();
+    return null;
+  }
   return (
     <Dialog
       open={target !== null}
@@ -182,7 +228,17 @@ export function RequestDialog({
       {target ? (
         <StepFields step={step} send={send} className="flex flex-col gap-4 text-start">
           <Current target={target} />
-          {target.unit === "texts" ? (
+          {target.unit === "place" ? (
+            <PlaceFields
+              value={place ?? placeOf(target)}
+              onChange={setPlace}
+              off={off}
+              problem={!off && problem ? { field: badField, message: t(problem) } : null}
+              register={(field, node) => {
+                placeInputs.current[field] = node ?? undefined;
+              }}
+            />
+          ) : target.unit === "texts" ? (
             <div className="flex flex-col gap-3">
               <p className="text-2xs text-muted">{t("textsHint")}</p>
               {TEXT_LANGS.map((lang) => (
@@ -245,7 +301,7 @@ export function RequestDialog({
               />
             </Field>
           )}
-          {target.unit === "texts" && off && problem ? (
+          {isWritten(target.unit) && off && problem ? (
             <Alert tone="error">{t(problem)}</Alert>
           ) : null}
           {target.nullable ? (
@@ -305,8 +361,11 @@ function Current({ target }: { target: RequestTarget }) {
         ) : null}
         <dt>{t("current")}</dt>
         <dd className="min-w-0">
-          {target.unit === "texts" ? (
-            <LocalText texts={target.texts ?? null} />
+          {isWritten(target.unit) ? (
+            <>
+              <LocalText texts={target.texts ?? null} />
+              <PointText point={target.point} />
+            </>
           ) : target.contract && target.value !== null ? (
             <Money millimes={target.value} />
           ) : (
@@ -316,10 +375,19 @@ function Current({ target }: { target: RequestTarget }) {
       </dl>
       {waiting ? (
         <Alert tone="warning">
-          {waiting.unit === "texts"
+          {isWritten(waiting.unit)
             ? // The sentence of a value ends with a full stop, which would dangle under a text.
               a.rich("waiting", {
-                value: () => <AllTexts texts={waiting.texts_after} empty={t("noTexts")} />,
+                value: () => (
+                  <>
+                    <AllTexts
+                      texts={waiting.texts_after}
+                      empty={t(waiting.unit === "place" ? "noPlace" : "noTexts")}
+                      address={waiting.unit === "place"}
+                    />
+                    <PointText point={waiting.point_after} />
+                  </>
+                ),
               })
             : t.rich("already", {
                 value: () => (

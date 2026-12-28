@@ -17,6 +17,7 @@ export type SettingChange = components["schemas"]["SettingChange"];
 export type SettingChangeName = components["schemas"]["SettingChangeName"];
 export type SettingChangeCreate = components["schemas"]["SettingChangeCreate"];
 export type SettingTexts = components["schemas"]["SettingTexts"];
+export type SettingPoint = components["schemas"]["DeliveryPoint"];
 export type SettingChangeQuery = NonNullable<
   paths["/v1/setting-changes"]["get"]["parameters"]["query"]
 >;
@@ -96,6 +97,8 @@ const GROUPS = {
     "parcel_large_max_side_cm",
     "forbidden_objects",
   ],
+  // FE-12 (YC3): the address and map point of the head office, shown on the contact page.
+  office: ["head_office"],
   // GES-02 (DR31): how long an upload of each kind is kept; null is not decided.
   documents: [
     "document_order_months",
@@ -177,8 +180,7 @@ export function parseKgToGrams(input: string): number | null {
 /** How a value reads: whole minutes of seconds as minutes, an unknown unit as the bare number. */
 export function displayValue(value: number | null, unit: string, exact = false): ShownValue {
   if (value === null) {
-    if (unit === "months" || unit === "time" || unit === "texts" || unit === "phone")
-      return { kind: "toSet" };
+    if (["months", "time", "texts", "place", "phone"].includes(unit)) return { kind: "toSet" };
     return { kind: unit === "grams" || unit === "centimeters" ? "noLimit" : "off" };
   }
   if (unit === "time") return { kind: "time", hhmm: formatTime(value) };
@@ -264,6 +266,72 @@ export function parseSettingTexts(
   return TEXT_LANGS.every((lang) => texts[lang] === rules.current?.[lang])
     ? { ok: false, error: "unchanged" }
     : { ok: true, texts };
+}
+
+// ---- The head office (FE-12: an address in three languages and a point) -----------------------------------------------------------
+
+/** The longest address of one language (`gestion.head_office_ok`). */
+export const ADDRESS_MAX = 300;
+
+/** What the person types: the address in three languages, the point as two fields. */
+export type PlaceDraft = SettingTexts & { lat: string; lng: string };
+export type PlaceField = keyof PlaceDraft;
+
+const PAIR = /^\s*(-?\d{1,3}\.\d+)(?:\s*[,;]\s*|\s+)(-?\d{1,3}\.\d+)\s*$/;
+
+/** "36.80650, 10.18150", as a map copies it. Null for one number, also a French one ("36,80650"). */
+export function splitPoint(input: string): { lat: string; lng: string } | null {
+  const match = PAIR.exec(toLatinDigits(input).replaceAll("\u066b", "."));
+  return match ? { lat: match[1]!, lng: match[2]! } : null;
+}
+
+/** One coordinate in degrees, or null. A comma is a decimal mark. */
+export function parseCoordinate(input: string, max: 90 | 180): number | null {
+  const text = toLatinDigits(input).trim().replaceAll("\u066b", ".").replace(",", ".");
+  if (!/^-?\d{1,3}(\.\d+)?$/.test(text)) return null;
+  const value = Number(text);
+  return Math.abs(value) <= max ? value : null;
+}
+
+export type PlaceParse =
+  | { ok: true; texts: SettingTexts; point: SettingPoint }
+  | { ok: true; texts: null; point: null }
+  | {
+      ok: false;
+      error: "addressRequired" | "addressTooLong" | "pointRequired" | "pointInvalid";
+      field: PlaceField;
+    }
+  | { ok: false; error: "unchanged" };
+
+export function parseSettingPlace(
+  draft: PlaceDraft,
+  off: boolean,
+  current: { texts: SettingTexts | null; point: SettingPoint | null },
+): PlaceParse {
+  if (off)
+    return current.texts === null
+      ? { ok: false, error: "unchanged" }
+      : { ok: true, texts: null, point: null };
+  // An address is one line.
+  const line = (text: string) => text.replace(/[\s\p{Cc}]+/gu, " ").trim();
+  const texts = { fr: line(draft.fr), ar: line(draft.ar), en: line(draft.en) };
+  const missing = TEXT_LANGS.find((lang) => texts[lang] === "");
+  if (missing) return { ok: false, error: "addressRequired", field: missing };
+  const long = TEXT_LANGS.find((lang) => [...texts[lang]].length > ADDRESS_MAX);
+  if (long) return { ok: false, error: "addressTooLong", field: long };
+  const pair = draft.lng.trim() === "" ? splitPoint(draft.lat) : null;
+  const typed = pair ?? draft;
+  if (typed.lat.trim() === "") return { ok: false, error: "pointRequired", field: "lat" };
+  if (typed.lng.trim() === "") return { ok: false, error: "pointRequired", field: "lng" };
+  const lat = parseCoordinate(typed.lat, 90);
+  if (lat === null) return { ok: false, error: "pointInvalid", field: "lat" };
+  const lng = parseCoordinate(typed.lng, 180);
+  if (lng === null) return { ok: false, error: "pointInvalid", field: "lng" };
+  const same =
+    TEXT_LANGS.every((lang) => texts[lang] === current.texts?.[lang]) &&
+    lat === current.point?.lat &&
+    lng === current.point?.lng;
+  return same ? { ok: false, error: "unchanged" } : { ok: true, texts, point: { lat, lng } };
 }
 
 // ---- Requests -------------------------------------------------------------------------------------------------------------------
