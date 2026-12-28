@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- the answers are read as plain JSON */
-import { randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { Db } from "../db/index.ts";
 import { MemoryFileStore } from "../files/file-store.ts";
@@ -258,6 +258,18 @@ describe("SUI-08 the window", () => {
 });
 
 describe("SUI-08 who", () => {
+  it("SUI-08 the recipient's link offers no call, though calls are on and the sender has one", async () => {
+    const x = await open();
+    const tok = randomBytes(16).toString("base64url");
+    await env.q(
+      "insert into core.recipient_links (order_id, token_hash, locale, expires_at) values ($1, $2, 'fr', $3)",
+      [x.order, createHash("sha256").update(tok).digest("hex"), env.iso(86_400_000)],
+    );
+    const link = await call("GET", `/v1/recipient-links/${tok}/driver`);
+    expect(link.body).toMatchObject({ state: "onTheWay", can_call: false });
+    expect(await flags(x)).toEqual([true, true]);
+  });
+
   it("SUI-08 another customer, company or driver is 404; staff, the other role and no session are refused", async () => {
     const x = await open();
     const m = await open({ merchant: true });
