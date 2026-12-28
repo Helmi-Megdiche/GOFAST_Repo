@@ -1609,3 +1609,22 @@ test("R804 BO-12 live: the focus goes to the title when the claim is archived wh
   await expect(replyBox(page)).toHaveCount(0);
   await expect(page.locator("main h1")).toBeFocused();
 });
+
+test("R804 BO-12 live: the page does not move when the claim is archived while the person only reads", async ({
+  page,
+}) => {
+  const { api, open, changed, delivered } = await liveSignIn(page);
+  await page.setViewportSize({ width: 360, height: 400 });
+  await open("/fr/reclamations/T-2041");
+  await expect(replyBox(page)).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 300));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(300);
+  api.find("T-2041")!.state = "archived";
+  changed("T-2041");
+  await delivered();
+  await page.clock.runFor(3000);
+  await expect(replyBox(page)).toHaveCount(0);
+  await expect(page.locator("main h1")).not.toBeFocused();
+  // The browser itself adds what came in above the text being read.
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThanOrEqual(300);
+});
