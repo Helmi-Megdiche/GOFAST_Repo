@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { campaignApi } from "./campaigns-fixtures";
 import { claimsApi, NOW as CLAIMS_NOW } from "./claims-fixtures";
-import { NOW, V_SAMI, costsFake } from "./fleet-costs-fixtures";
+import { NOW, V_MEHDI, V_SAMI, costsFake } from "./fleet-costs-fixtures";
 import { fleetFake } from "./fleet-fixtures";
 import { answerLostToA503, axe, fakeApi, me, overflow } from "./helpers";
 import { RIM, merchantApi } from "./merchant-fixtures";
@@ -405,3 +405,130 @@ for (const c of CASES) {
       await expect(form.getByRole("alert")).toHaveCount(0);
     });
 }
+
+/** Opens the page of a case at `path`, loses the answer of the creation. */
+async function lose(page: Page, name: string, path?: string) {
+  const c = CASES.find((one) => one.name === name)!;
+  const { handler } = await c.start(page);
+  await answerLostToA503(page, { handler }, c.route);
+  await page.goto(path ?? c.path);
+  const form = await c.fill(page);
+  await form.getByRole("button", { name: c.send, exact: true }).click();
+  await expect(form.getByRole("alert").last()).toContainText("n'est pas confirmé");
+  return { c, form, cancel: form.getByRole("button", { name: "Annuler", exact: true }) };
+}
+
+for (const [name, path] of [
+  ["GES-07 A27 expense", "/fr/flotte?vue=depenses&categorie=insurance"],
+  ["GES-07 A27 maintenance", `/fr/flotte?vue=entretiens&vehicule=${V_MEHDI}`],
+  ["GES-07 A27 equipment", "/fr/flotte?vue=materiel&q=Zzz"],
+  ["GES-10 A35 purchase", "/fr/achats?q=Zzz"],
+  ["R104 A25 contract", "/fr/contrats?onglet=contrats&vue=ended"],
+  ["BO-12 A18 ticket", "/fr/reclamations?categorie=damage"],
+] as const)
+  test(`R202 ${name}: closed after a lost answer, a filter does not hide what was created`, async ({
+    page,
+  }) => {
+    const { c, cancel } = await lose(page, name, path);
+    await expect(c.close!.row(page)).toHaveCount(0);
+    await cancel.click();
+    await expect(c.close!.row(page)).toHaveCount(1);
+  });
+
+for (const [name, list] of [
+  ["GES-07 A27 expense", /\/v1\/fleet-expenses(\?|$)/],
+  ["GES-07 A27 maintenance", /\/v1\/vehicle-maintenance(\?|$)/],
+  ["GES-07 A27 equipment", /\/v1\/equipment(\?|$)/],
+  ["GES-07 A27 mileage", /\/v1\/vehicles\/[^/]+\/mileage(\?|$)/],
+  ["GES-10 A35 purchase", /\/v1\/supplier-purchases(\?|$)/],
+] as const)
+  test(`R202 ${name}: no new form after a lost answer until the list has been read`, async ({
+    page,
+  }) => {
+    const { c, cancel } = await lose(page, name);
+    let down = true;
+    await page.route(list, (route) =>
+      down && route.request().method() === "GET"
+        ? route.fulfill({ status: 503, body: "" })
+        : route.fallback(),
+    );
+    await cancel.click();
+    const retry = main(page).getByRole("button", { name: "Réessayer" });
+    await expect(retry).toBeVisible();
+    const add = main(page).getByRole("button", { name: c.close!.open, exact: true });
+    await expect(add).toHaveAttribute("aria-disabled", "true");
+    await expect(add).toBeFocused();
+    await add.click({ force: true });
+    await gone(page);
+    down = false;
+    await retry.click();
+    await expect(c.close!.row(page)).toHaveCount(1);
+    await add.click();
+    await expect(dialog(page)).toBeVisible();
+  });
+
+test("R202 GES-07 A27: Back after a lost answer closes the form, and Forward does not open a new one", async ({
+  page,
+}) => {
+  await fleet("expenses")(page);
+  await page.goto("/fr/flotte?vue=materiel");
+  await page.getByRole("tab", { name: "Dépenses" }).click();
+  await click(page, "Ajouter une dépense");
+  await page.goBack();
+  await expect(page.getByRole("tab", { name: "Matériel" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await gone(page);
+  await page.goForward();
+  await expect(page.getByRole("tab", { name: "Dépenses" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await gone(page);
+});
+
+test("R202 BO-12 A18: while a template's answer is lost, another one does not take the place of its form", async ({
+  page,
+}) => {
+  const { cancel } = await lose(page, "BO-12 A18 template");
+  const edit = main(page)
+    .locator("[data-template]")
+    .getByRole("button", { name: /^Modifier/ });
+  for (const one of await edit.all()) await expect(one).toBeDisabled();
+  await cancel.click();
+  await expect(main(page).locator("[data-template]", { hasText: "Remerciement" })).toHaveCount(1);
+  await expect(edit.first()).toBeEnabled();
+});
+
+test("R202 DR34 A33: after a lost answer, the form of another setting is open again", async ({
+  page,
+}) => {
+  const { cancel } = await lose(page, "DR34 A33 change of a setting");
+  await cancel.click();
+  await page
+    .locator('main li[data-setting="parcel_small_max_weight_g"]')
+    .getByRole("button")
+    .click();
+  await expect(dialog(page).getByRole("textbox")).toBeEnabled();
+  await expect(dialog(page).getByRole("alert")).toHaveCount(0);
+});
+
+test("R202 GES-10 A25: a refused quote gives the focus back to the field it was sent from", async ({
+  page,
+}) => {
+  const c = CASES.find((one) => one.name === "GES-10 A25 quote")!;
+  await c.start(page);
+  await page.route(c.route, (route) =>
+    route.request().method() === "POST"
+      ? route.fulfill({ status: 403, body: "" })
+      : route.fallback(),
+  );
+  await page.goto(c.path);
+  const form = await c.fill(page);
+  const terms = form.getByLabel(/^Délai/);
+  await terms.press("Enter");
+  await expect(form.getByRole("alert")).toBeVisible();
+  await expect(terms).toBeEnabled();
+  await expect(terms).toBeFocused();
+});

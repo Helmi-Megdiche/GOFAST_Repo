@@ -78,7 +78,15 @@ function Queue() {
                 {t("templatesLink")}
               </Button>
             ) : null}
-            {canActOnClaims(role) ? <NewTicket onStale={reload} /> : null}
+            {canActOnClaims(role) ? (
+              <NewTicket
+                onStale={() => {
+                  // Without filters, or one could hide the new ticket.
+                  move(parseClaimFilters(new URLSearchParams()));
+                  reload();
+                }}
+              />
+            ) : null}
           </>
         }
       />

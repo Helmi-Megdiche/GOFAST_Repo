@@ -22,6 +22,8 @@ function Templates() {
   const { answer, reload, refresh } = useRead(fetchTemplates, "claim template list");
   // "new", the id of the template being changed, or nothing.
   const [editing, setEditing] = useState<string | null>(null);
+  /** The form of a new template cannot be replaced: "Annuler" reads the list. */
+  const [held, setHeld] = useState(false);
   if (answer?.status === "forbidden") return <ForbiddenPage />;
   const saved = () => {
     setEditing(null);
@@ -43,6 +45,7 @@ function Templates() {
       {editing === "new" ? (
         <TemplateForm
           template={null}
+          onHeld={setHeld}
           onSaved={saved}
           onCancel={(lost) => {
             setEditing(null);
@@ -71,6 +74,7 @@ function Templates() {
               ) : (
                 <TemplateRow
                   template={template}
+                  editable={!held}
                   onEdit={() => setEditing(template.id)}
                   onChanged={refresh}
                 />
@@ -85,10 +89,12 @@ function Templates() {
 
 function TemplateRow({
   template,
+  editable,
   onEdit,
   onChanged,
 }: {
   template: Template;
+  editable: boolean;
   onEdit: () => void;
   onChanged: () => void;
 }) {
@@ -113,6 +119,7 @@ function TemplateRow({
             size="sm"
             variant="secondary"
             aria-label={t("editOf", { title })}
+            disabled={!editable}
             onClick={onEdit}
           >
             {t("edit")}

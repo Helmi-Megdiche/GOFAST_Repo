@@ -55,6 +55,7 @@ import { FormDialog, useFieldError, useFleetWrite } from "./form-dialog";
 import { Km, Litres, Notice, VehicleCell, VehicleOptions, useVehicleChoices } from "./parts";
 import { ReceiptPicker, useReceipt } from "./receipt";
 import { useAddressFilters } from "../use-address-filters";
+import { useCheckList } from "../use-check-list";
 
 type Done =
   "added" | "addedWithoutReceipt" | "addedCheckReceipt" | "saved" | "removed" | "receiptAdded";
@@ -69,6 +70,7 @@ export function ExpensesTab({
   attaches,
   adding,
   onCloseAdd,
+  onHeld,
   onChanged,
 }: {
   role: BackofficeRole;
@@ -77,6 +79,8 @@ export function ExpensesTab({
   attaches: boolean;
   adding: boolean;
   onCloseAdd: () => void;
+  /** No new form may open for now. */
+  onHeld: (held: boolean) => void;
   onChanged: () => void;
 }) {
   const t = useTranslations("backoffice.fleet.expenses");
@@ -112,12 +116,18 @@ export function ExpensesTab({
     setDone(null);
     move(next, how);
   };
+  const filtered = expenseSearch(filters) !== expenseSearch(NO_EXPENSE_FILTERS);
+  const { check } = useCheckList({
+    read: answer?.status === "ok",
+    reload,
+    clear: filtered ? () => go(NO_EXPENSE_FILTERS) : undefined,
+    onHeld,
+  });
   const closeForm = () => {
     setEditing(null);
     onCloseAdd();
   };
   if (answer?.status === "forbidden") return <ForbiddenPage />;
-  const filtered = expenseSearch(filters) !== expenseSearch(NO_EXPENSE_FILTERS);
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <Notice seq={done?.seq ?? 0} text={done ? t(done.what) : null} />
@@ -227,7 +237,7 @@ export function ExpensesTab({
           keys={keys}
           onClose={(stale, lost) => {
             closeForm();
-            if (stale) changed(lost ? reload : refresh);
+            if (stale) changed(lost ? check : refresh);
           }}
           onCreated={() => changed()}
           onSaved={(what) => {

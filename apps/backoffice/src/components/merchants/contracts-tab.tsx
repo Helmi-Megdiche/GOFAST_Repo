@@ -63,7 +63,11 @@ export function ContractsTab({
                   setNotice(t("create.done"));
                   reload();
                 }}
-                onStale={reload}
+                onStale={() => {
+                  // The whole list: another view could hide the new draft.
+                  if (contractFiltersToSearch(filters)) router.push(`${pathname}?onglet=contrats`);
+                  reload();
+                }}
               />
             ) : null}
           </div>

@@ -56,7 +56,12 @@ function Fleet({ role }: { role: BackofficeRole }) {
       fleet ? fetchVehicles(client, view === "inService", cursor) : { status: "skipped" as const },
     `${view} ${cursors.join(",")}`,
   );
-  const [adding, setAdding] = useState(false);
+  // The tab whose form is open: another tab, also by Back, closes it.
+  const [addingIn, setAddingIn] = useState<FleetTab | null>(null);
+  if (addingIn && addingIn !== tab) setAddingIn(null);
+  const adding = addingIn === tab;
+  /** After a lost answer, no new form until the list of the tab is read. */
+  const [held, setHeld] = useState(false);
   const read = vehicles.answer?.status === "skipped" ? null : vehicles.answer;
   // A refused page (stale cursor) retries from the first page; any other failure retries as it is.
   const retry = () => (read?.status === "rejected" && cursor ? setCursors([]) : vehicles.reload());
@@ -64,11 +69,11 @@ function Fleet({ role }: { role: BackofficeRole }) {
   if (read?.status === "forbidden") return <ForbiddenPage />;
 
   const go = (next: string) => {
-    setAdding(false);
+    setAddingIn(null);
     router.push(next === "vehicules" ? pathname : `${pathname}?vue=${next}`, { scroll: false });
   };
-  const add = () => setAdding(true);
-  const closeAdd = () => setAdding(false);
+  const add = () => setAddingIn(tab);
+  const closeAdd = () => setAddingIn(null);
   const panel = (name: FleetTab) =>
     tab !== name ? null : (
       <div className="pt-4">
@@ -90,10 +95,11 @@ function Fleet({ role }: { role: BackofficeRole }) {
             writes={writes}
             adding={adding}
             onCloseAdd={closeAdd}
+            onHeld={setHeld}
             onChanged={vehicles.refresh}
           />
         ) : name === "materiel" ? (
-          <EquipmentTab writes={writes} adding={adding} onCloseAdd={closeAdd} />
+          <EquipmentTab writes={writes} adding={adding} onCloseAdd={closeAdd} onHeld={setHeld} />
         ) : (
           <ExpensesTab
             role={role}
@@ -101,6 +107,7 @@ function Fleet({ role }: { role: BackofficeRole }) {
             attaches={addsReceipts(role)}
             adding={adding}
             onCloseAdd={closeAdd}
+            onHeld={setHeld}
             onChanged={vehicles.refresh}
           />
         )}
@@ -115,7 +122,7 @@ function Fleet({ role }: { role: BackofficeRole }) {
           !writes ? null : tab === "vehicules" ? (
             <CreateVehicle onStale={vehicles.reload} />
           ) : (
-            <Button onClick={add}>
+            <Button onClick={held ? undefined : add} aria-disabled={held || undefined}>
               <Icon name="plus" size="sm" />
               {t(ADD[tab])}
             </Button>

@@ -44,6 +44,7 @@ import { MoreFooter, usePagedList } from "../list";
 import { ViewChips } from "../merchants/shared";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
+import { useCheckList } from "../use-check-list";
 import { FormDialog, useFieldError, useFleetWrite } from "./form-dialog";
 import {
   MaintenanceBadge,
@@ -63,11 +64,14 @@ export function MaintenanceTab({
   writes,
   adding,
   onCloseAdd,
+  onHeld,
   onChanged,
 }: {
   writes: boolean;
   adding: boolean;
   onCloseAdd: () => void;
+  /** No new form may open for now. */
+  onHeld: (held: boolean) => void;
   /** The vehicles (next maintenance, mileage, the banner) are read again. */
   onChanged: () => void;
 }) {
@@ -98,6 +102,13 @@ export function MaintenanceTab({
     setDone(null);
     move(next);
   };
+  const { check } = useCheckList({
+    read: answer?.status === "ok",
+    reload,
+    // The done ones have a view of their own.
+    clear: filters.vehicle ? () => go({ ...filters, vehicle: "" }) : undefined,
+    onHeld,
+  });
   if (answer?.status === "forbidden") return <ForbiddenPage />;
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -152,7 +163,7 @@ export function MaintenanceTab({
             setEditing(null);
             onCloseAdd();
             if (stale) {
-              (lost ? reload : refresh)();
+              (lost ? check : refresh)();
               onChanged();
             }
           }}

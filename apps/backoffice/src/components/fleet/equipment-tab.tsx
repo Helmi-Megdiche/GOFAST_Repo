@@ -49,6 +49,7 @@ import { MoreFooter, usePagedList } from "../list";
 import { LINK } from "../merchants/shared";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
+import { useCheckList } from "../use-check-list";
 import { FormDialog, useFieldError, useFleetWrite } from "./form-dialog";
 import { Notice, VehicleCell, VehicleOptions, useVehicleChoices } from "./parts";
 import { useAddressFilters } from "../use-address-filters";
@@ -66,10 +67,13 @@ export function EquipmentTab({
   writes,
   adding,
   onCloseAdd,
+  onHeld,
 }: {
   writes: boolean;
   adding: boolean;
   onCloseAdd: () => void;
+  /** No new form may open for now. */
+  onHeld: (held: boolean) => void;
 }) {
   const t = useTranslations("backoffice.fleet.equipment");
   const fleet = useTranslations("backoffice.fleet");
@@ -97,8 +101,14 @@ export function EquipmentTab({
   const [keys] = useState(() => createDocumentKeys());
   const [editing, setEditing] = useState<Equipment | null>(null);
 
-  if (answer?.status === "forbidden") return <ForbiddenPage />;
   const filtered = Boolean(read.condition || read.vehicle || read.driver || read.q);
+  const { check } = useCheckList({
+    read: answer?.status === "ok",
+    reload,
+    clear: filtered ? () => go(parseEquipmentFilters(new URLSearchParams())) : undefined,
+    onHeld,
+  });
+  if (answer?.status === "forbidden") return <ForbiddenPage />;
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <Notice seq={done?.seq ?? 0} text={done ? t(done.what) : null} />
@@ -191,7 +201,7 @@ export function EquipmentTab({
           onClose={(stale, lost) => {
             setEditing(null);
             onCloseAdd();
-            if (stale) (lost ? reload : refresh)();
+            if (stale) (lost ? check : refresh)();
           }}
           onSaved={() => {
             const what = editing ? "saved" : "added";

@@ -28,6 +28,7 @@ import { MoreFooter, usePagedList } from "../list";
 import { LINK } from "../merchants/shared";
 import { Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
+import { useCheckList } from "../use-check-list";
 import { FormDialog, useFieldError, useFleetWrite } from "./form-dialog";
 import { Km, MaintenanceBadge, Notice, When } from "./parts";
 
@@ -110,6 +111,7 @@ function MileageCard({
     `mileage:${vehicle.id}`,
   );
   const [keys] = useState(() => createDocumentKeys());
+  const { held, check } = useCheckList({ read: answer?.status === "ok", reload });
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<MileageReading | null>(null);
   const [done, setDone] = useState<{ what: "added" | "removed"; seq: number } | null>(null);
@@ -130,7 +132,9 @@ function MileageCard({
           <Button
             size="sm"
             variant="secondary"
+            aria-disabled={held || undefined}
             onClick={() => {
+              if (held) return;
               setDone(null);
               setAdding(true);
             }}
@@ -179,7 +183,7 @@ function MileageCard({
           keys={keys}
           onClose={(stale, lost) => {
             setAdding(false);
-            if (stale) changed(lost ? reload : refresh);
+            if (stale) changed(lost ? check : refresh);
           }}
           onSaved={() => {
             setAdding(false);

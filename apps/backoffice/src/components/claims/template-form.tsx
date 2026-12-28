@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
 import { CLAIM_MESSAGE_MAX_CHARS, CLAIM_TEMPLATE_TITLE_MAX_CHARS } from "@fastgo/domain";
 import { Alert, Button, Card, Field, Input, Textarea } from "@fastgo/ui";
@@ -14,11 +14,14 @@ export function TemplateForm({
   template,
   onSaved,
   onCancel,
+  onHeld,
 }: {
   template: Template | null;
   onSaved: () => void;
   /** `lost`: the template may have been created. */
   onCancel: (lost: boolean) => void;
+  /** The new template is being sent, or may have been created: the form has to stay. */
+  onHeld?: (held: boolean) => void;
 }) {
   const t = useTranslations("backoffice.claims.templates");
   const [title, setTitle] = useState(template?.title ?? "");
@@ -33,6 +36,12 @@ export function TemplateForm({
   // A change is never made twice: its values stay free.
   const unsure = !template && create.unsure;
   const send = useId();
+  const held = !template && (busy || unsure);
+  useEffect(() => {
+    if (!held) return;
+    onHeld?.(true);
+    return () => onHeld?.(false);
+  }, [held, onHeld]);
   async function save(event: FormEvent) {
     event.preventDefault();
     setChecked(true);
