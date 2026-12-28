@@ -126,6 +126,7 @@ export const RECURRING_REFUSALS = [
   "notFinished",
   "notRepeatable",
   "unavailable",
+  "dailyLimit",
 ] as const;
 
 export const refusalKey = (reason: string): (typeof RECURRING_REFUSALS)[number] | "unknown" =>

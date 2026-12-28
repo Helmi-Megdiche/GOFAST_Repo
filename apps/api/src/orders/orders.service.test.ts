@@ -18,6 +18,7 @@ import {
   OrdersService,
   RECIPIENT_TOKEN,
   recipientTokenHash,
+  ORDER_LIMITS,
   ScopeTaken,
   TRACKING_LIMITS,
 } from "./orders.service.ts";
@@ -181,6 +182,7 @@ function build(
       };
     }),
     peek: vi.fn(async (k: string) => ({ count: counts.get(k) ?? 0, retryAfterMs: 1000 })),
+    undo: vi.fn(async (k: string) => void counts.set(k, (counts.get(k) ?? 1) - 1)),
   };
   const priceAt = vi.fn(async () => ({
     lines: [],
@@ -1732,5 +1734,102 @@ describe("R805 BOR8: a suspended customer cannot order, and the proof is kept", 
     expect(t.peek).toHaveBeenCalledTimes(1);
     expect(t.consume).not.toHaveBeenCalled();
     expect(t.port.insertGuest).not.toHaveBeenCalled();
+  });
+});
+
+describe("#733: the orders of one customer in a day", () => {
+  const verified = {
+    account: { status: "active", phone: "+21620000001", phoneVerified: true },
+  } as const;
+  const company: Actor = { userId: "member-1", accountId: "company-1", role: "merchant" };
+  const fill = async (t: ReturnType<typeof build>, who: Actor, n: number) => {
+    for (let i = 0; i < n; i++) await t.service.create(who, body(), { scope: null });
+  };
+
+  it("a private customer's 31st order is 429 with the time left, before the phone proof", async () => {
+    const t = build(verified);
+    await fill(t, actor, ORDER_LIMITS.individual.limit);
+    const e = await t.service.create(actor, body(), { scope: null }).catch((x) => x as ApiError);
+    expect(e).toMatchObject({ code: "TOO_MANY_ATTEMPTS", retryAfterSeconds: 1 });
+    expect(t.inserted).toHaveLength(ORDER_LIMITS.individual.limit);
+    expect(t.limiter.hit).toHaveBeenLastCalledWith(
+      expect.any(String),
+      ORDER_LIMITS.individual.limit,
+      ORDER_LIMITS.individual.windowMs,
+    );
+    // the proof of a refused order is kept
+    const other = { ...body().sender, phone: "+21620000009" };
+    await expect(
+      t.service.create(
+        actor,
+        { ...body(), sender: other, phone_check_id: "11111111-1111-4111-8111-111111111111" },
+        { scope: null },
+      ),
+    ).rejects.toBeInstanceOf(ApiError);
+    expect(t.consume).not.toHaveBeenCalled();
+  });
+
+  it("a company has its own limit, shared by its members", async () => {
+    const t = build(verified);
+    await t.service.create(company, body(), { scope: null });
+    await t.service.create({ ...company, userId: "member-2" }, body(), { scope: null });
+    expect(t.limiter.hit.mock.calls[0]).toEqual([
+      t.limiter.hit.mock.calls[1]![0],
+      ORDER_LIMITS.company.limit,
+      ORDER_LIMITS.company.windowMs,
+    ]);
+  });
+
+  it("a refused order, a failed write and a replay are not counted", async () => {
+    const t = build(verified);
+    await expect(
+      t.service.create(actor, body({ accepted_total_millimes: 1 }), { scope: null }),
+    ).rejects.toBeInstanceOf(ApiError);
+    expect(t.limiter.hit).not.toHaveBeenCalled();
+    vi.mocked(t.port.insert).mockRejectedValueOnce(new Error("database down"));
+    await expect(t.service.create(actor, body(), { scope: "s" })).rejects.toThrow("database down");
+    expect(t.limiter.undo).toHaveBeenCalledTimes(1);
+    vi.mocked(t.port.findByScope).mockResolvedValue({
+      order: { id: "o1" } as OrderOut,
+      bodyHash: bodyHashFor(body()),
+    });
+    await t.service.create(actor, body(), { scope: "s" });
+    expect(t.limiter.hit).toHaveBeenCalledTimes(1);
+  });
+
+  it("the other call of the same key made the order: the count is given back", async () => {
+    const t = build(verified);
+    vi.mocked(t.port.insert).mockRejectedValueOnce(new ScopeTaken());
+    vi.mocked(t.port.findByScope)
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ order: { id: "o1" } as OrderOut, bodyHash: bodyHashFor(body()) });
+    await t.service.create(actor, body(), { scope: "s" });
+    expect(t.limiter.undo).toHaveBeenCalledTimes(1);
+  });
+
+  it("a spent proof gives the count back", async () => {
+    const t = build({ proofOk: false });
+    await expect(
+      t.service.create(
+        actor,
+        { ...body(), phone_check_id: "11111111-1111-4111-8111-111111111111" },
+        { scope: null },
+      ),
+    ).rejects.toBeInstanceOf(ApiError);
+    expect(t.limiter.undo).toHaveBeenCalledTimes(1);
+  });
+
+  it("the worker's recurring orders are not counted; a customer's yes to a day is", async () => {
+    const t = build(verified);
+    await t.service.create(actor, body(), {
+      scope: null,
+      recurring: { id: "r", day: "2027-01-05", agree: false },
+    });
+    expect(t.limiter.hit).not.toHaveBeenCalled();
+    await t.service.create(actor, body(), {
+      scope: null,
+      recurring: { id: "r", day: "2027-01-05", agree: true },
+    });
+    expect(t.limiter.hit).toHaveBeenCalledTimes(1);
   });
 });

@@ -37,6 +37,18 @@ export const CODE_MAX_ATTEMPTS = 5;
 export const CODE_LOCK_MS = 15 * MINUTE;
 
 /**
+ * PROVISIONAL (#732, R102: the cahier says only "a limited number of tries"): the wrong codes of one phone and purpose over all its
+ * codes. A new or a right code does not start the count again; it starts again 24 h after the first wrong one. At the limit the
+ * phone is locked for what is left of those 24 h. The same number as a driver registration.
+ */
+export const CODE_MAX_WRONG = 10;
+export const CODE_WRONG_WINDOW_MS = 24 * HOUR;
+
+/** PROVISIONAL (#733, not in the cahier): at most this many codes sent to one phone or e-mail in 24 h, all purposes together. */
+export const CODE_MAX_SENDS_PER_DAY = 15;
+export const CODE_SEND_DAY_MS = 24 * HOUR;
+
+/**
  * Unsourced (proposal, PR #5 review): a verified code still counts for its step (create the account
  * or the order, set a new password) for 10 minutes after it was typed, then it must be sent again.
  */

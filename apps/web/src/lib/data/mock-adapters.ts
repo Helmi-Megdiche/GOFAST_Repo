@@ -238,6 +238,7 @@ export function createMockAuth(): AuthPort {
     resetPassword: (phone, _checkId, password) => setNewPassword(phone, password),
     async signOut() {
       signOut();
+      return { ok: true };
     },
     async refreshSession() {
       return getSession();

@@ -8,9 +8,11 @@ import { NetworkError } from "@/lib/api/errors";
 import type { AuthPort } from "@/lib/data/ports";
 import {
   adoptSession,
+  clearSessionCopy,
   expireSession,
   hasSessionCopy,
   isIndividual,
+  signOut,
   type Session,
 } from "@/lib/data/session";
 
@@ -99,8 +101,13 @@ export function createClientSession(options: {
 
     async signOut() {
       await tokens.load();
-      // The website's adapter: DELETE /v1/sessions, then the copy goes whatever the answer.
-      await auth.signOut();
+      // The website's adapter: DELETE /v1/sessions. The phone forgets the person whatever the answer,
+      // while the website keeps them signed in when the server did not end the session.
+      const { ok } = await auth.signOut();
+      if (!ok) {
+        signOut();
+        clearSessionCopy();
+      }
       await tokens.clear();
     },
   };

@@ -62,6 +62,7 @@ native-speaker review before release (CLAUDE.md).
 | `account.pro.slots.lastDeliveries` | آخر عمليات التسليم | Dernières livraisons | [ ] |
 | `account.pro.title` | مساحة التاجر | Espace commerçant | [ ] |
 | `account.signOut` | تسجيل الخروج | Se déconnecter | [ ] |
+| `account.signOutFailed` | تعذّر تسجيل الخروج. جلستك ما زالت مفتوحة. أعد المحاولة. | La déconnexion n’a pas abouti. Votre session reste ouverte. Réessayez. | [ ] |
 | `addressBook.addresses.add` | إضافة | Ajouter | [ ] |
 | `addressBook.addresses.edit` | تعديل | Modifier | [ ] |
 | `addressBook.addresses.editLabel` | تعديل {label} | Modifier {label} | [ ] |
@@ -510,6 +511,7 @@ native-speaker review before release (CLAUDE.md).
 | `auth.notices.retry` | أعد المحاولة | Réessayer | [ ] |
 | `auth.notices.unavailable` | الخدمة لا تستجيب حاليًا. بياناتك محفوظة: أعد المحاولة بعد قليل. | Le service ne répond pas pour le moment. Vos informations sont conservées : réessayez dans un instant. | [ ] |
 | `auth.notices.wait` | محاولات كثيرة. أعد المحاولة بعد {seconds} ث. | Trop de tentatives. Réessayez dans {seconds} s. | [ ] |
+| `auth.notices.waitHours` | محاولات كثيرة. أعد المحاولة بعد {hours} س. | Trop de tentatives. Réessayez dans {hours} h. | [ ] |
 | `auth.notices.waitMinutes` | محاولات كثيرة. أعد المحاولة بعد {minutes} د. | Trop de tentatives. Réessayez dans {minutes} min. | [ ] |
 | `auth.or` | أو | ou | [ ] |
 | `auth.signIn.forgot` | نسيت كلمة المرور | Mot de passe oublié | [ ] |
@@ -4357,6 +4359,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.phoneOrder.customer.code.label` | الرمز الذي يقرؤه المتصل | Code lu par l'appelant | [ ] |
 | `backoffice.orders.phoneOrder.customer.code.language` | لغة الرسالة القصيرة | Langue du SMS | [ ] |
 | `backoffice.orders.phoneOrder.customer.code.limited` | محاولات أو رسائل كثيرة. أعد المحاولة على الساعة <time></time>. | Trop d'essais ou d'envois. Réessayez à <time></time>. | [ ] |
+| `backoffice.orders.phoneOrder.customer.code.limitedDay` | محاولات أو رسائل كثيرة. أعد المحاولة يوم <time></time>. | Trop d'essais ou d'envois. Réessayez le <time></time>. | [ ] |
 | `backoffice.orders.phoneOrder.customer.code.phoneTaken` | هذا الهاتف لأحد الموظفين أو السائقين: لا يمكن استعماله لطلب. | Ce téléphone est celui d'un membre du personnel ou d'un livreur : il ne peut pas servir à une commande. | [ ] |
 | `backoffice.orders.phoneOrder.customer.code.required` | أدخل الرمز المكوّن من 6 أرقام. | Saisissez le code à 6 chiffres. | [ ] |
 | `backoffice.orders.phoneOrder.customer.code.resend` | إرسال رمز آخر | Renvoyer un code | [ ] |
@@ -5964,7 +5967,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.shell.alerts.kind.proofRejected` | الطلب <n></n>: تم رفض إثبات التسليم | Commande <n></n> : preuve de remise refusée | [ ] |
 | `backoffice.shell.alerts.kind.proofStateChanged` | الطلب <n></n>: تغيّرت الحالة بعد إثبات التسليم | Commande <n></n> : l'état a changé après la preuve de remise | [ ] |
 | `backoffice.shell.alerts.kind.proofTampered` | يبدو أن إثبات تسليم قد تم تعديله | Une preuve de remise semble modifiée | [ ] |
-| `backoffice.shell.alerts.kind.smsHeld` | رسائل SMS للحملة في الانتظار: خدمة الإرسال غير متاحة أو الحساب مرفوض | Des SMS de campagne attendent : service d'envoi indisponible ou compte refusé | [ ] |
+| `backoffice.shell.alerts.kind.smsHeld` | رسائل SMS في الانتظار: تم بلوغ الحد اليومي أو خدمة الإرسال غير متاحة | Des SMS attendent : limite du jour atteinte ou service d'envoi indisponible | [ ] |
 | `backoffice.shell.alerts.kind.ttnCreditNoteRejected` | إشعار الدائن <n></n> مرفوض من منصة TTN، يجب التحقق منه | Avoir <n></n> refusé par TTN, à vérifier | [ ] |
 | `backoffice.shell.alerts.kind.ttnDown` | منصة TTN لا تستجيب: الفواتير في الانتظار وسترسل لاحقا | TTN ne répond pas : les factures attendent et partiront plus tard | [ ] |
 | `backoffice.shell.alerts.kind.ttnDuplicate` | <n></n>: تقول منصة TTN إنها استلمت هذه الوثيقة من قبل لكنها لا تجدها، يجب التحقق لدى TTN | <n></n> : TTN dit avoir déjà reçu ce document mais ne le retrouve pas, à vérifier auprès de TTN | [ ] |
@@ -8016,6 +8019,7 @@ native-speaker review before release (CLAUDE.md).
 | `merchantImport.reason.codAboveCeiling` | يتجاوز السقف المسموح | au-dessus du plafond autorisé | [ ] |
 | `merchantImport.reason.contractRequired` | يلزم عقد معتمد | contrat validé nécessaire | [ ] |
 | `merchantImport.reason.creditLimitExceeded` | يتجاوز الرصيد المسموح به | dépasse l'encours autorisé | [ ] |
+| `merchantImport.reason.dailyLimit` | بلغت الحد الأقصى للطلبات خلال 24 ساعة | limite de commandes en 24 heures atteinte | [ ] |
 | `merchantImport.reason.invalid` | قيمة غير صالحة | valeur non valide | [ ] |
 | `merchantImport.reason.invoiceOverdue` | فاتورة متأخرة: الدفع على الحساب معلّق | facture en retard : paiement sur compte suspendu | [ ] |
 | `merchantImport.reason.notNumber` | ليست عددًا (3 أرقام عشرية على الأكثر) | ce n'est pas un nombre (3 décimales au maximum) | [ ] |
@@ -9108,6 +9112,7 @@ native-speaker review before release (CLAUDE.md).
 | `recurring.refusals.alreadyActive` | هذا الطلب مكرَّر بالفعل في هذه الأيام وبهذا التوقيت. | Cette commande est déjà répétée avec ces jours et cet horaire. | [ ] |
 | `recurring.refusals.contractRequired` | يتطلب الدفع على الحساب عقدًا مصادقًا عليه. | Le paiement sur compte demande un contrat validé. | [ ] |
 | `recurring.refusals.creditLimitExceeded` | سيتجاوز هذا الطلب سقف الدين المسموح لشركتك. اختر طريقة دفع أخرى. | Cette commande dépasserait l'encours autorisé de votre entreprise. Choisissez un autre mode de paiement. | [ ] |
+| `recurring.refusals.dailyLimit` | بلغت الحد الأقصى للطلبات خلال 24 ساعة. أعد المحاولة لاحقًا. | Vous avez atteint la limite de commandes en 24 heures. Réessayez plus tard. | [ ] |
 | `recurring.refusals.freightPayerRequired` | وافق على شروط الدفع عند التسليم للتفعيل. | Acceptez les conditions du paiement à la livraison pour activer. | [ ] |
 | `recurring.refusals.invoiceOverdue` | توجد فاتورة متأخرة: الدفع على الحساب معلّق. اختر طريقة دفع أخرى. | Une facture est en retard : le paiement sur compte est suspendu. Choisissez un autre mode de paiement. | [ ] |
 | `recurring.refusals.notFinished` | لم ينتهِ هذا الطلب بعد. | Cette commande n'est pas encore terminée. | [ ] |

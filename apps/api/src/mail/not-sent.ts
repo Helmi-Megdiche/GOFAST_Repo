@@ -11,6 +11,11 @@ export class MailHeldError extends NotSentError {
   override readonly name: string = "MailHeldError";
 }
 
+/** #733: our own ceiling of SMS a day is full. It raises its own alert, so no job takes it for a fault of the provider. */
+export class SmsCapError extends MailHeldError {
+  override readonly name: string = "SmsCapError";
+}
+
 /** `quota`: no more messages to give today; `refused`: the account or the key; `busy`: not now. */
 export type RefusalReason = "quota" | "refused" | "busy";
 

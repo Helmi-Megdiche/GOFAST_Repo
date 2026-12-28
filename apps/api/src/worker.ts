@@ -22,6 +22,7 @@ import { createRegistry, dbPoolGauge, serveMetrics, workerJobMetrics } from "./m
 import { HttpsWebhookSender } from "./merchants/webhooks/sender.ts";
 import { workerShutdownSteps } from "./lifecycle.ts";
 import { onShutdown } from "./shutdown.ts";
+import { CappedSmsSender } from "./sms-cap/capped-sms.ts";
 import { FakeTtn } from "./invoices/ttn/fake-ttn.ts";
 import { FcmSender } from "./push/fcm.ts";
 import { WebPushSender } from "./push/sender.ts";
@@ -87,7 +88,8 @@ if (registry) dbPoolGauge(registry, () => db.poolStats());
 const metrics = registry && serveMetrics("worker", config.metricsPort!, config.host, registry);
 const loops = startWorkerLoops(db, {
   ...(registry ? workerJobMetrics(registry) : {}),
-  sender: new FakeSmsSender(),
+  // #733: every SMS of every loop is counted against the day's ceiling.
+  sender: new CappedSmsSender(db, new FakeSmsSender(), { dailyLimit: config.smsDailyLimit }),
   // SUI-07: only the `fake` WhatsApp exists; `off` sends the notices by SMS alone.
   whatsapp: config.whatsappProvider === "fake" ? new FakeWhatsappSender() : undefined,
   mailer,

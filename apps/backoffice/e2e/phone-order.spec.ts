@@ -1191,6 +1191,22 @@ test("BO-04 R102 too many sends or tries say when to come back; a resend once it
   expect(calls(api, "POST", SENDS)).toHaveLength(3);
 });
 
+test("BO-04 R102 #732 locked for the day: the message names the day", async ({ page }) => {
+  await codeSetup(page, {
+    verify: () => ({
+      status: 429,
+      body: { error: { code: "TOO_MANY_ATTEMPTS", message: "x", fields: [], trace_id: "t" } },
+      headers: { "Retry-After": "82800" },
+    }),
+  });
+  await sendCode(page);
+  await codeInput(page).fill("111111");
+  await button(page, "Vérifier le code").click();
+  await expect(
+    card(page).getByText(/Trop d'essais ou d'envois\. Réessayez le \d{1,2}(er)? \S+ \d{4}/),
+  ).toBeVisible();
+});
+
 test("BO-04 R102 the phone typed again within the minute: the first SMS can still be entered", async ({
   page,
 }) => {

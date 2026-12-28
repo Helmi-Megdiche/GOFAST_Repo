@@ -32,4 +32,5 @@ post:
     "409": { $ref: "../responses/errors.yaml#/StateConflictOrKeyReused" }
     "410": { $ref: "../responses/errors.yaml#/QuoteExpired" }
     "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "429": { $ref: "../responses/errors.yaml#/TooManyAttempts" }
     "500": { $ref: "../responses/errors.yaml#/InternalError" }

@@ -105,6 +105,8 @@ export async function runTrackingSms(
   warn: WorkerWarn = (line) => logger.warn(line),
   afterWhatsapp = false,
 ): Promise<number> {
+  // #733: preparing a notice mints a link, so nothing is prepared while no SMS would leave
+  if (sender.room && !(await sender.room("notice"))) return 0;
   return runOutboxPass<{ order_id?: string }>(
     db,
     { topics: [TRACKING_SMS_TOPIC], job: "sms", now, warn, afterWhatsapp },
@@ -112,7 +114,7 @@ export async function runTrackingSms(
       const notice = await prepareTrackingSms(db, row, webUrl, now);
       // nothing to send (a closed account): the row is closed and emptied
       if (!notice) return null;
-      return () => sender.send(notice.phone, notice.text);
+      return () => sender.send(notice.phone, notice.text, "notice");
     },
   );
 }

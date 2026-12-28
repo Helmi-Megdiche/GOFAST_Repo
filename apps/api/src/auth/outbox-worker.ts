@@ -1,5 +1,6 @@
 import { CODE_VALIDITY_MS } from "@fastgo/domain";
 import { Logger } from "@nestjs/common";
+import { sql } from "drizzle-orm";
 import type { Db } from "../db/index.ts";
 import { runOutboxPass } from "../db/outbox-pass.ts";
 import type { WorkerWarn } from "../orders/tracking-sms.ts";
@@ -12,7 +13,7 @@ const logger = new Logger("worker");
 /**
  * One pass over the SMS rows of the outbox, with the mechanics of `runOutboxPass`: a transaction a row, 3 tries, then the payload is
  * emptied to `{}` (the policy of 0006 refuses a processed row that still holds a payload): the table keeps no code and no phone.
- * Returns how many rows were closed.
+ * A code that waited longer than it lives is closed without sending. Returns how many rows were closed.
  */
 export async function runSmsOutbox(
   db: Db,
@@ -31,10 +32,22 @@ export async function runSmsOutbox(
     const { phone, code, locale, purpose, skip } = row.payload;
     // Nothing to send (a reset code for a phone with no account): the row is closed and emptied.
     if (skip === true) return null;
+    // #733: a code can wait (the day's ceiling, the provider): past its life it is dropped, so that dead codes never take the places
+    // of new ones. Both times are the database's.
+    const stale = await db.withWorker(
+      async (own) =>
+        (
+          await own.execute(
+            sql`select created_at <= now() - make_interval(secs => ${CODE_VALIDITY_MS / 1000}) as stale
+                  from core.outbox where id = ${row.id}`,
+          )
+        ).rows[0]?.stale === true,
+    );
+    if (stale) return null;
     return async () => {
       if (!phone || !code) throw new Error("incomplete payload");
       const minutes = CODE_VALIDITY_MS / 60_000;
-      await sender.send(phone, codeText(locale ?? "fr", code, minutes, purpose));
+      await sender.send(phone, codeText(locale ?? "fr", code, minutes, purpose), "code");
     };
   });
 }

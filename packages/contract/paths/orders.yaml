@@ -60,6 +60,10 @@ post:
     contract (R104), else 422 `contractRequired`, and within its credit (R211), else 422 `invoiceOverdue` or `creditLimitExceeded`. In a phone order `sender.phone` must be the customer account's phone (R102), else
     422 RULE_REFUSED `phoneRequired` on `sender.phone`, because staff cannot bring an SMS proof for another phone. Every phone order is
     journaled in the audit log (R805: the staff member, the order and the customer, no phone number, no name). Served from P2c (#221).
+
+    429 TOO_MANY_ATTEMPTS with `Retry-After`: past the orders one customer places in 24 h (#733, PROVISIONAL: 30 for a private
+    account, 2,000 for a company with all its members, its file imports and shop orders included; guest and phone orders and the
+    worker's recurring orders are not counted). Checked before the phone proof is spent; a replay is not counted.
   tags: [orders]
   x-roles: [individual, merchant, guest, agent, operations, admin]
   x-opens-session: true
@@ -93,6 +97,7 @@ post:
     "409": { $ref: "../responses/errors.yaml#/StateConflictOrKeyReused" }
     "410": { $ref: "../responses/errors.yaml#/QuoteExpired" }
     "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "429": { $ref: "../responses/errors.yaml#/TooManyAttempts" }
     "500": { $ref: "../responses/errors.yaml#/InternalError" }
 get:
   operationId: listOrders

@@ -1,0 +1,193 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { runSmsOutbox } from "../auth/outbox-worker.ts";
+import { type SmsKind, SmsSender } from "../auth/sms.ts";
+import { loadConfig } from "../config.ts";
+import { Db } from "../db/index.ts";
+import { NotSentError, ProviderRefusal, SmsCapError } from "../mail/not-sent.ts";
+import { runTrackingSms } from "../orders/tracking-sms.ts";
+import { CappedSmsSender } from "../sms-cap/capped-sms.ts";
+import { startTestDb, type TestDb } from "./harness.ts";
+
+// #733: the platform's ceiling of SMS a day (0205), against a real database. Fake phones; no provider is called.
+
+let db: TestDb;
+let worker: Db;
+let other: Db;
+const q = (text: string, values: unknown[] = []) => db.superClient.query(text, values);
+const count = async () => Number((await q("select count(*) n from core.sms_sends")).rows[0].n);
+const alerts = async () =>
+  (
+    await q(
+      "select rule, recipient_role, entity, details, dedupe_key from gestion.staff_alerts where kind = 'smsHeld' order by created_at",
+    )
+  ).rows;
+
+beforeAll(async () => {
+  db = await startTestDb();
+  worker = new Db(db.url("fastgo_worker"), 4);
+  other = new Db(db.url("fastgo_worker"), 4);
+}, 240_000);
+afterAll(async () => {
+  await worker?.close();
+  await other?.close();
+  await db?.stop();
+});
+beforeEach(async () => {
+  await q("delete from core.sms_sends");
+  await q("delete from core.outbox");
+  await q("delete from gestion.staff_alerts");
+});
+
+const T0 = Date.parse("2027-01-05T10:00:00Z");
+const HOUR = 3_600_000;
+const PHONE = "+21620000001";
+
+/** A sender with its own clock, and an inner one that throws what `fail` holds. */
+function rig(dailyLimit = 6, database: Db = worker) {
+  const state = { at: T0, fail: undefined as Error | undefined, sent: [] as SmsKind[] };
+  const warnings: string[] = [];
+  class Inner extends SmsSender {
+    override async send(_phone: string, _text: string, kind: SmsKind): Promise<void> {
+      if (state.fail) throw state.fail;
+      state.sent.push(kind);
+    }
+  }
+  const capped = new CappedSmsSender(
+    database,
+    new Inner(),
+    { dailyLimit },
+    () => new Date(state.at),
+    (line) => warnings.push(line),
+  );
+  const send = (kind: SmsKind = "code") =>
+    capped.send(PHONE, "text", kind).then(
+      () => "sent",
+      (e: Error) => e,
+    );
+  return { state, warnings, capped, send };
+}
+
+const queueCode = async (ageSeconds = 0) =>
+  (
+    await q(
+      `insert into core.outbox (topic, payload, created_at)
+         values ('sms.code', jsonb_build_object('phone', $1::text, 'code', '000000'), now() - make_interval(secs => $2)) returning id`,
+      [PHONE, ageSeconds],
+    )
+  ).rows[0].id as string;
+const outboxRow = async (id: string) =>
+  (
+    await q("select attempts, processed_at is not null as closed from core.outbox where id = $1", [
+      id,
+    ])
+  ).rows[0];
+
+describe("#733: the daily ceiling of SMS", () => {
+  it("campaigns stop at half of it, notices at five sixths, codes use all of it", async () => {
+    const r = rig(6);
+    for (const [kind, allowed] of [
+      ["campaign", 3],
+      ["notice", 5],
+      ["code", 6],
+    ] as const) {
+      while ((await count()) < allowed) expect(await r.send(kind)).toBe("sent");
+      expect(await r.send(kind)).toBeInstanceOf(SmsCapError);
+    }
+    expect([await count(), r.state.sent.length]).toEqual([6, 6]);
+  });
+
+  it("with a limit of 6 the 6th notice waits, a code still leaves, the next day the notice leaves", async () => {
+    const r = rig(6);
+    for (let i = 0; i < 5; i++) expect(await r.send("notice")).toBe("sent");
+    expect(await r.capped.room("notice")).toBe(false);
+    expect(await r.send("notice")).toBeInstanceOf(SmsCapError);
+    expect(await r.capped.room("code")).toBe(true);
+    expect(await r.send("code")).toBe("sent");
+    r.state.at += 24 * HOUR + 61_000;
+    expect(await r.capped.room("notice")).toBe(true);
+    expect(await r.send("notice")).toBe("sent");
+  });
+
+  it("two senders at once never pass the limit", async () => {
+    const a = rig(6);
+    const b = rig(6, other);
+    await Promise.all(Array.from({ length: 24 }, (_, i) => (i % 2 ? a : b).send("code")));
+    expect([await count(), a.state.sent.length + b.state.sent.length]).toEqual([6, 6]);
+  });
+
+  it("operations is told once a day, and not for a campaign", async () => {
+    const r = rig(2);
+    await r.send("campaign");
+    expect(await r.send("campaign")).toBeInstanceOf(SmsCapError);
+    expect(await r.capped.room("campaign")).toBe(false);
+    expect(await alerts()).toEqual([]);
+    await r.send("code");
+    await r.send("code");
+    await r.send("notice");
+    await r.capped.room("notice");
+    expect(await alerts()).toEqual([
+      {
+        rule: "R904",
+        recipient_role: "operations",
+        entity: "sms",
+        details: { reason: "quota" },
+        dedupe_key: "sms:held:quota:2027-01-05",
+      },
+    ]);
+  });
+
+  it("a message that certainly did not leave gives its place back; an unknown outcome keeps it", async () => {
+    const r = rig(6);
+    r.state.fail = new NotSentError("bad number");
+    await r.send("notice");
+    expect(await count()).toBe(0);
+    r.state.fail = new Error("timeout");
+    await r.send("notice");
+    expect(await count()).toBe(1);
+  });
+
+  it("a provider that refuses pauses the sends and alerts", async () => {
+    const r = rig(6);
+    r.state.fail = new ProviderRefusal("refused");
+    await r.send("notice");
+    r.state.fail = undefined;
+    expect(await r.capped.room("notice")).toBe(false);
+    expect((await alerts()).map((a) => a.details)).toEqual([{ reason: "refused" }]);
+    r.state.at += HOUR;
+    expect(await r.send("notice")).toBe("sent");
+  });
+
+  it("a held code waits in the outbox with no try counted", async () => {
+    const r = rig(1);
+    await r.send("code");
+    const id = await queueCode();
+    await runSmsOutbox(worker, r.capped);
+    expect(await outboxRow(id)).toEqual({ attempts: 0, closed: false });
+    r.state.at += 25 * HOUR;
+    await runSmsOutbox(worker, r.capped);
+    expect(await outboxRow(id)).toEqual({ attempts: 1, closed: true });
+  });
+
+  it("a code that waited past its life is closed without an SMS", async () => {
+    const r = rig(6);
+    const id = await queueCode(301);
+    await runSmsOutbox(worker, r.capped);
+    expect([(await outboxRow(id)).closed, r.state.sent, await count()]).toEqual([true, [], 0]);
+  });
+
+  it("a held tracking notice is not prepared: no link is minted while it waits", async () => {
+    const r = rig(1);
+    await r.send("code");
+    await q(
+      `insert into core.outbox (topic, payload) values ('sms.tracking', jsonb_build_object('order_id', gen_random_uuid()))`,
+    );
+    await runTrackingSms(worker, r.capped, "https://app.example");
+    expect((await q("select processed_at from core.outbox")).rows[0].processed_at).toBeNull();
+  });
+
+  it("SMS_DAILY_LIMIT is 500 unless set", () => {
+    const env = { NODE_ENV: "test" };
+    expect(loadConfig(env).smsDailyLimit).toBe(500);
+    expect(loadConfig({ ...env, SMS_DAILY_LIMIT: "40" }).smsDailyLimit).toBe(40);
+  });
+});

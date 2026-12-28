@@ -82,6 +82,8 @@ const Env = z.object({
    * rolling 24 hours stay within it). No monthly count of our own: Resend's 3,000 is 30 full days, then a clear `monthly_quota_exceeded`.
    */
   EMAIL_DAILY_LIMIT: z.coerce.number().int().min(1).optional(),
+  /** #733, PROVISIONAL: the most SMS the platform sends in 24 hours, whatever causes them. */
+  SMS_DAILY_LIMIT: z.coerce.number().int().min(1).default(500),
   /** SUI-07: `off` = SMS only; `fake` sends nothing and reports every message delivered (refused in production). No provider yet. */
   WHATSAPP_PROVIDER: z.enum(["off", "fake"]).default("off"),
   /** INV8 (FIN-03): `off` sends nothing to TTN; `fake` uses an in-memory TTN (refused in production). The real client arrives with TTN's access. */
@@ -162,6 +164,8 @@ export type Config = {
     fromName: string;
     dailyLimit: number;
   };
+  /** #733: the worker's ceiling of SMS a day. */
+  smsDailyLimit: number;
   /** #139: the API's lock and statement limits, per transaction (ms, 0 = not set by the API). */
   dbTimeouts: { lockTimeoutMs: number; statementTimeoutMs: number };
   /** #139: the worker's (a longer statement limit). */
@@ -407,6 +411,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       fromName: e.EMAIL_FROM_NAME,
       dailyLimit: e.EMAIL_DAILY_LIMIT ?? (e.EMAIL_PROVIDER === "resend" ? 100 : 300),
     },
+    smsDailyLimit: e.SMS_DAILY_LIMIT,
     ttn: {
       mode: e.TTN_MODE,
       sendFrom: e.TTN_SEND_FROM ? new Date(e.TTN_SEND_FROM) : undefined,

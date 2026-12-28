@@ -142,17 +142,25 @@ describe("Schemathesis against the contract: drivers, their phones, missions and
   });
   // BO-11 DR19: the drivers as Logistique. A made-up id is 404, a taken phone 422 and the hourly cap 429, all documented;
   // `negative_data_rejection` is off (the Cookie header is fixed).
-  it("finds no difference on the drivers routes, signed in as Logistique", async () => {
-    await schemathesis(
+  // Two tests: the fourteen routes in one took 40 to 50 s on a usual CI machine and more than the 120 s allowed on a slow one.
+  it.each([
+    [
+      "reads",
       [
         "listDrivers",
         "getDriver",
         "getDriverPerformance",
         "getDriverRatings",
-        // LIV-11: the hours and the planning of a driver (A13)
+        // LIV-11: the planning of a driver (A13)
         "getDriverPlanningForStaff",
-        "setDriverWeeklyHours",
         "getDriverCash",
+      ],
+    ],
+    [
+      "writes",
+      [
+        // LIV-11: the hours of a driver (A13)
+        "setDriverWeeklyHours",
         "createDriver",
         "openDriverPhoneRegistration",
         "cancelDriverPhoneRegistration",
@@ -161,10 +169,17 @@ describe("Schemathesis against the contract: drivers, their phones, missions and
         "closeUnreachableDriver",
         "reopenDriverAccess",
       ],
-      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
-      [`Cookie: session=${c.logisticsCookie}`, `Origin: ${ORIGIN}`],
-    );
-  });
+    ],
+  ])(
+    "finds no difference on the drivers routes (%s), signed in as Logistique",
+    async (_kind, routes) => {
+      await schemathesis(
+        routes,
+        ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+        [`Cookie: session=${c.logisticsCookie}`, `Origin: ${ORIGIN}`],
+      );
+    },
+  );
 
   // GH-62 (BO-11, FE-05): the public side answers 422 (no solved captcha, no live token) and 429 after the limits, both documented; a
   // made-up upload_token or file passes the schema, so `positive_data_acceptance` is off. Flows in driver-applications.int.test.ts.

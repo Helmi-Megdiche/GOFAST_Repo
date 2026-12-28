@@ -92,7 +92,7 @@ export async function runSlotSms(
     async (row) => {
       const notice = await prepareSlotSms(db, row);
       if (!notice) return null;
-      return () => sender.send(notice.phone, notice.text);
+      return () => sender.send(notice.phone, notice.text, "notice");
     },
   );
 }

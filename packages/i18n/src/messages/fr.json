@@ -1462,7 +1462,8 @@
       "wait": "Trop de tentatives. Réessayez dans {seconds} s.",
       "unavailable": "Le service ne répond pas pour le moment. Vos informations sont conservées : réessayez dans un instant.",
       "maybeChanged": "Votre mot de passe a peut-être déjà été changé. Essayez de vous connecter avec le nouveau.",
-      "waitMinutes": "Trop de tentatives. Réessayez dans {minutes} min."
+      "waitMinutes": "Trop de tentatives. Réessayez dans {minutes} min.",
+      "waitHours": "Trop de tentatives. Réessayez dans {hours} h."
     },
     "signUp": {
       "title": "Créer un compte",
@@ -1847,7 +1848,8 @@
       "noscript": "Cette page a besoin de JavaScript pour afficher votre espace."
     },
     "signOut": "Se déconnecter",
-    "closedName": "Compte fermé"
+    "closedName": "Compte fermé",
+    "signOutFailed": "La déconnexion n’a pas abouti. Votre session reste ouverte. Réessayez."
   },
   "invoices": {
     "status": {
@@ -2508,7 +2510,7 @@
           "vehiclePaperEnding": "Un document de véhicule arrive à échéance",
           "driverUnavailable": "Un livreur signale une indisponibilité",
           "emailsHeld": "Des e-mails attendent : limite du jour atteinte ou service d'envoi indisponible",
-          "smsHeld": "Des SMS de campagne attendent : service d'envoi indisponible ou compte refusé",
+          "smsHeld": "Des SMS attendent : limite du jour atteinte ou service d'envoi indisponible",
           "ttnLookupRefused": "<n></n> : TTN refuse de dire si ce document lui est parvenu ; il reste en attente, à vérifier auprès de TTN",
           "parcelsToRecover": "Des colis sont restés chez un livreur injoignable",
           "pickupToCheck": "Commande <n></n> : livreur injoignable, arrivé à la collecte. Demandez à l'expéditeur si des colis ou des espèces ont été pris"
@@ -2865,6 +2867,7 @@
             "wrong": "Code incorrect. {left, plural, one {Il reste # essai.} other {Il reste # essais.}}",
             "expired": "Ce code n'est plus valable. Envoyez-en un autre.",
             "limited": "Trop d'essais ou d'envois. Réessayez à <time></time>.",
+            "limitedDay": "Trop d'essais ou d'envois. Réessayez le <time></time>.",
             "phoneTaken": "Ce téléphone est celui d'un membre du personnel ou d'un livreur : il ne peut pas servir à une commande.",
             "unavailable": "Le service ne répond pas. Réessayez."
           }
@@ -10749,7 +10752,8 @@
       "phoneNotVerified": "téléphone du compte non vérifié",
       "quoteChanged": "prix ou frais changés, à vérifier à nouveau",
       "unknown": "ligne refusée",
-      "accountSuspended": "compte suspendu : contactez __BRAND_SHORT__"
+      "accountSuspended": "compte suspendu : contactez __BRAND_SHORT__",
+      "dailyLimit": "limite de commandes en 24 heures atteinte"
     },
     "required": "(obligatoire)",
     "surcharge": "Majoration {name} de <amount></amount> par commande, plafonnée à <ceiling></ceiling>."
@@ -11696,7 +11700,8 @@
       "unavailable": "La commande d'origine n'a plus toutes ses informations. Répétez une autre commande.",
       "unknown": "La demande n'a pas été acceptée. Vérifiez vos choix.",
       "alreadyActive": "Cette commande est déjà répétée avec ces jours et cet horaire.",
-      "promoNotRepeatable": "Un prix avec un code promo ne peut pas être répété."
+      "promoNotRepeatable": "Un prix avec un code promo ne peut pas être répété.",
+      "dailyLimit": "Vous avez atteint la limite de commandes en 24 heures. Réessayez plus tard."
     },
     "reasons": {
       "priceChanged": "Le prix ou les frais ont changé depuis votre accord.",
