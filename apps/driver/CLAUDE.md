@@ -2,7 +2,7 @@
 
 The GOFAST driver app (LIV-*): React 19 in a Vite SPA, to be wrapped by Capacitor on Android and installed as a PWA on iPhone.
 Owner: Helmi. Read the root `CLAUDE.md` first. This file only covers what is specific to this app.
-App id `tn.gofast.driver`, app name `GOFAST Livreur` (a working name, see `capacitor.config.ts`).
+App id `tn.gofast.driver`, app name `Apex Livreur` (see `capacitor.config.ts`).
 
 ## Stack
 
@@ -190,7 +190,7 @@ device as known for the fake driver Sami, with no SMS code. It exists only in `v
 2. PIN length (4 is the mockup), wrong attempts before the lock (5 is a proposal), lock time (15 minutes is a proposal), and how a PIN is
    reset ("Code oublié ? Appelez votre responsable").
 3. The manager's phone number: `[TÉLÉPHONE]` is shown on the unknown-device screen.
-4. The app name of the store listing (`GOFAST Livreur` is a working name).
+4. The app name of the store listing (`Apex Livreur`).
 5. Is an automatic sign-out after a time wanted?
 6. AL22 says "Les écrans de mission et les messages de GOFAST utiliseront cette langue" (the mockup's text). In D0 the choice is only in
    localStorage: no server sees it, so no message is sent in that language yet. Which API field carries the driver's language?

@@ -143,7 +143,7 @@ pnpm --filter @fastgo/api staff:totp reset <account-id> --by <admin-id> --reason
 
 ## E-mails (Brevo)
 
-In the server env file: `EMAIL_PROVIDER=brevo`, `BREVO_API_KEY`, `EMAIL_FROM_ADDRESS` (a sender verified at Brevo), and if needed `EMAIL_FROM_NAME` (default `GOFAST`) and `EMAIL_DAILY_LIMIT` (default 300, the free plan). compose gives the provider to api, ws and worker, and the rest to the worker only; the worker does not start with `brevo` and no key or address. The worker needs outbound HTTPS to `api.brevo.com`, and the server's public address must be authorised in Brevo's account (else every send is refused with 401).
+In the server env file: `EMAIL_PROVIDER=brevo`, `BREVO_API_KEY`, `EMAIL_FROM_ADDRESS` (a sender verified at Brevo), and if needed `EMAIL_FROM_NAME` (default `Apex Express Delivery`) and `EMAIL_DAILY_LIMIT` (default 300, the free plan). compose gives the provider to api, ws and worker, and the rest to the worker only; the worker does not start with `brevo` and no key or address. The worker needs outbound HTTPS to `api.brevo.com`, and the server's public address must be authorised in Brevo's account (else every send is refused with 401).
 
 In Brevo, keep the previews of transactional e-mails off and set a retention rule for the logs (1 month is the shortest): the messages hold codes and invitation links. On the free plan Brevo adds a "Sent with Brevo" mark.
 
