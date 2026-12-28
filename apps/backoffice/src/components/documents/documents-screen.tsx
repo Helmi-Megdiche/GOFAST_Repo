@@ -417,7 +417,7 @@ function Conservation({ doc, today }: { doc: Document; today: string }) {
   switch (kept.kind) {
     case "expired":
       return (
-        <Badge tone="danger" className="whitespace-normal">
+        <Badge tone="danger" className="whitespace-normal!">
           <span>
             {t.rich("expired", { date: () => <DateOnly value={kept.date} style="mediumDate" /> })}
           </span>
@@ -428,7 +428,7 @@ function Conservation({ doc, today }: { doc: Document; today: string }) {
     case "expiresIn": {
       const text = <span>{t.rich("expiresIn", { count: kept.days, n })}</span>;
       return kept.soon ? (
-        <Badge tone="warning" className="whitespace-normal">
+        <Badge tone="warning" className="whitespace-normal!">
           {text}
         </Badge>
       ) : (

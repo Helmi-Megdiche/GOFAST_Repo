@@ -14,6 +14,7 @@
     "./tsconfig/library.json": "./tsconfig/library.json",
     "./tsconfig/nextjs.json": "./tsconfig/nextjs.json",
     "./e2e/axe": "./e2e/axe.ts",
+    "./e2e/spills": "./e2e/spills.ts",
     "./e2e/tiles": "./e2e/tiles.ts"
   },
   "dependencies": {

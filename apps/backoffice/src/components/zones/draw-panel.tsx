@@ -226,7 +226,7 @@ export function DrawPanel({
         <AddCorner onAdd={onAdd} full={full} />
         <Button
           variant="ghost"
-          className="h-auto min-h-11 py-2 whitespace-normal"
+          className="h-auto! min-h-11 py-2 whitespace-normal!"
           disabled={full}
           onClick={() => {
             const center = centerRef.current?.();
