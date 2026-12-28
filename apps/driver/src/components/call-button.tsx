@@ -93,9 +93,10 @@ export function CallButton({ mission }: { mission: Mission }) {
         title={title}
         actions={
           // full width, one under the other: two large buttons do not fit side by side at 360 px
+          // the first button of the dialog takes the focus when it opens: the safe one
           <div className="flex w-full flex-col-reverse gap-3">
             {final ? (
-              <Button type="submit" size="lg" fullWidth variant="secondary" autoFocus>
+              <Button type="submit" size="lg" fullWidth variant="secondary">
                 {t("close")}
               </Button>
             ) : (
@@ -105,7 +106,6 @@ export function CallButton({ mission }: { mission: Mission }) {
                   size="lg"
                   fullWidth
                   variant="secondary"
-                  autoFocus
                   aria-disabled={sending || undefined}
                 >
                   {t("cancel")}
