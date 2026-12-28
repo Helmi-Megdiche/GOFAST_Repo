@@ -170,6 +170,16 @@ describe("R904 CLX4: what an answer means", () => {
     expect(error).not.toBeInstanceOf(MailHeldError);
   });
 
+  it("a 400 about the key stops every e-mail, one about a field only this message; the text is never logged", async () => {
+    answer = reply(400, { name: "validation_error", message: "API key is invalid" });
+    expect(await failure(sender().send(email))).toMatchObject({ reason: "refused" });
+    answer = reply(400, { name: "validation_error", message: "Invalid `to` field" });
+    const error = await failure(sender().send(email));
+    expect(error).toBeInstanceOf(NotSentError);
+    expect(error).not.toBeInstanceOf(MailHeldError);
+    expect(log.join()).not.toMatch(/invalid/i);
+  });
+
   it("another 403 from resend.dev still stops every e-mail", async () => {
     answer = reply(403, { name: "restricted_api_key" });
     const from = { email: "onboarding@resend.dev", name: "Apex Express Delivery" };

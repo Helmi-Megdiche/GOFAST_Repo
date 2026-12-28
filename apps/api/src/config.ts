@@ -78,8 +78,8 @@ const Env = z.object({
     .regex(/^[^\p{Cc}\u2028\u2029]*$/u, "no line break")
     .default(BRAND.name),
   /**
-   * The provider's limit of e-mails a day; unset: 300 (Brevo's free plan), 100 with `resend` (its free plan counts a UTC day, which our
-   * rolling 24 hours never pass). No monthly count of our own: Resend's 3,000 is 30 full days, then a clear `monthly_quota_exceeded`.
+   * The provider's limit of e-mails a day; unset: 300 (Brevo's free plan), 100 with `resend` (its free plan counts a UTC day, so our
+   * rolling 24 hours stay within it). No monthly count of our own: Resend's 3,000 is 30 full days, then a clear `monthly_quota_exceeded`.
    */
   EMAIL_DAILY_LIMIT: z.coerce.number().int().min(1).optional(),
   /** SUI-07: `off` = SMS only; `fake` sends nothing and reports every message delivered (refused in production). No provider yet. */

@@ -96,9 +96,12 @@ export class ResendEmailSender extends EmailSender {
       return;
     }
     let code = "";
+    let badKey = false;
     try {
-      const body = JSON.parse(answer) as { name?: unknown } | null;
+      const body = JSON.parse(answer) as { name?: unknown; message?: unknown } | null;
       if (typeof body?.name === "string") code = body.name;
+      // a key of the wrong shape is a 400 with the name of a bad field: only the text, never logged, tells them apart
+      badKey = typeof body?.message === "string" && /api key/i.test(body.message);
     } catch {
       // not JSON
     }
@@ -120,7 +123,7 @@ export class ResendEmailSender extends EmailSender {
       /@resend\.dev$/i.test(this.account.from.email)
     )
       throw notThisOne();
-    if (status === 401 || status === 403) throw refused("refused");
+    if (status === 401 || status === 403 || (status === 400 && badKey)) throw refused("refused");
     // a 503 without Resend's own code may come from a gateway that had already passed the message on
     if (status === 503 && code !== "") throw refused("busy");
     // another 409 says a request with this key is still running
