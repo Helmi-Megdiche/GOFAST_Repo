@@ -52,9 +52,9 @@ for (const locale of LOCALES) {
       await goOnDuty(page, locale.code);
       await expect.poll(openWatches).toBe(1);
       await expect.poll(async () => (await table(page))?.recorded ?? 0).toBeGreaterThanOrEqual(1);
-      expect(
-        await page.evaluate(() => localStorage.getItem("fg.driver.mock.positions")),
-      ).not.toContain("36.80");
+      // The times are blanked first: their seconds can read "36.80" too.
+      const stored = await page.evaluate(() => localStorage.getItem("fg.driver.mock.positions"));
+      expect(stored?.replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, "")).not.toContain("36.80");
       await checkScreen(page, locale, "positions-sharing");
 
       // Off duty: the reading stops, nothing more is recorded.
