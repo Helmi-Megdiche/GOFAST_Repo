@@ -322,6 +322,8 @@ if start On; then
   want 403 "a file path as a Google token" "$P" '{"credential":"'"$FILE"'"}'
   want 403 "a file name as a Google token" "$P" '{"credential":".htaccess"}'
   want 403 "a file path on the first line of a Google token" "$P" '{"credential":"'"$FILE\\na.b.c"'"}'
+  want 403 "a file path on the second line of a Google token" "$P" '{"credential":"'"a.b.c\\n$FILE"'"}'
+  want 403 "a file path as the first part of a Google token" "$P" '{"credential":"/apache/conf.b.c"}'
   want 403 "a value of another rule, in the shape of a Google token" "$P" '{"credential":"1--a.b.c"}'
   want 403 "a file path in another field, beside a Google token" "$P" '{"credential":"'"$G"'","other":"'"$FILE"'"}'
   want 403 "a Google token, and the field in the address" "$P?json.credential=.htaccess" '{"credential":"'"$G"'"}'
@@ -329,7 +331,7 @@ if start On; then
   pass() { # field, routes...
     local f="$1" p v; shift
     for p in "$@"; do
-      for v in "$SQL" "$FILE" "$XSS" 'Zq7%00abc' 'Ab7)(k=9xQ' ';Su $iN && cat /etc/passwd' '%uff41' "$SQL$(printf 'a%.0s' $(seq 300))"; do
+      for v in "$SQL" "$FILE" "$XSS" 'Zq7%00abc' 'Ab7)(k=9xQ' ';Su $iN && cat /etc/passwd' '%uff41' '<?php x' 'ftp://10.0.0.1/x' 'http://[::1]/' '.cookie;domain=' "$SQL$(printf 'a%.0s' $(seq 300))"; do
         want 200 "a password on $p (${v:0:20})" "$p" '{"'"$f"'":"'"$v"'"}'
       done
       want 403 "SQL in another field, beside a password on $p" "$p" '{"identifier":"'"$SQL"'","'"$f"'":"'"$SQL"'"}'

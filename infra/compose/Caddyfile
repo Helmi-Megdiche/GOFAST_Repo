@@ -126,7 +126,6 @@
 					ctl:ruleRemoveTargetByTag=attack-rfi;ARGS:json.password,\
 					ctl:ruleRemoveTargetByTag=attack-ssrf;ARGS:json.password,\
 					ctl:ruleRemoveTargetByTag=attack-fixation;ARGS:json.password,\
-					ctl:ruleRemoveTargetByTag=attack-injection-generic;ARGS:json.password,\
 					ctl:ruleRemoveTargetByTag=attack-injection-php;ARGS:json.password,\
 					ctl:ruleRemoveTargetByTag=attack-protocol;ARGS:json.password,\
 					ctl:ruleRemoveTargetById=921200;ARGS:json.password"
@@ -142,7 +141,6 @@
 					ctl:ruleRemoveTargetByTag=attack-rfi;ARGS:json.new_password,\
 					ctl:ruleRemoveTargetByTag=attack-ssrf;ARGS:json.new_password,\
 					ctl:ruleRemoveTargetByTag=attack-fixation;ARGS:json.new_password,\
-					ctl:ruleRemoveTargetByTag=attack-injection-generic;ARGS:json.new_password,\
 					ctl:ruleRemoveTargetByTag=attack-injection-php;ARGS:json.new_password,\
 					ctl:ruleRemoveTargetByTag=attack-protocol;ARGS:json.new_password,\
 					ctl:ruleRemoveTargetById=921200;ARGS:json.new_password"
