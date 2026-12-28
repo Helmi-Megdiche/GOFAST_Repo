@@ -8,6 +8,8 @@ services:
       CADDY_MODE: staging
       # LIV-01: open = the Android driver app's own calls pass without the password, on the driver host only (Caddyfile, wall_open).
       STAGING_DRIVER_APP: ${STAGING_DRIVER_APP:-closed}
+      # APP-01: 64 hex = the customer app's staging pass, on the website host only (Caddyfile, wall_client). Empty = closed.
+      STAGING_CLIENT_PASS: ${STAGING_CLIENT_PASS:-}
       CADDY_TLS: ${CADDY_TLS:-acme}
       DRIVER_ADDRESS: ${DRIVER_DOMAIN:?set DRIVER_DOMAIN (the driver app's host, no scheme) in the env file}
       # The tunnel's site stays on the port published on the server's 127.0.0.1. Fixed here, not read from the env file: a public

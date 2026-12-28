@@ -56,7 +56,7 @@ done < "$ROOT/deploy.env"
 [[ "$REPO_URL" =~ ^https://[A-Za-z0-9./_-]+$ ]] || die "REPO_URL in deploy.env must be a plain https URL"
 
 DOMAIN=""; DRIVER=""; BO_DOMAIN=""; BASIC_USER=""; PORT=443; BO_PORT=18444
-VPN_ADDR=""; VPN_SUBNET=""; STAFF=""; STAFF_SET=""; BO_HOST=""; DRIVER_APP=""; DRIVER_APP_SET=""
+VPN_ADDR=""; VPN_SUBNET=""; STAFF=""; STAFF_SET=""; BO_HOST=""; DRIVER_APP=""; DRIVER_APP_SET=""; CLIENT_PASS=""
 # FE-09: one flag per Matomo setting, set when it has a value. The values are never kept: nothing here can print them.
 port_ok() { [[ "$1" =~ ^[0-9]{2,5}$ ]] && [ "$((10#$1))" -ge 10 ] && [ "$((10#$1))" -le 65535 ]; } # compose refuses the whole file otherwise # MUT-portrange
 given() { case "$1" in "" | '""' | "''") ;; *) echo 1 ;; esac; } # compose reads "" and '' as empty # MUT-matomoquotes
@@ -66,7 +66,7 @@ G_PASS=""; G_PORT=13001; LOGS_PORT=15140; A_TO=""; A_FROM=""; A_HOST=""; A_USER=
 kept() { [ -z "$(given "$1")" ] || printf '%s\n' "$1"; }
 [ -r "$SEC/staging.env" ] || die "missing $SEC/staging.env"
 # compose also takes `export KEY=`, ` KEY=`, `KEY =` and `KEY: `. This script would not see such a line, and what it checks would not be what runs.
-odd=$(grep -Ev '^[A-Z_]+=' "$SEC/staging.env" | grep -Eom 1 '^[[:space:]]*(export[[:space:]]+)?(STAGING_DOMAIN|DRIVER_DOMAIN|STAGING_USER|HTTPS_PORT|BACKOFFICE_DOMAIN|BACKOFFICE_PORT|VPN_ADDRESS|VPN_SUBNET|STAFF_ACCESS|STAGING_DRIVER_APP|MATOMO_DB_ROOT_PASSWORD|MATOMO_DATABASE_USERNAME|MATOMO_DATABASE_PASSWORD|MATOMO_DATABASE_DBNAME|MATOMO_DATABASE_HOST|MATOMO_PORT|GRAFANA_ADMIN_PASSWORD|GRAFANA_PORT|LOGS_PORT|ALERT_EMAIL_TO|ALERT_EMAIL_FROM|ALERT_SMTP_HOST|ALERT_SMTP_USER|ALERT_SMTP_PASSWORD|ALERT_WATCHDOG_URL)[[:space:]]*[=:]') # MUT-oddnames
+odd=$(grep -Ev '^[A-Z_]+=' "$SEC/staging.env" | grep -Eom 1 '^[[:space:]]*(export[[:space:]]+)?(STAGING_DOMAIN|DRIVER_DOMAIN|STAGING_USER|HTTPS_PORT|BACKOFFICE_DOMAIN|BACKOFFICE_PORT|VPN_ADDRESS|VPN_SUBNET|STAFF_ACCESS|STAGING_DRIVER_APP|STAGING_CLIENT_PASS|MATOMO_DB_ROOT_PASSWORD|MATOMO_DATABASE_USERNAME|MATOMO_DATABASE_PASSWORD|MATOMO_DATABASE_DBNAME|MATOMO_DATABASE_HOST|MATOMO_PORT|GRAFANA_ADMIN_PASSWORD|GRAFANA_PORT|LOGS_PORT|ALERT_EMAIL_TO|ALERT_EMAIL_FROM|ALERT_SMTP_HOST|ALERT_SMTP_USER|ALERT_SMTP_PASSWORD|ALERT_WATCHDOG_URL)[[:space:]]*[=:]') # MUT-oddnames
 [ -z "$odd" ] || die "write this line of staging.env as KEY=value, with nothing before it: $odd" # MUT-oddline
 # compose replaces $NAME in a value that is not in single quotes: a password would be cut, and the part after the $ printed in the public deploy log.
 # This reads every form compose takes (see above), for any name.
@@ -75,7 +75,7 @@ dollar=$(grep -Em 1 "${name_re}[[:space:]]*([^'[:space:]].*)?[\$]" "$SEC/staging
 [ -z "$dollar" ] || die "staging.env: write single quotes around the value of $dollar, it holds a dollar sign" # MUT-dollar
 while IFS='=' read -r k v || [ -n "$k" ]; do # also a last line without a newline: compose reads it too
   case "$k" in STAGING_DOMAIN) DOMAIN=$v ;; DRIVER_DOMAIN) DRIVER=$v ;; STAGING_USER) BASIC_USER=$v ;; HTTPS_PORT) PORT=$v ;; BACKOFFICE_DOMAIN) BO_DOMAIN=$v ;; BACKOFFICE_PORT) BO_PORT=$v ;;
-    VPN_ADDRESS) VPN_ADDR=$v ;; VPN_SUBNET) VPN_SUBNET=$v ;; STAFF_ACCESS) STAFF=$v; STAFF_SET=1 ;; STAGING_DRIVER_APP) DRIVER_APP=$v; DRIVER_APP_SET=1 ;;
+    VPN_ADDRESS) VPN_ADDR=$v ;; VPN_SUBNET) VPN_SUBNET=$v ;; STAFF_ACCESS) STAFF=$v; STAFF_SET=1 ;; STAGING_DRIVER_APP) DRIVER_APP=$v; DRIVER_APP_SET=1 ;; STAGING_CLIENT_PASS) CLIENT_PASS=$v ;;
     MATOMO_DB_ROOT_PASSWORD) M_ROOT=$(given "$v") ;; MATOMO_DATABASE_USERNAME) M_USER=$(given "$v") ;; MATOMO_DATABASE_PASSWORD) M_PASS=$(given "$v") ;;
     MATOMO_DATABASE_DBNAME) M_DB=$(given "$v") ;; MATOMO_PORT) M_PORT=$v ;;
     GRAFANA_ADMIN_PASSWORD) G_PASS=$(given "$v") ;; GRAFANA_PORT) G_PORT=$v ;; LOGS_PORT) LOGS_PORT=$v ;;
@@ -90,6 +90,8 @@ port_ok "$PORT" || die "HTTPS_PORT in staging.env is invalid"
 port_ok "$BO_PORT" || die "BACKOFFICE_PORT in staging.env is invalid" # MUT-boport
 [ -z "$STAFF_SET" ] || [ "$STAFF" = any ] || [ "$STAFF" = backoffice ] || die "STAFF_ACCESS in staging.env must be any or backoffice" # MUT-staffaccess
 [ -z "$DRIVER_APP_SET" ] || [ "$DRIVER_APP" = closed ] || [ "$DRIVER_APP" = open ] || die "STAGING_DRIVER_APP in staging.env must be closed or open" # MUT-driverapp
+# APP-01: a secret, and this log is public: the message never holds the value. No quotes: the value is read as it is written.
+[ -z "$CLIENT_PASS" ] || [[ "$CLIENT_PASS" =~ ^[0-9a-f]{64}$ ]] || die "STAGING_CLIENT_PASS in staging.env must be empty or 64 lowercase hex characters (openssl rand -hex 32), with no quotes and nothing after them" # MUT-clientpass
 # Without BACKOFFICE_DOMAIN the API refuses every staff sign-in (origin) and no invitation leaves. Without the VPN the SSH tunnel is the
 # only way in, so it is localhost. With the VPN (ZC3, both settings) it is the name that resolves to VPN_ADDRESS.
 if [ -z "$VPN_ADDR" ] && [ -z "$VPN_SUBNET" ]; then

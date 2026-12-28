@@ -351,7 +351,7 @@ vpn_suite() { # script
   new_env; vpn_env; run_deploy "$s" "deploy $A $DA"
   check "VPN: the name of staging.env is not overridden" test -z "$(cat "$T/lastup.bo")"
   # A line compose reads and deploy.sh would not.
-  for v in "export VPN_ADDRESS=0.0.0.0" " VPN_ADDRESS=0.0.0.0" "VPN_ADDRESS =0.0.0.0" "VPN_ADDRESS: 0.0.0.0" "export STAFF_ACCESS=any" "export STAGING_DRIVER_APP=open" "export BACKOFFICE_DOMAIN=$VPN_HOST:443"; do
+  for v in "export VPN_ADDRESS=0.0.0.0" " VPN_ADDRESS=0.0.0.0" "VPN_ADDRESS =0.0.0.0" "VPN_ADDRESS: 0.0.0.0" "export STAFF_ACCESS=any" "export STAGING_DRIVER_APP=open" "export STAGING_CLIENT_PASS=" "export BACKOFFICE_DOMAIN=$VPN_HOST:443"; do
     new_env; vpn_env "$v"; refused_env "$s" "staging.env line '$v'" "as KEY=value"
   done
 
@@ -394,6 +394,25 @@ vpn_suite() { # script
     new_env; staging_env "DRIVER_DOMAIN=$DRIVER" "STAGING_DRIVER_APP=$v"; refused_env "$s" "STAGING_DRIVER_APP '$v'" "STAGING_DRIVER_APP"
   done
   new_env; printf 'STAGING_DRIVER_APP=yes' >> "$ROOT/secrets/staging.env"; refused_env "$s" "STAGING_DRIVER_APP on a last line without a newline" "STAGING_DRIVER_APP"
+
+  # WA9 (APP-01): the customer app's staging pass, fake and recognisable so that a leak shows. It is a secret: in no line of the output.
+  local cp half; cp=$(printf 'c0de%.0s' $(seq 16)); half=${cp:0:32}
+  for v in "" "$cp"; do
+    new_env; staging_env "DRIVER_DOMAIN=$DRIVER" "STAGING_CLIENT_PASS=$v"; run_deploy "$s" "deploy $A $DA"
+    check "STAGING_CLIENT_PASS of ${#v} characters: deploys, the value not in the output" bash -c '[ "$1" = 0 ] && [[ "${2,,}" != *"$3"* ]]' _ "$RC" "$OUT" "$half"
+  done
+  local n=0
+  for v in "${cp:1}" "${cp}0" "${cp^^}" "\"$cp\"" "'$cp'" '""' "$cp " " $cp" "$cp # note" "$cp"$'\r' open "${cp:1}g"; do
+    n=$((n + 1))
+    new_env; staging_env "DRIVER_DOMAIN=$DRIVER" "STAGING_CLIENT_PASS=$v"; refused_env "$s" "bad STAGING_CLIENT_PASS, case $n" "STAGING_CLIENT_PASS"
+    check "bad STAGING_CLIENT_PASS, case $n: the value is not in the output" bash -c '[[ "${1,,}" != *"$2"* ]]' _ "$OUT" "${half:1}"
+  done
+  new_env; printf 'STAGING_CLIENT_PASS=%s0' "$cp" >> "$ROOT/secrets/staging.env"; refused_env "$s" "STAGING_CLIENT_PASS on a last line without a newline" "STAGING_CLIENT_PASS"
+  check "STAGING_CLIENT_PASS on a last line: the value is not in the output" bash -c '[[ "$1" != *"$2"* ]]' _ "$OUT" "$half"
+  for v in "export STAGING_CLIENT_PASS=$cp" "STAGING_CLIENT_PASS: $cp"; do
+    new_env; staging_env "DRIVER_DOMAIN=$DRIVER" "$v"; refused_env "$s" "STAGING_CLIENT_PASS written another way" "as KEY=value"
+    check "STAGING_CLIENT_PASS written another way: the value is not in the output" bash -c '[[ "$1" != *"$2"* ]]' _ "$OUT" "$half"
+  done
 }
 
 # FE-09: the four settings that start Matomo (fake values, each one recognisable so that a leak shows).
@@ -686,6 +705,7 @@ declare -a TWINS=(
   'owner|:'
   'staffaccess|:'
   'driverapp|:'
+  'clientpass|:'
   'vpnpair|  :'
   'vpnaddr|  :'
   'vpnsubnet|  :'
@@ -698,7 +718,7 @@ declare -a TWINS=(
   'oldorigin|      :'
   'vpnfile|    if false; then :'
   'vpnwarn|  [ -z "$VPN_ADDR" ] || [ "$(probe_vpn)" = 200 ]'
-  'oddnames|odd=$(grep -Ev '"'"'^[A-Z_]+='"'"' "$SEC/staging.env" | grep -Eom 1 '"'"'^[[:space:]]*(export[[:space:]]+)?(STAGING_DOMAIN|DRIVER_DOMAIN|STAGING_USER|HTTPS_PORT|BACKOFFICE_DOMAIN|BACKOFFICE_PORT|VPN_ADDRESS|VPN_SUBNET|STAFF_ACCESS|STAGING_DRIVER_APP)[[:space:]]*[=:]'"'"')'
+  'oddnames|odd=$(grep -Ev '"'"'^[A-Z_]+='"'"' "$SEC/staging.env" | grep -Eom 1 '"'"'^[[:space:]]*(export[[:space:]]+)?(STAGING_DOMAIN|DRIVER_DOMAIN|STAGING_USER|HTTPS_PORT|BACKOFFICE_DOMAIN|BACKOFFICE_PORT|VPN_ADDRESS|VPN_SUBNET|STAFF_ACCESS|STAGING_DRIVER_APP|STAGING_CLIENT_PASS)[[:space:]]*[=:]'"'"')'
   'matomopartial|  :'
   'matomoport|  :'
   'matomotaken|  :'
@@ -736,7 +756,7 @@ twin_run() { # n, name, replacement line
   if ! mutate "$name" "$repl" "$f"; then echo "  FAIL twin $name: marker MUT-$name not found in deploy.sh" > "$RES/$n"; return; fi
   # The suite most likely to catch it goes first. One failed check is enough; a twin that passes it still meets all three.
   case "$name" in
-    vpn* | nonlocal | oddline | oldorigin | staffaccess | driverapp) order="vpn_suite suite analytics_suite monitoring_suite" ;;
+    vpn* | nonlocal | oddline | oldorigin | staffaccess | driverapp | clientpass) order="vpn_suite suite analytics_suite monitoring_suite" ;;
     matomo* | oddnames) order="analytics_suite monitoring_suite suite vpn_suite" ;;
     mon*) order="monitoring_suite suite vpn_suite analytics_suite" ;;
   esac

@@ -114,6 +114,8 @@ Caddy is the only service with public ports (80 and 443). Every other port is on
 
 **`STAGING_DRIVER_APP`** (staging only, `closed` by default): the Android driver app cannot send the `basic_auth` password, because its session token uses the same `Authorization` header. With `open`, on the driver host only, the app's own calls pass without it (its token on the driver routes, the four calls of the first launch and PIN, its live channel); everything else, and any browser, still gets the password (`Caddyfile`, `wall_open`). See `infra/servers/README.md`.
 
+**`STAGING_CLIENT_PASS`** (staging only, unset or empty = closed by default; PROVISIONAL): the same problem for the Android customer app, solved with a second secret (64 lowercase hex, `openssl rand -hex 32`) that a DEV APK sends in `X-Gofast-Staging-Pass`. On the website host only, it opens `/v1` without `/v1/staff`; the app's live channel and the street map file pass from the app's origin, with no header. Caddy removes the header before any upstream and from its logs (`Caddyfile`, `wall_client`). See `infra/servers/README.md`.
+
 The driver image holds the built app and a small static Caddy (`infra/docker/driver.Caddyfile`, port 8080). Its build (`check:dist:api`: auth, missions and cash on the API) fails if a fake PIN, the fake SMS code or a dev tool is in the bundle.
 
 On the driver and back-office hosts: `/v1/live` goes to `ws:4001`, `/v1/*` to `api:4000`, everything else to `driver:8080` or `backoffice:3000`, except `/tiles/tunisia.pmtiles` on the back office (the map of the phone order), read from `TILES_DIR` as on the website. The website's routes, in `Caddyfile`:

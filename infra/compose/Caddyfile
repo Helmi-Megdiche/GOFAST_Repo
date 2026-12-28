@@ -9,6 +9,8 @@
 #   CADDY_MODE    open (laptop) or staging (compose.staging.yaml): basic_auth, noindex, robots.txt, HSTS.
 #   STAGING_DRIVER_APP  closed (default) or open: with CADDY_MODE=staging, whether the Android driver app's own calls pass without the
 #                 staging password, on the driver host only (snippet `wall_open`). The image entrypoint refuses any other value.
+#   STAGING_CLIENT_PASS  unset or empty (default) or 64 lowercase hex: with CADDY_MODE=staging, the Android customer app's staging pass,
+#                 on the website host only (snippet `wall_client`). The image entrypoint refuses any other value.
 #   WAF_ENGINE    Off, DetectionOnly or On (Coraza + OWASP CRS, snippet `waf`). The image entrypoint refuses any other value.
 #   CADDY_TLS     acme (default: Let's Encrypt for a real domain) or internal (Caddy's own CA: the laptop,
 #                 or the staging override run locally with a fake domain).
@@ -37,6 +39,8 @@
 			uri regexp "(?i)(/driver/devices/+|/recipient-links/+|/offer-opt-outs/+|^/+(?:(?:fr|ar|en)/+)?(?:d|stop)/+)[^/?#]+" "${1}***"
 			request>headers>Next-Url delete
 			request>headers>Next-Router-State-Tree delete
+			# WA9: the customer app's staging pass (snippet `wall_client`), in Go's spelling of the name.
+			request>headers>X-Gofast-Staging-Pass delete
 			request>headers>Sec-Websocket-Protocol delete
 			request>headers>Sec-WebSocket-Protocol delete
 		}
@@ -118,7 +122,7 @@
 }
 
 # Staging: closed to the public. `header` runs before `basic_auth`, so the 401 carries X-Robots-Tag too.
-# robots.txt is behind basic_auth like every other staging route. Argument: the wall, closed or open.
+# robots.txt is behind basic_auth like every other staging route. Argument: the wall, closed, open (driver host) or client (website).
 (staging) {
 	import secure
 	header X-Robots-Tag "noindex, nofollow"
@@ -148,16 +152,18 @@ Disallow: /
 # read first, and then count a cookie) never matches. Never two vars_regexp in one block: Caddy takes them as "either".
 # vars_regexp {path} and not path_regexp: the second one tidies `/a/../b` before it looks, and the api gets the untidied path.
 # The two lists follow the contract: packages/contract/src/staging-wall.test.ts reads them here.
+# Caddy's reverse proxy drops every header that `Connection` names, AFTER the wall read it: a bearer dropped that way leaves the api the
+# cookie. So 1 and 3 do not match when Connection names Authorization or Sec-WebSocket-Protocol (any case, several headers are joined).
 (wall_open) {
 	@wall {
 		not {
 			header !Sec-Fetch-Site
-			expression `{header.Authorization}.matches("^Bearer [A-Za-z0-9_-]{1,100}$")`
+			expression `{header.Authorization}.matches("^Bearer [A-Za-z0-9_-]{1,100}$") && !{header.Connection}.matches("(?i)(^|,)[[:blank:]]*(authorization|sec-websocket-protocol)[[:blank:]]*(,|$)")`
 			vars_regexp {path} "^/v1/(?:driver/(?:session|pin|duty|planning|unavailable-days|vehicle|history(?:/[0-9-]+)?)|missions(?:/[A-Za-z0-9_-]+/(?:accept|refuse|events|photos|cash|chat|chat/messages|chat/read))?|cash-sessions(?:/[A-Za-z0-9_-]+(?:/(?:handover|confirm))?)?|devices(?:/[A-Za-z0-9_-]+)?|parcels/[A-Za-z0-9_-]+/(?:proofs|validation-requests)|positions)$"
 		}
 		not {
 			header !Sec-Fetch-Site
-			expression `{header.Authorization}.matches("^Bearer [A-Za-z0-9_-]{1,100}$")`
+			expression `{header.Authorization}.matches("^Bearer [A-Za-z0-9_-]{1,100}$") && !{header.Connection}.matches("(?i)(^|,)[[:blank:]]*(authorization|sec-websocket-protocol)[[:blank:]]*(,|$)")`
 			method DELETE
 			vars_regexp {path} "^/v1/sessions$"
 		}
@@ -178,7 +184,46 @@ Disallow: /
 			vars_regexp {path} "^/v1/live$"
 			header Upgrade websocket
 			header Origin https://localhost
-			expression `{header.Sec-WebSocket-Protocol}.matches("^fastgo[.]live[.]v1, ?fastgo[.]bearer[.][A-Za-z0-9_-]{1,100}$")`
+			expression `{header.Sec-WebSocket-Protocol}.matches("^fastgo[.]live[.]v1, ?fastgo[.]bearer[.][A-Za-z0-9_-]{1,100}$") && !{header.Connection}.matches("(?i)(^|,)[[:blank:]]*(authorization|sec-websocket-protocol)[[:blank:]]*(,|$)")`
+		}
+	}
+	basic_auth @wall {
+		{$STAGING_USER:gofast} {$STAGING_PASSWORD_HASH:disabled}
+	}
+}
+
+# WA9 (APP-01): the Android customer app, on the website host. Its session token uses the Authorization header too, and it calls many
+# public routes with no token, so a list of routes would open order creation and SMS codes to the internet. Instead a DEV build holds
+# STAGING_CLIENT_PASS. Trade-off: whoever holds a DEV APK holds the pass; it opens /v1 on staging (fake data) and nothing else (the live
+# channel and the map file, below, ask no pass from the app); change the value to cut old APKs. Unset or empty: all three are closed,
+# and so is any value that is not 64 lowercase hex. What passes without the password, and nothing else:
+#   1. an API call with the pass in X-Gofast-Staging-Pass, not from a browser: /v1/ and plain segments, never /v1/staff (VPN or tunnel);
+#   2. the live channel, as block 5 of `wall_open`: the WebView cannot add a header to a WebSocket, and ws checks the token;
+#   3. the street map file, a public OpenStreetMap extract, from the app's origin: the WebView reads it itself (Range, preflight).
+# {env.…} and not {$…}: the pass is read at run time, so it is never part of the config's text or of the saved config.
+# The other staff routes are not told apart here: the api refuses staff on this host (STAFF_ACCESS=backoffice, the staging default).
+# {uri} and not {path}: it is the address as the api gets it (as sent, or as hide_secret wrote it), so no %-encoding, `..` or `//` goes
+# through. `not path` ignores case: it only refuses more.
+(wall_client) {
+	@wall {
+		not {
+			header !Sec-Fetch-Site
+			expression `{env.STAGING_CLIENT_PASS}.matches("^[0-9a-f]{64}$") && {header.X-Gofast-Staging-Pass} == {env.STAGING_CLIENT_PASS} && !{header.Connection}.matches("(?i)(^|,)[[:blank:]]*(authorization|sec-websocket-protocol)[[:blank:]]*(,|$)")`
+			vars_regexp {uri} "^/v1(?:/[A-Za-z0-9_-]+)+(?:[?].*)?$"
+			not path /v1/staff /v1/staff/*
+		}
+		not {
+			method GET
+			vars_regexp {path} "^/v1/live$"
+			header Upgrade websocket
+			header Origin https://localhost
+			expression `{env.STAGING_CLIENT_PASS}.matches("^[0-9a-f]{64}$") && {header.Sec-WebSocket-Protocol}.matches("^fastgo[.]live[.]v1, ?fastgo[.]bearer[.][A-Za-z0-9_-]{1,100}$") && !{header.Connection}.matches("(?i)(^|,)[[:blank:]]*(authorization|sec-websocket-protocol)[[:blank:]]*(,|$)")`
+		}
+		not {
+			method GET HEAD OPTIONS
+			vars_regexp {uri} "^/tiles/tunisia[.]pmtiles$"
+			header Origin https://localhost
+			expression `{env.STAGING_CLIENT_PASS}.matches("^[0-9a-f]{64}$")`
 		}
 	}
 	basic_auth @wall {
@@ -189,6 +234,8 @@ Disallow: /
 # The client address is written here from the socket; whatever the client sent is dropped. The api
 # (TRUST_PROXY=1: one hop, this one) therefore reads an address nobody but Caddy wrote. Argument: the door (see the header).
 (upstream) {
+	# WA9: the staging pass goes no further than Caddy.
+	header_up -X-Gofast-Staging-Pass
 	header_up X-Gofast-Door {args[0]}
 	header_up X-Forwarded-For {remote_host}
 	header_up X-Real-IP {remote_host}
@@ -254,9 +301,10 @@ Disallow: /
 	file_server
 }
 
+# The website. On staging behind the password; STAGING_CLIENT_PASS lets the Android customer app through, here and nowhere else.
 {$SITE_ADDRESS:localhost} {
 	import {$CADDY_TLS:acme}
-	import {$CADDY_MODE:open} closed
+	import {$CADDY_MODE:open} client
 	route {
 		import hide_secret
 		@order_import path /v1/order-imports
