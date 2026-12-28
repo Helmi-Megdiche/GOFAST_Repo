@@ -1580,7 +1580,8 @@
       "partially_delivered": "Delivery outcome: {outcome}. Details per parcel follow.",
       "returned": "Delivery outcome: {outcome}. Details per parcel follow.",
       "lost": "Delivery outcome: {outcome}. Details per parcel follow.",
-      "canceled": "Your order is canceled"
+      "canceled": "Your order is canceled",
+      "returning": "{count, plural, one {The parcel is going back to the sender} other {The parcels are going back to the sender}}"
     },
     "list": {
       "title": "My orders",
@@ -10300,7 +10301,8 @@
       "error": "We could not save your choice. Try again in a moment."
     },
     "keepCopy": "Keep a screenshot: this link stops {hours} h after the delivery ends.",
-    "report": "Report a problem"
+    "report": "Report a problem",
+    "noscript": "This page needs JavaScript to show your delivery."
   },
   "cookies": {
     "label": "Audience measurement",

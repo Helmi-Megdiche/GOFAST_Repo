@@ -435,3 +435,92 @@ test("D5 SUI-02: a delivery under way has no report button", async ({ page }) =>
     page.locator("main").getByRole("link", { name: /Signaler un problème/ }),
   ).toHaveCount(0);
 });
+
+test("H1 H2: under way the title is the time; after a failure it is the failure, and no arrival is promised", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto(`/fr/d/${TOKEN}`);
+  const hero = page.locator("main [data-tone]");
+  await expect(hero).toHaveAttribute("data-tone", "way");
+  await expect(hero).toContainText(messages.fr.recipientLink.arrival);
+  // C03: the coming step is there, and it is the only one not reached.
+  await expect(page.locator("main ol li").last()).toHaveText(messages.fr.orders.status.delivered);
+
+  await page.goto(`/fr/d/${FAILED}`);
+  await expect(hero).toHaveAttribute("data-tone", "warning");
+  await expect(page.locator("h1")).toHaveText(messages.fr.recipientLink.failure.title);
+  await expect(page.locator("main")).not.toContainText(messages.fr.recipientLink.arrivalEndOfDay);
+  // Windows on one line each, two a row, easy to touch.
+  const tiles = page.getByTestId("slot-offer").locator("label");
+  const [first, second] = [
+    (await tiles.nth(0).boundingBox())!,
+    (await tiles.nth(1).boundingBox())!,
+  ];
+  expect(first.y).toBe(second.y);
+  expect(first.height).toBeGreaterThanOrEqual(48);
+  expect(first.height).toBeLessThan(56);
+
+  await page.goto(`/fr/d/${ENDED}`);
+  await expect(hero).toHaveAttribute("data-tone", "success");
+});
+
+test("R501 H2: parcels going back to the sender are not on their way any more", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto(`/fr/d/${TOKEN}`);
+  await expect(page.getByTestId("delivery-code")).toBeVisible();
+  await endOrder(page, "in_transit", ["returning"], { history: false });
+  await page.reload();
+  const hero = page.locator("main [data-tone]");
+  await expect(hero).toHaveAttribute("data-tone", "quiet");
+  await expect(page.locator("h1")).toHaveText("Le colis repart chez l'expéditeur");
+  await expectNoArrival(page, "fr");
+  await expect(page.locator("main ol li").last()).toHaveText(messages.fr.orders.status.returned);
+  // No driver comes any more: nothing asks where the recipient is.
+  await expect(page.locator("main textarea, main input")).toHaveCount(0);
+  expect(await axe(page), "axe violations").toEqual([]);
+});
+
+test("R501 H2: with one parcel delivered, the return of the other ends as a partial delivery", async ({
+  page,
+}) => {
+  await page.goto(`/fr/d/${TOKEN}`);
+  await expect(page.getByTestId("delivery-code")).toBeVisible();
+  await endOrder(page, "in_transit", ["handed_over", "returning"], { history: false });
+  await page.reload();
+  await expect(page.locator("h1")).toHaveText("Le colis repart chez l'expéditeur");
+  await expect(page.locator("main [data-tone] li")).toHaveText([/Remis/, /Retour/]);
+  await expect(page.locator("main ol li").last()).toHaveText(
+    messages.fr.orders.status.partially_delivered,
+  );
+});
+
+test("H2: a failure on one of two parcels keeps the state of each", async ({ page }) => {
+  await page.goto(`/fr/d/${FAILED}`);
+  const hero = page.locator("main [data-tone]");
+  await expect(hero).toHaveAttribute("data-tone", "warning");
+  // What changes in the card while the page is open is read out.
+  await expect(hero).toHaveAttribute("aria-live", "polite");
+  await page.evaluate(() => {
+    const all = JSON.parse(localStorage.getItem("fg.mock.parcels")!) as Record<
+      string,
+      { orderCode: string; status: string }
+    >;
+    Object.values(all).find((row) => row.orderCode === "FG-5A1Z-0012")!.status = "handed_over";
+    localStorage.setItem("fg.mock.parcels", JSON.stringify(all));
+  });
+  await page.reload();
+  await expect(hero).toHaveAttribute("data-tone", "warning");
+  await expect(hero.locator("li")).toHaveText([/Remis/, /Remise ratée/]);
+});
+
+test.describe("H2 with JavaScript off", () => {
+  test.use({ javaScriptEnabled: false });
+  test("the link says what it needs instead of grey blocks", async ({ page }) => {
+    await page.goto(`/fr/d/${TOKEN}`);
+    await expect(page.locator("main noscript p")).toHaveText(messages.fr.recipientLink.noscript);
+    await expect(page.locator("main [aria-hidden=true]")).toBeHidden();
+  });
+});

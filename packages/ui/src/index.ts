@@ -31,6 +31,13 @@ export {
 } from "./components/language-switcher";
 export { Logo, type LogoVariant } from "./components/logo";
 export { Container, Section, type SectionProps, type SectionTone } from "./components/section";
+export {
+  STATUS_HERO_TITLE,
+  StatusBar,
+  StatusHero,
+  type StatusHeroProps,
+  type StatusHeroTone,
+} from "./components/status-hero";
 export { Timeline, TimelineItem, type TimelineState } from "./components/timeline";
 export { KeyValue, type KeyValueItem } from "./components/key-value";
 export { Accordion } from "./components/accordion";

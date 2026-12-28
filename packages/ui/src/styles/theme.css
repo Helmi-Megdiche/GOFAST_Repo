@@ -62,6 +62,14 @@
   --text-5xl: 44px;
   --text-5xl--line-height: 1.1;
 
+  /* A progress line that fills once (StatusBar). */
+  --animate-fill: fill 400ms ease-out;
+  @keyframes fill {
+    from {
+      transform: scaleX(0);
+    }
+  }
+
   --shadow-card: var(--fg-shadow-card);
   --shadow-offset: 8px 8px 0 var(--fg-navy-deep);
 }
