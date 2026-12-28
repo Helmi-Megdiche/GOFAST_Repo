@@ -53,12 +53,14 @@ import {
   type PaymentMethod,
   type PaymentMethodRead,
 } from "@/lib/payments-filters";
+import { unsureAfter } from "@/lib/unavailable";
 import { useSession } from "../session";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { MoreFooter, usePagedList } from "../list";
-import { PaymentStatusBadge, ReceiptLink, useRefusalText, useStep } from "./shared";
+import { PaymentStatusBadge, ReceiptLink, useEntryStep, useRefusalText, useStep } from "./shared";
 import { useAddressFilters } from "../use-address-filters";
+import { useSendAgainFocus } from "../use-step";
 
 type Notice = "saved" | "savedNoProof" | "proofAdded" | "canceled";
 
@@ -73,10 +75,13 @@ export function PaymentsScreen() {
   const t = useTranslations("backoffice.payments");
   const statements = useTranslations("backoffice.bankStatements");
   const params = useSearchParams();
-  const [filters, go, current] = useAddressFilters(
+  const [asked, go, current] = useAddressFilters(
     parsePaymentFilters(new URLSearchParams(params.toString())),
     paymentFiltersToSearch,
   );
+  // Starting over after a lost answer: the list is read whole, whatever the address says, until the person picks a Mode again.
+  const [whole, setWhole] = useState(false);
+  const filters = whole ? { ...asked, method: null } : asked;
   const [notice, setNotice] = useState<Notice | null>(null);
   // A saved payment starts a clean form.
   const [round, setRound] = useState(0);
@@ -85,7 +90,36 @@ export function PaymentsScreen() {
     (client) => fetchPayments(client, query),
     paymentFiltersToSearch({ ...filters, invoice: "" }),
   );
+  // The steps live here, not in the form: until the answer has come and the proof is sent, a new address must not bring a fresh form, which
+  // would enter a second payment beside one that may be saved (R202).
+  const create = useEntryStep<Payment>();
+  const proof = useStep<Payment>();
+  const [prefill, setPrefill] = useState(filters.invoice);
+  const [address, setAddress] = useState(filters.invoice);
+  if (address !== filters.invoice) {
+    setAddress(filters.invoice);
+    if (!create.busy && !create.unsure && !proof.busy) {
+      setPrefill(filters.invoice);
+      create.setError(null);
+    }
+  }
+  // The new form waits until that list has been read.
+  const [checking, setChecking] = useState(false);
+  if (checking && answer?.status === "ok") setChecking(false);
+  const listTitle = useRef<HTMLHeadingElement>(null);
   if (answer?.status === "forbidden") return <ForbiddenPage />;
+  const startOver = () => {
+    create.setUnsure(false);
+    create.setError(null);
+    setNotice(null);
+    setWhole(true);
+    setChecking(true);
+    setPrefill(current().invoice);
+    setRound((n) => n + 1);
+    go({ ...current(), method: null });
+    reload();
+    listTitle.current?.focus();
+  };
   const changed = (next: Notice) => {
     setNotice(next);
     reload();
@@ -115,13 +149,17 @@ export function PaymentsScreen() {
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
         <Card flush className="flex min-w-0 flex-col">
           <div className="flex flex-wrap items-end justify-between gap-3 px-5 pt-5 pb-3">
-            <h2 className="text-h4">{t("listTitle")}</h2>
+            <h2 ref={listTitle} tabIndex={-1} className="text-h4">
+              {t("listTitle")}
+            </h2>
             <Field label={t("modeLabel")} className="w-72 max-w-full">
               <Select
                 value={filters.method ?? ""}
-                onChange={(e) =>
-                  go({ ...filters, method: (e.target.value || null) as PaymentMethodRead | null })
-                }
+                disabled={checking}
+                onChange={(e) => {
+                  setWhole(false);
+                  go({ ...asked, method: (e.target.value || null) as PaymentMethodRead | null });
+                }}
               >
                 <option value="">{t("modeAll")}</option>
                 {PAYMENT_METHODS_READ.map((m) => (
@@ -146,10 +184,17 @@ export function PaymentsScreen() {
         </Card>
         <PaymentForm
           // A saved payment starts a new form; so does another invoice number in the address.
-          key={`${filters.invoice}#${round}`}
-          prefill={filters.invoice}
+          key={`${prefill}#${round}`}
+          prefill={prefill}
+          create={create}
+          proof={proof}
+          waiting={checking}
+          onSend={() => setNotice(null)}
+          onLost={reload}
+          onStartOver={startOver}
           onSaved={(proofFailed) => {
             setNotice(proofFailed ? "savedNoProof" : "saved");
+            setPrefill("");
             setRound((n) => n + 1);
             reload();
             if (current().invoice) go({ ...current(), invoice: "" });
@@ -434,13 +479,29 @@ type Found =
 
 function PaymentForm({
   prefill,
+  create,
+  proof,
+  waiting,
+  onSend,
+  onLost,
+  onStartOver,
   onSaved,
 }: {
   prefill: string;
+  create: ReturnType<typeof useEntryStep<Payment>>;
+  proof: ReturnType<typeof useStep<Payment>>;
+  /** Nothing can be entered yet: the list is being read after a lost answer. */
+  waiting: boolean;
+  /** A payment is being sent: what the page said of the one before no longer applies. */
+  onSend: () => void;
+  /** The answer is lost: the list says if the payment is there. */
+  onLost: () => void;
+  onStartOver: () => void;
   onSaved: (proofFailed: boolean) => void;
 }) {
   const t = useTranslations("backoffice.payments.form");
   const errors = useRefusalText();
+  const list = useTranslations("backoffice.bankStatements.lines");
   const methods = useTranslations("backoffice.payments.methods");
   const locale = useLocale() as Locale;
   const { client } = useSession();
@@ -455,8 +516,6 @@ function PaymentForm({
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [problem, setProblem] = useState<"invoice" | "amount" | "date" | "reference" | null>(null);
-  const create = useStep<Payment>();
-  const proof = useStep<Payment>();
   const typed = number.trim().toUpperCase();
 
   // The invoice a whole number names: its due amount from the list, its buyer from the detail (the list carries no name).
@@ -496,6 +555,9 @@ function PaymentForm({
   const shownAmount = amountTouched ? amount : dueText;
 
   const busy = create.busy || proof.busy;
+  // Changed values would enter a second payment while the first may be saved (R202): they wait for the API's answer.
+  const fixed = create.unsure || waiting;
+  const formRef = useSendAgainFocus(create);
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (found.state !== "ok") return setProblem("invoice");
@@ -510,6 +572,8 @@ function PaymentForm({
     }
     setProblem(null);
     setFileError(null);
+    onSend();
+    let refusal = "unavailable";
     const payment = await create.run(
       `${found.summary.id}\n${parsed.millimes}\n${method}\n${ref}\n${date}`,
       (c, key) =>
@@ -524,8 +588,14 @@ function PaymentForm({
           },
           key,
         ),
+      (why) => {
+        refusal = why;
+      },
     );
-    if (!payment) return;
+    if (!payment) {
+      if (unsureAfter(create.unsure, refusal)) onLost();
+      return;
+    }
     // The payment is saved. A proof that fails now does not undo it: the row offers the upload again.
     const proofDone = file
       ? await proof.run(`${payment.id}\n${file.name}\n${file.size}`, (c, key) =>
@@ -539,7 +609,12 @@ function PaymentForm({
       <h2 id="payment-form-title" className="text-h4">
         {t("title")}
       </h2>
-      <form onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-4">
+      <form
+        ref={formRef}
+        onSubmit={(e) => void submit(e)}
+        noValidate
+        className="flex flex-col gap-4"
+      >
         <Field
           label={t("invoice")}
           hint={t("invoiceHint")}
@@ -558,6 +633,8 @@ function PaymentForm({
             spellCheck={false}
             placeholder="FAC-2026-0000001"
             value={number}
+            readOnly={busy}
+            disabled={fixed}
             onChange={(e) => setNumber(e.target.value)}
           />
         </Field>
@@ -589,6 +666,8 @@ function PaymentForm({
               inputMode="decimal"
               autoComplete="off"
               value={shownAmount}
+              readOnly={busy}
+              disabled={fixed}
               onChange={(e) => {
                 setAmountTouched(true);
                 setAmount(e.target.value);
@@ -596,7 +675,11 @@ function PaymentForm({
             />
           </Field>
           <Field label={t("mode")} required>
-            <Select value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>
+            <Select
+              value={method}
+              disabled={busy || fixed}
+              onChange={(e) => setMethod(e.target.value as PaymentMethod)}
+            >
               {PAYMENT_METHODS.map((m) => (
                 <option key={m} value={m}>
                   {methods(m)}
@@ -616,6 +699,8 @@ function PaymentForm({
               dir="ltr"
               max={today}
               value={date}
+              readOnly={busy}
+              disabled={fixed}
               onChange={(e) => setDate(e.target.value)}
             />
           </Field>
@@ -629,6 +714,8 @@ function PaymentForm({
               dir="ltr"
               autoComplete="off"
               value={reference}
+              readOnly={busy}
+              disabled={fixed}
               onChange={(e) => setReference(e.target.value)}
             />
           </Field>
@@ -649,9 +736,14 @@ function PaymentForm({
           <p className="text-2xs text-muted">{t("fileHint")}</p>
         </div>
         {create.error ? <Alert tone="error">{create.error}</Alert> : null}
-        <Button type="submit" disabled={busy} aria-busy={busy}>
+        <Button type="submit" disabled={busy || waiting} aria-busy={busy}>
           {busy ? t("sending") : t("submit")}
         </Button>
+        {create.unsure ? (
+          <Button type="button" variant="secondary" disabled={busy} onClick={onStartOver}>
+            {list("refresh")}
+          </Button>
+        ) : null}
       </form>
     </Card>
   );
