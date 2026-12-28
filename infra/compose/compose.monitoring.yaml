@@ -65,7 +65,13 @@ services:
     entrypoint: ["/bin/sh", "/etc/gofast/entrypoint.sh"]
     tmpfs: [/tmp]
     volumes:
-      - { type: bind, source: ./monitoring/prometheus, target: /etc/gofast, read_only: true, bind: { create_host_path: false } }
+      - {
+          type: bind,
+          source: ./monitoring/prometheus,
+          target: /etc/gofast,
+          read_only: true,
+          bind: { create_host_path: false },
+        }
       - prometheus_data:/prometheus
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9090/-/ready"]
@@ -88,7 +94,13 @@ services:
     entrypoint: ["/bin/sh", "/etc/gofast/entrypoint.sh"]
     tmpfs: [/tmp]
     volumes:
-      - { type: bind, source: ./monitoring/alertmanager, target: /etc/gofast, read_only: true, bind: { create_host_path: false } }
+      - {
+          type: bind,
+          source: ./monitoring/alertmanager,
+          target: /etc/gofast,
+          read_only: true,
+          bind: { create_host_path: false },
+        }
       - alertmanager_data:/alertmanager
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9093/-/ready"]
@@ -103,7 +115,13 @@ services:
     mem_limit: 48m
     command: ["--config.file=/etc/gofast/blackbox.yml", "--log.level=warn"]
     volumes:
-      - { type: bind, source: ./monitoring/blackbox, target: /etc/gofast, read_only: true, bind: { create_host_path: false } }
+      - {
+          type: bind,
+          source: ./monitoring/blackbox,
+          target: /etc/gofast,
+          read_only: true,
+          bind: { create_host_path: false },
+        }
 
   # The machine: processor, memory and the disk that holds Docker's data. With no mount: /proc/stat, /proc/meminfo and /proc/loadavg are the
   # machine's in a container too, and /etc/hosts is a file of Docker's own disk, so its file system is the one that fills up.
@@ -128,7 +146,13 @@ services:
     command: ["-config.file=/etc/gofast/loki.yml"]
     tmpfs: [/tmp]
     volumes:
-      - { type: bind, source: ./monitoring/loki, target: /etc/gofast, read_only: true, bind: { create_host_path: false } }
+      - {
+          type: bind,
+          source: ./monitoring/loki,
+          target: /etc/gofast,
+          read_only: true,
+          bind: { create_host_path: false },
+        }
       - loki_data:/loki
 
   # Takes the lines, removes what could name a person (redact.lua), hands them to Loki.
@@ -139,7 +163,13 @@ services:
     mem_limit: 64m
     command: ["/fluent-bit/bin/fluent-bit", "-c", "/etc/gofast/fluent-bit.yaml"]
     volumes:
-      - { type: bind, source: ./monitoring/fluent-bit, target: /etc/gofast, read_only: true, bind: { create_host_path: false } }
+      - {
+          type: bind,
+          source: ./monitoring/fluent-bit,
+          target: /etc/gofast,
+          read_only: true,
+          bind: { create_host_path: false },
+        }
     ports:
       - "127.0.0.1:${LOGS_PORT:-15140}:5140/udp"
 
@@ -176,7 +206,13 @@ services:
       - /tmp
       - /var/lib/grafana:uid=472,gid=0,mode=0770
     volumes:
-      - { type: bind, source: ./monitoring/grafana, target: /etc/gofast, read_only: true, bind: { create_host_path: false } }
+      - {
+          type: bind,
+          source: ./monitoring/grafana,
+          target: /etc/gofast,
+          read_only: true,
+          bind: { create_host_path: false },
+        }
     ports:
       - "127.0.0.1:${GRAFANA_PORT:-13001}:3000"
     healthcheck:

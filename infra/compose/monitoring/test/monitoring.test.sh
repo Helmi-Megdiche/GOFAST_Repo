@@ -42,7 +42,7 @@ twin() { # rules|redact file sed-expression label
   if cmp -s "$from/$2" "$d/$2"; then echo "FAIL  twin changes nothing: $4"; elif "$1" "$d"; then echo "FAIL  twin not seen: $4"; else echo "OK    twin seen: $4"; fi
 }
 if docker run --rm --network none -v "$PWD/monitoring/prometheus:/etc/gofast:ro" --entrypoint promtool "$PROM" check config /etc/gofast/prometheus.yml > "$tmp/check.log" 2>&1; then ok "prometheus.yml and alerts.yml are valid"; else bad "prometheus.yml"; tail -n 5 "$tmp/check.log"; fi
-cp -r monitoring/prometheus "$tmp/rules"; cp -r monitoring/fluent-bit "$tmp/redact"
+cp -R monitoring/prometheus "$tmp/rules"; cp -R monitoring/fluent-bit "$tmp/redact"
 if rules "$tmp/rules"; then ok "the alert rules"; else bad "the alert rules"; tail -n 30 "$tmp/rules.log"; fi
 if redact "$tmp/redact"; then ok "the redaction"; else bad "the redaction"; diff "$tmp/redact.log" monitoring/test/redact.out; fi
 A=alerts.yml; R=redact.lua
@@ -128,7 +128,7 @@ is "the profile starts the seven" "$(jq -c --argjson w "$WATCH" '[.services|keys
 is "two ports, on 127.0.0.1 only" "$(jq -r --argjson w "$WATCH" '.services|to_entries[]|select(.key|IN($w[]))|.key as $k|.value.ports//[]|.[]|"\($k) \(.host_ip) \(.target)/\(.protocol)"' "$tmp/on.json")" "fluent-bit 127.0.0.1 5140/udp"$'\n'"grafana 127.0.0.1 3000/tcp"
 is "nothing of the machine is mounted, only these folders, read only" "$(jq -r --argjson w "$WATCH" --arg d "$PWD/monitoring/" '.services|to_entries[]|select(.key|IN($w[]))|.value.volumes//[]|.[]|select(.type=="bind" and (((.source|startswith($d))|not) or .read_only!=true))|.source' "$tmp/on.json")" ""
 # Else Docker makes the folder itself, as root, when it is missing (a rollback to a release without it), and no later checkout can fill it.
-is "a missing folder is never made by Docker" "$(jq -r --argjson w "$WATCH" '[.services|to_entries[]|select(.key|IN($w[]))|.value.volumes//[]|.[]|select(.type=="bind" and .bind.create_host_path!=false)]|length' "$tmp/on.json") $(grep -c 'type: bind.*create_host_path: false' "$C")" "0 6"
+is "a missing folder is never made by Docker" "$(jq -r --argjson w "$WATCH" '[.services|to_entries[]|select(.key|IN($w[]))|.value.volumes//[]|.[]|select(.type=="bind" and .bind.create_host_path!=false)]|length' "$tmp/on.json") $(grep -c 'create_host_path: false' "$C")" "0 6"
 is "each is read only, without rights, with a memory limit" "$(jq -c --argjson w "$WATCH" '[.services|to_entries[]|select(.key|IN($w[]))|select(.value.read_only!=true or .value.cap_drop!=["ALL"] or .value.mem_limit==null or .value.security_opt!=["no-new-privileges:true"])|.key]' "$tmp/on.json")" '[]'
 is "every other service sends its lines, under its own name" "$(jq -c --argjson w "$WATCH" '[.services|to_entries[]|select(.key|IN($w[])|not)|select(.key!="db-setup")|select(.value.logging.driver!="syslog" or .value.logging.options.tag!=.key)|.key]' "$tmp/on.json")" '[]'
 is "every long-running service is asked whether it answers" "$(jq -r --argjson w "$WATCH" '.services|keys[]|select(IN($w[])|not)|select(IN("db-setup","migrate")|not)' "$tmp/on.json")" "$(sed -nE '/job_name: service$/,/relabel/s/.*labels: \{ service: ([a-z0-9-]+).*/\1/p' monitoring/prometheus/prometheus.yml | sort)"

@@ -522,7 +522,7 @@ mon_env() { staging_env "DRIVER_DOMAIN=$DRIVER" "$GP" "$@"; } # extra lines; a l
 mon_main_call() { printf 'docker compose --project-directory %s -f %s/compose.yaml -f %s/compose.staging.yaml -f %s/compose.monitoring.yaml --env-file %s up -d --wait --no-build' "$C_DIR" "$C_DIR" "$C_DIR" "$C_DIR" "$ROOT/secrets/staging.env"; }
 mon_call() { printf 'docker compose --project-directory %s -f %s/compose.yaml -f %s/compose.staging.yaml -f %s/compose.monitoring.yaml%s --env-file %s up -d --wait --wait-timeout 300 --no-build --force-recreate prometheus alertmanager grafana loki fluent-bit node-exporter blackbox' "$C_DIR" "$C_DIR" "$C_DIR" "$C_DIR" "${1:-}" "$ROOT/secrets/staging.env"; }
 mon_count() { grep -c '^docker compose .* blackbox$' "$CALLS"; }
-no_mon_leak() { ! grep -qiF -e FAKE-ALERT -e FAKE-GRAFANA "$CALLS" && ! printf '%s' "$OUT" | grep -qiF -e FAKE-ALERT -e FAKE-GRAFANA && no_secret_leak; }
+no_mon_leak() { ! grep -qiF -e FAKE-ALERT -e FAKE-GRAFANA "$CALLS" && ! grep -qiF -e FAKE-ALERT -e FAKE-GRAFANA <<< "$OUT" && no_secret_leak; }
 MAIL_WARN="warning: alerts are shown in Grafana only (no ALERT_* e-mail settings in staging.env)"
 
 monitoring_suite() { # script
