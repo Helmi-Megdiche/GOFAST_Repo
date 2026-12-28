@@ -83,7 +83,10 @@ function Customers({ role }: { role: BackofficeRole }) {
   };
   return (
     <>
-      <PageHeader title={t("title")} actions={canEditCustomers(role) ? <NewCustomer /> : null} />
+      <PageHeader
+        title={t("title")}
+        actions={canEditCustomers(role) ? <NewCustomer onStale={reload} /> : null}
+      />
       <div className="flex flex-col gap-3">
         <ViewChips
           label={t("viewsLabel")}

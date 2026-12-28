@@ -5268,8 +5268,7 @@
         "badOutline": "This outline is not accepted. Check that no sides cross and that the zone is no more than {max} degrees wide or high.",
         "invalid": "The zone was not accepted. Check the fields.",
         "forbidden": "You are not allowed to change zones.",
-        "notFound": "This zone no longer exists.",
-        "unavailable": "Could not save. Check the connection and try again."
+        "notFound": "This zone no longer exists."
       },
       "load": {
         "low": "Low capacity",

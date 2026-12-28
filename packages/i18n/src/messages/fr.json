@@ -5268,8 +5268,7 @@
         "badOutline": "Ce tracé n'est pas accepté. Vérifiez que les côtés ne se croisent pas et que la zone ne dépasse pas {max} degrés en largeur ni en hauteur.",
         "invalid": "La zone n'a pas été acceptée. Vérifiez les champs.",
         "forbidden": "Vous n'avez pas le droit de modifier les zones.",
-        "notFound": "Cette zone n'existe plus.",
-        "unavailable": "Enregistrement impossible. Vérifiez la connexion puis réessayez."
+        "notFound": "Cette zone n'existe plus."
       },
       "load": {
         "low": "Capacité basse",

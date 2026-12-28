@@ -528,3 +528,25 @@ export async function answerLostToA503(
   });
   return keys;
 }
+
+/** The first POST of `path` is done by the API and its answer is cut. For a route with no key: a second send is a new request. */
+export async function cutAfterWrite(
+  page: Page,
+  api: { handler: (call: Call) => Reply | undefined },
+  path: RegExp,
+) {
+  let done = false;
+  await page.route(path, (route) => {
+    const request = route.request();
+    if (done || request.method() !== "POST") return route.fallback();
+    done = true;
+    api.handler({
+      method: "POST",
+      path: new URL(request.url()).pathname,
+      search: "",
+      body: request.postDataJSON(),
+      headers: request.headers(),
+    });
+    return route.abort();
+  });
+}

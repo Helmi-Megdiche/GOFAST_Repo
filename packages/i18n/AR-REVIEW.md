@@ -6288,7 +6288,6 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.zones.errors.invalid` | لم تُقبل المنطقة. تحقق من الحقول. | La zone n'a pas été acceptée. Vérifiez les champs. | [ ] |
 | `backoffice.zones.errors.nameTaken` | توجد منطقة أخرى بهذا الاسم في إحدى اللغات الثلاث (لا فرق بين الحروف الكبيرة والصغيرة ولا علامات التشكيل). | Une autre zone porte déjà ce nom, dans l'une des trois langues (les accents et les majuscules ne comptent pas). | [ ] |
 | `backoffice.zones.errors.notFound` | هذه المنطقة لم تعد موجودة. | Cette zone n'existe plus. | [ ] |
-| `backoffice.zones.errors.unavailable` | تعذر الحفظ. تحقق من الاتصال ثم أعد المحاولة. | Enregistrement impossible. Vérifiez la connexion puis réessayez. | [ ] |
 | `backoffice.zones.form.active` | منطقة مفعلة | Zone active | [ ] |
 | `backoffice.zones.form.cancel` | إلغاء | Annuler | [ ] |
 | `backoffice.zones.form.capacity` | السعة (محطات في اليوم) | Capacité (arrêts par jour) | [ ] |

@@ -68,6 +68,14 @@ export function useCreateStepWith<T, R extends string>(text: (refusal: R) => str
 }
 
 /**
+ * What a creation with no Idempotency-Key says when its answer is lost: it may be saved, look in the list first. A unique value (e-mail,
+ * phone, name) stops a second one, but its refusal would read as somebody else's.
+ */
+export function useUnsureText() {
+  return useTranslations("backoffice.hr.failures")("unsure");
+}
+
+/**
  * Fields that are disabled during a send lose the focus: after the answer it goes back where it was, or to the button that sends again
  * (`send`, its id) when the fields stay locked.
  */

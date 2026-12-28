@@ -34,7 +34,7 @@ import { useRole } from "../merchants/shared";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { useSession } from "../session";
-import { useStepWith } from "../use-step";
+import { useStepWith, useUnsureText } from "../use-step";
 import { DrawPanel } from "./draw-panel";
 import { useLeaveGuard } from "./use-leave-guard";
 import type { TakenNames } from "./zone-fields";
@@ -65,8 +65,9 @@ function Zones({ canWrite }: { canWrite: boolean }) {
   const pathname = usePathname();
   const selectedId = useSearchParams().get("zone");
   const { answer, refresh, reload } = useRead(fetchZonesMap, "zones");
+  const unsure = useUnsureText();
   const step = useStepWith<ZoneSaved, ZoneRefusal>((refusal) =>
-    t(`errors.${refusal}`, { max: MAX_DEGREES }),
+    refusal === "unavailable" ? unsure : t(`errors.${refusal}`, { max: MAX_DEGREES }),
   );
 
   const [drawing, setDrawing] = useState<Drawing | null>(() =>
@@ -155,7 +156,14 @@ function Zones({ canWrite }: { canWrite: boolean }) {
       corners: (zone?.points ?? []).map(corner),
     });
   };
+  /** A save had no answer: the zone may be saved, so the list is read again until the form is closed. */
+  const lost = useRef(false);
+  const readLost = () => {
+    if (lost.current) refresh();
+    lost.current = false;
+  };
   const stop = () => {
+    readLost();
     setLeaving(null);
     setDrawing(null);
     setRefusal(null);
@@ -170,6 +178,7 @@ function Zones({ canWrite }: { canWrite: boolean }) {
       : d.corners.length > 0 ||
         Boolean(d.form.name || d.form.name_ar || d.form.name_en || d.form.capacity);
   const closeEdit = () => {
+    readLost();
     setLeaving(null);
     setEdit(null);
     setRefusal(null);
@@ -239,11 +248,21 @@ function Zones({ canWrite }: { canWrite: boolean }) {
     setNotice(null);
     setRefusal(null);
     setTaken(null);
-    const result = await step.run("zone", send, setRefusal);
+    let refused = false;
+    const result = await step.run("zone", send, (why) => {
+      refused = true;
+      setRefusal(why);
+    });
     sending.current = false;
-    if (!result) return false;
+    if (!result) {
+      if (!refused) lost.current = true;
+      // Also after a refusal that follows: the first read may have failed with the same connection.
+      if (lost.current) refresh();
+      return false;
+    }
     // Saved while the session ended under it: that drawing must not come back.
     if (kept && kept.drawing === drawing) kept = null;
+    lost.current = false; // read again below
     if (!mounted.current) return false;
     setSaved({ zone: result.zone, base: answer });
     setNotice({ kind, overlaps: result.overlaps.map((o) => zoneName(o, locale)) });

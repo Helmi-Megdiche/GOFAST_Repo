@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { localeLabels, switcherOrder, type Locale } from "@fastgo/i18n";
 import { Alert, Button, Dialog, Field, Icon, Input, Select } from "@fastgo/ui";
@@ -11,6 +11,7 @@ import {
   type StaffRole,
   type StaffUser,
 } from "@/lib/users";
+import { useUnsureText } from "../use-step";
 import { useUserStep } from "./shared";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -21,7 +22,7 @@ export function InviteUser({ onDone }: { onDone: (message: string | null) => voi
   const roles = useTranslations("backoffice.roles");
   const users = useTranslations("backoffice.users");
   const current = useLocale() as Locale;
-  const { busy, error, setError, run } = useUserStep<StaffUser>();
+  const { busy, error, setError, run } = useUserStep<StaffUser>(useUnsureText());
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -29,14 +30,17 @@ export function InviteUser({ onDone }: { onDone: (message: string | null) => voi
   const [locale, setLocale] = useState<Locale>(current);
   const [problem, setProblem] = useState({ name: false, email: false, role: false });
   const [taken, setTaken] = useState(false);
+  /** A send was refused or had no answer since the list was read. A change of the e-mail clears `error`, not this. */
+  const stale = useRef(false);
   const close = () => {
-    const stale = error !== null;
+    const read = stale.current;
+    stale.current = false;
     setOpen(false);
     setError(null);
     setTaken(false);
     setProblem({ name: false, email: false, role: false });
     reset();
-    if (stale) onDone(null);
+    if (read) onDone(null);
   };
   const reset = () => {
     setName("");
@@ -57,6 +61,7 @@ export function InviteUser({ onDone }: { onDone: (message: string | null) => voi
         if (refusal === "emailTaken") setTaken(true);
       },
     );
+    stale.current = !done;
     if (!done) return;
     reset();
     setOpen(false);

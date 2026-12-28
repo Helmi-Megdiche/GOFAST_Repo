@@ -18,9 +18,10 @@ import {
   recurringOfYasmine,
 } from "./customers-fixtures";
 import { merchantApi } from "./merchant-fixtures";
-import { LOCALES, VIEWPORTS, apiError, checkPage, fakeApi, me } from "./helpers";
+import { LOCALES, VIEWPORTS, apiError, checkPage, cutAfterWrite, fakeApi, me } from "./helpers";
 import { ITEMS } from "./orders-fixtures";
 import { onToday } from "./today";
+import frCatalog from "@fastgo/i18n/fr";
 
 // BOR7 BO-10, DR12 DR13 (A10 Clients, A11 Fiche client), against a stateful fake /v1 (customers-fixtures.ts).
 
@@ -222,6 +223,28 @@ test("DR13 an agent adds a private customer: errors on their fields, then the ne
     email: null,
     locale: "fr",
   });
+});
+
+test("DR13 R101: a lost answer says that the customer may be saved, and the list is read again once closed", async ({
+  page,
+}) => {
+  const { api, fake } = await signIn(page, "agent");
+  await cutAfterWrite(page, api, /\/v1\/customer-records$/);
+  await page.goto("/fr/clients");
+  await expect(rows(page)).toHaveCount(5);
+  await page.getByRole("button", { name: "Ajouter un client" }).click();
+  const dialog = page.getByRole("dialog", { name: "Ajouter un client" });
+  await field(page, "Nom").fill("Karim S.");
+  await field(page, "Téléphone").fill("55 111 222");
+  await dialog.getByRole("button", { name: "Ajouter", exact: true }).click();
+  await expect(dialog.getByRole("alert").last()).toHaveText(
+    frCatalog.backoffice.hr.failures.unsure,
+  );
+  const reads = () =>
+    fake.calls.filter((c) => c.method === "GET" && c.path === "/v1/customer-records").length;
+  const before = reads();
+  await dialog.getByRole("button", { name: "Annuler" }).click();
+  await expect.poll(reads).toBe(before + 1);
 });
 
 test("DR13 an admin adds a merchant with its contact", async ({ page }) => {

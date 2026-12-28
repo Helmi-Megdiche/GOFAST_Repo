@@ -18,7 +18,7 @@ import {
   type EditCustomerForm,
   type NewCustomerForm,
 } from "@/lib/customers";
-import { useStepWith } from "../use-step";
+import { useStepWith, useUnsureText } from "../use-step";
 
 const NO_PROBLEM: CustomerProblems = {
   name: false,
@@ -39,9 +39,11 @@ const EMPTY: NewCustomerForm = {
 };
 
 /** The step of a customer form: the refusals in words, the two "taken" ones kept for their field, and the focus on the first error. */
-function useCustomerStep() {
+function useCustomerStep(lost?: string) {
   const t = useTranslations("backoffice.customers.errors");
-  const step = useStepWith<CustomerRecord, CustomerRefusal>((refusal) => t(refusal));
+  const step = useStepWith<CustomerRecord, CustomerRefusal>((refusal) =>
+    refusal === "unavailable" && lost ? lost : t(refusal),
+  );
   const [problems, setProblems] = useState(NO_PROBLEM);
   const [taken, setTaken] = useState<"phoneTaken" | "emailTaken" | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -154,11 +156,12 @@ function BillingFields({
   );
 }
 
-/** "Ajouter un client" (DR13). Nothing is sent to the person; the new record opens. */
-export function NewCustomer() {
+/** "Ajouter un client" (DR13). Nothing is sent to the person; the new record opens. `onStale`: closed after a lost answer, so the list may lack it. */
+export function NewCustomer({ onStale }: { onStale: () => void }) {
   const t = useTranslations("backoffice.customers");
   const router = useRouter();
-  const [fields, step] = useCustomerStep();
+  const [fields, step] = useCustomerStep(useUnsureText());
+  const lost = useRef(false);
   const [open, setOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [form, setForm] = useState(EMPTY);
@@ -169,6 +172,8 @@ export function NewCustomer() {
     setOpen(false);
     setForm(EMPTY);
     step.reset();
+    if (lost.current) onStale();
+    lost.current = false;
   };
   async function submit() {
     step.reset();
@@ -177,7 +182,11 @@ export function NewCustomer() {
     step.clear();
     const done = await step.run(
       JSON.stringify(made.body),
-      (client) => createCustomerRecord(client, made.body),
+      async (client) => {
+        const answer = await createCustomerRecord(client, made.body);
+        if (answer.status === "unavailable") lost.current = true;
+        return answer;
+      },
       step.onRefused,
     );
     if (!done) return;
