@@ -256,14 +256,14 @@ const SUSPENDED = {
     title: "حسابك موقوف",
     company: "حساب شركتك موقوف",
     text: "لا يمكنك تسجيل طلب جديد في الوقت الحالي. طلباتك المسجلة سابقاً مستمرة ويمكنك دائماً متابعتها. لاستعادة حسابك، اتصل بـ Apex Express Delivery.",
-    contact: "اتصل بـ Apex Express Delivery",
+    contact: "اتصل بـ Apex Express",
     orders: "عرض طلباتي",
   },
   en: {
     title: "Your account is suspended",
     company: "Your company's account is suspended",
     text: "You cannot place a new order for now. The orders you have already placed continue and you can still follow them. To have your account restored, contact Apex Express Delivery.",
-    contact: "Contact Apex Express Delivery",
+    contact: "Contact Apex Express",
     orders: "See my orders",
   },
 } as const;

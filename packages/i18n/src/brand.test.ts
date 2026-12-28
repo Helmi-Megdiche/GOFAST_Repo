@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import rawAr from "./messages/ar.json" with { type: "json" };
 import rawEn from "./messages/en.json" with { type: "json" };
@@ -39,5 +40,26 @@ describe("the product's name", () => {
     expect(BRAND.smsSender).toMatch(/^[A-Za-z0-9]{1,11}$/);
     expect(BRAND.short.length).toBeLessThanOrEqual(12);
     expect(BRAND.driverApp.length).toBeLessThanOrEqual(12);
+  });
+
+  // Files that cannot read brand.ts.
+  const app = (path: string) =>
+    readFileSync(new URL(`../../../apps/${path}`, import.meta.url), "utf8");
+  it.each([
+    ["client", BRAND.short],
+    ["driver", BRAND.driverApp],
+  ])("the %s app has its name on the phone: Android, page title, Capacitor", (name, brand) => {
+    const strings = app(`${name}/android/app/src/main/res/values/strings.xml`);
+    expect(strings).toContain(`<string name="app_name">${brand}</string>`);
+    expect(strings).toContain(`<string name="title_activity_main">${brand}</string>`);
+    expect(app(`${name}/index.html`)).toContain(`<title>${brand}</title>`);
+    expect(app(`${name}/capacitor.config.ts`)).toContain(`"${brand}"`);
+  });
+
+  it("the driver app's web manifest has its name", () => {
+    expect(JSON.parse(app("driver/public/manifest.webmanifest"))).toMatchObject({
+      name: BRAND.driverApp,
+      short_name: BRAND.driverApp,
+    });
   });
 });

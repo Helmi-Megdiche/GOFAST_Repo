@@ -42,7 +42,7 @@ curl "{base}/partner/orders?reference=CMD-1001" \\
   -H "Authorization: Bearer $APEX_EXPRESS_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{ "decision": "accept", "total_millimes": TOTAL_MILLIMES }'`,
-  webhookBody: `POST /gofast HTTP/1.1
+  webhookBody: `POST /livraison HTTP/1.1
 Content-Type: application/json
 webhook-id: 3f1b2c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d
 webhook-timestamp: 1800003600
@@ -172,7 +172,7 @@ if (!verify_webhook($key, $headers, $body)) {
 // A real shop saves to its database, with the webhook-id as a unique key.
 // This sample keeps one file per message. $folder must be OUTSIDE the public folder: this path is
 // right only when the script is directly in the public folder, so change it if yours is deeper.
-$folder = dirname(__DIR__) . '/gofast-events';
+$folder = dirname(__DIR__) . '/livraison-events';
 $file = $folder . '/' . hash('sha256', $headers['webhook-id']) . '.json';
 if (!is_file($file)) {
     // Write then rename, so a crash never leaves half a message that looks saved.
@@ -181,7 +181,7 @@ if (!is_file($file)) {
         || file_put_contents("$file.tmp", $body) !== strlen($body)
         || !rename("$file.tmp", $file)
     ) {
-        http_response_code(500); // Not saved: GOFAST will send it again.
+        http_response_code(500); // Not saved: Apex Express will send it again.
         exit;
     }
 }
@@ -193,7 +193,7 @@ http_response_code(200);
 curl -X POST "{base}/partner/webhooks" \\
   -H "Authorization: Bearer $APEX_EXPRESS_API_KEY" \\
   -H "Content-Type: application/json" \\
-  -d '{ "url": "https://boutique.example/gofast" }'
+  -d '{ "url": "https://boutique.example/livraison" }'
 
 curl -X DELETE "{base}/partner/webhooks/WEBHOOK_ID" \\
   -H "Authorization: Bearer $APEX_EXPRESS_API_KEY"`,

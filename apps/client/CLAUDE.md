@@ -1,6 +1,6 @@
 # apps/client: the customer's Android app (APP-01, `@fastgo/client`)
 
-A Vite SPA in Capacitor, set up as apps/driver. App id `tn.gofast.client`, name `GOFAST` (working names, PROVISIONAL). Private customers only; merchants use the website. No Google button: Google refuses a sign-in in a WebView, a native one is a later slice.
+A Vite SPA in Capacitor, set up as apps/driver. App id `tn.gofast.client`, name "Apex Express" (`BRAND.short`; the id is a working name, PROVISIONAL). Private customers only; merchants use the website. No Google button: Google refuses a sign-in in a WebView, a native one is a later slice.
 
 ## The website's screens are reused
 - `@/` is `apps/web/src`, `~/` is this app (`vite.config.ts`, same in `tsconfig.json` `paths`). `src/shims/` answers `@/i18n/navigation`, `next/*` and `next-intl`.

@@ -7189,7 +7189,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.help.noCode.question` | المستلم ليس لديه الرمز | Le destinataire n'a pas son code | [ ] |
 | `driverApp.help.noMission.answer` | انتقل إلى الخدمة من شاشة المهام. تحقّق من الأذونات في ملفك الشخصي: الموقع والإشعارات والكاميرا. إذا انتهت صلاحية تأمين مركبتك أو فحصها الفني، فلا يمكن إسناد أي مهمة إليك: اتصل بمسؤولك. | Passez en service sur l'écran Missions. Vérifiez vos autorisations dans le profil : position, notifications, appareil photo. Si l'assurance ou la visite technique de votre véhicule n'est plus valable, aucune mission ne peut vous être donnée : appelez votre responsable. | [ ] |
 | `driverApp.help.noMission.question` | لا تصلني أي مهمة | Je ne reçois pas de mission | [ ] |
-| `driverApp.help.offline.answer` | واصل مهمتك. تبقى عمليات الاستلام والتسليم والمبالغ النقدية والصور في الهاتف وتُرسل عند عودة الشبكة. على iPhone، افتح __BRAND_SHORT__ من جديد عند عودة الشبكة. | Continuez votre mission. Vos collectes, livraisons, encaissements et photos restent sur le téléphone et partent au retour du réseau. Sur iPhone, rouvrez __BRAND_SHORT__ quand le réseau revient. | [ ] |
+| `driverApp.help.offline.answer` | واصل مهمتك. تبقى عمليات الاستلام والتسليم والمبالغ النقدية والصور في الهاتف وتُرسل عند عودة الشبكة. على iPhone، افتح __BRAND_DRIVER__ من جديد عند عودة الشبكة. | Continuez votre mission. Vos collectes, livraisons, encaissements et photos restent sur le téléphone et partent au retour du réseau. Sur iPhone, rouvrez __BRAND_DRIVER__ quand le réseau revient. | [ ] |
 | `driverApp.help.offline.question` | ليست لديّ شبكة | Je n'ai pas de réseau | [ ] |
 | `driverApp.help.pin.answer` | لتغييره، افتح «تغيير رمز PIN» في ملفك الشخصي. بعد عدة رموز خاطئة، يُقفل تسجيل الدخول لبضع دقائق. نسيت الرمز: اتصل بمسؤولك. | Pour le changer, ouvrez Changer mon code PIN dans le profil. Après plusieurs codes faux, la connexion est bloquée quelques minutes. Code oublié : appelez votre responsable. | [ ] |
 | `driverApp.help.pin.question` | رمز PIN الخاص بي | Mon code PIN | [ ] |
@@ -7273,7 +7273,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.offline.arrivalKept` | تم حفظ وصولك في الهاتف، وسيُرسل عند عودة الشبكة. | Arrivée enregistrée sur le téléphone, envoyée dès le retour du réseau. | [ ] |
 | `driverApp.offline.arrivalTitle` | الوصول <ltr>{code}</ltr> | Arrivée <ltr>{code}</ltr> | [ ] |
 | `driverApp.offline.back` | العودة إلى المهام | Retour aux missions | [ ] |
-| `driverApp.offline.bannerKeepOpen` | أبقِ __BRAND_SHORT__ مفتوحًا حتى يتم الإرسال. | Gardez __BRAND_SHORT__ ouvert pour l'envoi. | [ ] |
+| `driverApp.offline.bannerKeepOpen` | أبقِ __BRAND_DRIVER__ مفتوحًا حتى يتم الإرسال. | Gardez __BRAND_DRIVER__ ouvert pour l'envoi. | [ ] |
 | `driverApp.offline.bannerOpen` | عرض | Voir | [ ] |
 | `driverApp.offline.bannerTitle` | {count, plural, one {إجراء واحد في انتظار الإرسال} two {إجراءان في انتظار الإرسال} few {# إجراءات في انتظار الإرسال} many {# إجراءً في انتظار الإرسال} other {# إجراء في انتظار الإرسال}} | {count, plural, one {# action en attente d'envoi} other {# actions en attente d'envoi}} | [ ] |
 | `driverApp.offline.body` | {count, plural, one {سيتم إرساله} two {سيتم إرسالهما} few {سيتم إرسالها} many {سيتم إرسالها} other {سيتم إرسالها}} بمجرد عودة الشبكة. لا تحذف التطبيق. | {count, plural, one {Elle partira} other {Elles partiront}} dès le retour du réseau. Ne désinstallez pas l'application. | [ ] |
@@ -7284,7 +7284,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.offline.cashTitle` | تسجيل مبلغ <amount></amount> | Encaissement <amount></amount> | [ ] |
 | `driverApp.offline.empty` | لا شيء في انتظار الإرسال. | Rien n'est en attente d'envoi. | [ ] |
 | `driverApp.offline.failureTitle` | تعذّر التسليم <ltr>{code}</ltr> | Livraison impossible <ltr>{code}</ltr> | [ ] |
-| `driverApp.offline.keepOpen` | على iPhone، لا يتم الإرسال إلا عندما يكون __BRAND_SHORT__ مفتوحًا. ابقَ في هذه الشاشة حتى نهاية الإرسال. | Sur iPhone, l'envoi se fait seulement quand __BRAND_SHORT__ est ouvert. Restez sur cet écran jusqu'à la fin de l'envoi. | [ ] |
+| `driverApp.offline.keepOpen` | على iPhone، لا يتم الإرسال إلا عندما يكون __BRAND_DRIVER__ مفتوحًا. ابقَ في هذه الشاشة حتى نهاية الإرسال. | Sur iPhone, l'envoi se fait seulement quand __BRAND_DRIVER__ est ouvert. Restez sur cet écran jusqu'à la fin de l'envoi. | [ ] |
 | `driverApp.offline.listLabel` | الإجراءات المعلّقة | Actions en attente | [ ] |
 | `driverApp.offline.noData` | لا توجد شبكة. ستظهر مهامك فور عودتها. | Pas de réseau. Vos missions s'affichent dès son retour. | [ ] |
 | `driverApp.offline.noRoom` | لم يبقَ في الهاتف مكان لحفظ الصورة. أفرغ بعض المساحة، أو أعد المحاولة عند عودة الشبكة. | Le téléphone n'a plus de place pour garder la photo. Libérez de l'espace, ou réessayez quand le réseau revient. | [ ] |
@@ -7317,7 +7317,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.offline.retry` | أعد المحاولة الآن | Réessayer maintenant | [ ] |
 | `driverApp.offline.sending` | جارٍ الإرسال… | Envoi en cours… | [ ] |
 | `driverApp.offline.stuck` | الخادم لا يرد على هذا الإرسال. ستُعاد المحاولة بعد الإرسالات الأخرى. | Le serveur ne répond pas pour cet envoi. Il sera réessayé après les autres. | [ ] |
-| `driverApp.offline.unsaved` | لم يعد في الهاتف مكان: هذا الإرسال غير محفوظ. أبقِ __BRAND_SHORT__ مفتوحًا حتى يتم إرساله. | Le téléphone n'a plus de place : cet envoi n'est pas enregistré. Gardez __BRAND_SHORT__ ouvert jusqu'à ce qu'il parte. | [ ] |
+| `driverApp.offline.unsaved` | لم يعد في الهاتف مكان: هذا الإرسال غير محفوظ. أبقِ __BRAND_DRIVER__ مفتوحًا حتى يتم إرساله. | Le téléphone n'a plus de place : cet envoi n'est pas enregistré. Gardez __BRAND_DRIVER__ ouvert jusqu'à ce qu'il parte. | [ ] |
 | `driverApp.offline.waitingTitle` | الإرسال معلّق | Envoi en attente | [ ] |
 | `driverApp.permissions.allow` | السماح | Autoriser | [ ] |
 | `driverApp.permissions.allowName` | السماح: {permission} | Autoriser : {permission} | [ ] |
@@ -7334,8 +7334,8 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.permissions.names.camera` | الكاميرا | Appareil photo | [ ] |
 | `driverApp.permissions.names.location` | الموقع | Position | [ ] |
 | `driverApp.permissions.names.notifications` | الإشعارات | Notifications | [ ] |
-| `driverApp.permissions.noteEnergy` | في بعض الهواتف، أوقف توفير الطاقة لتطبيق __BRAND_SHORT__ حتى لا تفوتك أي مهمة وتبقى ظاهرًا والشاشة مقفلة. | Sur certains téléphones, désactivez l'économie d'énergie pour __BRAND_SHORT__ afin de ne manquer aucune mission et de rester visible écran verrouillé. | [ ] |
-| `driverApp.permissions.noteIphone` | على iPhone، لا يرى المنسق موقعك إلا عندما يكون __BRAND_SHORT__ مفتوحًا على الشاشة. أبقِ التطبيق مفتوحًا أثناء مهامك. | Sur iPhone, le dispatch voit votre position seulement quand __BRAND_SHORT__ est ouvert à l'écran. Gardez l'application ouverte pendant vos missions. | [ ] |
+| `driverApp.permissions.noteEnergy` | في بعض الهواتف، أوقف توفير الطاقة لتطبيق __BRAND_DRIVER__ حتى لا تفوتك أي مهمة وتبقى ظاهرًا والشاشة مقفلة. | Sur certains téléphones, désactivez l'économie d'énergie pour __BRAND_DRIVER__ afin de ne manquer aucune mission et de rester visible écran verrouillé. | [ ] |
+| `driverApp.permissions.noteIphone` | على iPhone، لا يرى المنسق موقعك إلا عندما يكون __BRAND_DRIVER__ مفتوحًا على الشاشة. أبقِ التطبيق مفتوحًا أثناء مهامك. | Sur iPhone, le dispatch voit votre position seulement quand __BRAND_DRIVER__ est ouvert à l'écran. Gardez l'application ouverte pendant vos missions. | [ ] |
 | `driverApp.permissions.openSettings` | فتح الإعدادات | Ouvrir les réglages | [ ] |
 | `driverApp.permissions.openSettingsName` | فتح الإعدادات: {permission} | Ouvrir les réglages : {permission} | [ ] |
 | `driverApp.permissions.startDuty` | بدء الخدمة | Commencer le service | [ ] |
@@ -7404,13 +7404,13 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.planning.today` | اليوم | Aujourd'hui | [ ] |
 | `driverApp.planning.unavailable` | غير متاح | Indisponible | [ ] |
 | `driverApp.planning.unplanned` | لم تُحدَّد الأوقات بعد | Horaires pas encore indiqués | [ ] |
-| `driverApp.position.approximate` | لا يملك __BRAND_SHORT__ سوى موقعك التقريبي. اسمح بالموقع الدقيق حتى يراك المنسق. | __BRAND_SHORT__ n'a que votre position approximative. Autorisez la position exacte pour que le dispatch vous voie. | [ ] |
-| `driverApp.position.denied` | اسمح لـ __BRAND_SHORT__ بالوصول إلى الموقع. بدونه لن يراك المنسق أثناء الخدمة. | Autorisez la localisation pour __BRAND_SHORT__. Sans elle, le dispatch ne vous voit pas pendant votre service. | [ ] |
-| `driverApp.position.iphoneKeep` | أبقِ __BRAND_SHORT__ على الشاشة. إذا غادرته فلن يتمكن المنسق من رؤيتك. | Gardez __BRAND_SHORT__ à l'écran. Si vous le quittez, le dispatch ne vous voit plus. | [ ] |
+| `driverApp.position.approximate` | لا يملك __BRAND_DRIVER__ سوى موقعك التقريبي. اسمح بالموقع الدقيق حتى يراك المنسق. | __BRAND_DRIVER__ n'a que votre position approximative. Autorisez la position exacte pour que le dispatch vous voie. | [ ] |
+| `driverApp.position.denied` | اسمح لـ __BRAND_DRIVER__ بالوصول إلى الموقع. بدونه لن يراك المنسق أثناء الخدمة. | Autorisez la localisation pour __BRAND_DRIVER__. Sans elle, le dispatch ne vous voit pas pendant votre service. | [ ] |
+| `driverApp.position.iphoneKeep` | أبقِ __BRAND_DRIVER__ على الشاشة. إذا غادرته فلن يتمكن المنسق من رؤيتك. | Gardez __BRAND_DRIVER__ à l'écran. Si vous le quittez, le dispatch ne vous voit plus. | [ ] |
 | `driverApp.position.iphoneSharing` | تتم مشاركة الموقع والتطبيق مفتوح | Position partagée, application ouverte | [ ] |
-| `driverApp.position.lostBody` | لم يكن __BRAND_SHORT__ على الشاشة منذ {n, plural, one {دقيقة واحدة} two {دقيقتين} few {# دقائق} many {# دقيقة} other {# دقيقة}}. تم إبلاغ المنسق وقد يتصل بك. | __BRAND_SHORT__ n'était plus à l'écran depuis {n, plural, one {# minute} other {# minutes}}. Le dispatch a été prévenu et peut vous appeler. | [ ] |
+| `driverApp.position.lostBody` | لم يكن __BRAND_DRIVER__ على الشاشة منذ {n, plural, one {دقيقة واحدة} two {دقيقتين} few {# دقائق} many {# دقيقة} other {# دقيقة}}. تم إبلاغ المنسق وقد يتصل بك. | __BRAND_DRIVER__ n'était plus à l'écran depuis {n, plural, one {# minute} other {# minutes}}. Le dispatch a été prévenu et peut vous appeler. | [ ] |
 | `driverApp.position.lostTitle` | توقّف موقعك | Votre position s'est arrêtée | [ ] |
-| `driverApp.position.notificationBody` | يشارك __BRAND_SHORT__ موقعك مع المنسق حتى نهاية خدمتك. | __BRAND_SHORT__ partage votre position avec le dispatch jusqu'à la fin de votre service. | [ ] |
+| `driverApp.position.notificationBody` | يشارك __BRAND_DRIVER__ موقعك مع المنسق حتى نهاية خدمتك. | __BRAND_DRIVER__ partage votre position avec le dispatch jusqu'à la fin de votre service. | [ ] |
 | `driverApp.position.notificationTitle` | أنت في الخدمة | Vous êtes en service | [ ] |
 | `driverApp.position.openPermissions` | عرض الأذونات | Voir les autorisations | [ ] |
 | `driverApp.position.resume` | استئناف الخدمة | Reprendre le service | [ ] |
@@ -7455,7 +7455,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.signIn.greetingNoName` | مرحبًا، أدخل رمزك | Bonjour, saisissez votre code | [ ] |
 | `driverApp.signIn.keypad` | لوحة الأرقام | Clavier numérique | [ ] |
 | `driverApp.signIn.locked` | محاولات كثيرة جدًا. تم قفل تسجيل الدخول حتى <at></at>. | Trop d'essais. La connexion est bloquée jusqu'à <at></at>. | [ ] |
-| `driverApp.signIn.offline` | لا توجد شبكة. يعيد __BRAND_SHORT__ المحاولة تلقائيًا عند عودتها. | Pas de réseau. __BRAND_SHORT__ réessaie tout seul dès son retour. | [ ] |
+| `driverApp.signIn.offline` | لا توجد شبكة. يعيد __BRAND_DRIVER__ المحاولة تلقائيًا عند عودتها. | Pas de réseau. __BRAND_DRIVER__ réessaie tout seul dès son retour. | [ ] |
 | `driverApp.signIn.pinLabel` | رمز PIN من {length} أرقام | Code PIN à {length} chiffres | [ ] |
 | `driverApp.signIn.progress` | الأرقام المُدخلة: {count} من {length} | Chiffres saisis : {count} sur {length} | [ ] |
 | `driverApp.signIn.submit` | تأكيد | Valider | [ ] |

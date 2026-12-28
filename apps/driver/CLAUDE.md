@@ -63,7 +63,7 @@ no font server is needed. CI job: `e2e-driver` in `.github/workflows/ci.yml` (th
 
 D0 loads no web font (no Google fetch, no next/font). `globals.css` sets `--font-inter`, `--font-poppins`, `--font-arabic` and
 `--font-jetbrains-mono` (the variables the `@fastgo/ui` tokens read) to system stacks. A later PR bundles the real fonts.
-The logo files are the PNG of the web app and still read "FASTGO"; the brand name in text is GOFAST.
+The logo files are the SVG of the web app (provisional wordmark, N1); the app is called "Apex Livreur" (`BRAND.driverApp`).
 
 ## Android debug APK
 

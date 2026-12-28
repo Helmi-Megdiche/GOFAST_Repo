@@ -9413,7 +9413,7 @@
       "footer": "Device recognised. Forgot your code? Call your manager.",
       "greetingNoName": "Hello, enter your code",
       "alreadyRegistered": "This phone is already registered. Enter the PIN chosen at registration.",
-      "offline": "No network. __BRAND_SHORT__ tries again by itself when it is back."
+      "offline": "No network. __BRAND_DRIVER__ tries again by itself when it is back."
     },
     "install": {
       "title": "Install __BRAND_DRIVER__",
@@ -9499,7 +9499,7 @@
       },
       "offline": {
         "question": "I have no network",
-        "answer": "Carry on with your mission. Your pickups, deliveries, cash entries and photos stay on the phone and are sent when the network is back. On iPhone, open __BRAND_SHORT__ again when the network returns."
+        "answer": "Carry on with your mission. Your pickups, deliveries, cash entries and photos stay on the phone and are sent when the network is back. On iPhone, open __BRAND_DRIVER__ again when the network returns."
       },
       "noCode": {
         "question": "The recipient has no code",
@@ -9889,15 +9889,15 @@
       "proofSignatureSub": "{time}, signature and photo, <ltr>{size}</ltr> KB",
       "photoSub": "{time}, photo, <ltr>{size}</ltr> KB",
       "failureTitle": "Delivery not possible <ltr>{code}</ltr>",
-      "keepOpen": "On iPhone, sending happens only while __BRAND_SHORT__ is open. Stay on this screen until it ends.",
-      "bannerKeepOpen": "Keep __BRAND_SHORT__ open so it can send.",
+      "keepOpen": "On iPhone, sending happens only while __BRAND_DRIVER__ is open. Stay on this screen until it ends.",
+      "bannerKeepOpen": "Keep __BRAND_DRIVER__ open so it can send.",
       "refusedActionsHeading": "Actions not recorded",
       "refusedActionsBanner": "An action was not recorded",
       "proofFirst": "A delivery is still waiting to be sent: it has to go first. Try again in a moment.",
       "stuck": "The server does not answer for this item. It will be tried again after the others.",
       "cashDueLine": "Cash to enter: <ltr>{code}</ltr>",
       "cashDueOpen": "Enter",
-      "unsaved": "The phone is out of space: this send is not saved. Keep __BRAND_SHORT__ open until it has gone.",
+      "unsaved": "The phone is out of space: this send is not saved. Keep __BRAND_DRIVER__ open until it has gone.",
       "arrivalTitle": "Arrival <ltr>{code}</ltr>",
       "pickupTitle": "Parcels collected <ltr>{code}</ltr>",
       "pickupFailureTitle": "Pickup not possible <ltr>{code}</ltr>",
@@ -10006,15 +10006,15 @@
     },
     "position": {
       "iphoneSharing": "Position shared, app open",
-      "iphoneKeep": "Keep __BRAND_SHORT__ on the screen. If you leave it, dispatch can no longer see you.",
-      "denied": "Allow location for __BRAND_SHORT__. Without it, dispatch cannot see you while you are on duty.",
-      "approximate": "__BRAND_SHORT__ only has your approximate position. Allow the exact position so that dispatch can see you.",
+      "iphoneKeep": "Keep __BRAND_DRIVER__ on the screen. If you leave it, dispatch can no longer see you.",
+      "denied": "Allow location for __BRAND_DRIVER__. Without it, dispatch cannot see you while you are on duty.",
+      "approximate": "__BRAND_DRIVER__ only has your approximate position. Allow the exact position so that dispatch can see you.",
       "unavailable": "Your position cannot be found. Check that location is turned on on your phone.",
       "lostTitle": "Your position stopped",
-      "lostBody": "__BRAND_SHORT__ was off the screen for {n, plural, one {# minute} other {# minutes}}. Dispatch has been told and may call you.",
+      "lostBody": "__BRAND_DRIVER__ was off the screen for {n, plural, one {# minute} other {# minutes}}. Dispatch has been told and may call you.",
       "resume": "Resume duty",
       "notificationTitle": "You are on duty",
-      "notificationBody": "__BRAND_SHORT__ shares your location with dispatch until your shift ends.",
+      "notificationBody": "__BRAND_DRIVER__ shares your location with dispatch until your shift ends.",
       "openPermissions": "See the permissions"
     },
     "permissions": {
@@ -10039,8 +10039,8 @@
       "approximate": "The exact location is needed.",
       "missing": "Not available here",
       "announce": "{permission}: {state}",
-      "noteEnergy": "On some phones, turn off battery saving for __BRAND_SHORT__ so that you miss no mission and stay visible with the screen locked.",
-      "noteIphone": "On iPhone, dispatch sees your location only while __BRAND_SHORT__ is open on screen. Keep the app open during your missions.",
+      "noteEnergy": "On some phones, turn off battery saving for __BRAND_DRIVER__ so that you miss no mission and stay visible with the screen locked.",
+      "noteIphone": "On iPhone, dispatch sees your location only while __BRAND_DRIVER__ is open on screen. Keep the app open during your missions.",
       "continue": "Continue",
       "startDuty": "Start my shift",
       "link": "Permissions"

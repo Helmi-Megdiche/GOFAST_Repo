@@ -302,7 +302,7 @@ describe("LIV-10 #490 the phone has no room to store what waits", () => {
     delivery.unsaved = true;
     await render(<UnsavedWarning />);
     expect(host.querySelector('[role="status"]')!.textContent).toBe(
-      "Le téléphone n'a plus de place : cet envoi n'est pas enregistré. Gardez Apex Express ouvert jusqu'à ce qu'il parte.",
+      "Le téléphone n'a plus de place : cet envoi n'est pas enregistré. Gardez Apex Livreur ouvert jusqu'à ce qu'il parte.",
     );
     act(() => root.unmount());
     host.remove();
