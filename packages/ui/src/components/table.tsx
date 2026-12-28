@@ -41,6 +41,8 @@ export function Table({
       <table
         className={cn(
           "w-full border-collapse text-sm",
+          // The browser stops a focused link below the head that stays at the top, and not under it.
+          "group-data-fits/table:[&_tbody_:is(a,button,input,select)]:scroll-mt-14",
           "group-data-stacked/table:@max-cards:block",
           className,
         )}
@@ -128,9 +130,9 @@ export function Td({
     <td
       {...props}
       className={cn(
-        "h-11 border-b border-row-line px-3.5 py-cell align-middle",
+        "border-b border-row-line px-3.5 py-cell align-middle @cards:h-11",
         alignEnd ? "text-end" : "text-start",
-        "group-data-stacked/table:@max-cards:flex group-data-stacked/table:@max-cards:h-auto group-data-stacked/table:@max-cards:py-3 group-data-stacked/table:@max-cards:items-center group-data-stacked/table:@max-cards:justify-between group-data-stacked/table:@max-cards:gap-3 group-data-stacked/table:@max-cards:text-end",
+        "group-data-stacked/table:@max-cards:flex group-data-stacked/table:@max-cards:py-3 group-data-stacked/table:@max-cards:items-center group-data-stacked/table:@max-cards:justify-between group-data-stacked/table:@max-cards:gap-3 group-data-stacked/table:@max-cards:text-end",
         className,
       )}
     >

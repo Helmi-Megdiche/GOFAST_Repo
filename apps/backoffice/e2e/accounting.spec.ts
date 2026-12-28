@@ -334,6 +334,24 @@ test("GES-05 the journal shows each entry once, its accounts, [COMPTE], the invo
   await expect(main(page).getByText("Plan comptable à valider")).toBeVisible();
 });
 
+test("GES-05 on a phone a long customer name makes its cell taller, nothing is printed over it", async ({
+  page,
+}) => {
+  const [sale, ...rest] = ENTRIES;
+  const party = "Société Exemple de Distribution et de Services du Grand Tunis";
+  await page.setViewportSize({ width: 360, height: 800 });
+  await signIn(page, "accountant", undefined, {
+    journal: () => ({
+      status: 200,
+      body: { ...JOURNAL, items: [{ ...sale!, source: { ...sale!.source, party } }, ...rest] },
+    }),
+  });
+  await page.goto("/fr/comptabilite");
+  const cell = main(page).locator("td").filter({ hasText: party });
+  await expect(cell).toBeVisible();
+  expect(await cell.evaluate((td) => td.scrollHeight - td.clientHeight)).toBeLessThanOrEqual(1);
+});
+
 test("GES-05 the journal, the account, the tab and the days are sent and stay in the address", async ({
   page,
 }) => {

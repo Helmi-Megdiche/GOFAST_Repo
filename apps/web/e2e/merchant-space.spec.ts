@@ -85,3 +85,13 @@ test("T08 PRO-02: the check, the focus on the report, then the created orders", 
   await expect(main(page).getByRole("heading", { name: "Import terminé" })).toBeFocused();
   await expect(main(page)).toContainText("FG-7K4M-2QXP");
 });
+
+test("PRO-05: with room, the cells of the merchant's lists take back their 12 px", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  await page.goto("/fr/pro/factures");
+  const cell = main(page).locator("tbody td").first();
+  await expect(cell).toHaveCSS("padding-inline-start", "12px");
+});

@@ -45,16 +45,30 @@ for (const locale of LOCALES) {
   });
 }
 
-test("DR27 A22 red is a bar and a badge, never the whole row", async ({ page }) => {
-  const table = await openCash(page, "fr");
-  const gap = table.locator("tbody tr").filter({ hasText: "Walid M." });
-  await expect(gap.locator("td").first()).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  const bar = await gap
-    .locator("td")
-    .first()
-    .evaluate((cell) => getComputedStyle(cell, "::before").width);
-  expect(bar).toBe("3px");
-});
+for (const locale of LOCALES)
+  test(`DR27 A22 red is a bar at the start of the row, never the whole row, in ${locale.code}`, async ({
+    page,
+  }) => {
+    const table = await openCash(page, locale.code);
+    const gap = table.locator("tbody tr").filter({ hasText: "Walid M." });
+    await expect(gap.locator("td").first()).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    const bar = await gap
+      .locator("td")
+      .first()
+      .evaluate((cell) => {
+        const style = getComputedStyle(cell, "::before");
+        return {
+          width: style.width,
+          side: style.right === "0px" ? "right" : style.left === "0px" ? "left" : "none",
+          full: parseFloat(style.height) >= cell.clientHeight - 1,
+        };
+      });
+    expect(bar).toEqual({
+      width: "3px",
+      side: locale.dir === "rtl" ? "right" : "left",
+      full: true,
+    });
+  });
 
 test("DR27 A22 the header stays at the top of the window in a long list", async ({ page }) => {
   const table = await openCash(page, "fr");
@@ -65,4 +79,22 @@ test("DR27 A22 the header stays at the top of the window in a long list", async 
   await expect
     .poll(async () => Math.round((await table.locator("th").first().boundingBox())!.y))
     .toBe(0);
+});
+
+test("A22 WCAG 2.4.11: a link reached with Shift+Tab is never under the header", async ({
+  page,
+}) => {
+  const table = await openCash(page, "fr");
+  await page.setViewportSize({ width: 1280, height: 200 });
+  const links = table.locator("tbody").locator("a, button");
+  await links.last().focus();
+  for (let i = (await links.count()) - 1; i > 0; i--) {
+    await page.keyboard.press("Shift+Tab");
+    const seen = await page.evaluate(() => {
+      const box = document.activeElement!.getBoundingClientRect();
+      const top = document.elementFromPoint(box.left + box.width / 2, box.top + 2);
+      return document.activeElement!.contains(top);
+    });
+    expect(seen).toBe(true);
+  }
 });
