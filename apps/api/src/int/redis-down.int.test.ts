@@ -146,7 +146,7 @@ beforeAll(async () => {
     .start();
   const url = `redis://${container.getHost()}:${hostPort}`;
   redis = createRedis(url);
-  redisSub = createRedis(url);
+  redisSub = createRedis(url, "live");
   redis.on("error", () => undefined);
   redisSub.on("error", () => undefined);
   db = new Db(testDb.url("fastgo_app"), 4);

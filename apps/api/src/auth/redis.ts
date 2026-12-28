@@ -45,17 +45,19 @@ const causeOf = (error: Error & { code?: string }): string =>
  * A Redis that hangs keeps its connections open and answers nothing: a command gives up after 5 s, and a connection that still waits
  * for a reply after 6 s is cut and opened again (it may be a dead one). Never the other way round, and nothing is sent twice: a Redis that
  * was only slow would run both copies, and answer "no code" for a code that the first copy had just used up. A command given up on may
- * still run later: the caller hears 503, not "it was not done".
+ * still run later: the caller hears 503, not "it was not done". One in flight when the connection dies waits its 5 s, then 503.
+ * `live`, the subscribed connection, is the exception: a subscription may be sent twice, and one lost while it reconnects would leave the
+ * live screens deaf until a restart.
  * One log line when the connection is lost and one when it is back, whatever the number of tries. `name` says which connection.
  */
-export function createRedis(url: string, name = "main"): Redis {
+export function createRedis(url: string, name: "main" | "live" = "main"): Redis {
   const redis = new Redis(url, {
     maxRetriesPerRequest: 2,
     enableReadyCheck: true,
     connectTimeout: 2000,
     commandTimeout: 5000,
     socketTimeout: 6000,
-    autoResendUnfulfilledCommands: false,
+    autoResendUnfulfilledCommands: name === "live",
     retryStrategy: (times) => Math.min(times * 100, 1000),
   });
   const log = new Logger("Redis");

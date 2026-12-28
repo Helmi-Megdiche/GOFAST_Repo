@@ -57,8 +57,8 @@ afterAll(async () => {
   await new Promise((resolve) => server.close(resolve));
 });
 
-const client = (at = url) => {
-  const redis = createRedis(at);
+const client = (at = url, name?: "live") => {
+  const redis = createRedis(at, name);
   redis.on("error", () => undefined);
   clients.push(redis);
   return redis;
@@ -223,12 +223,25 @@ describe("T59: a Redis that hangs without closing its connections", () => {
     expect(seen.filter((name) => name === "getdel")).toHaveLength(1);
   }, 20_000);
 
+  it("the live connection subscribes again when it is cut while it was subscribing again", async () => {
+    let asked = 0;
+    behaviour = (name) => {
+      if (name !== "subscribe") return "+OK\r\n";
+      // The first one works, the second dies with its connection.
+      return ++asked === 2 ? "die" : "*3\r\n$9\r\nsubscribe\r\n$1\r\nc\r\n:1\r\n";
+    };
+    const sub = client(url, "live");
+    await sub.subscribe("c");
+    sub.disconnect(true);
+    await vi.waitFor(() => expect(asked).toBe(3), { timeout: 10_000 });
+  }, 20_000);
+
   it("a subscribed connection that hears nothing stays open", async () => {
     // No command waits for a reply, so silence is normal: the live channel can be quiet for hours.
     const { socketTimeout, commandTimeout } = client().options;
     behaviour = (name) =>
       name === "subscribe" ? "*3\r\n$9\r\nsubscribe\r\n$1\r\nc\r\n:1\r\n" : "+OK\r\n";
-    const sub = client();
+    const sub = client(url, "live");
     await sub.subscribe("c");
     const closed = vi.fn();
     sub.on("close", closed);
