@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { runSmsOutbox } from "../auth/outbox-worker.ts";
-import { type SmsKind, SmsSender } from "../auth/sms.ts";
+import { AllowedSmsSender, type SmsKind, SmsSender } from "../auth/sms.ts";
 import { loadConfig } from "../config.ts";
 import { Db } from "../db/index.ts";
 import { NotSentError, ProviderRefusal, SmsCapError } from "../mail/not-sent.ts";
@@ -44,12 +44,18 @@ const PHONE = "+21620000001";
 
 /** A sender with its own clock, and an inner one that throws what `fail` holds. */
 function rig(dailyLimit = 6, database: Db = worker) {
-  const state = { at: T0, fail: undefined as Error | undefined, sent: [] as SmsKind[] };
+  const state = {
+    at: T0,
+    fail: undefined as Error | undefined,
+    sent: [] as SmsKind[],
+    refs: [] as string[],
+  };
   const warnings: string[] = [];
   class Inner extends SmsSender {
-    override async send(_phone: string, _text: string, kind: SmsKind): Promise<void> {
+    override async send(_phone: string, _text: string, ref: string, kind: SmsKind): Promise<void> {
       if (state.fail) throw state.fail;
       state.sent.push(kind);
+      state.refs.push(ref);
     }
   }
   const capped = new CappedSmsSender(
@@ -60,7 +66,7 @@ function rig(dailyLimit = 6, database: Db = worker) {
     (line) => warnings.push(line),
   );
   const send = (kind: SmsKind = "code") =>
-    capped.send(PHONE, "text", kind).then(
+    capped.send(PHONE, "text", "row", kind).then(
       () => "sent",
       (e: Error) => e,
     );
@@ -183,6 +189,30 @@ describe("#733: the daily ceiling of SMS", () => {
     );
     await runTrackingSms(worker, r.capped, "https://app.example");
     expect((await q("select processed_at from core.outbox")).rows[0].processed_at).toBeNull();
+  });
+
+  it("R102 SMS1: behind the allow-list a listed phone is counted and keeps its row's id; another phone gets nothing and is not counted", async () => {
+    const r = rig(6);
+    const sender = new AllowedSmsSender(r.capped, new Set([PHONE]));
+    const id = await queueCode();
+    await q(
+      `insert into core.outbox (topic, payload) values ('sms.code', '{"phone":"+21620000002","code":"000000"}')`,
+    );
+    expect(await runSmsOutbox(worker, sender)).toBe(2);
+    expect([r.state.refs, await count()]).toEqual([[id], 1]);
+  });
+
+  it("R904 SMS1: behind the allow-list a refusal of the provider holds the notices, prepared by none, then ends", async () => {
+    const r = rig(6);
+    const sender = new AllowedSmsSender(r.capped, new Set([PHONE]));
+    r.state.fail = new ProviderRefusal("quota");
+    const id = await queueCode();
+    await runSmsOutbox(worker, sender);
+    r.state.fail = undefined;
+    expect([await outboxRow(id), await count()]).toEqual([{ attempts: 0, closed: false }, 0]);
+    expect(await sender.room("notice")).toBe(false);
+    r.state.at += HOUR;
+    expect(await sender.room("notice")).toBe(true);
   });
 
   it("SMS_DAILY_LIMIT is 500 unless set", () => {

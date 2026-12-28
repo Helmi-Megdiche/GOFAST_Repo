@@ -4,6 +4,7 @@ import {
   EXAMPLE_S3_SECRET_KEY,
   loadConfig,
   requireEmail,
+  requireSms,
   requireBackends,
   requireContact,
   requireScanner,
@@ -455,4 +456,69 @@ describe("T60 STAFF_ACCESS (the back office behind the VPN)", () => {
       expect(() => loadConfig({ STAFF_ACCESS: value })).toThrow(/STAFF_ACCESS/);
     },
   );
+});
+
+describe("R904: the SMS settings", () => {
+  const textbee = {
+    SMS_PROVIDER: "textbee",
+    TEXTBEE_API_KEY: "tb-fake-key",
+    SMS_ALLOWED_PHONES: " 20 000 000 , +216 50-000-001,0021690000002, ",
+  };
+
+  it("R904: SMS_PROVIDER is fake by default, and empty values are unset", () => {
+    for (const env of [{}, { SMS_PROVIDER: "", TEXTBEE_API_KEY: "", SMS_ALLOWED_PHONES: "" }]) {
+      const config = loadConfig(env);
+      expect(config.smsProvider).toBe("fake");
+      expect(config.sms).toEqual({ apiKey: undefined, allowedPhones: [] });
+      expect(requireSms(config)).toBeUndefined();
+    }
+    expect(() => loadConfig({ SMS_PROVIDER: "twilio" })).toThrow(/SMS_PROVIDER/);
+  });
+
+  it("R904: requireSms gives the worker the key and the normalised phones", () => {
+    expect(requireSms(loadConfig(textbee))).toEqual({
+      apiKey: "tb-fake-key",
+      allowedPhones: new Set(["+21620000000", "+21650000001", "+21690000002"]),
+    });
+  });
+
+  it("R904: the api and ws load without them; the worker names what is missing", () => {
+    const config = loadConfig({ SMS_PROVIDER: "textbee", SMS_ALLOWED_PHONES: " , " });
+    expect(() => requireSms(config)).toThrow(
+      "Missing environment: TEXTBEE_API_KEY, SMS_ALLOWED_PHONES",
+    );
+    expect(() => requireSms(loadConfig({ ...textbee, SMS_ALLOWED_PHONES: "" }))).toThrow(
+      /^Missing environment: SMS_ALLOWED_PHONES$/,
+    );
+  });
+
+  it("R904: an invalid phone stops the start by the variable's name, never with the number", () => {
+    for (const bad of ["123", "+33600000000", "20000000;50000000"]) {
+      expect(() => loadConfig({ SMS_ALLOWED_PHONES: `20000000,${bad}` })).toThrow(
+        /^Invalid environment: SMS_ALLOWED_PHONES: an entry is not a Tunisian phone number$/,
+      );
+    }
+  });
+
+  it("R904: a key with a space or a line break is refused, not shown", () => {
+    let message = "";
+    try {
+      loadConfig({ ...textbee, TEXTBEE_API_KEY: "tb-secret\n" });
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).toMatch(/TEXTBEE_API_KEY/);
+    expect(message).not.toContain("tb-secret");
+  });
+
+  it("R904: production refuses textbee, with its own reason", () => {
+    expect(() =>
+      loadConfig({
+        ...textbee,
+        NODE_ENV: "production",
+        TOTP_KEY: Buffer.alloc(32, 5).toString("base64"),
+        ALLOWED_ORIGINS: "https://gofast.example",
+      }),
+    ).toThrow(/SMS_PROVIDER=textbee is for tests only/);
+  });
 });

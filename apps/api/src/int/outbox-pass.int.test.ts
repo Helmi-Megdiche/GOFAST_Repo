@@ -7,7 +7,7 @@ import { SmsSender } from "../auth/sms.ts";
 import { Db } from "../db/index.ts";
 import { runWeightSms, WEIGHT_SMS_TOPIC } from "../dispatch/weight-sms.ts";
 import { CappedEmailSender } from "../mail/capped.ts";
-import { MailHeldError } from "../mail/not-sent.ts";
+import { MailHeldError, ProviderRefusal } from "../mail/not-sent.ts";
 import type { Email } from "../mail/sender.ts";
 import { ORDER_EMAIL_TOPIC, runOrderEmails } from "../orders/order-email.ts";
 import { runRecipientSms } from "../orders/recipient-sms.ts";
@@ -281,5 +281,60 @@ describe("CLX4 R904: held e-mails", () => {
     expect(await runEmailCodes(worker, capped, undefined, silent)).toBe(1);
     expect(kinds).toEqual(["code"]);
     expect(await state([order!])).toEqual([{ attempts: 0, closed: false }]);
+  });
+});
+
+describe("R102 R904: the ref of an SMS", () => {
+  it("R102: a retry of the same outbox row gives the sender the same ref, the row's id", async () => {
+    const [id] = await queue(JOBS[0]!, 1);
+    const refs: string[] = [];
+    class Failing extends SmsSender {
+      override async send(_phone: string, _text: string, ref: string): Promise<void> {
+        refs.push(ref);
+        throw new Error("sms outcome unknown");
+      }
+    }
+    const sender = new Failing();
+    await runSmsOutbox(worker, sender, undefined, silent);
+    await runSmsOutbox(worker, sender, undefined, silent);
+    expect(refs).toEqual([id, id]);
+  });
+});
+
+describe("R102 R904: an expired sign-in code", () => {
+  it("R102: is closed and emptied without sending, before the fresh one is sent", async () => {
+    const [old, fresh] = await queue(JOBS[0]!, 2);
+    await q("update core.outbox set created_at = now() - interval '6 minutes' where id = $1", [
+      old,
+    ]);
+    const refs: string[] = [];
+    const sender = new (class extends SmsSender {
+      override async send(_phone: string, _text: string, ref: string): Promise<void> {
+        refs.push(ref);
+      }
+    })();
+    expect(await runSmsOutbox(worker, sender, undefined, silent)).toBe(2);
+    expect(refs).toEqual([fresh]);
+  });
+
+  it("R904: is emptied during a hold of the provider too, and the live code waits with no try counted", async () => {
+    const [old, live] = await queue(JOBS[0]!, 2);
+    await q("update core.outbox set created_at = now() - interval '6 minutes' where id = $1", [
+      old,
+    ]);
+    const sender = new (class extends SmsSender {
+      override async send(): Promise<void> {
+        throw new ProviderRefusal("quota");
+      }
+    })();
+    expect(await runSmsOutbox(worker, sender, undefined, silent)).toBe(1);
+    const rows = (
+      await q(
+        "select id, attempts, processed_at is not null as closed, payload from core.outbox where id = any($1) order by created_at",
+        [[old, live]],
+      )
+    ).rows;
+    expect(rows[0]).toMatchObject({ id: old, closed: true, payload: {} });
+    expect(rows[1]).toMatchObject({ id: live, closed: false, attempts: 0 });
   });
 });

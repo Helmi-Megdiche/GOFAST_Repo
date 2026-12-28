@@ -74,6 +74,7 @@ export async function runWeightSms(
       sender.send(
         p.phone,
         weightText(p.locale, p.parcel_number, measured, declared, p.total),
+        row.id,
         "notice",
       );
   });

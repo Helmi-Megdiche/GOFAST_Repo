@@ -12,8 +12,9 @@ export abstract class SmsSender {
    * What an error means. `MailHeldError` or `ProviderRefusal`: the provider takes no message at all (down, quota, account refused), not
    * this message's fault; also a connection that never opened. A plain `NotSentError`: this message certainly did not leave. Anything
    * else: it may have left.
+   * `ref`: the id of the row that asks for the message, what says two sends are the same message (as `Email.ref`).
    */
-  abstract send(phone: string, text: string, kind: SmsKind): Promise<void>;
+  abstract send(phone: string, text: string, ref: string, kind: SmsKind): Promise<void>;
   /** #733: whether a message of this kind would be taken now; only a sender with a daily ceiling says no. */
   room?(kind: SmsKind): Promise<boolean>;
 }
@@ -23,6 +24,26 @@ export class FakeSmsSender extends SmsSender {
   private readonly log = new Logger("FakeSms");
   override async send(phone: string): Promise<void> {
     this.log.log(`sms to ${maskPhone(phone)}`);
+  }
+}
+
+/** A phone on the list goes to `inner`, any other to `other`, by default the fake: a test provider reaches the test phones only. */
+export class AllowedSmsSender extends SmsSender {
+  constructor(
+    private readonly inner: SmsSender,
+    private readonly allowed: ReadonlySet<string>,
+    private readonly other: SmsSender = new FakeSmsSender(),
+  ) {
+    super();
+  }
+
+  override send(phone: string, text: string, ref: string, kind: SmsKind): Promise<void> {
+    return (this.allowed.has(phone) ? this.inner : this.other).send(phone, text, ref, kind);
+  }
+
+  /** Asked before the phone is known, so a pause of `inner` holds every notice. */
+  override async room(kind: SmsKind): Promise<boolean> {
+    return (await this.inner.room?.(kind)) ?? true;
   }
 }
 

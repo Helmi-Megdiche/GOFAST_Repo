@@ -43,8 +43,8 @@ export class CappedSmsSender extends SmsSender {
     );
   }
 
-  override send(phone: string, text: string, kind: SmsKind): Promise<void> {
-    return this.cap.deliver(kind, () => this.inner.send(phone, text, kind));
+  override send(phone: string, text: string, ref: string, kind: SmsKind): Promise<void> {
+    return this.cap.deliver(kind, () => this.inner.send(phone, text, ref, kind));
   }
 
   override room(kind: SmsKind): Promise<boolean> {

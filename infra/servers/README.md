@@ -163,6 +163,14 @@ To try the settings (it sends one real e-mail and counts under the limit): `dock
 
 The worker counts the e-mails over a rolling 24 hours and stops before the limit, because past it Brevo may accept a message and hold it. The receipts of the contact form are at most a sixth of the limit (3 a day for one address; one still waiting after 24 hours is dropped; they raise no alert), the order confirmations and invoice reminders two thirds, the staff invitations five sixths, the e-mail codes all of it. A held e-mail waits (no try counted; an e-mail code still expires), the SMS still leave, and Exploitation gets one alert a day and reason in the back-office (limit reached, account refused, or six failures in a row). After a failure the worker waits 30 seconds, then longer, up to 15 minutes; an e-mail code never waits more than 30 seconds.
 
+## SMS for tests (textbee)
+
+textbee.dev turns an Android phone into an SMS gateway. It is for tests until a launch provider is chosen, and `SMS_PROVIDER=textbee` is refused in production.
+
+In the server env file: `SMS_PROVIDER=textbee`, `TEXTBEE_API_KEY` and `SMS_ALLOWED_PHONES` (the test phones, comma separated; any other phone gets nothing, only a line in the log). compose gives the provider to api, ws and worker, and the rest to the worker only; the worker does not start with `textbee` and no key or phone. The worker needs outbound HTTPS to `api.textbee.dev`.
+
+The gateway phone must be on, with the textbee app allowed to send SMS. The free plan sends 50 messages a day and 300 a month. Set `SMS_DAILY_LIMIT=50` with it, so that notices and campaigns stop first and codes keep the last places; an SMS to an unlisted phone does not count. A message waits while the phone is off, so a code may arrive after it has expired. textbee stores the messages readable (codes and links included): use test accounts only.
+
 ## Webhooks of the merchants (XA4, PRO-07)
 
 `WEBHOOK_SECRET_KEY` (32 bytes, base64) goes in the server env file; compose gives it to the api and the worker. It seals the signing secrets of the merchants' webhooks. Generate it on the host (`openssl rand -base64 32`), never reuse the fake value of the example files (production refuses it). Without it no webhook is created (503) or sent. When it changes, the stored secrets cannot be opened and every send fails: the merchants must delete their webhooks and add them again. The worker needs outbound HTTPS (port 443) to the merchants' addresses; it refuses every address that is not public. GOFAST's own public addresses are not refused: a merchant can make the worker send a POST to them, so never open a service to a source address just because it is one of our servers.

@@ -47,7 +47,7 @@ export async function runSmsOutbox(
     return async () => {
       if (!phone || !code) throw new Error("incomplete payload");
       const minutes = CODE_VALIDITY_MS / 60_000;
-      await sender.send(phone, codeText(locale ?? "fr", code, minutes, purpose), "code");
+      await sender.send(phone, codeText(locale ?? "fr", code, minutes, purpose), row.id, "code");
     };
   });
 }

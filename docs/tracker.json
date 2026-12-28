@@ -74,7 +74,7 @@
   "CMD-06": {
    "state": "done",
    "name": "Tracking number, order slip PDF, SMS and e-mail",
-   "note": "E-mails can leave through Resend or Brevo (CLX4, CLX9); SMS provider not chosen"
+   "note": "E-mails can leave through Resend or Brevo (CLX4, CLX9); SMS through textbee for tests (SMS1), launch provider not chosen"
   },
   "CMD-07": {
    "state": "done",
@@ -99,7 +99,7 @@
   "SUI-04": {
    "state": "done",
    "name": "Notices at the useful moments",
-   "note": "SMS sender is a fake until a provider is chosen"
+   "note": "SMS leave through textbee for tests (SMS1); the launch provider is not chosen"
   },
   "SUI-05": {
    "state": "done",
@@ -308,7 +308,7 @@
   "FIN-07": {
    "state": "done",
    "name": "Unpaid invoices list, automatic reminders",
-   "note": "Reminders on the due day, +15 and +30 days (level 2); e-mails through Resend or Brevo once set up (CLX4, CLX9), SMS on the fake sender"
+   "note": "Reminders on the due day, +15 and +30 days (level 2); e-mails through Resend or Brevo once set up (CLX4, CLX9), SMS through textbee for tests (SMS1)"
   },
   "FIN-08": {
    "state": "done",
@@ -2133,6 +2133,14 @@
    "note": "On once the server has the Resend key; without a verified domain only the account's own address receives"
   },
   {
+   "id": "SMS1",
+   "group": "clientextras",
+   "title": "Real SMS for tests: textbee, an Android phone as the gateway",
+   "state": "done",
+   "prs": [744],
+   "note": "Only to the listed test phones, never in production; on once the server has the textbee key"
+  },
+  {
    "id": "CLX5",
    "group": "clientextras",
    "title": "Map pin for the addresses of an order",
@@ -2206,8 +2214,8 @@
   },
   {
    "on": "Helmi",
-   "what": "Choose the SMS provider for staging",
-   "why": "The tracking link and the recipient link travel by SMS; the sender is a fake until then."
+   "what": "Choose the SMS provider for the launch",
+   "why": "Sign-in codes, tracking links and recipient links travel by SMS. Tests use a free Android phone gateway (textbee), which production refuses."
   },
   {
    "on": "Helmi",

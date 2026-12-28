@@ -122,7 +122,7 @@ export async function runRecipientSms(
     async (row) => {
       const notice = await prepareRecipientSms(db, row, webUrl, now);
       if (!notice) return null;
-      return () => sender.send(notice.phone, notice.text, "notice");
+      return () => sender.send(notice.phone, notice.text, row.id, "notice");
     },
   );
 }

@@ -1,13 +1,15 @@
 import "reflect-metadata";
 import { Logger } from "@nestjs/common";
 import { createRedis } from "./auth/redis.ts";
-import { FakeSmsSender } from "./auth/sms.ts";
+import { AllowedSmsSender, FakeSmsSender, type SmsSender } from "./auth/sms.ts";
+import { TextbeeSmsSender } from "./auth/textbee.ts";
 import { FakeWhatsappSender } from "./notices/whatsapp.ts";
 import {
   loadConfig,
   requireBackofficeUrl,
   requireEmail,
   requireFcm,
+  requireSms,
   requireVapid,
 } from "./config.ts";
 import { Db } from "./db/index.ts";
@@ -54,6 +56,14 @@ const email = requireEmail(config);
 const mailer = email
   ? new CappedEmailSender(db, providerSender(email), { dailyLimit: email.dailyLimit })
   : new FakeEmailSender();
+// #733: the SMS of every loop are counted against the day's ceiling. SMS_PROVIDER=textbee (tests): the listed phones only, through one
+// Android phone; the others go to a fake sender, uncounted.
+const capped = (inner: SmsSender) =>
+  new CappedSmsSender(db, inner, { dailyLimit: config.smsDailyLimit });
+const textbee = requireSms(config);
+const sms = textbee
+  ? new AllowedSmsSender(capped(new TextbeeSmsSender(textbee.apiKey)), textbee.allowedPhones)
+  : capped(new FakeSmsSender());
 // FE-13: web push, when the three VAPID values are set. APP-04: the Android app, when the three FCM values are.
 const vapid = requireVapid(config);
 const fcm = requireFcm(config);
@@ -88,8 +98,7 @@ if (registry) dbPoolGauge(registry, () => db.poolStats());
 const metrics = registry && serveMetrics("worker", config.metricsPort!, config.host, registry);
 const loops = startWorkerLoops(db, {
   ...(registry ? workerJobMetrics(registry) : {}),
-  // #733: every SMS of every loop is counted against the day's ceiling.
-  sender: new CappedSmsSender(db, new FakeSmsSender(), { dailyLimit: config.smsDailyLimit }),
+  sender: sms,
   // SUI-07: only the `fake` WhatsApp exists; `off` sends the notices by SMS alone.
   whatsapp: config.whatsappProvider === "fake" ? new FakeWhatsappSender() : undefined,
   mailer,
