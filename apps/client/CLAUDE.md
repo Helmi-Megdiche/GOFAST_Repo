@@ -1,6 +1,6 @@
 # apps/client: the customer's Android app (APP-01, `@fastgo/client`)
 
-A Vite SPA in Capacitor, set up as apps/driver. App id `tn.gofast.client`, name "Apex Express" (`BRAND.short`; the id is a working name, PROVISIONAL). Private customers only; merchants use the website. No Google button: Google refuses a sign-in in a WebView, a native one is a later slice.
+A Vite SPA in Capacitor, set up as apps/driver. App id `tn.gofast.client`, name "Apex Delivery" (`BRAND.short`; the id is a working name, PROVISIONAL). Private customers only; merchants use the website. No Google button: Google refuses a sign-in in a WebView, a native one is a later slice.
 
 ## The website's screens are reused
 - `@/` is `apps/web/src`, `~/` is this app (`vite.config.ts`, same in `tsconfig.json` `paths`). `src/shims/` answers `@/i18n/navigation`, `next/*` and `next-intl`.
@@ -30,7 +30,7 @@ A Vite SPA in Capacitor, set up as apps/driver. App id `tn.gofast.client`, name 
 AC01 to AC20 (base, home, order in five screens, confirmation, orders, tracking, proof, rating, notifications, invoices, help and claims, account, address book), AC22, AC23, contact, legal documents, not found.
 
 ## Notifications (APP-04, `compte/notifications`)
-- Off until both sides have their settings: `google-services.json` of the Firebase app `tn.gofast.client` in `android/app/` (git-ignored; without it the build works and the screen says unavailable), and `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, `FCM_PRIVATE_KEY` on the server (`infra/servers/README.md`).
+- Off until both sides have their settings: `google-services.json` of the Firebase app `tn.gofast.client` in `android/app/` (git-ignored; without it the build works and the screen says unavailable; on GitHub the APKs take it from the repository secret `CLIENT_GOOGLE_SERVICES_JSON`), and `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, `FCM_PRIVATE_KEY` on the server (`infra/servers/README.md`).
 - `lib/push.ts`, `PushPlugin.java`, `PushService.java`. The server sends data only; the service shows it while the person has them on. Every end of a session turns them off (`endingPush` in `lib/app-session.ts`), and the next person turns them on again.
 - The token is the Firebase installation id (`register()`/`onRegistered`, `firebase_messaging_installation_id_enabled`), not the deprecated registration token.
 - The list under the switch is built from the 8 newest orders and their public history (`listNews`, limits PROVISIONAL). No invoice line and no unread mark: not in our data.

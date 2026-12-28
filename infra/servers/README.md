@@ -143,7 +143,7 @@ pnpm --filter @fastgo/api staff:totp reset <account-id> --by <admin-id> --reason
 
 ## E-mails (Brevo)
 
-In the server env file: `EMAIL_PROVIDER=brevo`, `BREVO_API_KEY`, `EMAIL_FROM_ADDRESS` (a sender verified at Brevo), and if needed `EMAIL_FROM_NAME` (default `Apex Express Delivery`) and `EMAIL_DAILY_LIMIT` (default 300, the free plan). compose gives the provider to api, ws and worker, and the rest to the worker only; the worker does not start with `brevo` and no key or address. The worker needs outbound HTTPS to `api.brevo.com`, and the server's public address must be authorised in Brevo's account (else every send is refused with 401).
+In the server env file: `EMAIL_PROVIDER=brevo`, `BREVO_API_KEY`, `EMAIL_FROM_ADDRESS` (a sender verified at Brevo), and if needed `EMAIL_FROM_NAME` (default `Apex Delivery`) and `EMAIL_DAILY_LIMIT` (default 300, the free plan). compose gives the provider to api, ws and worker, and the rest to the worker only; the worker does not start with `brevo` and no key or address. The worker needs outbound HTTPS to `api.brevo.com`, and the server's public address must be authorised in Brevo's account (else every send is refused with 401).
 
 `SMS_DAILY_LIMIT` (default 500, provisional) is the most SMS the worker sends in 24 hours, whatever causes them: codes may use all of it, notices 5/6, campaigns 1/2. Past a share the messages wait and Exploitation gets one alert a day.
 
@@ -170,7 +170,7 @@ Prometheus, Alertmanager, Grafana and the central logs. What they watch: `infra/
 3. Optional: `ALERT_WATCHDOG_URL`, the https address of an outside "dead man's switch" service, set to expect a call about every 6 minutes and to write to the team after 15 minutes of silence. It is the only way to hear that the whole machine is off. It receives no personal data.
 4. A value with a `$` goes in single quotes. Deploy.
 5. Open Grafana by tunnel: `ssh -L 13001:127.0.0.1:13001 <login>@<server>`, then http://localhost:13001, user `admin`. Caddy never serves it, and nothing of it is on the VPN.
-6. Prove it once, with nobody else on staging: `docker stop gofast-worker-1`. Within 3 to 4 minutes the e-mail "[Apex Express] Urgent: worker does not answer" arrives; `docker start gofast-worker-1`, and "[Apex Express] Solved" follows within 6 minutes.
+6. Prove it once, with nobody else on staging: `docker stop gofast-worker-1`. Within 3 to 4 minutes the e-mail "[Apex Delivery] Urgent: worker does not answer" arrives; `docker start gofast-worker-1`, and "[Apex Delivery] Solved" follows within 6 minutes.
 
 Ports `GRAFANA_PORT` (13001) and `LOGS_PORT` (15140, UDP) are on 127.0.0.1 only: nothing to open in the firewall. Images come from Docker Hub.
 

@@ -1,7 +1,8 @@
 # The two debug APKs of one Android app, called by android.yml (apps/driver) and android-client.yml (apps/client); a caller says when
 # to build. Both are DEV builds for the team to try on a phone: they hold dev parts and fake data, and are never given to a user.
 # The first is on mock data, the second on a real API at http://localhost:4000: the phone reaches the API of the PC by USB with
-# `adb reverse tcp:4000 tcp:<API port>` (the app's CLAUDE.md). No server address or secret is in them.
+# `adb reverse tcp:4000 tcp:<API port>` (the app's CLAUDE.md). No server address or secret is in them; the client's hold the public
+# identifiers of its Firebase app (APP-04) when the repository secret CLIENT_GOOGLE_SERVICES_JSON exists.
 # Actions are pinned by commit SHA; the tag is in the comment.
 name: Android debug APKs of one app
 
@@ -12,6 +13,10 @@ on:
         description: Folder under apps/, also the package name after @fastgo/
         required: true
         type: string
+    secrets:
+      GOOGLE_SERVICES_JSON:
+        description: Firebase file of the app (APP-04). Without it the APKs have no notifications
+        required: false
 
 permissions:
   contents: read
@@ -75,6 +80,13 @@ jobs:
           restore-keys: |
             gradle-downloads-v1-${{ runner.os }}-${{ inputs.app != 'driver' && format('{0}-', inputs.app) || '' }}
             gradle-downloads-v1-${{ runner.os }}-
+
+      # APP-04: both builds below take the file when the caller passes it. Its values are in the APK by Firebase's design, and nowhere else.
+      - name: Write the Firebase file, when there is one
+        env:
+          APP: ${{ inputs.app }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: bash .github/scripts/firebase-file.sh "apps/$APP/android/app/google-services.json" "tn.gofast.$APP"
 
       # Up to 3 tries, 60 s apart, for a run that must download (Maven Central answers 429, too many requests). A real build error fails
       # 3 times and the job stays red.

@@ -16,7 +16,7 @@ export function resolveWebDir(value: string | undefined): (typeof WEB_DIRS)[numb
 // The app id and the name are working names (PROVISIONAL): the store listing is not in the cahier.
 const config: CapacitorConfig = {
   appId: "tn.gofast.client",
-  appName: "Apex Express",
+  appName: "Apex Delivery",
   webDir: resolveWebDir(process.env.FG_CAP_WEBDIR),
   // The debug log of Capacitor prints every plugin call, so every request and its token: never logged.
   loggingBehavior: "none",

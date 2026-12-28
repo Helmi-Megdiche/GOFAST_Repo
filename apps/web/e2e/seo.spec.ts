@@ -87,7 +87,7 @@ for (const locale of ["fr", "ar"]) {
     expect(crumbs["@type"]).toBe("BreadcrumbList");
     expect(crumbs.itemListElement).toHaveLength(3);
     await expect(page.locator("h1")).toBeVisible();
-    await expect(page).toHaveTitle(/Apex Express Delivery/);
+    await expect(page).toHaveTitle(/Apex Delivery/);
   });
 
   test(`FE-08 offer page has one valid Service and breadcrumb JSON-LD in ${locale}`, async ({

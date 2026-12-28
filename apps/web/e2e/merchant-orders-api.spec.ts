@@ -739,7 +739,7 @@ test("R208 RA9: refusing asks first, then the delivery is on hold and accepting 
   await expect(outcome(page)).toBeFocused();
   await expect(price(page).getByRole("heading", { name: "Nouveau prix refusé" })).toBeVisible();
   await expect(price(page)).toContainText(
-    "La livraison est en attente et Apex Express Delivery va vous contacter.",
+    "La livraison est en attente et Apex Delivery va vous contacter.",
   );
   await expect(price(page).getByRole("button", { name: "Refuser" })).toHaveCount(0);
   await expect(priceCard(page)).toContainText(/9,500\sTND/);

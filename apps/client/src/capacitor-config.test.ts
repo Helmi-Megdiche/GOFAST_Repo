@@ -6,7 +6,7 @@ afterEach(() => vi.unstubAllEnvs());
 describe("APP-01 capacitor.config", () => {
   it("APP-01 app id and name, no server override, no log", () => {
     expect(config.appId).toBe("tn.gofast.client");
-    expect(config.appName).toBe("Apex Express");
+    expect(config.appName).toBe("Apex Delivery");
     expect(config.server).toBeUndefined();
     expect(config.android).toBeUndefined();
     expect(config.loggingBehavior).toBe("none");

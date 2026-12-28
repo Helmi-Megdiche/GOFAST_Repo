@@ -101,9 +101,7 @@ for (const code of ["fr", "ar", "en"] as const) {
 
 test("driver: heading and required text fields (W08)", async ({ page }) => {
   await openForm(page, "/fr/livreur");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Livrez avec Apex Express Delivery.",
-  );
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Livrez avec Apex Delivery.");
   await expect(page.locator("main")).not.toContainText("gains visibles");
   await submit(page).click();
   await expect(page.getByText("Ce champ est obligatoire.")).toHaveCount(2);

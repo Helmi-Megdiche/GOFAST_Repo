@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Apex Express</string>
-    <string name="title_activity_main">Apex Express</string>
+    <string name="app_name">Apex Delivery</string>
+    <string name="title_activity_main">Apex Delivery</string>
     <string name="package_name">tn.gofast.client</string>
     <string name="custom_url_scheme">tn.gofast.client</string>
 </resources>

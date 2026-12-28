@@ -495,12 +495,12 @@ test("T30 C07 detail: the thread, no file and no invoice, a reply without a file
   await page.goto("/fr/compte/reclamations/T-3001");
   await expect(main(page).getByText("Le colis est arrivé cabossé.")).toBeVisible();
   await expect(main(page).getByText("Nous regardons cela.")).toBeVisible();
-  await expect(main(page).getByText("Service client Apex Express")).toBeVisible();
+  await expect(main(page).getByText("Service client Apex Delivery")).toBeVisible();
   // T30: the page holds the two messages and nothing else (no internal note exists in the contract).
   await expect(
     main(page)
       .locator("ul li")
-      .filter({ hasText: /Vous|Service client Apex Express/ }),
+      .filter({ hasText: /Vous|Service client Apex Delivery/ }),
   ).toHaveCount(2);
   await expect(main(page).getByRole("list", { name: "Pièces jointes" })).toHaveCount(0);
   await expect(main(page).getByText("Facture contestée")).toHaveCount(0);

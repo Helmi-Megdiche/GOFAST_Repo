@@ -81,7 +81,7 @@ for (const path of ["/en", "/en/services"]) {
     await expect(main(page).getByText("Prices cannot be shown right now.")).toBeVisible();
     await expect(main(page).getByText("[PRICE] TND")).toHaveCount(3);
     if (path === "/en/services")
-      await expect(main(page)).toContainText("[LIST TO BE VALIDATED BY Apex Express]");
+      await expect(main(page)).toContainText("[LIST TO BE VALIDATED BY Apex Delivery]");
     await expect(main(page).getByText("Loading…")).toHaveCount(0);
     await expect(main(page).getByText(/1[05]\.000/)).toHaveCount(0);
   });

@@ -338,7 +338,7 @@ test("IP02: a browser tab is told to install the app; an iPhone gets its own tit
   await setup(context, page, { installed: false, iphone: true, noPush: true });
   await page.goto(SCREEN);
   await expect(page.locator("h1")).toHaveText("Suivez vos colis sur votre iPhone");
-  await expect(main(page).getByText("arrivent dans l'application Apex Express")).toBeVisible();
+  await expect(main(page).getByText("arrivent dans l'application Apex Delivery")).toBeVisible();
   await expect(link(page, "Voir comment l'installer")).toHaveAttribute("href", "/fr/installer");
   await expect(main(page).getByText(SMS)).toBeVisible();
   await expect(button(page, ENABLE)).toHaveCount(0);

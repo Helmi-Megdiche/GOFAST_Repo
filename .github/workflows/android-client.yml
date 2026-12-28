@@ -11,6 +11,7 @@ on:
       - "packages/native/**"
       - ".github/workflows/android-client.yml"
       - ".github/workflows/android-apk.yml"
+      - ".github/scripts/firebase-file.sh"
   push:
     branches: [main]
     paths:
@@ -23,6 +24,7 @@ on:
       - "packages/ui/**"
       - ".github/workflows/android-client.yml"
       - ".github/workflows/android-apk.yml"
+      - ".github/scripts/firebase-file.sh"
 
 permissions:
   contents: read
@@ -36,3 +38,5 @@ jobs:
     uses: ./.github/workflows/android-apk.yml
     with:
       app: client
+    secrets:
+      GOOGLE_SERVICES_JSON: ${{ secrets.CLIENT_GOOGLE_SERVICES_JSON }}

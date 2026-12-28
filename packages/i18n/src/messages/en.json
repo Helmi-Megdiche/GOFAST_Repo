@@ -878,7 +878,7 @@
       "notice": "Legal notice",
       "cookies": "Cookies"
     },
-    "note": "Text to be provided and validated by __BRAND__'s legal adviser.",
+    "note": "Text to be provided and validated by __BRAND_COMPANY__'s legal adviser.",
     "cgvSections": {
       "purpose": "Purpose",
       "cancellation": "Cancellation and fees",
@@ -1898,7 +1898,7 @@
       "heading": "Invoice <num></num>",
       "issuedOn": "Issue date",
       "issuer": "Issued by",
-      "issuerName": "__BRAND__",
+      "issuerName": "__BRAND_COMPANY__",
       "issuerTaxId": "Tax ID {value}",
       "buyer": "Customer",
       "buyerTaxId": "Tax ID <num></num>",
@@ -10312,7 +10312,7 @@
     "number": "Number",
     "date": "Issue date",
     "seller": "Issued by",
-    "sellerName": "__BRAND__",
+    "sellerName": "__BRAND_COMPANY__",
     "taxId": "Tax number",
     "buyer": "Customer",
     "columns": {
