@@ -282,7 +282,9 @@ describe("SUI-03 updateRecipientLink (mock of PATCH /v1/recipient-links/:token)"
     if (r.status !== "found") throw new Error("not found");
     expect(r.link.landmark).toBe("Porte verte");
     expect(r.link.positionSharedAtUtc).toBe(new Date(now).toISOString());
-    expect(JSON.stringify(r.link)).not.toContain("36.8");
+    // The times are blanked first: at 02:52:36.896 the answer holds "36.8" without any latitude.
+    const answer = JSON.stringify(r.link).replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, "");
+    expect(answer).not.toContain("36.8");
     const cleared = await updateRecipientLink(FIXTURE_RECIPIENT_TOKEN, { landmark: "" });
     if (cleared.status !== "found") throw new Error("not found");
     expect(cleared.link.landmark).toBeNull();
