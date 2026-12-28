@@ -1109,12 +1109,28 @@ test("ZB7 A03 R202 a note whose answer was lost is cleared only once the notes h
   await expect(noteField(page)).toBeEnabled();
   await expect(noteCard(page).getByRole("alert")).toHaveCount(0);
   await expect(noteCard(page).getByRole("heading")).toBeFocused();
-  await noteField(page).fill("Autre note.");
+  // The very same text, on purpose: the card shows the first one, so this is a second note.
+  await noteField(page).fill("Appeler avant.");
   await addButton(page).click();
   await expect(noteField(page)).toHaveValue("");
   const keys = posts(api).map((c) => c.headers["idempotency-key"]);
   expect(keys).toHaveLength(2);
   expect(keys[1]).not.toBe(keys[0]);
+});
+
+test("ZB7 A03 R202 a cleared note that the list does not show keeps its key", async ({ page }) => {
+  // It may still be on its way to the database: the same text must not be added beside it.
+  const { api } = await openNotes(page, { post: (_call, n) => (n === 0 ? "abort" : added) });
+  await noteField(page).fill("Appeler avant.");
+  await addButton(page).click();
+  await startOver(page).click();
+  await expect(noteField(page)).toHaveValue("");
+  await noteField(page).fill("Appeler avant.");
+  await addButton(page).click();
+  await expect(noteField(page)).toHaveValue("");
+  const keys = posts(api).map((c) => c.headers["idempotency-key"]);
+  expect(keys).toHaveLength(2);
+  expect(keys[1]).toBe(keys[0]);
 });
 
 test("ZB7 A03 a lost answer shows the shared notice and keeps the text", async ({ page }) => {

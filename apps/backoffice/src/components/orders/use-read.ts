@@ -28,7 +28,7 @@ export function useRead<T extends { status: string }>(
   key: string,
   live?: readonly string[],
   when?: LiveFilter,
-): { answer: T | null; reload: () => void; refresh: () => Promise<boolean> } {
+): { answer: T | null; reload: () => void; refresh: () => Promise<T | null> } {
   const { client, reload: reloadSession } = useSession();
   const [done, setDone] = useState<{ key: string; answer: T } | null>(null);
   const [round, setRound] = useState(0);
@@ -70,9 +70,13 @@ export function useRead<T extends { status: string }>(
   }, [client, key, round]);
   // The reads are numbered: an older answer never replaces a newer one.
   const asked = useRef(0);
-  const applied = useRef({ read: 0, at: "", ok: false });
+  const applied = useRef<{ read: number; at: string; good: T | null }>({
+    read: 0,
+    at: "",
+    good: null,
+  });
   /** Who asked for the next quiet read. */
-  const waiting = useRef<((shown: boolean) => void)[]>([]);
+  const waiting = useRef<((good: T | null) => void)[]>([]);
 
   useEffect(() => {
     const mine = scope.current;
@@ -81,40 +85,40 @@ export function useRead<T extends { status: string }>(
     quiet.current = false;
     const askers = waiting.current;
     waiting.current = [];
-    /** True when the screen shows this read, or a newer good one. */
-    const show = (answer: T): boolean => {
-      if (scope.current !== mine) return false;
-      if (read < applied.current.read) return applied.current.ok;
+    /** The good answer the screen now shows: this read, or a newer one. Null when there is none. */
+    const show = (answer: T): T | null => {
+      if (scope.current !== mine) return null;
+      if (read < applied.current.read) return applied.current.good;
       let shown = answer;
       if (answer.status === "unauthorized") {
         if (!askedFor.has(key)) {
           askedFor.add(key);
           reloadSession();
-          return false;
+          return null;
         }
         shown = { status: "unavailable" } as T;
       } else askedFor.delete(key);
       const at = `${key}#${round}`;
       const ok = shown.status === "ok";
-      if (isQuiet && !ok && applied.current.at === at && applied.current.ok) return false;
-      applied.current = { read, at, ok };
+      if (isQuiet && !ok && applied.current.at === at && applied.current.good) return null;
+      applied.current = { read, at, good: ok ? shown : null };
       setDone({ key: at, answer: shown });
-      return ok;
+      return applied.current.good;
     };
     void load(client).then((answer) => {
-      const shown = show(answer);
-      askers.forEach((tell) => tell(shown));
+      const good = show(answer);
+      askers.forEach((tell) => tell(good));
     });
     // `load` is rebuilt by the caller on each render; `key` says when the read really changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client, key, round, tick, reloadSession]);
 
   const reload = useCallback(() => setRound((n) => n + 1), []);
-  // A quiet read asked by the screen itself (a timer): like a live event, but at once. Resolves with false when it could not be read, as the
-  // answer on screen is then an older one.
+  // A quiet read asked by the screen itself (a timer): like a live event, but at once. Resolves with the good answer now on
+  // screen, or null when it could not be read: the one on screen is then older.
   const refresh = useCallback(
     () =>
-      new Promise<boolean>((resolve) => {
+      new Promise<T | null>((resolve) => {
         waiting.current.push(resolve);
         quiet.current = true;
         setTick((n) => n + 1);

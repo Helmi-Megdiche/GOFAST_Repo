@@ -35,7 +35,7 @@ export function useNoteDraft(orderId: string) {
       max: String(refusal === "tooManyNotes" ? NOTES_PER_ORDER : NOTE_MAX_CHARS),
     });
   const step = useCreateStepWith<{ id: string }, NoteRefusal>(message);
-  const { busy, error, setError, unsure, setUnsure, run } = step;
+  const { busy, error, setError, unsure, giveUp, run } = step;
   // A ref, not `busy`: two clicks in the same tick must not add two notes.
   const sending = useRef(false);
 
@@ -64,10 +64,9 @@ export function useNoteDraft(orderId: string) {
     setAdded(false);
   };
   /** Gives up a note whose answer was lost: only once the notes have been read, so the person sees if it is there. */
-  const clear = () => {
+  const clear = (read: OrderNote[]) => {
+    giveUp(read.some((note) => note.text === text.trim()));
     type("");
-    setError(null);
-    setUnsure(false);
   };
   return {
     text,
@@ -113,9 +112,9 @@ export function OrderNotes({ orderId, draft }: { orderId: string; draft: NoteDra
     setUnread(false);
     const read = await refresh();
     setChecking(false);
-    setUnread(!read);
-    if (!read) return;
-    clear();
+    setUnread(read?.status !== "ok");
+    if (read?.status !== "ok") return;
+    clear(read.items);
     title.current?.focus();
   }
 

@@ -23,8 +23,9 @@ export function Composer({
   onCleared,
 }: {
   ticket: Ticket;
-  /** Reads the claim again: false when it could not be read. */
-  onChanged: () => Promise<boolean>;
+  /** Reads the claim again: null when it could not be read. */
+  onChanged: () => Promise<Ticket | null>;
+  /** The box was cleared, or is gone: the focus needs a place. */
   onCleared: () => void;
 }) {
   const t = useTranslations("backoffice.claims.composer");
@@ -42,7 +43,7 @@ export function Composer({
   const step = useStepWith<{ id: string }, ClaimRefusal>((refusal) =>
     refusal === "unavailable" ? t("unsure") : claims(`errors.${refusal}`),
   );
-  const { busy, error, setError, unsure, setUnsure, run } = step;
+  const { busy, error, unsure, giveUp, run } = step;
   // While an earlier send may have written, other content would be a second message (R202).
   const locked = busy || unsure;
   const [checking, setChecking] = useState(false);
@@ -78,9 +79,8 @@ export function Composer({
     setChecking(false);
     setUnread(!read);
     if (!read) return;
+    giveUp(read.messages.some((message) => message.body.trim() === text.trim()));
     clear();
-    setError(null);
-    setUnsure(false);
     onCleared();
   }
   async function send() {
@@ -108,14 +108,16 @@ export function Composer({
     );
     if (!sent) return;
     clear();
+    if (closed) onCleared();
     void onChanged();
   }
 
   return (
     <div className="flex flex-col gap-3 border-t border-line pt-4">
-      {closed ? <Alert tone="info">{t("closed")}</Alert> : null}
+      {/* After a lost answer the same message can still be sent again: these would say the opposite. */}
+      {closed && !unsure ? <Alert tone="info">{t("closed")}</Alert> : null}
       {!closed && ticket.contact ? <p className="text-sm text-muted">{t("contactOnly")}</p> : null}
-      {!closed && held ? <Alert tone="warning">{t("resolvedOnly")}</Alert> : null}
+      {!closed && held && !unsure ? <Alert tone="warning">{t("resolvedOnly")}</Alert> : null}
       {!closed && !ticket.contact && noteOnly && !held ? (
         <p className="text-sm text-muted">{t("resolvedOnly")}</p>
       ) : null}

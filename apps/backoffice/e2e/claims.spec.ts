@@ -610,7 +610,8 @@ test("R202 BO-12: a lost message is cleared only once the claim has been read", 
   await expect(replyBox(page)).toBeEnabled();
   await expect(page.getByText(UNCONFIRMED)).toHaveCount(0);
   await expect(page.locator("main h1")).toBeFocused();
-  await replyBox(page).fill("Autre réponse.");
+  // The very same text, on purpose: the claim shows the first one, so this is a second message.
+  await replyBox(page).fill("Nous regardons.");
   await send(page).click();
   await expect(messages(page)).toHaveCount(3);
   const keys = sent(fake, "POST", "/v1/tickets/T-2041/messages").map(
@@ -1523,9 +1524,34 @@ test("R202 BO-12 T30 live: a lost answer can still be sent again once a colleagu
   await page.clock.runFor(3000);
   await expect(badge(page)).toHaveText("Résolue");
   await expect(replyBox(page)).toBeDisabled();
+  await expect(page.getByText(frCatalog.backoffice.claims.composer.resolvedOnly)).toHaveCount(0);
   await send(page).click();
   await expect(messages(page)).toHaveCount(2);
   await expect(noteBox(page)).toHaveValue("");
+  const posts = sent(fake, "POST", "/v1/tickets/T-2041/messages");
+  expect(posts).toHaveLength(2);
+  expect(posts[1]!.headers["idempotency-key"]).toBe(posts[0]!.headers["idempotency-key"]);
+});
+
+test("R202 R804 BO-12 live: a lost answer can still be sent again once the claim was archived", async ({
+  page,
+}) => {
+  const { api, fake, open, changed, delivered } = await liveSignIn(page);
+  await open("/fr/reclamations/T-2041");
+  api.state.loseMessage = 1;
+  await replyBox(page).fill("Nous regardons.");
+  await send(page).click();
+  await expect(page.getByText(UNCONFIRMED)).toBeVisible();
+  api.find("T-2041")!.state = "archived";
+  changed("T-2041");
+  await delivered();
+  await page.clock.runFor(3000);
+  await expect(badge(page)).toHaveText("Archivée");
+  await expect(page.getByText(frCatalog.backoffice.claims.composer.closed)).toHaveCount(0);
+  await send(page).click();
+  await expect(messages(page)).toHaveCount(2);
+  await expect(replyBox(page)).toHaveCount(0);
+  await expect(page.locator("main h1")).toBeFocused();
   const posts = sent(fake, "POST", "/v1/tickets/T-2041/messages");
   expect(posts).toHaveLength(2);
   expect(posts[1]!.headers["idempotency-key"]).toBe(posts[0]!.headers["idempotency-key"]);

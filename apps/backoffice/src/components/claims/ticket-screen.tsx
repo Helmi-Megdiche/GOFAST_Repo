@@ -69,12 +69,24 @@ function Claim({ id }: { id: string }) {
   return (
     <>
       {back}
-      <Loaded ticket={answer.item} onChanged={refresh} />
+      <Loaded
+        ticket={answer.item}
+        onChanged={async () => {
+          const read = await refresh();
+          return read?.status === "ok" ? read.item : null;
+        }}
+      />
     </>
   );
 }
 
-function Loaded({ ticket, onChanged }: { ticket: Ticket; onChanged: () => Promise<boolean> }) {
+function Loaded({
+  ticket,
+  onChanged,
+}: {
+  ticket: Ticket;
+  onChanged: () => Promise<Ticket | null>;
+}) {
   const t = useTranslations("backoffice.claims");
   const category = useCategoryLabel();
   const role = useRole();
