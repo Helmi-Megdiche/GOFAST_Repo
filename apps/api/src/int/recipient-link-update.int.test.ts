@@ -316,7 +316,7 @@ describe("SUI-03 R503 T12: the answer carries the failure, the offer and the cho
     const mine = sent.filter((m) => m.text.includes(s.tracking));
     expect(mine).toHaveLength(1);
     expect(mine[0]!.phone).toBe("+21620555111");
-    expect(mine[0]!.text).toMatch(/^GOFAST: the recipient of parcel /); // en: the sender account's language
+    expect(mine[0]!.text).toMatch(/^Apex Express: the recipient of parcel /); // en: the sender account's language
     const hour = new Intl.DateTimeFormat("en-GB", {
       timeZone: "Africa/Tunis",
       hour: "2-digit",

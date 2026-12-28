@@ -9,8 +9,16 @@ describe("FE-08 JSON-LD", () => {
     const org = doc["@graph"].find((n) => n["@type"] === "Organization")!;
     const site = doc["@graph"].find((n) => n["@type"] === "WebSite")!;
     expect(doc["@context"]).toBe("https://schema.org");
-    expect(org).toMatchObject({ name: "GOFAST", url: SITE, logo: `${SITE}/brand/logo-light.png` });
-    expect(site).toMatchObject({ name: "GOFAST", url: `${SITE}/ar`, inLanguage: "ar" });
+    expect(org).toMatchObject({
+      name: "Apex Express Delivery",
+      url: SITE,
+      logo: `${SITE}/brand/logo-light.svg`,
+    });
+    expect(site).toMatchObject({
+      name: "Apex Express Delivery",
+      url: `${SITE}/ar`,
+      inLanguage: "ar",
+    });
   });
 
   it("FE-08 carries no address, phone, tax id, hours or price", () => {
@@ -57,7 +65,7 @@ describe("FE-08 city and offer JSON-LD", () => {
       name: "Livraison à Tunis",
       url: `${SITE}/ar/zones/tunis`,
       inLanguage: "ar",
-      provider: { "@type": "Organization", name: "GOFAST", url: SITE },
+      provider: { "@type": "Organization", name: "Apex Express Delivery", url: SITE },
       areaServed: { "@type": "City", name: "Tunis" },
     });
     expect(crumbs).toMatchObject({ "@type": "BreadcrumbList" });
@@ -87,7 +95,7 @@ describe("FE-08 city and offer JSON-LD", () => {
       name: "Express",
       description: "Pour ce qui ne peut pas attendre.",
       inLanguage: "fr",
-      provider: { "@type": "Organization", name: "GOFAST", url: SITE },
+      provider: { "@type": "Organization", name: "Apex Express Delivery", url: SITE },
       areaServed: CITIES.map((name) => ({ "@type": "City", name })),
     });
     expect(doc["@graph"][1]!["@type"]).toBe("BreadcrumbList");

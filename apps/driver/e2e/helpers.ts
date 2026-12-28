@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, type Page } from "@playwright/test";
+import { brandText } from "@fastgo/i18n/brand";
 import { axe } from "@fastgo/config/e2e/axe";
 import { DRIVER_PIN_LENGTH } from "@fastgo/domain";
 import type { Locale } from "@fastgo/i18n/locales";
@@ -33,7 +34,8 @@ export function text(locale: Locale): DriverText {
       "../../../packages/i18n/src/messages",
       `${locale}.json`,
     );
-    found = (JSON.parse(readFileSync(file, "utf8")) as { driverApp: DriverText }).driverApp;
+    found = (JSON.parse(brandText(readFileSync(file, "utf8"))) as { driverApp: DriverText })
+      .driverApp;
     catalogs.set(locale, found);
   }
   return found;
@@ -46,7 +48,7 @@ export function phonePlaceholder(locale: Locale): string {
     "../../../packages/i18n/src/messages",
     `${locale}.json`,
   );
-  return (JSON.parse(readFileSync(file, "utf8")) as { placeholders: { phone: string } })
+  return (JSON.parse(brandText(readFileSync(file, "utf8"))) as { placeholders: { phone: string } })
     .placeholders.phone;
 }
 
@@ -297,9 +299,11 @@ export function offerName(locale: Locale, code: "express" | "standard" | "schedu
     `${locale}.json`,
   );
   return (
-    (JSON.parse(readFileSync(file, "utf8")) as { offers: Record<string, { name: string }> }).offers[
-      code
-    ]?.name ?? code
+    (
+      JSON.parse(brandText(readFileSync(file, "utf8"))) as {
+        offers: Record<string, { name: string }>;
+      }
+    ).offers[code]?.name ?? code
   );
 }
 

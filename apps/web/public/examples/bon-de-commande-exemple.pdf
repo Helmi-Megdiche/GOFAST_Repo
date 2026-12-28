@@ -9,10 +9,10 @@ endobj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >>
 endobj
 4 0 obj
-<< /Length 492 >>
+<< /Length 507 >>
 stream
 BT /F2 22 Tf 56 780 Td (EXEMPLE / SAMPLE) Tj ET
-BT /F1 16 Tf 56 740 Td (GOFAST - Bon de commande \(exemple\)) Tj ET
+BT /F1 16 Tf 56 740 Td (Apex Express Delivery - Bon de commande \(exemple\)) Tj ET
 BT /F1 11 Tf 56 706 Td (Document d'exemple : ce n'est pas un vrai bon de commande.) Tj ET
 BT /F1 11 Tf 56 677 Td (Example document: not a real order slip.) Tj ET
 BT /F1 11 Tf 56 648 Td (Numero de suivi : FG-XXXX-XXXX) Tj ET
@@ -33,10 +33,10 @@ xref
 0000000058 00000 n 
 0000000115 00000 n 
 0000000251 00000 n 
-0000000794 00000 n 
-0000000891 00000 n 
+0000000809 00000 n 
+0000000906 00000 n 
 trailer
 << /Size 7 /Root 1 0 R >>
 startxref
-993
+1008
 %%EOF

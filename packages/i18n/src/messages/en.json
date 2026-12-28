@@ -1,263 +1,263 @@
 {
   "meta": {
-    "title": "GOFAST",
+    "title": "__BRAND__",
     "description": "Express delivery of documents and parcels.",
     "pages": {
       "home": {
-        "title": "GOFAST: express delivery of documents and parcels",
+        "title": "__BRAND__: express delivery of documents and parcels",
         "description": "Order a delivery across the city, see the price before you confirm and follow your parcel until delivery with proof."
       },
       "services": {
-        "title": "Services and prices | GOFAST",
-        "description": "Express, Standard or Scheduled: compare GOFAST services, shipment types and options."
+        "title": "Services and prices | __BRAND__",
+        "description": "Express, Standard or Scheduled: compare __BRAND__ services, shipment types and options."
       },
       "merchants": {
-        "title": "Merchant offer | GOFAST",
-        "description": "Import your orders and track every parcel and every cash-on-delivery payout with GOFAST."
+        "title": "Merchant offer | __BRAND__",
+        "description": "Import your orders and track every parcel and every cash-on-delivery payout with __BRAND__."
       },
       "tracking": {
-        "title": "Track a parcel | GOFAST",
-        "description": "Enter your GOFAST tracking number to see the status and the estimated arrival time."
+        "title": "Track a parcel | __BRAND__",
+        "description": "Enter your __BRAND__ tracking number to see the status and the estimated arrival time."
       },
       "zones": {
-        "title": "Areas served | GOFAST",
-        "description": "Check in seconds whether GOFAST serves your address."
+        "title": "Areas served | __BRAND__",
+        "description": "Check in seconds whether __BRAND__ serves your address."
       },
       "help": {
-        "title": "Help | GOFAST",
+        "title": "Help | __BRAND__",
         "description": "Answers to common questions about ordering, tracking, payment and claims."
       },
       "contact": {
-        "title": "Contact | GOFAST",
-        "description": "A question, a quote or a claim: write to GOFAST, with or without a tracking number."
+        "title": "Contact | __BRAND__",
+        "description": "A question, a quote or a claim: write to __BRAND__, with or without a tracking number."
       },
       "driver": {
-        "title": "Become a driver | GOFAST",
-        "description": "See what you need to deliver with GOFAST and send your application."
+        "title": "Become a driver | __BRAND__",
+        "description": "See what you need to deliver with __BRAND__ and send your application."
       },
       "cgv": {
-        "title": "Terms of sale | GOFAST",
-        "description": "GOFAST terms of sale."
+        "title": "Terms of sale | __BRAND__",
+        "description": "__BRAND__ terms of sale."
       },
       "privacy": {
-        "title": "Privacy | GOFAST",
-        "description": "GOFAST privacy policy."
+        "title": "Privacy | __BRAND__",
+        "description": "__BRAND__ privacy policy."
       },
       "notice": {
-        "title": "Legal notice | GOFAST",
-        "description": "GOFAST legal notice."
+        "title": "Legal notice | __BRAND__",
+        "description": "__BRAND__ legal notice."
       },
       "cookies": {
-        "title": "Cookies | GOFAST",
-        "description": "Information about cookies on the GOFAST site."
+        "title": "Cookies | __BRAND__",
+        "description": "Information about cookies on the __BRAND__ site."
       },
       "order": {
-        "title": "Order | GOFAST",
+        "title": "Order | __BRAND__",
         "description": "Online ordering is coming soon."
       },
       "signIn": {
-        "title": "Sign in | GOFAST",
+        "title": "Sign in | __BRAND__",
         "description": "Signing in to your account is coming soon."
       },
       "signUp": {
-        "title": "Create an account | GOFAST",
+        "title": "Create an account | __BRAND__",
         "description": "Account creation is coming soon."
       },
       "orderSender": {
-        "title": "Order: sender | GOFAST",
+        "title": "Order: sender | __BRAND__",
         "description": "Enter the pickup address of your parcel."
       },
       "orderRecipient": {
-        "title": "Order: recipient | GOFAST",
+        "title": "Order: recipient | __BRAND__",
         "description": "Enter the delivery address and the recipient."
       },
       "orderParcel": {
-        "title": "Order: parcel | GOFAST",
+        "title": "Order: parcel | __BRAND__",
         "description": "Describe what we deliver."
       },
       "orderService": {
-        "title": "Order: service | GOFAST",
+        "title": "Order: service | __BRAND__",
         "description": "Choose when the parcel must arrive."
       },
       "orderReview": {
-        "title": "Order: review | GOFAST",
+        "title": "Order: review | __BRAND__",
         "description": "Check the price breakdown and confirm your order."
       },
       "orderCode": {
-        "title": "Order: verification code | GOFAST",
+        "title": "Order: verification code | __BRAND__",
         "description": "Enter the code received by SMS to confirm the order."
       },
       "orderConfirmation": {
-        "title": "Order placed | GOFAST",
+        "title": "Order placed | __BRAND__",
         "description": "Your tracking number and the next steps of your delivery."
       },
       "orderOutOfZone": {
-        "title": "Address outside our areas | GOFAST",
+        "title": "Address outside our areas | __BRAND__",
         "description": "We don't deliver to this address yet."
       },
       "code": {
-        "title": "Verification code | GOFAST",
+        "title": "Verification code | __BRAND__",
         "description": "Enter the code you received."
       },
       "passwordForgot": {
-        "title": "Forgotten password | GOFAST",
+        "title": "Forgotten password | __BRAND__",
         "description": "Get a code to choose a new password."
       },
       "passwordNew": {
-        "title": "New password | GOFAST",
+        "title": "New password | __BRAND__",
         "description": "Choose your new password."
       },
       "googlePhone": {
-        "title": "Last step | GOFAST",
+        "title": "Last step | __BRAND__",
         "description": "Add your phone after signing in with Google."
       },
       "account": {
-        "title": "My account | GOFAST",
-        "description": "Your GOFAST customer space."
+        "title": "My account | __BRAND__",
+        "description": "Your __BRAND__ customer space."
       },
       "pro": {
-        "title": "Merchant space | GOFAST",
-        "description": "Your GOFAST merchant space."
+        "title": "Merchant space | __BRAND__",
+        "description": "Your __BRAND__ merchant space."
       },
       "accountOrders": {
-        "title": "My orders | GOFAST",
-        "description": "Your GOFAST orders: search, filters and details."
+        "title": "My orders | __BRAND__",
+        "description": "Your __BRAND__ orders: search, filters and details."
       },
       "accountOrder": {
-        "title": "My order | GOFAST",
-        "description": "The details of a GOFAST order: tracking, parcels, price and proof of delivery."
+        "title": "My order | __BRAND__",
+        "description": "The details of an __BRAND__ order: tracking, parcels, price and proof of delivery."
       },
       "accountInvoices": {
-        "title": "Invoices and receipts | GOFAST",
-        "description": "Your GOFAST invoices, receipts and credit notes, with their payment status."
+        "title": "Invoices and receipts | __BRAND__",
+        "description": "Your __BRAND__ invoices, receipts and credit notes, with their payment status."
       },
       "accountInvoice": {
-        "title": "Invoice | GOFAST",
-        "description": "The detail of a GOFAST invoice or credit note."
+        "title": "Invoice | __BRAND__",
+        "description": "The detail of an __BRAND__ invoice or credit note."
       },
       "accountClaims": {
-        "title": "Claims | GOFAST",
-        "description": "Your GOFAST claims and their follow-up."
+        "title": "Claims | __BRAND__",
+        "description": "Your __BRAND__ claims and their follow-up."
       },
       "accountClaimNew": {
-        "title": "New claim | GOFAST",
-        "description": "Open a claim about a GOFAST order."
+        "title": "New claim | __BRAND__",
+        "description": "Open a claim about an __BRAND__ order."
       },
       "accountClaim": {
-        "title": "Claim | GOFAST",
-        "description": "The follow-up of a GOFAST claim and the exchanges with customer service."
+        "title": "Claim | __BRAND__",
+        "description": "The follow-up of an __BRAND__ claim and the exchanges with customer service."
       },
       "accountAddresses": {
-        "title": "Addresses and recipients | GOFAST",
-        "description": "Your saved GOFAST addresses and recipients."
+        "title": "Addresses and recipients | __BRAND__",
+        "description": "Your saved __BRAND__ addresses and recipients."
       },
       "accountProfile": {
-        "title": "Profile and preferences | GOFAST",
-        "description": "Your GOFAST details, notifications and language."
+        "title": "Profile and preferences | __BRAND__",
+        "description": "Your __BRAND__ details, notifications and language."
       },
       "accountEmail": {
-        "title": "E-mail address | GOFAST",
-        "description": "Add or change the e-mail of your GOFAST account."
+        "title": "E-mail address | __BRAND__",
+        "description": "Add or change the e-mail of your __BRAND__ account."
       },
       "installer": {
-        "title": "Install GOFAST on your phone | GOFAST",
-        "description": "Add GOFAST to the home screen of your iPhone or Android phone in a few taps."
+        "title": "Install __BRAND__ on your phone | __BRAND__",
+        "description": "Add __BRAND__ to the home screen of your iPhone or Android phone in a few taps."
       },
       "proPoints": {
-        "title": "Pickup points | GOFAST",
-        "description": "Your company's pickup points at GOFAST."
+        "title": "Pickup points | __BRAND__",
+        "description": "Your company's pickup points at __BRAND__."
       },
       "proTeam": {
-        "title": "Team | GOFAST",
-        "description": "The people of your company at GOFAST."
+        "title": "Team | __BRAND__",
+        "description": "The people of your company at __BRAND__."
       },
       "proLabels": {
-        "title": "Labels | GOFAST",
+        "title": "Labels | __BRAND__",
         "description": "Print the labels of your parcels awaiting pickup."
       },
       "proImport": {
-        "title": "Import orders | GOFAST",
+        "title": "Import orders | __BRAND__",
         "description": "Import your orders from a CSV or Excel file."
       },
       "proCod": {
-        "title": "Cash on delivery | GOFAST",
+        "title": "Cash on delivery | __BRAND__",
         "description": "Your payouts, parcel by parcel."
       },
       "proPayout": {
-        "title": "Payout statement | GOFAST",
+        "title": "Payout statement | __BRAND__",
         "description": "The detail of one payout, parcel by parcel."
       },
       "proStatements": {
-        "title": "Statements | GOFAST",
+        "title": "Statements | __BRAND__",
         "description": "Your outstanding balance and monthly statements."
       },
       "proOrders": {
-        "title": "Orders | GOFAST",
-        "description": "Your company's GOFAST orders: search, filters and details."
+        "title": "Orders | __BRAND__",
+        "description": "Your company's __BRAND__ orders: search, filters and details."
       },
       "proOrder": {
-        "title": "Order | GOFAST",
-        "description": "A GOFAST order in detail: tracking, parcels, COD and proof of delivery."
+        "title": "Order | __BRAND__",
+        "description": "An __BRAND__ order in detail: tracking, parcels, COD and proof of delivery."
       },
       "proClaims": {
-        "title": "Claims | GOFAST",
-        "description": "Your company's GOFAST claims and their follow-up."
+        "title": "Claims | __BRAND__",
+        "description": "Your company's __BRAND__ claims and their follow-up."
       },
       "proClaimNew": {
-        "title": "New claim | GOFAST",
+        "title": "New claim | __BRAND__",
         "description": "Open a claim about one of your company's orders."
       },
       "proClaim": {
-        "title": "Claim | GOFAST",
+        "title": "Claim | __BRAND__",
         "description": "Follow one of your company's claims and the exchanges with customer service."
       },
       "proCompany": {
-        "title": "My company | GOFAST",
-        "description": "Your company information and your GOFAST contract."
+        "title": "My company | __BRAND__",
+        "description": "Your company information and your __BRAND__ contract."
       },
       "proApi": {
-        "title": "API | GOFAST",
-        "description": "Your company's GOFAST API keys."
+        "title": "API | __BRAND__",
+        "description": "Your company's __BRAND__ API keys."
       },
       "proApiDocs": {
-        "title": "API documentation | GOFAST",
-        "description": "Send your orders to GOFAST from your shop."
+        "title": "API documentation | __BRAND__",
+        "description": "Send your orders to __BRAND__ from your shop."
       },
       "proApiWooCommerce": {
-        "title": "WooCommerce extension | GOFAST",
-        "description": "Download the GOFAST extension for your WooCommerce shop."
+        "title": "WooCommerce extension | __BRAND__",
+        "description": "Download the __BRAND__ extension for your WooCommerce shop."
       },
       "proInvoices": {
-        "title": "Invoices | GOFAST",
+        "title": "Invoices | __BRAND__",
         "description": "Your company's invoices and credit notes."
       },
       "proInvoice": {
-        "title": "Invoice | GOFAST",
+        "title": "Invoice | __BRAND__",
         "description": "The details of one of your company's invoices."
       },
       "proReturns": {
-        "title": "Returns | GOFAST",
+        "title": "Returns | __BRAND__",
         "description": "Your company's returns by reason, city and product."
       },
       "recurringOrders": {
-        "title": "Recurring orders | GOFAST",
-        "description": "Your GOFAST recurring orders: days, pickup time and agreed price."
+        "title": "Recurring orders | __BRAND__",
+        "description": "Your __BRAND__ recurring orders: days, pickup time and agreed price."
       },
       "recurringNew": {
-        "title": "Repeat an order | GOFAST",
+        "title": "Repeat an order | __BRAND__",
         "description": "Choose the days and the pickup time of an order to repeat."
       },
       "closeAccount": {
-        "title": "Close your account | GOFAST",
-        "description": "How to delete your GOFAST account in the app or on the website, what is erased and what is kept."
+        "title": "Close your account | __BRAND__",
+        "description": "How to delete your __BRAND__ account in the app or on the website, what is erased and what is kept."
       }
     },
     "cityPage": {
-      "title": "Delivery in {city} | GOFAST",
+      "title": "Delivery in {city} | __BRAND__",
       "description": "Delivery of documents and parcels in {city}: Express, Standard or Scheduled. You see the price before you order."
     },
     "offerPage": {
-      "title": "{offer} offer | GOFAST",
+      "title": "{offer} offer | __BRAND__",
       "description": "{offer}: {tagline} You see the price before you order."
     }
   },
@@ -333,7 +333,7 @@
       "h4": "Tracking number",
       "eyebrow": "Track",
       "lead": "Express delivery of documents and parcels.",
-      "body": "GOFAST picks up and delivers your documents and parcels across the city. The price is shown before you order."
+      "body": "__BRAND_SHORT__ picks up and delivers your documents and parcels across the city. The price is shown before you order."
     },
     "buttons": {
       "primary": "Order",
@@ -473,7 +473,7 @@
     "time": "[TIME]",
     "limit": "[LIMIT]",
     "fee": "[FEE]",
-    "list": "[LIST TO BE VALIDATED BY GOFAST]",
+    "list": "[LIST TO BE VALIDATED BY __BRAND_SHORT__]",
     "text": "[TEXT]",
     "answer": "[ANSWER]",
     "ceiling": "[CEILING]",
@@ -643,7 +643,7 @@
     "historyLabel": "Parcel history",
     "notFound": {
       "title": "Number not found",
-      "text": "No parcel matches this number. Check it or contact GOFAST."
+      "text": "No parcel matches this number. Check it or contact __BRAND__."
     },
     "unavailable": {
       "title": "Tracking temporarily unavailable",
@@ -655,7 +655,7 @@
     },
     "problem": {
       "title": "A problem?",
-      "cta": "Contact GOFAST"
+      "cta": "Contact __BRAND_SHORT__"
     },
     "parcelLine": "Parcel <n></n>: {status}"
   },
@@ -722,7 +722,7 @@
       },
       "deliveryCode": {
         "q": "What is the delivery code for?",
-        "a": "It proves the delivery: a parcel only counts as delivered when there is proof. The recipient finds this code on their personal link and gives it to the driver at handover. Without the code, the driver asks for another proof depending on the parcel: a photo, or a signature and a photo. Without the code for some parcels, such as those paid on delivery, a GOFAST agent must also approve the handover by phone. After several wrong codes, an agent takes over."
+        "a": "It proves the delivery: a parcel only counts as delivered when there is proof. The recipient finds this code on their personal link and gives it to the driver at handover. Without the code, the driver asks for another proof depending on the parcel: a photo, or a signature and a photo. Without the code for some parcels, such as those paid on delivery, an __BRAND__ agent must also approve the handover by phone. After several wrong codes, an agent takes over."
       },
       "damaged": {
         "q": "When should I report a damaged parcel?",
@@ -788,8 +788,8 @@
     }
   },
   "driver": {
-    "eyebrow": "Join GOFAST",
-    "title": "Deliver with GOFAST.",
+    "eyebrow": "Join __BRAND__",
+    "title": "Deliver with __BRAND__.",
     "needs": {
       "title": "What you need",
       "licence": "A valid licence, if your vehicle requires one",
@@ -878,7 +878,7 @@
       "notice": "Legal notice",
       "cookies": "Cookies"
     },
-    "note": "Text to be provided and validated by GOFAST's legal adviser.",
+    "note": "Text to be provided and validated by __BRAND__'s legal adviser.",
     "cgvSections": {
       "purpose": "Purpose",
       "cancellation": "Cancellation and fees",
@@ -888,16 +888,16 @@
   },
   "closeAccount": {
     "eyebrow": "Your account",
-    "title": "Close your GOFAST account",
-    "lead": "You can delete your personal GOFAST account yourself, in the app or on the website. Closing is immediate and permanent.",
+    "title": "Close your __BRAND__ account",
+    "lead": "You can delete your personal __BRAND__ account yourself, in the app or on the website. Closing is immediate and permanent.",
     "app": {
-      "title": "In the GOFAST Android app",
+      "title": "In the __BRAND__ Android app",
       "open": "Open the {account} tab.",
       "tap": "At the bottom of the page, tap “{close}”.",
       "confirm": "Confirm with “{confirm}”."
     },
     "site": {
-      "title": "On the GOFAST website",
+      "title": "On the __BRAND__ website",
       "signIn": "Sign in and open your <link>{profile}</link>.",
       "close": "Under “{section}”, click “{close}”.",
       "confirm": "Confirm with “{confirm}”.",
@@ -980,7 +980,7 @@
   "home": {
     "hero": {
       "title": "Your parcel leaves today. You know where it is.",
-      "subtitle": "GOFAST picks up and delivers your documents and parcels across the city. You see the price before you order.",
+      "subtitle": "__BRAND__ picks up and delivers your documents and parcels across the city. You see the price before you order.",
       "departure": "From",
       "arrival": "To",
       "addressPlaceholder": "Street, area or city",
@@ -1061,7 +1061,7 @@
     "track": "Track a parcel"
   },
   "cmd": {
-    "homeLabel": "GOFAST, home",
+    "homeLabel": "__BRAND_SHORT__, home",
     "saveAndQuit": "Save and quit",
     "stepperLabel": "Order steps",
     "stepStates": {
@@ -1201,7 +1201,7 @@
       "declaredValueParsed": "That is <amount></amount>",
       "option": "Options",
       "fragile": "Fragile parcel",
-      "packaging": "GOFAST packaging (per parcel)",
+      "packaging": "__BRAND_SHORT__ packaging (per parcel)",
       "tooHeavy": "This shipment type is limited to {kg} kg per parcel."
     },
     "service": {
@@ -1218,7 +1218,7 @@
       "submit": "Review my order",
       "pricing": "Calculating the price…",
       "unavailable": "Not available yet for these addresses.",
-      "unavailablePackaging": "No price yet with GOFAST packaging.",
+      "unavailablePackaging": "No price yet with __BRAND_SHORT__ packaging.",
       "notAvailable": "Not available yet.",
       "quoteFailed": "The price cannot be calculated right now.",
       "retry": "Try again",
@@ -1245,7 +1245,7 @@
         "discount": "Discount",
         "vat": "VAT",
         "stamp": "Fiscal stamp",
-        "packaging": "GOFAST packaging",
+        "packaging": "__BRAND_SHORT__ packaging",
         "noSurcharge": "Surcharge",
         "namedSurcharge": "{name} surcharge"
       },
@@ -1281,7 +1281,7 @@
       "parcel": "Parcel",
       "proof": "Proof",
       "person": "{name}, {address}",
-      "parcelSummary": "{type, select, document {{count, plural, one {# envelope} other {# envelopes}}} small {{count, plural, one {# small parcel} other {# small parcels}}} medium {{count, plural, one {# medium parcel} other {# medium parcels}}} large {{count, plural, one {# large parcel} other {# large parcels}}} other {{count, plural, one {# parcel} other {# parcels}}}}, <w>{weight} kg</w>{packaging, select, yes {, GOFAST packaging} other {}}{fragile, select, yes {, fragile} other {}}",
+      "parcelSummary": "{type, select, document {{count, plural, one {# envelope} other {# envelopes}}} small {{count, plural, one {# small parcel} other {# small parcels}}} medium {{count, plural, one {# medium parcel} other {# medium parcels}}} large {{count, plural, one {# large parcel} other {# large parcels}}} other {{count, plural, one {# parcel} other {# parcels}}}}, <w>{weight} kg</w>{packaging, select, yes {, __BRAND__ packaging} other {}}{fragile, select, yes {, fragile} other {}}",
       "proofs": {
         "codeOrPhotoPosition": "Code sent to the recipient, or photo with location",
         "codeOrSignaturePhoto": "Code sent to the recipient, or signature and photo",
@@ -1332,7 +1332,7 @@
         "accountNotAllowed": "This account cannot place orders.",
         "invoiceOverdue": "One of your company's invoices is overdue, so payment on account is suspended. Pay it or choose another payment method.",
         "creditLimitExceeded": "This order would take your company over its authorised balance. Choose another payment method.",
-        "accountSuspended": "Your account is suspended: you cannot place a new order. Contact GOFAST."
+        "accountSuspended": "Your account is suspended: you cannot place a new order. Contact __BRAND__."
       },
       "serviceLines": {
         "express": "{service}, in under {hours, plural, one {# hour} other {# hours}} after pickup",
@@ -1410,8 +1410,8 @@
     "suspended": {
       "title": "Your account is suspended",
       "companyTitle": "Your company's account is suspended",
-      "text": "You cannot place a new order for now. The orders you have already placed continue and you can still follow them. To have your account restored, contact GOFAST.",
-      "contact": "Contact GOFAST",
+      "text": "You cannot place a new order for now. The orders you have already placed continue and you can still follow them. To have your account restored, contact __BRAND__.",
+      "contact": "Contact __BRAND_SHORT__",
       "orders": "See my orders"
     },
     "promo": {
@@ -1538,10 +1538,10 @@
       "text": "The driver and the tracking need it. We check it once by SMS.",
       "phone": "Phone",
       "submit": "Get the code",
-      "knownEmail": "This email already has a GOFAST account. Confirm it with the code sent by email, then add your phone.",
+      "knownEmail": "This email already has an __BRAND__ account. Confirm it with the code sent by email, then add your phone.",
       "emailSubmit": "Get the code by email",
       "missing": "No Google sign-in in progress.",
-      "phoneMismatch": "This number is not the one on your account. Enter the phone saved on your GOFAST account.",
+      "phoneMismatch": "This number is not the one on your account. Enter the phone saved on your __BRAND__ account.",
       "changePhone": "Change number",
       "proofInvalid": "Your phone check is no longer valid. Do it again to continue with Google."
     },
@@ -1640,7 +1640,7 @@
         "discount": "Discount",
         "vat": "VAT",
         "stamp": "Fiscal stamp",
-        "packaging": "GOFAST packaging"
+        "packaging": "__BRAND_SHORT__ packaging"
       },
       "total": "Total incl. tax",
       "payment": "Payment",
@@ -1686,8 +1686,8 @@
         "title": "New price to accept",
         "waiting": "{count, plural, one {A parcel weighs more than declared. The delivery waits for your answer.} other {Parcels weigh more than declared. The delivery waits for your answer.}}",
         "refusedTitle": "New price refused",
-        "refused": "You refused this price. The delivery is on hold and GOFAST will contact you.",
-        "refusedOn": "You refused this price on <date></date>. The delivery is on hold and GOFAST will contact you.",
+        "refused": "You refused this price. The delivery is on hold and __BRAND__ will contact you.",
+        "refusedOn": "You refused this price on <date></date>. The delivery is on hold and __BRAND__ will contact you.",
         "parcel": "Parcel <n></n>: <declared></declared> declared, <measured></measured> measured.",
         "oldPrice": "Old price",
         "newPrice": "New price",
@@ -1696,7 +1696,7 @@
         "refuse": "Refuse",
         "confirm": {
           "title": "Refuse the new price?",
-          "text": "The parcel does not leave for delivery and the price stays at <amount></amount>. GOFAST decides the next step with you.",
+          "text": "The parcel does not leave for delivery and the price stays at <amount></amount>. __BRAND__ decides the next step with you.",
           "back": "Go back",
           "refuse": "Refuse the price"
         },
@@ -1715,7 +1715,7 @@
       "title": "Cancel this order?",
       "free": "Cancelling is free: the driver has not arrived yet.",
       "withFee": "The driver has arrived. A cancellation fee applies under the terms of sale: <fee></fee>.",
-      "mayHaveFee": "The pickup could not take place. A travel fee may apply under the terms of sale. GOFAST decides.",
+      "mayHaveFee": "The pickup could not take place. A travel fee may apply under the terms of sale. __BRAND__ decides.",
       "changed": "Your order has changed. Read this again before you confirm.",
       "keep": "Keep the order",
       "confirm": "Yes, cancel",
@@ -1728,9 +1728,9 @@
         "title": "Order cancelled",
         "none": "Cancelled at no cost.",
         "applies": "Cancellation fee: <fee></fee>.",
-        "backOfficeDecides": "A fee may apply: GOFAST will confirm it to you.",
+        "backOfficeDecides": "A fee may apply: __BRAND__ will confirm it to you.",
         "noneApartFromTravel": "No cancellation fee.",
-        "travelFees": "Travel fees for an impossible pickup, invoiced or to be confirmed by GOFAST: <fee></fee>."
+        "travelFees": "Travel fees for an impossible pickup, invoiced or to be confirmed by __BRAND__: <fee></fee>."
       },
       "freeApartFromTravel": "No cancellation fee: the driver has not arrived yet.",
       "travelFees": "Apart from any cancellation fee, a travel fee may remain to be paid for a failed pickup: <fee></fee>.",
@@ -1820,7 +1820,7 @@
       "orderLine": "{count, plural, one {# parcel} other {# parcels}} · {service}",
       "seeDetailOf": "See the details of order {code}",
       "install": {
-        "title": "Add GOFAST to your phone",
+        "title": "Add __BRAND_SHORT__ to your phone",
         "text": "Open it like an app from your home screen.",
         "link": "See how"
       },
@@ -1896,7 +1896,7 @@
       "heading": "Invoice <num></num>",
       "issuedOn": "Issue date",
       "issuer": "Issued by",
-      "issuerName": "GOFAST",
+      "issuerName": "__BRAND__",
       "issuerTaxId": "Tax ID {value}",
       "buyer": "Customer",
       "buyerTaxId": "Tax ID <num></num>",
@@ -2062,7 +2062,7 @@
         "foundOnRequired": "Enter the date you noticed the problem.",
         "foundOnInvalid": "This date or time is not valid.",
         "foundInFuture": "The date or time entered is in the future.",
-        "foundBeforePickup": "This date is before GOFAST collected the parcel.",
+        "foundBeforePickup": "This date is before __BRAND__ collected the parcel.",
         "reportedLate": "The time limit to report it has passed.",
         "notOnInvoice": "This number is not on this invoice."
       },
@@ -2079,7 +2079,7 @@
       "foundOn": "Date you noticed the problem",
       "foundOnHint": "The day you saw the damage or noticed that the parcel was missing.",
       "foundTime": "Time (if you know it)",
-      "contact": "Contact GOFAST",
+      "contact": "Contact __BRAND_SHORT__",
       "reportedLate": "The time limit to report a loss or damage has passed. It runs from the delivery or from the day you noticed the problem. Your claim was not sent.",
       "takePhoto": "Take a photo",
       "photoPreparing": "Preparing the photo…"
@@ -2110,7 +2110,7 @@
       "ref": "Reference",
       "thread": "Messages",
       "you": "You",
-      "staff": "GOFAST customer service",
+      "staff": "__BRAND_SHORT__ customer service",
       "attachments": "Attachments",
       "linkedOrder": "Linked order",
       "viewOrder": "View the order",
@@ -2221,7 +2221,7 @@
       "title": "Notifications",
       "sms": "SMS for my deliveries",
       "email": "E-mail for my invoices",
-      "offers": "GOFAST offers"
+      "offers": "__BRAND_SHORT__ offers"
     },
     "google": {
       "title": "Google account",
@@ -2311,7 +2311,7 @@
     "notWaitingForConfirmation": "This order is not waiting for confirmation.",
     "activeOrder": "An order is still in progress. You can close your account once it is over.",
     "termsRequired": "Accept the terms and conditions to create your account.",
-    "otherGoogleAccount": "This GOFAST account is already linked to another Google account.",
+    "otherGoogleAccount": "This __BRAND_SHORT__ account is already linked to another Google account.",
     "linkCodeRequired": "A code was sent by SMS to the phone on this account. Enter it to link your Google account.",
     "surchargeIncomplete": "This surcharge cannot be switched on: an amount, a ceiling or an hour is missing.",
     "promoInvalid": "This promo code is not valid for this order.",
@@ -2320,54 +2320,54 @@
   },
   "apiSms": {
     "campaignOptOut": "Stop receiving our offers: {link}",
-    "code": "GOFAST: your code is {code}. It is valid for {minutes} minutes. Do not share it with anyone.",
-    "tracking": "GOFAST: a parcel is on its way to you. Tracking number {tracking_number}. Follow it here: {link}",
-    "slotChosen": "GOFAST: the recipient of parcel {tracking_number} picked a new delivery on {date}, between {from} and {to}.",
-    "weightOver": "GOFAST: parcel {parcel_number} weighs {measured} kg instead of the declared {declared} kg. We are telling you before the invoice.",
-    "weightPrice": "GOFAST: parcel {parcel_number} weighs {measured} kg instead of {declared} kg. New price: {total}. Accept it in your merchant space: the delivery waits for your answer.",
-    "departure": "GOFAST: the driver is on the way with your parcel {tracking_number}.",
-    "deliveryFailed": "GOFAST: the delivery of parcel {tracking_number} did not succeed. Pick a new time window here: {link}",
-    "deliveryFailedFinal": "GOFAST: the delivery of parcel {tracking_number} did not succeed. The parcel goes back to the sender. Follow it here: {link}",
-    "delivered": "GOFAST: your parcel {tracking_number} has been delivered.",
-    "invoiceReminderDueToday": "GOFAST: invoice {number} is due today. Amount left to pay: {amount}.",
-    "invoiceReminderOverdue": "GOFAST: invoice {number} was due on {date}. Amount left to pay: {amount}.",
-    "phoneOrderCode": "GOFAST: your code is {code}, valid for {minutes} minutes. Give it only to the GOFAST agent taking your order on the phone.",
+    "code": "__BRAND_SHORT__: your code is {code}. It is valid for {minutes} minutes. Do not share it with anyone.",
+    "tracking": "__BRAND_SHORT__: a parcel is on its way to you. Tracking number {tracking_number}. Follow it here: {link}",
+    "slotChosen": "__BRAND_SHORT__: the recipient of parcel {tracking_number} picked a new delivery on {date}, between {from} and {to}.",
+    "weightOver": "__BRAND_SHORT__: parcel {parcel_number} weighs {measured} kg instead of the declared {declared} kg. We are telling you before the invoice.",
+    "weightPrice": "__BRAND_SHORT__: parcel {parcel_number} weighs {measured} kg instead of {declared} kg. New price: {total}. Accept it in your merchant space: the delivery waits for your answer.",
+    "departure": "__BRAND_SHORT__: the driver is on the way with your parcel {tracking_number}.",
+    "deliveryFailed": "__BRAND_SHORT__: the delivery of parcel {tracking_number} did not succeed. Pick a new time window here: {link}",
+    "deliveryFailedFinal": "__BRAND_SHORT__: the delivery of parcel {tracking_number} did not succeed. The parcel goes back to the sender. Follow it here: {link}",
+    "delivered": "__BRAND_SHORT__: your parcel {tracking_number} has been delivered.",
+    "invoiceReminderDueToday": "__BRAND_SHORT__: invoice {number} is due today. Amount left to pay: {amount}.",
+    "invoiceReminderOverdue": "__BRAND_SHORT__: invoice {number} was due on {date}. Amount left to pay: {amount}.",
+    "phoneOrderCode": "__BRAND_SHORT__: your code is {code}, valid for {minutes} minutes. Give it only to the __BRAND_SHORT__ agent taking your order on the phone.",
     "recurring": {
-      "priceChanged": "GOFAST: the price or fees of your recurring order of {date} changed. No order is placed without your yes: {url}",
-      "notPlaced": "GOFAST: your recurring order of {date} could not be placed. See: {url}"
+      "priceChanged": "__BRAND_SHORT__: the price or fees of your recurring order of {date} changed. No order is placed without your yes: {url}",
+      "notPlaced": "__BRAND_SHORT__: your recurring order of {date} could not be placed. See: {url}"
     }
   },
   "apiEmail": {
     "campaignOptOut": "Stop receiving our offers: {link}",
     "invoiceReminder": {
       "dueToday": {
-        "subject": "GOFAST: invoice {number} is due today",
-        "text": "Invoice {number} is due today.\nAmount left to pay: {amount}.\n\nYour statements:\n{link}\n\nIf you have already paid, ignore this message.\n\nGOFAST"
+        "subject": "__BRAND_SHORT__: invoice {number} is due today",
+        "text": "Invoice {number} is due today.\nAmount left to pay: {amount}.\n\nYour statements:\n{link}\n\nIf you have already paid, ignore this message.\n\n__BRAND__"
       },
       "overdue": {
-        "subject": "GOFAST: invoice {number} is overdue",
-        "text": "Invoice {number} was due on {date}.\nAmount left to pay: {amount}.\n\nYour statements:\n{link}\n\nIf you have already paid, ignore this message.\n\nGOFAST"
+        "subject": "__BRAND_SHORT__: invoice {number} is overdue",
+        "text": "Invoice {number} was due on {date}.\nAmount left to pay: {amount}.\n\nYour statements:\n{link}\n\nIf you have already paid, ignore this message.\n\n__BRAND__"
       }
     },
     "orderConfirmation": {
-      "subject": "GOFAST: your order {tracking_number} is recorded",
-      "text": "Your order is recorded.\n\nTracking number: {tracking_number}\n\nSign in to download your order slip:\n{link}\n\nGOFAST"
+      "subject": "__BRAND_SHORT__: your order {tracking_number} is recorded",
+      "text": "Your order is recorded.\n\nTracking number: {tracking_number}\n\nSign in to download your order slip:\n{link}\n\n__BRAND__"
     },
     "staffInvitation": {
-      "subject": "GOFAST: activate your staff account",
-      "text": "A GOFAST staff account has been created for you.\n\nChoose your password and link your authenticator app:\n{link}\n\nThis link is valid for {hours} hours and works only once.\n\nGOFAST"
+      "subject": "__BRAND_SHORT__: activate your staff account",
+      "text": "An __BRAND__ staff account has been created for you.\n\nChoose your password and link your authenticator app:\n{link}\n\nThis link is valid for {hours} hours and works only once.\n\n__BRAND__"
     },
     "emailCode": {
-      "subject": "GOFAST: your confirmation code",
-      "text": "Your code is {code}. It is valid for {minutes} minutes.\n\nEnter it on the GOFAST website to confirm this e-mail address.\n\nIf you did not ask for this, ignore this message.\n\nGOFAST"
+      "subject": "__BRAND_SHORT__: your confirmation code",
+      "text": "Your code is {code}. It is valid for {minutes} minutes.\n\nEnter it on the __BRAND__ website to confirm this e-mail address.\n\nIf you did not ask for this, ignore this message.\n\n__BRAND__"
     },
     "test": {
-      "subject": "GOFAST: test e-mail",
-      "text": "This is a test e-mail from GOFAST.\n\nIf you receive it, sending works.\n\nGOFAST"
+      "subject": "__BRAND_SHORT__: test e-mail",
+      "text": "This is a test e-mail from __BRAND__.\n\nIf you receive it, sending works.\n\n__BRAND__"
     },
     "contactReceipt": {
-      "subject": "GOFAST: your request {reference} is registered",
-      "text": "Your request is registered.\n\nReference: {reference}\n\nKeep this reference for any question about your request.\n\nIf you did not ask for this, ignore this message.\n\nGOFAST"
+      "subject": "__BRAND_SHORT__: your request {reference} is registered",
+      "text": "Your request is registered.\n\nReference: {reference}\n\nKeep this reference for any question about your request.\n\nIf you did not ask for this, ignore this message.\n\n__BRAND__"
     }
   },
   "backoffice": {
@@ -2377,7 +2377,7 @@
       "home": "Back to the home screen"
     },
     "meta": {
-      "title": "GOFAST staff area"
+      "title": "__BRAND_SHORT__ staff area"
     },
     "nav": {
       "groups": {
@@ -2868,7 +2868,7 @@
           "name": "Sender's name",
           "phone": "Sender's phone",
           "phoneHint": "It is the customer account's phone: it cannot be changed.",
-          "slotsProvisional": "Example windows: GOFAST has not given its hours yet."
+          "slotsProvisional": "Example windows: __BRAND_SHORT__ has not given its hours yet."
         },
         "parcels": {
           "cod": "Cash on delivery (TND)",
@@ -2980,7 +2980,7 @@
           "parcel_content": "Contents",
           "parcel_declared_value_millimes": "Declared value",
           "parcel_fragile": "Fragile parcel",
-          "parcel_packaging": "GOFAST packaging",
+          "parcel_packaging": "__BRAND_SHORT__ packaging",
           "service_code": "Service",
           "service_slot": "Delivery time slot"
         },
@@ -6235,7 +6235,7 @@
         "foundOnRequired": "Enter the date the problem was noticed.",
         "foundOnInvalid": "This date or time is not valid.",
         "foundInFuture": "The date or time entered is in the future.",
-        "foundBeforePickup": "This date is before GOFAST collected the parcel.",
+        "foundBeforePickup": "This date is before __BRAND_SHORT__ collected the parcel.",
         "reportedLate": "The time to report has passed. To open this ticket anyway, enter the reason.",
         "foundAlreadyStated": "A finding date has just been saved. Refresh the page."
       },
@@ -6412,7 +6412,7 @@
         "offer": "Offer",
         "zone": "Arrival zone",
         "base": "Base (TND)",
-        "packaging": "GOFAST packaging (TND)",
+        "packaging": "__BRAND_SHORT__ packaging (TND)",
         "allZones": "All zones",
         "zoneInactive": "Inactive zone",
         "before": "instead of <v></v>",
@@ -6509,7 +6509,7 @@
         "offer": "Offer",
         "zone": "Arrival zone",
         "base": "Base (TND)",
-        "packaging": "GOFAST packaging (TND)",
+        "packaging": "__BRAND_SHORT__ packaging (TND)",
         "remove": "Remove",
         "removeOf": "Remove line {n}",
         "add": "Add a line",
@@ -7301,12 +7301,12 @@
       "handBack": {
         "title": "Parcel <code></code> handed back to the sender?",
         "legend": "Cause of the return",
-        "none": "Not GOFAST's fault",
-        "gofast": "GOFAST's fault",
+        "none": "Not __BRAND_SHORT__'s fault",
+        "gofast": "__BRAND_SHORT__'s fault",
         "charged": "The announced return fee (<amount></amount>) is charged to the sender.",
         "nothing": "No return fee to charge.",
-        "free": "The return is free: GOFAST is at fault.",
-        "reason": "What GOFAST did wrong",
+        "free": "The return is free: __BRAND_SHORT__ is at fault.",
+        "reason": "What __BRAND_SHORT__ did wrong",
         "reasonHint": "Required, 500 characters at most.",
         "required": "Say what happened.",
         "submit": "Confirm the hand-back"
@@ -9374,7 +9374,7 @@
   },
   "driverApp": {
     "skip": "Skip to content",
-    "logoAlt": "GOFAST",
+    "logoAlt": "__BRAND_SHORT__",
     "tabs": {
       "label": "Main navigation",
       "missions": "Missions",
@@ -9385,7 +9385,7 @@
     "language": {
       "title": "Language",
       "back": "Back",
-      "intro": "Mission screens and GOFAST messages will use this language.",
+      "intro": "Mission screens and __BRAND_SHORT__ messages will use this language.",
       "rtlHint": "In Arabic, the screen reads right to left. Your controls and settings do not change.",
       "save": "Save",
       "options": {
@@ -9413,10 +9413,10 @@
       "footer": "Device recognised. Forgot your code? Call your manager.",
       "greetingNoName": "Hello, enter your code",
       "alreadyRegistered": "This phone is already registered. Enter the PIN chosen at registration.",
-      "offline": "No network. GOFAST tries again by itself when it is back."
+      "offline": "No network. __BRAND_DRIVER__ tries again by itself when it is back."
     },
     "install": {
-      "title": "Install GOFAST Livreur",
+      "title": "Install __BRAND_DRIVER__",
       "body": "Add the app to your home screen before you enter your number, then open it from its icon."
     },
     "unknownDevice": {
@@ -9499,7 +9499,7 @@
       },
       "offline": {
         "question": "I have no network",
-        "answer": "Carry on with your mission. Your pickups, deliveries, cash entries and photos stay on the phone and are sent when the network is back. On iPhone, open GOFAST again when the network returns."
+        "answer": "Carry on with your mission. Your pickups, deliveries, cash entries and photos stay on the phone and are sent when the network is back. On iPhone, open __BRAND_DRIVER__ again when the network returns."
       },
       "noCode": {
         "question": "The recipient has no code",
@@ -9889,15 +9889,15 @@
       "proofSignatureSub": "{time}, signature and photo, <ltr>{size}</ltr> KB",
       "photoSub": "{time}, photo, <ltr>{size}</ltr> KB",
       "failureTitle": "Delivery not possible <ltr>{code}</ltr>",
-      "keepOpen": "On iPhone, sending happens only while GOFAST is open. Stay on this screen until it ends.",
-      "bannerKeepOpen": "Keep GOFAST open so it can send.",
+      "keepOpen": "On iPhone, sending happens only while __BRAND_DRIVER__ is open. Stay on this screen until it ends.",
+      "bannerKeepOpen": "Keep __BRAND_DRIVER__ open so it can send.",
       "refusedActionsHeading": "Actions not recorded",
       "refusedActionsBanner": "An action was not recorded",
       "proofFirst": "A delivery is still waiting to be sent: it has to go first. Try again in a moment.",
       "stuck": "The server does not answer for this item. It will be tried again after the others.",
       "cashDueLine": "Cash to enter: <ltr>{code}</ltr>",
       "cashDueOpen": "Enter",
-      "unsaved": "The phone is out of space: this send is not saved. Keep GOFAST open until it has gone.",
+      "unsaved": "The phone is out of space: this send is not saved. Keep __BRAND_DRIVER__ open until it has gone.",
       "arrivalTitle": "Arrival <ltr>{code}</ltr>",
       "pickupTitle": "Parcels collected <ltr>{code}</ltr>",
       "pickupFailureTitle": "Pickup not possible <ltr>{code}</ltr>",
@@ -9994,11 +9994,11 @@
       },
       "escalatedTitle": "Handover passed to management",
       "escalatedBody": "Management is handling the gap.",
-      "answerBefore": "Answer before <when></when>, otherwise GOFAST decides without you.",
-      "answerOverdue": "The time to answer is over (<when></when>). GOFAST may decide without you: answer now.",
-      "settledWithout": "GOFAST handled this gap without your answer. You can still answer: your answer is kept with the decision.",
+      "answerBefore": "Answer before <when></when>, otherwise __BRAND_SHORT__ decides without you.",
+      "answerOverdue": "The time to answer is over (<when></when>). __BRAND_SHORT__ may decide without you: answer now.",
+      "settledWithout": "__BRAND_SHORT__ handled this gap without your answer. You can still answer: your answer is kept with the decision.",
       "lateTitle": "Answer saved",
-      "lateBody": "GOFAST had already decided on this gap without your answer. Your answer is kept with it.",
+      "lateBody": "__BRAND_SHORT__ had already decided on this gap without your answer. Your answer is kept with it.",
       "gapAgreedTitle": "Amount confirmed",
       "gapAgreedBody": "You confirmed the counted amount. The accountant will look into the gap.",
       "closedUnconfirmed": "This cash was closed without your confirmation. You can still answer the count, once.",
@@ -10006,15 +10006,15 @@
     },
     "position": {
       "iphoneSharing": "Position shared, app open",
-      "iphoneKeep": "Keep GOFAST on the screen. If you leave it, dispatch can no longer see you.",
-      "denied": "Allow location for GOFAST. Without it, dispatch cannot see you while you are on duty.",
-      "approximate": "GOFAST only has your approximate position. Allow the exact position so that dispatch can see you.",
+      "iphoneKeep": "Keep __BRAND_DRIVER__ on the screen. If you leave it, dispatch can no longer see you.",
+      "denied": "Allow location for __BRAND_DRIVER__. Without it, dispatch cannot see you while you are on duty.",
+      "approximate": "__BRAND_DRIVER__ only has your approximate position. Allow the exact position so that dispatch can see you.",
       "unavailable": "Your position cannot be found. Check that location is turned on on your phone.",
       "lostTitle": "Your position stopped",
-      "lostBody": "GOFAST was off the screen for {n, plural, one {# minute} other {# minutes}}. Dispatch has been told and may call you.",
+      "lostBody": "__BRAND_DRIVER__ was off the screen for {n, plural, one {# minute} other {# minutes}}. Dispatch has been told and may call you.",
       "resume": "Resume duty",
       "notificationTitle": "You are on duty",
-      "notificationBody": "GOFAST shares your location with dispatch until your shift ends.",
+      "notificationBody": "__BRAND_DRIVER__ shares your location with dispatch until your shift ends.",
       "openPermissions": "See the permissions"
     },
     "permissions": {
@@ -10039,8 +10039,8 @@
       "approximate": "The exact location is needed.",
       "missing": "Not available here",
       "announce": "{permission}: {state}",
-      "noteEnergy": "On some phones, turn off battery saving for GOFAST so that you miss no mission and stay visible with the screen locked.",
-      "noteIphone": "On iPhone, dispatch sees your location only while GOFAST is open on screen. Keep the app open during your missions.",
+      "noteEnergy": "On some phones, turn off battery saving for __BRAND_DRIVER__ so that you miss no mission and stay visible with the screen locked.",
+      "noteIphone": "On iPhone, dispatch sees your location only while __BRAND_DRIVER__ is open on screen. Keep the app open during your missions.",
       "continue": "Continue",
       "startDuty": "Start my shift",
       "link": "Permissions"
@@ -10154,7 +10154,7 @@
         "renew": "To renew",
         "expired": "Expired"
       },
-      "blocked": "No mission can be given to you until GOFAST updates this information. Please contact your manager.",
+      "blocked": "No mission can be given to you until __BRAND_SHORT__ updates this information. Please contact your manager.",
       "offline": "The network is needed to show the vehicle and documents.",
       "loadError": "The vehicle and documents could not be loaded.",
       "line": {
@@ -10167,11 +10167,11 @@
     }
   },
   "pwa": {
-    "name": "GOFAST",
-    "shortName": "GOFAST"
+    "name": "__BRAND__",
+    "shortName": "__BRAND_SHORT__"
   },
   "install": {
-    "title": "Add GOFAST to your phone",
+    "title": "Add __BRAND_SHORT__ to your phone",
     "lead": "You then open it like an app, without going through an app store.",
     "iphone": {
       "title": "iPhone (Safari)",
@@ -10180,7 +10180,7 @@
       "home": "Choose “Add to Home Screen”",
       "homeHint": "Scroll down the list if needed.",
       "add": "Tap Add",
-      "addHint": "The GOFAST icon appears on your screen."
+      "addHint": "The __BRAND_SHORT__ icon appears on your screen."
     },
     "android": {
       "title": "Android (Chrome)",
@@ -10189,13 +10189,13 @@
       "install": "Choose “Install app”",
       "installHint": "On some phones: “Add to Home screen”.",
       "confirm": "Tap Install",
-      "confirmHint": "The GOFAST icon appears on your screen."
+      "confirmHint": "The __BRAND_SHORT__ icon appears on your screen."
     },
     "smsNote": "Without notifications, you still receive important messages by SMS.",
     "continue": "Continue without installing"
   },
   "recipientLink": {
-    "metaTitle": "Your delivery | GOFAST",
+    "metaTitle": "Your delivery | __BRAND__",
     "arrival": "Your parcel arrives around",
     "arrivalEndOfDay": "Your parcel arrives",
     "sender": "Sent by {name}.",
@@ -10207,7 +10207,7 @@
     "address": "Delivery address",
     "dead": {
       "title": "Link not found",
-      "text": "This link is no longer valid. Contact GOFAST if you are waiting for a parcel."
+      "text": "This link is no longer valid. Contact __BRAND__ if you are waiting for a parcel."
     },
     "instructions": "Delivery instructions",
     "title": "Your delivery",
@@ -10233,7 +10233,7 @@
       "reason": "Reason: {reason}, <time></time>.",
       "question": "What would you like to do?",
       "answerBy": "Pick a new window before <time></time>, otherwise the parcel goes back to the sender.",
-      "closed": "The time to pick another window has passed. Contact GOFAST about your parcel."
+      "closed": "The time to pick another window has passed. Contact __BRAND__ about your parcel."
     },
     "slot": {
       "legend": "Available windows",
@@ -10309,7 +10309,7 @@
     "number": "Number",
     "date": "Issue date",
     "seller": "Issued by",
-    "sellerName": "GOFAST",
+    "sellerName": "__BRAND__",
     "taxId": "Tax number",
     "buyer": "Customer",
     "columns": {
@@ -10658,7 +10658,7 @@
       "forbidden": "You are not allowed to import orders.",
       "checkFailed": "The check did not finish. Nothing was created: try again.",
       "lost": "We did not get the answer. Try again: the same send is taken up and nothing is created twice.",
-      "accountSuspended": "Your account is suspended: no order can be imported. Contact GOFAST."
+      "accountSuspended": "Your account is suspended: no order can be imported. Contact __BRAND_SHORT__."
     },
     "needFile": "Choose a file.",
     "needAddress": "Enter the pickup address.",
@@ -10723,7 +10723,7 @@
       "phoneNotVerified": "account phone not verified",
       "quoteChanged": "price or fees changed, check it again",
       "unknown": "line refused",
-      "accountSuspended": "account suspended: contact GOFAST"
+      "accountSuspended": "account suspended: contact __BRAND_SHORT__"
     },
     "required": "(required)",
     "surcharge": "{name} surcharge of <amount></amount> per order, capped at <ceiling></ceiling>."
@@ -10871,7 +10871,7 @@
     },
     "back": "Back to the keys",
     "title": "Connect WooCommerce",
-    "intro": "Your WooCommerce orders go to GOFAST and their status comes back to your shop.",
+    "intro": "Your WooCommerce orders go to __BRAND_SHORT__ and their status comes back to your shop.",
     "download": "Download the extension",
     "stepsTitle": "Installation",
     "steps": {
@@ -10887,17 +10887,17 @@
       },
       "settings": {
         "title": "Set up the extension",
-        "text": "In WordPress, open <path>WooCommerce > GOFAST</path>, paste the key, then fill in the pickup address, the pickup days and hours, the offer and the payment."
+        "text": "In WordPress, open <path>WooCommerce > __BRAND_SHORT__</path>, paste the key, then fill in the pickup address, the pickup days and hours, the offer and the payment."
       },
       "orders": {
         "title": "Your orders are sent",
-        "text": "Each order that becomes “Processing” is sent to GOFAST. An order paid on delivery carries the amount to collect.",
+        "text": "Each order that becomes “Processing” is sent to __BRAND_SHORT__. An order paid on delivery carries the amount to collect.",
         "status": "The status comes back by itself: a delivered order becomes “Completed”."
       }
     },
     "knowTitle": "Good to know",
     "know": {
-      "changes": "An order already sent does not change when you edit it in WooCommerce. To cancel it, open it in your GOFAST space.",
+      "changes": "An order already sent does not change when you edit it in WooCommerce. To cancel it, open it in your __BRAND_SHORT__ space.",
       "refused": "A refused order says why on its page in WooCommerce and can be sent again.",
       "addresses": "Only Tunisian addresses in served délégations are accepted.",
       "currency": "For cash on delivery, amounts must be in Tunisian dinars."
@@ -10908,51 +10908,51 @@
     "price": "Price of the delivery",
     "toCollect": "To collect from the customer",
     "area": "Delivery area",
-    "looked": "I looked in my GOFAST space: this order is not there",
-    "howToSend": "To send it, choose \"Send to GOFAST\" in the order actions.",
+    "looked": "I looked in my __BRAND_SHORT__ space: this order is not there",
+    "howToSend": "To send it, choose \"Send to __BRAND_SHORT__\" in the order actions.",
     "testStatus": "Test: {status}",
     "waiting": "Waiting to be sent",
     "notSentShort": "Not sent",
-    "toCheck": "To check at GOFAST",
-    "notSentYet": "Not sent to GOFAST",
-    "send": "Send to GOFAST",
-    "refresh": "Read the GOFAST status",
-    "refreshFailed": "The GOFAST status could not be read. Try again in a few minutes.",
-    "closedAfterSend": "This order was already sent to GOFAST. Cancel the delivery in your GOFAST space.",
-    "changedAfterSend": "This order changed after it was sent. GOFAST keeps what it received, and the driver will collect {amount}. If that is wrong, cancel the delivery in your GOFAST space, then send the order again.",
-    "sentTest": "Sent to GOFAST as a test: {tracking}. No delivery was created. Price of a real one: {price}.",
-    "sentNote": "Sent to GOFAST: {tracking}. Price of the delivery: {price}.",
-    "statusNote": "GOFAST: {status}.",
-    "notSentNote": "Not sent to GOFAST. {reason}",
+    "toCheck": "To check at __BRAND_SHORT__",
+    "notSentYet": "Not sent to __BRAND_SHORT__",
+    "send": "Send to __BRAND_SHORT__",
+    "refresh": "Read the __BRAND_SHORT__ status",
+    "refreshFailed": "The __BRAND_SHORT__ status could not be read. Try again in a few minutes.",
+    "closedAfterSend": "This order was already sent to __BRAND_SHORT__. Cancel the delivery in your __BRAND_SHORT__ space.",
+    "changedAfterSend": "This order changed after it was sent. __BRAND_SHORT__ keeps what it received, and the driver will collect {amount}. If that is wrong, cancel the delivery in your __BRAND_SHORT__ space, then send the order again.",
+    "sentTest": "Sent to __BRAND_SHORT__ as a test: {tracking}. No delivery was created. Price of a real one: {price}.",
+    "sentNote": "Sent to __BRAND_SHORT__: {tracking}. Price of the delivery: {price}.",
+    "statusNote": "__BRAND_SHORT__: {status}.",
+    "notSentNote": "Not sent to __BRAND_SHORT__. {reason}",
     "newPrice": "New price after weighing",
     "newPriceTitle": "New price to accept",
     "newPriceRefused": "New price refused",
     "howToAnswer": "The delivery waits for your answer. Choose it in the order actions.",
-    "acceptPrice": "Accept the new GOFAST price",
-    "refusePrice": "Refuse the new GOFAST price",
-    "priceWaitsNote": "GOFAST weighed the parcel: the price of the delivery changes from {old} to {new}. The delivery waits until you answer.",
-    "priceRefusedNote": "The new price is refused. Nothing more is charged, the parcel stays at GOFAST and GOFAST will contact you.",
-    "priceAcceptedNote": "The new GOFAST price is accepted: {new}.",
+    "acceptPrice": "Accept the new __BRAND_SHORT__ price",
+    "refusePrice": "Refuse the new __BRAND_SHORT__ price",
+    "priceWaitsNote": "__BRAND_SHORT__ weighed the parcel: the price of the delivery changes from {old} to {new}. The delivery waits until you answer.",
+    "priceRefusedNote": "The new price is refused. Nothing more is charged, the parcel stays at __BRAND_SHORT__ and __BRAND_SHORT__ will contact you.",
+    "priceAcceptedNote": "The new __BRAND_SHORT__ price is accepted: {new}.",
     "priceFinalNote": "Price of the delivery after weighing: {new}. No answer is expected.",
-    "answerNotWaiting": "GOFAST no longer waits for an answer on this price.",
+    "answerNotWaiting": "__BRAND_SHORT__ no longer waits for an answer on this price.",
     "answerRunning": "A driver is on the way with this order. Accept the new price once this delivery is over.",
     "answerChanged": "The price changed since you opened the order. Your answer was not taken: check the new price, then choose again.",
-    "answerTooMany": "GOFAST received too many requests. Your answer was not taken: try again in a few minutes.",
-    "answerNone": "GOFAST did not answer. Check the price on the order before you answer again.",
-    "answerFailed": "Your answer could not be sent to GOFAST. Try again in a few minutes.",
+    "answerTooMany": "__BRAND_SHORT__ received too many requests. Your answer was not taken: try again in a few minutes.",
+    "answerNone": "__BRAND_SHORT__ did not answer. Check the price on the order before you answer again.",
+    "answerFailed": "Your answer could not be sent to __BRAND_SHORT__. Try again in a few minutes.",
     "answerUnseen": "Your answer was not sent: the new price was not on the page. Open the order again.",
     "settings": "Settings",
     "notAllowed": "You are not allowed to do this.",
-    "connected": "The shop is connected to GOFAST.",
-    "disconnected": "The shop is no longer connected to GOFAST.",
-    "disconnectedHere": "The key is erased here, but GOFAST did not answer. Delete the webhook of this shop in your GOFAST space.",
+    "connected": "The shop is connected to __BRAND_SHORT__.",
+    "disconnected": "The shop is no longer connected to __BRAND_SHORT__.",
+    "disconnectedHere": "The key is erased here, but __BRAND_SHORT__ did not answer. Delete the webhook of this shop in your __BRAND_SHORT__ space.",
     "saved": "Settings saved.",
-    "badKey": "This is not a GOFAST key. A key starts with fg_live_ or fg_test_.",
-    "needAdmin": "The key must be created by an administrator of your company at GOFAST.",
-    "needHttps": "The address of your shop must start with https:// so that GOFAST can send the statuses.",
-    "urlRefused": "GOFAST cannot send the statuses to this shop: its address must be public, with a domain name and no port number.",
-    "tooManyWebhooks": "Your company has too many webhooks at GOFAST. Delete one in your GOFAST space.",
-    "noAnswer": "GOFAST does not answer. Try again in a few minutes.",
+    "badKey": "This is not an __BRAND_SHORT__ key. A key starts with fg_live_ or fg_test_.",
+    "needAdmin": "The key must be created by an administrator of your company at __BRAND_SHORT__.",
+    "needHttps": "The address of your shop must start with https:// so that __BRAND_SHORT__ can send the statuses.",
+    "urlRefused": "__BRAND_SHORT__ cannot send the statuses to this shop: its address must be public, with a domain name and no port number.",
+    "tooManyWebhooks": "Your company has too many webhooks at __BRAND_SHORT__. Delete one in your __BRAND_SHORT__ space.",
+    "noAnswer": "__BRAND_SHORT__ does not answer. Try again in a few minutes.",
     "needAddress": "Not saved: the pickup address and its area are needed.",
     "badHours": "Not saved: choose at least one day, and an end time after the start time.",
     "badWeight": "Not saved: the usual weight must be at least 1 gram.",
@@ -10961,9 +10961,9 @@
     "connectedLive": "Connected. The orders are real deliveries.",
     "connectedTest": "Connected with a test key. No order is delivered or invoiced.",
     "keyLabel": "Key:",
-    "howToConnect": "Create a key in your GOFAST space (API and webhooks), then paste it here. Start with a test key.",
+    "howToConnect": "Create a key in your __BRAND_SHORT__ space (API and webhooks), then paste it here. Start with a test key.",
     "anotherKey": "Another key",
-    "gofastKey": "GOFAST key",
+    "gofastKey": "__BRAND_SHORT__ key",
     "connect": "Connect",
     "disconnect": "Disconnect the shop",
     "pickupAndOffer": "Pickup and offer",
@@ -10988,12 +10988,12 @@
     "usualWeight": "Weight in grams when a product has none",
     "sending": "Sending",
     "auto": "Send each order by itself when it becomes \"Processing\"",
-    "manual": "Otherwise open the order and choose \"Send to GOFAST\" in the order actions.",
+    "manual": "Otherwise open the order and choose \"Send to __BRAND_SHORT__\" in the order actions.",
     "save": "Save",
     "chooseArea": "Choose an area",
     "cityOfOrder": "The city of the order",
     "status": {
-      "received": "Received by GOFAST",
+      "received": "Received by __BRAND_SHORT__",
       "confirmed": "Confirmed",
       "assigned": "Driver assigned",
       "pickup_failed": "Pickup failed",
@@ -11003,33 +11003,33 @@
       "partially_delivered": "Partially delivered",
       "returned": "Returned",
       "lost": "Lost",
-      "canceled": "Canceled at GOFAST"
+      "canceled": "Canceled at __BRAND_SHORT__"
     },
     "reason": {
-      "notConnected": "The shop is not connected to GOFAST. Open WooCommerce > GOFAST.",
-      "notReady": "Fill in the pickup address in WooCommerce > GOFAST.",
+      "notConnected": "The shop is not connected to __BRAND_SHORT__. Open WooCommerce > __BRAND_SHORT__.",
+      "notReady": "Fill in the pickup address in WooCommerce > __BRAND_SHORT__.",
       "nothingToShip": "This order has nothing to deliver.",
       "localPickup": "The customer collects this order in the shop.",
-      "country": "GOFAST delivers in Tunisia only.",
+      "country": "__BRAND_SHORT__ delivers in Tunisia only.",
       "phone": "The phone number is not a Tunisian number of 8 digits. Correct it in the order.",
       "address": "The name, the address or the city of the recipient is missing.",
       "codCurrency": "The amount to collect must be in Tunisian dinars.",
       "noSlot": "No pickup time is open in the next two weeks. Check the pickup days and hours.",
       "orderClosed": "The order is canceled, failed or refunded.",
       "interrupted": "The sending was interrupted. Send the order again from the order actions.",
-      "key": "GOFAST refuses the key. It was revoked, or it is not the right one.",
-      "unknown": "GOFAST did not answer clearly: the delivery may exist already. Look in your GOFAST space before you send it again.",
-      "cityUnknown": "GOFAST does not know this city or does not deliver there. Choose the area below, then send the order again.",
-      "pickupCity": "GOFAST does not pick up in this city. Correct it in WooCommerce > GOFAST.",
-      "phoneNotVerified": "The person who created the key must verify their phone in the GOFAST space.",
-      "suspended": "Your GOFAST account is suspended.",
-      "contract": "Payment on account needs a contract approved by GOFAST.",
-      "overdue": "A GOFAST invoice is overdue: payment on account is stopped.",
-      "credit": "Your GOFAST credit limit is reached.",
+      "key": "__BRAND_SHORT__ refuses the key. It was revoked, or it is not the right one.",
+      "unknown": "__BRAND_SHORT__ did not answer clearly: the delivery may exist already. Look in your __BRAND_SHORT__ space before you send it again.",
+      "cityUnknown": "__BRAND_SHORT__ does not know this city or does not deliver there. Choose the area below, then send the order again.",
+      "pickupCity": "__BRAND_SHORT__ does not pick up in this city. Correct it in WooCommerce > __BRAND_SHORT__.",
+      "phoneNotVerified": "The person who created the key must verify their phone in the __BRAND_SHORT__ space.",
+      "suspended": "Your __BRAND_SHORT__ account is suspended.",
+      "contract": "Payment on account needs a contract approved by __BRAND_SHORT__.",
+      "overdue": "An __BRAND_SHORT__ invoice is overdue: payment on account is stopped.",
+      "credit": "Your __BRAND_SHORT__ credit limit is reached.",
       "slot": "The pickup time is not possible. Check the pickup days and hours.",
-      "heavy": "The parcel is too heavy for GOFAST.",
-      "codTooHigh": "The amount to collect is above the GOFAST limit.",
-      "other": "GOFAST refused the order ({reason})."
+      "heavy": "The parcel is too heavy for __BRAND_SHORT__.",
+      "codTooHigh": "The amount to collect is above the __BRAND_SHORT__ limit.",
+      "other": "__BRAND_SHORT__ refused the order ({reason})."
     }
   },
   "merchantCompany": {
@@ -11041,7 +11041,7 @@
       "name": "Legal name",
       "taxNumber": "Tax number",
       "since": "Customer since",
-      "correct": "To correct the legal name, <link>contact GOFAST</link>.",
+      "correct": "To correct the legal name, <link>contact __BRAND__</link>.",
       "error": "The legal information could not be loaded.",
       "billingAddress": "Billing address",
       "notGiven": "Not provided",
@@ -11066,7 +11066,7 @@
       "cod": "Cash on delivery transfer",
       "codWeekly": "Every week, on Tuesday",
       "approvedOn": "Validated on",
-      "closed": "Payment on account opens once GOFAST validates the contract.",
+      "closed": "Payment on account opens once __BRAND__ validates the contract.",
       "link": "See the statements",
       "error": "The contract could not be loaded."
     },
@@ -11105,8 +11105,8 @@
     "on": "Notifications are on for this phone.",
     "disable": "Turn off on this phone",
     "back": "Back to my account",
-    "blocked": "GOFAST notifications are blocked. Allow them in your phone's settings, then come back here.",
-    "notInstalled": "Notifications arrive in the GOFAST app installed on your phone.",
+    "blocked": "__BRAND_SHORT__ notifications are blocked. Allow them in your phone's settings, then come back here.",
+    "notInstalled": "Notifications arrive in the __BRAND_SHORT__ app installed on your phone.",
     "install": "See how to install it",
     "unavailable": "Notifications are not available on this phone.",
     "failed": "That did not work. Try again.",
@@ -11247,7 +11247,7 @@
   },
   "apiDocs": {
     "title": "API documentation",
-    "intro": "Send your orders to GOFAST from your shop or your software.",
+    "intro": "Send your orders to __BRAND__ from your shop or your software.",
     "back": "Back to the keys",
     "base": {
       "title": "Base address",
@@ -11340,10 +11340,10 @@
     },
     "webhooks": {
       "title": "Webhooks",
-      "intro": "A webhook is an address of your server that GOFAST calls each time the status of an order changes, its creation included, and when its price changes after weighing. You do not have to ask for your orders one by one.",
-      "body": "GOFAST sends a POST request with this content. It holds no name, phone or address: read the order by its <code>order_id</code> to know more. <code>previous_status</code> is <code>null</code> for a new order.",
+      "intro": "A webhook is an address of your server that __BRAND__ calls each time the status of an order changes, its creation included, and when its price changes after weighing. You do not have to ask for your orders one by one.",
+      "body": "__BRAND__ sends a POST request with this content. It holds no name, phone or address: read the order by its <code>order_id</code> to know more. <code>previous_status</code> is <code>null</code> for a new order.",
       "headers": "Three headers come with each send: <code>webhook-id</code> (the same at every try of one message), <code>webhook-timestamp</code> (the time of this try, in seconds) and <code>webhook-signature</code>.",
-      "verifyTitle": "Check that a message comes from GOFAST",
+      "verifyTitle": "Check that a message comes from __BRAND__",
       "verify": "The signature is <code>v1,</code> followed by the HMAC-SHA256, in base64, of the text <code>id.timestamp.body</code>. The key of the calculation is the bytes written in base64 after <code>whsec_</code> in your secret.",
       "ruleRaw": "Compute on the body exactly as received, before reading it as JSON.",
       "ruleCompare": "Compare with a constant-time function, as in the examples.",
@@ -11353,7 +11353,7 @@
       "answerTitle": "Answer",
       "answer": "Answer with a 2xx status within 7 seconds. Save the message first, then answer. Do long work after.",
       "once": "The same message may arrive twice. Keep the <code>webhook-id</code> values you have saved and ignore them.",
-      "retries": "Without a 2xx answer, GOFAST sends the message again after 1 min, 5 min, 30 min, 2 h, 5 h, 10 h then 24 h: 8 tries in all. Then the message is dropped. These waits are minimums. When your server fails, its messages are tried one at a time until one is received. So they can arrive later.",
+      "retries": "Without a 2xx answer, __BRAND__ sends the message again after 1 min, 5 min, 30 min, 2 h, 5 h, 10 h then 24 h: 8 tries in all. Then the message is dropped. These waits are minimums. When your server fails, its messages are tried one at a time until one is received. So they can arrive later.",
       "order": "The messages of one order arrive in order: the next one waits until the one before is received or dropped.",
       "address": "The address is public, has a domain name, uses <code>https://</code> and has no port number. No redirect is followed. 5 webhooks at most per company, live and test together.",
       "manageTitle": "Manage webhooks with a key",
@@ -11364,8 +11364,8 @@
     },
     "weighed": {
       "title": "The price after weighing",
-      "text": "If a parcel weighs more than declared, GOFAST may ask for a new price. The order gives it in <code>weight_price</code>: <code>status</code> (<code>pending</code>, <code>refused</code> or <code>accepted</code>), <code>previous_total_millimes</code> and <code>total_millimes</code>.",
-      "answer": "While the question is open, the delivery waits. Answer <code>accept</code> or <code>refuse</code> with the <code>total_millimes</code> you read. After a refusal nothing more is charged, the parcel stays at GOFAST and GOFAST contacts you; you can still accept while the question is open.",
+      "text": "If a parcel weighs more than declared, __BRAND__ may ask for a new price. The order gives it in <code>weight_price</code>: <code>status</code> (<code>pending</code>, <code>refused</code> or <code>accepted</code>), <code>previous_total_millimes</code> and <code>total_millimes</code>.",
+      "answer": "While the question is open, the delivery waits. Answer <code>accept</code> or <code>refuse</code> with the <code>total_millimes</code> you read. After a refusal nothing more is charged, the parcel stays at __BRAND__ and __BRAND__ contacts you; you can still accept while the question is open.",
       "refusals": "Possible refusals: 422 <code>quoteChanged</code>, the total changed, read the order again; 409 <code>notWaiting</code>, no price waits for an answer (also with a test order); 409 <code>deliveryRunning</code>, a driver is on the way with the order, accept once that delivery is over."
     }
   },
@@ -11425,7 +11425,7 @@
         "required": "Enter the address.",
         "https": "The address must start with https://.",
         "invalid": "This address is not valid. Check that it is written in full.",
-        "urlNotAllowed": "This address is not accepted. Give a public https address, with a domain name and no port number, for example https://boutique.example/gofast.",
+        "urlNotAllowed": "This address is not accepted. Give a public https address, with a domain name and no port number, for example https://boutique.example/livraison.",
         "alreadyExists": "This address is already in the list for this mode.",
         "tooMany": "5 webhooks at most. Delete one before adding another.",
         "unavailable": "This service is not available now. Try again later."
@@ -11437,7 +11437,7 @@
       "copy": "Copy",
       "copied": "Secret copied.",
       "copyFailed": "Copying failed. Select the secret and copy it.",
-      "warning": "Copy it before you leave this page: it will never be shown again. Your software uses it to check that a message comes from GOFAST. Keep it on your server only.",
+      "warning": "Copy it before you leave this page: it will never be shown again. Your software uses it to check that a message comes from __BRAND_SHORT__. Keep it on your server only.",
       "done": "I have copied the secret",
       "leave": "Leave this page? The secret will never be shown again."
     }
@@ -11477,13 +11477,13 @@
     "signIn": {
       "title": "What is your number?",
       "intro": "We will send you a code by SMS to check that it is you.",
-      "notCustomer": "The app is for private customers. Merchants use the GOFAST website.",
+      "notCustomer": "The app is for private customers. Merchants use the __BRAND_SHORT__ website.",
       "newCode": "Your number's verification is no longer valid: a new code is needed."
     },
     "home": {
       "greeting": "Hello",
       "greetingName": "Hello {name}",
-      "signedOut": "Sign in to find your GOFAST account.",
+      "signedOut": "Sign in to find your __BRAND_SHORT__ account.",
       "where": "Where is your parcel going?",
       "from": "From {label}, {address}",
       "fromAddress": "From {address}",
@@ -11499,7 +11499,7 @@
       "savedCount": "{count, plural, one {# saved} other {# saved}}"
     },
     "language": {
-      "intro": "GOFAST screens and SMS messages will use this language."
+      "intro": "__BRAND_SHORT__ screens and SMS messages will use this language."
     },
     "tabs": {
       "account": "Account",
@@ -11552,7 +11552,7 @@
   "offerOptOut": {
     "metaTitle": "Stop offers",
     "title": "Stop receiving our offers?",
-    "text": "You will get no more GOFAST offers, by SMS or e-mail.",
+    "text": "You will get no more __BRAND__ offers, by SMS or e-mail.",
     "orders": "Messages about your orders continue.",
     "button": "Stop the offers",
     "sending": "One moment…",
@@ -11654,7 +11654,7 @@
     },
     "refusals": {
       "returnFeeDue": "Outstanding return fees must be paid before a new order.",
-      "accountSuspended": "Your account is suspended. Contact GOFAST.",
+      "accountSuspended": "Your account is suspended. Contact __BRAND_SHORT__.",
       "invoiceOverdue": "An invoice is overdue: payment on account is suspended. Choose another way to pay.",
       "creditLimitExceeded": "This order would exceed your company's credit limit. Choose another way to pay.",
       "contractRequired": "Payment on account needs an approved contract.",
@@ -11662,7 +11662,7 @@
       "outOfZone": "One of the addresses is no longer served.",
       "tooHeavy": "A parcel is over the maximum weight.",
       "priceUnavailable": "No price is available for this order at the moment.",
-      "phoneRequired": "Your account has no verified phone number, so no recurring order can be sent. Contact GOFAST.",
+      "phoneRequired": "Your account has no verified phone number, so no recurring order can be sent. Contact __BRAND_SHORT__.",
       "slotInvalid": "This pickup time is not accepted. Choose another one.",
       "tooMany": "You already have 20 live recurring orders. Stop one first.",
       "notFinished": "This order is not finished yet.",
@@ -11674,7 +11674,7 @@
     },
     "reasons": {
       "priceChanged": "The price or the fees have changed since you agreed.",
-      "accountSuspended": "Your account is suspended. Contact GOFAST.",
+      "accountSuspended": "Your account is suspended. Contact __BRAND_SHORT__.",
       "returnFeeDue": "Outstanding return fees must be paid before a new order.",
       "invoiceOverdue": "An invoice is overdue: payment on account is suspended.",
       "creditLimitExceeded": "This order would exceed your company's credit limit.",
@@ -11682,7 +11682,7 @@
       "outOfZone": "One of the addresses is no longer served. Stop this recurring order.",
       "tooHeavy": "A parcel is over the maximum weight.",
       "priceUnavailable": "No price is available for this order at the moment.",
-      "phoneRequired": "Your account has no verified phone number, so no order can be sent. Contact GOFAST.",
+      "phoneRequired": "Your account has no verified phone number, so no order can be sent. Contact __BRAND_SHORT__.",
       "holderGone": "The person who had agreed to the price no longer has access. Accept the price to continue.",
       "unavailable": "The original order no longer has all its details. Stop this one and repeat another order.",
       "late": "The order could not be placed in time.",

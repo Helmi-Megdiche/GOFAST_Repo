@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { messages } from "@fastgo/i18n";
+import { brandText, messages } from "@fastgo/i18n";
 import { describe, expect, it } from "vitest";
 
 const PLUGIN = path.resolve(import.meta.dirname, "../plugin");
@@ -14,7 +14,7 @@ const inPhp = () =>
         /\b(?:esc_html_e|esc_html__|esc_attr_e|esc_attr__|_e|__)\(\s*'((?:[^'\\]|\\.)*)',\s*'gofast-delivery'/g,
       ),
     ])
-    .map((match) => match[1]!.replace(/\\(['\\])/g, "$1"));
+    .map((match) => brandText(match[1]!.replace(/\\(['\\])/g, "$1")));
 
 const leaves = (value: unknown): string[] =>
   typeof value === "string" ? [value] : Object.values(value as object).flatMap(leaves);

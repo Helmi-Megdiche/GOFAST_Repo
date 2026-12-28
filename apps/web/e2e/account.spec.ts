@@ -466,7 +466,7 @@ test.describe("CMD-08 cancel (R212, T06)", () => {
     await expect(dialog(page)).toContainText("peuvent s'appliquer selon les CGV");
     await expect(dialog(page)).toContainText("5,000 TND");
     await dialog(page).getByRole("button", { name: "Oui, annuler" }).click();
-    const notice = page.getByText(/facturés ou à confirmer par GOFAST/);
+    const notice = page.getByText(/facturés ou à confirmer par Apex Express Delivery/);
     await expect(notice).toContainText("5,000 TND");
     await expect(page.getByText("Annulation sans frais.")).toHaveCount(0);
   });

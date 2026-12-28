@@ -1,7 +1,7 @@
 import type { Locale } from "@fastgo/i18n/locales";
-import ar from "@fastgo/i18n/messages/ar.json" with { type: "json" };
-import en from "@fastgo/i18n/messages/en.json" with { type: "json" };
-import fr from "@fastgo/i18n/messages/fr.json" with { type: "json" };
+import ar from "@fastgo/i18n/ar";
+import en from "@fastgo/i18n/en";
+import fr from "@fastgo/i18n/fr";
 import { maskPhone } from "@fastgo/domain";
 
 // PRO-06 (P09): what the parcel labels say, as plain data: one label per printable parcel. No amount (the contract).

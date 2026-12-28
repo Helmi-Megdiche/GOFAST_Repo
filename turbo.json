@@ -41,6 +41,19 @@
       "dependsOn": ["bundle", "^bundle"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/infra/compose/Caddyfile"]
     },
+    "@fastgo/i18n#test": {
+      "dependsOn": ["^bundle"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/client/index.html",
+        "$TURBO_ROOT$/apps/client/capacitor.config.ts",
+        "$TURBO_ROOT$/apps/client/android/app/src/main/res/values/strings.xml",
+        "$TURBO_ROOT$/apps/driver/index.html",
+        "$TURBO_ROOT$/apps/driver/capacitor.config.ts",
+        "$TURBO_ROOT$/apps/driver/public/manifest.webmanifest",
+        "$TURBO_ROOT$/apps/driver/android/app/src/main/res/values/strings.xml"
+      ]
+    },
     "@fastgo/client#lint": {
       "dependsOn": ["^lint"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/web/src/**"]

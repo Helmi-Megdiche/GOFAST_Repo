@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import ar from "@fastgo/i18n/messages/ar.json" with { type: "json" };
-import en from "@fastgo/i18n/messages/en.json" with { type: "json" };
-import fr from "@fastgo/i18n/messages/fr.json" with { type: "json" };
+import ar from "@fastgo/i18n/ar";
+import en from "@fastgo/i18n/en";
+import fr from "@fastgo/i18n/fr";
 import { z } from "zod";
 import { type Config, requireEmail } from "../config.ts";
 import type { Db } from "../db/index.ts";

@@ -4,6 +4,7 @@ import { type BrowserContext, type Page, type Route } from "@playwright/test";
 import { expect, offContract, test } from "./contract";
 import { NOTIFICATIONS, apiError, uuid } from "./contract-fixtures";
 import { axe, noOverflow } from "./helpers";
+import { brandText } from "@fastgo/i18n/brand";
 
 /**
  * IP02 (FE-13, #177): web push on the API adapter. The service worker is the real public/sw.js in
@@ -337,7 +338,7 @@ test("IP02: a browser tab is told to install the app; an iPhone gets its own tit
   await setup(context, page, { installed: false, iphone: true, noPush: true });
   await page.goto(SCREEN);
   await expect(page.locator("h1")).toHaveText("Suivez vos colis sur votre iPhone");
-  await expect(main(page).getByText("arrivent dans l'application GOFAST")).toBeVisible();
+  await expect(main(page).getByText("arrivent dans l'application Apex Express")).toBeVisible();
   await expect(link(page, "Voir comment l'installer")).toHaveAttribute("href", "/fr/installer");
   await expect(main(page).getByText(SMS)).toBeVisible();
   await expect(button(page, ENABLE)).toHaveCount(0);
@@ -407,9 +408,11 @@ test("IP02: C01 posts an existing subscription again, without an invitation", as
 const catalog = (locale: string) =>
   (
     JSON.parse(
-      readFileSync(
-        path.join(process.cwd(), `../../packages/i18n/src/messages/${locale}.json`),
-        "utf8",
+      brandText(
+        readFileSync(
+          path.join(process.cwd(), `../../packages/i18n/src/messages/${locale}.json`),
+          "utf8",
+        ),
       ),
     ) as { push: { enable: string; on: string; profileLink: string; invite: { link: string } } }
   ).push;

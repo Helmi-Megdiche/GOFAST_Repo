@@ -356,20 +356,20 @@ describe("CLX4: the e-mail settings", () => {
     EMAIL_FROM_ADDRESS: "envoi@example.tn",
   };
 
-  it("defaults: the fake sender, GOFAST, 300 a day; an empty string is unset", () => {
+  it("defaults: the fake sender, the product's name, 300 a day; an empty string is unset", () => {
     for (const env of [{}, { EMAIL_PROVIDER: "", BREVO_API_KEY: "", EMAIL_DAILY_LIMIT: "" }]) {
       const config = loadConfig(env);
       expect(config.emailProvider).toBe("fake");
-      expect(config.email).toEqual({ fromName: "GOFAST", dailyLimit: 300 });
+      expect(config.email).toEqual({ fromName: "Apex Express Delivery", dailyLimit: 300 });
       expect(requireEmail(config)).toBeUndefined();
     }
   });
 
   it("requireEmail gives the worker the complete set", () => {
-    const env = { ...brevo, EMAIL_FROM_NAME: "GOFAST Test", EMAIL_DAILY_LIMIT: "50" };
+    const env = { ...brevo, EMAIL_FROM_NAME: "Apex Express Test", EMAIL_DAILY_LIMIT: "50" };
     expect(requireEmail(loadConfig(env))).toEqual({
       apiKey: "xkeysib-fake-key",
-      from: { email: "envoi@example.tn", name: "GOFAST Test" },
+      from: { email: "envoi@example.tn", name: "Apex Express Test" },
       dailyLimit: 50,
     });
   });

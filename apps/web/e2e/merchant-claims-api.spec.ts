@@ -344,7 +344,7 @@ test("T30 C07: only the company's and GOFAST's messages, and a reply", async ({ 
     .filter({ hasText: /cabossé|regardons/ });
   await expect(messages).toHaveCount(2);
   await expect(messages.first()).toContainText("Votre entreprise");
-  await expect(messages.last()).toContainText("Service client GOFAST");
+  await expect(messages.last()).toContainText("Service client Apex Express");
   await expect(main(page).getByText("Vous", { exact: true })).toHaveCount(0);
   await expect(main(page).getByRole("link", { name: "Voir la commande" })).toHaveAttribute(
     "href",
@@ -471,7 +471,7 @@ test("T48 R801: a company states when the loss was found, is told it is too late
   await expect(main(page).getByRole("alert")).toContainText(
     "Votre réclamation n'a pas été envoyée.",
   );
-  await expect(main(page).getByRole("link", { name: "Contacter GOFAST" })).toHaveAttribute(
+  await expect(main(page).getByRole("link", { name: "Contacter Apex Express" })).toHaveAttribute(
     "href",
     "/fr/contact",
   );

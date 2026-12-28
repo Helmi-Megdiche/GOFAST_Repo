@@ -193,8 +193,8 @@ describe("FIN-07: the reminder steps", () => {
       const amount = formatMillimes(48500, "fr");
       const date = "10 janvier 2027";
       const fr = overdue
-        ? `GOFAST : la facture ${inv.number} est échue depuis le ${date}. Reste à payer : ${amount}.`
-        : `GOFAST : la facture ${inv.number} arrive à échéance aujourd'hui. Reste à payer : ${amount}.`;
+        ? `Apex Express : la facture ${inv.number} est échue depuis le ${date}. Reste à payer : ${amount}.`
+        : `Apex Express : la facture ${inv.number} arrive à échéance aujourd'hui. Reste à payer : ${amount}.`;
       expect(g.sent.sms.find((s) => s[0] === c.admin.phone)![1]).toBe(fr);
       for (const [who, locale] of [
         [c.admin, "fr"],

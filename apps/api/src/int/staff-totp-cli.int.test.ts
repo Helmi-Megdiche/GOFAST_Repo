@@ -41,7 +41,7 @@ describe("GH-25 T60: staff:totp enrol", () => {
     const id = await account("agent");
     const uri = await enrol(client, KEY, id, "nadia@fastgo.example", BOOT);
     expect(uri).toMatch(
-      /^otpauth:\/\/totp\/GOFAST:nadia%40fastgo\.example\?secret=[A-Z2-7]+&issuer=GOFAST&algorithm=SHA1&digits=6&period=30$/,
+      /^otpauth:\/\/totp\/Apex%20Express:nadia%40fastgo\.example\?secret=[A-Z2-7]+&issuer=Apex%20Express&algorithm=SHA1&digits=6&period=30$/,
     );
     const printed = base32Decode(new URL(uri).searchParams.get("secret") as string);
     const stored = (await q("select secret_enc from core.staff_totp where account_id = $1", [id]))

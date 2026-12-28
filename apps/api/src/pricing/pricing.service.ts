@@ -21,8 +21,8 @@ import {
   type ServiceCode,
   type SurchargeTable,
 } from "@fastgo/domain";
-import ar from "@fastgo/i18n/messages/ar.json" with { type: "json" };
-import en from "@fastgo/i18n/messages/en.json" with { type: "json" };
+import ar from "@fastgo/i18n/ar";
+import en from "@fastgo/i18n/en";
 import type { Keys } from "../auth/crypto.ts";
 import { ipKey } from "../auth/ip.ts";
 import type { RateLimiter } from "../auth/rate-limit.ts";

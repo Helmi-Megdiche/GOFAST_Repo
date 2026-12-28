@@ -60,7 +60,7 @@ function receiver(secret: string | undefined = SECRET) {
       : real(name);
   new Function("require", "process", "console", "Map", API_SAMPLES.verifyNode)(
     fakeRequire,
-    { env: secret === undefined ? {} : { GOFAST_WEBHOOK_SECRET: secret } },
+    { env: secret === undefined ? {} : { APEX_EXPRESS_WEBHOOK_SECRET: secret } },
     { log: (...parts: unknown[]) => logged.push(parts.join(" ")) },
     Database,
   );
@@ -92,7 +92,7 @@ function receiver(secret: string | undefined = SECRET) {
 describe("webhook Node.js sample", () => {
   it.each(BAD_SECRETS)("PRO-07 EX13: it refuses to start with a secret %s", (_, secret) => {
     // `receiver(undefined)` would take the default.
-    expect(() => receiver(secret ?? null!)).toThrow("GOFAST_WEBHOOK_SECRET");
+    expect(() => receiver(secret ?? null!)).toThrow("APEX_EXPRESS_WEBHOOK_SECRET");
   });
 
   it("PRO-07 EX13: a good signature is saved before the answer, and handled once", () => {
@@ -165,8 +165,8 @@ describe.skipIf(!hasPhp)(phpName, () => {
     mkdirSync(site);
     writeFileSync(path.join(site, "gofast.php"), API_SAMPLES.verifyPhp);
     const port = await freePort();
-    const env: NodeJS.ProcessEnv = { ...process.env, GOFAST_WEBHOOK_SECRET: secret };
-    if (secret === undefined) delete env.GOFAST_WEBHOOK_SECRET;
+    const env: NodeJS.ProcessEnv = { ...process.env, APEX_EXPRESS_WEBHOOK_SECRET: secret };
+    if (secret === undefined) delete env.APEX_EXPRESS_WEBHOOK_SECRET;
     running.push(
       spawn("php", ["-S", `127.0.0.1:${port}`, "gofast.php"], { cwd: site, env, stdio: "ignore" }),
     );
@@ -180,7 +180,7 @@ describe.skipIf(!hasPhp)(phpName, () => {
         await new Promise((done) => setTimeout(done, 50));
       }
     }
-    const events = path.join(root, "gofast-events");
+    const events = path.join(root, "livraison-events");
     return {
       saved: () => (existsSync(events) ? readdirSync(events).length : 0),
       post: async (headers: Record<string, string>, body: string) =>
