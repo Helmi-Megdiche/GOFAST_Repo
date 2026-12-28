@@ -18,7 +18,7 @@ import { paymentsOptions } from "../payments/wiring.ts";
 import { mergeOptions } from "../pricing/wiring.ts";
 import { refundsOptions } from "../refunds/wiring.ts";
 import { account, asApp, individual, seedMission, seedOrder } from "./cash-seed.ts";
-import { codMerchant, codParcel, monthlyInvoice } from "./cod-seed.ts";
+import { codMerchant, codParcel, countSession, monthlyInvoice } from "./cod-seed.ts";
 import { startRedis, startTestDb, type TestDb } from "./harness.ts";
 
 // XA9 (GES-05, DR02): the accounting journals and the ledger of A24 over HTTP, against a real database and Redis. One world holds a record of
@@ -682,5 +682,30 @@ describe("GES-05 a driver's corrected cash", () => {
       2_000, 0, 5_000,
     ]);
     expect(await entries("from=2027-03-11&to=2027-03-11")).toEqual([]);
+  });
+
+  it("GES-05 R703 R707 #734: the merchants are owed the COD of the parcel; what a driver entered above it is a gap", async () => {
+    const before = { owed: await closing("merchantCod"), gap: await closing("cashGap") };
+    const m = await codMerchant(testDb, { name: "Boutique Trop Saisi" });
+    const enter = async (collected: number, counted: number) => {
+      const p = await codParcel(testDb, m, {
+        cod: 30_000,
+        collected,
+        reason: "paidMore",
+        countedAt: null,
+      });
+      await countSession(testDb, p.session, counted, "2026-12-18T16:00:00.000Z", collected);
+    };
+    // A typing mistake: the cashier counted the real cash, and nothing is left on the gap account.
+    await enter(900_000_000, 30_000);
+    expect(await closing("merchantCod")).toBe(before.owed - 30_000);
+    expect(await closing("cashGap")).toBe(before.gap);
+    // The recipient really paid 5 DT more: the surplus is in the desk and waits on the gap account.
+    await enter(35_000, 35_000);
+    expect(await closing("merchantCod")).toBe(before.owed - 60_000);
+    expect(await closing("cashGap")).toBe(before.gap - 5_000);
+    const { items } = await journal("from=2026-12-17&to=2026-12-17");
+    for (const e of items)
+      expect(total(e.lines, "debit_millimes")).toBe(total(e.lines, "credit_millimes"));
   });
 });
