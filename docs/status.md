@@ -305,7 +305,7 @@ The platform is built and tested on fake data. It does not go to production whil
 | 7 | Helmi | Close the open issues whose work is on `main`, each after a check (such as #20, #22, #26, #49 to #51, #75, #94, #120, #205, #221, #230, #234) |
 | 8 | Helmi, Ala | Build on the team decisions; nothing waits on GOFAST (#189) |
 | 9 | Helmi | #438 (back-review): one item left, the driver web app behind the staging password. The fix is on `main` (#678); the way in for the two Android apps (#678, #706) stays off until Helmi says yes, and nothing is proven on a server. Its three go-live blockers are fixed: #435 (PR #441), #436 and #437 (PR #442) |
-| 10 | Helmi, Ala | Before go-live: compare a fresh database with one upgraded from the previous main, as the real separate DB users (schema, grants, RLS). Write the result here |
+| 10 | Done | A new database compared with one upgraded from an older main (ZA9, 28 Dec, main bbb90816, migration 0202): **the same**. Each of the 174 past states of the migrations and of `db-setup.sql` on `main` (15 Nov to 28 Dec) was installed, then upgraded to today's: same tables, functions, owners, grants, row-level security, roles, database rights and settings, and seeded rows. Four mains of 14 and 15 Dec list two grants in another order, with the same rights. The three oldest could only be installed with today's `db-setup.sql`: theirs asked for the passwords on a terminal. The databases held only the rows the migrations write, and got the whole `db-setup.sql`: on a host its new statements are run by hand (`infra/servers/README.md`), and a forgotten one is not covered. CI now upgrades from the previous main and from the last main before each change of `R__access.sql` (`db-upgrade.int.test.ts`) |
 
 ## Before launch
 

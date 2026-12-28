@@ -66,8 +66,9 @@ while IFS= read -r f || [ -n "$f" ]; do
     # The stack itself: the smoke job builds and starts it. Nothing else runs for it.
     infra/compose/*) smoke=true ;; # MUT-compose
     infra/docker/*) smoke=true ;; # MUT-docker
-    # compose.yaml mounts it: the roles and grants every process connects with (RV-26). No other job runs it.
-    infra/servers/db-setup.sql) smoke=true ;; # MUT-dbsetup
+    # compose.yaml mounts it: the roles and grants every process connects with (RV-26). db-upgrade.int.test.ts
+    # reads it: the API integration tests run too.
+    infra/servers/db-setup.sql) code=true; api=true; smoke=true ;; # MUT-dbsetup
     # ZC3: the smoke job rehearses the VPN (vpn-net.test.sh) with the real vpn.sh and offboard.sh and the SSH settings of setup.sh.
     infra/servers/vpn.sh | infra/servers/setup.sh | infra/servers/offboard.sh | infra/servers/test/vpn-net.test.sh) smoke=true ;; # MUT-vpn
     infra/*) ;; # MUT-infra
