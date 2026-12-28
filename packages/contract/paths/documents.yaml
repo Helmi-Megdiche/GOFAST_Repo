@@ -98,8 +98,8 @@ post:
     scan (ClamAV). The order of the answers, the first that applies: 1. replay of the `Idempotency-Key`; 2. 400 VALIDATION_FAILED (`file`:
     `required`, `tooMany`, `tooLarge`, `badType`; `expires_on`: `invalid` for a kind without an expiry date); 3. 403 (account not active, or
     a role that may not add this kind); 422 RULE_REFUSED on `link_id`, `linkNotFound` (unknown, a
-    closed private account, a closed company for `contract`, a driver who is not active, a removed expense or purchase); 4. the scan (422 `infected`, 503); 5. the store
-    (503). Limited per IP and in the number of uploads read at once (429). No storage ceiling: staff only. The file is kept for the period
+    closed private account, a closed company for `contract`, a driver who is not active, a removed expense or purchase); 4. the scan (422 `infected`, 503 with `file` `scanUnavailable`); 5. the store
+    (503 with `file` `storeUnavailable`). Limited per IP and in the number of uploads read at once (429). No storage ceiling: staff only. The file is kept for the period
     of its kind; while that setting is null nothing is erased, except at the closing of a private
     account (R105). Written in the audit log (`document.added`, no file name and no person's name). PROVISIONAL: only `contract`, `driver_document`, `vehicle_document` and
     `staff_document` take an expiry date.
