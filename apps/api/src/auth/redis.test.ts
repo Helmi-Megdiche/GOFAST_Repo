@@ -236,6 +236,27 @@ describe("T59: a Redis that hangs without closing its connections", () => {
     await vi.waitFor(() => expect(asked).toBe(3), { timeout: 10_000 });
   }, 20_000);
 
+  it("the live connection subscribes again after a Redis that was cut at that moment and stayed away", async () => {
+    let asked = 0;
+    const answer = (name: string): Reply => {
+      if (name !== "subscribe") return "+OK\r\n";
+      return ++asked === 2 ? "die" : "*3\r\n$9\r\nsubscribe\r\n$1\r\nc\r\n:1\r\n";
+    };
+    const first = await standIn(answer, () => void first.server.close());
+    const sub = client(first.url, "live");
+    await sub.subscribe("c");
+    sub.disconnect(true);
+    await vi.waitFor(() => expect(asked).toBe(2), { timeout: 10_000 });
+    // Past the three tries after which the main connection gives up its commands.
+    const tries = vi.fn();
+    sub.on("reconnecting", tries);
+    await vi.waitFor(() => expect(tries.mock.calls.length).toBeGreaterThan(5), { timeout: 10_000 });
+
+    const back = await standIn(answer, undefined, Number(new URL(first.url).port));
+    await vi.waitFor(() => expect(asked).toBe(3), { timeout: 10_000 });
+    back.server.close();
+  }, 30_000);
+
   it("a subscribed connection that hears nothing stays open", async () => {
     // No command waits for a reply, so silence is normal: the live channel can be quiet for hours.
     const { socketTimeout, commandTimeout } = client().options;

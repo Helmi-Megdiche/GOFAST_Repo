@@ -47,12 +47,12 @@ const causeOf = (error: Error & { code?: string }): string =>
  * was only slow would run both copies, and answer "no code" for a code that the first copy had just used up. A command given up on may
  * still run later: the caller hears 503, not "it was not done". One in flight when the connection dies waits its 5 s, then 503.
  * `live`, the subscribed connection, is the exception: a subscription may be sent twice, and one lost while it reconnects would leave the
- * live screens deaf until a restart.
+ * live screens deaf until a restart. So its commands also outlast any number of tries; each caller still hears after 5 s.
  * One log line when the connection is lost and one when it is back, whatever the number of tries. `name` says which connection.
  */
 export function createRedis(url: string, name: "main" | "live" = "main"): Redis {
   const redis = new Redis(url, {
-    maxRetriesPerRequest: 2,
+    maxRetriesPerRequest: name === "live" ? null : 2,
     enableReadyCheck: true,
     connectTimeout: 2000,
     commandTimeout: 5000,
