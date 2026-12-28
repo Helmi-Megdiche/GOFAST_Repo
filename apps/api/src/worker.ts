@@ -15,8 +15,8 @@ import { startErrorLog } from "./errors/app-errors.ts";
 import { S3FileStore } from "./files/file-store.ts";
 import type { PublicUploadsFigure } from "./files/upload-watch.ts";
 import { serveHealth } from "./health-server.ts";
-import { BrevoEmailSender } from "./mail/brevo.ts";
 import { CappedEmailSender } from "./mail/capped.ts";
+import { providerSender } from "./mail/provider-sender.ts";
 import { FakeEmailSender } from "./mail/sender.ts";
 import { createRegistry, dbPoolGauge, serveMetrics, workerJobMetrics } from "./metrics/metrics.ts";
 import { HttpsWebhookSender } from "./merchants/webhooks/sender.ts";
@@ -49,10 +49,10 @@ const files =
     : undefined;
 if (!files)
   new Logger("worker").warn("S3_* not set: the images of old proofs of delivery are not erased");
-// CLX4: Brevo behind the daily limit, one instance for every kind of e-mail; else the fake sender.
+// CLX4: Brevo or Resend behind the daily limit, one instance for every kind of e-mail; else the fake sender.
 const email = requireEmail(config);
 const mailer = email
-  ? new CappedEmailSender(db, new BrevoEmailSender(email), { dailyLimit: email.dailyLimit })
+  ? new CappedEmailSender(db, providerSender(email), { dailyLimit: email.dailyLimit })
   : new FakeEmailSender();
 // FE-13: web push, when the three VAPID values are set. APP-04: the Android app, when the three FCM values are.
 const vapid = requireVapid(config);

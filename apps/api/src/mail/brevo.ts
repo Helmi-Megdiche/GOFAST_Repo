@@ -1,45 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { Logger } from "@nestjs/common";
 import { NotSentError, ProviderRefusal, type RefusalReason } from "./not-sent.ts";
+import { html, NEVER_CONNECTED, reportProviderError, SEND_TIMEOUT_MS } from "./provider.ts";
 import { type Email, EmailSender } from "./sender.ts";
 
 const SEND_URL = "https://api.brevo.com/v3/smtp/email";
 /** Brevo forgets an idempotency key after 15 minutes. */
 const KEY_MS = 15 * 60_000;
-/** Longer than the 10 s fetch gives a connection: a server that cannot reach Brevo must read as "never connected", not as "may have left". */
-export const SEND_TIMEOUT_MS = 15_000;
-/** The request never reached Brevo. */
-const NEVER_CONNECTED = new Set([
-  "ECONNREFUSED",
-  "ENOTFOUND",
-  "EAI_AGAIN",
-  "ENETUNREACH",
-  "EHOSTUNREACH",
-  "UND_ERR_CONNECT_TIMEOUT",
-]);
-
-const ENTITIES: Record<string, string> = {
-  "&": "&amp;",
-  "<": "&lt;",
-  ">": "&gt;",
-  '"': "&quot;",
-  "'": "&#39;",
-};
-const escapeHtml = (text: string): string => text.replace(/[&<>"']/g, (c) => ENTITIES[c]!);
-
-/**
- * The HTML part of the plain text. A link stays text, never `<a>`: Brevo rewrites the anchors to track the clicks, and the link of an
- * invitation holds a secret token.
- */
-function html({ text, lang }: Email): string {
-  const paragraphs = escapeHtml(text)
-    .split(/\n{2,}/)
-    .map((p) => `<p>${p.replace(/\n/g, "<br>")}</p>`)
-    .join("");
-  const dir = lang === "ar" ? "rtl" : "ltr";
-  return `<!DOCTYPE html><html lang="${lang}" dir="${dir}"><head><meta charset="utf-8"></head><body>${paragraphs}</body></html>`;
-}
-
 /** Why Brevo takes no message at all, or null when the answer is about this one. `code` is in lower case. */
 function refusalOf(status: number, code: string): RefusalReason | null {
   if (status === 402 || code === "not_enough_credits" || code === "insufficient credits")
@@ -115,7 +82,7 @@ export class BrevoEmailSender extends EmailSender {
     } catch (error) {
       const { name, cause } = error as Error & { cause?: { code?: unknown } };
       const code = typeof cause?.code === "string" ? cause.code : name;
-      this.report(undefined, code);
+      reportProviderError(this.log, undefined, code);
       throw NEVER_CONNECTED.has(code) ? refused("busy") : mayHaveLeft();
     }
     // read in every case, so that the connection is freed; the status says enough when it cannot be
@@ -138,10 +105,10 @@ export class BrevoEmailSender extends EmailSender {
         this.unsure.delete(email.ref);
         return;
       }
-      this.report(response.status, code);
+      reportProviderError(this.log, response.status, code);
       throw mayHaveLeft();
     }
-    this.report(response.status, code);
+    reportProviderError(this.log, response.status, code);
     const reason = refusalOf(response.status, known);
     if (reason) throw refused(reason);
     if (response.status >= 400 && response.status < 500) {
@@ -149,15 +116,5 @@ export class BrevoEmailSender extends EmailSender {
       throw new NotSentError("e-mail refused by the provider");
     }
     throw mayHaveLeft();
-  }
-
-  private report(status: number | undefined, code: string): void {
-    this.log.warn(
-      JSON.stringify({
-        event: "email_provider_error",
-        status,
-        code: /^[A-Za-z_ ]{1,60}$/.test(code) ? code : undefined,
-      }),
-    );
   }
 }
