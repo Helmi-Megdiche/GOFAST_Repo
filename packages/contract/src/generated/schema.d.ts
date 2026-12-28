@@ -2337,6 +2337,26 @@ export interface paths {
         patch: operations["updateFleetExpense"];
         trace?: never;
     };
+    "/v1/head-office": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The head office, when an address is set
+         * @description FE-12 (YC3). Addition to the cahier. The address and map point of the head office, as management approved them; null while none is set.
+         */
+        get: operations["getHeadOffice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/health": {
         parameters: {
             query?: never;
@@ -5190,7 +5210,7 @@ export interface paths {
         put?: never;
         /**
          * Ask for a change of a ceiling, a rate or a threshold
-         * @description ADM3 (DR34). Admin asks for a new value of one setting, or of the credit ceiling of one approved merchant contract (R211). Nothing changes until management approves it (`approveSettingChange`). Several requests may wait for the same setting; once one is approved the others are `outdated`. A pending request can be refused (`refuseSettingChange`) or withdrawn (`withdrawSettingChange`). The step is written in the audit log (R805). Idempotent by key (R202). Refusals, with nothing written: 400 when `contract_id` is missing for `credit_limit_millimes` (reason `required`) or sent with another setting (reason `invalid`), or when `value` is outside the bounds of the setting or null for a setting that is not `nullable` (reason `invalid`; `credit_limit_millimes` is not nullable, 0 is allowed and only the technical bound of `SettingValue` applies); 400 too (field `value`, reason `invalid`) when a `confirm_alert_express_minutes` or `confirm_alert_standard_minutes` value would not keep Express strictly sooner than the other delay in force; 400 for `texts`: missing for `forbidden_objects` (reason `required`), sent with another setting, or holding a character the database cannot store (reason `invalid`), and a `value` other than null with `forbidden_objects` (reason `invalid`); 404 when the contract is unknown; 409 STATE_CONFLICT, reason `notApproved` (the contract is a draft or has ended); 422 when `value` is the value in force (reason `unchanged`); 409 KEY_REUSED when the key was used with other content.
+         * @description ADM3 (DR34). Admin asks for a new value of one setting, or of the credit ceiling of one approved merchant contract (R211). Nothing changes until management approves it (`approveSettingChange`). Several requests may wait for the same setting; once one is approved the others are `outdated`. A pending request can be refused (`refuseSettingChange`) or withdrawn (`withdrawSettingChange`). The step is written in the audit log (R805). Idempotent by key (R202). Refusals, with nothing written: 400 when `contract_id` is missing for `credit_limit_millimes` (reason `required`) or sent with another setting (reason `invalid`), or when `value` is outside the bounds of the setting or null for a setting that is not `nullable` (reason `invalid`; `credit_limit_millimes` is not nullable, 0 is allowed and only the technical bound of `SettingValue` applies); 400 too (field `value`, reason `invalid`) when a `confirm_alert_express_minutes` or `confirm_alert_standard_minutes` value would not keep Express strictly sooner than the other delay in force; 400 for `texts`: missing for `forbidden_objects` (reason `required`), sent with another setting, or holding a character the database cannot store (reason `invalid`), and a `value` other than null with `forbidden_objects` (reason `invalid`); for `head_office` (FE-12), 400 for `texts`: missing (reason `required`), longer than 300 characters or holding a control character (reason `invalid`), for `point`: missing with `texts` (reason `required`) or sent with null `texts` (reason `invalid`), and for a `value` other than null (reason `invalid`); 400 (field `point`, reason `invalid`) for a `point` with another setting; 404 when the contract is unknown; 409 STATE_CONFLICT, reason `notApproved` (the contract is a draft or has ended); 422 when `value` is the value in force (reason `unchanged`); 409 KEY_REUSED when the key was used with other content.
          */
         post: operations["createSettingChange"];
         delete?: never;
@@ -8987,6 +9007,15 @@ export interface components {
             /** @description GH-212 (x-cahier: addition, Helmi 13 Dec). Must be true when the call creates an account, otherwise 422 RULE_REFUSED with `terms_accepted` `termsRequired`; the time is stored on the account. Not needed to join an existing account. */
             terms_accepted?: boolean;
         };
+        /** @description FE-12. The head office, as an approved setting gives it. */
+        HeadOffice: {
+            address: components["schemas"]["SettingTexts"];
+            point: components["schemas"]["DeliveryPoint"];
+        };
+        HeadOfficeView: {
+            /** @description Null while no address is set. */
+            head_office: components["schemas"]["HeadOffice"] | null;
+        };
         /** @description A month, YYYY-MM, Africa/Tunis. */
         HistoryMonth: string;
         HourCount: {
@@ -12647,11 +12676,13 @@ export interface components {
             minimum: number;
             /** @description True when null (rule off) may be asked for. */
             nullable: boolean;
+            /** @description The point in force now, for the unit `place`. Null for every other setting, and while no address is set. */
+            point: components["schemas"]["DeliveryPoint"] | null;
             setting: components["schemas"]["SettingName"];
-            /** @description The text in force now, for the unit `texts`. Null for every other setting, and while no text is set. */
+            /** @description The text in force now, for the unit `texts`, or the address, for the unit `place`. Null for every other setting, and while none is set. */
             texts: components["schemas"]["SettingTexts"] | null;
             unit: components["schemas"]["SettingUnit"];
-            /** @description The value in force now. Always null for the unit `texts`. */
+            /** @description The value in force now. Always null for the units `texts` and `place`. */
             value: components["schemas"]["SettingValue"];
         };
         SettingChange: {
@@ -12694,6 +12725,10 @@ export interface components {
             id: components["schemas"]["ResourceId"];
             /** @description True for a `pending` change that can never be approved: another change of the same setting (or contract) was approved after this request, the value in force is not `value_before`, or the contract is no longer approved. It stays outdated when the value later comes back. Always false once the change is no longer pending. It does not show the case of the two confirmation delays (R210): an approval that would not keep Express strictly sooner answers 409 `outdated` while this is false, and can succeed later if the other delay changes again. */
             outdated: boolean;
+            /** @description The point asked for (`head_office`), else null. */
+            point_after: components["schemas"]["DeliveryPoint"] | null;
+            /** @description The point in force when the change was asked for (`head_office`), else null. */
+            point_before: components["schemas"]["DeliveryPoint"] | null;
             /** Format: date-time */
             requested_at: string;
             /** @description The admin account that asked (DR34). */
@@ -12702,9 +12737,9 @@ export interface components {
             requested_by_name: string | null;
             setting: components["schemas"]["SettingChangeName"];
             status: components["schemas"]["SettingChangeStatus"];
-            /** @description The text asked for (`forbidden_objects`), else null. */
+            /** @description The text (`forbidden_objects`) or the address (`head_office`) asked for, else null. */
             texts_after: components["schemas"]["SettingTexts"] | null;
-            /** @description The text in force when the change was asked for (`forbidden_objects`), else null. */
+            /** @description The text (`forbidden_objects`) or the address (`head_office`) in force when the change was asked for, else null. */
             texts_before: components["schemas"]["SettingTexts"] | null;
             unit: components["schemas"]["SettingUnit"];
             /** @description The value asked for. */
@@ -12718,8 +12753,10 @@ export interface components {
              * @description The merchant contract, for `credit_limit_millimes` only. Absent or null for a setting of the platform.
              */
             contract_id?: string | null;
+            /** @description For `head_office` only: the point of the address on the map, required with `texts`, and absent or null when `texts` is null. Absent or null for any other setting. */
+            point?: components["schemas"]["DeliveryPoint"] | null;
             setting: components["schemas"]["SettingChangeName"];
-            /** @description For `forbidden_objects` only, and then required, with a null `value`: the new text in the three languages, or null to take the list away. Absent or null for any other setting. */
+            /** @description For `forbidden_objects` and `head_office` only, and then required, with a null `value`: the new text in the three languages (for `head_office` the address, each at most 300 characters, with no control character), or null to take it away. Absent or null for any other setting. */
             texts?: components["schemas"]["SettingTexts"] | null;
             value: components["schemas"]["SettingValue"];
         };
@@ -12740,10 +12777,10 @@ export interface components {
             items: components["schemas"]["Setting"][];
         };
         /**
-         * @description One setting of the platform. Cash: `cash_ceiling_b2b_millimes` and `cash_ceiling_b2c_millimes` (R304, the cash one driver may hold for merchants and for individuals), `cash_warn_percent` (R701, the share of the ceiling that warns), `cash_handover_cutoff_hour` (R304, the hour in Africa/Tunis, the day after, when a handover is late), `cash_answer_hours` (48 at first, the hours a driver has to answer a cash count with a gap before it is settled without them). Risk: `auto_confirm_max_millimes` (an order above it waits for a manual confirmation), `auto_confirm_refusals_count` and `auto_confirm_refusals_days` (R209, BO-05, PROVISIONAL: a customer with that many orders refused by the recipient in that many days waits for a manual confirmation; a null count turns the check off), `mission_offer_seconds` and `mission_refusals_alert` (R303), `driver_presence_seconds` (R302), `proof_distance_alert_m` (R403), `driver_alerts_escalate_count` and `driver_alerts_window_hours` (R404). Delivery promise (SUI-01): `promise_express_hours` (hours after the pickup) and `promise_standard_days` (the midnight in Africa/Tunis that many days after the day of the pickup). Confirmation (R210, 15 and 60 minutes at first): `confirm_alert_express_minutes` and `confirm_alert_standard_minutes` (every service other than Express), the minutes an order may stay `received` before the agents are alerted. Express is always strictly sooner: a request that would break this with the other value in force is refused (`VALIDATION_FAILED`, field `value`, reason `invalid`), and an approval that would break it, because the other value changed since the request, is refused (`STATE_CONFLICT`, reason `outdated`). VAT and stamp are not in the list: they wait for the accountant's written answer (reponses-gofast.md). The accounting rights of DR34 come with the staff accounts (ADM5). Fees (RA3, BO-13), 0 to 100000000 millimes, 0 is free: `cancel_fee_millimes` (R212), `retry_fee_millimes` (R504, a new delivery attempt), `return_fee_millimes` (R504, one returned parcel) and `travel_fee_millimes` (R505, a pickup made impossible by the customer). A new attempt, a return and a travel fee keep the amount the customer was shown: the quote holds them (`Quote.announced_fees`) and the order takes them from the quote, or, without one, from the settings at its creation. The cancel fee is the setting at the cancel, and the cancel is refused when it is not the amount the customer saw. Dispatch (BO-15): `auto_dispatch_lead_minutes`, 0 to 1440. Null, the value the platform comes with, switches automatic dispatch off. A number switches it on: an order is first offered that many minutes before its window starts. Documents (GES-02), in months, 1 to 1200: `document_order_months`, `document_customer_months`, `document_contract_months`, `document_driver_months`, `document_vehicle_months` and `document_staff_months` (the papers of an HR file, DR36), how long an uploaded document of that kind is kept after its upload, or after the end of its expiry date when that is later; then it is erased. All null at first: the periods are not decided, and while a value is null nothing of that kind is erased. Offers (FE-02, QA1): `cutoff_express_time`, `cutoff_standard_time` and `cutoff_scheduled_time`, the last time to order each offer, in minutes after midnight in Africa/Tunis, 0 to 1439 (`scheduled`: the day before). Shown, never enforced (provisional). Parcels (FE-03, QA1): `parcel_<type>_max_weight_g`, 100 to 999900 in steps of 100 (the order forms take 0.1 kg), the heaviest parcel of a type (above it a quote is refused, `tooHeavy`), and `parcel_<type>_max_side_cm`, 1 to 1000, its longest side (shown only, provisional). `forbidden_objects`, the list of the objects GOFAST does not carry: a text in three languages (`texts`), its integer value is always null. All null at first: no value is decided, and null is no limit. Claims (R803, GH-239): `claims_per_hour`, 1 to 1000, 20 at first (PROVISIONAL), never null: the claims one customer may open in a rolling hour (createTicket); staff are not limited. Delivery (ZA3): `delivery_attempts_max` (R501, 1 to 10, 2 at first), the failed deliveries after which only a return is left; `recipient_answer_hours` (R503, 1 to 720, 24 at first), the hours the recipient has to pick another window after a failure; `depot_keeping_hours` (D2, 24 to 720, 48 at first), the hours the depot keeps a parcel after its failure: at least a day, so that a window is always left to offer. The answer time is never longer than the keeping time: a request that would break this with the other value in force is refused (`VALIDATION_FAILED`, field `value`, reason `invalid`), and an approval that would break it is refused (`STATE_CONFLICT`, reason `outdated`). An order keeps the three values in force when it was created. `code_value_threshold_millimes` (D8, R401), null at first: above this declared value (strictly) an order needs the recipient's code, or an agent's validation by phone, as with cash on delivery; null, no declared value asks for it. An order keeps the value of its quote (`Quote.code_value_threshold_millimes`), or, without a quote, the setting at its creation. The bounds are PROVISIONAL. Price (ZA4): `quote_validity_minutes` (R205, 5 to 60, 15 at first), how long a quote can be ordered; a quote keeps its own `expires_at`. Weight gap tolerated (R208): `weight_tolerance_flat_g` (0 to 5000 in steps of 100, 500 at first) while the declared weight is at most `weight_tolerance_flat_up_to_g` (0 to 999900 in steps of 100, 5000 at first), and `weight_tolerance_percent` of it above (0 to 100, 10 at first). Claims: `claim_report_delay_hours` (R801, 24 to 720, 48 at first), the hours to report a damage or a loss; `claim_flat_cap_millimes` (R802, 0 to 100000000, 100000 at first), the most an order without a declared value gets; `claim_reopen_days` (R804, 1 to 365, 30 at first); `claim_answer_hours` (R804, 1 to 720, 48 at first). An order keeps the weight gap, the report delay and the flat amount in force when it was created; a claim keeps the reopening and answer times in force when it was opened. None of these eight is ever null. The bounds are PROVISIONAL. Drivers (AL20): `driver_manager_phone`, the number the driver app calls to reach the logistics manager. Null at first: the app hides the call.
+         * @description One setting of the platform. Cash: `cash_ceiling_b2b_millimes` and `cash_ceiling_b2c_millimes` (R304, the cash one driver may hold for merchants and for individuals), `cash_warn_percent` (R701, the share of the ceiling that warns), `cash_handover_cutoff_hour` (R304, the hour in Africa/Tunis, the day after, when a handover is late), `cash_answer_hours` (48 at first, the hours a driver has to answer a cash count with a gap before it is settled without them). Risk: `auto_confirm_max_millimes` (an order above it waits for a manual confirmation), `auto_confirm_refusals_count` and `auto_confirm_refusals_days` (R209, BO-05, PROVISIONAL: a customer with that many orders refused by the recipient in that many days waits for a manual confirmation; a null count turns the check off), `mission_offer_seconds` and `mission_refusals_alert` (R303), `driver_presence_seconds` (R302), `proof_distance_alert_m` (R403), `driver_alerts_escalate_count` and `driver_alerts_window_hours` (R404). Delivery promise (SUI-01): `promise_express_hours` (hours after the pickup) and `promise_standard_days` (the midnight in Africa/Tunis that many days after the day of the pickup). Confirmation (R210, 15 and 60 minutes at first): `confirm_alert_express_minutes` and `confirm_alert_standard_minutes` (every service other than Express), the minutes an order may stay `received` before the agents are alerted. Express is always strictly sooner: a request that would break this with the other value in force is refused (`VALIDATION_FAILED`, field `value`, reason `invalid`), and an approval that would break it, because the other value changed since the request, is refused (`STATE_CONFLICT`, reason `outdated`). VAT and stamp are not in the list: they wait for the accountant's written answer (reponses-gofast.md). The accounting rights of DR34 come with the staff accounts (ADM5). Fees (RA3, BO-13), 0 to 100000000 millimes, 0 is free: `cancel_fee_millimes` (R212), `retry_fee_millimes` (R504, a new delivery attempt), `return_fee_millimes` (R504, one returned parcel) and `travel_fee_millimes` (R505, a pickup made impossible by the customer). A new attempt, a return and a travel fee keep the amount the customer was shown: the quote holds them (`Quote.announced_fees`) and the order takes them from the quote, or, without one, from the settings at its creation. The cancel fee is the setting at the cancel, and the cancel is refused when it is not the amount the customer saw. Dispatch (BO-15): `auto_dispatch_lead_minutes`, 0 to 1440. Null, the value the platform comes with, switches automatic dispatch off. A number switches it on: an order is first offered that many minutes before its window starts. Documents (GES-02), in months, 1 to 1200: `document_order_months`, `document_customer_months`, `document_contract_months`, `document_driver_months`, `document_vehicle_months` and `document_staff_months` (the papers of an HR file, DR36), how long an uploaded document of that kind is kept after its upload, or after the end of its expiry date when that is later; then it is erased. All null at first: the periods are not decided, and while a value is null nothing of that kind is erased. Offers (FE-02, QA1): `cutoff_express_time`, `cutoff_standard_time` and `cutoff_scheduled_time`, the last time to order each offer, in minutes after midnight in Africa/Tunis, 0 to 1439 (`scheduled`: the day before). Shown, never enforced (provisional). Parcels (FE-03, QA1): `parcel_<type>_max_weight_g`, 100 to 999900 in steps of 100 (the order forms take 0.1 kg), the heaviest parcel of a type (above it a quote is refused, `tooHeavy`), and `parcel_<type>_max_side_cm`, 1 to 1000, its longest side (shown only, provisional). `forbidden_objects`, the list of the objects GOFAST does not carry: a text in three languages (`texts`), its integer value is always null. All null at first: no value is decided, and null is no limit. Claims (R803, GH-239): `claims_per_hour`, 1 to 1000, 20 at first (PROVISIONAL), never null: the claims one customer may open in a rolling hour (createTicket); staff are not limited. Delivery (ZA3): `delivery_attempts_max` (R501, 1 to 10, 2 at first), the failed deliveries after which only a return is left; `recipient_answer_hours` (R503, 1 to 720, 24 at first), the hours the recipient has to pick another window after a failure; `depot_keeping_hours` (D2, 24 to 720, 48 at first), the hours the depot keeps a parcel after its failure: at least a day, so that a window is always left to offer. The answer time is never longer than the keeping time: a request that would break this with the other value in force is refused (`VALIDATION_FAILED`, field `value`, reason `invalid`), and an approval that would break it is refused (`STATE_CONFLICT`, reason `outdated`). An order keeps the three values in force when it was created. `code_value_threshold_millimes` (D8, R401), null at first: above this declared value (strictly) an order needs the recipient's code, or an agent's validation by phone, as with cash on delivery; null, no declared value asks for it. An order keeps the value of its quote (`Quote.code_value_threshold_millimes`), or, without a quote, the setting at its creation. The bounds are PROVISIONAL. Price (ZA4): `quote_validity_minutes` (R205, 5 to 60, 15 at first), how long a quote can be ordered; a quote keeps its own `expires_at`. Weight gap tolerated (R208): `weight_tolerance_flat_g` (0 to 5000 in steps of 100, 500 at first) while the declared weight is at most `weight_tolerance_flat_up_to_g` (0 to 999900 in steps of 100, 5000 at first), and `weight_tolerance_percent` of it above (0 to 100, 10 at first). Claims: `claim_report_delay_hours` (R801, 24 to 720, 48 at first), the hours to report a damage or a loss; `claim_flat_cap_millimes` (R802, 0 to 100000000, 100000 at first), the most an order without a declared value gets; `claim_reopen_days` (R804, 1 to 365, 30 at first); `claim_answer_hours` (R804, 1 to 720, 48 at first). An order keeps the weight gap, the report delay and the flat amount in force when it was created; a claim keeps the reopening and answer times in force when it was opened. None of these eight is ever null. The bounds are PROVISIONAL. Drivers (AL20): `driver_manager_phone`, the number the driver app calls to reach the logistics manager. Null at first: the app hides the call. Head office (FE-12): `head_office`, the address in three languages (`texts`, each at most 300 characters) and its point on the map (`point`), shown on the contact page (`getHeadOffice`). Its integer value is always null. Null at first: nothing is shown.
          * @enum {string}
          */
-        SettingName: "cash_ceiling_b2b_millimes" | "cash_ceiling_b2c_millimes" | "cash_warn_percent" | "cash_handover_cutoff_hour" | "cash_answer_hours" | "auto_confirm_max_millimes" | "auto_confirm_refusals_count" | "auto_confirm_refusals_days" | "mission_offer_seconds" | "mission_refusals_alert" | "driver_presence_seconds" | "proof_distance_alert_m" | "driver_alerts_escalate_count" | "driver_alerts_window_hours" | "promise_express_hours" | "promise_standard_days" | "confirm_alert_express_minutes" | "confirm_alert_standard_minutes" | "cancel_fee_millimes" | "retry_fee_millimes" | "return_fee_millimes" | "travel_fee_millimes" | "auto_dispatch_lead_minutes" | "document_order_months" | "document_customer_months" | "document_contract_months" | "document_driver_months" | "document_vehicle_months" | "document_staff_months" | "cutoff_express_time" | "cutoff_standard_time" | "cutoff_scheduled_time" | "parcel_document_max_weight_g" | "parcel_small_max_weight_g" | "parcel_medium_max_weight_g" | "parcel_large_max_weight_g" | "parcel_document_max_side_cm" | "parcel_small_max_side_cm" | "parcel_medium_max_side_cm" | "parcel_large_max_side_cm" | "forbidden_objects" | "claims_per_hour" | "delivery_attempts_max" | "recipient_answer_hours" | "depot_keeping_hours" | "code_value_threshold_millimes" | "quote_validity_minutes" | "weight_tolerance_flat_g" | "weight_tolerance_flat_up_to_g" | "weight_tolerance_percent" | "claim_report_delay_hours" | "claim_flat_cap_millimes" | "claim_reopen_days" | "claim_answer_hours" | "driver_manager_phone";
+        SettingName: "cash_ceiling_b2b_millimes" | "cash_ceiling_b2c_millimes" | "cash_warn_percent" | "cash_handover_cutoff_hour" | "cash_answer_hours" | "auto_confirm_max_millimes" | "auto_confirm_refusals_count" | "auto_confirm_refusals_days" | "mission_offer_seconds" | "mission_refusals_alert" | "driver_presence_seconds" | "proof_distance_alert_m" | "driver_alerts_escalate_count" | "driver_alerts_window_hours" | "promise_express_hours" | "promise_standard_days" | "confirm_alert_express_minutes" | "confirm_alert_standard_minutes" | "cancel_fee_millimes" | "retry_fee_millimes" | "return_fee_millimes" | "travel_fee_millimes" | "auto_dispatch_lead_minutes" | "document_order_months" | "document_customer_months" | "document_contract_months" | "document_driver_months" | "document_vehicle_months" | "document_staff_months" | "cutoff_express_time" | "cutoff_standard_time" | "cutoff_scheduled_time" | "parcel_document_max_weight_g" | "parcel_small_max_weight_g" | "parcel_medium_max_weight_g" | "parcel_large_max_weight_g" | "parcel_document_max_side_cm" | "parcel_small_max_side_cm" | "parcel_medium_max_side_cm" | "parcel_large_max_side_cm" | "forbidden_objects" | "claims_per_hour" | "delivery_attempts_max" | "recipient_answer_hours" | "depot_keeping_hours" | "code_value_threshold_millimes" | "quote_validity_minutes" | "weight_tolerance_flat_g" | "weight_tolerance_flat_up_to_g" | "weight_tolerance_percent" | "claim_report_delay_hours" | "claim_flat_cap_millimes" | "claim_reopen_days" | "claim_answer_hours" | "driver_manager_phone" | "head_office";
         /** @description One text in the three languages of the platform (R901), each with at least one visible character. */
         SettingTexts: {
             ar: string;
@@ -12751,10 +12788,10 @@ export interface components {
             fr: string;
         };
         /**
-         * @description What the integer counts. `hour` is an hour of the day (0 to 23) in Africa/Tunis; `hours`, `days`, `minutes` and `months` are durations. `time` is a time of day in Africa/Tunis, in minutes after midnight. `phone` is a Tunisian number written as its digits with the country code and no plus sign (21620000000 is +216 20 000 000). `texts` is a text in three languages: the integers are null and the bounds are the length of each text.
+         * @description What the integer counts. `hour` is an hour of the day (0 to 23) in Africa/Tunis; `hours`, `days`, `minutes` and `months` are durations. `time` is a time of day in Africa/Tunis, in minutes after midnight. `phone` is a Tunisian number written as its digits with the country code and no plus sign (21620000000 is +216 20 000 000). `texts` is a text in three languages: the integers are null and the bounds are the length of each text. `place` is an address in three languages and a point on the map: the integers are null and the bounds are the length of each text of the address.
          * @enum {string}
          */
-        SettingUnit: "millimes" | "percent" | "hour" | "seconds" | "count" | "meters" | "hours" | "days" | "minutes" | "months" | "time" | "grams" | "centimeters" | "phone" | "texts";
+        SettingUnit: "millimes" | "percent" | "hour" | "seconds" | "count" | "meters" | "hours" | "days" | "minutes" | "months" | "time" | "grams" | "centimeters" | "phone" | "texts" | "place";
         /** @description A whole number in the unit of the setting. Money is in millimes. Null switches the rule off, for a `nullable` setting only. */
         SettingValue: number | null;
         ShopReference: string;
@@ -18374,6 +18411,28 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["StateConflict"];
             422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getHeadOffice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The head office, or null. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeadOfficeView"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
             500: components["responses"]["InternalError"];
         };
     };

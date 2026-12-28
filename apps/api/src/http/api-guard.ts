@@ -69,7 +69,13 @@ function sessionHeader(header: string | undefined): string | null {
  * #651: the only answers a browser or a proxy may keep, public reads that are the same for everyone. Every other one is `no-store`: a
  * signed-in route, and a public one that signs in or answers to a token, an id or a number.
  */
-const CACHEABLE = new Set(["getHealth", "getStaging", "listServices", "listZoneOutlines"]);
+const CACHEABLE = new Set([
+  "getHealth",
+  "getStaging",
+  "listServices",
+  "listZoneOutlines",
+  "getHeadOffice",
+]);
 
 /**
  * The first three checks of every route, in the contract's order: authentication (401), roles

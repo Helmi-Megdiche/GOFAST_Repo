@@ -5864,6 +5864,29 @@ describe("ADM3: the ceilings, rates and thresholds by request and approval (DR34
     expect(asks({ ...texts, de: "Waffen" })).toBe(false);
   });
 
+  it("FE-12: the head office is an address in three languages and a point, or null, read by anyone", () => {
+    const setting = "head_office";
+    const texts = { fr: "Rue A", ar: "نهج أ", en: "A Street" };
+    const point = { lat: 36.8065, lng: 10.1815 };
+    const asks = (over: object) =>
+      valid("SettingChangeCreate", { setting, value: null, texts, point, ...over });
+    expect(asks({})).toBe(true);
+    expect(asks({ texts: null, point: null })).toBe(true);
+    expect(asks({ point: { ...point, lat: 91 } })).toBe(false);
+    expect(asks({ point: { ...point, lng: -181 } })).toBe(false);
+    expect(asks({ point: { lat: 36.8 } })).toBe(false);
+    expect(asks({ point: { ...point, zoom: 1 } })).toBe(false);
+    expect(valid("HeadOfficeView", { head_office: null })).toBe(true);
+    expect(valid("HeadOfficeView", { head_office: { address: texts, point } })).toBe(true);
+    expect(valid("HeadOfficeView", { head_office: { address: texts } })).toBe(false);
+    const found = operations.find((o) => o.id === "getHeadOffice");
+    expect(found).toMatchObject({ method: "GET", path: "/v1/head-office" });
+    expect(found?.op["x-roles"]).toEqual(["public"]);
+    expect(found?.op["x-replay"]).toBe("none");
+    expect(found?.op["x-cahier"]).toBe("addition");
+    expect(found?.op.security).toEqual([]);
+  });
+
   it("VAT and stamp are not settings yet: they wait for the accountant (reponses-gofast.md)", () => {
     const names = (schemas.SettingName as { enum: string[] }).enum;
     expect(names.filter((n) => /vat|stamp|tax/.test(n))).toEqual([]);
@@ -5926,6 +5949,7 @@ describe("ADM3: the ceilings, rates and thresholds by request and approval (DR34
       "claim_reopen_days",
       "claim_answer_hours",
       "driver_manager_phone", // AL20 (ZC11)
+      "head_office", // FE-12
     ]);
     const change = {
       id: "0190a000-0000-7000-8000-000000000001",
@@ -5938,6 +5962,8 @@ describe("ADM3: the ceilings, rates and thresholds by request and approval (DR34
       value_after: null,
       texts_before: null,
       texts_after: null,
+      point_before: null,
+      point_after: null,
       status: "pending",
       outdated: false,
       requested_by: "0190a000-0000-7000-8000-000000000002",

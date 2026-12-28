@@ -586,6 +586,7 @@ export const ROWS: Row[] = [
     operations: [
       read("listServices"),
       read("listZoneOutlines"),
+      read("getHeadOffice"),
       read("createZoneCheck"),
       read("createAddressSearch"),
       read("getCaptchaChallenge"),

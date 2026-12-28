@@ -470,6 +470,17 @@ export function changeOf(details: AuditEvent["details"]): Change | null {
         key: `texts.${lang}`,
         value: { kind: "text", text: String(v[lang] ?? ""), lang },
       }));
+    // FE-12: the address one language a line, then the point.
+    if (scalarKey === "head_office" && keys && isObject(v))
+      return [...TEXT_LANGS, "lat", "lng"]
+        .filter((k) => keys.includes(k))
+        .map((k) => ({
+          key: `place.${k}`,
+          value:
+            k === "lat" || k === "lng"
+              ? { kind: "text", text: String(v[k] ?? "") }
+              : { kind: "text", text: String(v[k] ?? ""), lang: k as (typeof TEXT_LANGS)[number] },
+        }));
     if (keys && isObject(v)) return keys.map((k) => ({ key: k, value: valueOf(k, v[k]) }));
     return [{ key: null, value: valueOf(scalarKey, v) }];
   };

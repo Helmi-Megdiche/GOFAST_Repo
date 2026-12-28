@@ -10,6 +10,7 @@
     ".": "./src/index.ts",
     "./address": "./src/address/index.ts",
     "./address/pin-map": "./src/address/pin-map.tsx",
+    "./address/street-map": "./src/address/street-map.tsx",
     "./address/street-map-base": "./src/address/street-map-base.tsx",
     "./answer-lost": "./src/lib/answer-lost.ts",
     "./error-report": "./src/lib/error-report.ts",

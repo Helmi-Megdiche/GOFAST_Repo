@@ -4,7 +4,7 @@ import { loadContractChecker } from "@fastgo/contract/check";
 
 /**
  * The API as the web SERVER sees it in api-mode e2e (GH-164): `page.route` cannot answer a read made
- * during the server render. Started by playwright.api.config.ts; only GET /v1/services exists.
+ * during the server render. Started by playwright.api.config.ts; only GET /v1/services and GET /v1/head-office exist.
  * Browser calls are still faked by each spec.
  *
  * The outage trick: a request with `Accept-Language: en` is answered 500 after 1.5 s, so /en home and
@@ -68,6 +68,9 @@ createServer((request, response) => {
     response.writeHead(status, { "content-type": "application/json" });
     response.end(JSON.stringify(body));
   };
+  // FE-12: the contact page of a spec that does not answer it itself has no head office.
+  if (request.method === "GET" && request.url === "/v1/head-office")
+    return send(200, { head_office: null });
   if (request.method !== "GET" || request.url !== "/v1/services") return send(404, {});
   if (request.headers["accept-language"] === "en") return void setTimeout(send, 1_500, 500, outage);
   send(200, catalog);

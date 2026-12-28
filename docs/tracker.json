@@ -346,6 +346,11 @@
   "FE-11": {
    "state": "done",
    "name": "Merchants page with a quote request"
+  },
+  "FE-12": {
+   "state": "done",
+   "name": "Access map to the head office",
+   "note": "The address and the point are a setting of A33, empty until GOFAST gives them"
   }
  },
  "groups": [
@@ -1990,6 +1995,13 @@
    "title": "Merchant's returns by product, city and reason (PRO-09)",
    "state": "done",
    "prs": [613]
+  },
+  {
+   "id": "YC3",
+   "group": "clientextras",
+   "title": "Head office on the contact page: address, map, directions (FE-12)",
+   "state": "done",
+   "prs": [739]
   },
   {
    "id": "XC7",

@@ -454,6 +454,30 @@ describe("FE-02 FE-03 a change of the offer and parcel settings", () => {
   });
 });
 
+describe("FE-12: the head office in the log", () => {
+  const before = { fr: "Rue A", ar: "نهج أ", en: "A Street", lat: 36.8065, lng: 10.1815 };
+  it("FE-12: the address one language a line, then the point, only what changed", () => {
+    const moved = changeOf({
+      setting: "head_office",
+      before,
+      after: { ...before, ar: "نهج ب", lat: 36.81 },
+    });
+    expect(moved?.after).toEqual([
+      { key: "place.ar", value: { kind: "text", text: "نهج ب", lang: "ar" } },
+      { key: "place.lat", value: { kind: "text", text: "36.81" } },
+    ]);
+    const first = changeOf({ setting: "head_office", before: null, after: before });
+    expect(first?.before).toEqual([{ key: null, value: { kind: "none" } }]);
+    expect(first?.after.map((e) => e.key)).toEqual([
+      "place.fr",
+      "place.ar",
+      "place.en",
+      "place.lat",
+      "place.lng",
+    ]);
+  });
+});
+
 describe("GES-10: the audit names of the merchant quotes", () => {
   it("GES-10: the steps of a quote and the quote have a name", () => {
     expect(ENTITY_KEYS.merchantQuote).toBe("merchantQuote");

@@ -31,6 +31,7 @@ const OWN_PROFILE = new Set([
 const PRICING = new Set([
   "listServices",
   "listZoneOutlines",
+  "getHeadOffice",
   "createZoneCheck",
   "createQuote",
   "getQuote",
