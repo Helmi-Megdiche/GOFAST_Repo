@@ -878,7 +878,7 @@
       "notice": "Mentions légales",
       "cookies": "Cookies"
     },
-    "note": "Texte à fournir et à valider par le conseil juridique d'__BRAND__.",
+    "note": "Texte à fournir et à valider par le conseil juridique d'__BRAND_COMPANY__.",
     "cgvSections": {
       "purpose": "Objet",
       "cancellation": "Annulation et frais",
@@ -1896,7 +1896,7 @@
       "heading": "Facture <num></num>",
       "issuedOn": "Date d'émission",
       "issuer": "Émise par",
-      "issuerName": "__BRAND__",
+      "issuerName": "__BRAND_COMPANY__",
       "issuerTaxId": "Matricule fiscal {value}",
       "buyer": "Client",
       "buyerTaxId": "Matricule fiscal <num></num>",
@@ -10309,7 +10309,7 @@
     "number": "Numéro",
     "date": "Date d'émission",
     "seller": "Émise par",
-    "sellerName": "__BRAND__",
+    "sellerName": "__BRAND_COMPANY__",
     "taxId": "Matricule fiscal",
     "buyer": "Client",
     "columns": {

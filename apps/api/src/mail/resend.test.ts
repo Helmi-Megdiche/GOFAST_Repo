@@ -55,7 +55,7 @@ let clock = Date.parse("2027-01-05T10:00:00Z");
 const sender = (
   transport = local,
   timeoutMs = 2000,
-  from = { email: "envoi@example.tn", name: "Apex Express Delivery" },
+  from = { email: "envoi@example.tn", name: "Apex Delivery" },
 ) => new ResendEmailSender({ apiKey: KEY, from }, transport, timeoutMs, () => new Date(clock));
 const email: Email = {
   to: "client@example.tn",
@@ -84,7 +84,7 @@ describe("R904 CLX4: the request", () => {
       "idempotency-key": "row-1",
     });
     expect(seen[0]!.body).toEqual({
-      from: '"Apex Express Delivery" <envoi@example.tn>',
+      from: '"Apex Delivery" <envoi@example.tn>',
       to: ["client@example.tn"],
       subject: "Votre code",
       text: email.text,
@@ -164,7 +164,7 @@ describe("R904 CLX4: what an answer means", () => {
     [403, "Validation_Error", "onboarding@Resend.DEV"],
   ])("%s %s from %s: this message is refused", async (status, name, address) => {
     answer = reply(status, { name });
-    const from = { email: address, name: "Apex Express Delivery" };
+    const from = { email: address, name: "Apex Delivery" };
     const error = await failure(sender(local, 2000, from).send(email));
     expect(error).toBeInstanceOf(NotSentError);
     expect(error).not.toBeInstanceOf(MailHeldError);
@@ -182,7 +182,7 @@ describe("R904 CLX4: what an answer means", () => {
 
   it("another 403 from resend.dev still stops every e-mail", async () => {
     answer = reply(403, { name: "restricted_api_key" });
-    const from = { email: "onboarding@resend.dev", name: "Apex Express Delivery" };
+    const from = { email: "onboarding@resend.dev", name: "Apex Delivery" };
     const error = await failure(sender(local, 2000, from).send(email));
     expect(error).toMatchObject({ reason: "refused" });
   });

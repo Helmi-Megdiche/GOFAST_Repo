@@ -219,7 +219,7 @@ test("20-d: two quick notification toggles end with both saved, one PATCH at a t
   });
   await openProfile(page);
   await main(page).getByLabel("E-mail pour mes factures").check();
-  await main(page).getByLabel("Offres Apex Express").check();
+  await main(page).getByLabel("Offres Apex Delivery").check();
   await expect.poll(() => bodies.length).toBeGreaterThanOrEqual(1);
   // each request holds only what changed since the last save
   await expect
@@ -227,7 +227,7 @@ test("20-d: two quick notification toggles end with both saved, one PATCH at a t
     .toEqual([{ notifications: { email: true } }, { notifications: { offers: true } }]);
   expect(maxInFlight).toBe(1);
   await expect(main(page).getByLabel("E-mail pour mes factures")).toBeChecked();
-  await expect(main(page).getByLabel("Offres Apex Express")).toBeChecked();
+  await expect(main(page).getByLabel("Offres Apex Delivery")).toBeChecked();
 });
 
 test("RV-35: the answer is lost, the server did save: the box stays checked", async ({ page }) => {
@@ -235,10 +235,10 @@ test("RV-35: the answer is lost, the server did save: the box stays checked", as
   await openProfile(page);
   // The write reached the server, only the answer was cut: GET /v1/me now says it is saved.
   api.state.me = meBody({ notifications: { sms: true, email: false, offers: true } });
-  await main(page).getByLabel("Offres Apex Express").check();
+  await main(page).getByLabel("Offres Apex Delivery").check();
   await expect.poll(() => api.calls("PATCH /v1/me").length).toBeGreaterThanOrEqual(1);
   await expect.poll(() => api.calls("GET /v1/me").length).toBeGreaterThanOrEqual(2);
-  await expect(main(page).getByLabel("Offres Apex Express")).toBeChecked();
+  await expect(main(page).getByLabel("Offres Apex Delivery")).toBeChecked();
   await expect(page.getByText("L'enregistrement a échoué. Réessayez.")).toHaveCount(0);
 });
 
@@ -246,9 +246,9 @@ test("20-d: a failed notification save puts the toggle back", async ({ page }) =
   await fakeApi(page, { "PATCH /v1/me": () => ({ status: 500, body: err("INTERNAL_ERROR") }) });
   await openProfile(page);
   // click(), not check(): the box goes back at once, and check() throws when the state did not change (RV-29).
-  await main(page).getByLabel("Offres Apex Express").click();
+  await main(page).getByLabel("Offres Apex Delivery").click();
   await expect(page.getByText("L'enregistrement a échoué. Réessayez.")).toBeVisible();
-  await expect(main(page).getByLabel("Offres Apex Express")).not.toBeChecked();
+  await expect(main(page).getByLabel("Offres Apex Delivery")).not.toBeChecked();
 });
 
 // RV-28: the invoices are on the API (RC4). Still no mock table and no fixture number (the detail: invoices-api.spec.ts).

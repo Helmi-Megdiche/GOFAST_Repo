@@ -5,9 +5,9 @@
  */
 export const API_SAMPLES = {
   base: "{base}",
-  header: "Authorization: Bearer $APEX_EXPRESS_API_KEY",
+  header: "Authorization: Bearer $APEX_DELIVERY_API_KEY",
   create: `curl -X POST "{base}/partner/orders" \\
-  -H "Authorization: Bearer $APEX_EXPRESS_API_KEY" \\
+  -H "Authorization: Bearer $APEX_DELIVERY_API_KEY" \\
   -H "Idempotency-Key: 6f1c2a9e-7b4d-4c8a-9e31-2d5a8b0c4f17" \\
   -H "Content-Type: application/json" \\
   -d '{
@@ -31,15 +31,15 @@ export const API_SAMPLES = {
     }
   }'`,
   read: `curl "{base}/partner/orders/ORDER_ID" \\
-  -H "Authorization: Bearer $APEX_EXPRESS_API_KEY"
+  -H "Authorization: Bearer $APEX_DELIVERY_API_KEY"
 
 curl "{base}/partner/orders?limit=20&cursor=NEXT_CURSOR" \\
-  -H "Authorization: Bearer $APEX_EXPRESS_API_KEY"
+  -H "Authorization: Bearer $APEX_DELIVERY_API_KEY"
 
 curl "{base}/partner/orders?reference=CMD-1001" \\
-  -H "Authorization: Bearer $APEX_EXPRESS_API_KEY"`,
+  -H "Authorization: Bearer $APEX_DELIVERY_API_KEY"`,
   weightPrice: `curl -X POST "{base}/partner/orders/ORDER_ID/weight-price" \\
-  -H "Authorization: Bearer $APEX_EXPRESS_API_KEY" \\
+  -H "Authorization: Bearer $APEX_DELIVERY_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{ "decision": "accept", "total_millimes": TOTAL_MILLIMES }'`,
   webhookBody: `POST /livraison HTTP/1.1
@@ -74,9 +74,9 @@ webhook-signature: v1,BASE64_SIGNATURE
 const http = require("node:http");
 
 // Do not start without the secret: with an empty key, anyone could sign a message.
-const secret = process.env.APEX_EXPRESS_WEBHOOK_SECRET || "";
+const secret = process.env.APEX_DELIVERY_WEBHOOK_SECRET || "";
 if (!/^whsec_[A-Za-z0-9+/]{43}=$/.test(secret)) {
-  throw new Error("APEX_EXPRESS_WEBHOOK_SECRET is missing or malformed");
+  throw new Error("APEX_DELIVERY_WEBHOOK_SECRET is missing or malformed");
 }
 const key = Buffer.from(secret.slice("whsec_".length), "base64"); // 32 bytes
 
@@ -129,7 +129,7 @@ http
   verifyPhp: `<?php
 // The key is the 32 bytes after whsec_. Without it, process nothing: with an empty key,
 // anyone could sign a message.
-$secret = (string) getenv('APEX_EXPRESS_WEBHOOK_SECRET');
+$secret = (string) getenv('APEX_DELIVERY_WEBHOOK_SECRET');
 $key = strncmp($secret, 'whsec_', 6) === 0 ? base64_decode(substr($secret, 6), true) : false;
 if ($key === false || strlen($key) !== 32) {
     http_response_code(500);
@@ -181,20 +181,20 @@ if (!is_file($file)) {
         || file_put_contents("$file.tmp", $body) !== strlen($body)
         || !rename("$file.tmp", $file)
     ) {
-        http_response_code(500); // Not saved: Apex Express will send it again.
+        http_response_code(500); // Not saved: Apex Delivery will send it again.
         exit;
     }
 }
 http_response_code(200);
 // Do long work later (a queue or a cron job), from what you saved.`,
   webhookManage: `curl "{base}/partner/webhooks" \\
-  -H "Authorization: Bearer $APEX_EXPRESS_API_KEY"
+  -H "Authorization: Bearer $APEX_DELIVERY_API_KEY"
 
 curl -X POST "{base}/partner/webhooks" \\
-  -H "Authorization: Bearer $APEX_EXPRESS_API_KEY" \\
+  -H "Authorization: Bearer $APEX_DELIVERY_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{ "url": "https://boutique.example/livraison" }'
 
 curl -X DELETE "{base}/partner/webhooks/WEBHOOK_ID" \\
-  -H "Authorization: Bearer $APEX_EXPRESS_API_KEY"`,
+  -H "Authorization: Bearer $APEX_DELIVERY_API_KEY"`,
 } as const;
