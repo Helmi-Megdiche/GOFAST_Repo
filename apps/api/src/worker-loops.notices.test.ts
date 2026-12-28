@@ -11,6 +11,7 @@ const jobs = vi.hoisted(() => ({
   slot: vi.fn(),
   weight: vi.fn(),
   recipient: vi.fn(),
+  recurring: vi.fn(),
 }));
 vi.mock("./auth/outbox-worker.ts", () => ({ runSmsOutbox: jobs.codes }));
 vi.mock("./notices/run-whatsapp.ts", () => ({ runWhatsappPass: jobs.whatsapp }));
@@ -21,17 +22,18 @@ vi.mock("./orders/slot-sms.ts", () => ({
 }));
 vi.mock("./dispatch/weight-sms.ts", () => ({ runWeightSms: jobs.weight }));
 vi.mock("./orders/recipient-sms.ts", () => ({ runRecipientSms: jobs.recipient }));
+vi.mock("./orders/recurring-sms.ts", () => ({ runRecurringSms: jobs.recurring }));
 
 // every other loop far away
 const every = Object.fromEntries(
   Object.keys(WORKER_EVERY).map((key) => [key, 1_000_000]),
 ) as unknown as WorkerEvery;
 /** Starts the loops and waits for `seen`, not for a time: a slow machine does fewer passes in 60 ms. */
-const run = async (whatsapp: object | undefined, seen: () => void) => {
+const run = async (whatsapp: object | undefined, seen: () => void, held?: () => boolean) => {
   const loops = startWorkerLoops(
     {} as Db,
     {
-      sender: { send: vi.fn() } as never,
+      sender: { send: vi.fn(), held } as never,
       mailer: { send: vi.fn() },
       publicWebUrl: "https://app.gofast.example",
       ...(whatsapp ? { whatsapp: whatsapp as never } : {}),
@@ -75,5 +77,33 @@ describe("SUI-07: the loops of the notices", () => {
     expect(jobs.tracking.mock.calls[0]?.[5]).toBe(false);
     expect(jobs.slot.mock.calls[0]?.[4]).toBe(false);
     expect(jobs.recipient.mock.calls[0]?.[5]).toBe(false);
+  });
+
+  const notices = ["tracking", "slot", "weight", "recipient", "recurring"] as const;
+
+  it("R904: while the SMS provider takes nothing no notice is prepared, and WhatsApp and the code pass (which closes expired codes) still run", async () => {
+    const held = vi.fn(() => true);
+    const loops = await run(
+      {},
+      () => expect(jobs.whatsapp.mock.calls.length).toBeGreaterThan(2),
+      held,
+    );
+    await loops.stop();
+    for (const job of notices) expect(jobs[job]).not.toHaveBeenCalled();
+    expect(jobs.codes).toHaveBeenCalled();
+  });
+
+  it("R904: held is asked before each job: a refusal in one stops the ones after it", async () => {
+    let held = false;
+    jobs.tracking.mockImplementation(async () => void (held = true));
+    const loops = await run(
+      {},
+      () => expect(jobs.whatsapp.mock.calls.length).toBeGreaterThan(2),
+      () => held,
+    );
+    await loops.stop();
+    expect(jobs.tracking).toHaveBeenCalledTimes(1);
+    for (const job of ["slot", "weight", "recipient", "recurring"] as const)
+      expect(jobs[job]).not.toHaveBeenCalled();
   });
 });

@@ -5,6 +5,7 @@ import { SmsSender } from "../auth/sms.ts";
 import { Db } from "../db/index.ts";
 import { runTrackingSms, TRACKING_SMS_TOPIC } from "../orders/tracking-sms.ts";
 import { startTestDb, type TestDb } from "./harness.ts";
+import { startWorkerLoops, WORKER_EVERY, type WorkerEvery } from "../worker-loops.ts";
 
 // #188: a database error inside the row loop of the tracking SMS job. Before the fix the error was swallowed, the
 // transaction was left aborted, the next statement failed (25P02), and the whole pass rolled back, rows whose SMS was
@@ -163,5 +164,46 @@ describe("R406 R903 GH-335: the send of the tracking SMS", () => {
     }
     expect((await pass(new Locking())).closed).toBe(1);
     expect(locks).toEqual(["given"]);
+  });
+});
+
+describe("R904: a held SMS provider", () => {
+  it("R904: a held pass mints no recipient link; the SMS leaves once the hold ends", async () => {
+    await q("delete from core.outbox");
+    const row = await queued();
+    const links = async () =>
+      (await q("select 1 from core.recipient_links where order_id = $1", [row.order])).rowCount;
+    let held = true;
+    class Holding extends CaptureSms {
+      override held(): boolean {
+        return held;
+      }
+    }
+    const sender = new Holding();
+    // every other loop far away
+    const every = Object.fromEntries(
+      Object.keys(WORKER_EVERY).map((key) => [key, 1_000_000]),
+    ) as unknown as WorkerEvery;
+    let passes = 0;
+    const loops = startWorkerLoops(
+      worker,
+      {
+        sender,
+        mailer: { send: vi.fn() },
+        publicWebUrl: WEB,
+        onPass: (job) => void (job === "notices" && (passes += 1)),
+      },
+      { ...every, smsMs: 20 },
+    );
+    try {
+      await vi.waitFor(() => expect(passes).toBeGreaterThan(2), 10_000);
+      expect(await links()).toBe(0);
+      expect(await outbox(row.row)).toMatchObject({ attempts: 0, closed: false });
+      held = false;
+      await vi.waitFor(() => expect(sender.sent).toEqual([row.phone]), 10_000);
+    } finally {
+      await loops.stop();
+    }
+    expect(await links()).toBe(1);
   });
 });

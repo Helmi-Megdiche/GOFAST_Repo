@@ -1,13 +1,15 @@
 import "reflect-metadata";
 import { Logger } from "@nestjs/common";
 import { createRedis } from "./auth/redis.ts";
-import { FakeSmsSender } from "./auth/sms.ts";
+import { AllowedSmsSender, FakeSmsSender } from "./auth/sms.ts";
+import { TextbeeSmsSender } from "./auth/textbee.ts";
 import { FakeWhatsappSender } from "./notices/whatsapp.ts";
 import {
   loadConfig,
   requireBackofficeUrl,
   requireEmail,
   requireFcm,
+  requireSms,
   requireVapid,
 } from "./config.ts";
 import { Db } from "./db/index.ts";
@@ -53,6 +55,11 @@ const email = requireEmail(config);
 const mailer = email
   ? new CappedEmailSender(db, providerSender(email), { dailyLimit: email.dailyLimit })
   : new FakeEmailSender();
+// SMS_PROVIDER=textbee (tests): the listed phones only, through one Android phone; else the fake sender.
+const textbee = requireSms(config);
+const sms = textbee
+  ? new AllowedSmsSender(new TextbeeSmsSender(textbee.apiKey), textbee.allowedPhones)
+  : new FakeSmsSender();
 // FE-13: web push, when the three VAPID values are set. APP-04: the Android app, when the three FCM values are.
 const vapid = requireVapid(config);
 const fcm = requireFcm(config);
@@ -87,7 +94,7 @@ if (registry) dbPoolGauge(registry, () => db.poolStats());
 const metrics = registry && serveMetrics("worker", config.metricsPort!, config.host, registry);
 const loops = startWorkerLoops(db, {
   ...(registry ? workerJobMetrics(registry) : {}),
-  sender: new FakeSmsSender(),
+  sender: sms,
   // SUI-07: only the `fake` WhatsApp exists; `off` sends the notices by SMS alone.
   whatsapp: config.whatsappProvider === "fake" ? new FakeWhatsappSender() : undefined,
   mailer,

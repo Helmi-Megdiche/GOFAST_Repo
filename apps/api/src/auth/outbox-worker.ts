@@ -12,7 +12,8 @@ const logger = new Logger("worker");
 /**
  * One pass over the SMS rows of the outbox, with the mechanics of `runOutboxPass`: a transaction a row, 3 tries, then the payload is
  * emptied to `{}` (the policy of 0006 refuses a processed row that still holds a payload): the table keeps no code and no phone.
- * Returns how many rows were closed.
+ * A code past its validity is closed and emptied without sending (R102): after a hold of the provider, old codes never leave ahead of a
+ * fresh one. Returns how many rows were closed.
  */
 export async function runSmsOutbox(
   db: Db,
@@ -31,10 +32,11 @@ export async function runSmsOutbox(
     const { phone, code, locale, purpose, skip } = row.payload;
     // Nothing to send (a reset code for a phone with no account): the row is closed and emptied.
     if (skip === true) return null;
+    if (row.created_ms + CODE_VALIDITY_MS <= now().getTime()) return null;
     return async () => {
       if (!phone || !code) throw new Error("incomplete payload");
       const minutes = CODE_VALIDITY_MS / 60_000;
-      await sender.send(phone, codeText(locale ?? "fr", code, minutes, purpose));
+      await sender.send(phone, codeText(locale ?? "fr", code, minutes, purpose), row.id);
     };
   });
 }

@@ -259,6 +259,11 @@ export const PROVISIONAL = {
    */
   emailPause: { refusedMs: 5 * 60_000, firstMs: 30_000, maxMs: 15 * 60_000 },
   /**
+   * PROVISIONAL (team choice): no call to the SMS provider, and no SMS prepared, this long after it takes no message (`auth/textbee.ts`):
+   * `quotaMs` after "quota", `otherMs` after the other refusals.
+   */
+  smsPause: { quotaMs: 5 * 60_000, otherMs: 30_000 },
+  /**
    * GH-62 (BO-11, FE-05): the public driver application. Provisional, admin-editable: no figure in the cahier or in GOFAST's answers.
    * - `driverApplicationStartsPerIp`: captcha answers turned into an upload token, per IP;
    * - `driverApplicationSendsPerIp`: applications sent, per IP;

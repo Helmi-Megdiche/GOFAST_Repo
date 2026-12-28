@@ -240,6 +240,8 @@ services:
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       # APP-04: the Android app's push, the Firebase project id only (not a secret). Empty: the app offers none.
       FCM_PROJECT_ID: ${FCM_PROJECT_ID:-}
+      # `fake` (empty, the default) or `textbee` (tests). The worker sends: it alone gets the key and the allowed phones.
+      SMS_PROVIDER: ${SMS_PROVIDER:-}
       # CLX4: `fake` (empty, the default), `brevo` or `resend`. The worker sends: it alone gets the key and the sender's address.
       EMAIL_PROVIDER: ${EMAIL_PROVIDER:-}
       # BO-18: the worker's value; the api says how many campaign e-mails leave in a day. Empty: 300 with brevo, 100 with resend.
@@ -284,6 +286,7 @@ services:
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:13000}
       STAFF_ACCESS: ${STAFF_ACCESS:-any}
+      SMS_PROVIDER: ${SMS_PROVIDER:-}
       EMAIL_PROVIDER: ${EMAIL_PROVIDER:-}
     command: ["node", "dist/ws.js"]
     healthcheck:
@@ -329,7 +332,11 @@ services:
       FCM_PRIVATE_KEY: ${FCM_PRIVATE_KEY:-}
       # XA4 (PRO-07): opens the webhooks' signing secrets (the api's value). Empty: no webhook is sent.
       WEBHOOK_SECRET_KEY: ${WEBHOOK_SECRET_KEY:-}
-      # CLX4: the e-mails. With `brevo` or `resend` the worker does not start without its key and the address. Empty name: GOFAST; empty limit:
+      # The SMS: with `textbee` the worker does not start without the key and the allowed phones.
+      SMS_PROVIDER: ${SMS_PROVIDER:-}
+      TEXTBEE_API_KEY: ${TEXTBEE_API_KEY:-}
+      SMS_ALLOWED_PHONES: ${SMS_ALLOWED_PHONES:-}
+      # CLX4: the e-mails. With `brevo` or `resend` the worker does not start without its key and the address. Empty name: Apex Delivery; empty limit:
       # 300 a day with brevo, 100 with resend.
       EMAIL_PROVIDER: ${EMAIL_PROVIDER:-}
       BREVO_API_KEY: ${BREVO_API_KEY:-}

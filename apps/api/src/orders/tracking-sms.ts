@@ -112,7 +112,7 @@ export async function runTrackingSms(
       const notice = await prepareTrackingSms(db, row, webUrl, now);
       // nothing to send (a closed account): the row is closed and emptied
       if (!notice) return null;
-      return () => sender.send(notice.phone, notice.text);
+      return () => sender.send(notice.phone, notice.text, row.id);
     },
   );
 }

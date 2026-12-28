@@ -162,6 +162,7 @@ export async function runCampaigns(
         await deps.sms.send(
           row.address,
           withWayOut(row.sms![l], catalogs[l].apiSms.campaignOptOut, link, "\n"),
+          row.id,
         );
       else
         await deps.mailer.send({

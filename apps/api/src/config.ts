@@ -1,3 +1,4 @@
+import { normalizePhone } from "@fastgo/domain";
 import { BRAND } from "@fastgo/i18n/brand";
 import { createPrivateKey } from "node:crypto";
 import { z } from "zod";
@@ -9,7 +10,7 @@ import { isVapidPair, isVapidPublicKey } from "./push/vapid.ts";
 const port = (fallback: number) => z.coerce.number().int().min(1).max(65535).default(fallback);
 
 /** A header value: printable ASCII only, so that a bad paste stops the start and never the sends. */
-const emailApiKey = z
+const headerKey = z
   .string()
   .regex(/^[!-~]+$/, "no space, line break or control character")
   .optional();
@@ -65,12 +66,15 @@ const Env = z.object({
   /** GH-212: the Google OAuth client ID(s) the ID tokens must be issued for (`aud`), comma separated. Not a secret. Unset: the Google
    * sign-in answers 503. Staging: Helmi's client; production: GOFAST's own (go-live blocker, docs/status.md). */
   GOOGLE_CLIENT_ID: z.string().optional(),
-  /** Only `fake` exists for now (it sends nothing); the provider is not chosen yet. */
-  SMS_PROVIDER: z.enum(["fake"]).default("fake"),
+  /** `fake` sends nothing; `textbee` sends through an Android phone, for tests (`requireSms`). Both are refused in production. */
+  SMS_PROVIDER: z.enum(["fake", "textbee"]).default("fake"),
+  TEXTBEE_API_KEY: headerKey,
+  /** The only phones textbee may text, comma separated; any other gets the fake sender. */
+  SMS_ALLOWED_PHONES: z.string().default(""),
   /** CLX4: `fake` sends nothing (refused in production); `brevo` or `resend` sends through that API. The next five are the worker's (`requireEmail`). */
   EMAIL_PROVIDER: z.enum(["fake", "brevo", "resend"]).default("fake"),
-  BREVO_API_KEY: emailApiKey,
-  RESEND_API_KEY: emailApiKey,
+  BREVO_API_KEY: headerKey,
+  RESEND_API_KEY: headerKey,
   EMAIL_FROM_ADDRESS: z.email().optional(),
   EMAIL_FROM_NAME: z
     .string()
@@ -150,7 +154,9 @@ export type Config = {
   addressSearchUrl?: string;
   /** GH-212: the accepted `aud` of Google ID tokens; empty when the Google sign-in is off. */
   googleClientIds: string[];
-  smsProvider: "fake";
+  smsProvider: "fake" | "textbee";
+  /** `requireSms` gives the worker the complete set. */
+  sms: { apiKey?: string; allowedPhones: string[] };
   /** SUI-07: WhatsApp first for the tracking notices, SMS as the fallback; `off` = SMS only. */
   whatsappProvider: "off" | "fake";
   emailProvider: "fake" | "brevo" | "resend";
@@ -345,6 +351,24 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       "Invalid environment: SMS_PROVIDER=fake sends nothing and is refused in production",
     );
   }
+  if (e.NODE_ENV === "production" && e.SMS_PROVIDER === "textbee") {
+    throw new Error(
+      "Invalid environment: SMS_PROVIDER=textbee is for tests only and is refused in production (messages pass through one phone and are stored readable at textbee)",
+    );
+  }
+  const allowedPhones = e.SMS_ALLOWED_PHONES.split(",")
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .map((p) => {
+      const phone = normalizePhone(p);
+      // the entry is not put in the message: it is a phone number
+      if (!phone) {
+        throw new Error(
+          "Invalid environment: SMS_ALLOWED_PHONES: an entry is not a Tunisian phone number",
+        );
+      }
+      return phone;
+    });
   if (e.NODE_ENV === "production" && e.EMAIL_PROVIDER === "fake") {
     throw new Error(
       "Invalid environment: EMAIL_PROVIDER=fake sends nothing and is refused in production",
@@ -398,6 +422,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     addressSearchUrl: e.ADDRESS_SEARCH_URL,
     googleClientIds,
     smsProvider: e.SMS_PROVIDER,
+    sms: { apiKey: e.TEXTBEE_API_KEY, allowedPhones },
     whatsappProvider: e.WHATSAPP_PROVIDER,
     emailProvider: e.EMAIL_PROVIDER,
     email: {
@@ -480,6 +505,20 @@ export function requireBackofficeUrl(config: Config): string | undefined {
   if (config.nodeEnv === "production" && !config.publicBackofficeUrl?.startsWith("https://"))
     throw new Error("Invalid environment: PUBLIC_BACKOFFICE_URL must be https in production");
   return config.publicBackofficeUrl;
+}
+
+/** The worker's textbee set, undefined with the fake sender. Throws at start-up, naming what is missing, never a value. */
+export function requireSms(
+  config: Config,
+): { apiKey: string; allowedPhones: ReadonlySet<string> } | undefined {
+  if (config.smsProvider !== "textbee") return undefined;
+  const { apiKey, allowedPhones } = config.sms;
+  const missing = [
+    !apiKey && "TEXTBEE_API_KEY",
+    allowedPhones.length === 0 && "SMS_ALLOWED_PHONES",
+  ].filter(Boolean);
+  if (!apiKey || missing.length > 0) throw new Error(`Missing environment: ${missing.join(", ")}`);
+  return { apiKey, allowedPhones: new Set(allowedPhones) };
 }
 
 /** CLX4: the worker's e-mail set, undefined with the fake sender. Throws at start-up, naming what is missing, never a value. */

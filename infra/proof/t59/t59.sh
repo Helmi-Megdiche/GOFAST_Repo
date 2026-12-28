@@ -292,7 +292,7 @@ phase_replay() {
 # The replay proof is `for update skip locked` in outbox-worker.ts: with two workers polling every 2 s, one outbox row is
 # taken by one of them only. This phase never writes the database and never resets a row: it reads the row the sign-up phone
 # check made (found by id: a closed row has an empty payload, no phone), and the sender's own log. The sender is the
-# FakeSmsSender (SMS_PROVIDER=fake, the only provider): it logs "sms to <masked phone>" and sends nothing.
+# FakeSmsSender (SMS_PROVIDER=fake; with textbee too, an unlisted phone goes to it): it logs "sms to <masked phone>" and sends nothing.
 PHONE3="+21620000058"
 phase_worker() {
   compose_up 2 2

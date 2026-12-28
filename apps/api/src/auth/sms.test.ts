@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { codeText } from "./sms.ts";
+import { Logger } from "@nestjs/common";
+import { describe, expect, it, vi } from "vitest";
+import { AllowedSmsSender, codeText, SmsSender } from "./sms.ts";
 
 describe("BO-04 R102: the SMS of a code", () => {
   it.each(["fr", "ar", "en"])(
@@ -15,4 +16,47 @@ describe("BO-04 R102: the SMS of a code", () => {
       expect(order).not.toMatch(/[{}]/);
     },
   );
+});
+
+describe("R904: the list of allowed phones", () => {
+  class Capture extends SmsSender {
+    readonly sent: string[][] = [];
+    override async send(phone: string, text: string, ref: string): Promise<void> {
+      this.sent.push([phone, text, ref]);
+    }
+  }
+
+  it("R904: a listed phone goes to the provider, any other to the other sender", async () => {
+    const inner = new Capture();
+    const other = new Capture();
+    const s = new AllowedSmsSender(inner, new Set(["+21620000000"]), other);
+    await s.send("+21620000000", "a", "row-1");
+    await s.send("+21620000001", "b", "row-2");
+    expect(inner.sent).toEqual([["+21620000000", "a", "row-1"]]);
+    expect(other.sent).toEqual([["+21620000001", "b", "row-2"]]);
+  });
+
+  it("R102: by default an unlisted phone gets nothing: the log holds the masked phone, never the code", async () => {
+    const lines: string[] = [];
+    vi.spyOn(Logger.prototype, "log").mockImplementation((line) => void lines.push(String(line)));
+    const inner = new Capture();
+    await new AllowedSmsSender(inner, new Set()).send("+21620000001", "Code : 123456", "row-1");
+    expect(inner.sent).toEqual([]);
+    expect(lines).toEqual(["sms to +216 20 ••• 001"]);
+    vi.restoreAllMocks();
+  });
+
+  it("R904: held is the provider's; a sender that never refuses is never held", () => {
+    let held = true;
+    class Holding extends Capture {
+      override held(): boolean {
+        return held;
+      }
+    }
+    const s = new AllowedSmsSender(new Holding(), new Set());
+    expect(s.held()).toBe(true);
+    held = false;
+    expect(s.held()).toBe(false);
+    expect(new AllowedSmsSender(new Capture(), new Set()).held()).toBe(false);
+  });
 });

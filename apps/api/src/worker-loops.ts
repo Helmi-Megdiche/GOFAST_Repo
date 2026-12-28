@@ -242,6 +242,11 @@ export function startWorkerLoops(
     }
   };
 
+  /** An SMS notice job: not started while the provider takes no message, so that nothing is prepared for a message that cannot leave. */
+  const unlessHeld = async (job: () => Promise<unknown>) => {
+    if (!deps.sender.held?.()) await job();
+  };
+  // The codes run also during a hold: the pass closes and empties the expired ones, then stops at the first live one.
   loop("sms", every.smsMs, () => runSmsOutbox(db, deps.sender));
   // SUI-07: the notices, apart from the sign-in codes. WhatsApp goes first; its failure does not stop the SMS jobs after it.
   const whatsapp = deps.whatsapp;
@@ -255,23 +260,27 @@ export function startWorkerLoops(
       : Promise.resolve()
     )
       .then(() =>
-        deps.publicWebUrl
-          ? runTrackingSms(db, deps.sender, deps.publicWebUrl, undefined, undefined, after)
-          : undefined,
+        unlessHeld(async () => {
+          if (deps.publicWebUrl)
+            await runTrackingSms(db, deps.sender, deps.publicWebUrl, undefined, undefined, after);
+        }),
       )
       // SUI-03 (T12): the sender hears which window the recipient picked
-      .then(() => runSlotSms(db, deps.sender, undefined, undefined, after))
+      .then(() => unlessHeld(() => runSlotSms(db, deps.sender, undefined, undefined, after)))
       // R208: the sender hears that a parcel weighs more than declared, before the invoice
-      .then(() => runWeightSms(db, deps.sender))
+      .then(() => unlessHeld(() => runWeightSms(db, deps.sender)))
       // SUI-04: the recipient hears the departure, the failure (with a link to pick a window) and the delivery
       .then(() =>
-        deps.publicWebUrl
-          ? runRecipientSms(db, deps.sender, deps.publicWebUrl, undefined, undefined, after)
-          : undefined,
+        unlessHeld(async () => {
+          if (deps.publicWebUrl)
+            await runRecipientSms(db, deps.sender, deps.publicWebUrl, undefined, undefined, after);
+        }),
       )
       // CMD-11: a recurring day with no order, to the person who agreed
       .then(() =>
-        deps.publicWebUrl ? runRecurringSms(db, deps.sender, deps.publicWebUrl) : undefined,
+        unlessHeld(async () => {
+          if (deps.publicWebUrl) await runRecurringSms(db, deps.sender, deps.publicWebUrl);
+        }),
       ),
   );
   // FE-13: the notifications, in their own loop: a slow push service never holds an SMS.
