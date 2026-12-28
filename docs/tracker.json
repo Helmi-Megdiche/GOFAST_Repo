@@ -2145,7 +2145,7 @@
    "group": "clientextras",
    "title": "Recipient's SMS: only the tracking link and the failures",
    "state": "done",
-   "prs": [],
+   "prs": [751],
    "note": "Helmi, 28 Dec, to save SMS: driver left and delivered go by WhatsApp when it is on, with no SMS behind"
   },
   {
