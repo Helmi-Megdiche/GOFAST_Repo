@@ -12,6 +12,9 @@
 # FE-09: with the four MATOMO_ database settings in staging.env, Matomo (compose.analytics.yaml) is started after the health check, by a
 # second call. Matomo failing to start never blocks or rolls back a deploy. A part of the settings, or a bad MATOMO_PORT, is refused before
 # anything runs. Without them Matomo is left alone.
+# WC8: with GRAFANA_ADMIN_PASSWORD in staging.env, compose.monitoring.yaml joins the main `up` (log driver and metrics port of the apps), and
+# its seven services are started after the health check, by a later call. Them failing to start never blocks or rolls back a deploy. The five
+# ALERT_ e-mail settings are all or none. A bad setting is refused before anything runs. Without the password the monitoring is left alone.
 # RV-25: CI runs finish in any order, so an older commit is refused when a newer one is already running.
 # After the pulls, all five images (api, web, caddy with the WAF, backoffice, driver) must carry the revision label of that commit, else refused before `compose up`.
 #
@@ -55,11 +58,15 @@ done < "$ROOT/deploy.env"
 DOMAIN=""; DRIVER=""; BO_DOMAIN=""; BASIC_USER=""; PORT=443; BO_PORT=18444
 VPN_ADDR=""; VPN_SUBNET=""; STAFF=""; STAFF_SET=""; BO_HOST=""; DRIVER_APP=""; DRIVER_APP_SET=""
 # FE-09: one flag per Matomo setting, set when it has a value. The values are never kept: nothing here can print them.
+port_ok() { [[ "$1" =~ ^[0-9]{2,5}$ ]] && [ "$((10#$1))" -ge 10 ] && [ "$((10#$1))" -le 65535 ]; } # compose refuses the whole file otherwise # MUT-portrange
 given() { case "$1" in "" | '""' | "''") ;; *) echo 1 ;; esac; } # compose reads "" and '' as empty # MUT-matomoquotes
 M_ROOT=""; M_USER=""; M_PASS=""; M_DB=""; M_PORT=18081; MATOMO=""
+# WC8: flags too, except the SMTP host and the watchdog address, kept to check their form and never printed.
+G_PASS=""; G_PORT=13001; LOGS_PORT=15140; A_TO=""; A_FROM=""; A_HOST=""; A_USER=""; A_PASS=""; A_URL=""; MONITORING=""
+kept() { [ -z "$(given "$1")" ] || printf '%s\n' "$1"; }
 [ -r "$SEC/staging.env" ] || die "missing $SEC/staging.env"
 # compose also takes `export KEY=`, ` KEY=`, `KEY =` and `KEY: `. This script would not see such a line, and what it checks would not be what runs.
-odd=$(grep -Ev '^[A-Z_]+=' "$SEC/staging.env" | grep -Eom 1 '^[[:space:]]*(export[[:space:]]+)?(STAGING_DOMAIN|DRIVER_DOMAIN|STAGING_USER|HTTPS_PORT|BACKOFFICE_DOMAIN|BACKOFFICE_PORT|VPN_ADDRESS|VPN_SUBNET|STAFF_ACCESS|STAGING_DRIVER_APP|MATOMO_DB_ROOT_PASSWORD|MATOMO_DATABASE_USERNAME|MATOMO_DATABASE_PASSWORD|MATOMO_DATABASE_DBNAME|MATOMO_DATABASE_HOST|MATOMO_PORT)[[:space:]]*[=:]') # MUT-oddnames
+odd=$(grep -Ev '^[A-Z_]+=' "$SEC/staging.env" | grep -Eom 1 '^[[:space:]]*(export[[:space:]]+)?(STAGING_DOMAIN|DRIVER_DOMAIN|STAGING_USER|HTTPS_PORT|BACKOFFICE_DOMAIN|BACKOFFICE_PORT|VPN_ADDRESS|VPN_SUBNET|STAFF_ACCESS|STAGING_DRIVER_APP|MATOMO_DB_ROOT_PASSWORD|MATOMO_DATABASE_USERNAME|MATOMO_DATABASE_PASSWORD|MATOMO_DATABASE_DBNAME|MATOMO_DATABASE_HOST|MATOMO_PORT|GRAFANA_ADMIN_PASSWORD|GRAFANA_PORT|LOGS_PORT|ALERT_EMAIL_TO|ALERT_EMAIL_FROM|ALERT_SMTP_HOST|ALERT_SMTP_USER|ALERT_SMTP_PASSWORD|ALERT_WATCHDOG_URL)[[:space:]]*[=:]') # MUT-oddnames
 [ -z "$odd" ] || die "write this line of staging.env as KEY=value, with nothing before it: $odd" # MUT-oddline
 # compose replaces $NAME in a value that is not in single quotes: a password would be cut, and the part after the $ printed in the public deploy log.
 # This reads every form compose takes (see above), for any name.
@@ -70,14 +77,17 @@ while IFS='=' read -r k v || [ -n "$k" ]; do # also a last line without a newlin
   case "$k" in STAGING_DOMAIN) DOMAIN=$v ;; DRIVER_DOMAIN) DRIVER=$v ;; STAGING_USER) BASIC_USER=$v ;; HTTPS_PORT) PORT=$v ;; BACKOFFICE_DOMAIN) BO_DOMAIN=$v ;; BACKOFFICE_PORT) BO_PORT=$v ;;
     VPN_ADDRESS) VPN_ADDR=$v ;; VPN_SUBNET) VPN_SUBNET=$v ;; STAFF_ACCESS) STAFF=$v; STAFF_SET=1 ;; STAGING_DRIVER_APP) DRIVER_APP=$v; DRIVER_APP_SET=1 ;;
     MATOMO_DB_ROOT_PASSWORD) M_ROOT=$(given "$v") ;; MATOMO_DATABASE_USERNAME) M_USER=$(given "$v") ;; MATOMO_DATABASE_PASSWORD) M_PASS=$(given "$v") ;;
-    MATOMO_DATABASE_DBNAME) M_DB=$(given "$v") ;; MATOMO_PORT) M_PORT=$v ;; *) ;; esac
+    MATOMO_DATABASE_DBNAME) M_DB=$(given "$v") ;; MATOMO_PORT) M_PORT=$v ;;
+    GRAFANA_ADMIN_PASSWORD) G_PASS=$(given "$v") ;; GRAFANA_PORT) G_PORT=$v ;; LOGS_PORT) LOGS_PORT=$v ;;
+    ALERT_EMAIL_TO) A_TO=$(given "$v") ;; ALERT_EMAIL_FROM) A_FROM=$(given "$v") ;; ALERT_SMTP_HOST) A_HOST=$(kept "$v") ;;
+    ALERT_SMTP_USER) A_USER=$(given "$v") ;; ALERT_SMTP_PASSWORD) A_PASS=$(given "$v") ;; ALERT_WATCHDOG_URL) A_URL=$(kept "$v") ;; *) ;; esac
 done < "$SEC/staging.env"
 [[ "$DOMAIN" =~ ^[a-z0-9][a-z0-9.-]*$ ]] || die "STAGING_DOMAIN in staging.env is missing or invalid"
 [[ "$DRIVER" =~ ^[a-z0-9][a-z0-9.-]*$ ]] || die "DRIVER_DOMAIN in staging.env is missing or invalid" # MUT-driverdomain
 [ "$DRIVER" != "$DOMAIN" ] || die "DRIVER_DOMAIN in staging.env must differ from STAGING_DOMAIN" # MUT-samedomain
 [[ "$BASIC_USER" =~ ^[A-Za-z0-9_.-]+$ ]] || die "STAGING_USER in staging.env is missing or invalid"
-[[ "$PORT" =~ ^[0-9]{2,5}$ ]] || die "HTTPS_PORT in staging.env is invalid"
-[[ "$BO_PORT" =~ ^[0-9]{2,5}$ ]] || die "BACKOFFICE_PORT in staging.env is invalid" # MUT-boport
+port_ok "$PORT" || die "HTTPS_PORT in staging.env is invalid"
+port_ok "$BO_PORT" || die "BACKOFFICE_PORT in staging.env is invalid" # MUT-boport
 [ -z "$STAFF_SET" ] || [ "$STAFF" = any ] || [ "$STAFF" = backoffice ] || die "STAFF_ACCESS in staging.env must be any or backoffice" # MUT-staffaccess
 [ -z "$DRIVER_APP_SET" ] || [ "$DRIVER_APP" = closed ] || [ "$DRIVER_APP" = open ] || die "STAGING_DRIVER_APP in staging.env must be closed or open" # MUT-driverapp
 # Without BACKOFFICE_DOMAIN the API refuses every staff sign-in (origin) and no invitation leaves. Without the VPN the SSH tunnel is the
@@ -108,9 +118,30 @@ if [ -n "$M_ROOT$M_USER$M_PASS$M_DB" ]; then
   [ -n "$M_PASS" ] || missing+=" MATOMO_DATABASE_PASSWORD"
   [ -n "$M_DB" ] || missing+=" MATOMO_DATABASE_DBNAME"
   [ -z "$missing" ] || die "the Matomo settings of staging.env go together, all four or none. Missing:$missing" # MUT-matomopartial
-  [[ "$M_PORT" =~ ^[0-9]{2,5}$ ]] || die "MATOMO_PORT in staging.env is invalid" # MUT-matomoport
+  port_ok "$M_PORT" || die "MATOMO_PORT in staging.env is invalid" # MUT-matomoport
   case "$((10#$M_PORT))" in 80 | 443 | "$((10#$PORT))" | "$((10#$BO_PORT))") die "MATOMO_PORT in staging.env is taken (80, 443, HTTPS_PORT or BACKOFFICE_PORT)" ;; esac # MUT-matomotaken
   MATOMO=1
+fi
+# WC8: the password turns the monitoring on. Grafana is published on 127.0.0.1 only; LOGS_PORT is UDP, so it meets no port here.
+if [ -z "$G_PASS" ]; then
+  [ -z "$A_TO$A_FROM$A_HOST$A_USER$A_PASS$A_URL" ] || die "the ALERT_* settings of staging.env need GRAFANA_ADMIN_PASSWORD" # MUT-monalone
+else
+  if [ -n "$A_TO$A_FROM$A_HOST$A_USER$A_PASS" ]; then
+    missing=""
+    [ -n "$A_TO" ] || missing+=" ALERT_EMAIL_TO"
+    [ -n "$A_FROM" ] || missing+=" ALERT_EMAIL_FROM"
+    [ -n "$A_HOST" ] || missing+=" ALERT_SMTP_HOST"
+    [ -n "$A_USER" ] || missing+=" ALERT_SMTP_USER"
+    [ -n "$A_PASS" ] || missing+=" ALERT_SMTP_PASSWORD"
+    [ -z "$missing" ] || die "the ALERT_* e-mail settings of staging.env go together, all five or none. Missing:$missing" # MUT-monpartial
+  fi
+  port_ok "$G_PORT" || die "GRAFANA_PORT in staging.env is invalid" # MUT-monport
+  port_ok "$LOGS_PORT" || die "LOGS_PORT in staging.env is invalid" # MUT-monlogsport
+  case "$((10#$G_PORT))" in 80 | 443 | "$((10#$PORT))" | "$((10#$BO_PORT))") die "GRAFANA_PORT in staging.env is taken (80, 443, HTTPS_PORT or BACKOFFICE_PORT)" ;; esac # MUT-montaken
+  [ -z "$MATOMO" ] || [ "$((10#$G_PORT))" != "$((10#$M_PORT))" ] || die "GRAFANA_PORT in staging.env is taken by MATOMO_PORT" # MUT-monmatomoport
+  [ -z "$A_HOST" ] || { [[ "$A_HOST" =~ ^[a-z0-9.-]+:[0-9]+$ ]] && port_ok "${A_HOST##*:}"; } || die "ALERT_SMTP_HOST in staging.env must be host:port" # MUT-monsmtp
+  [ -z "$A_URL" ] || [[ "$A_URL" =~ ^https://[A-Za-z0-9./_-]+$ ]] || die "ALERT_WATCHDOG_URL in staging.env must be a plain https URL" # MUT-monwatchdog
+  MONITORING=1
 fi
 [ -r "$SEC/ghcr-token" ] || die "missing the GHCR pull token file"
 [ -r "$SEC/staging-basic-password" ] || die "missing the staging basic-auth password file"
@@ -180,6 +211,9 @@ prepare() { # sha api-digest web-digest caddy-digest backoffice-digest driver-di
   [ "$(rev_of "$(img driver "$6")")" = "$1" ] || { say "refused: the driver image is not built from ${1:0:12}"; return 1; } # MUT-labeldriver
   [[ "$(site_of "$(img web "$3")")" =~ ^https://[a-z0-9.-]+$ ]] || { say "refused: the web image was built without its settings (repository variables SITE_URL and API_DOMAINS)"; return 1; } # MUT-siteurl
   git -C "$REPO" checkout --quiet --detach "$1" || return 1
+  # The umask above makes the checkout readable by this user only, and the containers that mount its files (Caddyfile, monitoring/) run as
+  # others, without the right to go round it. The code is no secret: the secrets are in $SEC. After every checkout, so an old one is repaired.
+  chmod -R go+rX "$REPO/infra" || say "warning: some files of the checkout cannot be made readable: a container may not start" # MUT-readable
 }
 
 # The pages through Caddy, past the staging basic-auth wall. The password goes to curl on stdin as a config
@@ -227,6 +261,20 @@ matomo_up() {
   fi
 }
 
+# WC8: the monitoring, after matomo_up and never a gate either. The services are named, which starts them although they are behind a
+# profile; the files already in FILES (the analytics one too) start nothing else. --force-recreate: their images are pinned, so a changed
+# config file alone would not recreate them.
+monitoring_up() {
+  [ -n "$MONITORING" ] || return 0 # MUT-monoff
+  if [ -f "$REPO/infra/compose/compose.monitoring.yaml" ]; then # MUT-monnofile
+    [ -n "$A_TO" ] || say "warning: alerts are shown in Grafana only (no ALERT_* e-mail settings in staging.env)" # MUT-monmail
+    LIMIT=(timeout -k 10 600) # as for Matomo: the first download of its images # MUT-monlimit
+    compose_up --wait-timeout 300 --no-build --force-recreate prometheus alertmanager grafana loki fluent-bit node-exporter blackbox || say "warning: the monitoring did not start: the deploy goes on without it (look at its logs on the server)" # MUT-monwarn
+  else
+    say "warning: this release has no compose.monitoring.yaml: the monitoring is not started, and stops at its next restart"
+  fi
+}
+
 # Start the stack on that sha (the migrate service runs first and the others wait for it), then check it.
 switch() { # api-digest web-digest caddy-digest backoffice-digest driver-digest
   local over=()
@@ -240,6 +288,8 @@ switch() { # api-digest web-digest caddy-digest backoffice-digest driver-digest
       over=("BACKOFFICE_DOMAIN=localhost:$BO_PORT") # MUT-oldorigin
     fi
   fi
+  # WC8: in the main `up` for what it sets on the app containers. monitoring_up warns when the release has no such file.
+  if [ -n "$MONITORING" ] && [ -f "$REPO/infra/compose/compose.monitoring.yaml" ]; then FILES+=(-f "$REPO/infra/compose/compose.monitoring.yaml"); fi # MUT-monfile
   ENVS=(API_IMAGE="$(img api "$1")" WEB_IMAGE="$(img web "$2")" CADDY_IMAGE="$(img caddy "$3")"
     BACKOFFICE_IMAGE="$(img backoffice "$4")" DRIVER_IMAGE="$(img driver "$5")" "${over[@]}")
   compose_up --no-build || return 1
@@ -258,6 +308,7 @@ if ! switch "$api" "$web" "$caddy" "$backoffice" "$driver"; then
       switch "$cur_api" "$cur_web" "$cur_caddy" "$cur_backoffice" "$cur_driver"; then
       say "rolled back to ${cur:0:12} (code only; migrations are not undone)"
       matomo_up
+      monitoring_up
       exit 1
     fi
     say "rollback to ${cur:0:12} failed too: the server needs a look"
@@ -269,7 +320,8 @@ fi
 
 # Healthy: the old release becomes `previous` (unless it is the same sha again).
 if [ -n "$cur" ] && [ "$cur" != "$sha" ]; then printf '%s\n' "$cur_rec" > "$ST/previous"; fi
-printf '%s %s %s %s %s %s\n' "$sha" "$api" "$web" "$caddy" "$backoffice" "$driver" > "$ST/current" # MUT-nostate # MUT-matomoafter
+printf '%s %s %s %s %s %s\n' "$sha" "$api" "$web" "$caddy" "$backoffice" "$driver" > "$ST/current" # MUT-nostate # MUT-matomoafter # MUT-monafter
 say "deployed ${sha:0:12}"
 matomo_up
+monitoring_up
 exit 0

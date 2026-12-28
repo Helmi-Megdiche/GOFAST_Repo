@@ -159,6 +159,25 @@ The worker counts the e-mails over a rolling 24 hours and stops before the limit
 
 The worker makes the recurring orders as the customers, so compose also gives it the app login (`APP_DATABASE_URL`, `fastgo_app` through PgBouncer, built from `FASTGO_APP_PASSWORD`) and the api's `AUTH_SECRET`. Nothing new goes in the server env file. A worker without them (or without `REDIS_URL`) makes no recurring order and logs one warning at start.
 
+## Watching the server (WC8, #32)
+
+Prometheus, Alertmanager, Grafana and the central logs. What they watch: `infra/compose/README.md`, same title. `deploy.sh` starts them once the stack is healthy; if they do not start, the deploy stands and the log says `warning: the monitoring did not start`. A `deploy.sh` older than this needs `setup.sh` run again.
+
+1. In `staging.env`: `GRAFANA_ADMIN_PASSWORD` (`openssl rand -base64 24`, kept in the team's password manager). This alone turns the watch on.
+2. The five e-mail settings, all or none: `ALERT_EMAIL_TO`, `ALERT_EMAIL_FROM`, `ALERT_SMTP_HOST` (host:port), `ALERT_SMTP_USER`, `ALERT_SMTP_PASSWORD`. With Brevo they are the SMTP login and an SMTP key (not the API key), and the sender must be a verified one. Without them the alerts are on the Grafana page only, and each deploy says so.
+3. Optional: `ALERT_WATCHDOG_URL`, the https address of an outside "dead man's switch" service, set to expect a call about every 6 minutes and to write to the team after 15 minutes of silence. It is the only way to hear that the whole machine is off. It receives no personal data.
+4. A value with a `$` goes in single quotes. Deploy.
+5. Open Grafana by tunnel: `ssh -L 13001:127.0.0.1:13001 <login>@<server>`, then http://localhost:13001, user `admin`. Caddy never serves it, and nothing of it is on the VPN.
+6. Prove it once, with nobody else on staging: `docker stop gofast-worker-1`. Within 3 to 4 minutes the e-mail "[GOFAST] Urgent: worker does not answer" arrives; `docker start gofast-worker-1`, and "[GOFAST] Solved" follows within 6 minutes.
+
+Ports `GRAFANA_PORT` (13001) and `LOGS_PORT` (15140, UDP) are on 127.0.0.1 only: nothing to open in the firewall. Images come from Docker Hub.
+
+A changed password or setting applies at the next deploy. Removing the settings does not stop what runs:
+
+```
+docker stop gofast-prometheus-1 gofast-alertmanager-1 gofast-grafana-1 gofast-loki-1 gofast-fluent-bit-1 gofast-node-exporter-1 gofast-blackbox-1
+```
+
 ## Google sign-in (GH-212)
 
 `GOOGLE_CLIENT_ID` (the OAuth client id of the website, one or several separated by commas) is set in the server env file next to `AUTH_SECRET`. Without it the Google sign-in answers 503. Never reuse the fake value of the example files (`fake-client-id...`): the api refuses it in production, because every Google sign-in would answer 401.

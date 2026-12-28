@@ -37,6 +37,7 @@ import { compileValidators, loadOperations } from "./http/spec.ts";
 import { apiShutdownSteps } from "./lifecycle.ts";
 import { pushOptions } from "./push/wiring.ts";
 import { onShutdown } from "./shutdown.ts";
+import { createRegistry, dbPoolGauge, httpDurationHook, serveMetrics } from "./metrics/metrics.ts";
 import { usersOptions } from "./users/wiring.ts";
 import { zonesOptions } from "./zones/wiring.ts";
 import { vehiclesOptions } from "./vehicles/wiring.ts";
@@ -185,13 +186,23 @@ const merged = mergeOptions(
 // R202: the answer of a keyed request is kept in the database, shared by every API process, and purged by the worker after 24 h.
 const idempotency = new DbIdempotencyStore(db);
 compileValidators(loadOperations());
+// WC8: off without METRICS_PORT, and then nothing is registered.
+const registry = config.metricsPort === undefined ? undefined : createRegistry();
+if (registry) dbPoolGauge(registry, () => db.poolStats());
+let metrics: ReturnType<typeof serveMetrics> | undefined;
 const app = await createApp(config, {
   ...auth,
+  ...(registry ? { httpMetrics: httpDurationHook(registry) } : {}),
   controllers: merged.controllers,
   providers: merged.providers,
   idempotency,
 });
 // SIGTERM and SIGINT: stop listening, let the requests in flight finish, then redis and the database (one owner of the signals).
-onShutdown("api", apiShutdownSteps({ app, redis, db }));
+onShutdown(
+  "api",
+  apiShutdownSteps({ app, redis, db, metrics: { close: async () => metrics?.close() } }),
+);
 await app.listen(config.port, config.host);
 new Logger("api").log(`listening on ${config.host}:${config.port}`);
+// After the api's own port: if the two are the same by mistake, the metrics lose, not the api.
+if (registry) metrics = serveMetrics("api", config.metricsPort!, config.host, registry);

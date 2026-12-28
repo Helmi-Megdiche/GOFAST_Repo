@@ -1,0 +1,64 @@
+# WC8 (#32). What is watched. The rules are in alerts.yml, their tests in ../test/alerts.test.yml.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+rule_files: [/etc/gofast/alerts.yml]
+alerting:
+  alertmanagers:
+    - static_configs: [{ targets: ["alertmanager:9093"] }]
+
+scrape_configs:
+  # Does each service answer? Fixed names, so a stopped container (its name no longer resolves) is a failed probe, not a missing one.
+  # Left out: `search` and `matomo` (optional, off by default); without them the site works.
+  - job_name: service
+    metrics_path: /probe
+    params: { module: [http] }
+    static_configs:
+      - { targets: ["http://api:4000/v1/health"], labels: { service: api } }
+      - { targets: ["http://ws:4001/health"], labels: { service: ws } }
+      - { targets: ["http://worker:4002/health"], labels: { service: worker } }
+      - { targets: ["http://web:3000/fr"], labels: { service: web } }
+      - { targets: ["http://backoffice:3000/fr"], labels: { service: backoffice } }
+      - { targets: ["http://driver:8080/healthz"], labels: { service: driver } }
+      - { targets: ["http://s3:8333/"], labels: { service: s3 } }
+      - { targets: ["http://caddy:80/"], labels: { service: caddy } }
+      - { targets: ["postgres:5432"], labels: { service: postgres, __param_module: tcp } }
+      - { targets: ["pgbouncer:5432"], labels: { service: pgbouncer, __param_module: tcp } }
+      - { targets: ["redis:6379"], labels: { service: redis, __param_module: tcp } }
+      - { targets: ["clamav:3310"], labels: { service: clamav, __param_module: tcp } }
+    relabel_configs: &probe
+      - { source_labels: [__address__], target_label: __param_target }
+      - { source_labels: [__param_target], target_label: instance }
+      - { target_label: __address__, replacement: "blackbox:9115" }
+
+  # The public addresses as a browser sees them, with their certificate (written by entrypoint.sh, none on a laptop).
+  - job_name: public
+    metrics_path: /probe
+    scrape_interval: 1m
+    params: { module: [public] }
+    file_sd_configs: [{ files: [/tmp/public.json] }]
+    relabel_configs:
+      - { source_labels: [host], target_label: __param_hostname }
+      - { source_labels: [__address__], target_label: __param_target }
+      - { source_labels: [host], target_label: instance }
+      - { target_label: __address__, replacement: "blackbox:9115" }
+
+  # The api's own figures. By DNS, so that every copy of the api is read.
+  - job_name: app
+    dns_sd_configs:
+      - { names: [api, ws, worker], type: A, port: 9464, refresh_interval: 15s }
+    relabel_configs:
+      - { source_labels: [__meta_dns_name], target_label: service }
+
+  - job_name: machine
+    static_configs: [{ targets: ["node-exporter:9100"] }]
+
+  - job_name: monitoring
+    static_configs:
+      - { targets: ["alertmanager:9093"], labels: { service: alertmanager } }
+      - { targets: ["loki:3100"], labels: { service: loki } }
+      - { targets: ["grafana:3000"], labels: { service: grafana } }
+      - { targets: ["blackbox:9115"], labels: { service: blackbox } }
+  - job_name: monitoring-logs
+    metrics_path: /api/v2/metrics/prometheus
+    static_configs: [{ targets: ["fluent-bit:2020"], labels: { service: fluent-bit } }]

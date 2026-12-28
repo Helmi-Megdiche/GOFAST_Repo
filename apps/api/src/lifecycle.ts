@@ -30,9 +30,12 @@ export function apiShutdownSteps(p: {
   app: { close(): Promise<void>; getHttpServer(): { closeIdleConnections(): void } };
   redis: { quit(): Promise<unknown> };
   db: { close(): Promise<void> };
+  /** WC8: the metrics port. */
+  metrics?: { close(): Promise<void> };
 }): ShutdownStep[] {
   return [
     { name: "http", run: () => closeHttp(p.app) },
+    ...(p.metrics ? [{ name: "metrics", run: () => p.metrics!.close() }] : []),
     { name: "redis", run: async () => void (await p.redis.quit()) },
     { name: "db", run: () => p.db.close() },
   ];
@@ -42,6 +45,8 @@ export function apiShutdownSteps(p: {
 export function workerShutdownSteps(p: {
   loops: { stop(): Promise<void> };
   health?: { close(): Promise<void> };
+  /** WC8: the metrics port. */
+  metrics?: { close(): Promise<void> };
   redis?: { quit(): Promise<unknown> };
   db: { close(): Promise<void> };
   /** CMD-11: the worker's second pool, on the app login. */
@@ -49,6 +54,7 @@ export function workerShutdownSteps(p: {
 }): ShutdownStep[] {
   const steps: ShutdownStep[] = [{ name: "jobs", run: () => p.loops.stop() }];
   if (p.health) steps.push({ name: "health", run: () => p.health!.close() });
+  if (p.metrics) steps.push({ name: "metrics", run: () => p.metrics!.close() });
   if (p.redis) steps.push({ name: "redis", run: async () => void (await p.redis!.quit()) });
   steps.push({ name: "db", run: () => p.db.close() });
   if (p.appDb) steps.push({ name: "appDb", run: () => p.appDb!.close() });

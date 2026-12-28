@@ -1,0 +1,23 @@
+# WC8 (#32): how blackbox asks. IPv4: the compose network has no IPv6.
+modules:
+  http:
+    prober: http
+    timeout: 5s
+    http:
+      preferred_ip_protocol: ip4
+      follow_redirects: false
+      # s3 without keys answers 403 and Caddy on port 80 a redirect: both are up. A 5xx is not.
+      valid_status_codes: [200, 204, 301, 302, 307, 308, 403, 404]
+  tcp:
+    prober: tcp
+    timeout: 5s
+    tcp: { preferred_ip_protocol: ip4 }
+  # 401 is the staging password: the address, the certificate and Caddy work.
+  public:
+    prober: http
+    timeout: 10s
+    http:
+      preferred_ip_protocol: ip4
+      follow_redirects: false
+      fail_if_not_ssl: true
+      valid_status_codes: [200, 301, 302, 307, 308, 401]
