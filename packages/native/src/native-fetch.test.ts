@@ -135,6 +135,56 @@ describe("LIV-01 A1b native fetch", () => {
   });
 });
 
+describe("APP-01 native fetch: the staging pass", () => {
+  const PASS = "a".repeat(64);
+  const HEADER = "X-Gofast-Staging-Pass";
+  function setup(stagingPass?: string | null) {
+    const request = vi.fn(async (_options: HttpOptions): Promise<HttpResponse> => ({
+      status: 200,
+      data: "",
+      headers: {},
+      url: "",
+    }));
+    const send = createNativeFetch({
+      origin: ORIGIN,
+      http: { request },
+      token: () => "tok-1",
+      isPublicRoute: (_method, path) => path === "/v1/open",
+      stagingPass,
+    });
+    const sent = () => request.mock.calls[0]![0];
+    return { send, request, sent };
+  }
+
+  it.each(["/v1/open", "/v1/me"])("APP-01 sends the pass to %s, public or not", async (path) => {
+    const s = setup(PASS);
+    await s.send(post(path));
+    expect(s.sent().headers![HEADER]).toBe(PASS);
+    expect(s.sent().disableRedirects).toBe(true);
+  });
+
+  it("APP-01 replaces a pass the caller set", async () => {
+    const s = setup(PASS);
+    const request = post("/v1/me");
+    request.headers.set(HEADER, "other");
+    await s.send(request);
+    expect(s.sent().headers![HEADER]).toBe(PASS);
+    expect(JSON.stringify(s.sent())).not.toContain("other");
+  });
+
+  it.each([undefined, null, ""])("APP-01 with %j as pass, sends no such header", async (value) => {
+    const s = setup(value);
+    await s.send(post("/v1/me"));
+    expect(s.sent().headers).toEqual({ Authorization: "Bearer tok-1" });
+  });
+
+  it("APP-01 the pass never leaves the configured origin", async () => {
+    const s = setup(PASS);
+    await expect(s.send(new Request("https://other.test/v1/me"))).rejects.toThrow();
+    expect(s.request).not.toHaveBeenCalled();
+  });
+});
+
 describe("APP-04 native fetch: files", () => {
   const BYTES = [0x25, 0x50, 0x00, 0xff, 0x0d, 0x0a, 0x80];
   // Android's Base64.DEFAULT breaks the lines.

@@ -587,6 +587,14 @@
    "note": "Scripts proven on the local stack. The run that counts waits on the staging server and Helmi's three figures"
   },
   {
+   "id": "WA9",
+   "group": "jan15",
+   "title": "The Android customer app behind the staging password: test copies of the app carry a pass of their own, off by default",
+   "state": "done",
+   "prs": [706],
+   "note": "Helmi says yes or no on server day. A real phone against a real server is still to try"
+  },
+  {
    "id": "WA1",
    "group": "jan15",
    "title": "The driver app behind the staging password: the iPhone web app keeps its session, and a setting, off by default, lets the Android app's own calls through",

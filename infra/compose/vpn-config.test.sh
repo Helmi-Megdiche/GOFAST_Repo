@@ -59,6 +59,13 @@ suite() { # dir
   [ "$r" = closed ] && ok "caddy: STAGING_DRIVER_APP is closed by default on staging" || bad "caddy STAGING_DRIVER_APP: $r"
   r=$(config "$d" novpn STAGING_DRIVER_APP=open | q 'c.caddy.environment.STAGING_DRIVER_APP')
   [ "$r" = open ] && ok "caddy: the env file can say open" || bad "caddy STAGING_DRIVER_APP=open gave $r"
+  r=$(q 'c.caddy.environment.STAGING_CLIENT_PASS === ""' <<< "$base")
+  [ "$r" = true ] && ok "caddy: STAGING_CLIENT_PASS is empty (closed) by default on staging" || bad "caddy: STAGING_CLIENT_PASS is not empty by default"
+  s=$(printf 'a%.0s' $(seq 64)) # fake
+  r=$(config "$d" novpn STAGING_CLIENT_PASS="$s" | q 'c.caddy.environment.STAGING_CLIENT_PASS')
+  [ "$r" = "$s" ] && ok "caddy: the env file's STAGING_CLIENT_PASS goes through" || bad "caddy STAGING_CLIENT_PASS did not go through"
+  r=$(config "$d" novpn STAGING_CLIENT_PASS="$s" | q 'Object.entries(c).filter(([n,x])=>n!=="caddy"&&JSON.stringify(x).includes("STAGING_CLIENT_PASS")).map(([n])=>n).join()')
+  [ -z "$r" ] && ok "no other service gets STAGING_CLIENT_PASS" || bad "STAGING_CLIENT_PASS also in: $r"
   r=$(q 'c.worker.environment.PUBLIC_BACKOFFICE_URL' <<< "$vpn")
   [ "$r" = "https://backoffice.example.invalid:18444" ] && ok "worker: the invitation link uses the VPN name" || bad "worker: $r"
 }
@@ -83,6 +90,8 @@ twin no-address-needed compose.vpn.yaml 's/${VPN_ADDRESS:?[^}]*}/${VPN_ADDRESS:-
 twin no-subnet-needed compose.vpn.yaml 's/VPN_SUBNET: ${VPN_SUBNET:?.*}$/VPN_SUBNET: ${VPN_SUBNET:-10.20.30.0\/24}/'
 twin staff-open compose.staging.yaml 's/STAFF_ACCESS:-backoffice/STAFF_ACCESS:-any/'
 twin driver-app-open compose.staging.yaml 's/STAGING_DRIVER_APP:-closed/STAGING_DRIVER_APP:-open/'
+twin client-pass-default compose.staging.yaml "s/STAGING_CLIENT_PASS:-}/STAGING_CLIENT_PASS:-$(printf 'b%.0s' $(seq 64))}/"
+twin client-pass-dropped compose.staging.yaml '/STAGING_CLIENT_PASS:/d'
 twin no-tunnel-origin compose.staging.yaml 's/,https:\/\/localhost:${BACKOFFICE_PORT:-18444}//'
 
 [ "$real" = 0 ] && [ "$twins" = 0 ]

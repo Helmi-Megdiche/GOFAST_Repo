@@ -12,3 +12,5 @@ interface ImportMetaEnv {
 /** Build flags of `vite.config.ts`, constants so that the bundler drops what a release build must not hold. */
 declare const __FG_DEV__: boolean;
 declare const __FG_MOCK__: boolean;
+/** `FG_STAGING_PASS` in a DEV build on the API, else "" (APP-01). */
+declare const __FG_STAGING_PASS__: string;

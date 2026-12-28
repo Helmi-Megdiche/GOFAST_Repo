@@ -1,8 +1,12 @@
 // APP-01: a release bundle holds no mock data and no dev token store, and is built for the API.
 // Usage: node scripts/check-dist-no-dev.mjs [distDir]   (default: dist). Run after `vite build` without VITE_FG_DEV=1.
 // The markers are fake values of apps/web/src/lib/data/fixtures and the key of src/lib/dev-token-vault.ts.
+// Nor the staging pass: FG_STAGING_PASS's value when it is set, and no 64-hex string at all (never printed).
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { loadEnv } from "vite";
+import { isStagingPass } from "@fastgo/native/staging-pass";
 
 const FORBIDDEN = [
   ["the dev token store", "fg-client-dev-token"],
@@ -36,6 +40,14 @@ for (const [what, marker] of FORBIDDEN) {
   const found = texts.filter(([, text]) => text.includes(marker)).map(([name]) => name);
   if (found.length > 0) problems.push(`${what} is in the bundle (${found.join(", ")})`);
 }
+// APP-01: the value known here (shell or .env.local), and any quoted 64-hex string, for a pass this machine does not know.
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const pass = loadEnv("production", root, "FG_").FG_STAGING_PASS;
+const holdsPass = (text) =>
+  (pass && isStagingPass(pass) && text.includes(pass)) || /(["'`])[0-9a-f]{64}\1/.test(text);
+const withPass = texts.filter(([, text]) => holdsPass(text)).map(([name]) => name);
+if (withPass.length > 0)
+  problems.push(`a staging pass (a 64-hex string) is in the bundle (${withPass.join(", ")})`);
 if (!texts.some(([, text]) => text.includes(REQUIRED)))
   problems.push(`the bundle is not built for the API (no "${REQUIRED}")`);
 if (problems.length > 0) {
