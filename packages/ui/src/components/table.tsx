@@ -130,9 +130,9 @@ export function Td({
     <td
       {...props}
       className={cn(
-        "border-b border-row-line px-3.5 py-cell align-middle @cards:h-11",
+        "h-11 border-b border-row-line px-3.5 py-cell align-middle",
         alignEnd ? "text-end" : "text-start",
-        "group-data-stacked/table:@max-cards:flex group-data-stacked/table:@max-cards:py-3 group-data-stacked/table:@max-cards:items-center group-data-stacked/table:@max-cards:justify-between group-data-stacked/table:@max-cards:gap-3 group-data-stacked/table:@max-cards:text-end",
+        "group-data-stacked/table:@max-cards:flex group-data-stacked/table:@max-cards:h-auto group-data-stacked/table:@max-cards:py-3 group-data-stacked/table:@max-cards:items-center group-data-stacked/table:@max-cards:justify-between group-data-stacked/table:@max-cards:gap-3 group-data-stacked/table:@max-cards:text-end",
         className,
       )}
     >

@@ -80,7 +80,7 @@ function Entries({
 // Below 480 px of width an entry is a card: day, journal and label on top, then one row for each account.
 const PHONE_BLOCK = "@max-cards:block";
 const CELL = "px-2.5";
-const CELL_BODY = `${CELL} border-b-0 py-1.5 align-top @max-cards:block @max-cards:py-1`;
+const CELL_BODY = `${CELL} border-b-0 py-1.5 align-top @max-cards:block @max-cards:h-auto @max-cards:py-1`;
 const AMOUNT = `${CELL_BODY} whitespace-nowrap @max-cards:order-4`;
 
 /** One entry: its lines stay together, and the day, the journal and the label are written once. */
