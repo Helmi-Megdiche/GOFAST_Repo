@@ -44,7 +44,7 @@ local function clean(s)
   -- An address on the internet is a person's too: the last part goes, the network stays for an investigation. Before the telephones, which
   -- would take its middle; but four pairs of digits are more often a telephone.
   s = s:gsub("%f[%w](%d%d?%d?%.%d%d?%d?%.%d%d?%d?)%.(%d%d?%d?)%f[^%w](%.?%d?)", function(net, last, more)
-    return not more:find("%d") and not (net .. "." .. last):find("^%d%d%.%d%d%.%d%d%.%d%d$") and net .. ".x" .. more or nil
+    return not more:find("%d") and not (net .. "." .. last):find("^[2-9]%d%.%d%d%.%d%d%.%d%d$") and net .. ".x" .. more or nil
   end)
   -- After a +, whatever the country: 8 digits or more.
   s = s:gsub("%+%d[%d ./()-]+%d", function(n) return select(2, n:gsub("%d", "")) >= 8 and "[phone]" or nil end)
@@ -58,15 +58,15 @@ end
 
 -- The WAF quotes what the visitor typed: [data \"Matched Data: ... found within ARGS:name: ...\"], the same text in its plain lines and in
 -- its audit lines. The rule, its message and the path stay; the quote goes. Up to `[severity`, which always follows, because the quoted
--- text can hold a bracket itself. Two quotes have no such end, and take the rest of the line with them: the [data_match_1 \"...\"] of a
+-- text can hold a bracket itself; a quote mark typed there has one more backslash. Two quotes have no such end, and take the rest of the line with them: the [data_match_1 \"...\"] of a
 -- request that several rules refuse, and one whose end is in the next piece (Docker cuts a line at 16 KB).
 local function waf(s)
   local out, from = "", 1
   while true do
     local a = s:find('[data \\"', from, true)
-    local b = a and s:find('\\"] [severity', a + 8, true)
+    local b = a and s:find('[^\\]\\"%] %[severity', a + 7)
     if not b then break end
-    out, from = out .. s:sub(from, a - 1) .. "[data removed]", b + 3
+    out, from = out .. s:sub(from, a - 1) .. "[data removed]", b + 4
   end
   s = out .. s:sub(from)
   s = s:gsub('%[data[%w_]* \\".*', "[data removed, line cut]")
@@ -81,16 +81,20 @@ end
 
 -- Lines that say nothing and would be nine out of ten: what the WAF writes some twenty times per visit, whatever the visit, and the
 -- health checks that went well (Docker's, every 5 seconds, on Caddy, PgBouncer and the api).
+-- Each text counts only for the program that writes it, and with the quotes of its JSON, which a visitor's text cannot hold unescaped: nobody
+-- hides a line by typing one of these.
 local NOISE = {
-  "key not found in collection",
-  '"logger":"admin.api","msg":"received request","method":"GET","host":"127.0.0.1:2019","uri":"/config/"',
-  "(nodb)/",
-  '"route":"/v1/health","status":200',
+  caddy = {
+    '"msg":"key not found in collection',
+    '"logger":"admin.api","msg":"received request","method":"GET","host":"127.0.0.1:2019","uri":"/config/"',
+  },
+  pgbouncer = { "(nodb)/" },
+  api = { '"route":"/v1/health","status":200' },
 }
 
 function redact(_, ts, record)
   local s = tostring(record["log"] or "")
-  for _, n in ipairs(NOISE) do
+  for _, n in ipairs(NOISE[record["service"]] or {}) do
     if s:find(n, 1, true) then return -1, ts, record end
   end
   -- Caddy writes JSON only: a line that does not start like it is the rest of one cut at 16 KB, perhaps in the middle of a quote.

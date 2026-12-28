@@ -9,13 +9,13 @@ GET /x/%2B21620123456 done
 <ESC>[31mERROR<ESC>[39m [Nest] 1 - 12/28/2026, 11:46:25 PM boom 12345678901 trace_id 3f2a4b5c-2134-4567-8901-234567890123 ms 23456789012
 2026-12-28 10:11:12.345 UTC [77] ERROR:  duplicate key value violates unique constraint "accounts_phone_key"
 {"event":"http_request","method":"GET","route":"/v1/orders/{id}","status":200,"ms":12,"trace_id":"22345678-2134-4567-8901-234567890123"}
-{"level":"warn","msg":"key not found in collection, returning the original text"}
+<CADDY>{"level":"warn","msg":"key not found in collection, returning the original text"}
 paid 48500 at 1798415526060339150 on FG-2026-000123
 drop +5 and +12 34 kept
-{"level":"info","ts":1.2,"logger":"admin.api","msg":"received request","method":"GET","host":"127.0.0.1:2019","uri":"/config/","remote_ip":"127.0.0.1"}
-{"event":"http_request","method":"GET","route":"/v1/health","status":200,"ms":1}
-{"event":"http_request","method":"GET","route":"/v1/health","status":500,"ms":1}
-2026-12-27 23:58:03.609 UTC [1] LOG C-0x7f09: (nodb)/(nouser)@127.0.0.1:59294 no such user: postgres
+<CADDY>{"level":"info","ts":1.2,"logger":"admin.api","msg":"received request","method":"GET","host":"127.0.0.1:2019","uri":"/config/","remote_ip":"127.0.0.1"}
+<API>{"event":"http_request","method":"GET","route":"/v1/health","status":200,"ms":1}
+<API>{"event":"http_request","method":"GET","route":"/v1/health","status":500,"ms":1}
+<PGBOUNCER>2026-12-27 23:58:03.609 UTC [1] LOG C-0x7f09: (nodb)/(nouser)@127.0.0.1:59294 no such user: postgres
 2026-12-27 23:58:03.609 UTC [1] LOG C-0x7f09: fastgo/fastgo_app@172.18.0.9:59294 closing because: client close request
 tel +216 (20) 123 456 or (+216) 20 123 456 or 216-20-123-456 or 20-12-34-56 or 20/123/456 or 216 20 12 34 56 or (98) 765 432 end
 GET /x/+216%2020123456 and /x/%2B216%2020%20123%20456 and /x/fatma%40example.tn end
@@ -26,7 +26,8 @@ at /app/node_modules/drizzle-orm@0.45.4/x.js on 2026-12-28 and 28/12/2026
 "msg":"[data \"Matched Data: a found within ARGS:x: Selma\"] [severity \"critical\"] [msg_match_1 \"XSS\"] [data_match_1 \"Selma Ghribi\"][msg_match_2 \"XSS\"] [data_match_2 \"rue de Carthage\"]"
 "data":"Matched Data: XSS found within ARGS:json.name2: Selma Ghribi"
 {"stack":"x\n20123456\t20 123 456\nend","two":"20  123  456","pair":"20123456-98765432","bytes":25000000}
-from 41.226.10.200 and 197.5.128.7 and 20.12.34.56 and 216.20.12.34.56 and 10.1.2.3. and pkg@1.2.3 end
+from 41.226.10.200 and 197.5.128.7 and 20.12.34.56 and 216.20.12.34.56 and 10.1.2.3. and pkg@1.2.3 and 13.64.22.10 end
 <CADDY>Ghribi, rue de Carthage\"] [severity \"critical\"]
 <CADDY>{"level":"info","ts":1.2,"msg":"kept"}
 <CADDY>{Selma Ghribi, rue de Carthage \"] [severity \"critical\"]
+<CADDY>{"msg":"[client] Coraza [data \"Matched Data: x found within ARGS:n: y\\\"] [severity Selma Ghribi\"] [severity \"critical\"] [uri \"/fr/(nodb)/key not found in collection\"]"}

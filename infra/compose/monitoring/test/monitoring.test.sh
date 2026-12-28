@@ -20,21 +20,21 @@ for i in "$PROM" "$AM" "$FB"; do docker pull -q "$i" > /dev/null || { echo "cann
 # --- 1. The alert rules (alerts.test.yml).
 rules() { docker run --rm --network none -v "$1:/etc/gofast:ro" -v "$PWD/monitoring/test:/t:ro" --entrypoint promtool "$PROM" test rules /t/alerts.test.yml > "$1.log" 2>&1; }
 # --- 2. The redaction (redact.in, redact.out).
-# The lines marked <CADDY> come from that service. The two inputs run side by side; the order of the keys changes from run to run.
+# A line marked <CADDY>, <PGBOUNCER> or <API> comes from that service. The inputs run side by side; the order of the keys changes from run to run.
 redact() {
   local i f
-  for i in any caddy; do
-    f=(); [ "$i" = caddy ] && f=(-F modify -p "add=service caddy" -m '*')
+  for i in any caddy pgbouncer api; do
+    f=(); [ "$i" != any ] && f=(-F modify -p "add=service $i" -m '*')
     docker run --rm --network none -v "$1:/e:ro" -v "$tmp/in.$i:/in:ro" "$FB" /fluent-bit/bin/fluent-bit -q -f 0.2 -i tail -p path=/in \
       -p read_from_head=true -p exit_on_eof=true "${f[@]}" -F lua -p script=/e/redact.lua -p call=redact -m '*' -o stdout -p format=json_lines -p json_date_key=false 2>&1 |
       jq -Sc . > "$1.$i" 2>&1 &
   done
   wait
-  cat "$1.any" "$1.caddy" > "$1.log"
+  cat "$1.any" "$1.caddy" "$1.pgbouncer" "$1.api" > "$1.log"
   cmp -s "$1.log" monitoring/test/redact.out
 }
-sed -n '/^<CADDY>/!{s/<ESC>/\x1b/g;p}' monitoring/test/redact.in > "$tmp/in.any"
-sed -n 's/^<CADDY>//p' monitoring/test/redact.in > "$tmp/in.caddy"
+sed -nE '/^<(CADDY|PGBOUNCER|API)>/!{s/<ESC>/\x1b/g;p}' monitoring/test/redact.in > "$tmp/in.any"
+for i in caddy pgbouncer api; do sed -n "s/^<${i^^}>//p" monitoring/test/redact.in > "$tmp/in.$i"; done
 # A twin: a copy of a folder with one sed applied. A sed that changes nothing is a broken twin.
 twin() { # rules|redact file sed-expression label
   local d; d=$(mktemp -d "$tmp/twin.XXXXXX"); chmod 755 "$d"
@@ -87,6 +87,10 @@ T=(
   "redact|$R|/^local PHONES/s/\{.*\}/{}/|two telephones joined by a hyphen stay"
   "redact|$R|s/, 2\) ~= '\{\"'/, 1) ~= '{'/|a piece that starts with a visitor's brace stays"
   "redact|$R|/\[ipv6\]/d|IPv6 addresses stay"
+  "redact|$R|s/NOISE\[record\[\"service\"\]\] or \{\}/NOISE.pgbouncer/|a visitor hides a line with another program's noise"
+  "redact|$R|s/'\"msg\":\"key not/'key not/|a visitor hides a line with Caddy's noise"
+  "redact|$R|s/\^\[2-9\]%d%/^%d%d%/|an internet address of four pairs stays"
+  "redact|$R|s/'\[\^.{4}(.*severity', a)/'\1/|a visitor ends the WAF's quote early"
   "redact|$R|/key not found/d|the WAF's noise stays"
   "redact|$R|/nodb/d|PgBouncer's health checks stay"
   "redact|$R|/admin\.api/d|Caddy's health checks stay"
