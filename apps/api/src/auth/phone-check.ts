@@ -3,10 +3,14 @@ import {
   CODE_LOCK_MS,
   CODE_MAX_ATTEMPTS,
   CODE_MAX_SENDS,
+  CODE_MAX_SENDS_PER_DAY,
+  CODE_MAX_WRONG,
   CODE_RESEND_DELAY_MS,
+  CODE_SEND_DAY_MS,
   CODE_SEND_WINDOW_MS,
   CODE_VALIDITY_MS,
   CODE_VERIFIED_WINDOW_MS,
+  CODE_WRONG_WINDOW_MS,
 } from "@fastgo/domain";
 import type { Redis } from "ioredis";
 import type { Keys } from "./crypto.ts";
@@ -36,9 +40,10 @@ export type VerifyResult =
   | { ok: false; reason: "locked"; retryAfterMs: number };
 
 /**
- * Send: refuse while locked, while the last send is under the resend delay, or after too many sends
- * in the window. Otherwise store the HMAC of the new code (never the code).
- * KEYS: hash, lock, sends. ARGV: now, codeMac, validity, resend, maxSends, sendWindow.
+ * Send: refuse while locked, while the last send is under the resend delay, after too many codes to this address in a day (#733,
+ * all purposes), or after too many sends in the window. Otherwise store the HMAC of the new code (never the code). Only a code
+ * that is stored is counted.
+ * KEYS: hash, lock, sends, day. ARGV: now, codeMac, validity, resend, maxSends, sendWindow, maxPerDay, dayWindow.
  */
 const SEND = `
 local now = tonumber(ARGV[1])
@@ -46,6 +51,11 @@ local lock = redis.call('PTTL', KEYS[2])
 if lock > 0 then return {'blocked', lock} end
 local sentAt = tonumber(redis.call('HGET', KEYS[1], 'sentAt'))
 if sentAt and now - sentAt < tonumber(ARGV[4]) then return {'blocked', tonumber(ARGV[4]) - (now - sentAt)} end
+if tonumber(redis.call('GET', KEYS[4]) or '0') >= tonumber(ARGV[7]) then
+  local ttl = redis.call('PTTL', KEYS[4])
+  if ttl < 1 then ttl = tonumber(ARGV[8]) end
+  return {'blocked', ttl}
+end
 local sends = tonumber(redis.call('GET', KEYS[3]) or '0')
 if sends >= tonumber(ARGV[5]) then
   local ttl = redis.call('PTTL', KEYS[3])
@@ -53,6 +63,7 @@ if sends >= tonumber(ARGV[5]) then
   return {'blocked', ttl}
 end
 if redis.call('INCR', KEYS[3]) == 1 then redis.call('PEXPIRE', KEYS[3], ARGV[6]) end
+if redis.call('INCR', KEYS[4]) == 1 then redis.call('PEXPIRE', KEYS[4], ARGV[8]) end
 local exp = now + tonumber(ARGV[3])
 redis.call('HSET', KEYS[1], 'code', ARGV[2], 'exp', exp, 'tries', 0, 'sentAt', now)
 redis.call('PEXPIRE', KEYS[1], ARGV[3])
@@ -62,7 +73,8 @@ return {'ok', exp, now + tonumber(ARGV[4])}
 /**
  * Verify. The tries counter is raised BEFORE the compare and in the same script, so parallel wrong
  * codes cannot get more than the allowed tries: the (max+1)th and later find the lock.
- * KEYS: hash, lock, verified. ARGV: now, codeMac, maxTries, lockMs, verifiedTtl, binding.
+ * #732: the wrong codes are also counted apart from the code; at `maxWrong` the lock lasts until that count expires.
+ * KEYS: hash, lock, verified, wrong. ARGV: now, codeMac, maxTries, lockMs, verifiedTtl, binding, maxWrong, wrongWindow.
  */
 const VERIFY = `
 local now = tonumber(ARGV[1])
@@ -85,11 +97,17 @@ if redis.call('HGET', KEYS[1], 'code') == ARGV[2] then
   redis.call('SET', KEYS[3], ARGV[6], 'PX', ARGV[5])
   return {'ok'}
 end
-if tries >= max then
-  redis.call('SET', KEYS[2], '1', 'PX', ARGV[4])
+local wrong = redis.call('INCR', KEYS[4])
+if wrong == 1 then redis.call('PEXPIRE', KEYS[4], ARGV[8]) end
+local maxWrong = tonumber(ARGV[7])
+local locked = 0
+if tries >= max then locked = tonumber(ARGV[4]) end
+if wrong >= maxWrong then locked = math.max(locked, redis.call('PTTL', KEYS[4]), 1) end
+if locked > 0 then
+  redis.call('SET', KEYS[2], '1', 'PX', locked)
   redis.call('DEL', KEYS[1])
 end
-return {'wrong', max - tries}
+return {'wrong', math.max(0, math.min(max - tries, maxWrong - wrong))}
 `;
 
 /** Phone checks (R101, R102): the code lives as an HMAC in Redis, bound to phone and purpose. */
@@ -106,7 +124,7 @@ export class PhoneChecks {
       "phone-check",
       scope ? `${phone}|${purpose}|${scope}` : `${phone}|${purpose}`,
     );
-    return { hash: `pc:${m}`, lock: `pcl:${m}`, sends: `pcs:${m}`, binding: m };
+    return { hash: `pc:${m}`, lock: `pcl:${m}`, sends: `pcs:${m}`, wrong: `pcw:${m}`, binding: m };
   }
 
   private codeMac(phone: string, purpose: Purpose, code: string): string {
@@ -117,16 +135,20 @@ export class PhoneChecks {
     const s = this.slot(phone, purpose, scope);
     const r = (await this.redis.eval(
       SEND,
-      3,
+      4,
       s.hash,
       s.lock,
       s.sends,
+      // one count an address, whatever the purpose and the scope
+      `pcd:${this.keys.mac("phone-check-day", phone)}`,
       this.now(),
       this.codeMac(phone, purpose, code),
       CODE_VALIDITY_MS,
       CODE_RESEND_DELAY_MS,
       CODE_MAX_SENDS,
       CODE_SEND_WINDOW_MS,
+      CODE_MAX_SENDS_PER_DAY,
+      CODE_SEND_DAY_MS,
     )) as [string, number, number?];
     if (r[0] === "ok") return { ok: true, expiresAt: Number(r[1]), resendAt: Number(r[2]) };
     return { ok: false, retryAfterMs: Number(r[1]) };
@@ -138,16 +160,19 @@ export class PhoneChecks {
     const now = this.now();
     const r = (await this.redis.eval(
       VERIFY,
-      3,
+      4,
       s.hash,
       s.lock,
       verifiedKey(checkId),
+      s.wrong,
       now,
       this.codeMac(phone, purpose, code),
       CODE_MAX_ATTEMPTS,
       CODE_LOCK_MS,
       CODE_VERIFIED_WINDOW_MS,
       s.binding,
+      CODE_MAX_WRONG,
+      CODE_WRONG_WINDOW_MS,
     )) as [string, number?];
     switch (r[0]) {
       case "ok":
