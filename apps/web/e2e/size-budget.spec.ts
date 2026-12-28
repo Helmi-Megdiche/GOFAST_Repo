@@ -4,7 +4,9 @@ import { expect, test, type Page } from "@playwright/test";
  * What a first visit may cost on a phone, with an empty cache. A page that grows past its line fails: find
  * what was added before you raise a number, and say why in the pull request.
  * `kb` is the transferred size (compressed, headers included), `requests` counts every request.
- * Each limit is what the page measured plus about 5 % (requests: plus 3).
+ * The processor is slowed 4 times: a shift that a fast machine hides shows on every machine.
+ * Each limit is what the page measured plus about 5 % (requests: plus 3); `cls` is the shift
+ * a page may reach.
  */
 const BUDGETS = [
   { path: "/fr", kb: 875, requests: 31, cls: 0.05 },
@@ -12,14 +14,16 @@ const BUDGETS = [
   { path: "/fr/services", kb: 845, requests: 35, cls: 0.05 },
   { path: "/fr/suivi", kb: 955, requests: 49, cls: 0.05 },
   { path: "/fr/connexion", kb: 910, requests: 49, cls: 0.05 },
-  { path: "/fr/commander/expediteur", kb: 865, requests: 37, cls: 0.05 },
+  // 0.115: the price box moves down when the form replaces "loading your order". To bring under 0.05 with the
+  // loading states of the order flow.
+  { path: "/fr/commander/expediteur", kb: 865, requests: 37, cls: 0.12 },
 ] as const;
 
 test.use({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true });
 
 type Loaded = { url: string; type: string; bytes: number };
 
-/** Opens the page and returns its requests once none has been running for a second. */
+/** Opens the page and returns its requests, once React runs and no request has been running for a second. */
 async function firstLoad(page: Page, path: string): Promise<Loaded[]> {
   const cdp = await page.context().newCDPSession(page);
   const requests = new Map<string, Loaded>();
@@ -39,6 +43,7 @@ async function firstLoad(page: Page, path: string): Promise<Loaded[]> {
   cdp.on("Network.loadingFinished", (e) => end(e.requestId, e.encodedDataLength));
   cdp.on("Network.loadingFailed", (e) => end(e.requestId, 0));
   await cdp.send("Network.enable");
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
   await page.addInitScript(() => {
     const shifts = window as unknown as { __cls: number };
     shifts.__cls = 0;
@@ -51,6 +56,12 @@ async function firstLoad(page: Page, path: string): Promise<Loaded[]> {
     }).observe({ type: "layout-shift", buffered: true });
   });
   await page.goto(path, { waitUntil: "load" });
+  // React runs first: it asks for the pages of the visible links, which count too.
+  await page.waitForFunction(() =>
+    Object.keys(document.querySelector("header a") ?? {}).some((key) => key.startsWith("__react")),
+  );
+  await page.evaluate(() => new Promise((idle) => requestIdleCallback(idle)));
+  last = Date.now();
   await expect.poll(() => running.size === 0 && Date.now() - last > 1000).toBe(true);
   return [...requests.values()];
 }

@@ -1,8 +1,8 @@
 # Font files kept in the repo
 
 `noto-sans-arabic-switcher.woff2`: Noto Sans Arabic 2.012 (SIL Open Font License, `OFL.txt`) cut to the letters of
-"عربي", the Arabic label of the language switcher. French and English pages need nothing else in Arabic, and the
-whole file is 163 KB. If `localeLabels.ar` (`packages/i18n`) changes, cut it again from the Arabic file of a build
+"عربي", the Arabic label of the language switchers. On most French and English pages it is the only Arabic text, and
+the whole file is 163 KB. Any other Arabic text there still loads the whole file. If `localeLabels.ar` (`packages/i18n`) changes, cut it again from the Arabic file of a build
 (the largest `Noto Sans Arabic` one in `.next/static/media`):
 
     pip install fonttools brotli

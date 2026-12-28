@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { localeLabels, switcherOrder, type Locale } from "@fastgo/i18n";
 import { cn, LanguageSwitcher } from "@fastgo/ui";
 import { Link, usePathname } from "@/i18n/navigation";
+import { arabicLabelFont } from "./arabic-label-font";
 
 type Variant = "on-dark" | "on-light";
 
@@ -67,13 +68,7 @@ function Switcher({ variant, search }: { variant: Variant; search: string }) {
               profilePort().saveLocaleIfSignedIn(item.code as Locale),
             );
           }}
-          // Elsewhere than on an Arabic page, a small file with the letters of this one word (app/fonts.ts).
-          className={cn(
-            className,
-            item.code === "ar" &&
-              locale !== "ar" &&
-              "font-[family-name:var(--font-inter),var(--font-arabic-switcher),var(--font-arabic),sans-serif]",
-          )}
+          className={cn(className, arabicLabelFont(item.code, locale))}
         >
           {children}
         </Link>
