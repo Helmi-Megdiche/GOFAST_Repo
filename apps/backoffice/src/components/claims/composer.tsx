@@ -63,11 +63,12 @@ export function Composer({
   const closed = !ticket.can_act;
   const gone = closed && !text && !error && !files.files.length;
   const wasGone = useRef(gone);
-  /** The focus is in the box, or was until a send disabled what had it. */
+  /** The box was the last to have the focus, before a send disabled what had it, or the person went to another window. */
   const inBox = useRef(false);
   useEffect(() => {
     // Only then: the page must not move under a person who is reading.
-    if (gone && !wasGone.current && inBox.current) onCleared();
+    const lost = inBox.current && document.activeElement === document.body;
+    if (gone && !wasGone.current && lost) onCleared();
     if (gone) inBox.current = false;
     wasGone.current = gone;
   }, [gone, onCleared]);
@@ -131,7 +132,8 @@ export function Composer({
       className="flex flex-col gap-3 border-t border-line pt-4"
       onFocus={() => (inBox.current = true)}
       onBlur={(e) => {
-        if (!e.target.matches(":disabled")) inBox.current = false;
+        const stays = e.target.matches(":disabled") || document.activeElement === e.target;
+        if (!stays) inBox.current = false;
       }}
     >
       {/* After a lost answer the same message can still be sent again: these would say the opposite. */}
