@@ -79,7 +79,7 @@ export function useHeldFocus({ busy, locked }: { busy: boolean; locked: boolean 
       if (to instanceof HTMLElement && to.isConnected) to.focus();
     };
     restore();
-    // Once more after the next frame: the browser drops the focus of a disabled field late, on its own time.
+    // Once more after the next frame, as a precaution: the focus stayed lost once in CI (#721), cause unknown.
     let timer: ReturnType<typeof setTimeout> | undefined;
     const frame = requestAnimationFrame(() => {
       timer = setTimeout(restore, 0);

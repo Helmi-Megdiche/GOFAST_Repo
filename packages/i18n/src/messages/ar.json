@@ -4604,7 +4604,8 @@
         "submit": "تسجيل",
         "sending": "جارٍ التسجيل…",
         "done": "تم تسجيل الدفعة.",
-        "fileHint": "اختياري. PDF أو JPEG أو PNG، بحد أقصى 5 ميغابايت."
+        "fileHint": "اختياري. PDF أو JPEG أو PNG، بحد أقصى 5 ميغابايت.",
+        "startOver": "إفراغ النموذج"
       },
       "emptyInvoice": "لا توجد دفعة مسجّلة على هذه الفاتورة.",
       "dateMethod": "<date></date> · {method}",

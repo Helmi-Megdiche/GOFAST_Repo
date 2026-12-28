@@ -763,7 +763,7 @@ test("R202 R608 A21: after a lost answer a new payment starts only once the list
   await expect(reference).toBeDisabled();
   await expect(reference).toHaveValue("VIR-713");
   // Starting over waits for the list too.
-  await form.getByRole("button", { name: "Actualiser la liste" }).click();
+  await form.getByRole("button", { name: "Vider le formulaire" }).click();
   await expect(page.getByRole("heading", { name: "Derniers règlements" })).toBeFocused();
   await expect(unread).toBeVisible();
   await expect(reference).toHaveValue("");
@@ -799,7 +799,7 @@ test("R202 R608 A21: starting over after a lost answer shows the whole list, wha
   const saved = page.locator("tr[data-payment]").filter({ hasText: "VIR-714" });
   await expect(saved).toHaveCount(0);
   await checkPage(page, LOCALES[0]!);
-  await form.getByRole("button", { name: "Actualiser la liste" }).click();
+  await form.getByRole("button", { name: "Vider le formulaire" }).click();
   await expect(saved).toHaveCount(1);
   await expect(form.getByLabel("Référence")).toBeEnabled();
   await expect(form.getByLabel("Numéro de facture")).toHaveValue("FAC-2026-0000012");
