@@ -1,5 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { FIRST_CODE, MORNING, SECOND_CODE, openForm } from "./helpers";
+import { expect, test } from "./texts";
 
 /**
  * PR #5, group D: a careless or hostile customer on the order flow and the sign-in (mock data,

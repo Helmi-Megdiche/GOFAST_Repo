@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./texts";
 
 test("/ goes to /fr, even when the browser prefers Arabic", async ({ browser }) => {
   const context = await browser.newContext({

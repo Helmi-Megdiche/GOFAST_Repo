@@ -1,6 +1,7 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { formatDateParts, messages } from "@fastgo/i18n";
 import { axe, endOrder, ENDED_AT, ENDED_STATES, LOCALES, noOverflow, shot } from "./helpers";
+import { expect, test } from "./texts";
 
 // SUI-02 (R406, T11): the recipient's personal link, on the mock. The fixture token is of the mock order FG-7K4M-2QXP (in transit, code 4827).
 const TOKEN = "Fx7kM2qPzR9tLw3NvB8cYa";

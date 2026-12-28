@@ -1,5 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { MORNING } from "./helpers";
+import { expect, test } from "./texts";
 
 /**
  * PR #5 round 3, task 1: a service chosen on W14 that one of the addresses stops offering after a

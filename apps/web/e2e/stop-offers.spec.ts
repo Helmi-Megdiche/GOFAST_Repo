@@ -1,6 +1,7 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { messages } from "@fastgo/i18n";
 import { axe, LOCALES, noOverflow, VIEWPORTS, watchCspViolations } from "./helpers";
+import { expect, test } from "./texts";
 
 // BO-18 (YB1): the link that stops the offers, on the mock.
 const TOKEN = "Fx7kM2qPzR9tLw3NvB8cYa";

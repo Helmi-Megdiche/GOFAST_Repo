@@ -1,5 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { LOCALES, MORNING, VIEWPORTS, checkPage, openForm } from "./helpers";
+import { expect, test } from "./texts";
 
 /** MER7 (PRO-02, PRO-04, PRO-05, PRO-09, P01): the merchant space on the mock data layer. Fake data. */
 

@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { LOCALES, VIEWPORTS, axe, checkPage, noOverflow, openForm, shot } from "./helpers";
+import { expect, test } from "./texts";
 
 /** MER8 (PRO-06): P09 on the mock data layer. Fixture accounts and fake data. */
 

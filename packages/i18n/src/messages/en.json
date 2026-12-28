@@ -2004,7 +2004,8 @@
       "open": "Open",
       "openOf": "Open {ref}",
       "more": "Load more",
-      "moreError": "The next page could not be loaded."
+      "moreError": "The next page could not be loaded.",
+      "rowLine": "<ref></ref>, <date></date>"
     },
     "new": {
       "title": "New claim",
@@ -2079,7 +2080,9 @@
       "foundOnHint": "The day you saw the damage or noticed that the parcel was missing.",
       "foundTime": "Time (if you know it)",
       "contact": "Contact GOFAST",
-      "reportedLate": "The time limit to report a loss or damage has passed. It runs from the delivery or from the day you noticed the problem. Your claim was not sent."
+      "reportedLate": "The time limit to report a loss or damage has passed. It runs from the delivery or from the day you noticed the problem. Your claim was not sent.",
+      "takePhoto": "Take a photo",
+      "photoPreparing": "Preparing the photo…"
     },
     "rules": {
       "title": "Good to know",
@@ -11534,8 +11537,7 @@
     "help": {
       "title": "Help and claims",
       "write": "Write to us",
-      "requests": "Your requests",
-      "claimLine": "<ref></ref>, <date></date>"
+      "requests": "Your requests"
     }
   },
   "cashReceipt": {
