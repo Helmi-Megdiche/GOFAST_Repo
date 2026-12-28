@@ -75,7 +75,7 @@ CodPayoutFields:
       description: How many parcels the payout pays. A parcel is on one payout only (cahier data model, `cod_payouts`).
     collected_millimes:
       $ref: "common.yaml#/Money"
-      description: The sum of the parcels' COD collected from the recipients. It is the merchant's money, never FastGo revenue (R708).
+      description: The sum of the lines' `collected_millimes`. It is the merchant's money, never FastGo revenue (R708).
     fees_millimes:
       $ref: "common.yaml#/Money"
       description: >-
@@ -131,7 +131,8 @@ CodPayoutLine:
       description: The COD asked on the order.
     collected_millimes:
       $ref: "common.yaml#/Money"
-      description: What the driver collected from the recipient (FIN-06). It may differ from `cod_millimes`, with the driver's reason.
+      description: >-
+        What the driver collected from the recipient (FIN-06), at most `cod_millimes` (#734). It may be less, with the driver's reason.
     fee_millimes:
       $ref: "common.yaml#/Money"
       description: The parcel's fee (0, Helmi 21 Dec 2026; see `fees_millimes`).
@@ -185,7 +186,7 @@ CodBalanceItem:
     parcel_count: { type: integer, minimum: 1 }
     collected_millimes:
       $ref: "common.yaml#/Money"
-      description: The COD collected on these parcels, before fees and deductions.
+      description: The COD collected on these parcels, at most the COD of each (#734), before fees and deductions.
 CodBalance:
   type: object
   description: >-
@@ -220,7 +221,7 @@ CodBalance:
       $ref: "common.yaml#/Money"
       description: >-
         COD collected by the drivers whose cash session is not counted yet, at the time of the read (A23 "Encore chez les livreurs").
-        It is on no payout until the cashier counts it.
+        It is the cash they declared, a surplus included (#734), and is on no payout until the cashier counts it.
     transferred_month_millimes:
       $ref: "common.yaml#/Money"
       description: The net of the payouts whose `transferred_on` is in the current month in Africa/Tunis (A23 "Reversé en").
