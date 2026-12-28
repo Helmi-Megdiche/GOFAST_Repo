@@ -16,7 +16,7 @@ import { readsExpenses } from "./fleet-view";
 import { canReadCompany } from "./merchants";
 import { readsPurchases } from "./purchases";
 import { canOpen, type ShellRole } from "./nav";
-import { UNAVAILABLE_REFUSALS, unavailableRefusalOf, type UnavailableRefusal } from "./unavailable";
+import { endsAttempt, unavailableRefusalOf, type UnavailableRefusal } from "./unavailable";
 
 // GES-02 (DR31, screen A28): the documents library. Who reads, adds and removes each kind is data of packages/domain; the API checks again.
 
@@ -273,7 +273,7 @@ export function uploadFieldOf(refusal: DocumentRefusal | "unavailable") {
 
 /** R202: while nothing is decided the retry keeps its key, so the server replays a stored answer. */
 export const keepsDocumentKey = (refusal: DocumentRefusal | "unavailable"): boolean =>
-  ["unavailable", "busy", "rateLimited", ...UNAVAILABLE_REFUSALS].includes(refusal);
+  refusal === "unavailable" || refusal === "rateLimited" || !endsAttempt(refusal);
 
 /** An expiry date the form does not send: typed in part (the value then reads ""), or with a year of more than four digits. */
 export const badExpiry = (value: string, badInput: boolean): boolean =>

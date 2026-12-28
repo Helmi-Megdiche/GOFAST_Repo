@@ -23,7 +23,9 @@ import {
   type DocumentRefusal,
   type FileTextProblem,
 } from "@/lib/documents";
+import { unsureAfter } from "@/lib/unavailable";
 import { useSession } from "../session";
+import { StepFields } from "../step-fields";
 import { LinkSearch } from "./link-search";
 
 const MAX_MB = String(CLAIM_ATTACHMENT_MAX_BYTES / (1024 * 1024));
@@ -33,7 +35,8 @@ type Missing = { link?: boolean; file?: boolean };
 
 /**
  * "Ajouter" (DR31). It stays mounted, so the Idempotency-Key of each upload whose answer was lost is used again for the same kind, link,
- * date and file (R202). A file the rule refuses is never sent.
+ * date and file (R202). While an earlier send may have stored the file the fields are locked: another value would be a second document. A
+ * file the rule refuses is never sent.
  */
 export function AddDocumentDialog({
   open,
@@ -64,6 +67,7 @@ export function AddDocumentDialog({
   const [problem, setProblem] = useState<Problem | null>(null);
   const [missing, setMissing] = useState<Missing>({});
   const [busy, setBusy] = useState(false);
+  const [unsure, setUnsure] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
 
   // A file the rule refuses, said at once.
@@ -79,6 +83,7 @@ export function AddDocumentDialog({
     setFile(null);
     setProblem(null);
     setMissing({});
+    setUnsure(false);
   }
 
   async function submit() {
@@ -112,8 +117,11 @@ export function AddDocumentDialog({
     }
     if (answer.status === "unauthorized") return reload();
     const said = answer.status === "refused" ? answer.refusal : "unavailable";
-    if (said === "unavailable") lost.current = true;
-    if (!keepsDocumentKey(said)) keys.current.done(fingerprint);
+    const kept = keepsDocumentKey(said);
+    const mayBeStored = unsureAfter(false, said) || (unsure && kept);
+    if (mayBeStored) lost.current = true;
+    setUnsure(mayBeStored);
+    if (!kept) keys.current.done(fingerprint);
     setProblem(said);
   }
 
@@ -149,14 +157,18 @@ export function AddDocumentDialog({
           <Button type="submit" variant="ghost" disabled={busy}>
             {t("form.cancel")}
           </Button>
-          <Button onClick={() => void submit()} disabled={busy} aria-busy={busy}>
+          <Button id="document-send" onClick={() => void submit()} disabled={busy} aria-busy={busy}>
             {busy ? t("form.sending") : t("form.submit")}
           </Button>
         </>
       }
     >
       {open ? (
-        <fieldset disabled={busy} className="flex min-w-0 flex-col gap-4 text-start">
+        <StepFields
+          step={{ busy, unsure }}
+          send="document-send"
+          className="flex flex-col gap-4 text-start"
+        >
           <Field label={t("form.kind")} required>
             <Select
               value={kind}
@@ -216,7 +228,7 @@ export function AddDocumentDialog({
             }}
           />
           {problem && at === null ? <Alert tone="error">{text(problem)}</Alert> : null}
-        </fieldset>
+        </StepFields>
       ) : null}
     </Dialog>
   );

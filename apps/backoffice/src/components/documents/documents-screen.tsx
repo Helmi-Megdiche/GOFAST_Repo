@@ -52,6 +52,7 @@ import { useRead } from "../orders/use-read";
 import { useSession } from "../session";
 import { AddDocumentDialog } from "./add-dialog";
 import { useAddressFilters } from "../use-address-filters";
+import { useCheckList } from "../use-check-list";
 import { useSearchField } from "../use-search-field";
 
 /** A28 (GES-02, DR31). The address holds the chip (`vue`) and the search (`q`). */
@@ -99,6 +100,10 @@ function Documents({ role }: { role: ShellRole }) {
     reload();
   };
 
+  const showAll = () => go({ view: "all", q: "" }, "replace");
+  // R202: after a lost answer the list is read whole before a new form opens.
+  const { held, check } = useCheckList({ read: answer?.status === "ok", reload, clear: showAll });
+
   if (answer?.status === "forbidden") return <ForbiddenPage />;
   const kinds = addableKinds(role);
   return (
@@ -109,7 +114,9 @@ function Documents({ role }: { role: ShellRole }) {
           kinds.length ? (
             <span ref={addBox} className="contents">
               <Button
+                aria-disabled={held || undefined}
                 onClick={() => {
+                  if (held) return;
                   setDone(null);
                   setAdding(true);
                 }}
@@ -212,13 +219,13 @@ function Documents({ role }: { role: ShellRole }) {
           kinds={kinds}
           onClose={(stale) => {
             setAdding(false);
-            if (stale) reload();
+            if (stale) check();
           }}
           onAdded={() => {
             setAdding(false);
             setDone("added");
             // The newest document is first on the unfiltered list.
-            go({ view: "all", q: "" }, "replace");
+            showAll();
             reload();
           }}
         />

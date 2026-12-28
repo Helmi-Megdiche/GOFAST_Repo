@@ -28,7 +28,7 @@ export function useRead<T extends { status: string }>(
   key: string,
   live?: readonly string[],
   when?: LiveFilter,
-): { answer: T | null; reload: () => void; refresh: () => void } {
+): { answer: T | null; reload: () => void; refresh: () => Promise<boolean> } {
   const { client, reload: reloadSession } = useSession();
   const [done, setDone] = useState<{ key: string; answer: T } | null>(null);
   const [round, setRound] = useState(0);
@@ -71,39 +71,56 @@ export function useRead<T extends { status: string }>(
   // The reads are numbered: an older answer never replaces a newer one.
   const asked = useRef(0);
   const applied = useRef({ read: 0, at: "", ok: false });
+  /** Who asked for the next quiet read. */
+  const waiting = useRef<((shown: boolean) => void)[]>([]);
 
   useEffect(() => {
     const mine = scope.current;
     const read = ++asked.current;
     const isQuiet = quiet.current;
     quiet.current = false;
-    void load(client).then((answer) => {
-      if (scope.current !== mine || read < applied.current.read) return;
+    const askers = waiting.current;
+    waiting.current = [];
+    /** True when the screen shows this read, or a newer good one. */
+    const show = (answer: T): boolean => {
+      if (scope.current !== mine) return false;
+      if (read < applied.current.read) return applied.current.ok;
       let shown = answer;
       if (answer.status === "unauthorized") {
         if (!askedFor.has(key)) {
           askedFor.add(key);
           reloadSession();
-          return;
+          return false;
         }
         shown = { status: "unavailable" } as T;
       } else askedFor.delete(key);
       const at = `${key}#${round}`;
       const ok = shown.status === "ok";
-      if (isQuiet && !ok && applied.current.at === at && applied.current.ok) return;
+      if (isQuiet && !ok && applied.current.at === at && applied.current.ok) return false;
       applied.current = { read, at, ok };
       setDone({ key: at, answer: shown });
+      return ok;
+    };
+    void load(client).then((answer) => {
+      const shown = show(answer);
+      askers.forEach((tell) => tell(shown));
     });
     // `load` is rebuilt by the caller on each render; `key` says when the read really changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client, key, round, tick, reloadSession]);
 
   const reload = useCallback(() => setRound((n) => n + 1), []);
-  // A quiet read asked by the screen itself (a timer): like a live event, but at once.
-  const refresh = useCallback(() => {
-    quiet.current = true;
-    setTick((n) => n + 1);
-  }, []);
+  // A quiet read asked by the screen itself (a timer): like a live event, but at once. Resolves with false when it could not be read, as the
+  // answer on screen is then an older one.
+  const refresh = useCallback(
+    () =>
+      new Promise<boolean>((resolve) => {
+        waiting.current.push(resolve);
+        quiet.current = true;
+        setTick((n) => n + 1);
+      }),
+    [],
+  );
   return {
     answer: done && done.key === `${key}#${round}` ? done.answer : null,
     reload,

@@ -4,6 +4,7 @@ import { messages } from "@fastgo/i18n";
 import {
   LOCALES,
   VIEWPORTS,
+  axe,
   alertOf,
   apiError,
   checkPage,
@@ -881,6 +882,9 @@ test("BO-03 A03 the history says who made each step, and only the kind when ther
 // ZB7 BO-08 (A03 "Note interne"): the staff's notes, for everyone who opens the order (DR03).
 
 const NOTES_TEXT = messages.fr.backoffice.orders.detail.notes;
+const UNCONFIRMED = messages.fr.backoffice.fleet.errors.unsure;
+const startOver = (page: Page) =>
+  noteCard(page).getByRole("button", { name: messages.fr.backoffice.payments.form.startOver });
 const noteCard = (page: Page) => page.getByRole("region", { name: NOTES_TEXT.title, exact: true });
 const noteField = (page: Page) => noteCard(page).getByRole("textbox", { name: NOTES_TEXT.label });
 const addButton = (page: Page) => noteCard(page).getByRole("button", { name: NOTES_TEXT.add });
@@ -1030,7 +1034,7 @@ for (const [name, reply, message] of [
   ["busy", refused(409, "STATE_CONFLICT", "request", "busy"), NOTES_TEXT.errors.busy],
   ["forbidden", refused(403, "ACCESS_DENIED"), NOTES_TEXT.errors.forbidden],
   ["not found", refused(404, "NOT_FOUND"), NOTES_TEXT.errors.notFound],
-  ["unavailable", refused(503, "PROVIDER_UNAVAILABLE"), NOTES_TEXT.errors.unavailable],
+  ["unavailable", refused(503, "PROVIDER_UNAVAILABLE"), UNCONFIRMED],
 ] as const) {
   test(`ZB7 A03 ${name} from the API is said in words and keeps the text`, async ({ page }) => {
     await openNotes(page, { post: () => reply });
@@ -1046,12 +1050,71 @@ test("ZB7 A03 a cut keeps the text, and the retry sends the same key", async ({ 
   const { api } = await openNotes(page, { post: (_call, n) => (n === 0 ? "abort" : added) });
   await noteField(page).fill("Appeler avant.");
   await addButton(page).click();
-  await expect(noteCard(page).getByRole("alert")).toContainText(NOTES_TEXT.errors.unavailable);
+  await expect(noteCard(page).getByRole("alert")).toContainText(UNCONFIRMED);
   await expect(noteField(page)).toHaveValue("Appeler avant.");
   await addButton(page).click();
   await expect(noteField(page)).toHaveValue("");
   const [first, second] = posts(api).map((c) => c.headers["idempotency-key"]);
   expect(second).toBe(first);
+});
+
+test("ZB7 A03 R202 a note whose answer was lost cannot change, and the retry adds no second one", async ({
+  page,
+}) => {
+  // Cut, then a 403, which says nothing about the first send.
+  const { api } = await openNotes(page, {
+    post: (_call, n) => (n === 0 ? "abort" : n === 1 ? refused(403, "FORBIDDEN") : added),
+  });
+  await expect(startOver(page)).toHaveCount(0);
+  await noteField(page).fill("Appeler avant.");
+  await addButton(page).click();
+  for (const said of [UNCONFIRMED, NOTES_TEXT.errors.forbidden]) {
+    await expect(noteCard(page).getByRole("alert")).toContainText(said);
+    await expect(noteField(page)).toBeDisabled();
+    await expect(noteField(page)).toHaveValue("Appeler avant.");
+    await expect(addButton(page)).toBeFocused();
+    expect(await axe(page), "axe violations").toEqual([]);
+    await addButton(page).click();
+  }
+  await expect(noteField(page)).toHaveValue("");
+  await expect(noteField(page)).toBeEnabled();
+  await expect(startOver(page)).toHaveCount(0);
+  expect(posts(api)).toHaveLength(3);
+  expect(new Set(posts(api).map((c) => c.headers["idempotency-key"])).size).toBe(1);
+});
+
+test("ZB7 A03 R202 a note whose answer was lost is cleared only once the notes have been read", async ({
+  page,
+}) => {
+  let down = false;
+  const { api, state } = await openNotes(page, {
+    notes: [],
+    post: (_call, n) => (n === 0 ? "abort" : added),
+    read: () => (down ? { status: 503, body: "" } : undefined),
+  });
+  await noteField(page).fill("Appeler avant.");
+  await addButton(page).click();
+  await expect(noteField(page)).toBeDisabled();
+  state.notes = [{ ...NOTES[0]!, text: "Appeler avant." }];
+  down = true;
+  await startOver(page).click();
+  await expect(noteCard(page).getByRole("alert").last()).toContainText(NOTES_TEXT.error);
+  await expect(noteField(page)).toHaveValue("Appeler avant.");
+  await expect(noteField(page)).toBeDisabled();
+  await expect(startOver(page)).toBeFocused();
+  down = false;
+  await startOver(page).click();
+  await expect(noteCard(page).getByRole("listitem")).toContainText("Appeler avant.");
+  await expect(noteField(page)).toHaveValue("");
+  await expect(noteField(page)).toBeEnabled();
+  await expect(noteCard(page).getByRole("alert")).toHaveCount(0);
+  await expect(noteCard(page).getByRole("heading")).toBeFocused();
+  await noteField(page).fill("Autre note.");
+  await addButton(page).click();
+  await expect(noteField(page)).toHaveValue("");
+  const keys = posts(api).map((c) => c.headers["idempotency-key"]);
+  expect(keys).toHaveLength(2);
+  expect(keys[1]).not.toBe(keys[0]);
 });
 
 test("ZB7 A03 a lost answer shows the shared notice and keeps the text", async ({ page }) => {
@@ -1162,10 +1225,10 @@ test("ZB7 A03 R202 a cut note keeps its message and its key across a confirm", a
   const { api } = await openReceived(page, (n) => (n === 0 ? "abort" : added));
   await noteField(page).fill("Une seule fois");
   await addButton(page).click();
-  await expect(noteCard(page).getByRole("alert")).toContainText(NOTES_TEXT.errors.unavailable);
+  await expect(noteCard(page).getByRole("alert")).toContainText(UNCONFIRMED);
   await confirmOrder(page, api);
   await expect(noteField(page)).toHaveValue("Une seule fois");
-  await expect(noteCard(page).getByRole("alert")).toContainText(NOTES_TEXT.errors.unavailable);
+  await expect(noteCard(page).getByRole("alert")).toContainText(UNCONFIRMED);
   await addButton(page).click();
   await expect(noteField(page)).toHaveValue("");
   const keys = noteSends(api).map((c) => c.headers["idempotency-key"]);

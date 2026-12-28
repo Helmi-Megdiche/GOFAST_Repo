@@ -104,7 +104,7 @@ export function ExpensesTab({
   const [correcting, setCorrecting] = useState<FleetExpense | null>(null);
   const [attaching, setAttaching] = useState<FleetExpense | null>(null);
   const [done, setDone] = useState<{ what: Done; seq: number } | null>(null);
-  const changed = (read = refresh) => {
+  const changed = (read: () => void = refresh) => {
     read();
     onChanged();
   };

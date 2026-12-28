@@ -115,7 +115,7 @@ function MileageCard({
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<MileageReading | null>(null);
   const [done, setDone] = useState<{ what: "added" | "removed"; seq: number } | null>(null);
-  const changed = (read = refresh) => {
+  const changed = (read: () => void = refresh) => {
     read();
     onChanged();
   };

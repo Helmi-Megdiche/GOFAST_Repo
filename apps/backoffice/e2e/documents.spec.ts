@@ -497,8 +497,12 @@ test("add: a lost answer keeps the key, also after the dialog is opened again; a
   await addButton(page).click();
   await chooseDriver(page);
   await pick(page, onDisk);
-  // The same content, the same key; then another date.
+  // The same content, the same key; then another date, on a new form.
   await attempt();
+  await dialog(page).getByRole("button", { name: "Annuler" }).click();
+  await addButton(page).click();
+  await chooseDriver(page);
+  await pick(page, onDisk);
   await dialog(page)
     .getByLabel(/Date d'expiration/)
     .fill("2027-05-01");
@@ -567,18 +571,75 @@ test("add: the active option is scrolled into view", async ({ page }) => {
   await expect(options.last()).toBeInViewport({ ratio: 0.9 });
 });
 
-test("add: closing after a lost answer reads the list again, also after a field was changed", async ({
-  page,
-}) => {
+test("add: closing after a lost answer reads the list again", async ({ page }) => {
   const api = await openAdd(page);
   api.uploadAnswers = ["abort"];
   await ready(page);
   await submit(page).click();
   await expect(dialog(page)).toContainText(UNSURE);
-  await expiryBox(page).fill("2027-05-01");
   const before = api.lists.length;
   await dialog(page).getByRole("button", { name: "Annuler" }).click();
   await expect.poll(() => api.lists.length).toBe(before + 1);
+});
+
+test("R202 add: after a lost answer nothing can change, and the retry adds no second document", async ({
+  page,
+}) => {
+  const api = await openAdd(page);
+  // Stored but the answer lost, then a 429 and a 403, which say nothing about the first send.
+  api.uploadAnswers = ["lost", { status: 429 }, { status: 403 }];
+  await ready(page);
+  const open = dialog(page).locator("input:enabled, select:enabled");
+  await expect(open).not.toHaveCount(0);
+  await submit(page).click();
+  await expect(dialog(page)).toContainText(UNSURE);
+  for (let sends = 1; sends <= 3; sends++) {
+    await expect(submit(page)).toBeEnabled();
+    expect(api.uploads).toHaveLength(sends);
+    await expect(open).toHaveCount(0);
+    await expect(dialog(page).getByRole("button", { name: "Changer de fichier" })).toBeDisabled();
+    await expect(submit(page)).toBeFocused();
+    if (sends === 1) await checkPage(page, LOCALES[0]!);
+    await submit(page).click();
+    if (sends < 3) await expect.poll(() => api.uploads.length).toBe(sends + 1);
+  }
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(rows(page)).toHaveCount(5);
+  expect(new Set(api.uploads.map((u) => u.key)).size).toBe(1);
+});
+
+test("R202 add: closed after a lost answer, no filter hides the document and no form opens until the list is read", async ({
+  page,
+}) => {
+  const api = await library(page, "hr");
+  await page.goto("/fr/documents?q=zzz");
+  await expect(rows(page)).toHaveCount(0);
+  await addButton(page).click();
+  // A proxy's 503: the document may be stored.
+  api.uploadAnswers = [{ status: 503 }];
+  await ready(page);
+  await submit(page).click();
+  await expect(expiryBox(page)).toBeDisabled();
+  let down = true;
+  await page.route(/\/v1\/documents(\?|$)/, (route) =>
+    down && route.request().method() === "GET"
+      ? route.fulfill({ status: 503, body: "" })
+      : route.fallback(),
+  );
+  await dialog(page).getByRole("button", { name: "Annuler" }).click();
+  const retry = page.locator("main").getByRole("button", { name: "Réessayer" });
+  await expect(retry).toBeVisible();
+  await expect(addButton(page)).toHaveAttribute("aria-disabled", "true");
+  await expect(addButton(page)).toBeFocused();
+  await addButton(page).click({ force: true });
+  await expect(dialog(page)).toHaveCount(0);
+  down = false;
+  await retry.click();
+  await expect(rows(page)).toHaveCount(4);
+  await addButton(page).click();
+  await expect(expiryBox(page)).toBeEnabled();
+  await expect(linkBox(page)).toHaveValue("");
+  await expect(dialog(page).getByRole("alert")).toHaveCount(0);
 });
 
 test("add: A lost, then B, then A again sends A's first key", async ({ page }, testInfo) => {
@@ -586,13 +647,15 @@ test("add: A lost, then B, then A again sends A's first key", async ({ page }, t
   writeFileSync(onDisk, BLANK_PNG);
   const api = await openAdd(page);
   api.uploadAnswers = ["abort", "abort", "abort"];
-  await chooseDriver(page);
-  await pick(page, onDisk);
   for (const [i, date] of ["", "2027-05-01", ""].entries()) {
+    if (i) await addButton(page).click();
+    await chooseDriver(page);
+    await pick(page, onDisk);
     await expiryBox(page).fill(date);
     await submit(page).click();
-    await expect.poll(() => api.uploads.length).toBe(i + 1);
-    await expect(submit(page)).toBeEnabled();
+    await expect(dialog(page)).toContainText(UNSURE);
+    expect(api.uploads).toHaveLength(i + 1);
+    await dialog(page).getByRole("button", { name: "Annuler" }).click();
   }
   const keys = api.uploads.map((u) => u.key);
   expect(keys[1]).not.toBe(keys[0]);
