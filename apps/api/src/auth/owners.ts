@@ -383,7 +383,7 @@ const CAMPAIGNS = new Set([
   "oneClickOfferOptOut",
 ]);
 
-/** #32 (WC11): the error a browser or an app reports. Public, and nothing to own. */
+/** #32: the error a browser or an app reports. Public, and nothing to own. */
 const CLIENT_ERRORS = new Set(["reportClientError"]);
 
 /**

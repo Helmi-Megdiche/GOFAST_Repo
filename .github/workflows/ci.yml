@@ -757,7 +757,7 @@ jobs:
         run: bash smoke/log-scan.sh smoke/smoke.env
 
       # The tests leave the worker stopped: that is the service that is down.
-      - name: A stopped service raises the alert, and a browser's error its own (WC8, WC11)
+      - name: A stopped service raises the alert, and a browser's error its own (WC8, WC12)
         timeout-minutes: 12
         working-directory: infra/compose
         run: bash smoke/watch.sh smoke/smoke.env

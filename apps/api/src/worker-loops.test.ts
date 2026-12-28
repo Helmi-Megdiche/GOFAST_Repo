@@ -662,7 +662,7 @@ describe("WC8: the loops report their passes", () => {
     await loops.stop();
   });
 
-  // #32 (WC11): a failed pass is also an error of the tracker; a busy database is not.
+  // #32: a failed pass is also an error of the tracker; a busy database is not.
   it.each([
     ["57014", ["Error 57014 in sms"]],
     [undefined, ["Error in sms"]],
