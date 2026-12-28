@@ -1,0 +1,117 @@
+import { expect, test, type Page } from "@playwright/test";
+
+/**
+ * What a first visit may cost on a phone, with an empty cache. A page that grows past its line fails: find
+ * what was added before you raise a number, and say why in the pull request.
+ * `kb` is the transferred size (compressed, headers included), `requests` counts every request.
+ * Each limit is what the page measured plus about 5 % (requests: plus 3).
+ */
+const BUDGETS = [
+  { path: "/fr", kb: 875, requests: 31, cls: 0.05 },
+  { path: "/ar", kb: 1100, requests: 32, cls: 0.05 },
+  { path: "/fr/services", kb: 845, requests: 35, cls: 0.05 },
+  { path: "/fr/suivi", kb: 955, requests: 49, cls: 0.05 },
+  { path: "/fr/connexion", kb: 910, requests: 49, cls: 0.05 },
+  { path: "/fr/commander/expediteur", kb: 865, requests: 37, cls: 0.05 },
+] as const;
+
+test.use({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true });
+
+type Loaded = { url: string; type: string; bytes: number };
+
+/** Opens the page and returns its requests once none has been running for a second. */
+async function firstLoad(page: Page, path: string): Promise<Loaded[]> {
+  const cdp = await page.context().newCDPSession(page);
+  const requests = new Map<string, Loaded>();
+  const running = new Set<string>();
+  let last = Date.now();
+  cdp.on("Network.requestWillBeSent", ({ requestId, request, type }) => {
+    requests.set(requestId, { url: request.url, type: type ?? "Other", bytes: 0 });
+    running.add(requestId);
+    last = Date.now();
+  });
+  const end = (requestId: string, bytes: number) => {
+    const request = requests.get(requestId);
+    if (request) request.bytes = bytes;
+    running.delete(requestId);
+    last = Date.now();
+  };
+  cdp.on("Network.loadingFinished", (e) => end(e.requestId, e.encodedDataLength));
+  cdp.on("Network.loadingFailed", (e) => end(e.requestId, 0));
+  await cdp.send("Network.enable");
+  await page.addInitScript(() => {
+    const shifts = window as unknown as { __cls: number };
+    shifts.__cls = 0;
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries() as (PerformanceEntry & {
+        value: number;
+        hadRecentInput: boolean;
+      })[])
+        if (!entry.hadRecentInput) shifts.__cls += entry.value;
+    }).observe({ type: "layout-shift", buffered: true });
+  });
+  await page.goto(path, { waitUntil: "load" });
+  await expect.poll(() => running.size === 0 && Date.now() - last > 1000).toBe(true);
+  return [...requests.values()];
+}
+
+for (const budget of BUDGETS) {
+  test(`size budget of a first visit: ${budget.path}`, async ({ page }) => {
+    const requests = await firstLoad(page, budget.path);
+    const kb = Math.round(requests.reduce((sum, r) => sum + r.bytes, 0) / 1024);
+    const cls = await page.evaluate(() => (window as unknown as { __cls: number }).__cls);
+    const heaviest = [...requests]
+      .sort((a, b) => b.bytes - a.bytes)
+      .slice(0, 8)
+      .map((r) => `${Math.round(r.bytes / 1024)} KB ${r.type} ${new URL(r.url).pathname}`);
+    const seen = `${budget.path}: ${kb} KB, ${requests.length} requests, CLS ${cls.toFixed(3)}`;
+    console.log(seen);
+    const detail = [seen, ...heaviest].join("\n");
+    expect.soft(kb, detail).toBeLessThanOrEqual(budget.kb);
+    expect.soft(requests.length, detail).toBeLessThanOrEqual(budget.requests);
+    expect.soft(cls, detail).toBeLessThanOrEqual(budget.cls);
+  });
+}
+
+/** Family and style of each font file the page took, and how many files that was. */
+async function fontsOf(page: Page, path: string) {
+  const requests = await firstLoad(page, path);
+  const loaded = await loadedFonts(page);
+  return { files: requests.filter((r) => r.type === "Font").length, loaded };
+}
+
+const loadedFonts = (page: Page) =>
+  page.evaluate(async () => {
+    await document.fonts.ready;
+    return [...document.fonts]
+      .filter((f) => f.status === "loaded")
+      .map((f) => `${f.family.replaceAll('"', "")} ${f.style}`)
+      .sort();
+  });
+
+test("the home page loads only the font files its text uses", async ({ page }) => {
+  const { files, loaded } = await fontsOf(page, "/fr");
+  // One line per file: Poppins 700 and 800 italic (true italics, never slanted by the browser), 600 and 700.
+  expect(loaded).toEqual([
+    "Inter normal",
+    "JetBrains Mono normal",
+    "Poppins italic",
+    "Poppins italic",
+    "Poppins normal",
+    "Poppins normal",
+  ]);
+  // None was fetched for nothing.
+  expect(files).toBe(loaded.length);
+});
+
+test("the Arabic word of the language switcher does not load the whole Arabic font; other Arabic text does", async ({
+  page,
+}) => {
+  const { loaded } = await fontsOf(page, "/fr/commander/expediteur");
+  // Noto Sans Arabic here: the label has a letter its small file lacks. Cut it again (src/app/font-files/README.md).
+  expect(loaded.filter((f) => /arabic/i.test(f))).toEqual(["arabicSwitcher normal"]);
+
+  // A name or an address typed in Arabic on a French page keeps the site's Arabic font.
+  await page.getByRole("main").getByRole("textbox").first().fill("أمل بن صالح");
+  await expect.poll(() => loadedFonts(page)).toContain("Noto Sans Arabic normal");
+});

@@ -26,6 +26,7 @@ apps/web/
    │  └─ navigation.ts      Link, usePathname, useRouter, redirect: use these, not next/link
    ├─ app/
    │  ├─ fonts.ts           next/font: Poppins, Inter, JetBrains Mono, Noto Sans Arabic
+   │  ├─ font-files/        the small Arabic file of the language switcher, its licence, how to cut it again
    │  ├─ globals.css        Tailwind + @fastgo/ui theme, scans packages/ui for classes
    │  └─ [locale]/
    │     ├─ layout.tsx      <html lang dir> (the only place), fonts, intl provider, skip link. No chrome.
@@ -124,6 +125,7 @@ apps/web/
 
 - `next.config.ts` `headers()` sets on every page (not `/v1`, `/_next`, files with an extension): `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`. The CSP is enforced (#438): it stops outside scripts, connections, frames, plugins, `eval`, forms posting elsewhere and being framed. `'unsafe-inline'` in `script-src` is kept, provisional (24 Dec 2026): an inline script injected into a page still runs. Closing that needs a nonce through `proxy.ts`, as the back office does (#583); here it would make every public page dynamic.
 - Audience measurement (FE-09) needs no new origin: Matomo is served from this origin under `/stats/`, so the policy string is unchanged.
+- `e2e/size-budget.spec.ts` gives each of six pages a limit in KB, requests and layout shift for a first visit on a phone, and checks that no font file is loaded for nothing. When it fails, find what was added; raise a number only with the reason in the PR.
 - `e2e/security-headers.spec.ts` checks the exact policy string and that public pages, the order flow and the account pages log no violation (`watchCspViolations` in `e2e/helpers.ts`). A change to the policy changes that string too. A new external origin (map tiles, analytics, fonts) must be added to the right directive in the same PR, or the browser blocks it.
 - Import `z` from `@/lib/zod`, never from `"zod"` (ESLint `no-restricted-imports` fails otherwise): it turns zod's JIT off, because its `new Function` probe is reported as an `unsafe-eval` violation by the policy.
 

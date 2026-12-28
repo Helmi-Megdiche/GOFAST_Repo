@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { localeLabels, switcherOrder, type Locale } from "@fastgo/i18n";
-import { LanguageSwitcher } from "@fastgo/ui";
+import { cn, LanguageSwitcher } from "@fastgo/ui";
 import { Link, usePathname } from "@/i18n/navigation";
 
 type Variant = "on-dark" | "on-light";
@@ -67,7 +67,13 @@ function Switcher({ variant, search }: { variant: Variant; search: string }) {
               profilePort().saveLocaleIfSignedIn(item.code as Locale),
             );
           }}
-          className={className}
+          // Elsewhere than on an Arabic page, a small file with the letters of this one word (app/fonts.ts).
+          className={cn(
+            className,
+            item.code === "ar" &&
+              locale !== "ar" &&
+              "font-[family-name:var(--font-inter),var(--font-arabic-switcher),var(--font-arabic),sans-serif]",
+          )}
         >
           {children}
         </Link>
