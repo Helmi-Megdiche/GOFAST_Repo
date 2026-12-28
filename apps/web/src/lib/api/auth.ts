@@ -298,13 +298,16 @@ export function createApiAuth(
 
     async signOut() {
       try {
-        await client.DELETE("/v1/sessions");
+        const { response } = await client.DELETE("/v1/sessions");
+        // RV-31: any other answer leaves the cookie possibly valid.
+        if (response.status !== 204 && response.status !== 401) return { ok: false };
       } catch {
-        // The copy goes anyway: a failed DELETE must not leave a "signed in" page.
-      } finally {
-        signOut();
-        clearSessionCopy();
+        // A cut, the time limit, or an answer about a person who has left since (lib/api/client.ts).
+        return { ok: false };
       }
+      signOut();
+      clearSessionCopy();
+      return { ok: true };
     },
   };
 }

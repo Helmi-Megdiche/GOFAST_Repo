@@ -1841,7 +1841,8 @@
       "noscript": "This page needs JavaScript to show your space."
     },
     "signOut": "Sign out",
-    "closedName": "Closed account"
+    "closedName": "Closed account",
+    "signOutFailed": "Sign-out did not work. You are still signed in. Try again."
   },
   "invoices": {
     "status": {

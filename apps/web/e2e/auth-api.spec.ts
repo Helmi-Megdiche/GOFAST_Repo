@@ -1,7 +1,9 @@
 import { type Page, type Route } from "@playwright/test";
 import { expect, offContract, test } from "./contract";
 import { NOTIFICATIONS, apiError, uuid } from "./contract-fixtures";
-import { LOCALES, VIEWPORTS, checkPage } from "./helpers";
+import { LOCALES, VIEWPORTS, checkPage, shot } from "./helpers";
+import ar from "@fastgo/i18n/ar";
+import fr from "@fastgo/i18n/fr";
 
 /**
  * Sign-in, sign-up, phone code and password reset on the API adapter (#20, PR 4a).
@@ -353,6 +355,49 @@ test("sign-out: sends DELETE /v1/sessions, clears the copy, goes to sign-in", as
   expect(api.calls("DELETE /v1/sessions")).toHaveLength(1);
   expect(await copy(page)).toBeNull();
 });
+
+for (const locale of LOCALES) {
+  const text = locale.code === "fr" ? fr.account : ar.account;
+  test(`R101 sign-out: a failed DELETE says so, and the second press signs out (${locale.code})`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(VIEWPORTS[1]);
+    const api = await fakeApi(page);
+    api.state.me = me();
+    // The first DELETE is held, then fails; the next one reaches the fake.
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let tries = 0;
+    await page.route("**/v1/sessions", async (route) => {
+      tries += 1;
+      if (tries > 1) return route.fallback();
+      await held;
+      await route.fulfill({ status: 500, json: serverText(500) });
+    });
+    await page.goto(`/${locale.code}/compte`);
+    await expect.poll(() => copy(page)).not.toBeNull();
+    const button = page.getByRole("button", { name: text.signOut });
+    await button.click();
+    await expect(button).toHaveAttribute("aria-disabled", "true");
+    await button.click({ force: true });
+    release();
+    const alert = page.locator("main").getByRole("alert");
+    await expect(alert).toHaveText(text.signOutFailed);
+    await expect(button).toBeFocused();
+    await expect(page).toHaveURL(new RegExp(`/${locale.code}/compte$`));
+    expect(await copy(page)).not.toBeNull();
+    expect(tries).toBe(1);
+    await checkPage(page, locale, `sign-out-failed-${locale.code}-360`);
+    await page.emulateMedia({ colorScheme: "dark" });
+    await shot(page, `sign-out-failed-${locale.code}-360-dark`);
+
+    await button.click();
+    await expect(page).toHaveURL(new RegExp(`/${locale.code}/connexion$`));
+    expect(tries).toBe(2);
+    expect(api.calls("DELETE /v1/sessions")).toHaveLength(1);
+    expect(await copy(page)).toBeNull();
+  });
+}
 
 // ── Sign-up and the code ─────────────────────────────────────────────────────────────────────
 test("sign-up: the code step sends the phone, then the account, with e-mail null", async ({

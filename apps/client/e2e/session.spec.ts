@@ -38,6 +38,7 @@ test("APP-01 no network at start keeps the session", async ({ page }) => {
 for (const [name, answer] of [
   ["answered", { status: 204 }],
   ["lost", "lost"],
+  ["a 500", { status: 500 }],
 ] as const) {
   test(`APP-01 sign-out ends the session, its answer ${name}`, async ({ page }) => {
     const api = await fakeApi(page);

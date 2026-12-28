@@ -62,6 +62,7 @@ native-speaker review before release (CLAUDE.md).
 | `account.pro.slots.lastDeliveries` | آخر عمليات التسليم | Dernières livraisons | [ ] |
 | `account.pro.title` | مساحة التاجر | Espace commerçant | [ ] |
 | `account.signOut` | تسجيل الخروج | Se déconnecter | [ ] |
+| `account.signOutFailed` | تعذّر تسجيل الخروج. جلستك ما زالت مفتوحة. أعد المحاولة. | La déconnexion n’a pas abouti. Votre session reste ouverte. Réessayez. | [ ] |
 | `addressBook.addresses.add` | إضافة | Ajouter | [ ] |
 | `addressBook.addresses.edit` | تعديل | Modifier | [ ] |
 | `addressBook.addresses.editLabel` | تعديل {label} | Modifier {label} | [ ] |

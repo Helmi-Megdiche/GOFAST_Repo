@@ -197,6 +197,8 @@ describe("APP-01 start, 401 and sign-out", () => {
     ["204", json(204)],
     ["401", json(401)],
     ["a lost answer", null],
+    ["a 500", json(500)],
+    ["a 503", json(503)],
   ])("APP-01 sign-out wipes the phone after %s", async (_name, answer) => {
     const s = await signedInBefore();
     if (answer) s.next(answer);

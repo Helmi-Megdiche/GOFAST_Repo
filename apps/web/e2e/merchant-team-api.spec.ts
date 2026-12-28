@@ -323,6 +323,20 @@ test("PRO-01: too many invites is an inline message; the form stays filled", asy
   await expect(row(page, "Amel Ben Ali")).toHaveCount(0);
 });
 
+// The removal ends every session of the person on the server, so no answer is needed to leave.
+test("R101 RV-33: removing oneself signs out even when DELETE /v1/sessions fails", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  api.plan("DELETE /v1/sessions", { status: 500, body: err(500) });
+  await openTeam(page);
+  await main(page).getByRole("button", { name: "Retirer Nour Hamdi" }).click();
+  await dialog(page).getByRole("button", { name: "Oui, retirer" }).click();
+  await expect(page).toHaveURL(/\/fr\/connexion/);
+  expect(api.calls("DELETE", "/v1/sessions")).toHaveLength(1);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("fg.mock.session"))).toBeNull();
+});
+
 test("EX12 PRO-01: a removed person is invited again and comes back", async ({ page }) => {
   const api = await fakeApi(page);
   api.state.members[1]!.password_set = true;
