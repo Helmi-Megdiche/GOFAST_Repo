@@ -240,6 +240,118 @@ else
   bad "On: caddy did not start"; tail -n 5 "$tmp/err.log"; stop
 fi
 
+# --- #703: secrets made elsewhere (a browser, Firebase, Google, a person): random values pass, an attack in the same field does not ------------
+# Fixed seeds, so a red run is red again. The values are drawn close to what trips a rule (two hyphens in a row, a signature that starts with a letter
+# of a listed file name): purely random ones would need about 13,000 calls for one refusal. Prints "<field> <refused> <sent>".
+cat > "$tmp/secrets.py" <<'PY'
+import base64, http.client, json, random, string, sys
+url = string.ascii_letters + string.digits + "-_"
+def text(r, n, alphabet=url): return "".join(r.choice(alphabet) for _ in range(n))
+def hyphens(r, value, start=0):
+    i = r.randrange(start, len(value) - 1); return value[:i] + "--" + value[i + 2:]
+def part(o): return base64.urlsafe_b64encode(json.dumps(o, ensure_ascii=False).encode()).rstrip(b"=").decode()
+def google(r):
+    head = part({"alg": "RS256", "kid": text(r, 40, "0123456789abcdef"), "typ": "JWT"})
+    body = part({"iss": "https://accounts.google.com", "sub": text(r, 21, string.digits), "email": "test@example.com", "name": r.choice(["Test Fake", "سلمى", "Éléonore"]), "iat": r.randrange(2**31)})
+    return head + "." + body + "." + r.choice(["nsr", "NsR", "CVS", "cVs", text(r, 3)]) + hyphens(r, text(r, 339))
+def password(r): return text(r, 16, string.ascii_letters + string.digits + "!@#$%^&*-_=+;:,.?'\"<>()|`~/\\ ")
+key = lambda r: "B" + r.choice("ABCDEFGHIJKLMNOP") + hyphens(r, text(r, 85))
+FIELDS = {
+    "push-auth": ("/v1/me/push-subscriptions", lambda r: {"endpoint": "https://fcm.googleapis.com/fcm/send/" + hyphens(r, text(r, 152)), "keys": {"p256dh": key(r), "auth": hyphens(r, text(r, 22))}}),
+    "push-token": ("/v1/me/push-devices", lambda r: {"token": hyphens(r, text(r, 22))}),
+    "push-token-long": ("/v1/me/push-devices", lambda r: {"token": hyphens(r, text(r, 22)) + ":APA91b" + text(r, 134)}),
+    "google": ("/v1/sessions/google", lambda r: {"credential": google(r), "locale": "fr"}),
+    "password-sign-in": ("/v1/sessions", lambda r: {"identifier": "+21620123456", "password": password(r)}),
+    "password-staff": ("/v1/staff/sessions", lambda r: {"identifier": "test@example.com", "password": password(r), "code": "123456"}),
+    "password-sign-up": ("/v1/accounts", lambda r: {"name": "Test Fake", "password": password(r)}),
+    "password-reset": ("/v1/password-resets", lambda r: {"phone": "+21620123456", "new_password": password(r)}),
+    "password-invited": ("/v1/staff/invitations/accept", lambda r: {"password": password(r), "code": "123456"}),
+}
+c = http.client.HTTPConnection("localhost", int(sys.argv[1]), timeout=20)
+for name, (path, make) in FIELDS.items():
+    r = random.Random("703 " + name); refused = 0; n = int(sys.argv[2])
+    for _ in range(n):
+        c.request("POST", path, json.dumps(make(r)), {"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"})
+        a = c.getresponse(); a.read(); refused += a.status != 200
+    print(name, refused, n)
+PY
+if start On; then
+  while read -r f refused n; do
+    [ "$refused" = 0 ] && [ "$n" -gt 0 ] && ok "On: $f: $n random values pass" || bad "On: $f: $refused of $n random values refused"
+  done < <(python3 "$tmp/secrets.py" "$PORT" 400 || echo "secrets.py 1 0")
+  sleep 1
+  n=$(grep -c '^{' "$tmp/out.log"); [ "$n" = 0 ] && ! grep -q '\[id \\"9' "$tmp/err.log" && ok "On: none of these secrets is in the logs" || bad "On: $n audit lines for normal secrets"
+  # Each refusal below is what a wider exclusion would let through: another route, field, method, form of body, shape, count or rule.
+  # A: the value of a real refusal. SQL trips 942100 alone in the push fields, FILE trips 930120 alone in Google's, XSS another family.
+  A='8--AkCAGeniWMF4UZm-KNA'; SQL="1' OR 1=1--"; FILE=/home/x/.ssh/id_rsa; XSS='<script>alert(1)</script>'
+  G=eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiIxIn0.NsRabc-_d; Q=1%27%20OR%201%3D1--
+  sent() { code -X "${3:-POST}" -H "Content-Type: ${4:-application/json}" -d "$2" "$(U "$1")"; }
+  want() { local c; c=$(sent "${@:3}"); [ "$c" = "$1" ] && ok "On: $2 -> $1" || bad "On: $2 gave $c"; }
+  P=/v1/me/push-subscriptions
+  want 200 "a push secret with two hyphens" "$P" '{"keys":{"auth":"'"$A"'"}}'
+  want 403 "the same value in another field" "$P" '{"keys":{"auth":"x","other":"'"$A"'"}}'
+  want 403 "a push secret on another route" /v1/orders '{"keys":{"auth":"'"$A"'"}}'
+  want 403 "a push secret under the route" "$P/x" '{"keys":{"auth":"'"$A"'"}}'
+  want 403 "a push secret with another method" "$P" '{"keys":{"auth":"'"$A"'"}}' PUT
+  want 403 "a push secret in a form" "$P" "json.keys.auth=$A" POST application/x-www-form-urlencoded
+  want 403 "a push secret of 23 characters" "$P" '{"keys":{"auth":"'"${A}x"'"}}'
+  want 403 "SQL as a push secret" "$P" '{"keys":{"auth":"'"$SQL"'"}}'
+  want 403 "SQL on the second line of a push secret" "$P" '{"keys":{"auth":"'"AAAAAAAAAAAAAAAAAAAAAA\\n$SQL"'"}}'
+  want 403 "a script as a push secret" "$P" '{"keys":{"auth":"'"$XSS"'"}}'
+  want 403 "SQL as the endpoint, beside a push secret" "$P" '{"endpoint":"'"$SQL"'","keys":{"auth":"'"$A"'"}}'
+  want 403 "a push secret, and the field in the address" "$P?json.keys.auth=$Q" '{"keys":{"auth":"'"$A"'"}}'
+  P=/v1/me/push-devices
+  want 200 "an app's push token with two hyphens" "$P" '{"token":"'"$A"'"}'
+  want 200 "the same token when notifications are turned off" "$P" '{"token":"'"$A"'"}' DELETE
+  want 403 "a push token on another route" /v1/devices '{"token":"'"$A"'"}'
+  want 403 "a push token under the route" "$P/x" '{"token":"'"$A"'"}'
+  want 403 "a push token with another method" "$P" '{"token":"'"$A"'"}' PUT
+  want 403 "a push token in a form" "$P" "json.token=$A" POST application/x-www-form-urlencoded
+  want 403 "SQL as a push token" "$P" '{"token":"'"$SQL"'"}'
+  want 403 "SQL with percent signs as a push token" "$P" '{"token":"'"$Q"'"}'
+  want 403 "SQL on the second line of a push token" "$P" '{"token":"'"AAAAAAAAAAAAAAAAAAAAAA\\n$SQL"'"}'
+  want 403 "a file name of another rule as a push token" "$P" '{"token":"a.htaccess"}'
+  want 403 "SQL in another field, beside a push token" "$P" '{"token":"'"$A"'","other":"'"$SQL"'"}'
+  want 403 "a push token, and the field in the address" "$P?json.token=$Q" '{"token":"'"$A"'"}'
+  P=/v1/sessions/google
+  want 200 "a Google token whose signature starts with NsR" "$P" '{"credential":"'"$G"'"}'
+  want 403 "a Google token on another route" /v1/sessions '{"credential":"'"$G"'"}'
+  want 403 "a Google token under the route" "$P/x" '{"credential":"'"$G"'"}'
+  want 403 "a Google token with another method" "$P" '{"credential":"'"$G"'"}' PUT
+  want 403 "a Google token in a form" "$P" "json.credential=$G" POST application/x-www-form-urlencoded
+  want 403 "a file path as a Google token" "$P" '{"credential":"'"$FILE"'"}'
+  want 403 "a file name as a Google token" "$P" '{"credential":".htaccess"}'
+  want 403 "a file path on the first line of a Google token" "$P" '{"credential":"'"$FILE\\na.b.c"'"}'
+  want 403 "a file path on the second line of a Google token" "$P" '{"credential":"'"a.b.c\\n$FILE"'"}'
+  want 403 "a file path as the first part of a Google token" "$P" '{"credential":"/apache/conf.b.c"}'
+  want 403 "a value of another rule, in the shape of a Google token" "$P" '{"credential":"1--a.b.c"}'
+  want 403 "a file path in another field, beside a Google token" "$P" '{"credential":"'"$G"'","other":"'"$FILE"'"}'
+  want 403 "a Google token, and the field in the address" "$P?json.credential=.htaccess" '{"credential":"'"$G"'"}'
+  # a password: whatever it holds, on its five routes only
+  pass() { # field, routes...
+    local f="$1" p v; shift
+    for p in "$@"; do
+      for v in "$SQL" "$FILE" "$XSS" 'Zq7%00abc' 'Ab7)(k=9xQ' ';Su $iN && cat /etc/passwd' '%uff41' '<?php x' 'ftp://10.0.0.1/x' 'http://[::1]/' '.cookie;domain=' "$SQL$(printf 'a%.0s' $(seq 300))"; do
+        want 200 "a password on $p (${v:0:20})" "$p" '{"'"$f"'":"'"$v"'"}'
+      done
+      want 403 "SQL in another field, beside a password on $p" "$p" '{"identifier":"'"$SQL"'","'"$f"'":"'"$SQL"'"}'
+      want 403 "a password on $p, and the field in the address" "$p?json.$f=$Q" '{"'"$f"'":"x"}'
+      want 403 "a password of $p only in the address" "$p?json.$f=$Q" '{}'
+      want 403 "a password under $p" "$p/x" '{"'"$f"'":"'"$SQL"'"}'
+      want 403 "a password on $p with another method" "$p" '{"'"$f"'":"'"$SQL"'"}' PUT
+      want 403 "a password on $p in a form" "$p" "json.$f=$Q" POST application/x-www-form-urlencoded
+    done
+  }
+  pass password /v1/sessions /v1/staff/sessions /v1/accounts /v1/staff/invitations/accept
+  pass new_password /v1/password-resets
+  want 403 "a password field on another route" /v1/orders '{"password":"'"$SQL"'"}'
+  want 403 "a password field on the app's sign-in, which has none" /v1/app/sessions '{"password":"'"$SQL"'"}'
+  want 403 "a password field beside a Google token" /v1/sessions/google '{"password":"'"$SQL"'"}'
+  want 403 "new_password outside the reset" /v1/sessions '{"new_password":"'"$SQL"'"}'
+  want 403 "password on the reset" /v1/password-resets '{"password":"'"$SQL"'"}'
+  stop
+else bad "On (#703): caddy did not start"; tail -n 5 "$tmp/err.log"; stop; fi
+
 # --- a secret in a path (#185): the driver phone's device id, the recipient link's token, the way out of a campaign (BO-18) --------------------------------------
 # The app gets the whole address, the WAF blocks there like anywhere else, and no log line holds the secret: not Coraza's (many rules
 # log on their own), not the audit log, not Caddy's own.
