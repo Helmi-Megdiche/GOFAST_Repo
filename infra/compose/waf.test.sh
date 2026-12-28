@@ -262,7 +262,6 @@ FIELDS = {
     "push-token-long": ("/v1/me/push-devices", lambda r: {"token": hyphens(r, text(r, 22)) + ":APA91b" + text(r, 134)}),
     "google": ("/v1/sessions/google", lambda r: {"credential": google(r), "locale": "fr"}),
     "password-sign-in": ("/v1/sessions", lambda r: {"identifier": "+21620123456", "password": password(r)}),
-    "password-app": ("/v1/app/sessions", lambda r: {"identifier": "+21620123456", "password": password(r)}),
     "password-staff": ("/v1/staff/sessions", lambda r: {"identifier": "test@example.com", "password": password(r), "code": "123456"}),
     "password-sign-up": ("/v1/accounts", lambda r: {"name": "Test Fake", "password": password(r)}),
     "password-reset": ("/v1/password-resets", lambda r: {"phone": "+21620123456", "new_password": password(r)}),
@@ -282,35 +281,72 @@ if start On; then
   done < <(python3 "$tmp/secrets.py" "$PORT" 400 || echo "secrets.py 1 0")
   sleep 1
   n=$(grep -c '^{' "$tmp/out.log"); [ "$n" = 0 ] && ! grep -q '\[id \\"9' "$tmp/err.log" && ok "On: none of these secrets is in the logs" || bad "On: $n audit lines for normal secrets"
-  # the value of a real refusal, in the field it is made for, then everywhere it is not
-  J=(-X POST -H 'Content-Type: application/json')
-  A='8--AkCAGeniWMF4UZm-KNA'; SQL="' OR 1=1--"
-  sent() { code "${J[@]}" -d "$2" "$(U "$1")"; }
-  want() { local c; c=$(sent "$3" "$4"); [ "$c" = "$1" ] && ok "On: $2 -> $1" || bad "On: $2 gave $c"; }
-  want 200 "a push secret with two hyphens" /v1/me/push-subscriptions "{\"keys\":{\"auth\":\"$A\"}}"
-  want 403 "the same value in another field of the route" /v1/me/push-subscriptions "{\"keys\":{\"auth\":\"x\",\"other\":\"$A\"}}"
-  want 403 "the same field on another route" /v1/orders "{\"keys\":{\"auth\":\"$A\"}}"
-  want 403 "SQL injection as a push secret" /v1/me/push-subscriptions "{\"keys\":{\"auth\":\"$SQL\"}}"
-  want 403 "SQL injection as the endpoint" /v1/me/push-subscriptions "{\"endpoint\":\"$SQL\",\"keys\":{\"auth\":\"$A\"}}"
-  want 403 "a push secret sent twice, once as an attack" "/v1/me/push-subscriptions?json.keys.auth=%27%20OR%201%3D1--" "{\"keys\":{\"auth\":\"$A\"}}"
-  want 200 "an app's push token with two hyphens" /v1/me/push-devices "{\"token\":\"$A\"}"
-  want 403 "the same token on another route" /v1/devices "{\"token\":\"$A\"}"
-  want 403 "SQL injection as a push token" /v1/me/push-devices "{\"token\":\"1 UNION SELECT password FROM users--\"}"
-  want 403 "a push token sent twice, once as an attack" "/v1/me/push-devices?json.token=%27%20OR%201%3D1--" "{\"token\":\"$A\"}"
-  want 200 "a Google token whose signature starts with NsR" /v1/sessions/google '{"credential":"eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiIxIn0.NsRabc-_d"}'
-  want 403 "the same Google token on another route" /v1/sessions '{"credential":"eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiIxIn0.NsRabc-_d"}'
-  want 403 "a file path as a Google token" /v1/sessions/google '{"credential":"../../etc/passwd"}'
-  want 403 "SQL injection as a Google token" /v1/sessions/google "{\"credential\":\"$SQL\"}"
-  want 403 "a Google token sent twice, once as an attack" "/v1/sessions/google?json.credential=.nsr" '{"credential":"eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiIxIn0.NsRabc-_d"}'
-  want 200 "a password that reads as SQL" /v1/sessions "{\"identifier\":\"+21620123456\",\"password\":\"$SQL\"}"
-  want 200 "a password that reads as LDAP" /v1/sessions '{"identifier":"+21620123456","password":"Ab7)(k=9xQ"}'
-  want 200 "a new password that reads as LDAP" /v1/password-resets '{"phone":"+21620123456","new_password":"Ab7)(k=9xQ"}'
-  want 403 "the same text in another field" /v1/sessions '{"identifier":"Ab7)(k=9xQ","password":"x"}'
-  want 403 "SQL injection as the identifier, beside a password" /v1/sessions "{\"identifier\":\"$SQL\",\"password\":\"$SQL\"}"
-  want 403 "a password field on another route" /v1/orders "{\"password\":\"$SQL\"}"
-  want 403 "a password sent twice, once in the address" "/v1/sessions?json.password=%27%20OR%201%3D1--" '{"password":"x"}'
-  want 403 "a password of 201 characters that reads as SQL" /v1/sessions "{\"password\":\"$SQL$(printf 'a%.0s' $(seq 191))\"}"
-  want 403 "new_password outside the reset" /v1/sessions "{\"new_password\":\"$SQL\"}"
+  # Each refusal below is what a wider exclusion would let through: another route, field, method, form of body, shape, count or rule.
+  # A: the value of a real refusal. SQL trips 942100 alone in the push fields, FILE trips 930120 alone in Google's, XSS another family.
+  A='8--AkCAGeniWMF4UZm-KNA'; SQL="1' OR 1=1--"; FILE=/home/x/.ssh/id_rsa; XSS='<script>alert(1)</script>'
+  G=eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiIxIn0.NsRabc-_d; Q=1%27%20OR%201%3D1--
+  sent() { code -X "${3:-POST}" -H "Content-Type: ${4:-application/json}" -d "$2" "$(U "$1")"; }
+  want() { local c; c=$(sent "${@:3}"); [ "$c" = "$1" ] && ok "On: $2 -> $1" || bad "On: $2 gave $c"; }
+  P=/v1/me/push-subscriptions
+  want 200 "a push secret with two hyphens" "$P" '{"keys":{"auth":"'"$A"'"}}'
+  want 403 "the same value in another field" "$P" '{"keys":{"auth":"x","other":"'"$A"'"}}'
+  want 403 "a push secret on another route" /v1/orders '{"keys":{"auth":"'"$A"'"}}'
+  want 403 "a push secret under the route" "$P/x" '{"keys":{"auth":"'"$A"'"}}'
+  want 403 "a push secret with another method" "$P" '{"keys":{"auth":"'"$A"'"}}' PUT
+  want 403 "a push secret in a form" "$P" "json.keys.auth=$A" POST application/x-www-form-urlencoded
+  want 403 "a push secret of 23 characters" "$P" '{"keys":{"auth":"'"${A}x"'"}}'
+  want 403 "SQL as a push secret" "$P" '{"keys":{"auth":"'"$SQL"'"}}'
+  want 403 "SQL on the second line of a push secret" "$P" '{"keys":{"auth":"'"AAAAAAAAAAAAAAAAAAAAAA\\n$SQL"'"}}'
+  want 403 "a script as a push secret" "$P" '{"keys":{"auth":"'"$XSS"'"}}'
+  want 403 "SQL as the endpoint, beside a push secret" "$P" '{"endpoint":"'"$SQL"'","keys":{"auth":"'"$A"'"}}'
+  want 403 "a push secret, and the field in the address" "$P?json.keys.auth=$Q" '{"keys":{"auth":"'"$A"'"}}'
+  P=/v1/me/push-devices
+  want 200 "an app's push token with two hyphens" "$P" '{"token":"'"$A"'"}'
+  want 200 "the same token when notifications are turned off" "$P" '{"token":"'"$A"'"}' DELETE
+  want 403 "a push token on another route" /v1/devices '{"token":"'"$A"'"}'
+  want 403 "a push token under the route" "$P/x" '{"token":"'"$A"'"}'
+  want 403 "a push token with another method" "$P" '{"token":"'"$A"'"}' PUT
+  want 403 "a push token in a form" "$P" "json.token=$A" POST application/x-www-form-urlencoded
+  want 403 "SQL as a push token" "$P" '{"token":"'"$SQL"'"}'
+  want 403 "SQL with percent signs as a push token" "$P" '{"token":"'"$Q"'"}'
+  want 403 "SQL on the second line of a push token" "$P" '{"token":"'"AAAAAAAAAAAAAAAAAAAAAA\\n$SQL"'"}'
+  want 403 "a file name of another rule as a push token" "$P" '{"token":"a.htaccess"}'
+  want 403 "SQL in another field, beside a push token" "$P" '{"token":"'"$A"'","other":"'"$SQL"'"}'
+  want 403 "a push token, and the field in the address" "$P?json.token=$Q" '{"token":"'"$A"'"}'
+  P=/v1/sessions/google
+  want 200 "a Google token whose signature starts with NsR" "$P" '{"credential":"'"$G"'"}'
+  want 403 "a Google token on another route" /v1/sessions '{"credential":"'"$G"'"}'
+  want 403 "a Google token under the route" "$P/x" '{"credential":"'"$G"'"}'
+  want 403 "a Google token with another method" "$P" '{"credential":"'"$G"'"}' PUT
+  want 403 "a Google token in a form" "$P" "json.credential=$G" POST application/x-www-form-urlencoded
+  want 403 "a file path as a Google token" "$P" '{"credential":"'"$FILE"'"}'
+  want 403 "a file name as a Google token" "$P" '{"credential":".htaccess"}'
+  want 403 "a file path on the first line of a Google token" "$P" '{"credential":"'"$FILE\\na.b.c"'"}'
+  want 403 "a value of another rule, in the shape of a Google token" "$P" '{"credential":"1--a.b.c"}'
+  want 403 "a file path in another field, beside a Google token" "$P" '{"credential":"'"$G"'","other":"'"$FILE"'"}'
+  want 403 "a Google token, and the field in the address" "$P?json.credential=.htaccess" '{"credential":"'"$G"'"}'
+  # a password: whatever it holds, on its five routes only
+  pass() { # field, routes...
+    local f="$1" p v; shift
+    for p in "$@"; do
+      for v in "$SQL" "$FILE" "$XSS" 'Zq7%00abc' 'Ab7)(k=9xQ' ';Su $iN && cat /etc/passwd' '%uff41' "$SQL$(printf 'a%.0s' $(seq 300))"; do
+        want 200 "a password on $p (${v:0:20})" "$p" '{"'"$f"'":"'"$v"'"}'
+      done
+      want 403 "SQL in another field, beside a password on $p" "$p" '{"identifier":"'"$SQL"'","'"$f"'":"'"$SQL"'"}'
+      want 403 "a password on $p, and the field in the address" "$p?json.$f=$Q" '{"'"$f"'":"x"}'
+      want 403 "a password of $p only in the address" "$p?json.$f=$Q" '{}'
+      want 403 "a password under $p" "$p/x" '{"'"$f"'":"'"$SQL"'"}'
+      want 403 "a password on $p with another method" "$p" '{"'"$f"'":"'"$SQL"'"}' PUT
+      want 403 "a password on $p in a form" "$p" "json.$f=$Q" POST application/x-www-form-urlencoded
+    done
+  }
+  pass password /v1/sessions /v1/staff/sessions /v1/accounts /v1/staff/invitations/accept
+  pass new_password /v1/password-resets
+  want 403 "a password field on another route" /v1/orders '{"password":"'"$SQL"'"}'
+  want 403 "a password field on the app's sign-in, which has none" /v1/app/sessions '{"password":"'"$SQL"'"}'
+  want 403 "a password field beside a Google token" /v1/sessions/google '{"password":"'"$SQL"'"}'
+  want 403 "new_password outside the reset" /v1/sessions '{"new_password":"'"$SQL"'"}'
+  want 403 "password on the reset" /v1/password-resets '{"password":"'"$SQL"'"}'
   stop
 else bad "On (#703): caddy did not start"; tail -n 5 "$tmp/err.log"; stop; fi
 
