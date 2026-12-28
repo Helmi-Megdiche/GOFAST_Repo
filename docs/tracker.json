@@ -774,6 +774,29 @@
    ]
   },
   {
+   "id": "WC3",
+   "group": "jan15",
+   "title": "T59, two copies of the API and a Redis stop: live screens in the proof, calls shared by both copies, a clear 503 while Redis is down",
+   "state": "done",
+   "prs": [690, 693],
+   "note": "Passes on a full local stack (27 of 27 checks). The run that counts waits on the staging server"
+  },
+  {
+   "id": "WC10",
+   "group": "jan15",
+   "title": "Leftovers of that proof: a Redis that hangs is cut, the live channel recovers, the firewall no longer refuses a random session token, an upload error says its cause",
+   "state": "done",
+   "prs": [699, 700, 705, 701]
+  },
+  {
+   "id": "WC5",
+   "group": "jan15",
+   "title": "Driver app: cash amounts at their right size, and the cash asked after a failed last parcel (LIV-08, LIV-09)",
+   "state": "done",
+   "prs": [696],
+   "note": "To try on a real phone"
+  },
+  {
    "id": "INV1",
    "group": "invoicing",
    "title": "Invoice model and automatic invoice",
@@ -1969,6 +1992,14 @@
    "prs": [594]
   },
   {
+   "id": "ZC7",
+   "group": "merchants",
+   "title": "Thermal parcel labels, 100 x 150 mm (PRO-06)",
+   "state": "done",
+   "prs": [672],
+   "note": "Never printed on a real label printer"
+  },
+  {
    "id": "XC6",
    "group": "borest",
    "title": "Tracking notices by WhatsApp first, SMS as the fallback, on a fake (SUI-07)",
@@ -2025,6 +2056,20 @@
    "prs": [507]
   },
   {
+   "id": "QH1",
+   "group": "borest",
+   "title": "Phone order for a caller with no account, checked by an SMS code (BO-04, CMD-03)",
+   "state": "done",
+   "prs": [598]
+  },
+  {
+   "id": "FIX13",
+   "group": "borest",
+   "title": "Back never drops an unsaved edit without asking",
+   "state": "done",
+   "prs": [671]
+  },
+  {
    "id": "CLX3",
    "group": "clientextras",
    "title": "Add or change an e-mail, checked by a code",
@@ -2072,6 +2117,14 @@
    "title": "Erase the images of a proof of delivery after 12 months",
    "state": "done",
    "prs": [461]
+  },
+  {
+   "id": "WC7",
+   "group": "clientextras",
+   "title": "The deploy starts the audience measurement when its settings are given (FE-09)",
+   "state": "done",
+   "prs": [690],
+   "note": "Never started on a server"
   }
  ],
  "serverProofRows": [
@@ -2110,9 +2163,30 @@
    "why": "New keys are listed in packages/i18n/AR-REVIEW.md."
   },
   {
+   "on": "Helmi",
+   "what": "Yes or no: a password reset for staff",
+   "why": "The cahier says nothing for staff. Proposal: an Admin sends a new link, traced."
+  },
+  {
+   "on": "Helmi",
+   "what": "Yes or no: the two Android apps reach staging without the staging password",
+   "why": "Their own calls only, with fake data. Off until the answer (#678, #706)."
+  },
+  {
+   "on": "Helmi",
+   "what": "Company data after its last member closes the account",
+   "why": "R105 speaks of the person only: what happens to the company's address and pickup points.",
+   "issue": 682
+  },
+  {
    "on": "GOFAST",
    "what": "Cut-off times, parcel limits and forbidden objects",
    "why": "The time of each offer, the weight and size limit of each parcel type and the list, typed on A33. Until then the site shows [HEURE], [LIMITE] and [LISTE]."
+  },
+  {
+   "on": "GOFAST",
+   "what": "Payment provider and driver pay rule",
+   "why": "Online payment (CMD-09, APP-07, FIN-10) waits for a signed provider. The pay rule holds LIV-11, GES-06, part of GES-08 and the rows DR36 and T29."
   },
   {
    "on": "GOFAST",
