@@ -25,3 +25,8 @@
   --font-arabic: system-ui;
   --font-jetbrains-mono: ui-monospace;
 }
+
+/* The focused element is scrolled clear of the two sticky bars: the tab bar takes up to two rows with a large phone text (WC10). */
+html:has(#main + nav) {
+  scroll-padding-block: calc(3.5rem + var(--inset-top)) calc(12.5rem + var(--inset-bottom));
+}

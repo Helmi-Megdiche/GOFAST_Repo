@@ -148,4 +148,29 @@ for (const locale of LOCALES) {
       await wholePage(page);
       expect(await axe(page)).toEqual([]);
     });
+
+  test(`LIV-04 the keyboard focus is never behind the bars, largest text (${locale.code})`, async ({
+    page,
+  }) => {
+    await PAGES[1]!.open(page, locale);
+    await scaleText(page);
+    const controls = page.locator("#main").locator("a[href], button:enabled");
+    await controls.first().focus();
+    const hidden: string[] = [];
+    for (let i = 1; i < (await controls.count()); i++) {
+      await page.keyboard.press("Tab");
+      const behind = await page.evaluate(() => {
+        const { top, bottom } = document.activeElement!.getBoundingClientRect();
+        const header = document.querySelector("header")!.getBoundingClientRect();
+        const bar = document.querySelector("#main + nav")!.getBoundingClientRect();
+        // Taller than the space between the bars: its start is what must show.
+        const room = bar.top - header.bottom;
+        return top < header.bottom - 0.5 || (bottom - top <= room && bottom > bar.top + 0.5)
+          ? document.activeElement!.textContent!
+          : null;
+      });
+      if (behind !== null) hidden.push(behind);
+    }
+    expect(hidden).toEqual([]);
+  });
 }
