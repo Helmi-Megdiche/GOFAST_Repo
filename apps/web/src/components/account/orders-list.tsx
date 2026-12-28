@@ -358,7 +358,7 @@ function Results({
             {page.rows.map((row) => {
               const over = FINAL_ORDER_STATES.includes(row.status);
               return (
-                <Tr key={row.code} className={merchant ? "bg-surface" : undefined}>
+                <Tr key={row.code}>
                   <Td label={t("columns.code")} className={tight}>
                     <span>
                       <Ltr mono className={merchant ? "whitespace-nowrap" : undefined}>

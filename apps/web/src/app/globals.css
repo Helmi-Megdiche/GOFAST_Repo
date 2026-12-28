@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "@fastgo/ui/styles/theme.css";
+@import "./backdrop.css";
 
 /* Tailwind scans the shared UI package for class names. */
 @source "../../../../packages/ui/src";

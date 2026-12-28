@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import axeCore from "axe-core";
+import { bareTexts } from "./bare-text";
 import { spills } from "./spills";
 
 /** The accessibility check of the three e2e suites. One copy: three copies had drifted apart (#504, #515). */
@@ -28,7 +29,11 @@ async function stopTransitions(page: Page): Promise<void> {
   await page.evaluate(() => {
     if (document.adoptedStyleSheets.some((sheet) => "axe" in sheet)) return;
     const still = Object.assign(new CSSStyleSheet(), { axe: true });
-    still.replaceSync("*, *::before, *::after { transition: none !important }");
+    // The website's moving background (.bk) goes too: axe reads no contrast over a gradient, so every text on the page would be skipped.
+    // Its limits are in packages/ui/src/styles/contrast.test.ts, for each moment of the animation.
+    still.replaceSync(
+      "*, *::before, *::after { transition: none !important } .bk { display: none !important }",
+    );
     document.adoptedStyleSheets.push(still);
   });
 }
@@ -41,6 +46,7 @@ const setMode = (page: Page, mode: string) =>
 /**
  * WCAG 2.0 to 2.2, A and AA, plus the text that has the very colour of its background. The colours are read twice, in light and in dark
  * (ESP-07, T35): a finding of the second reading ends with "(other mode)". The page is given back in its own mode.
+ * On the website, also the texts on the moving background in a colour that has no limit there (./bare-text.ts).
  * Also the buttons and badges whose text goes past their edge ("text-spills", ./spills.ts): every page of every suite comes here.
  */
 export async function axe(page: Page): Promise<AxeFinding[]> {
@@ -50,11 +56,17 @@ export async function axe(page: Page): Promise<AxeFinding[]> {
   );
   const spilled = await spills(page);
   if (spilled.length > 0) findings.push({ id: "text-spills", impact: "serious", nodes: spilled });
+  const bare = async (id: string) => {
+    const nodes = await bareTexts(page);
+    if (nodes.length > 0) findings.push({ id, impact: "serious", nodes });
+  };
+  await bare("text-on-the-background");
   // No data-theme: a page of the check's own test, not one of our apps (theme.spec.ts of each app checks that it is there).
   const theme = await page.evaluate(() => document.documentElement.dataset.theme);
   if (!theme) return findings;
   await setMode(page, theme === "dark" ? "light" : "dark");
   const other = await read(page, (builder) => builder.withRules(["color-contrast"]));
+  await bare("text-on-the-background (other mode)");
   await setMode(page, theme);
   return [
     ...findings,

@@ -9,7 +9,7 @@ import { Card, Container, Section } from "@fastgo/ui";
 export function AuthCard({ children, wide }: { children: ReactNode; wide?: boolean }) {
   const t = useTranslations("auth");
   return (
-    <Section tone="tint" compact>
+    <Section tone="tint" compact data-calm="">
       {/* Container has its own max width (cn does not merge classes), so the card width is set inside. */}
       <Container>
         <Card

@@ -98,6 +98,15 @@
   --fg-google-border: #747775;
   --fg-google-ink: #1f1f1f;
 
+  /* The moving background of the website (apps/web backdrop.css). --fg-street-*: the text on it. contrast.test.ts holds the limits. */
+  --fg-street: #eaedf2;
+  --fg-street-warm: rgb(240 114 30 / 0.1);
+  --fg-street-cool: rgb(58 124 196 / 0.08);
+  --fg-street-light: #f0721e;
+  --fg-street-muted: #4d5664;
+  --fg-street-link: #8a3f07;
+  --fg-street-success: #115a28;
+
   /* Behind an open dialog or menu. */
   --fg-scrim: rgb(27 32 42 / 0.6);
   /* What floats over the page. A shadow does not show on a dark page: there it is a line. */
@@ -169,6 +178,14 @@
     --fg-solid: #3b4352;
     --fg-bar: #aeb7c4;
     --fg-bar-past: #7a8392;
+
+    --fg-street: #1a212c;
+    --fg-street-warm: rgb(240 114 30 / 0.13);
+    --fg-street-cool: rgb(76 140 214 / 0.13);
+    --fg-street-light: #ffa366;
+    --fg-street-muted: #b8c1cd;
+    --fg-street-link: #ffad78;
+    --fg-street-success: #79d695;
 
     --fg-scrim: rgb(0 0 0 / 0.65);
     --fg-shadow-card: 0 0 0 1px #566072;

@@ -206,7 +206,7 @@ function Breakdown({
           </THead>
           <TBody>
             {rows.map((row) => (
-              <Tr key={row.key} className="bg-surface">
+              <Tr key={row.key}>
                 <Td label={column} className={`${tight} font-semibold`}>
                   <span className="min-w-0">{row.name}</span>
                 </Td>

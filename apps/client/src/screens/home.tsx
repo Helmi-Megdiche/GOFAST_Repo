@@ -255,7 +255,7 @@ function InProgress({ session }: { session: Session }) {
       key={row.code}
       href={`/compte/commandes/${row.code}`}
       data-inverse
-      className="flex flex-col gap-3 rounded-xl bg-inverse p-4 text-on-inverse"
+      className="flex flex-col gap-3 rounded-xl border border-hero-edge bg-hero p-4 text-on-inverse"
     >
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm">

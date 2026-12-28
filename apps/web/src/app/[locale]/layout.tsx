@@ -6,8 +6,11 @@ import { getMessages, getTranslations, setRequestLocale } from "next-intl/server
 import { localeDir } from "@fastgo/i18n";
 import { PWA_THEME_COLOR, THEME_SCRIPT, ThemeSync } from "@fastgo/ui";
 import { AnswerLost } from "@/components/answer-lost";
+import { Backdrop } from "@/components/backdrop";
 import { clientMessages } from "@/i18n/client-messages";
 import { routing } from "@/i18n/routing";
+import { MotionSync } from "@/components/motion-toggle";
+import { MOTION_SCRIPT } from "@/lib/motion";
 import { SITE_URL } from "@/lib/seo";
 import { fontVariables } from "../fonts";
 import "../globals.css";
@@ -53,10 +56,12 @@ export default async function LocaleLayout({ children, params }: Props) {
     <html lang={locale} dir={localeDir(locale)} className={fontVariables} suppressHydrationWarning>
       <head>
         {/* Light or dark before the first paint (ESP-07): it writes data-theme on <html>, hence suppressHydrationWarning. */}
-        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT + ";" + MOTION_SCRIPT }} />
       </head>
       <body>
+        <Backdrop />
         <ThemeSync />
+        <MotionSync />
         <a
           href="#main"
           className="sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-surface focus:px-4 focus:py-2 focus:text-ink"
