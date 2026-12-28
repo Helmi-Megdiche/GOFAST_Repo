@@ -223,8 +223,8 @@ test.describe("R902: the language", () => {
     expect(Object.keys(before).length).toBeGreaterThan(0);
 
     await openProfile(page);
-    await page.getByRole("checkbox", { name: "Offres GOFAST" }).click();
-    await expect(page.getByRole("checkbox", { name: "Offres GOFAST" })).toBeChecked();
+    await page.getByRole("checkbox", { name: "Offres Apex Express" }).click();
+    await expect(page.getByRole("checkbox", { name: "Offres Apex Express" })).toBeChecked();
     await expect(main(page).getByText("Enregistré.")).toBeVisible();
     const prefs = async () => (await table(page, "fg.mock.accounts"))["acc-customer"].notifications;
     const chosen = await prefs();

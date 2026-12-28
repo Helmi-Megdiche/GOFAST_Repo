@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import fr from "@fastgo/i18n/messages/fr.json";
+import fr from "@fastgo/i18n/fr";
 import {
   answered,
   call,

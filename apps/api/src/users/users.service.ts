@@ -1,3 +1,4 @@
+import { BRAND } from "@fastgo/i18n/brand";
 import { randomToken } from "../auth/random-token.ts";
 import type { components } from "@fastgo/contract";
 import { PASSWORD_MIN_LENGTH } from "@fastgo/domain";
@@ -194,7 +195,7 @@ export class UsersService {
       email: found.email,
       role: found.role,
       expires_at: found.expiresAt.toISOString(),
-      otpauth_uri: otpauthUri({ secret, account: found.email, issuer: "GOFAST" }),
+      otpauth_uri: otpauthUri({ secret, account: found.email, issuer: BRAND.short }),
       secret: base32Encode(secret),
     };
   }

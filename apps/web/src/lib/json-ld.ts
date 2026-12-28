@@ -1,8 +1,9 @@
+import { BRAND } from "@fastgo/i18n/brand";
 import type { Locale } from "@fastgo/i18n";
 
 /** Brand name is not a translated text. No address, phone, tax id, hours or prices: they wait on GOFAST. */
-const NAME = "GOFAST";
-const LOGO_PATH = "/brand/logo-light.png";
+const NAME = BRAND.name;
+const LOGO_PATH = "/brand/logo-light.svg";
 
 type Node = {
   "@type": "Organization" | "WebSite" | "Service" | "BreadcrumbList";

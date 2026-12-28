@@ -1,8 +1,8 @@
 import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
-import ar from "@fastgo/i18n/messages/ar.json";
-import en from "@fastgo/i18n/messages/en.json";
-import fr from "@fastgo/i18n/messages/fr.json";
+import ar from "@fastgo/i18n/ar";
+import en from "@fastgo/i18n/en";
+import fr from "@fastgo/i18n/fr";
 import { waitText } from "./wait";
 
 const tr = (locale: "fr" | "en" | "ar", messages: object) => {

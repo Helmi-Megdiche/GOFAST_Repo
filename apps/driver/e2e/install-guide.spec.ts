@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { LOCALES, checkScreen, text } from "./helpers";
+import { brandText } from "@fastgo/i18n/brand";
 
 // LIV-01 ZC2 (mockup IP01): a home-screen app's storage is apart from Safari's, so an iPhone is told to install before registering.
 
@@ -11,9 +12,11 @@ const IPHONE =
 const install = (locale: string) =>
   (
     JSON.parse(
-      readFileSync(
-        path.resolve(import.meta.dirname, `../../../packages/i18n/src/messages/${locale}.json`),
-        "utf8",
+      brandText(
+        readFileSync(
+          path.resolve(import.meta.dirname, `../../../packages/i18n/src/messages/${locale}.json`),
+          "utf8",
+        ),
       ),
     ) as { install: { continue: string; iphone: { share: string; home: string; add: string } } }
   ).install;

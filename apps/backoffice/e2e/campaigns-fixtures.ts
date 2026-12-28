@@ -16,9 +16,9 @@ const NAMES: Record<string, string> = {
 
 export const TEXTS = {
   sms: {
-    fr: "GOFAST : -20 % sur vos envois cette semaine !",
-    ar: "GOFAST: تخفيض 20٪ على إرسالياتكم هذا الأسبوع!",
-    en: "GOFAST: 20% off your deliveries this week!",
+    fr: "Apex Express : -20 % sur vos envois cette semaine !",
+    ar: "Apex Express: تخفيض 20٪ على إرسالياتكم هذا الأسبوع!",
+    en: "Apex Express: 20% off your deliveries this week!",
   },
   email: {
     fr: { subject: "Cette semaine, -20 % sur vos envois", body: "Bonjour,\n\nProfitez-en." },

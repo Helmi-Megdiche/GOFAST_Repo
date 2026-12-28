@@ -2,19 +2,20 @@ import { cn } from "../lib/cn";
 
 /**
  * The logo files are served by the app from /brand (apps/web/public/brand).
- * Intrinsic size 657 x 135 (PNG until the SVG source arrives). Never mirrored in RTL.
+ * 657 x 135. The wordmark is provisional, drawn by us until the company sends its own file; the box is the one of
+ * the first logo. Never mirrored in RTL.
  */
 export type LogoVariant = "on-dark" | "on-light";
 
 const FILES: Record<LogoVariant, string> = {
-  "on-dark": "logo-dark.png",
-  "on-light": "logo-light.png",
+  "on-dark": "logo-dark.svg",
+  "on-light": "logo-light.svg",
 };
 
 export function Logo({
   variant = "on-light",
   basePath = "/brand",
-  alt = "GOFAST",
+  alt = "Apex Express Delivery",
   className,
 }: {
   /**

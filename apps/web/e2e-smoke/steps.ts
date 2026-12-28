@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { devices, expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
-import fr from "@fastgo/i18n/messages/fr.json";
+import fr from "@fastgo/i18n/fr";
 import {
   answered,
   call,

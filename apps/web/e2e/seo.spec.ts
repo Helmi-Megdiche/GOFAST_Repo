@@ -68,7 +68,7 @@ for (const locale of ["fr", "ar"]) {
     expect(types).toEqual(["Organization", "WebSite"]);
     const site = data["@graph"][1];
     expect(site.inLanguage).toBe(locale);
-    expect(data["@graph"][0].logo).toMatch(/^https?:\/\/.+\/brand\/logo-light\.png$/);
+    expect(data["@graph"][0].logo).toMatch(/^https?:\/\/.+\/brand\/logo-light\.svg$/);
   });
 }
 
@@ -87,7 +87,7 @@ for (const locale of ["fr", "ar"]) {
     expect(crumbs["@type"]).toBe("BreadcrumbList");
     expect(crumbs.itemListElement).toHaveLength(3);
     await expect(page.locator("h1")).toBeVisible();
-    await expect(page).toHaveTitle(/GOFAST/);
+    await expect(page).toHaveTitle(/Apex Express Delivery/);
   });
 
   test(`FE-08 offer page has one valid Service and breadcrumb JSON-LD in ${locale}`, async ({

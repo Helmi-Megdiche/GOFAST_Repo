@@ -36,7 +36,7 @@ final class Order_Screen {
 	public static function add_box() {
 		$screens = array_unique( array( 'shop_order', wc_get_page_screen_id( 'shop-order' ) ) );
 		foreach ( $screens as $screen ) {
-			add_meta_box( 'gofast-delivery', 'GOFAST', array( __CLASS__, 'box' ), $screen, 'side', 'high' );
+			add_meta_box( 'gofast-delivery', '__BRAND_SHORT__', array( __CLASS__, 'box' ), $screen, 'side', 'high' );
 		}
 	}
 
@@ -75,9 +75,9 @@ final class Order_Screen {
 		Settings_Page::city( 'gofast_city', 'gofast_city', (string) $order->get_meta( Sender::CITY ), false );
 		echo '</p>';
 		if ( Sender::needs_check( $order ) ) {
-			echo '<p><label><input type="checkbox" name="gofast_checked" value="1"> ' . esc_html__( 'I looked in my GOFAST space: this order is not there', 'gofast-delivery' ) . '</label></p>';
+			echo '<p><label><input type="checkbox" name="gofast_checked" value="1"> ' . esc_html__( 'I looked in my __BRAND_SHORT__ space: this order is not there', 'gofast-delivery' ) . '</label></p>';
 		}
-		echo '<p class="description">' . esc_html__( 'To send it, choose "Send to GOFAST" in the order actions.', 'gofast-delivery' ) . '</p>';
+		echo '<p class="description">' . esc_html__( 'To send it, choose "Send to __BRAND_SHORT__" in the order actions.', 'gofast-delivery' ) . '</p>';
 	}
 
 	/**
@@ -105,7 +105,7 @@ final class Order_Screen {
 		echo '<p><strong>' . esc_html__( 'New price after weighing', 'gofast-delivery' ) . '</strong><br><bdi dir="ltr">' . esc_html( Text::money( $new['total'] ) ) . '</bdi></p>';
 		echo '<p class="description">' . esc_html(
 			'refused' === $new['status']
-				? __( 'The new price is refused. Nothing more is charged, the parcel stays at GOFAST and GOFAST will contact you.', 'gofast-delivery' )
+				? __( 'The new price is refused. Nothing more is charged, the parcel stays at __BRAND_SHORT__ and __BRAND_SHORT__ will contact you.', 'gofast-delivery' )
 				: __( 'The delivery waits for your answer. Choose it in the order actions.', 'gofast-delivery' )
 		) . '</p>';
 		echo '<input type="hidden" name="gofast_price_seen" value="' . esc_attr( (string) $new['total'] ) . '">';
@@ -134,9 +134,9 @@ final class Order_Screen {
 			case 'refused':
 				return __( 'Not sent', 'gofast-delivery' );
 			case 'unknown':
-				return __( 'To check at GOFAST', 'gofast-delivery' );
+				return __( 'To check at __BRAND_SHORT__', 'gofast-delivery' );
 			default:
-				return __( 'Not sent to GOFAST', 'gofast-delivery' );
+				return __( 'Not sent to __BRAND_SHORT__', 'gofast-delivery' );
 		}
 	}
 
@@ -168,16 +168,16 @@ final class Order_Screen {
 			return $actions;
 		}
 		if ( Sender::can_send( $order ) ) {
-			$actions['gofast_send'] = __( 'Send to GOFAST', 'gofast-delivery' );
+			$actions['gofast_send'] = __( 'Send to __BRAND_SHORT__', 'gofast-delivery' );
 		}
 		if ( 'sent' === $order->get_meta( Sender::STATE ) ) {
-			$actions['gofast_refresh'] = __( 'Read the GOFAST status', 'gofast-delivery' );
+			$actions['gofast_refresh'] = __( 'Read the __BRAND_SHORT__ status', 'gofast-delivery' );
 		}
 		$new = Sender::open_price( $order );
 		if ( $new ) {
-			$actions['gofast_accept_price'] = __( 'Accept the new GOFAST price', 'gofast-delivery' );
+			$actions['gofast_accept_price'] = __( 'Accept the new __BRAND_SHORT__ price', 'gofast-delivery' );
 			if ( 'pending' === $new['status'] ) {
-				$actions['gofast_refuse_price'] = __( 'Refuse the new GOFAST price', 'gofast-delivery' );
+				$actions['gofast_refuse_price'] = __( 'Refuse the new __BRAND_SHORT__ price', 'gofast-delivery' );
 			}
 		}
 		return $actions;
@@ -200,7 +200,7 @@ final class Order_Screen {
 	 */
 	public static function refresh( \WC_Order $order ) {
 		if ( ! Sender::sync_now( $order->get_id() ) ) {
-			$order->add_order_note( __( 'The GOFAST status could not be read. Try again in a few minutes.', 'gofast-delivery' ) );
+			$order->add_order_note( __( 'The __BRAND_SHORT__ status could not be read. Try again in a few minutes.', 'gofast-delivery' ) );
 		}
 	}
 
@@ -246,7 +246,7 @@ final class Order_Screen {
 	 * @return array
 	 */
 	public static function columns( $columns ) {
-		$columns['gofast'] = 'GOFAST';
+		$columns['gofast'] = '__BRAND_SHORT__';
 		return $columns;
 	}
 

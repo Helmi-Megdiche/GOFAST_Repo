@@ -2,7 +2,7 @@ import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
 import { describe, expect, it, vi } from "vitest";
-import fr from "@fastgo/i18n/messages/fr.json";
+import fr from "@fastgo/i18n/fr";
 import { CancelPlacedOrder } from "./cancel-placed-order";
 
 let claims = true;

@@ -1,8 +1,8 @@
 import { formatDate, formatMillimes, formatMonth } from "@fastgo/i18n/format";
 import type { Locale } from "@fastgo/i18n/locales";
-import ar from "@fastgo/i18n/messages/ar.json" with { type: "json" };
-import en from "@fastgo/i18n/messages/en.json" with { type: "json" };
-import fr from "@fastgo/i18n/messages/fr.json" with { type: "json" };
+import ar from "@fastgo/i18n/ar";
+import en from "@fastgo/i18n/en";
+import fr from "@fastgo/i18n/fr";
 import type { InvoiceDetailOut } from "../invoices.service.ts";
 
 // INV7 (ESP-05): what the invoice, the payment receipt and the credit note say, as plain data. Amounts, VAT and stamp are copied from what is

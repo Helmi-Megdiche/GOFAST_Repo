@@ -14,10 +14,10 @@ export function resolveWebDir(value: string | undefined): (typeof WEB_DIRS)[numb
   return found;
 }
 
-// A plain constant: the app name of the store listing is not in the cahier, "GOFAST Livreur" is the working name (open question).
+// A plain constant: the app name of the store listing is not in the cahier, "Apex Livreur" is the working name (open question).
 const config: CapacitorConfig = {
   appId: "tn.gofast.driver",
-  appName: "GOFAST Livreur",
+  appName: "Apex Livreur",
   webDir: resolveWebDir(process.env.FG_CAP_WEBDIR),
   // LIV-02: the default bridge posts messages, which the WebView stops handling after about 5 minutes in the background, so no
   // position would reach the page. The legacy one evaluates script (capacitor-community/background-geolocation, README and issue 89).

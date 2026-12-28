@@ -1,3 +1,4 @@
+import { BRAND } from "@fastgo/i18n/brand";
 import { createPrivateKey } from "node:crypto";
 import { z } from "zod";
 import { parseSecretKey, parseTotpKey } from "./auth/totp.ts";
@@ -72,7 +73,7 @@ const Env = z.object({
     .string()
     .max(70)
     .regex(/^[^\p{Cc}\u2028\u2029]*$/u, "no line break")
-    .default("GOFAST"),
+    .default(BRAND.name),
   /** The provider's limit of e-mails a day (300 on Brevo's free plan). */
   EMAIL_DAILY_LIMIT: z.coerce.number().int().min(1).default(300),
   /** SUI-07: `off` = SMS only; `fake` sends nothing and reports every message delivered (refused in production). No provider yet. */

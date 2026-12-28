@@ -1,9 +1,9 @@
 import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
 import { INVOICE, INVOICE_2, NOW, PHOTO, claimsApi, contactFile } from "./claims-fixtures";
 import { LOCALES, VIEWPORTS, checkPage, fakeApi, me } from "./helpers";
-import frCatalog from "@fastgo/i18n/messages/fr.json";
-import arCatalog from "@fastgo/i18n/messages/ar.json";
-import enCatalog from "@fastgo/i18n/messages/en.json";
+import frCatalog from "@fastgo/i18n/fr";
+import arCatalog from "@fastgo/i18n/ar";
+import enCatalog from "@fastgo/i18n/en";
 
 // BO-12 R801-R804 T30 DR21 DR22 DR25 (A15 Réclamations, A16 Ticket), against a stateful fake /v1 (claims-fixtures.ts).
 

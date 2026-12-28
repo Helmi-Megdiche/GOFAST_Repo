@@ -340,7 +340,7 @@ test.describe("T07 Google sign-in on the API (ESP-09, R103)", () => {
     [
       "422 other Google account",
       { status: 422, body: refused("credential", "otherGoogleAccount") },
-      "Ce compte GOFAST est déjà lié à un autre compte Google.",
+      "Ce compte Apex Express est déjà lié à un autre compte Google.",
     ],
   ];
   for (const [name, reply, text] of refusals) {
