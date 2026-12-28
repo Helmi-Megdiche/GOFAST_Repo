@@ -577,6 +577,7 @@ test("R202 DR22: while a credit note's answer is lost its values cannot change, 
   expect(keys).toHaveLength(2);
   expect(keys[1]).toBe(keys[0]);
   expect(api.find("T-2041")!.notes).toHaveLength(1);
+  await expect(credit(page).getByLabel("Facture")).toBeEnabled();
 });
 
 test("R804 DR21: a refused answer keeps the text when the claim was resolved or taken meanwhile", async ({

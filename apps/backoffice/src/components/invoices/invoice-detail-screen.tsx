@@ -55,6 +55,7 @@ import {
   useStep,
 } from "./shared";
 import { LINK } from "../merchants/shared";
+import { useSendAgainFocus } from "../use-step";
 import { LinesCard } from "./lines-card";
 import { RefundsCard } from "./refunds-card";
 
@@ -348,6 +349,7 @@ function CreditNotesCard({
   onIssued: () => void;
 }) {
   const t = useTranslations("backoffice.invoices.creditNotes");
+  const retry = useTranslations("backoffice.invoices")("retry");
   const [notice, setNotice] = useState<"propose" | NoteStep | null>(null);
   const [creating, setCreating] = useState(false);
   // The answer of a proposal was lost: another one is offered only beside a list that has been read since.
@@ -387,7 +389,7 @@ function CreditNotesCard({
       {answer === null ? (
         <Loading>{t("loading")}</Loading>
       ) : answer.status === "forbidden" ? null : answer.status !== "ok" ? (
-        <Alert tone="error">{t("error")}</Alert>
+        <ReadError message={t("error")} retry={retry} onRetry={reload} />
       ) : answer.items.length === 0 ? (
         <p className="text-sm text-muted">{t("empty")}</p>
       ) : (
@@ -539,7 +541,7 @@ function ProposeForm({
   const locale = useLocale() as Locale;
   const { busy, error, unsure, run } = useEntryStep<CreditNote>();
   // Changed values would make a second proposal while the first may be saved (R202).
-  const locked = busy || unsure;
+  const formRef = useSendAgainFocus({ busy, unsure });
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
   const [problem, setProblem] = useState<"amount" | "reason" | null>(null);
@@ -561,6 +563,7 @@ function ProposeForm({
   }
   return (
     <form
+      ref={formRef}
       onSubmit={(e) => void submit(e)}
       noValidate
       aria-label={t("formTitle")}
@@ -578,7 +581,8 @@ function ProposeForm({
           inputMode="decimal"
           autoComplete="off"
           value={amount}
-          disabled={locked}
+          readOnly={busy}
+          disabled={unsure}
           onChange={(e) => setAmount(e.target.value)}
         />
       </Field>
@@ -590,7 +594,8 @@ function ProposeForm({
         <Textarea
           rows={3}
           value={reason}
-          disabled={locked}
+          readOnly={busy}
+          disabled={unsure}
           onChange={(e) => setReason(e.target.value)}
         />
       </Field>
