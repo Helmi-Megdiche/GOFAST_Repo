@@ -101,7 +101,9 @@ function ProposeForm({
   const [reason, setReason] = useState("");
   const [amountError, setAmountError] = useState<"badAmount" | "overMax" | null>(null);
   const [missingReason, setMissingReason] = useState(false);
-  const { busy, error, run } = useClaimStep<unknown>();
+  const { busy, error, unsure, run } = useClaimStep<unknown>();
+  // Changed values would make a second proposal while the first may be saved (R202).
+  const locked = busy || unsure;
   // The first invoice that can still be credited, until another one is picked.
   const invoice =
     credit.invoices.find((i) => i.id === invoiceId) ??
@@ -119,7 +121,9 @@ function ProposeForm({
     // What is typed is for this invoice: a refresh after a refusal never moves it to another one.
     setInvoiceId(invoice.id);
     const parsed = parseAmount(amount, locale);
-    const problem = !parsed.ok ? "badAmount" : parsed.millimes > max ? "overMax" : null;
+    // While unsure, the maximum may already count this proposal: the API decides.
+    const over = parsed.ok && !unsure && parsed.millimes > max;
+    const problem = !parsed.ok ? "badAmount" : over ? "overMax" : null;
     setAmountError(problem);
     setMissingReason(!reason.trim());
     if (!parsed.ok || problem || !reason.trim()) return;
@@ -144,7 +148,11 @@ function ProposeForm({
     <div className="flex flex-col gap-3">
       {credit.invoices.length > 1 ? (
         <Field label={t("invoice")}>
-          <Select value={invoice.id} onChange={(e) => setInvoiceId(e.target.value)}>
+          <Select
+            value={invoice.id}
+            disabled={locked}
+            onChange={(e) => setInvoiceId(e.target.value)}
+          >
             {credit.invoices.map((i) => (
               <option key={i.id} value={i.id}>
                 {i.number}
@@ -155,13 +163,13 @@ function ProposeForm({
       ) : (
         <KeyValue items={[{ term: t("invoice"), value: <Ltr>{invoice.number}</Ltr> }]} />
       )}
-      {max === 0 ? (
+      {max === 0 && !locked ? (
         <p className="text-sm text-muted">{t("nothingLeft")}</p>
       ) : (
         <>
           <Field
             label={t("amount")}
-            hint={t.rich("max", { amount: () => <Money millimes={max} /> })}
+            hint={unsure ? undefined : t.rich("max", { amount: () => <Money millimes={max} /> })}
             error={amountError ? t(amountError) : undefined}
           >
             <Input
@@ -169,6 +177,7 @@ function ProposeForm({
               inputMode="decimal"
               autoComplete="off"
               value={amount}
+              disabled={locked}
               onChange={(e) => typed(setAmount, e.target.value)}
             />
           </Field>
@@ -177,6 +186,7 @@ function ProposeForm({
               dir="auto"
               maxLength={500}
               value={reason}
+              disabled={locked}
               onChange={(e) => typed(setReason, e.target.value)}
             />
           </Field>

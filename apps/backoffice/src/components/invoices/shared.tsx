@@ -16,6 +16,7 @@ import {
   type ElFatooraStatus,
   type Refusal,
 } from "@/lib/invoices";
+import { unsureAfter } from "@/lib/unavailable";
 import { useStepWith } from "../use-step";
 
 const SETTLEMENT_TONE: Record<Settlement, BadgeTone> = {
@@ -184,6 +185,15 @@ export function DraftStatusBadge({ draft }: { draft: Pick<InvoiceDraft, "status"
 export function useStep<T>() {
   const t = useTranslations("backoffice.invoices.errors");
   return useStepWith<T, Refusal>((refusal) => t(refusal));
+}
+
+/** `useStep` for a form that enters money: when the answer is lost, it says that nothing is confirmed and to send the same again. */
+export function useEntryStep<T>() {
+  const t = useTranslations("backoffice.invoices.errors");
+  const lost = useTranslations("backoffice.fleet.errors");
+  return useStepWith<T, Refusal>((refusal) =>
+    unsureAfter(false, refusal) ? lost("unsure") : t(refusal),
+  );
 }
 
 /** The message of a refusal, for a screen that runs its own request. */
