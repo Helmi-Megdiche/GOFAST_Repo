@@ -15,7 +15,7 @@ describe("CMD-06: order confirmation e-mail", () => {
     expect(subject).toContain(word);
     expect(text).toContain("FG-TEST-0001");
     expect(text).toContain(`${WEB}/${locale}/commander/confirmation?n=FG-TEST-0001&from=email`);
-    expect(text).toMatch(/Apex Express Delivery$/);
+    expect(text).toMatch(/Apex Delivery$/);
     expect(`${subject}${text}`).not.toMatch(/\{|\+216|TND|confirmée/);
   });
 
