@@ -31,3 +31,18 @@ for (const [lang, texts] of Object.entries(TEXTS)) {
     expect(await axe(page)).toEqual([]);
   });
 }
+
+test("X2 the axe check reports a button whose text goes past its edge, sideways or below", async ({
+  page,
+}) => {
+  const button = (id: string, style: string) =>
+    `<p><button id="${id}" style="display: inline-flex; width: 120px; height: 24px; padding: 0; border: 0; color: rgb(30, 30, 30); background: rgb(255, 255, 255); font: 14px sans-serif; ${style}">${id} Confirmer la modification du prix</button></p>`;
+  await page.setContent(`<!doctype html><html lang="fr"><head><title>T</title></head><body><main><h1>GOFAST</h1>
+    ${button("sideways", "white-space: nowrap")}${button("below", "white-space: normal")}${button("fits", "width: 400px")}
+    </main></body></html>`);
+  const found = (await axe(page)).filter((finding) => finding.id === "text-spills");
+  expect(found.flatMap((finding) => finding.nodes)).toEqual([
+    "sideways Confirmer la modification du prix",
+    "below Confirmer la modification du prix",
+  ]);
+});

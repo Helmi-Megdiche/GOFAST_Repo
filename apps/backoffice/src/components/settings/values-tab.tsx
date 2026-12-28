@@ -140,9 +140,12 @@ function Row({
         </Alert>
       ) : waiting ? (
         <Badge tone="warning" className="self-start whitespace-normal!">
-          {t.rich("waiting", {
-            value: () => <SettingValueText value={waiting.value_after} unit={waiting.unit} />,
-          })}
+          {/* One element: the pieces of a sentence would each become a column of the badge. */}
+          <span>
+            {t.rich("waiting", {
+              value: () => <SettingValueText value={waiting.value_after} unit={waiting.unit} />,
+            })}
+          </span>
         </Badge>
       ) : null}
       <div className="flex flex-wrap items-center justify-between gap-2">
