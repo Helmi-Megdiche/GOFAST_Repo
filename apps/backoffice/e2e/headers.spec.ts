@@ -122,7 +122,7 @@ for (const path of [
 test("#650 a brand picture still loads", async ({ request }) => {
   const response = await request.get("/brand/logo-dark.svg");
   expect(response.status()).toBe(200);
-  expect(response.headers()["content-type"]).toBe("image/png");
+  expect(response.headers()["content-type"]).toBe("image/svg+xml");
 });
 
 // An unknown section, and a path no route matches.
