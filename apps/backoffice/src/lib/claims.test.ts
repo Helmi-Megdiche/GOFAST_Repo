@@ -21,6 +21,7 @@ import {
   sendMessage,
   templateBody,
 } from "./claims";
+import { endsAttempt } from "./unavailable";
 
 const rolesWith = (can: (role: (typeof BACKOFFICE_ROLES)[number]) => boolean) =>
   BACKOFFICE_ROLES.filter(can);
@@ -235,7 +236,7 @@ describe("R202 GH-438: a lost answer on a new claim", () => {
       const answer = await createTicket(client, {} as never, attempts.forAttempt("same body"));
       expect(answer).toEqual({ status: "unavailable" });
       // components/use-step.ts
-      if (answer.status === "refused" && answer.refusal !== "busy") attempts.done();
+      if (answer.status === "refused" && endsAttempt(answer.refusal)) attempts.done();
     }
     expect(keys[1]).toBe(keys[0]);
   });

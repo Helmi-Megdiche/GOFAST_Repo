@@ -651,9 +651,14 @@ test("T26 DR26: only the accountant sees Règlements and enters a payment; a can
 
 /**
  * R202 (#704): a proxy answers 503 to a write the API has done. The API replays an answer by its key; with another key it writes again.
- * Returns the keys the page sent.
+ * `then`: the statuses of the next sends, given before the key is looked up. Returns the keys the page sent.
  */
-async function answerLostToA503(page: Page, api: ReturnType<typeof invoiceApi>, path: RegExp) {
+async function answerLostToA503(
+  page: Page,
+  api: ReturnType<typeof invoiceApi>,
+  path: RegExp,
+  then: number[] = [],
+) {
   const keys: string[] = [];
   const answers = new Map<string, { status: number; body?: unknown }>();
   await page.route(path, async (route) => {
@@ -661,6 +666,8 @@ async function answerLostToA503(page: Page, api: ReturnType<typeof invoiceApi>, 
     if (request.method() !== "POST") return route.fallback();
     const key = request.headers()["idempotency-key"]!;
     keys.push(key);
+    const refused = then[keys.length - 2];
+    if (refused !== undefined) return route.fulfill({ status: refused, body: "" });
     const answer =
       answers.get(key) ??
       api.handler({
@@ -677,14 +684,15 @@ async function answerLostToA503(page: Page, api: ReturnType<typeof invoiceApi>, 
   return keys;
 }
 
-test("R202 R608 A21: a saved payment whose answer is a 503 is not entered twice by the retry", async ({
+test("R202 R608 A21: a saved payment whose answer is a 503 is not entered twice by the retry, also after a 403", async ({
   page,
 }) => {
   const api = invoiceApi();
   await signIn(page, api, "accountant");
-  const keys = await answerLostToA503(page, api, /\/v1\/payments$/);
+  const keys = await answerLostToA503(page, api, /\/v1\/payments$/, [403]);
   const before = api.state.payments.length;
   await page.goto("/fr/reglements?facture=FAC-2026-0000012");
+  await expect(page.getByText("Reste dû : 1 638,000 TND.")).toBeVisible();
   // A part of what is due, so that nothing but the key stops a second one.
   await page.getByLabel("Montant (TND)").fill("100,000");
   await page.getByRole("textbox", { name: "Référence" }).fill("VIR-704");
@@ -692,8 +700,10 @@ test("R202 R608 A21: a saved payment whose answer is a 503 is not entered twice 
   await save.click();
   await expect(page.getByRole("alert").filter({ hasText: "Réessayez" })).toBeVisible();
   await save.click();
+  await expect(page.getByRole("alert").filter({ hasText: "n'a pas le droit" })).toBeVisible();
+  await save.click();
   await expect(page.getByText("Le règlement est enregistré.")).toBeVisible();
-  expect(keys).toHaveLength(2);
+  expect(keys).toHaveLength(3);
   expect(new Set(keys).size).toBe(1);
   expect(api.state.payments).toHaveLength(before + 1);
 });

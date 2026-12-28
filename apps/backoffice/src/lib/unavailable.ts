@@ -15,12 +15,11 @@ const OF_REASON = new Map<string, UnavailableRefusal>([
   ["storageFull", "storageFull"],
 ]);
 
-/**
- * R202: does this refusal end the attempt, so that the next send takes a new Idempotency-Key? `busy` and a 503 (the API's or a proxy's) say
- * nothing about an earlier send, which may have written: the retry keeps its key.
- */
-export const endsAttempt = (refusal: string): boolean =>
-  refusal !== "busy" && !UNAVAILABLE_REFUSALS.some((u) => u === refusal);
+/** `busy`, a 503 (the API's or a proxy's) and a 403 (given before the key is looked up) say nothing about an earlier send, which may have written. */
+const PROVES_NOTHING: readonly string[] = ["busy", "forbidden", ...UNAVAILABLE_REFUSALS];
+
+/** R202: does this refusal end the attempt? Then the next send takes a new Idempotency-Key; else the retry keeps its key. */
+export const endsAttempt = (refusal: string): boolean => !PROVES_NOTHING.includes(refusal);
 
 export function unavailableRefusalOf(body: unknown): UnavailableRefusal {
   const fields = (body as { error?: { fields?: { reason?: string }[] } } | undefined)?.error
