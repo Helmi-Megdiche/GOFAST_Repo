@@ -2735,7 +2735,6 @@
             "keyReused": "Cette demande a déjà été envoyée avec un autre contenu. Rechargez la page.",
             "forbidden": "Vous n'avez pas le droit d'ajouter une note à cette commande.",
             "notFound": "Commande introuvable. Actualisez la page.",
-            "unavailable": "Le service ne répond pas. La note est peut-être enregistrée : relisez la liste des notes avant de réessayer.",
             "accountClosed": "Le client a fermé son compte : aucune note ne peut plus être ajoutée à cette commande."
           }
         },
@@ -6098,7 +6097,8 @@
         "required": "Écrivez votre message.",
         "tooLong": "{max} caractères au maximum.",
         "invalidText": "Ce texte contient un caractère non accepté.",
-        "filesFirst": "Retirez ou réessayez les fichiers refusés avant d'envoyer."
+        "filesFirst": "Retirez ou réessayez les fichiers refusés avant d'envoyer.",
+        "unsure": "La connexion a été coupée : l'envoi n'est pas confirmé. Renvoyez sans rien changer, c'est sans risque ; avant de modifier le message, vérifiez les échanges."
       },
       "actions": {
         "title": "Actions",

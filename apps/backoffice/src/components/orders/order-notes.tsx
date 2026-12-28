@@ -13,7 +13,8 @@ import {
   type OrderNote,
 } from "@/lib/order-notes";
 import { DateTime } from "../format";
-import { useStepWith } from "../use-step";
+import { StepFields } from "../step-fields";
+import { useCreateStepWith } from "../use-step";
 import { Loading, ReadError } from "./read-states";
 import { useRead } from "./use-read";
 
@@ -29,16 +30,21 @@ export function useNoteDraft(orderId: string) {
   /** How many notes this screen added: the card reads the list again at each. */
   const [count, setCount] = useState(0);
   const [added, setAdded] = useState(false);
-  const message = (refusal: NoteRefusal | "unavailable") =>
+  const message = (refusal: NoteRefusal) =>
     t(`errors.${refusal}`, {
       max: String(refusal === "tooManyNotes" ? NOTES_PER_ORDER : NOTE_MAX_CHARS),
     });
-  const { busy, error, setError, run } = useStepWith<{ id: string }, NoteRefusal>(message);
+  const step = useCreateStepWith<{ id: string }, NoteRefusal>(message);
+  const { busy, error, setError, unsure, giveUp, run } = step;
   // A ref, not `busy`: two clicks in the same tick must not add two notes.
   const sending = useRef(false);
 
-  async function add() {
+  /** The notes on screen when this text was first sent; null when they were not read. */
+  const known = useRef<OrderNote[] | null>(null);
+
+  async function add(shown: OrderNote[] | null) {
     if (sending.current) return;
+    if (!unsure) known.current = shown;
     setAdded(false);
     setError(null);
     const found = noteProblem(text);
@@ -61,17 +67,38 @@ export function useNoteDraft(orderId: string) {
     setProblem(null);
     setAdded(false);
   };
-  return { text, type, problem: problem && message(problem), error, busy, added, count, add };
+  /** Gives up a note whose answer was lost: only once the notes have been read, so the person sees if it is there. */
+  const clear = (read: OrderNote[]) => {
+    const before = known.current;
+    // An older note with the same words proves nothing.
+    const added = (note: OrderNote) => before !== null && !before.some((b) => b.id === note.id);
+    giveUp(read.some((note) => added(note) && note.text === text.trim()));
+    type("");
+  };
+  return {
+    text,
+    type,
+    problem: problem && message(problem),
+    error,
+    busy,
+    unsure,
+    added,
+    count,
+    add,
+    clear,
+  };
 }
 export type NoteDraft = ReturnType<typeof useNoteDraft>;
 
 /**
  * ZB7 BO-08 (mockup A03 "Note interne"): the staff's notes on the order, for everyone who opens it (DR03). A note is added, never changed
- * or removed. Its own read, so its failure stays in this card. A refusal or a cut keeps the text; the retry of the same text keeps its key.
+ * or removed. Its own read, so its failure stays in this card. A refusal or a cut keeps the text; the retry of the same text keeps its key,
+ * and the text is locked while an earlier send may have added it (R202): another text would be a second note.
  */
 export function OrderNotes({ orderId, draft }: { orderId: string; draft: NoteDraft }) {
   const t = useTranslations("backoffice.orders.detail.notes");
-  const { text, type, problem, error, busy, added, count, add } = draft;
+  const form = useTranslations("backoffice.payments.form");
+  const { text, type, problem, error, busy, unsure, added, count, add, clear } = draft;
   // Quietly: the notes shown stay until the new list is there.
   const { answer, reload, refresh } = useRead(
     (client) => fetchOrderNotes(client, orderId),
@@ -81,35 +108,68 @@ export function OrderNotes({ orderId, draft }: { orderId: string; draft: NoteDra
   useEffect(() => {
     if (seen.current === count) return;
     seen.current = count;
-    refresh();
+    void refresh();
   }, [count, refresh]);
+  const title = useRef<HTMLHeadingElement>(null);
+  const [checking, setChecking] = useState(false);
+  const [unread, setUnread] = useState(false);
+  async function startOver() {
+    if (busy || checking) return;
+    setChecking(true);
+    setUnread(false);
+    const read = await refresh();
+    setChecking(false);
+    setUnread(read?.status !== "ok");
+    if (read?.status !== "ok") return;
+    clear(read.items);
+    title.current?.focus();
+  }
 
   return (
     <Card as="section" aria-labelledby="notes-title" className="flex flex-col gap-3">
-      <h2 id="notes-title" className="text-h4">
+      <h2 id="notes-title" ref={title} tabIndex={-1} className="text-h4">
         {t("title")}
       </h2>
       <div className="flex flex-col gap-2">
-        <Field label={<span className="sr-only">{t("label")}</span>} error={problem ?? undefined}>
-          <Textarea
-            dir="auto"
-            placeholder={t("placeholder")}
-            readOnly={busy}
-            value={text}
-            onChange={(e) => type(e.target.value)}
-          />
-        </Field>
+        <StepFields step={draft} send="note-send">
+          <Field label={<span className="sr-only">{t("label")}</span>} error={problem ?? undefined}>
+            <Textarea
+              dir="auto"
+              placeholder={t("placeholder")}
+              value={text}
+              onChange={(e) => type(e.target.value)}
+            />
+          </Field>
+        </StepFields>
         {error ? <Alert tone="error">{error}</Alert> : null}
-        <Button
-          size="sm"
-          variant="secondary"
-          className="self-end"
-          aria-busy={busy}
-          aria-disabled={busy}
-          onClick={() => void add()}
-        >
-          {t("add")}
-        </Button>
+        {unsure && unread ? <Alert tone="error">{t("error")}</Alert> : null}
+        <div className="flex flex-wrap justify-end gap-2">
+          {unsure ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-busy={checking}
+              aria-disabled={busy || checking}
+              onClick={() => void startOver()}
+            >
+              {form("startOver")}
+            </Button>
+          ) : null}
+          <Button
+            id="note-send"
+            size="sm"
+            variant="secondary"
+            aria-busy={busy}
+            aria-disabled={busy || checking}
+            onClick={() => {
+              if (checking) return;
+              setUnread(false);
+              void add(answer?.status === "ok" ? answer.items : null);
+            }}
+          >
+            {t("add")}
+          </Button>
+        </div>
         <p role="status" className="sr-only">
           {added ? t("added") : ""}
         </p>

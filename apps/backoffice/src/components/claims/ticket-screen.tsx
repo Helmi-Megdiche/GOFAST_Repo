@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef } from "react";
 import { useTranslations } from "next-intl";
 import { Card, Icon, Ltr, PageHeader } from "@fastgo/ui";
 import { DateTime } from "@/components/format";
@@ -68,22 +69,37 @@ function Claim({ id }: { id: string }) {
   return (
     <>
       {back}
-      <Loaded ticket={answer.item} onChanged={refresh} />
+      <Loaded
+        ticket={answer.item}
+        onChanged={async () => {
+          const read = await refresh();
+          return read?.status === "ok" ? read.item : null;
+        }}
+      />
     </>
   );
 }
 
-function Loaded({ ticket, onChanged }: { ticket: Ticket; onChanged: () => void }) {
+function Loaded({
+  ticket,
+  onChanged,
+}: {
+  ticket: Ticket;
+  onChanged: () => Promise<Ticket | null>;
+}) {
   const t = useTranslations("backoffice.claims");
   const category = useCategoryLabel();
   const role = useRole();
+  const title = useRef<HTMLHeadingElement>(null);
   if (!role) return null;
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
       <Card className="flex min-w-0 flex-col gap-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-1">
-            <h1 className="text-d3">{category(ticket.category)}</h1>
+            <h1 ref={title} tabIndex={-1} className="text-d3">
+              {category(ticket.category)}
+            </h1>
             <p className="text-sm text-muted">
               {t.rich("opened", {
                 ref: () => <Ltr mono>{ticket.ref}</Ltr>,
@@ -94,7 +110,13 @@ function Loaded({ ticket, onChanged }: { ticket: Ticket; onChanged: () => void }
           <StateBadge state={ticket.state} />
         </div>
         <Thread ticketRef={ticket.ref} messages={ticket.messages} />
-        {canActOnClaims(role) ? <Composer ticket={ticket} onChanged={onChanged} /> : null}
+        {canActOnClaims(role) ? (
+          <Composer
+            ticket={ticket}
+            onChanged={onChanged}
+            onCleared={() => title.current?.focus()}
+          />
+        ) : null}
       </Card>
       <div className="flex min-w-0 flex-col gap-5">
         <ActionsCard ticket={ticket} role={role} onChanged={onChanged} />

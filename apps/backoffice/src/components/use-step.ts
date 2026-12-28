@@ -47,7 +47,16 @@ export function useStepWith<T, R extends string>(text: (refusal: R | "unavailabl
     }
     return null;
   }
-  return { busy, error, setError, unsure, setUnsure, run, client };
+  /**
+   * Gives up an attempt whose answer was lost. `written`: the list just read shows it, so the same content sent again is a second one, on
+   * purpose, and takes a new key. Else it may still be on its way, and the same content keeps its key.
+   */
+  function giveUp(written: boolean) {
+    if (written) keys.current.done();
+    setError(null);
+    setUnsure(false);
+  }
+  return { busy, error, setError, unsure, setUnsure, giveUp, run, client };
 }
 
 /** `useStepWith` for a creation: when the answer is lost, it says that nothing is confirmed and to send the same again. */

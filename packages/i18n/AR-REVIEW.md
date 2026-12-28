@@ -1689,6 +1689,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.claims.composer.templates` | النماذج | Modèles | [ ] |
 | `backoffice.claims.composer.templatesError` | تعذّر تحميل النماذج. | Impossible de charger les modèles. | [ ] |
 | `backoffice.claims.composer.tooLong` | الحد الأقصى للأحرف: {max}. | {max} caractères au maximum. | [ ] |
+| `backoffice.claims.composer.unsure` | انقطع الاتصال: لم يتأكّد الإرسال. إعادة الإرسال دون تغيير آمنة؛ وقبل تعديل الرسالة راجع المحادثة. | La connexion a été coupée : l'envoi n'est pas confirmé. Renvoyez sans rien changer, c'est sans risque ; avant de modifier le message, vérifiez les échanges. | [ ] |
 | `backoffice.claims.contact.attached` | ملف مرفق | Fichier joint | [ ] |
 | `backoffice.claims.contact.email` | البريد الإلكتروني | E-mail | [ ] |
 | `backoffice.claims.contact.infected` | رفض مضاد الفيروسات هذا الملف: تم مسحه. | L'antivirus a refusé ce fichier : il a été effacé. | [ ] |
@@ -4177,7 +4178,6 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.detail.notes.errors.notFound` | الطلب غير موجود. حدّث الصفحة. | Commande introuvable. Actualisez la page. | [ ] |
 | `backoffice.orders.detail.notes.errors.tooLong` | الحد الأقصى للأحرف: {max}. | {max} caractères au maximum. | [ ] |
 | `backoffice.orders.detail.notes.errors.tooManyNotes` | لهذا الطلب {max} ملاحظة بالفعل: لا يمكن إضافة المزيد. | Cette commande a déjà {max} notes : aucune autre ne peut être ajoutée. | [ ] |
-| `backoffice.orders.detail.notes.errors.unavailable` | الخدمة لا تستجيب. ربما حُفظت الملاحظة: اقرأ قائمة الملاحظات من جديد قبل إعادة المحاولة. | Le service ne répond pas. La note est peut-être enregistrée : relisez la liste des notes avant de réessayer. | [ ] |
 | `backoffice.orders.detail.notes.label` | ملاحظة داخلية | Note interne | [ ] |
 | `backoffice.orders.detail.notes.listLabel` | ملاحظات الطلب | Notes de la commande | [ ] |
 | `backoffice.orders.detail.notes.loading` | جارٍ تحميل الملاحظات… | Chargement des notes… | [ ] |

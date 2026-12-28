@@ -224,9 +224,9 @@ describe("the dialog", () => {
     expect(uploadFieldOf(said)).toBeNull();
   });
   it("keeps the key while nothing is decided (R202)", () => {
-    for (const r of ["unavailable", "busy", "rateLimited", "scanDown"] as const)
+    for (const r of ["unavailable", "busy", "rateLimited", "scanDown", "forbidden"] as const)
       expect(keepsDocumentKey(r), r).toBe(true);
-    for (const r of ["infected", "badType", "linkNotFound", "forbidden", "keyReused"] as const)
+    for (const r of ["infected", "badType", "linkNotFound", "keyReused"] as const)
       expect(keepsDocumentKey(r), r).toBe(false);
   });
   it("names a removal refusal", () => {

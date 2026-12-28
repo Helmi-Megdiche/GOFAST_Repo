@@ -35,6 +35,9 @@ const noteBox = (page: Page) => page.getByRole("textbox", { name: /^Note interne
 const chip = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const send = (page: Page) => page.getByRole("button", { name: "Envoyer au client" });
 const addNote = (page: Page) => page.getByRole("button", { name: "Ajouter la note" });
+const UNCONFIRMED = frCatalog.backoffice.claims.composer.unsure;
+const startOver = (page: Page) =>
+  page.getByRole("button", { name: frCatalog.backoffice.payments.form.startOver });
 const actions = (page: Page) => page.getByRole("region", { name: "Actions" });
 const credit = (page: Page) => page.getByRole("region", { name: "Geste commercial" });
 const order = (page: Page) => page.getByRole("region", { name: "Commande" });
@@ -540,7 +543,7 @@ test("R202 BO-12: after a cut the same answer is sent again with the same key, a
   api.state.loseMessage = 1;
   await replyBox(page).fill("Nous regardons.");
   await send(page).click();
-  await expect(page.getByText(/rien n'est envoyé deux fois/)).toBeVisible();
+  await expect(page.getByText(UNCONFIRMED)).toBeVisible();
   await expect(replyBox(page)).toHaveValue("Nous regardons.");
   await send(page).click();
   await expect(replyBox(page)).toHaveValue("");
@@ -550,6 +553,72 @@ test("R202 BO-12: after a cut the same answer is sent again with the same key, a
   );
   expect(keys).toHaveLength(2);
   expect(keys[1]).toBe(keys[0]);
+});
+
+test("R202 BO-12: an answer to the customer that was lost cannot change, and the retry sends no second one", async ({
+  page,
+}) => {
+  const { api, fake } = await signIn(page, "customer_service");
+  await page.goto("/fr/reclamations/T-2041");
+  await attach(page, pdf());
+  await expect(pickedRow(page, "constat.pdf")).toContainText("Prêt");
+  await expect(startOver(page)).toHaveCount(0);
+  api.state.loseMessage = 1;
+  await replyBox(page).fill("Nous regardons.");
+  await send(page).click();
+  await expect(page.getByText(UNCONFIRMED)).toBeVisible();
+  await expect(replyBox(page)).toBeDisabled();
+  for (const name of ["Réponse au client", "Note interne", "Modèles", "Retirer constat.pdf"])
+    await expect(chip(page, name)).toBeDisabled();
+  await expect(joindre(page)).toBeDisabled();
+  await expect(page.getByLabel("Attendre une réponse du client")).toBeDisabled();
+  await expect(send(page)).toBeFocused();
+  await checkPage(page, LOCALES[0]!);
+  await send(page).click();
+  await expect(replyBox(page)).toHaveValue("");
+  await expect(replyBox(page)).toBeEnabled();
+  await expect(joindre(page)).toBeEnabled();
+  await expect(startOver(page)).toHaveCount(0);
+  await expect(messages(page)).toHaveCount(2);
+  const posts = sent(fake, "POST", "/v1/tickets/T-2041/messages");
+  expect(posts).toHaveLength(2);
+  expect(posts[1]!.headers["idempotency-key"]).toBe(posts[0]!.headers["idempotency-key"]);
+});
+
+test("R202 BO-12: a lost message is cleared only once the claim has been read", async ({
+  page,
+}) => {
+  const { api, fake } = await signIn(page, "customer_service");
+  await page.goto("/fr/reclamations/T-2041");
+  api.state.loseMessage = 1;
+  await replyBox(page).fill("Nous regardons.");
+  await send(page).click();
+  await expect(page.getByText(UNCONFIRMED)).toBeVisible();
+  let down = true;
+  await page.route(/\/v1\/tickets\/T-2041\/staff-view$/, (route) =>
+    down ? route.fulfill({ status: 503, body: "" }) : route.fallback(),
+  );
+  await startOver(page).click();
+  await expect(page.getByText(frCatalog.backoffice.claims.error)).toBeVisible();
+  await expect(replyBox(page)).toHaveValue("Nous regardons.");
+  await expect(replyBox(page)).toBeDisabled();
+  await expect(startOver(page)).toBeFocused();
+  down = false;
+  await startOver(page).click();
+  await expect(messages(page)).toHaveCount(2);
+  await expect(replyBox(page)).toHaveValue("");
+  await expect(replyBox(page)).toBeEnabled();
+  await expect(page.getByText(UNCONFIRMED)).toHaveCount(0);
+  await expect(page.locator("main h1")).toBeFocused();
+  // The very same text, on purpose: the claim shows the first one, so this is a second message.
+  await replyBox(page).fill("Nous regardons.");
+  await send(page).click();
+  await expect(messages(page)).toHaveCount(3);
+  const keys = sent(fake, "POST", "/v1/tickets/T-2041/messages").map(
+    (c) => c.headers["idempotency-key"],
+  );
+  expect(keys).toHaveLength(2);
+  expect(keys[1]).not.toBe(keys[0]);
 });
 
 test("R202 DR22: while a credit note's answer is lost its values cannot change, and the retry sends it again", async ({
@@ -770,7 +839,7 @@ test("R202 BO-12: a lost upload keeps its key, a lost message keeps files and ke
   api.state.loseMessage = 1;
   await replyBox(page).fill("Voir le constat.");
   await send(page).click();
-  await expect(page.getByText(/rien n'est envoyé deux fois/)).toBeVisible();
+  await expect(page.getByText(UNCONFIRMED)).toBeVisible();
   await expect(pickedRow(page, "constat.pdf")).toContainText("Prêt");
   await expect(replyBox(page)).toHaveValue("Voir le constat.");
   await send(page).click();
@@ -1439,3 +1508,104 @@ for (const [locale, t] of [
     await checkPage(page, locale);
     expect(await fits()).toBe(true);
   });
+
+test("R202 BO-12 T30 live: a lost answer can still be sent again once a colleague resolved the claim", async ({
+  page,
+}) => {
+  const { api, fake, open, changed, delivered } = await liveSignIn(page);
+  await open("/fr/reclamations/T-2041");
+  api.state.loseMessage = 1;
+  await replyBox(page).fill("Nous regardons.");
+  await send(page).click();
+  await expect(page.getByText(UNCONFIRMED)).toBeVisible();
+  api.find("T-2041")!.state = "resolved";
+  changed("T-2041");
+  await delivered();
+  await page.clock.runFor(3000);
+  await expect(badge(page)).toHaveText("Résolue");
+  await expect(replyBox(page)).toBeDisabled();
+  await expect(page.getByText(frCatalog.backoffice.claims.composer.resolvedOnly)).toHaveCount(0);
+  await send(page).click();
+  await expect(messages(page)).toHaveCount(2);
+  await expect(noteBox(page)).toHaveValue("");
+  const posts = sent(fake, "POST", "/v1/tickets/T-2041/messages");
+  expect(posts).toHaveLength(2);
+  expect(posts[1]!.headers["idempotency-key"]).toBe(posts[0]!.headers["idempotency-key"]);
+});
+
+test("R202 R804 BO-12 live: a lost answer can still be sent again once the claim was archived", async ({
+  page,
+}) => {
+  const { api, fake, open, changed, delivered } = await liveSignIn(page);
+  await open("/fr/reclamations/T-2041");
+  api.state.loseMessage = 1;
+  await replyBox(page).fill("Nous regardons.");
+  await send(page).click();
+  await expect(page.getByText(UNCONFIRMED)).toBeVisible();
+  api.find("T-2041")!.state = "archived";
+  changed("T-2041");
+  await delivered();
+  await page.clock.runFor(3000);
+  await expect(badge(page)).toHaveText("Archivée");
+  await expect(page.getByText(frCatalog.backoffice.claims.composer.closed)).toHaveCount(0);
+  await send(page).click();
+  await expect(messages(page)).toHaveCount(2);
+  await expect(replyBox(page)).toHaveCount(0);
+  await expect(page.locator("main h1")).toBeFocused();
+  const posts = sent(fake, "POST", "/v1/tickets/T-2041/messages");
+  expect(posts).toHaveLength(2);
+  expect(posts[1]!.headers["idempotency-key"]).toBe(posts[0]!.headers["idempotency-key"]);
+});
+
+test("R202 BO-12: an older message with the same words does not prove that the lost one was saved", async ({
+  page,
+}) => {
+  const { fake } = await signIn(page, "customer_service");
+  await page.goto("/fr/reclamations/T-2041");
+  await replyBox(page).fill("Nous regardons.");
+  await send(page).click();
+  await expect(messages(page)).toHaveCount(2);
+  // Cut before it reaches the API: nothing is stored.
+  const keys: string[] = [];
+  let cut = true;
+  await page.route(/\/v1\/tickets\/T-2041\/messages$/, (route) => {
+    keys.push(route.request().headers()["idempotency-key"]!);
+    return cut ? route.abort() : route.fallback();
+  });
+  await replyBox(page).fill("Nous regardons.");
+  await send(page).click();
+  await expect(page.getByText(UNCONFIRMED)).toBeVisible();
+  cut = false;
+  await startOver(page).click();
+  await expect(replyBox(page)).toHaveValue("");
+  await replyBox(page).fill("Nous regardons.");
+  await send(page).click();
+  await expect(messages(page)).toHaveCount(3);
+  expect(keys).toHaveLength(2);
+  expect(keys[1]).toBe(keys[0]);
+  expect(sent(fake, "POST", "/v1/tickets/T-2041/messages")).toHaveLength(2);
+});
+
+test("R804 BO-12 live: the focus goes to the title when the claim is archived while a message is sent", async ({
+  page,
+}) => {
+  const { api, open, changed, delivered } = await liveSignIn(page);
+  await open("/fr/reclamations/T-2041");
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/v1\/tickets\/T-2041\/messages$/, async (route) => {
+    const id = "9c1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0d09";
+    await held;
+    await route.fulfill({ status: 201, json: { id } });
+  });
+  await replyBox(page).fill("Nous regardons.");
+  await send(page).click();
+  api.find("T-2041")!.state = "archived";
+  changed("T-2041");
+  await delivered();
+  await page.clock.runFor(3000);
+  await expect(badge(page)).toHaveText("Archivée");
+  release();
+  await expect(replyBox(page)).toHaveCount(0);
+  await expect(page.locator("main h1")).toBeFocused();
+});
