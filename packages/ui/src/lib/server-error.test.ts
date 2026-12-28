@@ -26,6 +26,17 @@ describe("#32 errors of a Next server", () => {
     });
   });
 
+  it("a line of the message that looks like a place is not one", () => {
+    const { out, log } = logged();
+    log(
+      failure("customer Ben\nFatma@fatma.js:1:2\n    at Fatma (/x/fatma.js:1:2)"),
+      "/[locale]/page",
+    );
+    expect(out).toHaveLength(1);
+    expect(out[0]).not.toMatch(/fatma/i);
+    expect(JSON.parse(out[0]!)).toMatchObject({ stack: "total@abc.js:1:2345" });
+  });
+
   it.each([
     "NEXT_REDIRECT;replace;/fr;307;",
     "NEXT_HTTP_ERROR_FALLBACK;404",
@@ -39,8 +50,10 @@ describe("#32 errors of a Next server", () => {
   it("20 new errors a day, then one shared id", () => {
     const { out, log } = logged();
     for (let i = 0; i < 30; i += 1) log(failure("x"), `/page-${"a".repeat(i + 1)}`);
-    expect(out).toHaveLength(21);
-    expect(JSON.parse(out[20]!)).toMatchObject({ error: "web-server-others" });
+    expect(new Set(out.map((line) => (JSON.parse(line) as { error: string }).error)).size).toBe(21);
+    expect(JSON.parse(out.at(-1)!)).toMatchObject({
+      error: expect.stringMatching(/^web-server-others-\d{4}-\d\d-\d\d$/),
+    });
   });
 
   it("a thrown text does not break it", () => {

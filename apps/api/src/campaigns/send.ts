@@ -1,3 +1,4 @@
+import { recordJobError } from "../errors/app-errors.ts";
 import { createHash } from "node:crypto";
 import { randomToken } from "../auth/random-token.ts";
 import { Logger } from "@nestjs/common";
@@ -181,6 +182,7 @@ export async function runCampaigns(
       } else {
         outcome = error instanceof NotSentError ? "refused" : "unknown";
         warn(JSON.stringify({ event: "worker_send_failed", job: "campaigns", row: row.id }));
+        if (outcome === "unknown") recordJobError(error, "campaigns"); // a refused address is not a fault of ours
       }
     }
     await db.withWorker((tx) =>

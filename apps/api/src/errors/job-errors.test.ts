@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "../db/index.ts";
 import { runOutboxPass } from "../db/outbox-pass.ts";
 import { runRecipientReturns } from "../dispatch/recipient-returns.ts";
+import { MailHeldError } from "../mail/not-sent.ts";
 import { type RecurringServices, runRecurringOrders } from "../orders/recurring-orders-job.ts";
 import { runStaffInvitationEmails } from "../users/invitation-email.ts";
 import { startErrorLog, stopErrorLog } from "./app-errors.ts";
@@ -39,6 +40,21 @@ describe("#32 the rows of the jobs", () => {
       },
     );
     expect(titles()).toEqual(["Error in sms"]);
+  });
+
+  it("an outbox row whose sending fails, but not one held for tomorrow", async () => {
+    const row = { id: "r1", topic: "t", attempts: 0, payload: {} };
+    const pass = (error: Error) =>
+      runOutboxPass(
+        dbOf([row]),
+        { topics: ["t"], job: "sms", now: () => new Date(), warn: () => undefined },
+        async () => () => Promise.reject(error),
+      );
+    await pass(new MailHeldError());
+    expect(titles()).toEqual([]);
+    await pass(broken());
+    expect(titles()).toEqual(["Error in sms"]);
+    expect(written[0]).not.toContain("Fatma");
   });
 
   it("a staff invitation that is not sent", async () => {

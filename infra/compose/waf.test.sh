@@ -174,6 +174,27 @@ if start On; then
   [ "$c" = 200 ] && ok "On: a session token with single hyphens passes" || bad "On: session token gave $c"
   c=$(code -H 'Cookie: session=8-Wjp--ofZ0Te4bJ4s4lyv7v-yBoPPVLk-70O9jlcik' "$(U "/v1/me")")
   [ "$c" = 403 ] && ok "On: a session token with two hyphens in a row -> 403, why the api makes none" || bad "On: session token with -- gave $c: the rule of random-token.ts may no longer be needed"
+  # #32: a report of a browser error quotes code. Rule 1032 of the Caddyfile leaves its two fields out, on this path only.
+  sent() { code -X POST -H 'Content-Type: application/json' -d "$(jq -cn --arg m "$2" --arg f "${3:-a@b.js:1:2}" --arg w "${4:-/x}" '{app:"web",name:"TypeError",message:$m,where:$w,frames:["a@b.js:1:2",$f]}')" "$(U "$1")"; }
+  n=0; while IFS= read -r m; do
+    c=$(sent /v1/client-errors "$m"); n=$((n + 1)); [ "$c" = 200 ] || bad "On: the error report '$m' gave $c"
+  done <<'MESSAGES'
+Cannot read properties of undefined (reading 'price')
+Cannot read properties of null (reading 'select')
+Cannot read properties of null (reading 'or')
+null is not an object (evaluating 'document.cookie.split')
+undefined is not an object (evaluating 'a.parentNode.insertBefore')
+undefined is not an object (evaluating 'window.location.href')
+undefined is not an object (evaluating 'e.history')
+undefined is not an object (evaluating 'e.profile')
+null is not an object (evaluating 'process.env')
+MESSAGES
+  [ "$n" = 9 ] && ok "On: $n sentences of the engines pass in an error report"
+  c=$(sent /v1/client-errors x "eval@document.cookie.js:1:2"); [ "$c" = 200 ] && ok "On: a frame that reads as code passes" || bad "On: a frame gave $c"
+  xss='<script>alert(document.cookie)</script>'
+  c=$(sent /v1/client-errors x a@b.js:1:2 "$xss");     [ "$c" = 403 ] && ok "On: another field of a report is still checked -> 403" || bad "On: an attack in 'where' gave $c"
+  c=$(sent /v1/orders "$xss");                         [ "$c" = 403 ] && ok "On: the same message on another path -> 403" || bad "On: an attack in 'message' of /v1/orders gave $c"
+  c=$(sent /v1/client-errors/x "$xss");                [ "$c" = 403 ] && ok "On: nor on a longer path -> 403" || bad "On: /v1/client-errors/x gave $c"
   # the API contract (packages/contract/paths) uses PUT, PATCH and DELETE: CRS 911100 must let them through
   c=$(code -X PATCH -H 'Content-Type: application/json' -d '{"name":"Test Fake"}' "$(U "/v1/me")")
   [ "$c" = 200 ] && ok "On: PATCH /v1/me (JSON) passes" || bad "On: PATCH /v1/me gave $c"

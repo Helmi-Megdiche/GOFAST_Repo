@@ -220,7 +220,7 @@ docker compose --env-file .env.example --profile monitoring up -d --wait
 | `alertmanager` | sends the e-mails, calls the watchdog address | 18 MB (192) |
 | `fluent-bit` | takes the log lines, removes personal data (`monitoring/fluent-bit/redact.lua`) | 5 MB (64) |
 | `loki` | keeps the lines 14 days, looks for new errors | 70 MB (400) |
-| `grafana` | the pages, "GOFAST server" and "GOFAST errors" | 380 MB (512) |
+| `grafana` | the pages, "GOFAST server" and "Errors in the code" | 380 MB (512) |
 
 About 550 MB in all, measured on the seven alone with a few hundred fake lines, both pages just opened; it grows with what is kept, up to the limits (about 1.7 GB).
 
@@ -233,12 +233,13 @@ About 550 MB in all, measured on the seven alone with a few hundred fake lines, 
 
 ## Errors (#32)
 
-Errors in our own code: api, ws, worker, the two Next servers, and the browsers and apps (`POST /v1/client-errors`). Each process writes one JSON line per error (`packages/domain/src/app-error.ts`), the same error at most once a minute. Loki looks every minute and e-mails once per new error; the Grafana page "GOFAST errors" lists them.
+Errors in our own code: api, ws, worker, the two Next servers, and the browsers and apps (`POST /v1/client-errors`). Each process writes one JSON line per error (`packages/domain/src/app-error.ts`), the same error at most once a minute. Loki looks every minute and e-mails once per new error; the Grafana page "Errors in the code" lists them.
 
 - **Never written:** an error's message, unless it is a sentence of the JavaScript engine or a React error number; a raw address (only the page or route template); an id of a person, a user agent, an IP address.
+- **From outside:** anyone can post a report, so the text of such an e-mail is a stranger's claim. It is cut to fixed sentences, places in `.js` files and one-word names (a function, a property: `reading 'price'`), and says where it is from.
 - **Reading one:** click its row on the page. A line with a trace id has the request's line beside it: on "GOFAST server", put the id in "Containing". The server's places are already source files. For a browser's: `bash where.sh <env file> <web|backoffice|driver> <frame>`. An Android app's maps are in `apps/<app>/sourcemaps/` of the build that made its APK.
 - **Why no tracker service:** at rest on empty containers (28 Dec) Bugsink took 318 MB, and GlitchTip 114 MB plus a database and a cache. Both take whatever the browser kits send, personal data included, into a second store. What we lose: marking an error solved, assigning it, the steps before it.
-- **Limits:** lines travel by UDP, so a lost one is an error not told. Without the monitoring they are only in `docker compose logs`. A web or back-office log line that starts like an error line is taken for one. Past 5000 different errors in 7 days the rule fails and tells of none (20 or 5 new ids a day, then one shared "Other errors" id). If Loki or the watch is away for over 20 minutes, errors still in the 7 days may be e-mailed again.
+- **Limits:** lines travel by UDP, so a lost one is an error not told. Without the monitoring they are only in `docker compose logs`. A web or back-office log line that starts like an error line is taken for one. Past its daily count of new errors, an app's others share one alert for that day ("Other errors of web, 2027-01-15"); at most 10 of them a minute are written, and the page shows each. Past 5000 different errors in 7 days the rule fails and tells of none. If Loki or the watch is away for over 20 minutes, errors still in the 7 days may be e-mailed again.
 - **PROVISIONAL:** told again after 7 days without it, 20 new errors a day for each server program and 5 for each app that reports from outside (counted by each api copy), the job delays above.
 
 ## Pinned images

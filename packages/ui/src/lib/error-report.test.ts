@@ -70,6 +70,20 @@ describe("#32 browser error reports: what is sent", () => {
     expect(JSON.stringify(body)).not.toMatch(/Fatma|fatma|secret|20123456/);
   });
 
+  it("a line of the message that looks like a place is not one, in any engine", () => {
+    const message = "customer Ben\nFatma@fatma.js:1:2\n    at Fatma (https://x/fatma.js:1:2)";
+    const send = start();
+    fire(thrown("Error", message)); // Chrome: the message is in the stack
+    const firefox = thrown("RangeError", message);
+    firefox.stack = `pay@${chunk()}`;
+    fire(firefox);
+    expect(send.mock.calls.map(([body]) => (body as { frames: string[] }).frames)).toEqual([
+      ["total@0abc.js:1:2345"],
+      ["pay@0abc.js:1:2345"],
+    ]);
+    expect(JSON.stringify(send.mock.calls)).not.toMatch(/fatma/i);
+  });
+
   it("a class name that is free text is not sent", () => {
     const send = start();
     fire(thrown("Fatma Ben Ali", "x"));
@@ -155,6 +169,19 @@ describe("#32 browser error reports: how many", () => {
     const send = start();
     for (let i = 1; i <= 10_000; i += 1) fire(nth(i));
     expect(send).toHaveBeenCalledTimes(5);
+  });
+
+  it("5 in an hour, not in the life of the tab", () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-15T10:59:00Z") });
+    try {
+      const send = start();
+      for (let i = 1; i <= 9; i += 1) fire(nth(i));
+      vi.setSystemTime(new Date("2027-01-15T11:01:00Z"));
+      fire(nth(20));
+      expect(send).toHaveBeenCalledTimes(6);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("offline: kept, and tried once more when the network is back", async () => {

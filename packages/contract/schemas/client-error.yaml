@@ -28,4 +28,4 @@ ClientErrorReport:
       items:
         type: string
         maxLength: 200
-        pattern: '^[\w$.]{0,80}@[\w.~-]{1,100}:\d{1,7}:\d{1,7}$'
+        pattern: '^[\w$.]{0,80}@[\w.~-]{1,95}\.[mc]?[jt]sx?:\d{1,7}:\d{1,7}$'

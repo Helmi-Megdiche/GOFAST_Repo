@@ -40,7 +40,7 @@ export type AppErrorLine = {
   /** The same for every occurrence of one error. */
   error: string;
   title: string;
-  /** What it is, when `error` is the shared id of the errors past the daily count. */
+  /** What it is, when `error` is the shared id of a day's errors past the daily count. */
   what?: string;
   stack: string;
   trace_id?: string;
@@ -94,7 +94,9 @@ export function pageTemplate(path: string): string {
   return `/${words.join("/")}`;
 }
 
-const FRAME = /^[\w$.]{0,80}@[\w.~-]{1,100}:\d{1,7}:\d{1,7}$/;
+const FRAME = /^[\w$.]{0,80}@[\w.~-]{1,95}\.[mc]?[jt]sx?:\d{1,7}:\d{1,7}$/;
+/** A function made with a value for its name, `{ [phone]: () => … }`, says that value: four digits in a row, and the name goes. */
+const plain = (frame: string) => (/^[^@]*\d{4}/.test(frame) ? frame.replace(/^[^@]*/, "") : frame);
 const MAX_FRAMES = 8;
 
 /** The places of a stack, in the way of Chrome and Node or of Safari and Firefox: function, file without its folder, line, column. */
@@ -115,7 +117,7 @@ export function stackFrames(stack: unknown): string[] {
       /^at (?:async )?(?:new )?([\w$.]{1,80}) \(/.exec(before)?.[1] ??
       /^([\w$.]{1,80})@/.exec(before)?.[1] ??
       "";
-    frames.push(`${name}@${file}:${at[1]}:${at[2]}`);
+    frames.push(plain(`${name}@${file}:${at[1]}:${at[2]}`));
     if (frames.length === MAX_FRAMES) break;
   }
   return frames;
@@ -141,7 +143,9 @@ export function isBrowserErrorReport(body: unknown): body is AppErrorInput & { a
   );
 }
 
-const nameOf = (name: string) => (/^[A-Z][A-Za-z]{0,59}$/.test(name) ? name : "Error");
+/** Every class of an engine, a library or ours ends so; a sentence of a stranger written as one word mostly does not. */
+const nameOf = (name: string) =>
+  /^[A-Z][A-Za-z]{0,50}(?:Error|Exception)$/.test(name) ? name : "Error";
 /** A Postgres or Node code: `23505`, `ECONNREFUSED`, `ERR_INVALID_URL`. */
 const codeOf = (code: string | undefined) =>
   code && /^(?:[0-9A-Z]{5}|[A-Z][A-Z_]{2,39})$/.test(code) ? code : undefined;
@@ -150,7 +154,10 @@ export function appErrorLine(e: AppErrorInput): AppErrorLine {
   const name = nameOf(e.name);
   const code = codeOf(e.code);
   const text = errorText(name, e.message);
-  const frames = e.frames.filter((f) => FRAME.test(f)).slice(0, MAX_FRAMES);
+  const frames = e.frames
+    .filter((f) => FRAME.test(f))
+    .slice(0, MAX_FRAMES)
+    .map(plain);
   const place = e.anchor ?? frames[0];
   const title =
     (code ? `${name} ${code}` : name) +
@@ -175,38 +182,62 @@ const DAY = 86_400_000;
 /** A process never remembers more errors than this. */
 const MAX_KNOWN = 1_000;
 
+/** Past the daily count, the lines of one app in a minute: enough to see the errors on the page, never a flood. */
+const MAX_OTHERS = 10;
+
 /**
  * What one process has already written: the same error at most once a minute, with how many it stands for; and at most `newPerDay` ids a
- * day for each app, then one shared id, because each new id is an e-mail to the team and a visitor can invent errors.
+ * day for each app, then one shared id, because each new id is an e-mail to the team and a visitor can invent errors. The shared id
+ * holds the day: the team hears once each day that there are others, and nobody can silence it for longer.
  */
 export function createErrorBook({ newPerDay }: { newPerDay: number }) {
   const known = new Map<string, { at: number; unsaid: number }>();
   const days = new Map<ErrorApp, { day: number; count: number }>();
+  const others = new Map<ErrorApp, { minute: number; count: number }>();
+  const remember = (key: string, at: number) => {
+    if (!known.has(key) && known.size >= MAX_KNOWN) known.delete(known.keys().next().value!);
+    known.set(key, { at, unsaid: 0 });
+  };
   return {
     /** The line to write now, or nothing. */
     take(input: AppErrorInput, at: number): (AppErrorLine & { times: number }) | undefined {
-      let line = appErrorLine(input);
-      if (!known.has(line.error)) {
-        const day = Math.floor(at / DAY);
-        const seen = days.get(line.app);
-        const count = seen?.day === day ? seen.count : 0;
-        if (count >= newPerDay)
-          line = {
-            ...line,
-            error: `${line.app}-others`,
-            title: `Other errors of ${line.app}`,
-            what: line.title,
-          };
-        else days.set(line.app, { day, count: count + 1 });
-      }
-      const before = known.get(line.error);
+      const line = appErrorLine(input);
+      // Two lives for one error: under its own id, or under the shared one until a day has room for it.
+      const own = known.get(line.error);
+      const shared = own ? undefined : known.get(`+${line.error}`);
+      const before = own ?? shared;
       if (before && at - before.at < MINUTE) {
         before.unsaid += 1;
         return undefined;
       }
-      if (!before && known.size >= MAX_KNOWN) known.delete(known.keys().next().value!);
-      known.set(line.error, { at, unsaid: 0 });
-      return { ...line, times: (before?.unsaid ?? 0) + 1 };
+      const times = (before?.unsaid ?? 0) + 1;
+      if (own) {
+        remember(line.error, at);
+        return { ...line, times };
+      }
+      const day = Math.floor(at / DAY);
+      const seen = days.get(line.app);
+      const count = seen?.day === day ? seen.count : 0;
+      if (count < newPerDay) {
+        days.set(line.app, { day, count: count + 1 });
+        known.delete(`+${line.error}`);
+        remember(line.error, at);
+        return { ...line, times };
+      }
+      const minute = Math.floor(at / MINUTE);
+      const said = others.get(line.app);
+      const lines = said?.minute === minute ? said.count : 0;
+      if (lines >= MAX_OTHERS) return undefined;
+      others.set(line.app, { minute, count: lines + 1 });
+      remember(`+${line.error}`, at);
+      const date = new Date(at).toISOString().slice(0, 10);
+      return {
+        ...line,
+        error: `${line.app}-others-${date}`,
+        title: `Other errors of ${line.app}, ${date}`,
+        what: line.title,
+        times,
+      };
     },
   };
 }

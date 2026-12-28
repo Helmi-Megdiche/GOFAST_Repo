@@ -97,7 +97,8 @@ export async function runOutboxPass<P>(
           done = true;
         } catch (error) {
           if (error instanceof MailHeldError) return false;
-          // the reason is not logged: it could hold a phone, an address or a code
+          // the reason is not logged: it could hold a phone, an address or a code. The error tracker writes no message (#32).
+          recordJobError(error, job);
         }
       }
       const attempts = row.attempts + 1;

@@ -15,7 +15,7 @@
   "links": [
     {
       "type": "link",
-      "title": "GOFAST errors",
+      "title": "Errors in the code",
       "url": "/d/gofast-errors",
       "icon": "bolt",
       "tooltip": "The errors of the code"

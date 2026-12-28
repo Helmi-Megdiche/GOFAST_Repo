@@ -13,6 +13,7 @@ export type ErrorReport = {
   frames: string[];
 };
 
+/** In an hour: a back-office tab stays open for days. */
 const MAX = 5;
 /** A file of the app that is gone, mostly after a deploy. */
 const CHUNK =
@@ -31,6 +32,7 @@ export function startErrorReports({
   page?: () => string;
 }): () => void {
   const seen = new Set<string>();
+  let hour = 0;
   const unsent: ErrorReport[] = [];
 
   // A report that fails is kept for one more try, and is never an error of its own.
@@ -46,7 +48,7 @@ export function startErrorReports({
     const chunk = name === "ChunkLoadError" || CHUNK.test(text);
     if (
       !chunk &&
-      (name === "AbortError" ||
+      (/^(?:AbortError|NetworkError|PersonLeftError)$/.test(name) ||
         text.includes("ResizeObserver loop") ||
         (name === "TypeError" && NETWORK.test(text)))
     )
@@ -73,6 +75,11 @@ export function startErrorReports({
   }
 
   function take(thrown: unknown, said = "", place = "") {
+    const now = Math.floor(Date.now() / 3_600_000);
+    if (now !== hour) {
+      hour = now;
+      seen.clear();
+    }
     // First: a storm of errors must cost nothing.
     if (seen.size >= MAX) return;
     try {

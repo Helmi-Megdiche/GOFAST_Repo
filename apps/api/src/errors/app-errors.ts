@@ -155,8 +155,11 @@ function loadMap(dir: string, file: string): SourceMap | null {
  * Places of the bundle (`fn@main.js:120:7`) as places of the source. Cached by raw place, so a repeated error costs a lookup, and
  * the same raw place always names the same error. A parsed map is large: it is not kept.
  */
-function resolve(raw: string[], { options, cache }: NonNullable<typeof state>): string[] {
-  const maps = new Map<string, SourceMap | null>();
+function resolve(
+  raw: string[],
+  { options, cache }: NonNullable<typeof state>,
+  maps: Map<string, SourceMap | null>,
+): string[] {
   return raw.map((frame) => {
     const known = cache.get(frame);
     if (known !== undefined) return known;
@@ -186,10 +189,11 @@ function record(error: unknown, context: Context, sync: boolean): void {
       .map((e) => get(e, "code"))
       .find((c): c is string => typeof c === "string" && CODE.test(c));
     const raw = causes.reduce<string[]>((found, e) => (found.length ? found : ownFrames(e)), []);
+    const maps = new Map<string, SourceMap | null>(); // of this one error, then dropped
     const outage = code !== undefined && OUTAGE.test(code);
     // Only the first place is resolved before the book says whether a line is due; without line and column, so that a release
     // that moves a line does not make a new error.
-    const top = outage || !raw[0] ? undefined : resolve([raw[0]], current)[0]!;
+    const top = outage || !raw[0] ? undefined : resolve([raw[0]], current, maps)[0]!;
     const anchor = top?.replace(/:\d+:\d+$/, "");
     const name = get(get(error, "constructor"), "name");
     const message = get(error, "message");
@@ -208,7 +212,7 @@ function record(error: unknown, context: Context, sync: boolean): void {
       current.options.now(),
     );
     if (!line) return;
-    const stack = resolve(raw, current).join(" < ");
+    const stack = resolve(raw, current, maps).join(" < ");
     current.options.write(`${JSON.stringify({ ...line, stack })}\n`, sync);
   } catch {
     // the tracker is never worth a failed request or pass

@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { createRedis } from "../auth/redis.ts";
 import {
   recordError,
   recordJobError,
@@ -186,7 +187,8 @@ describe("#32 error log: the line", () => {
     start();
     for (let i = 0; i < 22; i += 1) recordError(thrown([]), { where: `job${i}` });
     expect(new Set(lines().map((l) => l.error)).size).toBe(21);
-    expect(lines().at(-1)!.error).toBe("api-others");
+    expect(lines().at(-1)!.error).toMatch(/^api-others-\d{4}-\d\d-\d\d$/);
+    expect(lines().at(-1)!.what).toContain("job21");
   });
 
   it("survives a hostile error", () => {
@@ -256,6 +258,17 @@ describe("#32 error log: the processes", () => {
     expect(process.listenerCount("uncaughtExceptionMonitor")).toBe(before);
   });
 
+  it("a job: a Redis that is not there is not an error either, it has its own alert", async () => {
+    start("worker");
+    const redis = createRedis("redis://127.0.0.1:1");
+    redis.disconnect();
+    const error: unknown = await redis.get("k").catch((e: unknown) => e);
+    recordJobError(error, "sms");
+    recordJobError(new Error("x", { cause: error }), "sms");
+    expect(error).toBeInstanceOf(Error);
+    expect(written).toEqual([]);
+  });
+
   it("a job: a busy database is not an error", () => {
     start("worker");
     recordJobError(Object.assign(new Error("x"), { code: "55P03" }), "sms");
@@ -263,6 +276,24 @@ describe("#32 error log: the processes", () => {
     expect(written).toEqual([]);
     recordJobError(thrown([], Object.assign(new Error("x"), { code: "57014" })), "sms");
     expect(lines()[0]!.title).toBe("Error 57014 in sms");
+  });
+
+  const report = { app: "driver", name: "Error", where: "/x", frames: [] } as const;
+
+  it("the errors a stranger invents take no place of the server's own", () => {
+    start();
+    for (let i = 1; i <= 30; i += 1) recordReport({ ...report, where: `/${"a".repeat(i)}` });
+    expect(new Set(lines().map((l) => l.error)).size).toBe(6); // 5 of the app and its shared one
+    recordError(thrown([]), { where: "sms" });
+    expect(lines().at(-1)).toMatchObject({ app: "api", title: "Error in sms" });
+    expect(lines().at(-1)!.error).toMatch(/^[0-9a-f]{12}$/);
+  });
+
+  it("a report's other keys are never written", () => {
+    start();
+    recordReport({ ...report, stack: "Fatma Ben Ali", trace_id: "Fatma", note: "Fatma" } as never);
+    expect(lines()).toHaveLength(1);
+    expect(written[0]!.text).not.toContain("Fatma");
   });
 
   it("a browser's report keeps its app, and is cleaned again", () => {

@@ -1,3 +1,4 @@
+import { recordJobError } from "../errors/app-errors.ts";
 import { Logger } from "@nestjs/common";
 import { sql } from "drizzle-orm";
 import type { Db } from "../db/index.ts";
@@ -120,8 +121,9 @@ export async function runPushOutbox(
               tx.execute(sql`select core.drop_push_subscription(${subscription}::uuid)`),
             );
         }
-      } catch {
-        // nothing of the error is logged: it could hold the endpoint
+      } catch (error) {
+        // nothing of the error is logged: it could hold the endpoint. The error tracker writes no message (#32).
+        recordJobError(error, "push");
         failures.push(status);
         if (row.attempts < MAX_ATTEMPTS) {
           await reopen(row, row.attempts);

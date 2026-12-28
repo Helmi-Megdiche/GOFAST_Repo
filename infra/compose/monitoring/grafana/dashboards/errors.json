@@ -1,6 +1,6 @@
 {
   "uid": "gofast-errors",
-  "title": "GOFAST errors",
+  "title": "Errors in the code",
   "tags": [],
   "schemaVersion": 41,
   "version": 1,
@@ -50,7 +50,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "Errors in GOFAST's own code, on the server and in the browsers and apps. A new one is also sent by e-mail. **Times** is how often it happened in the period chosen at the top right. To read a place in the code: README of `infra/compose`, \"Errors\"."
+        "content": "Errors in our own code, on the server and in the browsers and apps. A new one is also sent by e-mail. **Times** is how often it happened in the period chosen at the top right. To read a place in the code: README of `infra/compose`, \"Errors\"."
       }
     },
     {
