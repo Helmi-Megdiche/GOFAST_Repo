@@ -10727,7 +10727,7 @@
       "quoteChanged": "prix ou frais changés, à vérifier à nouveau",
       "unknown": "ligne refusée",
       "accountSuspended": "compte suspendu : contactez __BRAND_SHORT__",
-      "dailyLimit": "Limite de commandes atteinte pour aujourd'hui. Renvoyez cette ligne plus tard."
+      "dailyLimit": "limite de commandes en 24 heures atteinte"
     },
     "required": "(obligatoire)",
     "surcharge": "Majoration {name} de <amount></amount> par commande, plafonnée à <ceiling></ceiling>."

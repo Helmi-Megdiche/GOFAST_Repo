@@ -10727,7 +10727,7 @@
       "quoteChanged": "price or fees changed, check it again",
       "unknown": "line refused",
       "accountSuspended": "account suspended: contact __BRAND_SHORT__",
-      "dailyLimit": "Limit of orders reached for today. Send this line again later."
+      "dailyLimit": "limit of orders in 24 hours reached"
     },
     "required": "(required)",
     "surcharge": "{name} surcharge of <amount></amount> per order, capped at <ceiling></ceiling>."

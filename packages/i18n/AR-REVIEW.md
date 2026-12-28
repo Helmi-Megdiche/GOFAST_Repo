@@ -7997,7 +7997,7 @@ native-speaker review before release (CLAUDE.md).
 | `merchantImport.reason.codAboveCeiling` | يتجاوز السقف المسموح | au-dessus du plafond autorisé | [ ] |
 | `merchantImport.reason.contractRequired` | يلزم عقد معتمد | contrat validé nécessaire | [ ] |
 | `merchantImport.reason.creditLimitExceeded` | يتجاوز الرصيد المسموح به | dépasse l'encours autorisé | [ ] |
-| `merchantImport.reason.dailyLimit` | بلغت الحد الأقصى للطلبات اليوم. أعد إرسال هذا السطر لاحقًا. | Limite de commandes atteinte pour aujourd'hui. Renvoyez cette ligne plus tard. | [ ] |
+| `merchantImport.reason.dailyLimit` | بلغت الحد الأقصى للطلبات خلال 24 ساعة | limite de commandes en 24 heures atteinte | [ ] |
 | `merchantImport.reason.invalid` | قيمة غير صالحة | valeur non valide | [ ] |
 | `merchantImport.reason.invoiceOverdue` | فاتورة متأخرة: الدفع على الحساب معلّق | facture en retard : paiement sur compte suspendu | [ ] |
 | `merchantImport.reason.notNumber` | ليست عددًا (3 أرقام عشرية على الأكثر) | ce n'est pas un nombre (3 décimales au maximum) | [ ] |
