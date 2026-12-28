@@ -136,7 +136,7 @@ export function ApplicationsScreen() {
 }
 
 /** Lines under one another, on the end side once the row is a card. */
-const STACK = "flex flex-col items-start gap-1 @max-[600px]:items-end";
+const STACK = "flex flex-col items-start gap-1 @max-cards:items-end";
 
 function ApplicationRow({ item }: { item: ApplicationItem }) {
   const t = useTranslations("backoffice.drivers.applications.list");

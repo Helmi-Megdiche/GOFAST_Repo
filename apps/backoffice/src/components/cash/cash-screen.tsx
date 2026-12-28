@@ -123,7 +123,7 @@ export function CashScreen() {
       ) : (
         <>
           <Tiles items={answer.items} now={now} />
-          <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
+          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
             <List answer={answer} filters={filters} onChange={go} now={now} />
             {chosen && role && me ? (
               <CashPanel
@@ -213,7 +213,7 @@ function List({
       {answer.items.length === 0 ? (
         <p className="p-5 text-muted">{t("empty")}</p>
       ) : (
-        <Table label={t("caption")} caption={t("caption")} stacked>
+        <Table label={t("caption")} caption={t("caption")} stacked stickyHead>
           <THead>
             <Tr>
               <Th>{t("columns.driver")}</Th>
@@ -288,7 +288,7 @@ function Row({
         hasGapToHandle(session, now) || session.late ? "error" : selected ? "highlight" : "default"
       }
     >
-      <Td label={t("columns.driver")}>
+      <Td label={t("columns.driver")} className="whitespace-nowrap">
         <button
           type="button"
           aria-pressed={selected}

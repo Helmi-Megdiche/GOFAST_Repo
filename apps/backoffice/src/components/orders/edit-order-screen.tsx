@@ -304,7 +304,7 @@ function EditFormScreen({ order, catalog }: { order: OrderDetail; catalog: Catal
         subtitle={t.rich("forOrder", { code: () => <Ltr>{order.tracking_number}</Ltr> })}
       />
       {alerted ? <Alert tone="error">{t(`errors.${alerted}`)}</Alert> : null}
-      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <form id="eo-form" onSubmit={submit} noValidate className="flex min-w-0 flex-col gap-6">
           <fieldset
             disabled={busy !== null}

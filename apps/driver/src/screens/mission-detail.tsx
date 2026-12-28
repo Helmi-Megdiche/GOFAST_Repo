@@ -86,7 +86,9 @@ export function PickupDetail({ mission }: { mission: Mission }) {
         {stop.note === null ? null : (
           <div className="flex items-center justify-between gap-3">
             <dt className="text-sm text-muted">{t("instruction")}</dt>
-            <dd className="font-semibold">{stop.note}</dd>
+            <dd className="font-semibold">
+              <bdi>{stop.note}</bdi>
+            </dd>
           </div>
         )}
       </dl>

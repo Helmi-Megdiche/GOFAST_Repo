@@ -37,7 +37,7 @@ import {
 } from "./shared";
 
 const STACKED_TEXT =
-  "group-data-stacked/table:@max-[600px]:block group-data-stacked/table:@max-[600px]:text-start";
+  "group-data-stacked/table:@max-cards:block group-data-stacked/table:@max-cards:text-start";
 
 const TONES = {
   pending: "warning",

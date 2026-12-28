@@ -47,7 +47,7 @@ export function VehicleCell({ vehicle, link = true }: { vehicle: VehicleRef; lin
   const t = useTranslations("backoffice.fleet");
   const name = useVehicleName();
   return (
-    <span className="inline-flex min-w-0 flex-col group-data-stacked/table:@max-[600px]:items-end">
+    <span className="inline-flex min-w-0 flex-col group-data-stacked/table:@max-cards:items-end">
       {link ? (
         <Link href={`/flotte/${vehicle.id}`} className={LINK}>
           <Name>{name(vehicle)}</Name>
@@ -128,7 +128,7 @@ export function MaintenanceBadge({ state }: { state: Maintenance["state"] }) {
 /** The day and the km a maintenance is due (or was done), those it has. */
 export function When({ day, km }: { day: string | null; km: number | null }) {
   return (
-    <span className="inline-flex flex-col group-data-stacked/table:@max-[600px]:items-end">
+    <span className="inline-flex flex-col group-data-stacked/table:@max-cards:items-end">
       {day ? (
         <span className="whitespace-nowrap">
           <DateOnly value={day} style="mediumDate" />

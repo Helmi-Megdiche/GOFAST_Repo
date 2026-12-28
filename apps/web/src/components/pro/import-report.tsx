@@ -101,7 +101,7 @@ function RefusedTable({ lines, action }: { lines: OrderImportLine[]; action?: Re
         </THead>
         <TBody>
           {lines.map((line) => (
-            <Tr key={line.line} tone="error">
+            <Tr key={line.line} className="[&>td]:bg-danger-light">
               <Td label={t("columns.line")}>
                 <Ltr>{line.line}</Ltr>
               </Td>

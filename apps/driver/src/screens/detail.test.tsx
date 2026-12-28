@@ -114,6 +114,16 @@ describe("mission details (LIV-10)", () => {
     },
   );
 
+  it("LIV-04 the note of a pickup keeps its own order: its last full stop stays last in Arabic", async () => {
+    const note = "Sonner 2 fois.";
+    await mount(
+      <PickupDetail
+        mission={{ ...(mission("accepted") as object), pickup: { ...stop, note } } as never}
+      />,
+    );
+    expect([...host.querySelectorAll("dd bdi")].map((el) => el.textContent)).toContain(note);
+  });
+
   it("R304 LIV-10 what to read about a pickup is a warning, a refused one an error", async () => {
     const entry = (problem: object) => ({
       missionId: "m1",

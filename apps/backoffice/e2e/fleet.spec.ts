@@ -126,7 +126,7 @@ test("GES-03 A27 the list: the columns, the state of each paper, the red rows an
   const sami = row(page, "123 TU 4567");
   await expect(sami).toContainText("mai 2027");
   await expect(sami).toContainText("Dans 28 j");
-  await expect(sami).not.toHaveClass(/bg-danger-light/);
+  await expect(sami).not.toHaveClass(/bg-danger/);
   await expect(sami.getByRole("link", { name: "Sami T." })).toHaveAttribute(
     "href",
     `/fr/livreurs/${D_SAMI}`,
@@ -137,14 +137,14 @@ test("GES-03 A27 the list: the columns, the state of each paper, the red rows an
   );
   const mehdi = row(page, "118 TU 9921");
   await expect(mehdi).toContainText("Dans 7 j");
-  await expect(mehdi).toHaveClass(/bg-danger-light/);
+  await expect(mehdi).toHaveClass(/bg-danger/);
   // No name: the kind; no plate and no driver are said; a missing date and an ended one in words.
   const bare = row(page, "Utilitaire léger");
   await expect(bare).toContainText("À compléter");
   await expect(bare).toContainText("Sans livreur");
   await expect(bare).toContainText("Manquante");
   await expect(bare).toContainText("Expirée");
-  await expect(bare).toHaveClass(/bg-danger-light/);
+  await expect(bare).toHaveClass(/bg-danger/);
   expect(fake.state.lists[0]?.get("in_service")).toBe("true");
   expect(api.unexpected).toEqual([]);
 });
@@ -161,7 +161,7 @@ test("GES-03 A27 the two views: out of service is asked apart, with no tint; no 
   await page.getByRole("button", { name: "Retirés" }).click();
   await expect(row(page, "99 TU 100")).toContainText("Expirée");
   await expect(rows(page)).toHaveCount(1);
-  await expect(row(page, "99 TU 100")).not.toHaveClass(/bg-danger-light/);
+  await expect(row(page, "99 TU 100")).not.toHaveClass(/bg-danger/);
   expect(fake.state.lists.at(-1)?.get("in_service")).toBe("false");
   fake.state.vehicles = [];
   await page.getByRole("button", { name: "En service" }).click();

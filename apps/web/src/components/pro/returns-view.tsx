@@ -179,7 +179,7 @@ function Breakdown({
 }) {
   const t = useTranslations("merchantReturns");
   const label = useTranslations("parcels.failure");
-  const tight = "@[600px]:px-3";
+  const tight = "@cards:px-3";
   return (
     <div className="flex min-w-0 flex-col gap-2" data-returns={hint ? "products" : "cities"}>
       {/* No frame where the rows are stacked: each one is a card of its own there. */}

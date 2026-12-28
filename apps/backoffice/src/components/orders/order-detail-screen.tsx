@@ -224,7 +224,7 @@ function Found({
         </Alert>
       ) : null}
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="flex min-w-0 flex-col gap-6">
           <Card as="section" aria-labelledby="parties-title" className="flex flex-col gap-4">
             <h2 id="parties-title" className="sr-only">
@@ -462,7 +462,7 @@ function PartyBlock({
 
 /**
  * The parcels, whole beside the side column from 1280 px: the two weights share a cell, the attempts stand under the status, and the cells
- * of this table are tighter than the shared ones, with headers that may wrap. Below 600 px of its own width each parcel is a card.
+ * of this table are tighter than the shared ones, with headers that may wrap. Below 480 px of its own width each parcel is a card.
  */
 function ParcelsTable({ parcels }: { parcels: Parcel[] }) {
   const t = useTranslations("backoffice.orders.detail");
@@ -479,8 +479,8 @@ function ParcelsTable({ parcels }: { parcels: Parcel[] }) {
         <Ltr>{orders("detail.weightKg", { kg: formatKg(g, locale) })}</Ltr>
       </span>
     );
-  // From 600 px only: a card keeps the shared padding. The variant also makes it win over that padding, in the headers too.
-  const cell = "@[600px]:px-1.5 @[600px]:first:ps-3 @[600px]:last:pe-3";
+  // From 480 px only: a card keeps the shared padding. The variant also makes it win over that padding, in the headers too.
+  const cell = "@cards:px-1.5 @cards:first:ps-3 @cards:last:pe-3";
   const head = `${cell} align-bottom whitespace-normal`;
   return (
     <Table label={t("parcelsCaption")} caption={t("parcelsCaption")} stacked>
@@ -516,7 +516,7 @@ function ParcelsTable({ parcels }: { parcels: Parcel[] }) {
               </span>
             </Td>
             <Td className={cell} label={t("parcelColumns.status")}>
-              <span className="flex flex-col items-start gap-1 group-data-stacked/table:@max-[600px]:items-end">
+              <span className="flex flex-col items-start gap-1 group-data-stacked/table:@max-cards:items-end">
                 <Badge tone={p.status === "handed_over" ? "success" : "neutral"}>
                   {statuses(p.status)}
                 </Badge>

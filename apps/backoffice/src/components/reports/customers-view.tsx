@@ -154,7 +154,7 @@ function CustomersCard({ rows, money }: { rows: CustomersRow[]; money: boolean }
         <TBody>
           {(all ? rows : rows.slice(0, CUSTOMERS_SHOWN)).map((r) => (
             <Tr key={r.key}>
-              <Td className="font-semibold wrap-anywhere group-data-stacked/table:@max-[600px]:justify-start group-data-stacked/table:@max-[600px]:bg-fill-subtle group-data-stacked/table:@max-[600px]:text-start">
+              <Td className="font-semibold wrap-anywhere group-data-stacked/table:@max-cards:justify-start group-data-stacked/table:@max-cards:bg-fill-subtle group-data-stacked/table:@max-cards:text-start">
                 <span className="flex min-w-0 flex-col">
                   <span data-line>
                     {linked && r.named ? (

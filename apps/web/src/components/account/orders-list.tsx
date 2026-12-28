@@ -40,13 +40,13 @@ import { useLoader } from "./use-loader";
  * The merchant's table has one more column (COD) beside the space nav. Cells are tighter, the date
  * goes under the number once the rows are no longer stacked cards (600 px of table width), and below
  * 860 px the offer goes under the recipient, so it never scrolls sideways. Written out in full for
- * Tailwind.
+ * Tailwind. The width is in rem like --container-cards: with two units, the wrong rule can come last.
  */
-const TIGHT = "@[600px]:px-2 @[860px]:px-3";
-const FOLDED = "@[600px]:@max-[860px]:hidden";
-const UNDER = "hidden text-xs text-muted @[600px]:@max-[860px]:block";
-const DATE_FOLDED = "@[600px]:hidden";
-const DATE_UNDER = "hidden text-xs whitespace-nowrap text-muted @[600px]:block";
+const TIGHT = "@cards:px-2 @[53.75rem]:px-3";
+const FOLDED = "@cards:@max-[53.75rem]:hidden";
+const UNDER = "hidden text-xs text-muted @cards:@max-[53.75rem]:block";
+const DATE_FOLDED = "@cards:hidden";
+const DATE_UNDER = "hidden text-xs whitespace-nowrap text-muted @cards:block";
 
 const FILTERS: OrderFilter[] = ["all", "inProgress", "delivered", "failed"];
 const MERCHANT_FILTERS: OrderFilter[] = [
@@ -386,7 +386,7 @@ function Results({
                   </Td>
                   <Td label={t("columns.status")} className={tight}>
                     {merchant && (row.priceToAnswer || row.deliveryFailed) ? (
-                      <span className="flex flex-col items-start gap-1 max-[600px]:items-end">
+                      <span className="flex flex-col items-start gap-1 @max-cards:items-end">
                         <OrderStatusBadge status={row.status} />
                         {row.deliveryFailed ? (
                           <Badge tone="warning" icon="warn">

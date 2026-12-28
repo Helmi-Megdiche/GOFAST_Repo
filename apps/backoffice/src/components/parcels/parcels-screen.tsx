@@ -140,7 +140,7 @@ function Queue({
           {answer.items.length === 0 ? (
             <p className="p-5 text-muted">{t("list.empty")}</p>
           ) : (
-            <Table label={t(`tabs.${tab}`)} caption={t(`tabs.${tab}`)} stacked>
+            <Table label={t(`tabs.${tab}`)} caption={t(`tabs.${tab}`)} stacked stickyHead>
               <THead>
                 <Tr>
                   <Th>{t("list.columns.parcel")}</Th>
@@ -276,7 +276,7 @@ function Row({
         </span>
       </Td>
       <Td label={t("list.columns.next")}>
-        <span className="flex flex-wrap items-center gap-1.5 group-data-stacked/table:@max-[600px]:justify-end">
+        <span className="flex flex-wrap items-center gap-1.5 group-data-stacked/table:@max-cards:justify-end">
           {toValidate ? (
             <Badge tone="warning">{t("next.validateByPhone")}</Badge>
           ) : next ? (
@@ -290,7 +290,7 @@ function Row({
         <Deadline at={row.deadline_at} now={now} />
       </Td>
       <Td label={t("list.columns.actions")}>
-        <span className="flex flex-wrap gap-2 group-data-stacked/table:@max-[600px]:justify-end">
+        <span className="flex flex-wrap gap-2 group-data-stacked/table:@max-cards:justify-end">
           {decide ? (
             <Button
               size="sm"

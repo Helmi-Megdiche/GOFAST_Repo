@@ -189,7 +189,7 @@ function LeaveList({
                   </Td>
                 ) : null}
                 <Td label={t("columns.kind")}>
-                  <span className="inline-flex min-w-0 flex-col group-data-stacked/table:@max-[600px]:items-end">
+                  <span className="inline-flex min-w-0 flex-col group-data-stacked/table:@max-cards:items-end">
                     {t(`kinds.${leave.kind}`)}
                     {leave.note ? (
                       <bdi className="max-w-64 text-2xs break-words text-muted">{leave.note}</bdi>
@@ -206,7 +206,7 @@ function LeaveList({
                   <Ltr>{leave.days}</Ltr>
                 </Td>
                 <Td label={t("columns.state")}>
-                  <span className="inline-flex flex-col items-start gap-1 group-data-stacked/table:@max-[600px]:items-end">
+                  <span className="inline-flex flex-col items-start gap-1 group-data-stacked/table:@max-cards:items-end">
                     <LeaveBadge status={leave.status} />
                     {leave.decided_by?.name ? (
                       <span className="text-2xs text-muted">
@@ -216,7 +216,7 @@ function LeaveList({
                   </span>
                 </Td>
                 {acts ? (
-                  <Td alignEnd className="group-data-stacked/table:@max-[600px]:empty:hidden">
+                  <Td alignEnd className="group-data-stacked/table:@max-cards:empty:hidden">
                     {leaveMoves(leave.status).length ? (
                       <span className="flex flex-wrap justify-end gap-2">
                         {leaveMoves(leave.status).map((to) => {

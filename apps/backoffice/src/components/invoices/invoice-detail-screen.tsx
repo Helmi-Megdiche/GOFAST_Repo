@@ -129,7 +129,7 @@ export function InvoiceDetailScreen({ id }: { id: string }) {
           {pdf("label")}
         </Button>
       </div>
-      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="flex min-w-0 flex-col gap-5">
           <BuyerCard invoice={invoice} />
           <LinesCard

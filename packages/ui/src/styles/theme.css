@@ -24,6 +24,13 @@
   --breakpoint-lg: 75rem; /* 1200px: content max width */
   --breakpoint-xl: 90rem; /* 1440px */
 
+  /* A stacked table (table.tsx) turns its rows into cards under this width of its own: @max-cards: and @cards:. */
+  --container-cards: 37.5rem; /* 600px */
+  /* Space above and below the content of a table cell, in a row and not in a card. */
+  --spacing-cell: 0.75rem;
+  /* Space at each side of it. */
+  --spacing-cell-x: 0.875rem;
+
   --radius-sm: 8px;
   --radius-md: 10px;
   --radius-lg: 12px;

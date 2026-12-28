@@ -91,7 +91,7 @@ export function Sidebar({
         aria-label={label}
         data-open={open ? "true" : "false"}
         className={cn(
-          "flex-col gap-2 overflow-y-auto border-e border-sidebar-edge bg-sidebar p-3 text-white md:sticky md:top-0 md:flex md:h-screen md:w-64 md:flex-none",
+          "flex-col gap-2 overflow-y-auto border-e border-sidebar-edge bg-sidebar p-3 text-white md:sticky md:top-0 md:flex md:h-screen md:w-56 md:flex-none",
           open
             ? "fixed inset-y-0 start-0 z-40 flex w-72 max-w-[85vw] md:static md:z-auto md:max-w-none"
             : "hidden",

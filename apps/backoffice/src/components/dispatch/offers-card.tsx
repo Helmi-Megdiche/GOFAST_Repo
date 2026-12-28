@@ -80,7 +80,7 @@ export function OffersCard({
                   <Ltr mono>{offer.tracking_number}</Ltr>
                 </Td>
                 <Td label={t("columns.kind")}>
-                  <span className="flex flex-wrap items-center gap-1.5 group-data-stacked/table:@max-[600px]:justify-end">
+                  <span className="flex flex-wrap items-center gap-1.5 group-data-stacked/table:@max-cards:justify-end">
                     <Badge tone={offer.kind === "delivery" ? "info" : "neutral"}>
                       {t(offer.kind)}
                     </Badge>
@@ -98,7 +98,7 @@ export function OffersCard({
                 </Td>
                 {canRemove ? (
                   <Td label={t("columns.action")}>
-                    <span className="flex flex-wrap items-center gap-1.5 group-data-stacked/table:@max-[600px]:justify-end">
+                    <span className="flex flex-wrap items-center gap-1.5 group-data-stacked/table:@max-cards:justify-end">
                       <Button
                         size="sm"
                         variant="secondary"

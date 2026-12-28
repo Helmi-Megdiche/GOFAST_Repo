@@ -113,7 +113,7 @@ function Detail({
       />
       {said ? <Alert tone="success">{said}</Alert> : null}
       {quote.expired ? <Alert tone="warning">{d("expired")}</Alert> : null}
-      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="flex min-w-0 flex-col gap-5">
           <div className="grid items-start gap-5 md:grid-cols-2">
             <Card as="section" aria-labelledby="quote-who" className="flex min-w-0 flex-col gap-3">

@@ -69,7 +69,7 @@ function Lines({
               <Tr key={line.entry_id}>
                 {/* The journal sits under the day, so the six figures fit beside the export at 1440 px. */}
                 <Td className={`${CELL} whitespace-nowrap`} label={t("columns.date")}>
-                  <span className="flex flex-col group-data-stacked/table:@max-[600px]:items-end">
+                  <span className="flex flex-col group-data-stacked/table:@max-cards:items-end">
                     <DateOnly value={line.day} style="mediumDate" />
                     <span className="text-2xs text-muted">{t(`journals.${line.journal}`)}</span>
                   </span>
@@ -83,7 +83,7 @@ function Lines({
                     alignEnd
                     className={`${CELL} whitespace-nowrap ${
                       line[`${side}_millimes`] === 0
-                        ? "group-data-stacked/table:@max-[600px]:hidden"
+                        ? "group-data-stacked/table:@max-cards:hidden"
                         : ""
                     }`}
                     label={t(`columns.${side}`)}

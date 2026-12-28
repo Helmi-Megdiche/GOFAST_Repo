@@ -71,7 +71,7 @@ export function PayoutStatusBadge({
 }
 
 /** An empty cell takes no line in a stacked table (on a phone). */
-export const HIDE_EMPTY = "group-data-stacked/table:@max-[600px]:empty:hidden";
+export const HIDE_EMPTY = "group-data-stacked/table:@max-cards:empty:hidden";
 
 export const LINK = "font-semibold text-orange-dark underline";
 

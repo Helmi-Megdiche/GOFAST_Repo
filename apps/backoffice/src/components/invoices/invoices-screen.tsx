@@ -282,7 +282,7 @@ export function InvoiceTable({
       {paged.items.length === 0 ? (
         <p className="p-5 text-muted">{ofCustomer?.empty ?? t("empty")}</p>
       ) : (
-        <Table label={t("caption")} caption={t("caption")} stacked>
+        <Table label={t("caption")} caption={t("caption")} stacked stickyHead>
           <THead>
             <Tr>
               <Th className={CELL}>{t("columns.number")}</Th>
@@ -351,8 +351,8 @@ function InvoiceLineRow({ row, showCustomer }: { row: InvoiceRow; showCustomer: 
             NONE
           ) : (
             // Each name in its own direction, so the ellipsis falls at its end; its box is only as wide as the name, so names line up with
-            // their header in Arabic too, and with the other values on a phone (the stacked table, below 600 px).
-            <div className="@min-[600px]:min-w-28">
+            // their header in Arabic too, and with the other values on a phone (the stacked table, below 480 px).
+            <div className="@cards:min-w-28">
               <bdi
                 dir="auto"
                 className="line-clamp-2 w-fit max-w-52 break-words"
@@ -394,7 +394,7 @@ function InvoiceLineRow({ row, showCustomer }: { row: InvoiceRow; showCustomer: 
         {row.elFatoora === null ? NONE : <ElFatooraBadge status={row.elFatoora} short />}
       </Td>
       <Td className={CELL} label={t("columns.action")}>
-        <div className="flex flex-col items-start gap-1 group-data-stacked/table:@max-[600px]:flex-row group-data-stacked/table:@max-[600px]:gap-3">
+        <div className="flex flex-col items-start gap-1 group-data-stacked/table:@max-cards:flex-row group-data-stacked/table:@max-cards:gap-3">
           <Link
             href={`/factures/${row.id}`}
             aria-label={t("openOf", { number: row.number })}
@@ -434,7 +434,7 @@ function CreditTable({
       {paged.items.length === 0 ? (
         <p className="p-5 text-muted">{t("emptyCredit")}</p>
       ) : (
-        <Table label={t("credit.caption")} caption={t("credit.caption")} stacked>
+        <Table label={t("credit.caption")} caption={t("credit.caption")} stacked stickyHead>
           <THead>
             <Tr>
               <Th>{t("credit.columns.number")}</Th>

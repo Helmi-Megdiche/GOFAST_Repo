@@ -20,7 +20,7 @@ import { HrDialog, PersonSearch, useErrorOf, useHrWrite, type Person } from "./s
 /** A time of Tunis, and its day when it is not the day of the clocking (a night shift). */
 export function When({ value, withDay }: { value: string; withDay: boolean }) {
   return (
-    <span className="inline-flex flex-col group-data-stacked/table:@max-[600px]:items-end">
+    <span className="inline-flex flex-col group-data-stacked/table:@max-cards:items-end">
       <DateTime value={value} style="time" />
       {withDay ? (
         <span className="text-2xs whitespace-nowrap text-muted">

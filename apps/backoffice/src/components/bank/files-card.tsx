@@ -75,7 +75,7 @@ function Files({
             </Th>
           </Tr>
         </THead>
-        <TBody className="group-data-stacked/table:@max-[600px]:p-3">
+        <TBody className="group-data-stacked/table:@max-cards:p-3">
           {paged.items.map((statement) => (
             <FileRow key={statement.id} statement={statement} onRemoved={onRemoved} />
           ))}

@@ -119,7 +119,7 @@ function GapState({ gap }: { gap: Gap }) {
     </Small>
   );
   return (
-    <div className="flex min-w-0 flex-col items-start gap-1 group-data-stacked/table:@max-[600px]:items-end">
+    <div className="flex min-w-0 flex-col items-start gap-1 group-data-stacked/table:@max-cards:items-end">
       <CashStatusBadge status={gap.status} />
       {gap.settled_without_driver ? <WithoutDriverMark session={gap} /> : null}
       {escalation ? decision("escalatedBy", escalation) : null}

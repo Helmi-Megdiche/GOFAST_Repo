@@ -349,7 +349,7 @@ export function DispatchScreen() {
                 <p className="p-5 text-muted">{t("queue.empty")}</p>
               ) : (
                 <Table label={t("queue.caption")} caption={t("queue.caption")} stacked>
-                  {/* Five columns from 600 px of region: what belongs together is stacked, so the button stays in view. */}
+                  {/* Five columns from 480 px of region: what belongs together is stacked, so the button stays in view. */}
                   <THead>
                     <Tr>
                       <Th className={HEAD}>{t("queue.columns.code")}</Th>
@@ -566,17 +566,17 @@ function SlotWindow({ slot }: { slot: NonNullable<QueueItem["delivery_slot"]> })
   });
 }
 
-// Above 600 px of region (the table, not the cards): tighter cells, and headers that may wrap.
-const HEAD = "@[600px]:px-2 @[600px]:align-bottom @[600px]:whitespace-normal";
+// Above 480 px of region (the table, not the cards): tighter cells, and headers that may wrap.
+const HEAD = "@cards:px-2 @cards:align-bottom @cards:whitespace-normal";
 // In a card, a long column name wraps on the start side.
-const CELL = "@[600px]:px-2 @max-[600px]:[&>span:first-child]:text-start";
+const CELL = "@cards:px-2 @max-cards:[&>span:first-child]:text-start";
 /** The lines of one cell; in a card they sit at the end, beside the names of the columns. */
-const LINES = "flex flex-col items-start gap-1 group-data-stacked/table:@max-[600px]:items-end";
+const LINES = "flex flex-col items-start gap-1 group-data-stacked/table:@max-cards:items-end";
 const SUB = "text-xs text-muted";
 // Badge sets `whitespace-nowrap`, which wins over a plain class: the wrap has to be forced.
 const WRAP = "rounded-md! whitespace-normal!";
 const STACKED_WIDTH =
-  "group-data-stacked/table:@max-[600px]:w-auto group-data-stacked/table:@max-[600px]:min-w-0";
+  "group-data-stacked/table:@max-cards:w-auto group-data-stacked/table:@max-cards:min-w-0";
 type Column = "waiting" | "refusals" | "service" | "parcels" | "route" | "slot" | "slotDelivery";
 
 /** One header for the columns a cell stacks. */
@@ -690,7 +690,7 @@ function QueueRow({
             variant={selected ? "primary" : "secondary"}
             aria-pressed={selected}
             aria-label={t("selectAria", { code: item.tracking_number })}
-            className="@[600px]:h-auto @[600px]:min-h-9 @[600px]:px-2 @[600px]:py-1 @[600px]:leading-tight @[600px]:whitespace-normal"
+            className="@cards:h-auto @cards:min-h-9 @cards:px-2 @cards:py-1 @cards:leading-tight @cards:whitespace-normal"
             onClick={onSelect}
           >
             {t("select")}

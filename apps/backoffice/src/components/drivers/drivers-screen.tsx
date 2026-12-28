@@ -88,7 +88,7 @@ export function DriversScreen() {
           {answer.items.length === 0 ? (
             <p className="p-5 text-muted">{t(closed ? "emptyClosed" : "empty")}</p>
           ) : (
-            <Table label={t("caption")} caption={t("caption")} stacked>
+            <Table label={t("caption")} caption={t("caption")} stacked stickyHead>
               <THead>
                 <Tr>
                   <Th>{t("columns.name")}</Th>
