@@ -7,6 +7,7 @@ export * from "./address/pin";
 export * from "./analytics";
 export * from "./attachments";
 export * from "./bank-statement";
+export * from "./calls";
 export * from "./campaigns";
 export * from "./cash/cash";
 export * from "./auth/safe-next";
