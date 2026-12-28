@@ -663,7 +663,7 @@ describe("T27 R702 AL17 handover", () => {
     vi.setSystemTime(new Date("2026-12-17T10:00:00Z"));
     await show(session({ ...counted, driverAnswerDueAt: "2026-12-18T16:00:00.000Z" }));
     expect(host.textContent).toContain("Répondez avant le 18 décembre 2026");
-    expect(host.textContent).toContain("sinon Apex Express décide sans vous");
+    expect(host.textContent).toContain("sinon Apex Delivery décide sans vous");
     act(() => root.unmount());
     host.remove();
     vi.setSystemTime(new Date("2026-12-19T10:00:00Z"));

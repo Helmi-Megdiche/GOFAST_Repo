@@ -10,12 +10,12 @@ describe("FE-08 JSON-LD", () => {
     const site = doc["@graph"].find((n) => n["@type"] === "WebSite")!;
     expect(doc["@context"]).toBe("https://schema.org");
     expect(org).toMatchObject({
-      name: "Apex Express Delivery",
+      name: "Apex Delivery",
       url: SITE,
       logo: `${SITE}/brand/logo-light.svg`,
     });
     expect(site).toMatchObject({
-      name: "Apex Express Delivery",
+      name: "Apex Delivery",
       url: `${SITE}/ar`,
       inLanguage: "ar",
     });
@@ -65,7 +65,7 @@ describe("FE-08 city and offer JSON-LD", () => {
       name: "Livraison à Tunis",
       url: `${SITE}/ar/zones/tunis`,
       inLanguage: "ar",
-      provider: { "@type": "Organization", name: "Apex Express Delivery", url: SITE },
+      provider: { "@type": "Organization", name: "Apex Delivery", url: SITE },
       areaServed: { "@type": "City", name: "Tunis" },
     });
     expect(crumbs).toMatchObject({ "@type": "BreadcrumbList" });
@@ -95,7 +95,7 @@ describe("FE-08 city and offer JSON-LD", () => {
       name: "Express",
       description: "Pour ce qui ne peut pas attendre.",
       inLanguage: "fr",
-      provider: { "@type": "Organization", name: "Apex Express Delivery", url: SITE },
+      provider: { "@type": "Organization", name: "Apex Delivery", url: SITE },
       areaServed: CITIES.map((name) => ({ "@type": "City", name })),
     });
     expect(doc["@graph"][1]!["@type"]).toBe("BreadcrumbList");

@@ -3,9 +3,9 @@ import { contactReceiptEmail } from "./receipt-email.ts";
 
 describe("FE-06 R904: the text of the contact receipt", () => {
   it.each([
-    ["fr", "Apex Express : votre demande T-0042 est enregistrée", "Référence : T-0042"],
-    ["ar", "Apex Express: تم تسجيل طلبك T-0042", "المرجع: T-0042"],
-    ["en", "Apex Express: your request T-0042 is registered", "Reference: T-0042"],
+    ["fr", "Apex Delivery : votre demande T-0042 est enregistrée", "Référence : T-0042"],
+    ["ar", "Apex Delivery: تم تسجيل طلبك T-0042", "المرجع: T-0042"],
+    ["en", "Apex Delivery: your request T-0042 is registered", "Reference: T-0042"],
   ])(
     "%s: the reference in the subject and the text, no placeholder left",
     (lang, subject, line) => {

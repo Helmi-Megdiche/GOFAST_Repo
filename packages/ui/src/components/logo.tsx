@@ -15,7 +15,7 @@ const FILES: Record<LogoVariant, string> = {
 export function Logo({
   variant = "on-light",
   basePath = "/brand",
-  alt = "Apex Express Delivery",
+  alt = "Apex Delivery",
   className,
 }: {
   /**
