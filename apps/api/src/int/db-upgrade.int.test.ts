@@ -14,7 +14,8 @@ import { MIGRATIONS_DIR, migrate } from "../db/migrate.ts";
  * versioned migration that replaces one of its functions wins on the first and loses on the second.
  *
  * Every database here is set up as on a host: `infra/servers/db-setup.sql` run by the superuser, the migrations by `fastgo_migrator`. An
- * upgraded one runs the two files as they were on the older main, then today's. Needs the git history (CI: `fetch-depth: 0`).
+ * upgraded one runs the two files as they were on the older main, then today's. On a host the operator runs only the new statements of
+ * db-setup.sql, by hand (infra/servers/README.md): a forgotten one is not seen here. Needs the git history (CI: `fetch-depth: 0`).
  */
 const REPO = fileURLToPath(new URL("../../../../", import.meta.url));
 const MIGRATIONS = "apps/api/migrations";
@@ -123,7 +124,7 @@ class Database {
     return r.stdout;
   }
 
-  /** What an operator does before the migrations of a release (infra/servers/README.md). */
+  /** The whole db-setup.sql (safe to run again), then the migrations. */
   async install(setupSql: string, migrationsDir: string): Promise<void> {
     await this.container.copyContentToContainer([{ content: setupSql, target: "/tmp/setup.sql" }]);
     const passwords = ["migrator", "app", "readonly", "worker", "pgbouncer"].flatMap((name) => [
@@ -148,7 +149,14 @@ class Database {
 
   /** Everything PostgreSQL knows of the schema, the roles, what each login may really do, and the rows, one line each. */
   async describe(): Promise<string[]> {
-    const schema = await this.exec("pg_dump", "-U", "postgres", "--schema-only", "fastgo");
+    const schema = await this.exec(
+      "pg_dump",
+      "-U",
+      "postgres",
+      "--create",
+      "--schema-only",
+      "fastgo",
+    );
     const roles = await this.exec(
       ...["pg_dumpall", "-U", "postgres", "--roles-only", "--no-role-passwords"],
     );
@@ -227,7 +235,7 @@ describe("a database upgraded from an older main is the same as a new one", () =
     expect(differences(fresh, await db.describe())).toEqual([]);
   });
 
-  it("T56: the comparison sees a grant, a policy, a function, a column, a role and a row that differ", async () => {
+  it("T56: the comparison sees a grant, a policy, a function, a column, a role, a database setting and a row that differ", async () => {
     const db = await start();
     await db.install(today, MIGRATIONS_DIR);
     expect(differences(fresh, await db.describe())).toEqual([]);
@@ -241,6 +249,9 @@ describe("a database upgraded from an older main is the same as a new one", () =
       "alter function core.app_role() volatile":
         "only in the upgraded:     LANGUAGE sql PARALLEL SAFE",
       "alter table core.zones add column extra text": "only in the upgraded:     extra text",
+      "grant create on database fastgo to fastgo_app":
+        "GRANT CREATE ON DATABASE fastgo TO fastgo_app",
+      "alter database fastgo set row_security = off": "ALTER DATABASE fastgo SET row_security",
       "alter role fastgo_app bypassrls": "ALTER ROLE fastgo_app WITH",
       "update core.pricing_settings set return_fee_millimes = 1":
         "only in the upgraded: core.pricing_settings {",
