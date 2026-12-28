@@ -183,7 +183,9 @@ test("BO-18 a refusal of the last day lands on its field; a lost answer never pr
 
   api.state.loseNext = true;
   await submit.click();
-  await expect(page.locator("main").getByRole("alert").last()).toContainText("Pas de réponse");
+  await expect(page.locator("main").getByRole("alert").last()).toContainText(
+    "l'enregistrement n'est pas confirmé",
+  );
   await submit.click();
   await expect(page.getByText("Campagne préparée.")).toBeVisible();
   expect(api.state.writes).toBe(1);

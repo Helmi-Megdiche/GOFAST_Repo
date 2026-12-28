@@ -329,7 +329,7 @@ test("GES-10 a lost answer says so, keeps its key and the quote is made once", a
   await fill(page);
   api.state.loseNext = true;
   await button(page, "Préparer le devis").click();
-  await expect(main(page)).toContainText(messages.fr.backoffice.quotes.errors.unavailable);
+  await expect(main(page)).toContainText(messages.fr.backoffice.fleet.errors.unsure);
   await button(page, "Préparer le devis").click();
   await expect(page).toHaveURL(/\/contrats\/devis\/d0/);
   const keys = posts(fake).map((c) => c.headers["idempotency-key"]);

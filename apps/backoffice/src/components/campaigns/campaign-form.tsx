@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import {
   CAMPAIGN_BODY_MAX,
@@ -50,7 +50,8 @@ import { useRole } from "../merchants/shared";
 import { ForbiddenPage } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { useSession } from "../session";
-import { useStepWith } from "../use-step";
+import { StepFields } from "../step-fields";
+import { useCreateStepWith } from "../use-step";
 import { useLeaveGuard } from "../zones/use-leave-guard";
 import { Count, EmailPace, Reach } from "./shared";
 
@@ -74,7 +75,8 @@ function NewCampaign({ wayOut, estimated }: Props) {
   const refusals = useTranslations("backoffice.campaigns.errors");
   const router = useRouter();
   const { signOut } = useSession();
-  const step = useStepWith<Campaign, CampaignRefusal>((refusal) => refusals(refusal));
+  const send = useId();
+  const step = useCreateStepWith<Campaign, CampaignRefusal>((refusal) => refusals(refusal));
   const [form, setForm] = useState<CampaignForm>(emptyCampaignForm);
   const [errors, setErrors] = useState<CampaignErrors>({});
   /** A refusal of the server about one field. */
@@ -188,7 +190,7 @@ function NewCampaign({ wayOut, estimated }: Props) {
         }
       />
       <div ref={body} className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="flex min-w-0 flex-col gap-4">
+        <StepFields step={step} send={send} className="flex flex-col gap-4">
           <Card className="flex flex-col gap-4">
             <Field label={f("name")} required hint={f("nameHint")} error={error("name")}>
               <Input
@@ -292,7 +294,7 @@ function NewCampaign({ wayOut, estimated }: Props) {
             </div>
             <p className="text-sm text-muted">{f("datesHint")}</p>
           </Card>
-        </div>
+        </StepFields>
         <div className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-4">
           <Card as="section" aria-labelledby="reach-title" className="flex flex-col gap-3">
             <h2 id="reach-title" className="text-h4">
@@ -318,6 +320,7 @@ function NewCampaign({ wayOut, estimated }: Props) {
           </Card>
           {step.error ? <Alert tone="error">{step.error}</Alert> : null}
           <Button
+            id={send}
             fullWidth
             onClick={() => void submit()}
             disabled={step.busy || saved}

@@ -45,7 +45,8 @@ export function ExpenseDialog({
   /** The vehicle filtered on: proposed for a new one. */
   vehicleId: string;
   keys: ReturnType<typeof createDocumentKeys>;
-  onClose: (stale: boolean) => void;
+  /** `lost`: a creation whose answer never came, so the list is read again in sight. */
+  onClose: (stale: boolean, lost: boolean) => void;
   /** The expense is stored; its receipt is still to be sent. */
   onCreated: () => void;
   onSaved: (what: ExpenseSaved) => void;
@@ -60,6 +61,7 @@ export function ExpenseDialog({
   );
   const [created, setCreated] = useState<FleetExpense | null>(null);
   const write = useFleetWrite();
+  const locked = !item && write.unsure;
   const said = useFieldError(write.errors);
   const receipt = useReceipt("expense_receipt");
   const change = (next: Partial<ExpenseForm>) => {
@@ -81,7 +83,7 @@ export function ExpenseDialog({
     if (item) {
       const before = expenseBody(expenseForm(item, locale), locale, today);
       const changes = changedFields<ExpenseChange>("body" in before ? before.body : {}, made.body);
-      if (changes === null) return onClose(false);
+      if (changes === null) return onClose(false, false);
       const answer = await write.run((client) => updateExpense(client, item.id, changes));
       if (answer && !("failed" in answer)) onSaved("saved");
       return;
@@ -111,13 +113,14 @@ export function ExpenseDialog({
       sending={receipt.busy ? t("sendingFile") : actions("sending")}
       cancel={created ? t("skip") : actions("cancel")}
       busy={busy}
+      locked={locked}
       errors={write.errors}
       problem={write.problem}
       onSubmit={(incomplete) => void submit(incomplete)}
       onClose={() =>
         created
           ? onSaved(receipt.unsure ? "addedCheckReceipt" : "addedWithoutReceipt")
-          : onClose(write.stale.current)
+          : onClose(write.stale.current, locked)
       }
       wide={!created}
     >

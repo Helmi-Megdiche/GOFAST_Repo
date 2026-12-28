@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@fastgo/i18n";
 import {
@@ -31,9 +31,12 @@ import {
   type Company,
   type Contract,
   type ContractQuery,
+  type MerchantRefusal,
 } from "@/lib/merchants";
 import { MoreFooter, usePagedList } from "../list";
 import { useSession } from "../session";
+import { StepFields } from "../step-fields";
+import { useCreateStepWith } from "../use-step";
 import { ContractStatusBadge, HIDE_EMPTY, LINK, useMerchantStep } from "./shared";
 
 /** The contracts of a page of GET /v1/contracts (A25, and the "Conditions" of one company on A11). */
@@ -319,10 +322,22 @@ export function CompanyPicker({
 }
 
 /** "Nouveau contrat" (DR15): a draft. `company` fixes the company (A11). */
-export function NewContract({ company, onDone }: { company?: Company; onDone: () => void }) {
+export function NewContract({
+  company,
+  onDone,
+  onStale,
+}: {
+  company?: Company;
+  onDone: () => void;
+  /** Closed after a lost answer: the contract may be in the list. */
+  onStale: () => void;
+}) {
   const t = useTranslations("backoffice.contracts.create");
   const locale = useLocale() as Locale;
-  const { busy, error, setError, run } = useMerchantStep<Contract>();
+  const refusals = useTranslations("backoffice.merchantErrors");
+  const step = useCreateStepWith<Contract, MerchantRefusal>((refusal) => refusals(refusal));
+  const { busy, error, setError, run } = step;
+  const send = useId();
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<Company | null>(null);
   const [limit, setLimit] = useState("");
@@ -340,6 +355,11 @@ export function NewContract({ company, onDone }: { company?: Company; onDone: ()
     setOpen(false);
     setError(null);
     setProblem({ company: false, limit: false, terms: false });
+    if (!step.unsure) return;
+    // What was typed may be a contract already: the next form is new.
+    step.setUnsure(false);
+    reset();
+    onStale();
   };
   async function submit() {
     const form = parseContractForm(limit, terms, locale);
@@ -380,14 +400,14 @@ export function NewContract({ company, onDone }: { company?: Company; onDone: ()
             <Button type="submit" variant="ghost" disabled={busy}>
               {t("cancel")}
             </Button>
-            <Button onClick={() => void submit()} disabled={busy} aria-busy={busy}>
+            <Button id={send} onClick={() => void submit()} disabled={busy} aria-busy={busy}>
               {busy ? t("sending") : t("submit")}
             </Button>
           </>
         }
       >
         {open ? (
-          <div className="flex flex-col gap-4 text-start">
+          <StepFields step={step} send={send} className="flex flex-col gap-4 text-start">
             {company ? (
               <p className="text-base text-ink">
                 <Name>{company.legal_name}</Name>
@@ -435,7 +455,7 @@ export function NewContract({ company, onDone }: { company?: Company; onDone: ()
               onChange={(e) => setOffsets(e.target.checked)}
             />
             {error ? <Alert tone="error">{error}</Alert> : null}
-          </div>
+          </StepFields>
         ) : null}
       </Dialog>
     </>

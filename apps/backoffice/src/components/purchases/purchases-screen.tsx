@@ -49,6 +49,7 @@ import { MoreFooter, usePagedList } from "../list";
 import { useRole } from "../merchants/shared";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
+import { useCheckList } from "../use-check-list";
 import { useAddressFilters } from "../use-address-filters";
 import { useSearchField } from "../use-search-field";
 import { PurchaseDialog, PurchaseView } from "./purchase-dialog";
@@ -113,8 +114,13 @@ function Purchases({ role }: { role: BackofficeRole }) {
     setDone(null);
     act();
   };
-  if (answer?.status === "forbidden") return <ForbiddenPage />;
   const filtered = purchaseSearch(shown) !== "";
+  const { held, check } = useCheckList({
+    read: answer?.status === "ok",
+    reload,
+    clear: filtered ? () => go(NO_PURCHASE_FILTERS) : undefined,
+  });
+  if (answer?.status === "forbidden") return <ForbiddenPage />;
   const editing = writes && open?.editable ? open : null;
   return (
     <>
@@ -123,7 +129,12 @@ function Purchases({ role }: { role: BackofficeRole }) {
         subtitle={t("subtitle")}
         actions={
           writes ? (
-            <Button onClick={() => start(() => setAdding(true))}>
+            <Button
+              aria-disabled={held || undefined}
+              onClick={() => {
+                if (!held) start(() => setAdding(true));
+              }}
+            >
               <Icon name="plus" size="sm" />
               {t("add")}
             </Button>
@@ -203,9 +214,9 @@ function Purchases({ role }: { role: BackofficeRole }) {
           item={editing}
           suppliers={suppliers}
           keys={keys}
-          onClose={(stale) => {
+          onClose={(stale, lost) => {
             closeForm();
-            if (stale) refresh();
+            if (stale) (lost ? check : refresh)();
           }}
           onCreated={refresh}
           onSaved={(what) => {

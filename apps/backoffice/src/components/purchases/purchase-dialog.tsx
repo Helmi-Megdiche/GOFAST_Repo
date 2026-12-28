@@ -82,7 +82,8 @@ export function PurchaseDialog({
   item: Purchase | null;
   suppliers: string[];
   keys: ReturnType<typeof createDocumentKeys>;
-  onClose: (stale: boolean) => void;
+  /** `lost`: a creation whose answer never came, so the list is read again in sight. */
+  onClose: (stale: boolean, lost: boolean) => void;
   /** The purchase is stored; its file is still to be sent. */
   onCreated: () => void;
   onSaved: (what: "added" | "addedWithoutFile" | "addedCheckFile" | "saved") => void;
@@ -111,6 +112,7 @@ export function PurchaseDialog({
   const [checking, setChecking] = useState<"busy" | "failed" | null>(null);
   const turns = useRef(0);
   const write = useFleetWrite();
+  const locked = !item && write.unsure;
   const said = useFieldError(write.errors);
   const listId = useId();
   /** A correction whose answer was lost may be saved: from then on every field is sent, one put back too. */
@@ -180,7 +182,7 @@ export function PurchaseDialog({
     // A refused file is said under it, and nothing is sent.
     if (receipt.refused) return;
     const changes = item ? purchaseChanges(item, made.body, removed, unsure.current) : null;
-    if (item && changes === null) return onClose(write.stale.current);
+    if (item && changes === null) return onClose(write.stale.current, false);
     const fingerprint = JSON.stringify(made.body);
     let refused: string | undefined;
     const answer = await write.run(async (client) => {
@@ -225,6 +227,7 @@ export function PurchaseDialog({
       sending={receipt.busy ? sending("sendingFile") : actions("sending")}
       cancel={created ? t("skip") : actions("cancel")}
       busy={write.busy || receipt.busy}
+      locked={locked}
       wide={!created}
       errors={write.errors}
       problem={write.problem}
@@ -232,7 +235,7 @@ export function PurchaseDialog({
       onClose={() =>
         created
           ? onSaved(receipt.unsure ? "addedCheckFile" : "addedWithoutFile")
-          : onClose(write.stale.current)
+          : onClose(write.stale.current, locked)
       }
     >
       {created ? (

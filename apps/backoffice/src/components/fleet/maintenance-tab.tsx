@@ -44,6 +44,7 @@ import { MoreFooter, usePagedList } from "../list";
 import { ViewChips } from "../merchants/shared";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
+import { useCheckList } from "../use-check-list";
 import { FormDialog, useFieldError, useFleetWrite } from "./form-dialog";
 import {
   MaintenanceBadge,
@@ -63,11 +64,14 @@ export function MaintenanceTab({
   writes,
   adding,
   onCloseAdd,
+  onHeld,
   onChanged,
 }: {
   writes: boolean;
   adding: boolean;
   onCloseAdd: () => void;
+  /** No new form may open for now. */
+  onHeld: (held: boolean) => void;
   /** The vehicles (next maintenance, mileage, the banner) are read again. */
   onChanged: () => void;
 }) {
@@ -98,6 +102,11 @@ export function MaintenanceTab({
     setDone(null);
     move(next);
   };
+  const { check } = useCheckList({
+    read: answer?.status === "ok",
+    reload,
+    onHeld,
+  });
   if (answer?.status === "forbidden") return <ForbiddenPage />;
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -148,11 +157,13 @@ export function MaintenanceTab({
           vehicleId={filters.vehicle}
           vehicles={choices.vehicles}
           keys={keys}
-          onClose={(stale) => {
+          onClose={(stale, lost, isDone) => {
             setEditing(null);
             onCloseAdd();
             if (stale) {
-              refresh();
+              // The done ones have a view of their own.
+              if (lost) check(() => go({ vehicle: "", done: isDone }));
+              else refresh();
               onChanged();
             }
           }}
@@ -309,7 +320,8 @@ function MaintenanceDialog({
   vehicleId: string;
   vehicles: Vehicle[] | null;
   keys: ReturnType<typeof createDocumentKeys>;
-  onClose: (stale: boolean) => void;
+  /** `lost`: a creation whose answer never came, so the list is read again in sight. */
+  onClose: (stale: boolean, lost: boolean, isDone: boolean) => void;
   onSaved: () => void;
 }) {
   const t = useTranslations("backoffice.fleet.maintenance");
@@ -322,6 +334,7 @@ function MaintenanceDialog({
     return item ? start : { ...start, vehicle_id: vehicleId };
   });
   const write = useFleetWrite();
+  const locked = !item && write.unsure;
   const said = useFieldError(write.errors);
   const change = (next: Partial<MaintenanceForm>) => {
     setForm((f) => ({ ...f, ...next }));
@@ -340,7 +353,7 @@ function MaintenanceDialog({
         "body" in before ? before.body : {},
         made.body,
       );
-      if (changes === null) return onClose(false);
+      if (changes === null) return onClose(false, false, false);
       answer = await write.run((client) => updateMaintenance(client, item.id, changes));
     } else {
       const fingerprint = JSON.stringify(made.body);
@@ -388,10 +401,11 @@ function MaintenanceDialog({
       sending={actions("sending")}
       cancel={actions("cancel")}
       busy={write.busy}
+      locked={locked}
       errors={write.errors}
       problem={write.problem}
       onSubmit={(incomplete) => void submit(incomplete)}
-      onClose={() => onClose(write.stale.current)}
+      onClose={() => onClose(write.stale.current, locked, form.done_on !== "")}
       wide={mode !== "done"}
     >
       {mode === "done" && item ? (

@@ -493,3 +493,38 @@ export async function watchCsp(page: Page): Promise<string[]> {
   });
   return found;
 }
+
+/**
+ * R202 (#704): a proxy answers 503 to a write the API has done. The API replays an answer by its key; with another key it writes again.
+ * `then`: the statuses of the next sends, given before the key is looked up. Returns the keys the page sent.
+ */
+export async function answerLostToA503(
+  page: Page,
+  api: { handler: (call: Call) => Reply | undefined },
+  path: RegExp,
+  then: number[] = [],
+) {
+  const keys: string[] = [];
+  const answers = new Map<string, Exclude<Reply, "abort">>();
+  await page.route(path, async (route) => {
+    const request = route.request();
+    if (request.method() !== "POST") return route.fallback();
+    const key = request.headers()["idempotency-key"]!;
+    keys.push(key);
+    const refused = then[keys.length - 2];
+    if (refused !== undefined) return route.fulfill({ status: refused, body: "" });
+    const answer =
+      answers.get(key) ??
+      (api.handler({
+        method: "POST",
+        path: new URL(request.url()).pathname,
+        search: "",
+        body: request.postDataJSON(),
+        headers: request.headers(),
+      }) as Exclude<Reply, "abort">);
+    answers.set(key, answer);
+    if (keys.length === 1) return route.fulfill({ status: 503, body: "" });
+    return route.fulfill({ status: answer.status, json: answer.body });
+  });
+  return keys;
+}

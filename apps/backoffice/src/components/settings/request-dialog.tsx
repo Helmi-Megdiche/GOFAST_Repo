@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@fastgo/i18n";
 import { formatKg } from "@fastgo/domain";
@@ -17,12 +17,15 @@ import {
   pendingFor,
   type SettingChange,
   type SettingChangeName,
+  type SettingRefusal,
   type SettingTexts,
   type TextLang,
 } from "@/lib/settings";
 import { Money, Name } from "../format";
 import { useRead } from "../orders/use-read";
-import { AllTexts, LocalText, SettingValueText, useSettingName, useSettingStep } from "./shared";
+import { StepFields } from "../step-fields";
+import { useCreateStepWith } from "../use-step";
+import { AllTexts, LocalText, SettingValueText, useSettingName } from "./shared";
 
 export type RequestTarget = {
   setting: SettingChangeName;
@@ -87,7 +90,9 @@ export function RequestDialog({
   const t = useTranslations("backoffice.settings.request");
   const a = useTranslations("backoffice.settings");
   const locale = useLocale() as Locale;
-  const step = useSettingStep<SettingChange>();
+  const refusals = useTranslations("backoffice.settings.errors");
+  const step = useCreateStepWith<SettingChange, SettingRefusal>((refusal) => refusals(refusal));
+  const send = useId();
   const [text, setText] = useState("");
   const [off, setOff] = useState(false);
   const [problem, setProblem] = useState<FieldProblem | null>(null);
@@ -109,6 +114,7 @@ export function RequestDialog({
   const close = (sent: boolean) => {
     const stale = step.error !== null;
     step.setError(null);
+    step.setUnsure(false);
     setText("");
     setOff(false);
     setProblem(null);
@@ -163,6 +169,7 @@ export function RequestDialog({
             {t("cancel")}
           </Button>
           <Button
+            id={send}
             onClick={() => target && void submit(target)}
             disabled={step.busy}
             aria-busy={step.busy}
@@ -173,7 +180,7 @@ export function RequestDialog({
       }
     >
       {target ? (
-        <div className="flex flex-col gap-4 text-start">
+        <StepFields step={step} send={send} className="flex flex-col gap-4 text-start">
           <Current target={target} />
           {target.unit === "texts" ? (
             <div className="flex flex-col gap-3">
@@ -262,7 +269,7 @@ export function RequestDialog({
           {target.unit === "months" ? <Alert tone="warning">{t("periodNote")}</Alert> : null}
           <p>{t("note")}</p>
           {step.error ? <Alert tone="error">{step.error}</Alert> : null}
-        </div>
+        </StepFields>
       ) : null}
     </Dialog>
   );

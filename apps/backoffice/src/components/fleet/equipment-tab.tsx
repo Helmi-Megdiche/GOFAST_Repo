@@ -49,6 +49,7 @@ import { MoreFooter, usePagedList } from "../list";
 import { LINK } from "../merchants/shared";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
+import { useCheckList } from "../use-check-list";
 import { FormDialog, useFieldError, useFleetWrite } from "./form-dialog";
 import { Notice, VehicleCell, VehicleOptions, useVehicleChoices } from "./parts";
 import { useAddressFilters } from "../use-address-filters";
@@ -66,10 +67,13 @@ export function EquipmentTab({
   writes,
   adding,
   onCloseAdd,
+  onHeld,
 }: {
   writes: boolean;
   adding: boolean;
   onCloseAdd: () => void;
+  /** No new form may open for now. */
+  onHeld: (held: boolean) => void;
 }) {
   const t = useTranslations("backoffice.fleet.equipment");
   const fleet = useTranslations("backoffice.fleet");
@@ -97,8 +101,14 @@ export function EquipmentTab({
   const [keys] = useState(() => createDocumentKeys());
   const [editing, setEditing] = useState<Equipment | null>(null);
 
-  if (answer?.status === "forbidden") return <ForbiddenPage />;
   const filtered = Boolean(read.condition || read.vehicle || read.driver || read.q);
+  const { check } = useCheckList({
+    read: answer?.status === "ok",
+    reload,
+    clear: filtered ? () => go(parseEquipmentFilters(new URLSearchParams())) : undefined,
+    onHeld,
+  });
+  if (answer?.status === "forbidden") return <ForbiddenPage />;
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <Notice seq={done?.seq ?? 0} text={done ? t(done.what) : null} />
@@ -188,10 +198,10 @@ export function EquipmentTab({
           drivers={driverList}
           driversFailed={drivers.answer !== null && drivers.answer.status !== "ok"}
           keys={keys}
-          onClose={(stale) => {
+          onClose={(stale, lost) => {
             setEditing(null);
             onCloseAdd();
-            if (stale) refresh();
+            if (stale) (lost ? check : refresh)();
           }}
           onSaved={() => {
             const what = editing ? "saved" : "added";
@@ -320,7 +330,8 @@ function EquipmentDialog({
   drivers: DriverItem[] | null;
   driversFailed: boolean;
   keys: ReturnType<typeof createDocumentKeys>;
-  onClose: (stale: boolean) => void;
+  /** `lost`: a creation whose answer never came, so the list is read again in sight. */
+  onClose: (stale: boolean, lost: boolean) => void;
   onSaved: () => void;
 }) {
   const t = useTranslations("backoffice.fleet.equipment");
@@ -330,6 +341,7 @@ function EquipmentDialog({
   const apart = (text: string) => (rtl ? `\u2068${text}\u2069` : text);
   const [form, setForm] = useState<EquipmentForm>(() => equipmentForm(item));
   const write = useFleetWrite();
+  const locked = !item && write.unsure;
   const said = useFieldError(write.errors);
   const held = equipmentCanBeHeld(form.condition);
   const change = (next: Partial<EquipmentForm>) => {
@@ -347,7 +359,7 @@ function EquipmentDialog({
         "body" in before ? before.body : {},
         made.body,
       );
-      if (changes === null) return onClose(false);
+      if (changes === null) return onClose(false, false);
       answer = await write.run((client) => updateEquipment(client, item.id, changes));
     } else {
       const fingerprint = JSON.stringify(made.body);
@@ -366,10 +378,11 @@ function EquipmentDialog({
       sending={actions("sending")}
       cancel={actions("cancel")}
       busy={write.busy}
+      locked={locked}
       errors={write.errors}
       problem={write.problem}
       onSubmit={(incomplete) => void submit(incomplete)}
-      onClose={() => onClose(write.stale.current)}
+      onClose={() => onClose(write.stale.current, locked)}
     >
       <div className="grid items-start gap-4 sm:grid-cols-2">
         <Field label={t("name")} required error={said("name")}>

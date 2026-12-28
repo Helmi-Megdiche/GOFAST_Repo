@@ -177,7 +177,9 @@ test("GES-01 DR15: errors, then the exact body, and the same key after a cut", a
   expect(fake.calls.filter((c) => c.method === "POST")).toEqual([]);
   f.api.state.loseNext = true;
   await submit.click();
-  await expect(page.locator("main").getByRole("alert")).toContainText("Le service ne répond pas.");
+  await expect(page.locator("main").getByRole("alert")).toContainText(
+    "l'enregistrement n'est pas confirmé",
+  );
   await submit.click();
   await expect(page.getByText("Grille préparée. Il reste à la valider.")).toBeVisible();
   const posts = fake.calls.filter((c) => c.method === "POST");
@@ -504,7 +506,7 @@ test("GES-01: removing a line of a refused form does not move its error to anoth
   await expect(base(2)).toHaveAttribute("aria-invalid", "true");
   await page.getByRole("button", { name: "Retirer la ligne 1" }).click();
   await expect(base(1)).toHaveValue("abc");
-  await expect(page.locator('main fieldset [aria-invalid="true"]')).toHaveCount(0);
+  await expect(page.locator('main [data-line] [aria-invalid="true"]')).toHaveCount(0);
 });
 
 test("BO-14 GES-01 a created grid is not created again while its page loads", async ({ page }) => {

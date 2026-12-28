@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@fastgo/i18n";
 import { Alert, Button, Dialog, Field, Icon, Input, RadioCard } from "@fastgo/ui";
@@ -19,7 +19,8 @@ import {
   type PromoRefusal,
 } from "@/lib/promo-codes";
 import { Money } from "../format";
-import { usePromoStep } from "./promo-shared";
+import { StepFields } from "../step-fields";
+import { useCreateStepWith } from "../use-step";
 
 /** "Nouveau code" (operations and admin): the code is a draft until management approves it. */
 export function NewPromoCode({
@@ -37,7 +38,8 @@ export function NewPromoCode({
   const problems = useTranslations("backoffice.pricing.promos.form.problems");
   const refusals = useTranslations("backoffice.pricing.promos.errors");
   const locale = useLocale() as Locale;
-  const step = usePromoStep<PromoCode>();
+  const step = useCreateStepWith<PromoCode, PromoRefusal>((refusal) => refusals(refusal));
+  const send = useId();
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<PromoForm>(emptyPromoForm);
   const [errors, setErrors] = useState<PromoErrors>({});
@@ -59,6 +61,9 @@ export function NewPromoCode({
     step.setError(null);
     setErrors({});
     setRefused(null);
+    // What was typed may be a code already: the next form is new.
+    if (step.unsure) reset();
+    step.setUnsure(false);
     setOpen(false);
     if (stale) onStale();
   };
@@ -156,61 +161,68 @@ export function NewPromoCode({
             <Button type="submit" variant="ghost" disabled={step.busy}>
               {t("cancel")}
             </Button>
-            <Button onClick={() => void submit()} disabled={step.busy} aria-busy={step.busy}>
+            <Button
+              id={send}
+              onClick={() => void submit()}
+              disabled={step.busy}
+              aria-busy={step.busy}
+            >
               {step.busy ? t("sending") : f("submit")}
             </Button>
           </>
         }
       >
         {open ? (
-          <div ref={body} className="flex flex-col gap-4 text-start">
-            <p>{t("applies")}</p>
-            <p>{t("noContract")}</p>
-            <Field label={f("code")} required hint={f("codeHint")} error={error("code")}>
-              <Input
-                dir="ltr"
-                autoComplete="off"
-                autoCapitalize="characters"
-                maxLength={40}
-                value={form.code}
-                onChange={(e) => set({ code: e.target.value })}
-              />
-            </Field>
-            <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-              <legend className="mb-1 text-xs font-medium text-ink">{f("kind")}</legend>
-              {(["percent", "amount"] as const).map((kind) => (
-                <RadioCard
-                  key={kind}
-                  name="promo-kind"
-                  value={kind}
-                  checked={form.kind === kind}
-                  onChange={() => {
-                    set({ kind });
-                    setErrors({});
-                  }}
-                  title={f(kind === "percent" ? "kindPercent" : "kindAmount")}
+          <StepFields step={step} send={send}>
+            <div ref={body} className="flex flex-col gap-4 text-start">
+              <p>{t("applies")}</p>
+              <p>{t("noContract")}</p>
+              <Field label={f("code")} required hint={f("codeHint")} error={error("code")}>
+                <Input
+                  dir="ltr"
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  maxLength={40}
+                  value={form.code}
+                  onChange={(e) => set({ code: e.target.value })}
                 />
-              ))}
-            </fieldset>
-            {form.kind === "percent" ? (
-              <>
-                {number("percent", f("percent"))}
-                {money("ceiling")}
-              </>
-            ) : (
-              money("amount")
-            )}
-            {date("startsOn")}
-            {date("endsOn")}
-            {number("maxUses", f("maxUses"))}
-            {number("perCustomer", f("perCustomer"))}
-            <p role="status" className="font-semibold text-ink">
-              {cost === null
-                ? null
-                : f.rich("maxCost", { amount: () => <Money millimes={cost} /> })}
-            </p>
-            {step.error ? <Alert tone="error">{step.error}</Alert> : null}
-          </div>
+              </Field>
+              <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
+                <legend className="mb-1 text-xs font-medium text-ink">{f("kind")}</legend>
+                {(["percent", "amount"] as const).map((kind) => (
+                  <RadioCard
+                    key={kind}
+                    name="promo-kind"
+                    value={kind}
+                    checked={form.kind === kind}
+                    onChange={() => {
+                      set({ kind });
+                      setErrors({});
+                    }}
+                    title={f(kind === "percent" ? "kindPercent" : "kindAmount")}
+                  />
+                ))}
+              </fieldset>
+              {form.kind === "percent" ? (
+                <>
+                  {number("percent", f("percent"))}
+                  {money("ceiling")}
+                </>
+              ) : (
+                money("amount")
+              )}
+              {date("startsOn")}
+              {date("endsOn")}
+              {number("maxUses", f("maxUses"))}
+              {number("perCustomer", f("perCustomer"))}
+              <p role="status" className="font-semibold text-ink">
+                {cost === null
+                  ? null
+                  : f.rich("maxCost", { amount: () => <Money millimes={cost} /> })}
+              </p>
+              {step.error ? <Alert tone="error">{step.error}</Alert> : null}
+            </div>
+          </StepFields>
         ) : null}
       </Dialog>
     </>

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import type { StepAnswerOf } from "@/lib/answers";
 import type { ApiClient } from "@/lib/api";
 import { createAttemptKeys } from "@/lib/cash";
@@ -47,6 +48,47 @@ export function useStepWith<T, R extends string>(text: (refusal: R | "unavailabl
     return null;
   }
   return { busy, error, setError, unsure, setUnsure, run, client };
+}
+
+/** `useStepWith` for a creation: when the answer is lost, it says that nothing is confirmed and to send the same again. */
+export function useCreateStepWith<T, R extends string>(text: (refusal: R) => string) {
+  const lost = useTranslations("backoffice.fleet.errors");
+  return useStepWith<T, R>((refusal) =>
+    unsureAfter(false, refusal) ? lost("unsure") : text(refusal as R),
+  );
+}
+
+/**
+ * Fields that are disabled during a send lose the focus: after the answer it goes back where it was, or to the button that sends again
+ * (`send`, its id) when the fields stay locked.
+ */
+export function useHeldFocus({ busy, locked }: { busy: boolean; locked: boolean }, send: string) {
+  const last = useRef<Element | null>(null);
+  const was = useRef<Element | null>(null);
+  useEffect(() => {
+    last.current = document.activeElement;
+    const note = (event: FocusEvent) => {
+      last.current = event.target instanceof Element ? event.target : null;
+    };
+    document.addEventListener("focusin", note);
+    return () => document.removeEventListener("focusin", note);
+  }, []);
+  useLayoutEffect(() => {
+    if (!busy) return;
+    const at = document.activeElement;
+    // Some browsers (Chrome 156) have already dropped the focus of the field that this same draw disabled.
+    was.current = at && at !== document.body ? at : last.current;
+  }, [busy]);
+  useEffect(() => {
+    if (busy || !was.current) return;
+    const before = was.current;
+    was.current = null;
+    const at = document.activeElement;
+    // A dialog takes the focus that its button lost.
+    if (at && at !== document.body && at.tagName !== "DIALOG" && !at.matches(":disabled")) return;
+    const to = locked ? document.getElementById(send) : before;
+    if (to instanceof HTMLElement && to.isConnected) to.focus();
+  }, [busy, locked, send]);
 }
 
 /** For a form: its submit button, which sends again, takes the focus that a field lost when `unsure` disabled it. */

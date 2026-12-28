@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@fastgo/i18n";
 import { Alert, Button, Card, Field, Input, PageHeader, RadioCard } from "@fastgo/ui";
@@ -20,6 +20,7 @@ import {
   type GridForm,
   type GridScope,
   type PriceList,
+  type PriceListRefusal,
 } from "@/lib/price-grids";
 import { canSimulateGrid, simulationContent } from "@/lib/price-simulation";
 import { LINK, useRole } from "../merchants/shared";
@@ -28,7 +29,9 @@ import { useRead } from "../orders/use-read";
 import { ContractPick } from "./contract-pick";
 import { PriceCards, useFocusInvalid } from "./price-cards";
 import { PriceSimulation } from "./price-simulation";
-import { usePriceStep, type Catalog } from "./shared";
+import { StepFields } from "../step-fields";
+import { useCreateStepWith } from "../use-step";
+import { type Catalog } from "./shared";
 
 /** DR15: the page of a new grid. */
 export function NewGridScreen() {
@@ -94,7 +97,9 @@ function NewGridForm({ catalog }: { catalog: Catalog }) {
   const shown = edited ?? (answer?.status === "ok" ? formFromGrid(base, locale) : null);
   const [errors, setErrors] = useState<GridErrors | null>(null);
   const [noContract, setNoContract] = useState(false);
-  const step = usePriceStep<PriceList>();
+  const refusals = useTranslations("backoffice.pricing.errors");
+  const step = useCreateStepWith<PriceList, PriceListRefusal>((refusal) => refusals(refusal));
+  const send = useId();
   // Stays true until the page of the grids replaces this one: a second click would make a second grid.
   const [made, setMade] = useState(false);
   const { form, flag } = useFocusInvalid();
@@ -165,77 +170,81 @@ function NewGridForm({ catalog }: { catalog: Catalog }) {
   const removed = shown && base ? removedServices(shown.lines, base.prices) : [];
   return (
     <form ref={form} noValidate onSubmit={(e) => void submit(e)} className="flex flex-col gap-4">
-      <Card className="flex flex-col gap-4">
-        <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-          <legend className="mb-1 text-xs font-medium text-ink">{t("scope")}</legend>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {(["general", "contract"] as const).map((value) => (
-              <RadioCard
-                key={value}
-                name="scope"
-                value={value}
-                checked={scope === value}
-                onChange={() => aim(value, contract)}
-                title={t(value === "general" ? "scopeGeneral" : "scopeContract")}
-              />
-            ))}
-          </div>
-        </fieldset>
-        {scope === "contract" ? (
-          <ContractPick
-            company={company}
-            contract={contract}
-            missing={noContract}
-            onCompany={(next) => {
-              setCompany(next);
-              aim(scope, "");
-            }}
-            onContract={(id) => aim(scope, id)}
-          />
-        ) : null}
-        <Field
-          label={t("start")}
-          required
-          className="max-w-60"
-          error={
-            errors?.effectiveOn
-              ? t(errors.effectiveOn === "past" ? "startPast" : "startRequired")
-              : undefined
-          }
-        >
-          <Input
-            type="date"
-            dir="ltr"
-            min={today}
-            value={effectiveOn}
-            onChange={(e) => setEffectiveOn(e.target.value)}
-          />
-        </Field>
-      </Card>
-      {shown === null ? (
-        answer === null ? (
-          <Loading>{t("loading")}</Loading>
-        ) : (
-          <ReadError message={t("error")} retry={retry} onRetry={reload} />
-        )
-      ) : (
-        <>
-          <PriceCards
-            lines={shown.lines}
-            fees={shown.fees}
-            errors={errors}
-            catalog={catalog}
-            onChange={edit}
-            onLineCount={() => setErrors((e) => (e ? { ...e, lines: [], noLines: undefined } : e))}
+      <StepFields step={step} send={send} className="flex flex-col gap-4">
+        <Card className="flex flex-col gap-4">
+          <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
+            <legend className="mb-1 text-xs font-medium text-ink">{t("scope")}</legend>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {(["general", "contract"] as const).map((value) => (
+                <RadioCard
+                  key={value}
+                  name="scope"
+                  value={value}
+                  checked={scope === value}
+                  onChange={() => aim(value, contract)}
+                  title={t(value === "general" ? "scopeGeneral" : "scopeContract")}
+                />
+              ))}
+            </div>
+          </fieldset>
+          {scope === "contract" ? (
+            <ContractPick
+              company={company}
+              contract={contract}
+              missing={noContract}
+              onCompany={(next) => {
+                setCompany(next);
+                aim(scope, "");
+              }}
+              onContract={(id) => aim(scope, id)}
+            />
+          ) : null}
+          <Field
+            label={t("start")}
+            required
+            className="max-w-60"
+            error={
+              errors?.effectiveOn
+                ? t(errors.effectiveOn === "past" ? "startPast" : "startRequired")
+                : undefined
+            }
           >
-            {removed.map((service) => (
-              <Alert key={service} tone="warning">
-                {t("removedService", { service: offers(`${service}.name`) })}
-              </Alert>
-            ))}
-          </PriceCards>
-        </>
-      )}
+            <Input
+              type="date"
+              dir="ltr"
+              min={today}
+              value={effectiveOn}
+              onChange={(e) => setEffectiveOn(e.target.value)}
+            />
+          </Field>
+        </Card>
+        {shown === null ? (
+          answer === null ? (
+            <Loading>{t("loading")}</Loading>
+          ) : (
+            <ReadError message={t("error")} retry={retry} onRetry={reload} />
+          )
+        ) : (
+          <>
+            <PriceCards
+              lines={shown.lines}
+              fees={shown.fees}
+              errors={errors}
+              catalog={catalog}
+              onChange={edit}
+              onLineCount={() =>
+                setErrors((e) => (e ? { ...e, lines: [], noLines: undefined } : e))
+              }
+            >
+              {removed.map((service) => (
+                <Alert key={service} tone="warning">
+                  {t("removedService", { service: offers(`${service}.name`) })}
+                </Alert>
+              ))}
+            </PriceCards>
+          </>
+        )}
+      </StepFields>
       {/* Outside the branch above, so a result already asked for says it is stale while another scope loads. */}
       {role && canSimulateGrid(role) ? (
         <PriceSimulation content={content} disabled={shown === null} onAsk={check} />
@@ -244,6 +253,7 @@ function NewGridForm({ catalog }: { catalog: Catalog }) {
         <>
           {step.error ? <Alert tone="error">{step.error}</Alert> : null}
           <Button
+            id={send}
             type="submit"
             className="self-start"
             disabled={step.busy || made}

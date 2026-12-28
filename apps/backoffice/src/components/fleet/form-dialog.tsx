@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Alert, Button, Dialog } from "@fastgo/ui";
 import type { ApiClient } from "@/lib/api";
 import type { FleetError, FleetErrors, FleetFailure, FleetWrite } from "@/lib/fleet-write";
 import { useSession } from "../session";
+import { useHeldFocus } from "../use-step";
 
 /** One write of a dialog: busy, the errors under the fields and for the whole dialog. A 401 asks the session to read again. */
 export function useFleetWrite() {
@@ -16,6 +17,8 @@ export function useFleetWrite() {
   const sending = useRef(false);
   /** The list may no longer say what the server holds. */
   const stale = useRef(false);
+  /** R202: an earlier send may have written. A creation is then locked (`locked` of the dialog): other values would create a second one. */
+  const [unsure, setUnsure] = useState(false);
 
   async function run<T>(
     send: (client: ApiClient) => Promise<FleetWrite<T>>,
@@ -28,6 +31,10 @@ export function useFleetWrite() {
     const answer = await send(client);
     sending.current = false;
     setBusy(false);
+    const lost = answer.status === "unsure" || answer.status === "unavailable";
+    // A 403 and a "busy" say nothing about the send before.
+    if (lost) setUnsure(true);
+    else if (answer.status === "ok" || answer.status === "refused") setUnsure(false);
     if (answer.status === "ok") return { item: answer.item };
     if (answer.status === "unauthorized") reload();
     else if (answer.status === "refused") {
@@ -37,7 +44,7 @@ export function useFleetWrite() {
       if (answer.form === "monthClosed" || answer.errors.expense_ids) stale.current = true;
     } else {
       setProblem(answer.status);
-      if (answer.status === "unsure" || answer.status === "notFound") stale.current = true;
+      if (lost || answer.status === "notFound") stale.current = true;
     }
     return { failed: answer.status };
   }
@@ -45,7 +52,7 @@ export function useFleetWrite() {
     setErrors({});
     setProblem(null);
   };
-  return { client, busy, errors, setErrors, problem, run, clear, stale };
+  return { client, busy, errors, setErrors, problem, run, clear, stale, unsure };
 }
 
 /** What `backoffice.fleet.errors` says under a field. */
@@ -75,6 +82,7 @@ export function FormDialog({
   sending,
   cancel,
   busy,
+  locked = false,
   errors,
   problem,
   onSubmit,
@@ -87,6 +95,8 @@ export function FormDialog({
   sending: string;
   cancel: string;
   busy: boolean;
+  /** A creation whose answer was lost: its fields cannot change, it can only be sent again or left. */
+  locked?: boolean;
   errors: FleetErrors;
   problem: FleetError | FleetFailure | null;
   /** `incomplete`: the dates typed in part. */
@@ -97,6 +107,10 @@ export function FormDialog({
 }) {
   const t = useTranslations("backoffice.fleet.errors");
   const body = useRef<HTMLFieldSetElement>(null);
+  const send = useId();
+  useHeldFocus({ busy, locked }, send);
+  // Of the two other failures one says that nothing was saved, the other does not say that the first send may have been.
+  const said = locked && (problem === "unavailable" || problem === "busy") ? "unsure" : problem;
   useEffect(() => {
     if (Object.values(errors).some(Boolean))
       body.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
@@ -114,6 +128,7 @@ export function FormDialog({
             {cancel}
           </Button>
           <Button
+            id={send}
             onClick={() => onSubmit(incompleteDates(body.current))}
             disabled={busy}
             aria-busy={busy}
@@ -123,9 +138,13 @@ export function FormDialog({
         </>
       }
     >
-      <fieldset ref={body} disabled={busy} className="flex min-w-0 flex-col gap-4 py-1 text-start">
+      <fieldset
+        ref={body}
+        disabled={busy || locked}
+        className="flex min-w-0 flex-col gap-4 py-1 text-start"
+      >
         {children}
-        {problem ? <Alert tone="error">{t(problem)}</Alert> : null}
+        {said ? <Alert tone="error">{t(said)}</Alert> : null}
       </fieldset>
     </Dialog>
   );
