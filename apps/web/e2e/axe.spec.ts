@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
 import { axe } from "./helpers";
+import { expect, test } from "./texts";
 
 // T33 T34 (#504, #515): the check itself. Every suite of the three apps uses it, so what it cannot see, no test sees.
 

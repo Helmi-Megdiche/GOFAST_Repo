@@ -2,10 +2,11 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
-import { getTranslations, setRequestLocale } from "next-intl/server";
+import { getMessages, getTranslations, setRequestLocale } from "next-intl/server";
 import { localeDir } from "@fastgo/i18n";
 import { PWA_THEME_COLOR, THEME_SCRIPT, ThemeSync } from "@fastgo/ui";
 import { AnswerLost } from "@/components/answer-lost";
+import { clientMessages } from "@/i18n/client-messages";
 import { routing } from "@/i18n/routing";
 import { SITE_URL } from "@/lib/seo";
 import { fontVariables } from "../fonts";
@@ -62,7 +63,7 @@ export default async function LocaleLayout({ children, params }: Props) {
         >
           {t("skipToContent")}
         </a>
-        <NextIntlClientProvider>
+        <NextIntlClientProvider messages={clientMessages(await getMessages())}>
           {/* Header, footer and <main id="main"> come from the route-group layouts: (site) and (cmd). */}
           {children}
           <AnswerLost />

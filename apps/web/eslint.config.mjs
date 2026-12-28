@@ -23,6 +23,25 @@ const config = [
       ],
     },
   },
+  {
+    // A missing text only logs to the console: ./e2e/texts.ts turns it into a failure of every test.
+    files: ["e2e/**/*.ts"],
+    ignores: ["e2e/texts.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "@playwright/test",
+              importNames: ["test"],
+              message: 'Import { test } from "./texts" (or "./contract" in api mode).',
+            },
+          ],
+        },
+      ],
+    },
+  },
 ];
 
 export default config;

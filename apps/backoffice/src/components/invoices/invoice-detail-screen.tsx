@@ -51,9 +51,11 @@ import {
   InvoiceStatusBadge,
   PaymentStatusBadge,
   ReceiptLink,
+  useEntryStep,
   useStep,
 } from "./shared";
 import { LINK } from "../merchants/shared";
+import { useSendAgainFocus } from "../use-step";
 import { LinesCard } from "./lines-card";
 import { RefundsCard } from "./refunds-card";
 
@@ -347,8 +349,11 @@ function CreditNotesCard({
   onIssued: () => void;
 }) {
   const t = useTranslations("backoffice.invoices.creditNotes");
+  const retry = useTranslations("backoffice.invoices")("retry");
   const [notice, setNotice] = useState<"propose" | NoteStep | null>(null);
   const [creating, setCreating] = useState(false);
+  // The answer of a proposal was lost: another one is offered only beside a list that has been read since.
+  const [checking, setChecking] = useState(false);
   const { answer, reload } = useRead(
     (client) => fetchCreditNotes(client, { invoice_id: invoice.id }),
     `credit-${invoice.id}`,
@@ -363,7 +368,7 @@ function CreditNotesCard({
     <Card className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-h4">{t("title")}</h2>
-        {canPropose(role) && !creating ? (
+        {canPropose(role) && !creating && !(checking && answer?.status !== "ok") ? (
           <Button size="sm" variant="secondary" onClick={() => setCreating(true)}>
             {t("create")}
           </Button>
@@ -373,14 +378,18 @@ function CreditNotesCard({
       {creating ? (
         <ProposeForm
           invoice={invoice}
-          onCancel={() => setCreating(false)}
+          onCancel={(unsure) => {
+            setCreating(false);
+            setChecking(unsure);
+            if (unsure) reload();
+          }}
           onDone={() => done("propose")}
         />
       ) : null}
       {answer === null ? (
         <Loading>{t("loading")}</Loading>
       ) : answer.status === "forbidden" ? null : answer.status !== "ok" ? (
-        <Alert tone="error">{t("error")}</Alert>
+        <ReadError message={t("error")} retry={retry} onRetry={reload} />
       ) : answer.items.length === 0 ? (
         <p className="text-sm text-muted">{t("empty")}</p>
       ) : (
@@ -525,12 +534,14 @@ function ProposeForm({
   onDone,
 }: {
   invoice: InvoiceDetail;
-  onCancel: () => void;
+  onCancel: (unsure: boolean) => void;
   onDone: () => void;
 }) {
   const t = useTranslations("backoffice.invoices.creditNotes");
   const locale = useLocale() as Locale;
-  const { busy, error, run } = useStep<CreditNote>();
+  const { busy, error, unsure, run } = useEntryStep<CreditNote>();
+  // Changed values would make a second proposal while the first may be saved (R202).
+  const formRef = useSendAgainFocus({ busy, unsure });
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
   const [problem, setProblem] = useState<"amount" | "reason" | null>(null);
@@ -552,6 +563,7 @@ function ProposeForm({
   }
   return (
     <form
+      ref={formRef}
       onSubmit={(e) => void submit(e)}
       noValidate
       aria-label={t("formTitle")}
@@ -569,6 +581,8 @@ function ProposeForm({
           inputMode="decimal"
           autoComplete="off"
           value={amount}
+          readOnly={busy}
+          disabled={unsure}
           onChange={(e) => setAmount(e.target.value)}
         />
       </Field>
@@ -577,14 +591,20 @@ function ProposeForm({
         required
         error={problem === "reason" ? t("reasonMissing") : undefined}
       >
-        <Textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
+        <Textarea
+          rows={3}
+          value={reason}
+          readOnly={busy}
+          disabled={unsure}
+          onChange={(e) => setReason(e.target.value)}
+        />
       </Field>
       {error ? <Alert tone="error">{error}</Alert> : null}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={busy} aria-busy={busy}>
           {busy ? t("sending") : t("submit")}
         </Button>
-        <Button type="button" variant="ghost" onClick={onCancel} disabled={busy}>
+        <Button type="button" variant="ghost" onClick={() => onCancel(unsure)} disabled={busy}>
           {t("cancel")}
         </Button>
       </div>

@@ -1,6 +1,7 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { LOCALES, VIEWPORTS, axe, checkPage, openForm } from "./helpers";
 import { chooseStandard, fillParcel, fillRecipient, fillSender, start } from "./flow";
+import { expect, test } from "./texts";
 
 const PASSWORD = "fastgo-demo-2026";
 const CUSTOMER = "+216 98 000 001";

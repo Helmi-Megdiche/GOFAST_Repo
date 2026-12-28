@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./texts";
 
 /**
  * Language switcher and auth pages without JavaScript (PR #5, group C, items 19 and 22).

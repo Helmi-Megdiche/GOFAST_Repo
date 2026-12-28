@@ -2004,7 +2004,8 @@
       "open": "Ouvrir",
       "openOf": "Ouvrir {ref}",
       "more": "Voir plus",
-      "moreError": "La suite n'a pas pu être chargée."
+      "moreError": "La suite n'a pas pu être chargée.",
+      "rowLine": "<ref></ref>, <date></date>"
     },
     "new": {
       "title": "Nouvelle réclamation",
@@ -2079,7 +2080,9 @@
       "foundOnHint": "Le jour où vous avez vu le dommage ou constaté que le colis manquait.",
       "foundTime": "Heure (si vous la connaissez)",
       "contact": "Contacter GOFAST",
-      "reportedLate": "Le délai pour signaler une perte ou un dommage est dépassé. Il court à partir de la livraison ou de la constatation. Votre réclamation n'a pas été envoyée."
+      "reportedLate": "Le délai pour signaler une perte ou un dommage est dépassé. Il court à partir de la livraison ou de la constatation. Votre réclamation n'a pas été envoyée.",
+      "takePhoto": "Prendre une photo",
+      "photoPreparing": "Préparation de la photo…"
     },
     "rules": {
       "title": "À savoir",
@@ -11534,8 +11537,7 @@
     "help": {
       "title": "Aide et réclamations",
       "write": "Écrire",
-      "requests": "Vos demandes",
-      "claimLine": "<ref></ref>, <date></date>"
+      "requests": "Vos demandes"
     }
   },
   "cashReceipt": {

@@ -68,7 +68,8 @@ export function RefundsCard({
   const [saved, setSaved] = useState(false);
   // The answer never came: the refund may be saved, and it cannot be canceled. The values are locked, so a retry replays the same refund and a
   // changed one can only start from the list read again.
-  const [unsure, setUnsure] = useState(false);
+  const { unsure, setUnsure } = step;
+  const locked = step.busy || unsure;
   const notice = useRef<HTMLDivElement>(null);
   // The button that opened the dialog may be gone with its row: the focus goes to the notice.
   useEffect(() => {
@@ -119,7 +120,6 @@ export function RefundsCard({
     setProblem(null);
     // No check against what is refundable here: after a cut answer that figure may already count the saved refund, and a refusal on this side
     // would block the retry that replays it (R202). The API decides (`exceedsRefundable`).
-    const end: { refusal: Refusal | null } = { refusal: null };
     const done = await step.run(
       `${target.credit_note_id}\n${parsed.millimes}\n${method}\n${ref}\n${date}`,
       (client, key) =>
@@ -134,16 +134,8 @@ export function RefundsCard({
           },
           key,
         ),
-      (why) => {
-        end.refusal = why;
-      },
     );
-    if (!done) {
-      // `busy` says nothing about an earlier try with this key.
-      if (end.refusal !== "busy") setUnsure(end.refusal === null);
-      return refresh();
-    }
-    setUnsure(false);
+    if (!done) return refresh();
     setOpen(false);
     setSaved(true);
     reload();
@@ -249,14 +241,14 @@ export function RefundsCard({
                 inputMode="decimal"
                 autoComplete="off"
                 value={amount}
-                disabled={unsure}
+                disabled={locked}
                 onChange={(e) => setAmount(e.target.value)}
               />
             </Field>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field label={form("mode")} required>
                 <Select
-                  disabled={unsure}
+                  disabled={locked}
                   value={method}
                   onChange={(e) => setMethod(e.target.value as PaymentMethod)}
                 >
@@ -277,7 +269,7 @@ export function RefundsCard({
                   dir="ltr"
                   max={todayTunis()}
                   value={date}
-                  disabled={unsure}
+                  disabled={locked}
                   onChange={(e) => setDate(e.target.value)}
                 />
               </Field>
@@ -293,7 +285,7 @@ export function RefundsCard({
                 autoComplete="off"
                 maxLength={64}
                 value={reference}
-                disabled={unsure}
+                disabled={locked}
                 onChange={(e) => setReference(e.target.value)}
               />
             </Field>

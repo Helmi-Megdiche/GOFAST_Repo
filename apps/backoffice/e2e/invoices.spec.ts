@@ -698,7 +698,7 @@ test("R202 R608 A21: a saved payment whose answer is a 503 is not entered twice 
   await page.getByRole("textbox", { name: "Référence" }).fill("VIR-704");
   const save = page.getByRole("button", { name: "Enregistrer", exact: true });
   await save.click();
-  await expect(page.getByRole("alert").filter({ hasText: "Réessayez" })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: UNSURE })).toBeVisible();
   await save.click();
   await expect(page.getByRole("alert").filter({ hasText: "n'a pas le droit" })).toBeVisible();
   await save.click();
@@ -720,12 +720,272 @@ test("R202 R803 A20: a saved credit note proposal whose answer is a 503 is not m
   await page.getByLabel("Motif").fill("Geste commercial");
   const send = page.getByRole("button", { name: "Envoyer pour validation" });
   await send.click();
-  await expect(page.getByRole("alert").filter({ hasText: "Réessayez" })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: UNSURE })).toBeVisible();
   await send.click();
   await expect(page.locator("[data-credit-note]")).toHaveCount(1);
   expect(keys).toHaveLength(2);
   expect(new Set(keys).size).toBe(1);
   expect(api.state.notes).toHaveLength(1);
+});
+
+// #710: with other content the retry would take a new key, and enter a second payment beside the saved one.
+const UNSURE = "l'enregistrement n'est pas confirmé";
+
+test("R202 R608 A21: while a payment's answer is lost its values cannot change, and the list shows it", async ({
+  page,
+}) => {
+  const api = invoiceApi();
+  await signIn(page, api, "accountant");
+  const keys = await answerLostToA503(page, api, /\/v1\/payments$/, [403]);
+  const before = api.state.payments.length;
+  await page.goto("/fr/reglements?facture=FAC-2026-0000012");
+  await expect(page.getByText("Reste dû : 1 638,000 TND.")).toBeVisible();
+  const form = page.getByRole("complementary", { name: "Enregistrer un règlement reçu" });
+  const fields = ["Numéro de facture", "Montant (TND)", "Mode", "Date du règlement", "Référence"];
+  await form.getByLabel("Montant (TND)").fill("100,000");
+  await form.getByLabel("Référence").fill("VIR-710");
+  const save = form.getByRole("button", { name: "Enregistrer", exact: true });
+  await save.click();
+  await expect(form.getByRole("alert")).toContainText(UNSURE);
+  for (const label of fields) await expect(form.getByLabel(label)).toBeDisabled();
+  await expect(page.locator("tr[data-payment]").filter({ hasText: "VIR-710" })).toHaveCount(1);
+  // A 403 says nothing about the first send either.
+  await save.click();
+  await expect(form.getByRole("alert")).toContainText("n'a pas le droit");
+  for (const label of fields) await expect(form.getByLabel(label)).toBeDisabled();
+  await save.click();
+  await expect(page.getByText("Le règlement est enregistré.")).toBeVisible();
+  await expect(form.getByLabel("Référence")).toBeEnabled();
+  await expect(form.getByLabel("Référence")).toHaveValue("");
+  expect(new Set(keys).size).toBe(1);
+  expect(api.state.payments).toHaveLength(before + 1);
+});
+
+test("R202 R608 A21: after a lost answer a new payment starts only once the list has been read", async ({
+  page,
+}) => {
+  const api = invoiceApi();
+  await signIn(page, api, "accountant");
+  await page.goto("/fr/reglements?facture=FAC-2026-0000012&mode=check");
+  await expect(page.getByText("Reste dû : 1 638,000 TND.")).toBeVisible();
+  let down = false;
+  await page.route(/\/v1\/payments(\?|$)/, async (route) => {
+    const request = route.request();
+    if (request.method() !== "POST") return down ? route.abort() : route.fallback();
+    // The API saves it, then the network is cut.
+    down = true;
+    api.handler({
+      method: "POST",
+      path: "/v1/payments",
+      search: "",
+      body: request.postDataJSON(),
+      headers: request.headers(),
+    });
+    return route.abort();
+  });
+  const form = page.getByRole("complementary", { name: "Enregistrer un règlement reçu" });
+  const reference = form.getByLabel("Référence");
+  await form.getByLabel("Montant (TND)").fill("100,000");
+  await reference.fill("VIR-713");
+  await reference.press("Enter");
+  await expect(form.getByRole("alert")).toContainText(UNSURE);
+  await expect(form.getByRole("button", { name: "Enregistrer", exact: true })).toBeFocused();
+  // The list says that it could not be read, and the menu gives no fresh form.
+  const unread = page.getByText("Impossible de charger les règlements.");
+  await expect(unread).toBeVisible();
+  await page.getByRole("link", { name: "Règlements", exact: true }).click();
+  await expect(page).toHaveURL(/\/fr\/reglements$/);
+  await expect(reference).toBeDisabled();
+  await expect(reference).toHaveValue("VIR-713");
+  // Starting over waits for the list too.
+  await form.getByRole("button", { name: "Actualiser la liste" }).click();
+  await expect(page.getByRole("heading", { name: "Derniers règlements" })).toBeFocused();
+  await expect(unread).toBeVisible();
+  await expect(reference).toHaveValue("");
+  await expect(reference).toBeDisabled();
+  await expect(form.getByRole("button", { name: "Enregistrer", exact: true })).toBeDisabled();
+  // Neither a filter nor Back to one can make it wait for ever.
+  const mode = page.getByLabel("Mode").first();
+  await expect(mode).toBeDisabled();
+  await page.goBack();
+  await expect(page).toHaveURL(/mode=check/);
+  await expect(mode).toHaveValue("");
+  down = false;
+  await page.getByRole("button", { name: "Réessayer" }).click();
+  await expect(page.locator("tr[data-payment]").filter({ hasText: "VIR-713" })).toHaveCount(1);
+  await expect(reference).toBeEnabled();
+  await mode.selectOption({ label: "Chèque" });
+  await expect(reference).toBeEnabled();
+});
+
+test("R202 R608 A21: starting over after a lost answer shows the whole list, whatever the filter", async ({
+  page,
+}) => {
+  const api = invoiceApi();
+  await signIn(page, api, "accountant");
+  await answerLostToA503(page, api, /\/v1\/payments$/);
+  await page.goto("/fr/reglements?facture=FAC-2026-0000012&mode=check");
+  await expect(page.getByText("Reste dû : 1 638,000 TND.")).toBeVisible();
+  const form = page.getByRole("complementary", { name: "Enregistrer un règlement reçu" });
+  await form.getByLabel("Montant (TND)").fill("100,000");
+  await form.getByLabel("Référence").fill("VIR-714");
+  await form.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await expect(form.getByRole("alert")).toContainText(UNSURE);
+  const saved = page.locator("tr[data-payment]").filter({ hasText: "VIR-714" });
+  await expect(saved).toHaveCount(0);
+  await checkPage(page, LOCALES[0]!);
+  await form.getByRole("button", { name: "Actualiser la liste" }).click();
+  await expect(saved).toHaveCount(1);
+  await expect(form.getByLabel("Référence")).toBeEnabled();
+  await expect(form.getByLabel("Numéro de facture")).toHaveValue("FAC-2026-0000012");
+});
+
+test("R202 R608 A21: a payment refused after a cut can be corrected", async ({ page }) => {
+  const api = invoiceApi();
+  await signIn(page, api, "accountant");
+  let sends = 0;
+  let cut = () => {};
+  const held = new Promise<void>((resolve) => (cut = resolve));
+  await page.route(/\/v1\/payments$/, async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    sends += 1;
+    if (sends === 1) {
+      await held;
+      return route.abort();
+    }
+    if (sends > 2) return route.fallback();
+    const error = { code: "VALIDATION", fields: [{ name: "amount", reason: "exceedsDue" }] };
+    return route.fulfill({ status: 422, json: { error } });
+  });
+  await page.goto("/fr/reglements?facture=FAC-2026-0000012");
+  await expect(page.getByText("Reste dû : 1 638,000 TND.")).toBeVisible();
+  const form = page.getByRole("complementary", { name: "Enregistrer un règlement reçu" });
+  await form.getByLabel("Montant (TND)").fill("200,000");
+  await form.getByLabel("Référence").fill("VIR-711");
+  const save = form.getByRole("button", { name: "Enregistrer", exact: true });
+  await save.click();
+  // Nor while it is being sent: what is typed then would not be what was sent.
+  await expect(form.getByLabel("Montant (TND)")).not.toBeEditable();
+  cut();
+  await expect(form.getByRole("alert")).toContainText(UNSURE);
+  await expect(form.getByLabel("Montant (TND)")).toBeDisabled();
+  await save.click();
+  await expect(form.getByRole("alert")).not.toContainText(UNSURE);
+  await form.getByLabel("Montant (TND)").fill("100,000");
+  await save.click();
+  await expect(page.getByText("Le règlement est enregistré.")).toBeVisible();
+  expect(sends).toBe(3);
+});
+
+test("R202 R608 A21: the form stays while the proof of a saved payment is sent, and a new send clears the old notice", async ({
+  page,
+}) => {
+  const api = invoiceApi();
+  await signIn(page, api, "accountant");
+  await page.goto("/fr/reglements?facture=FAC-2026-0000012");
+  await expect(page.getByText("Reste dû : 1 638,000 TND.")).toBeVisible();
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/v1\/payments\/[^/]+\/proof$/, async (route) => {
+    await held;
+    return route.fallback();
+  });
+  const form = page.getByRole("complementary", { name: "Enregistrer un règlement reçu" });
+  const reference = form.getByLabel("Référence");
+  await form.getByLabel("Montant (TND)").fill("100,000");
+  await reference.fill("VIR-716");
+  await form.locator("input[type=file]").setInputFiles({
+    name: "recu.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4"),
+  });
+  const before = api.state.payments.length;
+  await form.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await expect.poll(() => api.state.payments.length).toBe(before + 1);
+  await page.getByRole("link", { name: "Règlements", exact: true }).click();
+  await expect(page).toHaveURL(/\/fr\/reglements$/);
+  await expect(reference).toHaveValue("VIR-716");
+  await expect(reference).not.toBeEditable();
+  release();
+  const saved = page.getByText("Le règlement est enregistré.");
+  await expect(saved).toBeVisible();
+  await expect(reference).toHaveValue("");
+  await expect(reference).toBeEditable();
+  // The next payment's answer is lost: nothing on the page says that one is saved.
+  await page.route(/\/v1\/payments$/, (route) =>
+    route.request().method() === "POST" ? route.abort() : route.fallback(),
+  );
+  await form.getByLabel("Numéro de facture").fill("FAC-2026-0000012");
+  await expect(form.getByText(/Reste dû/)).toBeVisible();
+  await form.getByLabel("Montant (TND)").fill("50,000");
+  await reference.fill("VIR-717");
+  await form.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await expect(form.getByRole("alert")).toContainText(UNSURE);
+  await expect(saved).toBeHidden();
+});
+
+test("A21 A20: a refusal after Enter leaves the focus in the field", async ({ page }) => {
+  await signIn(page, invoiceApi(), "accountant");
+  await page.route(/\/v1\/payments$/, (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    const error = { code: "VALIDATION", fields: [{ name: "amount", reason: "exceedsDue" }] };
+    return route.fulfill({ status: 422, json: { error } });
+  });
+  await page.goto("/fr/reglements?facture=FAC-2026-0000012");
+  await expect(page.getByText("Reste dû : 1 638,000 TND.")).toBeVisible();
+  const form = page.getByRole("complementary", { name: "Enregistrer un règlement reçu" });
+  await form.getByLabel("Référence").fill("VIR-715");
+  await form.getByLabel("Référence").press("Enter");
+  await expect(form.getByRole("alert")).toBeVisible();
+  await expect(form.getByLabel("Référence")).toBeFocused();
+});
+
+test("R202 R803 A20: while a credit note's answer is lost its values cannot change; closing reads the list again", async ({
+  page,
+}) => {
+  const api = invoiceApi({ notes: [] });
+  await signIn(page, api, "customer_service");
+  await answerLostToA503(page, api, /\/v1\/credit-notes$/);
+  await page.goto(`/fr/factures/${INV_UNPAID}`);
+  const create = page.getByRole("button", { name: "Créer un avoir" });
+  await create.click();
+  const amount = page.getByLabel("Montant de l'avoir (TND)");
+  await amount.fill("10,000");
+  await page.getByLabel("Motif").fill("Geste commercial");
+  await page.getByRole("button", { name: "Envoyer pour validation" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: UNSURE })).toBeVisible();
+  await expect(amount).toBeDisabled();
+  await expect(page.getByLabel("Motif")).toBeDisabled();
+  // The list cannot be read: no second proposal is offered on a list that may lack the first one.
+  let down = true;
+  await page.route(/\/v1\/credit-notes\?/, (route) => (down ? route.abort() : route.fallback()));
+  await page.getByRole("button", { name: "Annuler", exact: true }).click();
+  await expect(page.getByText("Impossible de charger les avoirs.")).toBeVisible();
+  await expect(create).toHaveCount(0);
+  down = false;
+  await page.getByRole("button", { name: "Réessayer" }).click();
+  await expect(page.locator("[data-credit-note]")).toHaveCount(1);
+  await expect(create).toBeVisible();
+});
+
+test("R606 R202 A20: a 403 after a lost refund answer keeps the values locked", async ({
+  page,
+}) => {
+  await signIn(page, refundApi(), "accountant");
+  await page.goto(PAID_URL);
+  await openRefund(page);
+  let sends = 0;
+  await page.route("**/v1/refunds", (route) => {
+    sends += 1;
+    return sends === 1 ? route.abort() : route.fulfill({ status: 403, body: "" });
+  });
+  const dialog = refundDialog(page);
+  await dialog.getByLabel("Référence").fill("VIR-712");
+  await saveRefund(page);
+  await expect(dialog.getByRole("alert")).toContainText("peut-être enregistré");
+  await saveRefund(page);
+  await expect(dialog.getByRole("alert")).toContainText("n'a pas le droit");
+  await expect(dialog.getByLabel("Montant (TND)")).toBeDisabled();
 });
 
 test("A21: the Mode filter is in the address; entered by is Système for the cash a driver collected; a canceled payment keeps its reason", async ({

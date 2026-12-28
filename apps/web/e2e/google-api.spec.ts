@@ -1,6 +1,7 @@
-import { expect, test, type Page, type Route } from "@playwright/test";
+import type { Page, Route } from "@playwright/test";
 import type { components } from "@fastgo/contract";
 import { formHydrated } from "./helpers";
+import { expect, test } from "./texts";
 
 /**
  * T07 (ESP-09, R103, #222): Google sign-in on the API adapter. Built with

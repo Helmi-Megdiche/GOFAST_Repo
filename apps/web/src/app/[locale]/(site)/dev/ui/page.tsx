@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
-import { hasLocale } from "next-intl";
-import { getTranslations, setRequestLocale } from "next-intl/server";
+import { hasLocale, NextIntlClientProvider } from "next-intl";
+import { getMessages, getTranslations, setRequestLocale } from "next-intl/server";
 import { Container } from "@fastgo/ui";
 import { UiShowcase } from "@/components/dev/ui-showcase";
 import { routing } from "@/i18n/routing";
@@ -21,7 +21,10 @@ export default async function DevUiPage({ params }: { params: Promise<{ locale: 
         <h1 className="text-d2">{t("title")}</h1>
         <p className="text-lead">{t("intro")}</p>
       </div>
-      <UiShowcase />
+      {/* Its texts are not sent with the other pages (src/i18n/client-messages.ts). */}
+      <NextIntlClientProvider messages={await getMessages()}>
+        <UiShowcase />
+      </NextIntlClientProvider>
     </Container>
   );
 }

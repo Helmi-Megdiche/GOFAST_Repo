@@ -1,12 +1,13 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { createTranslator } from "next-intl";
 import { formatDateParts } from "@fastgo/i18n";
 import ar from "@fastgo/i18n/messages/ar.json";
 import en from "@fastgo/i18n/messages/en.json";
 import fr from "@fastgo/i18n/messages/fr.json";
 import { axe, endOrder, ENDED_AT, ENDED_STATES, openBeforeScripts, openForm } from "./helpers";
+import { expect, test } from "./texts";
 
 // Screenshots for visual comparison with docs/ui/screenshots (test-results/ is git-ignored).
 // The references are 1080 px wide, so every page also gets a 1080 px shot.
