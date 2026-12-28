@@ -793,7 +793,7 @@
    "group": "jan15",
    "title": "A payment step tried again after a busy server is entered once; the firewall no longer refuses a push key, a Google sign-in or a password",
    "state": "done",
-   "prs": [708, 714]
+   "prs": [708, 714, 716]
   },
   {
    "id": "WC5",

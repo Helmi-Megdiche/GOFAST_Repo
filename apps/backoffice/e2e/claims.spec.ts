@@ -538,6 +538,48 @@ test("R202 BO-12: after a cut the same answer is sent again with the same key, a
   expect(keys[1]).toBe(keys[0]);
 });
 
+test("R202 DR22: while a credit note's answer is lost its values cannot change, and the retry sends it again", async ({
+  page,
+}) => {
+  const { api, open, changed, delivered } = await liveSignIn(page, { invoices: 2 });
+  await open("/fr/reclamations/T-2041");
+  const keys: string[] = [];
+  let first: { status: number; body?: unknown } | null = null;
+  await page.route(/\/v1\/credit-notes$/, (route) => {
+    const request = route.request();
+    keys.push(request.headers()["idempotency-key"]!);
+    // The API saves it and the answer is lost; the retry gets that answer.
+    if (first) return route.fulfill({ status: first.status, json: first.body });
+    first = api.handler({
+      method: "POST",
+      path: "/v1/credit-notes",
+      search: "",
+      body: request.postDataJSON(),
+      headers: request.headers(),
+    }) as { status: number; body?: unknown };
+    return route.fulfill({ status: 503, body: "" });
+  });
+  const amount = credit(page).getByLabel("Montant proposé (TND)");
+  await amount.fill("90");
+  await credit(page).getByLabel("Motif").fill("Article abîmé");
+  const submit = credit(page).getByRole("button", { name: "Proposer un avoir" });
+  await submit.click();
+  await expect(credit(page).getByRole("alert")).toContainText("rien n'est envoyé deux fois");
+  for (const label of ["Facture", "Montant proposé (TND)", "Motif"])
+    await expect(credit(page).getByLabel(label)).toBeDisabled();
+  // The saved one is read, and leaves nothing to credit: the retry stays possible.
+  changed("T-2041");
+  await delivered();
+  await page.clock.runFor(3000);
+  await expect(credit(page)).toContainText("Sans numéro");
+  await submit.click();
+  await expect(credit(page)).toContainText("Avoir proposé.");
+  expect(keys).toHaveLength(2);
+  expect(keys[1]).toBe(keys[0]);
+  expect(api.find("T-2041")!.notes).toHaveLength(1);
+  await expect(credit(page).getByLabel("Facture")).toBeEnabled();
+});
+
 test("R804 DR21: a refused answer keeps the text when the claim was resolved or taken meanwhile", async ({
   page,
 }) => {
