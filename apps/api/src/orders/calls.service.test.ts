@@ -19,10 +19,12 @@ const actor = { userId: "u", accountId: "u", role: "individual" } as unknown as 
 
 class Bridge extends CallBridge {
   readonly requests: CallRequest[] = [];
+  signal?: AbortSignal;
   constructor(private readonly answer: () => Promise<void> = async () => {}) {
     super();
   }
-  override connect(request: CallRequest) {
+  override connect(request: CallRequest, signal: AbortSignal) {
+    this.signal = signal;
     this.requests.push(request);
     return this.answer();
   }
@@ -118,6 +120,15 @@ describe("SUI-08 the call service", () => {
     }
   });
 
+  it("SUI-08 the provider's request is aborted at the time limit, and only then", async () => {
+    const slow = new Bridge(() => new Promise<void>(() => {}));
+    await failure(call(make(slow).service));
+    expect(slow.signal?.aborted).toBe(true);
+    const quick = new Bridge();
+    await call(make(quick).service);
+    expect(quick.signal?.aborted).toBe(false);
+  });
+
   it("SUI-08 a state that cannot be written does not undo a call that started", async () => {
     const { service } = make(new Bridge(), ROW, { stateFails: true });
     expect(await call(service)).toEqual({ id: ROW.id, requested_at: ROW.requested_at });
@@ -151,12 +162,10 @@ describe("SUI-08 the call service", () => {
     const written: string[] = [];
     const out = vi.spyOn(process.stdout, "write").mockImplementation((c) => !!written.push(`${c}`));
     try {
-      await new FakeCallBridge().connect({
-        from: ROW.from,
-        to: ROW.to,
-        reference: ROW.id,
-        maxSeconds: 600,
-      });
+      await new FakeCallBridge().connect(
+        { from: ROW.from, to: ROW.to, reference: ROW.id, maxSeconds: 600 },
+        new AbortController().signal,
+      );
     } finally {
       out.mockRestore();
     }

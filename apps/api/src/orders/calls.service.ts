@@ -107,11 +107,15 @@ export class MaskedCallService {
 
   private async connect(bridge: CallBridge, request: CallRequest): Promise<void> {
     let timer: NodeJS.Timeout | undefined;
+    const abort = new AbortController();
     const tooLong = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new Error("the provider did not answer")), this.timeoutMs);
+      timer = setTimeout(() => {
+        reject(new Error("the provider did not answer"));
+        abort.abort();
+      }, this.timeoutMs);
     });
     try {
-      await Promise.race([bridge.connect(request), tooLong]);
+      await Promise.race([bridge.connect(request, abort.signal), tooLong]);
     } finally {
       clearTimeout(timer);
     }
