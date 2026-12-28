@@ -1,4 +1,4 @@
-{{ define "gofast.subject" }}{{ if eq .Status "firing" }}{{ if eq .CommonLabels.severity "critical" }}[GOFAST] Urgent: {{ else }}[GOFAST] To check: {{ end }}{{ else }}[GOFAST] Solved: {{ end }}{{ (index .Alerts 0).Annotations.summary }}{{ if gt (len .Alerts) 1 }} (+{{ len (slice .Alerts 1) }}){{ end }}{{ end }}
+{{ define "gofast.subject" }}{{ if eq .Status "firing" }}{{ if eq .CommonLabels.severity "critical" }}[Apex Express] Urgent: {{ else }}[Apex Express] To check: {{ end }}{{ else }}[Apex Express] Solved: {{ end }}{{ (index .Alerts 0).Annotations.summary }}{{ if gt (len .Alerts) 1 }} (+{{ len (slice .Alerts 1) }}){{ end }}{{ end }}
 
 {{ define "gofast.when" }}{{ .StartsAt | tz "Africa/Tunis" | date "02/01/2006 15:04" }}{{ end }}
 

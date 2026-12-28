@@ -123,7 +123,15 @@ sites() {
   [ "$CPASS" = unset ] || SITES+=(STAGING_CLIENT_PASS="$CPASS")
   [ "$VPN" = unset ] || SITES+=(VPN_SUBNET="$VPN")
 }
-start() { # engine -> sets PORT, DPORT, BPORT, CPID; stdout of caddy (audit log) in $tmp/out.log, stderr in $tmp/err.log
+# Between freeports and Caddy's own bind another program can take a port: then, and only then, again with new ones.
+start() {
+  local _; for _ in 1 2 3 4 5; do
+    try_start "$1" && return 0
+    grep -q 'address already in use' "$tmp/err.log" || return 1
+  done
+  return 1
+}
+try_start() { # engine -> sets PORT, DPORT, BPORT, CPID; stdout of caddy (audit log) in $tmp/out.log, stderr in $tmp/err.log
   freeports; sites
   sed "s/admin 127.0.0.1:2019/admin 127.0.0.1:$ADM/" "$tmp/Caddyfile.in" > "$tmp/Caddyfile"
   : > "$tmp/out.log"; : > "$tmp/err.log"
