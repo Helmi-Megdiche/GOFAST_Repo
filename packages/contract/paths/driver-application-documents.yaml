@@ -7,7 +7,7 @@ post:
     (`required`, `tooMany`, `tooLarge`, `badType`); 422 `upload_token` `expired` (one answer for an unknown, expired or already sent
     token); 422 `file` `tooManyUploads` (30 files stored for one application, PROVISIONAL); 503 with `file` `storageFull` (the files of the
     applications nobody has decided reached their ceiling, PROVISIONAL; before the scan, send again later); 422 `file` `infected`; 503
-    when the scan or the store is down. A visitor may have
+    with `file` `scanUnavailable` or `storeUnavailable` when the scan or the store is down. A visitor may have
     3 uploads at once (PROVISIONAL), and only so many are read at once for everyone: else 429 with Retry-After, so send them one after
     another.
   tags: [driver]

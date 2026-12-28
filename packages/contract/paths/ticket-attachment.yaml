@@ -7,7 +7,7 @@ get:
     roles that handle claims; a customer reads the files of their own order's claim (a merchant: of the company, while a member) and never one
     of an internal note. Everything else answers 404, an upload not sent and a file of another claim included. A contact request's file is
     scanned when a handler first opens it: 422 RULE_REFUSED on `file`, reason `infected`, when the scan refuses it (it is then erased); 503
-    when the scan or the store is down.
+    with `file` `scanUnavailable` or `storeUnavailable` when the scan or the store is down.
   tags: [claims]
   x-roles:
     [
