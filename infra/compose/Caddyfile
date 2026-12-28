@@ -71,7 +71,15 @@
 #   device id, the recipient link's token, the BO-18 way out `/stop/` and `/v1/offer-opt-outs/`): the WAF reads them with the secret replaced (`hide_secret`, #185).
 #   Response bodies are not inspected (SecResponseBodyAccess Off): Next.js streams its HTML and Caddy must not hold it.
 #   The random secrets the api makes never trip a rule, so none reaches part H or gets its owner a 403 (#697, apps/api/src/auth/random-token.ts).
-#   Exclusions: none needed so far. Every future one goes below with the request that triggered it and why it is safe.
+#   Exclusions (#703): secrets made elsewhere, which the api cannot draw again. Without them their owner gets a 403 and the firewall writes
+#   the secret in its log. Each one names the route, the field and the rules, takes the field only when it is sent once, and leaves the rest of the request
+#   to every rule. waf.test.sh feeds each field random values, and attacks.
+#     - the `auth` secret of a browser's push subscription, the token of an app's push device: `8--Ak...` reads as SQL (942100);
+#     - Google's ID token: a signature that starts with `NsR` or `CVs` reads as the file `.nsr` or `.cvs` (930120).
+#       These three are left out only in their own alphabet, which holds no quote, space, slash or bracket.
+#     - a password: anything a person or a password manager makes (`$iN...` reads as MongoDB, `;Su` as a shell command). It has no shape, so the
+#       injection rules skip it (the tags below, and 921200, LDAP, which has none); the api only hashes it, and never stores, prints or runs it.
+#   The other secrets never tripped a rule in the same test: the endpoint and `p256dh` of a subscription, the captcha answer, and what goes in a header.
 (waf) {
 	coraza_waf {args[0]} {
 		load_owasp_crs
@@ -88,6 +96,47 @@
 			SecAuditLog /dev/stdout
 			SecAuditLogFormat JSON
 			SecAuditLogParts AHZ
+			SecRule REQUEST_FILENAME "@streq /v1/me/push-subscriptions" "id:10010,phase:2,pass,nolog,t:none,chain"
+				SecRule &ARGS:json.keys.auth "@eq 1" "t:none,chain"
+				SecRule ARGS:json.keys.auth "@rx ^[A-Za-z0-9_-]{22}$" "t:none,ctl:ruleRemoveTargetById=942100;ARGS:json.keys.auth"
+			SecRule REQUEST_FILENAME "@streq /v1/me/push-devices" "id:10020,phase:2,pass,nolog,t:none,chain"
+				SecRule &ARGS:json.token "@eq 1" "t:none,chain"
+				SecRule ARGS:json.token "@rx ^[A-Za-z0-9_:.%-]+$" "t:none,ctl:ruleRemoveTargetById=942100;ARGS:json.token"
+			SecRule REQUEST_FILENAME "@streq /v1/sessions/google" "id:10030,phase:2,pass,nolog,t:none,chain"
+				SecRule &ARGS:json.credential "@eq 1" "t:none,chain"
+				SecRule ARGS:json.credential "@rx ^[A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+$" "t:none,ctl:ruleRemoveTargetById=930120;ARGS:json.credential"
+			SecRule REQUEST_FILENAME "@rx ^/v1/(?:sessions|app/sessions|staff/sessions|accounts|staff/invitations/accept)$" "id:10040,phase:2,pass,nolog,t:none,chain"
+				SecRule &ARGS:json.password "@eq 1" "t:none,chain"
+				SecRule ARGS:json.password "@le 200" "t:none,t:length,\
+					ctl:ruleRemoveTargetByTag=attack-sqli;ARGS:json.password,\
+					ctl:ruleRemoveTargetByTag=attack-rce;ARGS:json.password,\
+					ctl:ruleRemoveTargetByTag=attack-xss;ARGS:json.password,\
+					ctl:ruleRemoveTargetByTag=attack-lfi;ARGS:json.password,\
+					ctl:ruleRemoveTargetByTag=attack-rfi;ARGS:json.password,\
+					ctl:ruleRemoveTargetByTag=attack-ssrf;ARGS:json.password,\
+					ctl:ruleRemoveTargetByTag=attack-ssti;ARGS:json.password,\
+					ctl:ruleRemoveTargetByTag=attack-fixation;ARGS:json.password,\
+					ctl:ruleRemoveTargetByTag=attack-generic;ARGS:json.password,\
+					ctl:ruleRemoveTargetByTag=attack-injection-generic;ARGS:json.password,\
+					ctl:ruleRemoveTargetByTag=attack-injection-php;ARGS:json.password,\
+					ctl:ruleRemoveTargetByTag=attack-injection-java;ARGS:json.password,\
+					ctl:ruleRemoveTargetById=921200;ARGS:json.password"
+			SecRule REQUEST_FILENAME "@streq /v1/password-resets" "id:10050,phase:2,pass,nolog,t:none,chain"
+				SecRule &ARGS:json.new_password "@eq 1" "t:none,chain"
+				SecRule ARGS:json.new_password "@le 200" "t:none,t:length,\
+					ctl:ruleRemoveTargetByTag=attack-sqli;ARGS:json.new_password,\
+					ctl:ruleRemoveTargetByTag=attack-rce;ARGS:json.new_password,\
+					ctl:ruleRemoveTargetByTag=attack-xss;ARGS:json.new_password,\
+					ctl:ruleRemoveTargetByTag=attack-lfi;ARGS:json.new_password,\
+					ctl:ruleRemoveTargetByTag=attack-rfi;ARGS:json.new_password,\
+					ctl:ruleRemoveTargetByTag=attack-ssrf;ARGS:json.new_password,\
+					ctl:ruleRemoveTargetByTag=attack-ssti;ARGS:json.new_password,\
+					ctl:ruleRemoveTargetByTag=attack-fixation;ARGS:json.new_password,\
+					ctl:ruleRemoveTargetByTag=attack-generic;ARGS:json.new_password,\
+					ctl:ruleRemoveTargetByTag=attack-injection-generic;ARGS:json.new_password,\
+					ctl:ruleRemoveTargetByTag=attack-injection-php;ARGS:json.new_password,\
+					ctl:ruleRemoveTargetByTag=attack-injection-java;ARGS:json.new_password,\
+					ctl:ruleRemoveTargetById=921200;ARGS:json.new_password"
 			Include @owasp_crs/*.conf
 			SecAuditLogRelevantStatus "^(403|413)$"
 			SecResponseBodyAccess Off
