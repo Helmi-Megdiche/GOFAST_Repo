@@ -373,14 +373,15 @@ export function createMockClaims(): ClaimsPort {
   };
 }
 
-/**
- * FE-06. The mock server of the contact form: submitContact and the mock captcha behind the port. The
- * Idempotency-Key is an api notion (the mock opens a ticket on every call).
- */
+/** FE-12: the head office kept on this device, none by default. */
 export function createMockHeadOffice(): HeadOfficePort {
   return { read: async () => readHeadOffice() };
 }
 
+/**
+ * FE-06. The mock server of the contact form: submitContact and the mock captcha behind the port. The
+ * Idempotency-Key is an api notion (the mock opens a ticket on every call).
+ */
 export function createMockContact(): ContactPort {
   return {
     kind: "mock",

@@ -6831,6 +6831,7 @@
         "addressTooLong": "This address is over 300 characters.",
         "pointRequired": "Enter the latitude and the longitude.",
         "pointInvalid": "Enter degrees, for example 36.80650.",
+        "pointOutside": "This point is not in Tunisia. Check that latitude and longitude are not swapped.",
         "place": {
           "fr": "Address in French",
           "ar": "Address in Arabic",

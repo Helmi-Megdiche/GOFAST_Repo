@@ -5858,6 +5858,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.settings.request.place.pin` | علامة المقر. تحرّكها مفاتيح الأسهم، ومع Shift تتحرك أسرع. | Repère du siège. Les flèches le déplacent, avec Maj pour aller plus vite. | [ ] |
 | `backoffice.settings.request.place.pointHint` | يمكنك لصق «<pair></pair>» في خانة خط العرض فتُملأ الخانتان. | Vous pouvez coller « <pair></pair> » dans la latitude : les deux champs se remplissent. | [ ] |
 | `backoffice.settings.request.pointInvalid` | أدخل الدرجات، مثلًا 36.80650. | Saisissez des degrés, par exemple 36.80650. | [ ] |
+| `backoffice.settings.request.pointOutside` | هذه النقطة ليست في تونس. تأكد من أن خط العرض وخط الطول غير معكوسين. | Ce point n'est pas en Tunisie. Vérifiez que la latitude et la longitude ne sont pas inversées. | [ ] |
 | `backoffice.settings.request.pointRequired` | أدخل خط العرض وخط الطول. | Indiquez la latitude et la longitude. | [ ] |
 | `backoffice.settings.request.required` | أدخل قيمة. | Saisissez une valeur. | [ ] |
 | `backoffice.settings.request.sending` | جارٍ الإرسال… | Envoi… | [ ] |

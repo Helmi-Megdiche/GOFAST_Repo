@@ -482,7 +482,7 @@ describe("FE-12: the head office, an address and a point", () => {
     });
   });
 
-  it("FE-12: every language, one line of at most 300 characters, and a point inside the world", () => {
+  it("FE-12: every language, one line of at most 300 characters, and a point in degrees", () => {
     expect(parse({ ar: "  " })).toEqual({ ok: false, error: "addressRequired", field: "ar" });
     expect(parse({ en: "x".repeat(301) })).toEqual({
       ok: false,
@@ -497,6 +497,12 @@ describe("FE-12: the head office, an address and a point", () => {
     for (const lat of ["x", "91", "-90.1", "36.8.1"])
       expect(parse({ lat }), lat).toEqual({ ok: false, error: "pointInvalid", field: "lat" });
     expect(parse({ lng: "181" })).toEqual({ ok: false, error: "pointInvalid", field: "lng" });
+  });
+
+  it("FE-12: a point outside Tunisia, such as a swapped pair, is refused", () => {
+    const outside = { ok: false, error: "pointOutside" };
+    expect(parse({ lat: "10.18150", lng: "36.80650" })).toEqual({ ...outside, field: "lat" });
+    expect(parse({ lng: "2.35" })).toEqual({ ...outside, field: "lng" });
   });
 
   it("FE-12: the same place is unchanged; taking away needs a place in force", () => {

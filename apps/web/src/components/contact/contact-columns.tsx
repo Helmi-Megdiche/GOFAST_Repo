@@ -19,7 +19,7 @@ export type ContactDetail = { icon: IconName; text: string };
 /**
  * W07: the details, the form, and (FE-12) the way to the head office under the details. The address is read in the browser: until it is
  * there, and when none is set or it cannot be read, the page shows its placeholder and nothing else. On a phone the way comes after the
- * form, so an address that arrives late does not push the form down.
+ * form and holds the whole address; the line above the form keeps to one line, so an address that arrives late never moves the form.
  */
 export function ContactColumns({
   intro,
@@ -53,7 +53,7 @@ export function ContactColumns({
             <li key={detail.icon} className="flex items-center gap-2.5">
               <Icon name={detail.icon} className="shrink-0 text-orange-dark" />
               {detail.icon === "pin" && office ? (
-                <address className="min-w-0 not-italic [overflow-wrap:anywhere]">
+                <address className="min-w-0 truncate not-italic md:whitespace-normal md:[overflow-wrap:anywhere]">
                   {office.address[locale]}
                 </address>
               ) : (
@@ -64,13 +64,13 @@ export function ContactColumns({
         </ul>
       </div>
       <div className="min-w-0 md:col-start-2 md:row-span-2 md:row-start-1">{form}</div>
-      {office ? <Way point={office.point} /> : null}
+      {office ? <Way address={office.address[locale]} point={office.point} /> : null}
     </div>
   );
 }
 
 /** "Plan d'accès": the map where one can be drawn, and the itinerary. */
-function Way({ point }: { point: HeadOffice["point"] }) {
+function Way({ address, point }: { address: string; point: HeadOffice["point"] }) {
   const t = useTranslations("contact.office");
   // Asked first, so a device with no map never sees an empty frame.
   const [hasMap, setHasMap] = useState(false);
@@ -92,6 +92,7 @@ function Way({ point }: { point: HeadOffice["point"] }) {
       <h2 id="office-title" className="text-h4">
         {t("title")}
       </h2>
+      <p className="w-full [overflow-wrap:anywhere] md:hidden">{address}</p>
       {hasMap ? (
         <div className="w-full">
           <OfficeMap point={point} onUnavailable={() => setHasMap(false)} />

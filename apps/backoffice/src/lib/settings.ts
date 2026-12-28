@@ -5,6 +5,7 @@ import {
   rightOf,
   toLatinDigits,
   type BackofficeRole,
+  TUNISIA_BOUNDS,
 } from "@fastgo/domain";
 import type { Locale } from "@fastgo/i18n";
 import { listAnswer, sendStep, type ListAnswer, type StepAnswerOf } from "./answers";
@@ -298,7 +299,8 @@ export type PlaceParse =
   | { ok: true; texts: null; point: null }
   | {
       ok: false;
-      error: "addressRequired" | "addressTooLong" | "pointRequired" | "pointInvalid";
+      error:
+        "addressRequired" | "addressTooLong" | "pointRequired" | "pointInvalid" | "pointOutside";
       field: PlaceField;
     }
   | { ok: false; error: "unchanged" };
@@ -327,6 +329,11 @@ export function parseSettingPlace(
   if (lat === null) return { ok: false, error: "pointInvalid", field: "lat" };
   const lng = parseCoordinate(typed.lng, 180);
   if (lng === null) return { ok: false, error: "pointInvalid", field: "lng" };
+  // A swapped pair is a real place, in another country: the map of the site only knows Tunisia.
+  if (lat < TUNISIA_BOUNDS.minLat || lat > TUNISIA_BOUNDS.maxLat)
+    return { ok: false, error: "pointOutside", field: "lat" };
+  if (lng < TUNISIA_BOUNDS.minLng || lng > TUNISIA_BOUNDS.maxLng)
+    return { ok: false, error: "pointOutside", field: "lng" };
   const same =
     TEXT_LANGS.every((lang) => texts[lang] === current.texts?.[lang]) &&
     lat === current.point?.lat &&

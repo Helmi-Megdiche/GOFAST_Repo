@@ -83,7 +83,7 @@ export class PricingRepo implements PricingStore<Tx> {
     return row ? zoneRow(row) : null;
   }
 
-  /** FE-12: stored as one object, the point beside the three texts (0203). */
+  /** FE-12: stored as one object, the point beside the three texts (0204). */
   async headOffice(tx: Tx): Promise<HeadOfficeOut["head_office"]> {
     const r = await tx.execute(sql`select head_office from core.pricing_settings`);
     const stored = (r.rows as Raw[])[0]?.head_office as
