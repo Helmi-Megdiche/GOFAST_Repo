@@ -3,7 +3,7 @@ import { test as base, expect } from "@playwright/test";
 /**
  * Every spec imports `test` from here (api-mode specs through ./contract), not from @playwright/test:
  * lint refuses the other way. A text the page asks for and did not receive (src/i18n/client-messages.ts) shows its key
- * to the customer and next-intl logs it, nothing else fails. Here it fails the test, in every tab and context.
+ * to the customer and next-intl logs it, nothing else fails. Here it fails the test, in every tab and context where JavaScript runs.
  */
 const MISSING = /MISSING_MESSAGE[^\n]*/;
 
