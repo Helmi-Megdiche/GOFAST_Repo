@@ -9,6 +9,7 @@ const IMPLEMENTED = [
   "getHealth",
   "getStaging",
   "createZoneCheck",
+  "reportClientError",
   "listZoneOutlines",
   "getQuote",
   "getTracking",
@@ -82,6 +83,11 @@ describe("Schemathesis against the contract: the public site and the customer", 
   it("finds no difference on the implemented operations", async () => {
     // An undeclared method answers 404 NOT_FOUND, not 405: the cahier has no 405 (open question on #7).
     await schemathesis(IMPLEMENTED, ["unsupported_method"]);
+  });
+
+  // #32: no error log is started here, so nothing is written; past 30 calls the address gets the documented 429.
+  it("finds no difference on the error report of a browser or an app (public)", async () => {
+    await schemathesis(["reportClientError"], ["unsupported_method", "positive_data_acceptance"]);
   });
 
   // createQuote has its own run. A 422 RULE_REFUSED (`outOfZone`, `addressUnconfirmed`) depends on the state

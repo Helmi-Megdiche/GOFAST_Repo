@@ -1,3 +1,4 @@
+import { recordJobError } from "../../errors/app-errors.ts";
 import { Logger } from "@nestjs/common";
 import type { components } from "@fastgo/contract";
 import { sql } from "drizzle-orm";
@@ -170,6 +171,7 @@ export function webhookRunner(
           await record(row, stamp, result);
         } catch (error) {
           // not recorded: the lease ends and it is sent again, with the same id
+          recordJobError(error, "webhooks");
           unrecorded.push(pgCode(error) ?? "unknown");
         } finally {
           if (row.failing) failingInFlight -= 1;

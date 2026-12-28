@@ -8,7 +8,9 @@ FROM ${NODE_IMAGE} AS build
 RUN npm install -g corepack@latest && corepack enable
 WORKDIR /app
 COPY . .
-RUN pnpm install --frozen-lockfile --filter "@fastgo/driver..." && pnpm --filter @fastgo/driver check:dist:api
+# #32: FG_SOURCEMAPS asks for the source maps, then they leave what is served for /sourcemaps (read by infra/compose/where.sh).
+RUN pnpm install --frozen-lockfile --filter "@fastgo/driver..." && FG_SOURCEMAPS=1 pnpm --filter @fastgo/driver check:dist:api \
+  && node packages/ui/scripts/move-sourcemaps.mjs /sourcemaps apps/driver/dist-api
 
 FROM caddy:2.11-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
 # The official binary carries a file capability (to bind ports under 1024). With cap_drop ALL and no-new-privileges the kernel
@@ -17,6 +19,8 @@ RUN setcap -r /usr/bin/caddy && adduser -D -H -u 10001 static
 # The root filesystem is read-only in compose: whatever Caddy writes goes to /tmp.
 ENV XDG_CONFIG_HOME=/tmp/config XDG_DATA_HOME=/tmp/data
 COPY --from=build /app/apps/driver/dist-api /srv
+# Outside /srv: never served.
+COPY --from=build /sourcemaps /sourcemaps
 COPY infra/docker/driver.Caddyfile /etc/caddy/Caddyfile
 COPY apps/driver/csp.caddy /etc/caddy/csp.caddy
 USER 10001:10001

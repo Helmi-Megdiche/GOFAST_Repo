@@ -58,15 +58,22 @@ describe("WC8 the HTTP histogram of the api", () => {
     vi.spyOn(Logger.prototype, "log").mockImplementation(() => undefined);
     await app.inject({ method: "GET", url: `/v1/tracking/${NUMBER}?phone=${PHONE}` });
     await app.inject({ method: "GET", url: `/v1/orders/${ID}?phone=%2B21620000000` });
-    const text = await registry.metrics();
+    // Our own figures: the memory or the time of the process may well hold the digits of the telephone.
+    const text = (await registry.metrics())
+      .split("\n")
+      .filter((line) => line.includes("gofast_"))
+      .join("\n");
     expect(text).toContain(
       'gofast_http_request_duration_seconds_count{method="GET",route="/v1/tracking/{number}",status="2xx"} 1',
     );
     expect(text).toContain(
       'gofast_http_request_duration_seconds_count{method="GET",route="(unmatched)",status="4xx"} 1',
     );
+    // Without the figure that ends each line: a time such as 0.06411707200000001 holds the digits too.
+    const labels = text.replace(/ [\d.e+-]+$/gm, "");
+    expect(labels).toContain('route="/v1/tracking/{number}"');
     for (const secret of [ID, NUMBER, "20000000", "+216", "%2B216", "phone", "?"])
-      expect(text).not.toContain(secret);
+      expect(labels).not.toContain(secret);
   });
 
   it("has the buckets the dashboards are written against", async () => {
@@ -117,7 +124,7 @@ describe("WC8 the other series", () => {
 
   it("a worker job: failing flips, the last success stays at the success", async () => {
     const registry = createRegistry();
-    const onPass = workerJobMetrics(registry);
+    const { onPass } = workerJobMetrics(registry);
     const value = async (name: string) =>
       Number(new RegExp(`${name}\\{job="sms"\\} (\\S+)`).exec(await registry.metrics())?.[1]);
     const before = Date.now() / 1000;
@@ -132,6 +139,25 @@ describe("WC8 the other series", () => {
     expect(await value("gofast_worker_job_last_success_timestamp_seconds")).toBe(last);
     onPass("sms", true);
     expect(await value("gofast_worker_job_failing")).toBe(0);
+  });
+});
+
+describe("WC12: a pass that hangs", () => {
+  it("shows since when the pass in flight runs, 0 once it has ended", async () => {
+    const registry = createRegistry();
+    const { onStart, onPass } = workerJobMetrics(registry);
+    const since = async () =>
+      Number(
+        /gofast_worker_job_running_since_seconds\{job="sms"\} (\S+)/.exec(
+          await registry.metrics(),
+        )?.[1],
+      );
+    const before = Date.now() / 1000;
+    onStart("sms");
+    expect(await since()).toBeGreaterThanOrEqual(before);
+    expect(await since()).toBeLessThanOrEqual(Date.now() / 1000);
+    onPass("sms", false);
+    expect(await since()).toBe(0);
   });
 });
 

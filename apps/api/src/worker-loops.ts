@@ -5,6 +5,7 @@ import { runSmsOutbox } from "./auth/outbox-worker.ts";
 import type { Redis } from "./auth/redis.ts";
 import type { SmsSender } from "./auth/sms.ts";
 import { type Db, pgCode } from "./db/index.ts";
+import { recordJobError } from "./errors/app-errors.ts";
 import type { FileStore } from "./files/file-store.ts";
 import {
   PUBLIC_UPLOADS_EVERY_MS,
@@ -137,8 +138,9 @@ export type WorkerLoops = {
  * outbox of the sign-in codes, the notices (SUI-07: WhatsApp first when it is on, then the tracking, slot, weight and recipient SMS;
  * their own loop, so a slow WhatsApp never holds a sign-in code), the confirmation e-mails of the orders (their own loop: a mail problem never holds an SMS), the receipts of the contact form (FE-06), the purge of the expired quotes, the purge of the expired
  * idempotency keys (the stored answer of an order holds names, phones and addresses: it goes after
- * 24 h, with the scope of the order, R202), and the late cash handovers (R304: one alert per session), the purge of the positions older than 90 days (D9), and the offers of missions nobody answered (R303: expiry, the next driver, the alert after the refusals), the orders that wait too long for their confirmation (R210: one alert for the agents), the alerts of staff (R407: `proofMissing`; the settled ones are closed), and the chain over the new audit entries (R805: the only line a pass logs on success holds the head of the chain). A failed pass is retried by the next one. Nothing of the error
- * is logged (it could hold a phone), except one line with the job and the Postgres code when a database limit
+ * 24 h, with the scope of the order, R202), and the late cash handovers (R304: one alert per session), the purge of the positions older than 90 days (D9), and the offers of missions nobody answered (R303: expiry, the next driver, the alert after the refusals), the orders that wait too long for their confirmation (R210: one alert for the agents), the alerts of staff (R407: `proofMissing`; the settled ones are closed), and the chain over the new audit entries (R805: the only line a pass logs on success holds the head of the chain). A failed pass is retried by the next one. Its error goes to the
+ * error tracker (#32, `errors/app-errors.ts`: no message that could hold a phone), except a busy database (55P03, 40P01) and a lost
+ * Redis; and one line with the job and the Postgres code when a database limit
  * stopped it (#139: 55P03 lock not given in time, 57014 statement too long), and the counts of the notices WhatsApp handed back to SMS. The tracking SMS job also handles a database
  * error row by row itself (#188, `runOutboxPass`: a transaction per row, the same line, and one `worker_row_error` line with the row id). The jobs'
  * own code is not here.
@@ -178,6 +180,8 @@ export function startWorkerLoops(
     ttn?: { client: TtnClient; signer: TeifSigner; sendFrom: Date; sellerTaxId: string };
     /** WC8: told the job name and the outcome of each finished pass (the metrics); what it throws is ignored. */
     onPass?: (job: string, ok: boolean) => void;
+    /** WC12: told when a pass of a loop begins, so that a pass that never ends shows; what it throws is ignored. */
+    onStart?: (job: string) => void;
   },
   every: WorkerEvery = WORKER_EVERY,
 ): WorkerLoops {
@@ -186,15 +190,23 @@ export function startWorkerLoops(
   const inFlight = new Set<Promise<void>>();
   // stop() was called: a long job ends early.
   let stopping = false;
-  /** A failed pass is retried by the next one; only a database limit is worth a line (#139). */
+  /** A failed pass is retried by the next one. A database limit has its line (#139); the error tracker hears the rest (#32). */
   const failed = (name: string) => (error: unknown) => {
     const code = pgCode(error);
     if (code === "55P03" || code === "57014")
       logger.warn(JSON.stringify({ event: "worker_db_limit", job: name, code }));
+    recordJobError(error, name);
   };
   const report = (name: string, ok: boolean) => {
     try {
       deps.onPass?.(name, ok);
+    } catch {
+      // a metric is never worth a loop
+    }
+  };
+  const started = (name: string) => {
+    try {
+      deps.onStart?.(name);
     } catch {
       // a metric is never worth a loop
     }
@@ -213,6 +225,7 @@ export function startWorkerLoops(
     let current: Promise<void> | undefined;
     const run = () => {
       if (current) return;
+      started(name);
       current = reported(name, job()).finally(() => {
         inFlight.delete(pass);
         current = undefined;

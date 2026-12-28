@@ -107,7 +107,8 @@ export default defineConfig(({ command, mode }) => {
     },
     build: {
       outDir: "dist",
-      sourcemap: false,
+      // #32: the Android build asks for them, and moves them out of what is shipped.
+      sourcemap: process.env.FG_SOURCEMAPS ? "hidden" : false,
       rolldownOptions: {
         // Some files start with "use client" (a Next.js marker). It means nothing in a plain SPA.
         onwarn(warning, defaultHandler) {

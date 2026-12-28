@@ -32,6 +32,7 @@ import { driverOptions } from "../driver/wiring.ts";
 import { bundledSpecPath } from "../http/spec.ts";
 import { claimsOptions } from "../claims/wiring.ts";
 import { contactOptions } from "../contact/wiring.ts";
+import { clientErrorsOptions } from "../errors/wiring.ts";
 import { MemoryFileStore } from "../files/file-store.ts";
 import { FakeScanner } from "../files/scan.ts";
 import { meOptions } from "../me/wiring.ts";
@@ -238,6 +239,7 @@ export function startContractApi(): void {
         webhookSecretKey: Buffer.alloc(32, 9),
       }),
       customersOptions(deps),
+      clientErrorsOptions(deps),
       campaignsOptions({ ...deps, emailDailyLimit: 300 }),
       auditOptions(deps),
       alertsOptions(deps),

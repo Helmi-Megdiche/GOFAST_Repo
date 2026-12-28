@@ -1,11 +1,13 @@
 import type { SessionToken } from "@fastgo/native/session-token";
 
-/** The routes that never get the token: the sign-in, the phone code before it, and the contact form (never tied to an account). */
+/** The routes that never get the token: the sign-in, the phone code before it, the contact form and the error reports (never tied to an account). */
 export function isPublicRoute(method: string, path: string): boolean {
   if (method === "GET") return path === "/v1/captcha-challenges";
   return (
     method === "POST" &&
-    /^\/v1\/(app\/sessions|phone-checks|phone-checks\/verify|contact-requests)$/.test(path)
+    /^\/v1\/(app\/sessions|phone-checks|phone-checks\/verify|contact-requests|client-errors)$/.test(
+      path,
+    )
   );
 }
 

@@ -1,3 +1,4 @@
+import { recordJobError } from "../errors/app-errors.ts";
 import { Logger } from "@nestjs/common";
 import { sql } from "drizzle-orm";
 import { type Db, pgCode } from "../db/index.ts";
@@ -82,8 +83,9 @@ export async function runProofFileErasure(
       seen.add(row.id);
       try {
         await files.delete(row.key);
-      } catch {
-        // the error of the store may hold the key: nothing of it is logged
+      } catch (error) {
+        // the error of the store may hold the key: nothing of it is logged. The error tracker writes no message (#32).
+        recordJobError(error, "proof_files");
         await db.withWorker((tx) =>
           tx.execute(sql`update core.outbox set attempts = attempts + 1 where id = ${row.id}`),
         );

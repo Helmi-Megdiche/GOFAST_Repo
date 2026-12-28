@@ -123,7 +123,15 @@ sites() {
   [ "$CPASS" = unset ] || SITES+=(STAGING_CLIENT_PASS="$CPASS")
   [ "$VPN" = unset ] || SITES+=(VPN_SUBNET="$VPN")
 }
-start() { # engine -> sets PORT, DPORT, BPORT, CPID; stdout of caddy (audit log) in $tmp/out.log, stderr in $tmp/err.log
+# Between freeports and Caddy's own bind another program can take a port: then, and only then, again with new ones.
+start() {
+  local _; for _ in 1 2 3 4 5; do
+    try_start "$1" && return 0
+    grep -q 'address already in use' "$tmp/err.log" || return 1
+  done
+  return 1
+}
+try_start() { # engine -> sets PORT, DPORT, BPORT, CPID; stdout of caddy (audit log) in $tmp/out.log, stderr in $tmp/err.log
   freeports; sites
   sed "s/admin 127.0.0.1:2019/admin 127.0.0.1:$ADM/" "$tmp/Caddyfile.in" > "$tmp/Caddyfile"
   : > "$tmp/out.log"; : > "$tmp/err.log"
@@ -174,6 +182,28 @@ if start On; then
   [ "$c" = 200 ] && ok "On: a session token with single hyphens passes" || bad "On: session token gave $c"
   c=$(code -H 'Cookie: session=8-Wjp--ofZ0Te4bJ4s4lyv7v-yBoPPVLk-70O9jlcik' "$(U "/v1/me")")
   [ "$c" = 403 ] && ok "On: a session token with two hyphens in a row -> 403, why the api makes none" || bad "On: session token with -- gave $c: the rule of random-token.ts may no longer be needed"
+  # #32: a report of a browser error quotes code. Rule 10060 of the Caddyfile leaves its two fields out, on this path only.
+  sent() { code -X POST -H 'Content-Type: application/json' -d "$(jq -cn --arg m "$2" --arg f "${3:-a@b.js:1:2}" --arg w "${4:-/x}" '{app:"web",name:"TypeError",message:$m,where:$w,frames:["a@b.js:1:2",$f]}')" "$(U "$1")"; }
+  n=0; while IFS= read -r m; do
+    c=$(sent /v1/client-errors "$m"); n=$((n + 1)); [ "$c" = 200 ] || bad "On: the error report '$m' gave $c"
+  done <<'MESSAGES'
+Cannot read properties of undefined (reading 'price')
+Cannot read properties of null (reading 'select')
+Cannot read properties of null (reading 'or')
+null is not an object (evaluating 'document.cookie.split')
+undefined is not an object (evaluating 'a.parentNode.insertBefore')
+undefined is not an object (evaluating 'window.location.href')
+undefined is not an object (evaluating 'e.history')
+undefined is not an object (evaluating 'e.profile')
+null is not an object (evaluating 'process.env')
+MESSAGES
+  [ "$n" = 9 ] && ok "On: $n sentences of the engines pass in an error report"
+  c=$(sent /v1/client-errors x "a@document.cookie.js:1:2"); [ "$c" = 200 ] && ok "On: a frame that reads as code passes" || bad "On: a frame gave $c"
+  xss='<script>alert(document.cookie)</script>'
+  c=$(sent /v1/client-errors x a@b.js:1:2 "$xss");     [ "$c" = 403 ] && ok "On: another field of a report is still checked -> 403" || bad "On: an attack in 'where' gave $c"
+  c=$(sent "/v1/client-errors?json.message=%3Cscript%3Ealert(1)%3C%2Fscript%3E" x); [ "$c" = 403 ] && ok "On: nor in its query -> 403" || bad "On: an attack in the query gave $c"
+  c=$(sent /v1/orders "$xss");                         [ "$c" = 403 ] && ok "On: the same message on another path -> 403" || bad "On: an attack in 'message' of /v1/orders gave $c"
+  c=$(sent /v1/client-errors/x "$xss");                [ "$c" = 403 ] && ok "On: nor on a longer path -> 403" || bad "On: /v1/client-errors/x gave $c"
   # the API contract (packages/contract/paths) uses PUT, PATCH and DELETE: CRS 911100 must let them through
   c=$(code -X PATCH -H 'Content-Type: application/json' -d '{"name":"Test Fake"}' "$(U "/v1/me")")
   [ "$c" = 200 ] && ok "On: PATCH /v1/me (JSON) passes" || bad "On: PATCH /v1/me gave $c"
@@ -653,6 +683,7 @@ app_calls() {
   "$1" "POST /v1/driver/sessions, no token" "200 api" /v1/driver/sessions -H 'Content-Type: application/json' -d '{"a":"b"}'
   "$1" "POST /v1/driver/registrations, no token" "200 api" /v1/driver/registrations -H 'Content-Type: application/json' -d '{"a":"b"}'
   "$1" "POST /v1/driver/registrations/code, no token" "200 api" /v1/driver/registrations/code -H 'Content-Type: application/json' -d '{"a":"b"}'
+  "$1" "POST /v1/client-errors, no token" "200 api" /v1/client-errors -H 'Content-Type: application/json' -d '{"a":"b"}'
   "$1" "the live channel" "101 ws" /v1/live "${UP[@]}" "${ORIGIN[@]}" "${PROTO[@]}"
 }
 # shellcheck disable=SC2329  # the callbacks, called through "$1" of app_calls

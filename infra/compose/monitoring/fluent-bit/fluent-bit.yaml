@@ -25,8 +25,8 @@ pipeline:
       host: loki
       port: 3100
       labels: job=gofast
-      label_keys: $service,$level
-      remove_keys: service,level
+      label_keys: $service,$level,$kind # `kind`: only the lines of the error tracker have it
+      remove_keys: service,level,kind
       drop_single_key: raw
       line_format: key_value
       retry_limit: 5

@@ -1,0 +1,31 @@
+# The patterns are those of packages/domain/src/app-error.ts (TEMPLATE, FRAME), which the api applies again.
+ClientErrorReport:
+  type: object
+  required: [app, name, where, frames]
+  additionalProperties: false
+  properties:
+    app:
+      type: string
+      enum: [web, backoffice, driver, client]
+    name:
+      type: string
+      minLength: 1
+      maxLength: 60
+      description: The class of the error, such as `TypeError`.
+    message:
+      type: string
+      maxLength: 300
+      description: Written only when it is one of the engine's own sentences.
+    where:
+      type: string
+      maxLength: 300
+      pattern: "^/(?:(?:[a-z][a-z-]{0,29}|:id)(?:/(?=.)|$)){0,8}$"
+      description: The page as a template, without language, query or identifier (`/compte/commandes/:id`).
+    frames:
+      type: array
+      maxItems: 8
+      description: "`function@file:line:column`, the throw first."
+      items:
+        type: string
+        maxLength: 200
+        pattern: '^[\w$.]{0,80}@[\w.~-]{1,95}\.[mc]?[jt]sx?:\d{1,7}:\d{1,7}$'

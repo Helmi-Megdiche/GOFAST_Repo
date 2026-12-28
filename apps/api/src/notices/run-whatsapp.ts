@@ -1,3 +1,4 @@
+import { recordJobError } from "../errors/app-errors.ts";
 import { Logger } from "@nestjs/common";
 import { sql } from "drizzle-orm";
 import type { Db } from "../db/index.ts";
@@ -86,7 +87,8 @@ export async function runWhatsappPass(
     due.map(async (row) => {
       try {
         return { ...row, report: await within(timeoutMs, () => sender.state(row.id)) };
-      } catch {
+      } catch (error) {
+        recordJobError(error, "whatsapp");
         // the reason is not logged: it could hold a phone. No answer: the row waits, or goes to SMS past its limit.
         return { ...row, report: "sent" as const };
       }
@@ -145,6 +147,7 @@ export async function runWhatsappPass(
         refused += await fail(row.id);
         continue;
       }
+      recordJobError(error, "whatsapp");
       // it may have left: the row waits for a report or its limit, and the provider gets no new row this pass
       break;
     }

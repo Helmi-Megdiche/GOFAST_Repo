@@ -1,3 +1,4 @@
+import { recordJobError } from "../../errors/app-errors.ts";
 import { sql } from "drizzle-orm";
 import type { Db } from "../../db/index.ts";
 import {
@@ -276,6 +277,7 @@ export async function runTtnOutbox(
         settle(await fail(row, "unavailable", name), "unavailable", row);
       } else {
         // Not from TTN (TEIF build, signer, the client's own bug): not a TTN outage.
+        recordJobError(error, "ttn");
         const ok = await fail(row, "local", name);
         settle(ok, "local", row);
         log(`ttn: ${doc(row)} local error ${name}`);

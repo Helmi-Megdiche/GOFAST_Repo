@@ -20,6 +20,9 @@ SERVICES=(postgres pgbouncer redis s3 clamav migrate api ws worker web backoffic
 # With the country code only: 8 digits alone are also a size or a duration. The numbers of the database are looked for without it too.
 PHONE='(^|[^0-9A-Za-z])(\+|00)?216[ .-]?[2-9][0-9][ .-]?[0-9]{3}[ .-]?[0-9]{3}([^0-9A-Za-z]|$)'
 EMAIL='[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}'
+# A place in the code in a line of the error tracker (`total@0abc.js`) is shaped like an address and is none: no address ends like that.
+PLACE='@[A-Za-z0-9._~-]+\.[mc]?[jt]sx?'
+PLACE_GO='@[A-Za-z0-9._~-]+[.][mc]?[jt]sx?\\b'
 
 # --- What the database knows of people. Shorter than 4 characters: too common to mean anything. `Agent` is the first name of a seeded
 # account and the middle of every `User-Agent`.
@@ -52,7 +55,7 @@ for s in "${SERVICES[@]}"; do
     c=$(grep -cwFf "$tmp/$k" "$tmp/log"); [ "$c" = 0 ] || hits+=" $k:$c"
   done
   c=$(grep -cE "$PHONE" "$tmp/log"); [ "$c" = 0 ] || hits+=" shaped-like-a-phone:$c"
-  c=$(grep -cE "$EMAIL" "$tmp/log"); [ "$c" = 0 ] || hits+=" shaped-like-an-email:$c"
+  c=$(sed -E "/^\{\"event\":\"app_error\"/s/$PLACE([^A-Za-z0-9]|$)/ \1/g" "$tmp/log" | grep -cE "$EMAIL"); [ "$c" = 0 ] || hits+=" shaped-like-an-email:$c"
   if [ -n "$hits" ]; then bad "$s, own log, $n lines:$hits"; else ok "$s, own log: nobody in $n lines"; fi
 done
 [ "$(dc logs --no-color api 2> /dev/null | grep -c http_request)" -gt 0 ] && ok "twin: the api's log is really read" || bad "twin: no request line in the api's log"
@@ -87,7 +90,8 @@ for k in "${kinds[@]}"; do
   [ "$hits" = 0 ] && ok "central logs: no $k of the database" || bad "central logs: $k found ($hits)"
 done
 n=$(loki "{job=\"gofast\"} |~ \`$PHONE\`"); [ "$n" = 0 ] && ok "central logs: nothing shaped like a telephone" || bad "central logs: shaped like a telephone ($n)"
-n=$(loki "{job=\"gofast\"} |~ \`$EMAIL\`"); [ "$n" = 0 ] && ok "central logs: nothing shaped like an e-mail" || bad "central logs: shaped like an e-mail ($n)"
+n=$(loki "{job=\"gofast\", kind!=\"error\"} |~ \`$EMAIL\`")
+[ "$n" != 0 ] || n=$(loki "{kind=\"error\"} | line_format \`{{ regexReplaceAll \"$PLACE_GO\" __line__ \" \" }}\` |~ \`$EMAIL\`"); [ "$n" = 0 ] && ok "central logs: nothing shaped like an e-mail" || bad "central logs: shaped like an e-mail ($n)"
 
 [ "$fail" = 0 ] && echo "log scan: nobody found" || echo "log scan: FAILED"
 exit "$fail"

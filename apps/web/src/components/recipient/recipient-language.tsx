@@ -2,7 +2,8 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { localeLabels, switcherOrder, type Locale } from "@fastgo/i18n";
-import { LanguageSwitcher } from "@fastgo/ui";
+import { cn, LanguageSwitcher } from "@fastgo/ui";
+import { arabicLabelFont } from "@/components/arabic-label-font";
 import { Link, useRouter } from "@/i18n/navigation";
 import { ordersPort } from "@/lib/data";
 
@@ -33,7 +34,7 @@ export function RecipientLanguage({ token, current }: { token: string; current: 
           lang={item.code}
           hrefLang={item.code}
           aria-current={isCurrent ? "true" : undefined}
-          className={className}
+          className={cn(className, arabicLabelFont(item.code, locale))}
           onClick={(event) => {
             event.preventDefault();
             const code = item.code as Locale;

@@ -112,7 +112,7 @@ Caddy is the only service with public ports (80 and 443). Every other port is on
 
 **`X-Gofast-Door`**: Caddy writes on every request which way it came in, `public`, `vpn` or `tunnel`, over whatever the client sent. With `STAFF_ACCESS=backoffice` (staging and the smoke job; `any` on the laptop) the api and ws refuse staff on `public`.
 
-**`STAGING_DRIVER_APP`** (staging only, `closed` by default): the Android driver app cannot send the `basic_auth` password, because its session token uses the same `Authorization` header. With `open`, on the driver host only, the app's own calls pass without it (its token on the driver routes, the four calls of the first launch and PIN, its live channel); everything else, and any browser, still gets the password (`Caddyfile`, `wall_open`). See `infra/servers/README.md`.
+**`STAGING_DRIVER_APP`** (staging only, `closed` by default): the Android driver app cannot send the `basic_auth` password, because its session token uses the same `Authorization` header. With `open`, on the driver host only, the app's own calls pass without it (its token on the driver routes, the four calls of the first launch and PIN, its error report, its live channel); everything else, and any browser, still gets the password (`Caddyfile`, `wall_open`). See `infra/servers/README.md`.
 
 **`STAGING_CLIENT_PASS`** (staging only, unset or empty = closed by default; PROVISIONAL): the same problem for the Android customer app, solved with a second secret (64 lowercase hex, `openssl rand -hex 32`) that a DEV APK sends in `X-Gofast-Staging-Pass`. On the website host only, it opens `/v1` without `/v1/staff`; the app's live channel and the street map file pass from the app's origin, with no header. Caddy removes the header before any upstream and from its logs (`Caddyfile`, `wall_client`). See `infra/servers/README.md`.
 
@@ -216,20 +216,31 @@ docker compose --env-file .env.example --profile monitoring up -d --wait
 |---|---|---|
 | `blackbox` | asks the 12 services every 15 s whether they answer, and the public addresses with their certificate | 11 MB (48) |
 | `node-exporter` | processor, memory, the disk of Docker's data; no folder of the machine is mounted | 6 MB (48) |
-| `prometheus` | keeps the figures 15 days or 2 GB, decides on the alerts (`monitoring/prometheus/alerts.yml`) | 48 MB (400) |
-| `alertmanager` | sends the e-mails, calls the watchdog address | 14 MB (64) |
+| `prometheus` | keeps the figures 15 days or 2 GB, decides on the alerts (`monitoring/prometheus/alerts.yml`) | 64 MB (400) |
+| `alertmanager` | sends the e-mails, calls the watchdog address | 18 MB (192) |
 | `fluent-bit` | takes the log lines, removes personal data (`monitoring/fluent-bit/redact.lua`) | 5 MB (64) |
-| `loki` | keeps the lines 14 days | 48 MB (400) |
-| `grafana` | the page, "GOFAST server" | 300 MB (512) |
+| `loki` | keeps the lines 14 days, looks for new errors | 70 MB (400) |
+| `grafana` | the pages, "Apex Express server" and "Errors in the code" | 380 MB (512) |
 
-About 430 MB in all, measured on a small local stack just after the tests; it grows with the figures kept, up to the limits (about 1.5 GB).
+About 550 MB in all, measured on the seven alone with a few hundred fake lines, both pages just opened; it grows with what is kept, up to the limits (about 1.7 GB).
 
 - **Figures of the api:** api, ws and worker serve `/metrics` on port 9464, inside the compose network only (`METRICS_PORT`, set by this file). Labels hold route templates and job names, never an address or a number.
 - **Logs:** each container sends a copy of its lines by UDP to `fluent-bit`. A stopped collector never holds a container. `docker compose logs` still works and holds the lines as they were written, 100 MB per container. In the central logs, telephones, e-mails, what follows `?` in an address, the text the WAF quotes and the end of internet addresses are removed. It cannot recognise a name in a sentence: `smoke/log-scan.sh` looks for those of the test database.
-- **Alerts:** a service that does not answer for 2 minutes, a public address or its certificate, server errors, a background job that keeps failing, a process that restarts, the database pool, disk, memory, processor. Every delay and threshold is PROVISIONAL.
-- **Not watched:** `matomo` and `search` (optional), backups, the age of the waiting SMS and e-mails. Errors of the web and the api with their context (the error tracker) are the second slice of #32.
+- **Alerts:** a service that does not answer for 2 minutes, a public address or its certificate, server errors, a background job that keeps failing or hangs (15 minutes; 3 hours for `campaigns`, `invoice_reminders`, `proof_files`, `recurring_orders`), a new error of the code (below), a process that restarts, the database pool, disk, memory, processor. Every delay and threshold is PROVISIONAL.
+- **Not watched:** `matomo` and `search` (optional), backups, the age of the waiting SMS and e-mails.
 - **When the whole machine is off** nothing here can tell. `ALERT_WATCHDOG_URL` is for that: an outside service that writes to the team when the calls stop.
-- **Tests:** `monitoring/test/monitoring.test.sh` (rules, redaction, configurations, with twins; Docker only); in the smoke job, `smoke/watch.sh` (a stopped service is told, and only it) and `smoke/log-scan.sh`.
+- **Tests:** `monitoring/test/monitoring.test.sh` (rules, redaction, configurations, with twins; Docker only); in the smoke job, `smoke/watch.sh` (a stopped service is told, and only it; a browser's error is told once, and the run leaves no other) and `smoke/log-scan.sh`.
+
+## Errors (#32)
+
+Errors in our own code: api, ws, worker, the two Next servers, and the browsers and apps (`POST /v1/client-errors`). Each process writes one JSON line per error (`packages/domain/src/app-error.ts`), the same error at most once a minute. Loki looks every minute and e-mails once per new error; the Grafana page "Errors in the code" lists them.
+
+- **Never written:** an error's message, unless it is a sentence of the JavaScript engine or a React error number; a raw address (only the page or route template); an id of a person, a user agent, an IP address.
+- **From outside:** anyone can post a report, so the text of such an e-mail is a stranger's claim. The mail holds only a class name, a fixed sentence with one-word names (`reading 'price'`) or a place in a `.js` file, and says that it is from outside. A file name can still be made of words (`pay-now.js`), never a link. The page template (up to 8 parts of 30 letters, so room for a sentence) is only in Grafana.
+- **Reading one:** click its row on the page. A line with a trace id has the request's line beside it: on "Apex Express server", put the id in "Containing". The server's places are already source files. For a browser's: `bash where.sh <env file> <web|backoffice|driver> <frame>`. An Android app's maps are in `apps/<app>/sourcemaps/` of the build that made its APK.
+- **Why no tracker service:** at rest on empty containers (28 Dec) Bugsink took 318 MB, and GlitchTip 114 MB plus a database and a cache. Both take whatever the browser kits send, personal data included, into a second store. What we lose: marking an error solved, assigning it, the steps before it.
+- **Limits:** a message that the SMS or e-mail provider refuses is not an error here, even when our own request was wrong (for e-mails, look for `email_provider_error` in the logs). Lines travel by UDP, so a lost one is an error not told. Without the monitoring they are only in `docker compose logs`. A web or back-office log line that starts like an error line is taken for one. Past its daily count of new errors, an app's others share one alert for that day ("Other errors of web, 2027-01-15"); at most 10 of them a minute are written, and the page shows each. Past 5000 different errors in 7 days the rule fails and tells of none. If Loki or the watch is away for over 20 minutes, errors still in the 7 days may be e-mailed again.
+- **PROVISIONAL:** told again after 7 days without it, 20 new errors a day for each server program and 5 for each app that reports from outside (counted by each api copy), the job delays above.
 
 ## Pinned images
 
