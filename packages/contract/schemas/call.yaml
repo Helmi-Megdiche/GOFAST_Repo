@@ -1,0 +1,10 @@
+# SUI-08 (YA4): a masked call between the customer and the driver. The platform rings the caller, then the other person, and joins them; both
+# see the platform's number. No answer holds a phone.
+CallRequested:
+  type: object
+  description: The call was handed to the telephony provider. The caller's phone rings next.
+  required: [id, requested_at]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    requested_at: { $ref: "common.yaml#/UtcTimestamp" }

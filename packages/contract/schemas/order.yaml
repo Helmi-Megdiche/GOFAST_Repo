@@ -942,7 +942,7 @@ DeliveryDriver:
   description: >-
     SUI-06. The driver of a delivery under way. `onTheWay` lasts from the departure (the driver accepts the delivery mission, LIV-05) until the
     mission ends (handed over, failed or taken back). Outside it every other field is null. Never the full name, the phone or an id.
-  required: [state, first_name, position, destination]
+  required: [state, first_name, position, destination, can_call]
   additionalProperties: false
   properties:
     state: { type: string, enum: [onTheWay, none] }
@@ -958,6 +958,11 @@ DeliveryDriver:
     destination:
       description: The pin of the delivery address of the order, null when it has none. Never the position the recipient shared for the driver.
       oneOf: [{ $ref: "#/DeliveryPoint" }, { type: "null" }]
+    can_call:
+      type: boolean
+      description: >-
+        SUI-08. True when `POST /v1/orders/{id}/calls` can place a masked call now: calls are on and the delivery is under way. It never
+        says whether a number exists. Always false on the recipient's link, which has no call.
 DeliveryDriverPosition:
   type: object
   required: [lat, lng, at]

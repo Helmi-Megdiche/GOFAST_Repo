@@ -1304,6 +1304,7 @@ describe("GH-49 driver routes", () => {
       "parcels",
       "cash_to_collect_millimes",
       "proof_level",
+      "can_call",
     ];
     expect(required("Mission")).toEqual(fields);
     // RA14 (R304): `delivery_offered` is only in the answer to a `pickedUp` event, so it is not required
@@ -1404,6 +1405,7 @@ describe("GH-49 driver routes", () => {
         "getMissionChat", // ESP-07 (XC4), as the two below
         "readMissionChat",
         "sendMissionChatMessage",
+        "createMissionCall", // SUI-08
         "listCashSessions",
         "listDevices",
         "listMissions",
@@ -3195,6 +3197,25 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
     expect(Object.keys(props("LiveDriverMessage"))).toEqual(["mission_id", "from"]);
   });
 
+  it("SUI-08: a masked call is asked with a key and no body, and no answer of it holds a phone", () => {
+    const mine = find("createOrderCall");
+    const theirs = find("createMissionCall");
+    expect([mine.method, mine.path]).toEqual(["POST", "/v1/orders/{id}/calls"]);
+    expect([theirs.method, theirs.path]).toEqual(["POST", "/v1/missions/{id}/calls"]);
+    expect(rolesOf("createOrderCall")).toEqual(rolesOf("sendOrderChatMessage"));
+    expect(rolesOf("createMissionCall")).toEqual(["driver"]);
+    for (const [o, chat] of [
+      [mine, find("sendOrderChatMessage")],
+      [theirs, find("sendMissionChatMessage")],
+    ] as const) {
+      expect([o.op["x-cahier"], o.op["x-replay"]]).toEqual(["addition", "key"]);
+      expect(o.op.security).toEqual(chat.op.security);
+      expect(o.op.requestBody).toBeUndefined();
+      expect(Object.keys(o.op.responses as object)).toContain("503");
+    }
+    expect(Object.keys(props("CallRequested"))).toEqual(["id", "requested_at"]);
+  });
+
   it("SUI-06: the driver of a delivery under way is read by the two customer roles or the recipient's link, never by the tracking", () => {
     const mine = find("getOrderDriver");
     const link = find("getRecipientLinkDriver");
@@ -3209,6 +3230,7 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
       "first_name",
       "position",
       "destination",
+      "can_call",
     ]);
     expect(Object.keys(props("DeliveryDriverPosition"))).toEqual(["lat", "lng", "at"]);
     expect(Object.keys(props("DeliveryPoint"))).toEqual(["lat", "lng"]);

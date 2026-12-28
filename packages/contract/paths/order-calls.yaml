@@ -1,0 +1,33 @@
+post:
+  operationId: createOrderCall
+  summary: Call the driver (masked)
+  description: >-
+    SUI-08. Addition to the cahier. The platform rings the signed-in customer (their verified phone, else the order's sender phone), then the
+    driver of the delivery under way, and joins them. Neither side gets the other's number. Same scope and window as the chat.
+    Refusals, nothing sent: 409 STATE_CONFLICT on `call`, `callClosed` (no leg is under way, or calls are off), `callLimit` (this side has
+    asked 5 calls during this mission; a call that did not start does not count) or `noPhone` (one side has no number); 429 after 3 calls in
+    a minute from one account. 503 PROVIDER_UNAVAILABLE on `call`: `callNotStarted` (certainly not placed, not counted; the same key may try
+    again) or `callUnknown` (the call may still come, counted; the same key places no second call). A call lasts at most 10 minutes and is
+    not recorded. The limits are PROVISIONAL, the cahier is silent.
+  tags: [orders]
+  x-roles: [individual, merchant]
+  x-replay: key
+  x-cahier: addition
+  security: [{ sessionCookie: [] }, { customerBearer: [] }]
+  parameters:
+    - $ref: "../parameters.yaml#/OrderId"
+    - $ref: "../parameters.yaml#/IdempotencyKey"
+  responses:
+    "201":
+      description: The provider took the call; the caller's phone rings next.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/call.yaml#/CallRequested" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflictOrKeyReused" }
+    "429": { $ref: "../responses/errors.yaml#/TooManyAttempts" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+    "503": { $ref: "../responses/errors.yaml#/ProviderUnavailable" }
