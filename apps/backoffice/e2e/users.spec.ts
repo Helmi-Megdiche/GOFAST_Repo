@@ -115,6 +115,9 @@ test("DR33: a lost answer says that the invitation may be made, and the list sho
   // Sent again all the same: refused, no second account.
   await dialog.getByRole("button", { name: "Envoyer l'invitation" }).click();
   await expect(dialog).toContainText("Un compte existe déjà avec cet e-mail.");
+  // Another e-mail typed clears that message, not the need to read the list again.
+  await dialog.getByRole("textbox", { name: "E-mail professionnel" }).fill("rim.k@fastgo.example");
+  await expect(dialog).not.toContainText("Un compte existe déjà avec cet e-mail.");
   await dialog.getByRole("button", { name: "Annuler" }).click();
   await expect(row(page, "Rim K.")).toHaveCount(1);
 });

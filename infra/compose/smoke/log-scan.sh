@@ -65,7 +65,8 @@ loki() { # LogQL -> number of lines, at most 20
   dc exec -T prometheus wget -q -O - "http://loki:3100/loki/api/v1/query_range?since=${SINCE:-24h}&limit=20&query=$(jq -rn --arg q "$1" '$q|@uri')" 2> /dev/null |
     jq '[.data.result[].values|length]|add // 0' 2> /dev/null || echo error
 }
-mark="planted-$RANDOM$RANDOM"
+# Letters only: a mark with `123` in it, 1.5 % of the runs, looked like the telephone below.
+mark="planted-$(tr 0-9 a-j <<< "$RANDOM$RANDOM")"
 port=$(dc port --protocol udp fluent-bit 5140 | sed 's/.*://')
 printf '<30>1 %s host api 1 api - %s call +216 20 123 456 or fatma.test@example.tn' "$(date -u +%Y-%m-%dT%H:%M:%S.000000Z)" "$mark" > "/dev/udp/127.0.0.1/${port:-0}" || bad "the log port is closed"
 for _ in $(seq 1 20); do n=$(loki "{job=\"gofast\"} |= \"$mark\""); [ "$n" = 1 ] && break; sleep 1; done

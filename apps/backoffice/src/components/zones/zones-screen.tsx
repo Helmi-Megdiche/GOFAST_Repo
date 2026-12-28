@@ -240,11 +240,15 @@ function Zones({ canWrite }: { canWrite: boolean }) {
     setNotice(null);
     setRefusal(null);
     setTaken(null);
-    const result = await step.run("zone", send, setRefusal);
+    let refused = false;
+    const result = await step.run("zone", send, (why) => {
+      refused = true;
+      setRefusal(why);
+    });
     sending.current = false;
     if (!result) {
       // The answer may be lost and the zone saved: the map, and the list once the drawing is closed, must show it.
-      refresh();
+      if (!refused) refresh();
       return false;
     }
     // Saved while the session ended under it: that drawing must not come back.
