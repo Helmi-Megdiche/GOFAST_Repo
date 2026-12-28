@@ -19,7 +19,18 @@ schema_config:
 limits_config:
   retention_period: 336h # PROVISIONAL: 14 days, the cahier gives no figure
   ingestion_rate_mb: 4
-  max_query_series: 500
+  # One series per different error: the rule of the error tracker fails whole, and tells of nothing, past this number. 20 new ids a day
+  # and an app over 7 days stays under 1500, restarts aside.
+  max_query_series: 5000
+# The error tracker (#32): Loki itself looks at the error lines and tells Alertmanager (rules/fake/errors.yml; `fake` is the only tenant
+# when there is no login). The rules are read from the repo; rule_path is its own scratch copy.
+ruler:
+  storage: { type: local, local: { directory: /etc/gofast/rules } }
+  rule_path: /loki/rules-temp
+  alertmanager_url: http://alertmanager:9093
+  # An alert is sent again this often and ends by itself after 4 times as long without news: a Loki that is away for less than 20 minutes
+  # does not make Alertmanager tell the same errors again.
+  resend_delay: 5m
 compactor:
   working_directory: /loki/compactor
   retention_enabled: true

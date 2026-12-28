@@ -80,6 +80,8 @@
 #     - a password: anything a person or a password manager makes (`$iN...` reads as MongoDB, `;Su` as a shell command, `%00` as a null byte). It
 #       has no shape, so no rule that reads fields reads it (the tags below, and 921200, LDAP, which has none). The api checks its length and
 #       hashes it, and never stores, prints or runs it.
+#     - the message and the places of an error report (#32): they quote code ("reading 'select'", `document.cookie`), which reads as an attack,
+#       so a real error got a 403. The api keeps a message only when it is one of its fixed sentences, and a place only as function@file.js:line:col.
 (waf) {
 	coraza_waf {args[0]} {
 		load_owasp_crs
@@ -144,6 +146,12 @@
 					ctl:ruleRemoveTargetByTag=attack-injection-php;ARGS:json.new_password,\
 					ctl:ruleRemoveTargetByTag=attack-protocol;ARGS:json.new_password,\
 					ctl:ruleRemoveTargetById=921200;ARGS:json.new_password"
+			SecRule REQUEST_FILENAME "@streq /v1/client-errors" "id:10060,phase:2,pass,nolog,t:none,chain"
+				SecRule REQUEST_METHOD "@streq POST" "t:none,chain"
+				SecRule REQBODY_PROCESSOR "@streq JSON" "t:none,chain"
+				SecRule &ARGS_GET "@eq 0" "t:none,\
+					ctl:ruleRemoveTargetByTag=OWASP_CRS;ARGS:json.message,\
+					ctl:ruleRemoveTargetByTag=OWASP_CRS;ARGS:/^json\.frames\.[0-9]+$/"
 			Include @owasp_crs/*.conf
 			SecAuditLogRelevantStatus "^(403|413)$"
 			SecResponseBodyAccess Off
@@ -200,7 +208,7 @@ Disallow: /
 # WA1 (LIV-01): every request needs it, except the calls of the Android driver app. The app cannot send the password: its session token
 # uses the same Authorization header. What passes, and nothing else:
 #   1. one well-formed bearer, on the routes that take a driver's bearer (none of them is public: the api checks the token);
-#   2. the four calls made before there is a token: first launch and PIN (the api limits their tries);
+#   2. the calls made before there is a token: first launch and PIN (the api limits their tries), and the app's error report;
 #   3. the live channel, with the token in the subprotocol, from the app's own origin (ws checks the token and reads no cookie).
 # Not a browser. 1 and 2: a current browser sends Sec-Fetch-Site over HTTPS (Safari since 16.4), the app's native requests do not. 3 comes from the app's WebView,
 # so there it is the Origin, which a page of another site cannot choose. This keeps people and robots off staging; it is not what protects the api, a script can copy these requests.
@@ -233,7 +241,7 @@ Disallow: /
 			header !Sec-Fetch-Site
 			header !Authorization
 			method POST
-			vars_regexp {path} "^/v1/driver/(?:sessions|registrations|registrations/code)$"
+			vars_regexp {path} "^/v1/(?:driver/(?:sessions|registrations|registrations/code)|client-errors)$"
 		}
 		not {
 			method GET

@@ -11,6 +11,8 @@ import { alertsOptions } from "./alerts/wiring.ts";
 import { auditOptions } from "./audit/wiring.ts";
 import { dashboardOptions } from "./dashboard/wiring.ts";
 import { contactOptions } from "./contact/wiring.ts";
+import { startErrorLog } from "./errors/app-errors.ts";
+import { clientErrorsOptions } from "./errors/wiring.ts";
 import { S3FileStore } from "./files/file-store.ts";
 import { cashOptions } from "./cash/wiring.ts";
 import { invoicesOptions } from "./invoices/wiring.ts";
@@ -43,6 +45,8 @@ import { zonesOptions } from "./zones/wiring.ts";
 import { vehiclesOptions } from "./vehicles/wiring.ts";
 import { staffFilesOptions } from "./staff-files/wiring.ts";
 
+// #32: first, so that a crash while starting is written too.
+startErrorLog("api");
 const config = loadConfig();
 const { databaseUrl, redisUrl, authSecret, totpKey } = requireBackends(config);
 const { altchaHmacKey, s3 } = requireContact(config);
@@ -182,6 +186,7 @@ const merged = mergeOptions(
   dashboard,
   staff,
   campaigns,
+  clientErrorsOptions({ redis, authSecret }),
 );
 // R202: the answer of a keyed request is kept in the database, shared by every API process, and purged by the worker after 24 h.
 const idempotency = new DbIdempotencyStore(db);

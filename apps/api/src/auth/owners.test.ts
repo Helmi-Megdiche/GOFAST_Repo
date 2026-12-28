@@ -540,6 +540,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "reopenCustomerRecord",
       "reopenDriverAccess", // ZB3
       "reopenTicket",
+      "reportClientError",
       "requestAgentValidation",
       "rescheduleOrder",
       "resendCreditNote",

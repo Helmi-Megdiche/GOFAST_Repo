@@ -31,3 +31,12 @@ from 41.226.10.200 and 197.5.128.7 and 20.12.34.56 and 216.20.12.34.56 and 10.1.
 <CADDY>{"level":"info","ts":1.2,"msg":"kept"}
 <CADDY>{Selma Ghribi, rue de Carthage \"] [severity \"critical\"]
 <CADDY>{"msg":"[client] Coraza [data \"Matched Data: x found within ARGS:n: y\\\"] [severity Selma Ghribi\"] [severity \"critical\"] [uri \"/fr/(nodb)/key not found in collection\"]"}
+<API>{"event":"app_error","level":"error","app":"api","error":"0123456789ab","title":"Error 23505 at OrdersService.create@orders.service.ts in /d/:id","stack":"OrdersService.create@orders.service.ts:120:7 < total@0-12345678ab.js:1:234567 < @page.tsx:3:1","trace_id":"22345678-2134-4567-8901-234567890123","times":1}
+<API>{"event":"app_error","app":"api","title":"never: fatma@example.tn a@x.json +216 20 123 456","times":2}
+<API>late {"event":"app_error","stack":"total@0abc.js:1:2345"}
+<WS>{"event":"app_error","stack":"push@gateway.ts:141:5"}
+<WORKER>{"event":"app_error","stack":"send@main.mjs:4:1"}
+<WEB>{"event":"app_error","stack":"total@0abc.js:1:2345"}
+<BACKOFFICE>{"event":"app_error","stack":"fmt@page-22aa.js:1:900"}
+<CADDY>{"event":"app_error","stack":"total@0abc.js:1:2345"}
+{"event":"app_error","stack":"nobody"}

@@ -37,3 +37,6 @@ b6f7409751de755aca0ff9b8e80f5f096a7adfcf:apps/web/e2e/recipient-link.spec.ts:gen
 49353a5d0bed74172e42c6f129d7ea030b6b0646:infra/compose/waf.test.sh:generic-api-key:300
 49353a5d0bed74172e42c6f129d7ea030b6b0646:infra/compose/waf.test.sh:generic-api-key:301
 49353a5d0bed74172e42c6f129d7ea030b6b0646:infra/compose/waf.test.sh:generic-api-key:304
+# #32: made-up error id (0123456789ab) that monitoring.test.sh gives to Alertmanager's own route check. Not a secret.
+c4bada348e7a1ceed8bfc20cc3cb42b597ed0bba:infra/compose/monitoring/test/monitoring.test.sh:generic-api-key:163
+c4bada348e7a1ceed8bfc20cc3cb42b597ed0bba:infra/compose/monitoring/test/monitoring.test.sh:generic-api-key:177

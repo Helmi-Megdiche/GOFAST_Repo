@@ -624,6 +624,13 @@
    "prs": [702]
   },
   {
+   "id": "WC12",
+   "group": "jan15",
+   "title": "Error tracker: one e-mail for each new error of the servers, the websites and the apps, with its place in the code and no personal data; an alert when a worker job hangs (#32)",
+   "state": "done",
+   "prs": [715]
+  },
+  {
    "id": "WB1",
    "group": "jan15",
    "title": "Phone orders: address search and map pin as on the website, and a line when a handover code will be asked (CMD-02, BO-04, D8)",
@@ -2132,6 +2139,15 @@
    "state": "done",
    "prs": [690],
    "note": "Never started on a server"
+  },
+  {
+   "id": "V1",
+   "group": "clientextras",
+   "title": "A first visit to the website loads only the fonts it uses, with a size limit checked in CI (FE-01)",
+   "state": "done",
+   "prs": [
+    719
+   ]
   }
  ],
  "serverProofRows": [

@@ -1,3 +1,4 @@
+import { recordJobError } from "../errors/app-errors.ts";
 import { Logger } from "@nestjs/common";
 import { sql } from "drizzle-orm";
 import { formatDate, formatMillimes } from "@fastgo/i18n/format";
@@ -151,6 +152,7 @@ export async function runInvoiceReminders(
         warn(
           JSON.stringify({ event: "worker_send_failed", job: "invoice_reminders", row: row.id }),
         );
+        recordJobError(error, "invoice_reminders");
       }
     }
     await db.withWorker((tx) =>

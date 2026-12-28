@@ -649,6 +649,8 @@ paths:
     $ref: paths/campaign-approve.yaml
   /v1/campaigns/{id}/stop:
     $ref: paths/campaign-stop.yaml
+  /v1/client-errors:
+    $ref: paths/client-errors.yaml
   /v1/offer-opt-outs:
     $ref: paths/offer-opt-outs.yaml
   /v1/offer-opt-outs/{token}:

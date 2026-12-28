@@ -11,7 +11,11 @@ import { describe, expect, it } from "vitest";
 const ALLOWED: Record<string, string> = {
   "apps/web/src/lib/api/client.ts": "the client itself",
   "apps/client/src/lib/app-session.ts": "the transport the client is given (dev build)",
+  "apps/client/src/lib/error-reports.ts":
+    "#32: sends an error report, never with the token; reads no answer",
+  "apps/web/src/instrumentation-client.ts": "#32: sends an error report; reads no answer",
   "packages/native/src/native-fetch.ts": "the transport the client apps give to their client",
+  "packages/ui/src/lib/error-report.ts": "no call: it names the errors a failed one gives",
   "packages/ui/src/lib/live.ts": "the live channel, closed with the screen that opened it",
   "packages/ui/src/address/tiles.ts": "the public map file",
 };

@@ -140,11 +140,12 @@ describe("WA1 LIV-01: the staging wall's open list follows the contract", () => 
     ).toEqual([]);
   });
 
-  it("without a token, only the four calls of the first launch and the PIN pass", () => {
+  it("without a token, only the calls of the first launch, the PIN and the error report pass", () => {
     expect(ids(operations.filter((op) => passes(op, "none")))).toEqual([
       "createDriverSession",
       "getDriverDevice",
       "registerDriverPhone",
+      "reportClientError",
       "sendDriverRegistrationCode",
     ]);
   });

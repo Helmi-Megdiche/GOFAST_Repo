@@ -176,3 +176,65 @@ tests:
       - { series: "node_memory_MemTotal_bytes", values: "100x40" }
       - { series: 'node_cpu_seconds_total{mode="idle", cpu="0"}', values: "0+40x40" }
     promql_expr_test: [{ expr: 'ALERTS{severity!="none"}', eval_time: 35m, exp_samples: [] }]
+  # Times are Unix seconds and promtool's clock starts at 0, so "began 60" is one minute after the start.
+  - name: a pass that hangs is told, after 3 hours for the jobs that send one by one
+    interval: 1m
+    input_series:
+      - {
+          series: 'gofast_worker_job_running_since_seconds{job="app", exported_job="sms", instance="a"}',
+          values: "60x240",
+        }
+      # A second worker has just begun a pass of the same job: the stuck one still shows.
+      - {
+          series: 'gofast_worker_job_running_since_seconds{job="app", exported_job="sms", instance="b"}',
+          values: "0+60x240",
+        }
+      - {
+          series: 'gofast_worker_job_running_since_seconds{job="app", exported_job="email", instance="a"}',
+          values: "0x240",
+        }
+      - {
+          series: 'gofast_worker_job_running_since_seconds{job="app", exported_job="campaigns", instance="a"}',
+          values: "60x240",
+        }
+      - {
+          series: 'gofast_worker_job_running_since_seconds{job="app", exported_job="proof_files", instance="a"}',
+          values: "60x240",
+        }
+    promql_expr_test:
+      - {
+          expr: 'ALERTS{alertname="WorkerJobStuck", alertstate="firing"}',
+          eval_time: 15m,
+          exp_samples: [],
+        }
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: WorkerJobStuck
+        exp_alerts:
+          - exp_labels: { severity: warning, exported_job: sms }
+            exp_annotations:
+              summary: "The background job sms is stuck"
+              description: "One pass has run for 19m 0s. What it sends or cleans is waiting; restart the worker, a pass begins again where it was."
+      - eval_time: 3h
+        alertname: WorkerJobStuck
+        exp_alerts:
+          - exp_labels: { severity: warning, exported_job: sms }
+            exp_annotations:
+              summary: "The background job sms is stuck"
+              description: "One pass has run for 2h 59m 0s. What it sends or cleans is waiting; restart the worker, a pass begins again where it was."
+  - name: a campaign that hangs
+    interval: 1m
+    input_series:
+      - {
+          series: 'gofast_worker_job_running_since_seconds{job="app", exported_job="campaigns", instance="a"}',
+          values: "60x240",
+        }
+    alert_rule_test:
+      - { eval_time: 3h, alertname: WorkerJobStuck, exp_alerts: [] }
+      - eval_time: 3h2m
+        alertname: WorkerJobStuck
+        exp_alerts:
+          - exp_labels: { severity: warning, exported_job: campaigns }
+            exp_annotations:
+              summary: "The background job campaigns is stuck"
+              description: "One pass has run for 3h 1m 0s. What it sends or cleans is waiting; restart the worker, a pass begins again where it was."

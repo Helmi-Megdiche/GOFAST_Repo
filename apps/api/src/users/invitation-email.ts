@@ -75,10 +75,11 @@ export async function runStaffInvitationEmails(
           });
         } catch (error) {
           // the reason is not logged: it could hold the address or the link
-          if (!(error instanceof MailHeldError))
+          if (!(error instanceof MailHeldError)) {
             warn(
               JSON.stringify({ event: "worker_row_error", job: "staff_invitation", row: row.id }),
             );
+          }
           throw error;
         }
       };

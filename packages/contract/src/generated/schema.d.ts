@@ -672,6 +672,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/client-errors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report an error of the website, the back office or an app
+         * @description #32, the error tracker. A browser or an app sends one error it caught, to its own origin; the api writes it as one line of the logs. No session, cookie or address is read, and nothing of a person is accepted: a class name, a sentence of the JavaScript engine (any other message is dropped), a page template and places in the program's files. 204 whenever the report is accepted, also when no line is written (the same error at most once a minute). Limited per IP: 429.
+         */
+        post: operations["reportClientError"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/cod-balance": {
         parameters: {
             query?: never;
@@ -7206,6 +7226,18 @@ export interface components {
          * @enum {string}
          */
         ClaimState: "open" | "to_complete" | "resolved" | "archived";
+        ClientErrorReport: {
+            /** @enum {string} */
+            app: "web" | "backoffice" | "driver" | "client";
+            /** @description `function@file:line:column`, the throw first. */
+            frames: string[];
+            /** @description Written only when it is one of the engine's own sentences. */
+            message?: string;
+            /** @description The class of the error, such as `TypeError`. */
+            name: string;
+            /** @description The page as a template, without language, query or identifier (`/compte/commandes/:id`). */
+            where: string;
+        };
         /** @description COD figures for one Tuesday. COD is never revenue (R708). The parts do not add up to all the COD that FastGo holds: cash counted on or after that Tuesday 00:00 (Africa/Tunis), and later parcels of a company already prepared for it, are in no figure here; they are in the `to_prepare_millimes` of the next Tuesday. */
         CodBalance: {
             /** @description How many companies are to prepare for this Tuesday, on all pages. */
@@ -15441,6 +15473,32 @@ export interface operations {
             409: components["responses"]["StateConflictOrKeyReused"];
             422: components["responses"]["RuleRefused"];
             500: components["responses"]["InternalError"];
+        };
+    };
+    reportClientError: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientErrorReport"];
+            };
+        };
+        responses: {
+            /** @description Received. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ProviderUnavailable"];
         };
     };
     getCodBalance: {

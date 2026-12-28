@@ -68,6 +68,17 @@ groups:
           summary: "The background job {{ $labels.exported_job }} fails"
           description: "Every pass has failed for 10 minutes (a daily job: its last pass). What it sends or cleans is waiting."
 
+      # A pass that hangs neither fails nor ends, so the rule above never sees it. The value is how long the oldest pass in flight has run.
+      # The jobs named here send or erase one by one, and may rightly take longer.
+      - alert: WorkerJobStuck
+        expr: |
+          time() - min by (exported_job) (gofast_worker_job_running_since_seconds{exported_job!~"campaigns|invoice_reminders|proof_files|recurring_orders"} > 0) > 15 * 60
+            or time() - min by (exported_job) (gofast_worker_job_running_since_seconds{exported_job=~"campaigns|invoice_reminders|proof_files|recurring_orders"} > 0) > 3 * 3600
+        labels: { severity: warning }
+        annotations:
+          summary: "The background job {{ $labels.exported_job }} is stuck"
+          description: "One pass has run for {{ $value | humanizeDuration }}. What it sends or cleans is waiting; restart the worker, a pass begins again where it was."
+
   - name: machine
     rules:
       # One machine, one disk: Docker's. It carries several mounts of the same device, hence the min.
