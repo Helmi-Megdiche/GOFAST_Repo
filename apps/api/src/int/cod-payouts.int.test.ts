@@ -244,6 +244,49 @@ describe("T28 PRO-04 FIN-08 R707: the weekly payout and its statement", () => {
     expect(next.json().net_millimes).toBe(11_000);
   });
 
+  it("T28 R703 R707 #734: a driver who entered too much: the payout, the balance and the merchant's home give the COD of the parcel, no more", async () => {
+    const m = await codMerchant(testDb);
+    // The cashier counted the real cash and the gap is not decided yet: the driver's entry says 900,000 DT for a COD of 30 DT.
+    const over = await codParcel(testDb, m, {
+      cod: 30_000,
+      collected: 900_000_000,
+      reason: "paidMore",
+      countedAt: null,
+    });
+    await countSession(testDb, over.session, 30_000, "2026-12-18T16:00:00.000Z");
+    // Paid less than asked: what was collected, as before.
+    await codParcel(testDb, m, { cod: 10_000, collected: 4_000, reason: "Refus de payer" });
+
+    const mine = await merchantOf(m);
+    const home = async () => (await get("/v1/me/merchant-dashboard", mine.cookie)).json().cod;
+    const balance = async () =>
+      (
+        await get(`/v1/cod-balance?payout_on=${TUESDAY}&company_id=${m.company}`, accountant.cookie)
+      ).json();
+    expect(await home()).toMatchObject({
+      to_prepare_millimes: 34_000,
+      collected_week_millimes: 34_000,
+    });
+    expect((await balance()).to_prepare_millimes).toBe(34_000);
+    const created = await prepare(m.company);
+    expect(created.statusCode, created.body).toBe(201);
+    expect(created.json()).toMatchObject({ collected_millimes: 34_000, net_millimes: 34_000 });
+    expect(
+      created
+        .json()
+        .lines.map((l: any) => [l.cod_millimes, l.collected_millimes])
+        .sort(),
+    ).toEqual([
+      [10_000, 4_000],
+      [30_000, 30_000],
+    ]);
+    // The entry, and so the gap of the cash session, keep what the driver entered.
+    const entry = await rows("select collected_millimes from gestion.cash_entries where id = $1", [
+      over.entry,
+    ]);
+    expect(Number(entry[0]!.collected_millimes)).toBe(900_000_000);
+  });
+
   it("T28 PRO-04: the list is newest Tuesday first then company name, paged by cursor, filtered by status, day and company", async () => {
     const zed = await codMerchant(testDb, { name: "Zed Liste" });
     const abc = await codMerchant(testDb, { name: "Abc Liste" });
