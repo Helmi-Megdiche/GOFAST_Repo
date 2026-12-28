@@ -609,6 +609,13 @@
    "prs": [691]
   },
   {
+   "id": "WC8",
+   "group": "jan15",
+   "title": "Watch over the server: figures of the API and the machine, an e-mail when a service is down, 14 days of logs without personal data (#32)",
+   "state": "done",
+   "prs": [702]
+  },
+  {
    "id": "WB1",
    "group": "jan15",
    "title": "Phone orders: address search and map pin as on the website, and a line when a handover code will be asked (CMD-02, BO-04, D8)",
