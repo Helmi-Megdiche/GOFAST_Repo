@@ -71,7 +71,11 @@ EOF
 #!/usr/bin/env bash
 echo "systemctl $*" >> "$CALLS"
 case "$1" in
-  enable) mkdir -p "$VPN_ROOT/sys/class/net/wg0" ;;
+  enable)
+    # FAKE_PORT_TAKEN=<n>: another program holds the port for the first n starts.
+    n=$(cat "$FAKE/starts" 2> /dev/null || echo 0); echo $((n + 1)) > "$FAKE/starts"
+    [ "$n" -ge "${FAKE_PORT_TAKEN:-0}" ] || exit 1
+    mkdir -p "$VPN_ROOT/sys/class/net/wg0" ;;
   restart) [ -z "${FAKE_RESTART_FAIL:-}" ] || exit 1 ;;
 esac
 exit 0
@@ -81,7 +85,9 @@ EOF
 echo "sysctl $*" >> "$CALLS"
 mkdir -p "$VPN_ROOT/proc/sys/net/ipv4"
 grep -q '^net.ipv4.ip_nonlocal_bind = 1$' "${!#}" && echo 1 > "$VPN_ROOT/proc/sys/net/ipv4/ip_nonlocal_bind"
+sed -n 's/^net.ipv4.ip_local_reserved_ports = //p' "${!#}" | grep . > "$VPN_ROOT/proc/sys/net/ipv4/ip_local_reserved_ports"
 EOF
+  printf '#!/bin/sh\nexit 0\n' > "$BIN/sleep"
   cat > "$BIN/logger" <<'EOF'
 #!/usr/bin/env bash
 echo "logger $*" >> "$CALLS"
@@ -161,11 +167,20 @@ suite() { # script
   check "setup: the rendered wg0.conf is exactly this" bash -c '[ "$(cat "$1")" = "$2" ]' _ "$WG/wg0.conf" "$(expected_conf 51820 18444)"
   check "setup: the private key is nowhere but in server.key" no_key_leak
   check "setup: ip_nonlocal_bind written and applied" bash -c 'grep -qx "net.ipv4.ip_nonlocal_bind = 1" "$1/etc/sysctl.d/60-gofast-vpn.conf" && grep -qx "sysctl -q -p $1/etc/sysctl.d/60-gofast-vpn.conf" "$2"' _ "$ROOT" "$CALLS"
+  check "setup: the WireGuard port is reserved, in the file that is read at boot" grep -qx "net.ipv4.ip_local_reserved_ports = 51820" "$ROOT/etc/sysctl.d/60-gofast-vpn.conf"
   check "setup: one firewall change, the WireGuard port" bash -c '[ "$(grep -E "^ufw " "$1" | grep -v "^ufw status$")" = "ufw allow 51820/udp" ]' _ "$CALLS"
   check "setup: starts wg-quick@wg0, no restart" bash -c 'grep -qx "systemctl enable --now wg-quick@wg0" "$1" && ! grep -q "systemctl restart" "$1"' _ "$CALLS"
   check "setup: the tools were there, nothing installed" bash -c '! grep -q apt-get "$1"' _ "$CALLS"
   check "setup: prints the lines for staging.env" bash -c 'for l in VPN_ADDRESS=10.20.30.1 VPN_SUBNET=10.20.30.0/24 "BACKOFFICE_DOMAIN=<the back office'"'"'s name>:18444" BACKOFFICE_PORT=18444; do grep -qxF "$l" <<< "$1" || exit 1; done' _ "$OUT"
   before=$(cat "$WG/server.key")
+
+  mkdir -p "$ROOT/proc/sys/net/ipv4"; echo "8080,9148-9150" > "$ROOT/proc/sys/net/ipv4/ip_local_reserved_ports"; setup_ok; setup_ok
+  check "setup: ports that the machine already reserves are kept, ours once" grep -qx "net.ipv4.ip_local_reserved_ports = 8080,9148-9150,51820" "$ROOT/etc/sysctl.d/60-gofast-vpn.conf"
+  new_env; setup_ok FAKE_PORT_TAKEN=2
+  check "the port is held by another program at first: tried again, works" bash -c '[ "$1" = 0 ] && [ "$(grep -c "^systemctl enable" "$2")" = 3 ]' _ "$RC" "$CALLS"
+  new_env; setup_ok FAKE_PORT_TAKEN=99
+  check "the port stays held: gives up after 5 tries and says where to look" bash -c '[ "$1" != 0 ] && [ "$(grep -c "^systemctl enable" "$2")" = 5 ] && grep -q "who holds port 51820" <<< "$3"' _ "$RC" "$CALLS" "$OUT"
+  new_env; setup_ok; before=$(cat "$WG/server.key")
 
   # 3. Again: same key, no restart. A changed config restarts. A port not given is kept.
   : > "$CALLS"; setup_ok
@@ -305,6 +320,12 @@ suite() { # script
     EXTRA=("FAKE_IPT_FAIL=$v"); run check
     check "check without the rule '$v': non-zero" bash -c '[ "$1" != 0 ] && [[ "$2" == *FAIL* ]]' _ "$RC" "$OUT"
   done
+  for v in "" 5182 51821-51830; do
+    echo "$v" > "$ROOT/proc/sys/net/ipv4/ip_local_reserved_ports"; run check
+    check "check with '$v' reserved: non-zero" test "$RC" != 0
+  done
+  echo "8080,51800-51900" > "$ROOT/proc/sys/net/ipv4/ip_local_reserved_ports"; run check
+  check "check with the port inside a reserved range: ok" test "$RC" = 0
   echo 0 > "$ROOT/proc/sys/net/ipv4/ip_nonlocal_bind"; run check
   check "check with ip_nonlocal_bind at 0: non-zero" test "$RC" != 0
   for v in "" "nothing" "setup extra" "add only-a-name" "remove" "list x" "check x"; do
@@ -343,6 +364,10 @@ declare -a TWINS=(
   'recoveraddress|      :'
   'keepkey|  if true; then'
   'sysctl|  : > "$SYSCTL"'
+  'reserve|  :'
+  'reservekeep|  reserved=$port'
+  'reservecheck|  :'
+  'tries|    die "wg0 does not start"'
   'restart|    :'
   'allowbo|    :'
   'dropwg|    :'

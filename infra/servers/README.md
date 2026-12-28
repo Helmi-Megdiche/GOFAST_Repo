@@ -288,6 +288,7 @@ Keep it open and go to https://localhost:18444 (if `BACKOFFICE_PORT` is changed,
 
 - An invitation link of a staff member opens only on a device on the VPN. Without the VPN, only on a computer with the tunnel open.
 - If WireGuard stops, the site stays up and deploys still work: Docker may publish on the VPN address while it is down (`net.ipv4.ip_nonlocal_bind`, set by `vpn.sh setup`). The firewall rules around the VPN address live and die with the interface; Caddy's own check of the source address stays.
+- `vpn.sh setup` also reserves the WireGuard port (`net.ipv4.ip_local_reserved_ports`, kept across restarts), so that the server never lends it to another program, which would stop the VPN from starting. Nothing to do on the day the server is set up; `vpn.sh check` has a line for it.
 - After a change of `VPN_PORT`, change the port in the `Endpoint` line of every device, and delete the old rule by hand (`sudo ufw delete allow <old port>/udp`).
 - The staging password refuses the Android driver app: the password (Basic) and the app's session token (Bearer) both use the `Authorization` header. The next paragraph is the way through; whether to use it is Helmi's choice on the day the server is set up.
 

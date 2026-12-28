@@ -23,6 +23,7 @@ DEVICES="$WG/devices"
 REMOVED="$WG/removed"
 SYSCTL="$ROOT/etc/sysctl.d/60-gofast-vpn.conf"
 NONLOCAL="$ROOT/proc/sys/net/ipv4/ip_nonlocal_bind"
+RESERVED="$ROOT/proc/sys/net/ipv4/ip_local_reserved_ports"
 IFACE_DIR="$ROOT/sys/class/net/wg0"
 CHAIN=GOFAST-VPN
 
@@ -138,6 +139,7 @@ run_check() {
   check "server key only root can read" "[ \"\$(stat -c %a '$KEY')\" = 600 ]"
   check "wg0.conf only root can read, no private key in it" "[ \"\$(stat -c %a '$CONF')\" = 600 ] && ! grep -qi '^PrivateKey' '$CONF'"
   check "ip_nonlocal_bind is 1 (Docker can publish while the VPN is down)" "[ \"\$(cat '$NONLOCAL')\" = 1 ]"
+  check "port $S_PORT is reserved for WireGuard" "tr ',' '\\n' < '$RESERVED' | awk -F- -v p='$S_PORT' '\$1 <= p + 0 && p + 0 <= (NF > 1 ? \$2 : \$1) { f = 1 } END { exit !f }'" # MUT-reservecheck
   check "wg-quick@wg0 starts at boot" "systemctl is-enabled wg-quick@wg0"
   check "wg0 is up with the server's key" "[ \"\$(wg show wg0 public-key)\" = \"\$(cat '$PUB')\" ]"
   check "firewall allows $S_PORT/udp" "ufw status | grep -E '^$S_PORT/udp +ALLOW'"
@@ -150,7 +152,7 @@ run_check() {
 
 # --- setup --------------------------------------------------------------------------------------------------------------------
 setup() {
-  local address endpoint port bo_port marked=0 rc=0 pending="$WG/gofast-vpn.restart" f had
+  local address endpoint port bo_port marked=0 rc=0 pending="$WG/gofast-vpn.restart" f had reserved tries=1
   need_root
   # Every value is checked before anything changes. A port not given keeps the stored one.
   read_settings || true
@@ -201,8 +203,13 @@ setup() {
   mv "$SETTINGS.new" "$SETTINGS"
   S_ADDRESS=$address S_ENDPOINT=$endpoint S_PORT=$port S_BO_PORT=$bo_port
 
-  log "Docker may publish on the VPN address while WireGuard is down"
+  log "Docker may publish on the VPN address while WireGuard is down; no program is given the WireGuard port by chance"
   say "net.ipv4.ip_nonlocal_bind = 1" > "$SYSCTL" # MUT-sysctl
+  # The kernel lends ports 32768 to 60999 to any program that asks for one: one that holds $port would keep wg0 down, also after a restart.
+  # What the machine already reserves is kept.
+  reserved=$(cat "$RESERVED" 2> /dev/null || true)
+  case ",$reserved," in *",$port,"*) ;; *) reserved="${reserved:+$reserved,}$port" ;; esac # MUT-reservekeep
+  say "net.ipv4.ip_local_reserved_ports = $reserved" >> "$SYSCTL" # MUT-reserve
   chmod 644 "$SYSCTL"
   sysctl -q -p "$SYSCTL"
 
@@ -212,7 +219,12 @@ setup() {
   if [ "$rc" = 1 ] && [ "$marked" = 1 ]; then rm -f "$pending"; fi # nothing changed
   log "Firewall: the WireGuard port only (the back office's port is never opened)"
   ufw allow "$port/udp"
-  systemctl enable --now wg-quick@wg0 9>&- # 9 is the lock: nothing that starts here may keep it
+  # 9 is the lock: nothing that starts here may keep it. A program that was given the port before it was reserved soon gives it back.
+  until systemctl enable --now wg-quick@wg0 9>&-; do
+    [ "$tries" -lt 5 ] || die "wg0 does not start: see journalctl -u wg-quick@wg0, and ss -lunp for who holds port $port" # MUT-tries
+    tries=$((tries + 1))
+    sleep 2
+  done
   if [ -e "$pending" ]; then
     systemctl restart wg-quick@wg0 9>&-
     rm -f "$pending"
