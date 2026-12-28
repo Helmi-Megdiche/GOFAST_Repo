@@ -11,7 +11,10 @@
     "./format": "./src/format/index.ts",
     "./fr": "./src/fr.ts",
     "./en": "./src/en.ts",
-    "./ar": "./src/ar.ts"
+    "./ar": "./src/ar.ts",
+    "./driver": "./src/driver.ts",
+    "./client": "./src/client.ts",
+    "./foreign-texts": "./scripts/foreign-texts.mjs"
   },
   "scripts": {
     "lint": "eslint .",
