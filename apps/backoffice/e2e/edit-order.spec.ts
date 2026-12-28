@@ -1,3 +1,4 @@
+import { spills } from "@fastgo/config/e2e/spills";
 import { expect, test, type Page } from "@playwright/test";
 import {
   LOCALES,
@@ -197,6 +198,9 @@ test("BO-04 DR06 an agent changes the address and a weight, sees the new price, 
   await preview(page).click();
   await expect(aside(page).getByText("19,000 TND").first()).toBeVisible();
   await expect(aside(page).getByText(/16,660/)).toBeVisible();
+  // The longest button of the back office stays inside its edges, on two lines.
+  await expect(confirm(page)).toBeVisible();
+  expect(await spills(page)).toEqual([]);
   await expect(aside(page).getByText("Adresse de livraison")).toBeVisible();
   await expect(aside(page).getByText("Poids des colis")).toBeVisible();
   const groups = {

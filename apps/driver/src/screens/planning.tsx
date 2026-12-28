@@ -6,6 +6,7 @@ import { Alert, Badge, Button, Icon, Ltr } from "@fastgo/ui";
 import { BackHeader, Loaded } from "@/components/activity-parts";
 import { useSession } from "@/components/require-session";
 import { Time } from "@/components/format";
+import { apart } from "@/lib/apart";
 import { formatDay, formatTimeOfDay } from "@/lib/calendar";
 import { activityPort, type Planning, type PlanningDay } from "@/lib/data";
 import { clearSaved, saveSettled, wasSaved } from "@/lib/planning-saved";
@@ -102,7 +103,7 @@ function Row({
         {day.rounds.map((round) => (
           <span key={round.id} className="text-sm text-muted">
             {t.rich("round", {
-              name: round.name,
+              name: apart(round.name),
               count: round.stopCount,
               n: () => <Ltr>{String(round.stopCount)}</Ltr>,
               time: () => <Time value={round.startAt} />,

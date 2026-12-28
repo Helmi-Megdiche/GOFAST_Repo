@@ -143,7 +143,9 @@ for (const locale of LOCALES) {
       await open(page, locale, { "mis-2": MIS2 }, "/missions/mis-2");
       const stop = page.getByRole("region", { name: t.delivery.stop });
       await expect(
-        stop.getByText(fill(t.delivery.instructionLine, { note: MIS2.delivery.note ?? "" })),
+        stop.getByText(
+          fill(t.delivery.instructionLine, { note: `\u2068${MIS2.delivery.note}\u2069` }),
+        ),
       ).toBeVisible();
       await expect(stop.locator("#recipient-position")).toHaveText(
         t.delivery.sharedPosition.replace(
