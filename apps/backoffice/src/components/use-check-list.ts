@@ -27,9 +27,10 @@ export function useCheckList({
     onHeld?.(true);
     return () => onHeld?.(false);
   }, [held, onHeld]);
-  const check = () => {
+  /** `show` in place of `clear`, when the item is in one view of the list only. */
+  const check = (show = clear) => {
     setChecking(true);
-    clear?.();
+    show?.();
     reload();
   };
   return { held, check };

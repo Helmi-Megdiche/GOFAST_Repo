@@ -105,8 +105,6 @@ export function MaintenanceTab({
   const { check } = useCheckList({
     read: answer?.status === "ok",
     reload,
-    // The done ones have a view of their own.
-    clear: filters.vehicle ? () => go({ ...filters, vehicle: "" }) : undefined,
     onHeld,
   });
   if (answer?.status === "forbidden") return <ForbiddenPage />;
@@ -159,11 +157,13 @@ export function MaintenanceTab({
           vehicleId={filters.vehicle}
           vehicles={choices.vehicles}
           keys={keys}
-          onClose={(stale, lost) => {
+          onClose={(stale, lost, isDone) => {
             setEditing(null);
             onCloseAdd();
             if (stale) {
-              (lost ? check : refresh)();
+              // The done ones have a view of their own.
+              if (lost) check(() => go({ vehicle: "", done: isDone }));
+              else refresh();
               onChanged();
             }
           }}
@@ -321,7 +321,7 @@ function MaintenanceDialog({
   vehicles: Vehicle[] | null;
   keys: ReturnType<typeof createDocumentKeys>;
   /** `lost`: a creation whose answer never came, so the list is read again in sight. */
-  onClose: (stale: boolean, lost: boolean) => void;
+  onClose: (stale: boolean, lost: boolean, isDone: boolean) => void;
   onSaved: () => void;
 }) {
   const t = useTranslations("backoffice.fleet.maintenance");
@@ -353,7 +353,7 @@ function MaintenanceDialog({
         "body" in before ? before.body : {},
         made.body,
       );
-      if (changes === null) return onClose(false, false);
+      if (changes === null) return onClose(false, false, false);
       answer = await write.run((client) => updateMaintenance(client, item.id, changes));
     } else {
       const fingerprint = JSON.stringify(made.body);
@@ -405,7 +405,7 @@ function MaintenanceDialog({
       errors={write.errors}
       problem={write.problem}
       onSubmit={(incomplete) => void submit(incomplete)}
-      onClose={() => onClose(write.stale.current, locked)}
+      onClose={() => onClose(write.stale.current, locked, form.done_on !== "")}
       wide={mode !== "done"}
     >
       {mode === "done" && item ? (

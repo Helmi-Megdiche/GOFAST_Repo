@@ -467,7 +467,26 @@ for (const [name, list] of [
     await expect(dialog(page)).toBeVisible();
   });
 
-test("R202 GES-07 A27: Back after a lost answer closes the form, and Forward does not open a new one", async ({
+for (const [view, done] of [
+  ["entretiens", "2026-12-20"],
+  ["entretiens&etat=faits", ""],
+] as const)
+  test(`R202 GES-07 A27 maintenance: ${done ? "a done" : "a planned"} one is shown after a lost answer, whatever the view`, async ({
+    page,
+  }) => {
+    const c = CASES.find((one) => one.name === "GES-07 A27 maintenance")!;
+    const { handler } = await c.start(page);
+    await answerLostToA503(page, { handler }, c.route);
+    await page.goto(`/fr/flotte?vue=${view}`);
+    const form = await c.fill(page);
+    await form.getByLabel(/^Fait le/).fill(done);
+    await form.getByRole("button", { name: "Ajouter", exact: true }).click();
+    await expect(form.getByRole("alert").last()).toContainText("n'est pas confirmé");
+    await form.getByRole("button", { name: "Annuler", exact: true }).click();
+    await expect(c.close!.row(page)).toHaveCount(1);
+  });
+
+test("R202 GES-07 A27: Back closes the form of a tab, and Forward does not open a new one", async ({
   page,
 }) => {
   await fleet("expenses")(page);
