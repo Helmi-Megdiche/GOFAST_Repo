@@ -1888,6 +1888,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "role",
         "sessions_valid_from", // FE-13 (0135): push_payload, a password reset ends the notifications
         "status",
+        "suspended_at", // SUI-08 (0205): a suspended customer places no call
       ],
       UPDATE: ["updated_at"],
     },
