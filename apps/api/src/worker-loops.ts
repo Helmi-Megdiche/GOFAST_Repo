@@ -180,7 +180,7 @@ export function startWorkerLoops(
     ttn?: { client: TtnClient; signer: TeifSigner; sendFrom: Date; sellerTaxId: string };
     /** WC8: told the job name and the outcome of each finished pass (the metrics); what it throws is ignored. */
     onPass?: (job: string, ok: boolean) => void;
-    /** WC11: told when a pass of a loop begins, so that a pass that never ends shows; what it throws is ignored. */
+    /** WC12: told when a pass of a loop begins, so that a pass that never ends shows; what it throws is ignored. */
     onStart?: (job: string) => void;
   },
   every: WorkerEvery = WORKER_EVERY,

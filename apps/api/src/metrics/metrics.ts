@@ -38,7 +38,7 @@ export function workerJobMetrics(registry: Registry): {
   onStart: (job: string) => void;
   onPass: (job: string, ok: boolean) => void;
 } {
-  // WC11: a pass that hangs never ends, and a loop starts no second one: only the time it began shows it.
+  // WC12: a pass that hangs never ends, and a loop starts no second one: only the time it began shows it.
   const running = new Gauge({
     name: "gofast_worker_job_running_since_seconds",
     help: "Unix time when the pass in flight of the worker loop began, 0 when none.",

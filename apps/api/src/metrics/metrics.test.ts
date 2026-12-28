@@ -139,7 +139,7 @@ describe("WC8 the other series", () => {
   });
 });
 
-describe("WC11: a pass that hangs", () => {
+describe("WC12: a pass that hangs", () => {
   it("shows since when the pass in flight runs, 0 once it has ended", async () => {
     const registry = createRegistry();
     const { onStart, onPass } = workerJobMetrics(registry);
