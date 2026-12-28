@@ -12,4 +12,14 @@
 {"level":"info","log":"paid 48500 at 1798415526060339150 on FG-2026-000123","service":"unknown"}
 {"level":"info","log":"drop +5 and +12 34 kept","service":"unknown"}
 {"level":"info","log":"{\"event\":\"http_request\",\"method\":\"GET\",\"route\":\"/v1/health\",\"status\":500,\"ms\":1}","service":"unknown"}
-{"level":"info","log":"2026-12-27 23:58:03.609 UTC [1] LOG C-0x7f09: [email]:59294 closing because: client close request","service":"unknown"}
+{"level":"info","log":"2026-12-27 23:58:03.609 UTC [1] LOG C-0x7f09: fastgo/fastgo_app@172.18.0.x:59294 closing because: client close request","service":"unknown"}
+{"level":"info","log":"tel [phone] or ([phone] or [phone] or [phone] or [phone] or [phone] or [phone] end","service":"unknown"}
+{"level":"info","log":"GET /x/[phone] and /x/[phone] and [email] end","service":"unknown"}
+{"level":"info","log":"[phone] and [phone] end","service":"unknown"}
+{"level":"info","log":"{\"level\":\"info\",\"duration\":25.123456,\"size\":48500000,\"retry_in_ms\":30000000,\"phone\":\"[phone]\"}","service":"unknown"}
+{"level":"info","log":"at /app/node_modules/drizzle-orm@0.45.4/x.js on 2026-12-28 and 28/12/2026","service":"unknown"}
+{"level":"info","log":"\"msg\":\"[id \\\"941100\\\"] [data removed, line cut]","service":"unknown"}
+{"level":"info","log":"\"msg\":\"[data removed] [severity \\\"critical\\\"] [msg_match_1 \\\"XSS\\\"] [data removed, line cut]","service":"unknown"}
+{"level":"info","log":"\"data\":\"[data removed, line cut]","service":"unknown"}
+{"level":"info","log":"[rest of a long line removed]","service":"caddy"}
+{"level":"info","log":"{\"level\":\"info\",\"ts\":1.2,\"msg\":\"kept\"}","service":"caddy"}

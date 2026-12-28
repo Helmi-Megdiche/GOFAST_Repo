@@ -19,13 +19,21 @@ for i in "$PROM" "$AM" "$FB"; do docker pull -q "$i" > /dev/null || { echo "cann
 # --- 1. The alert rules (alerts.test.yml).
 rules() { docker run --rm --network none -v "$1:/etc/gofast:ro" -v "$PWD/monitoring/test:/t:ro" --entrypoint promtool "$PROM" test rules /t/alerts.test.yml > "$1.log" 2>&1; }
 # --- 2. The redaction (redact.in, redact.out).
+# The lines marked <CADDY> come from that service. The two inputs run side by side; the order of the keys changes from run to run.
 redact() {
-  docker run --rm --network none -v "$1:/e:ro" -v "$tmp/redact.in:/in:ro" "$FB" /fluent-bit/bin/fluent-bit -q -f 0.2 -i tail -p path=/in \
-    -p read_from_head=true -p exit_on_eof=true -F lua -p script=/e/redact.lua -p call=redact -m '*' -o stdout -p format=json_lines -p json_date_key=false 2>&1 |
-    jq -Sc . > "$1.log" 2>&1 # the order of the keys changes from run to run
+  local i f
+  for i in any caddy; do
+    f=(); [ "$i" = caddy ] && f=(-F modify -p "add=service caddy" -m '*')
+    docker run --rm --network none -v "$1:/e:ro" -v "$tmp/in.$i:/in:ro" "$FB" /fluent-bit/bin/fluent-bit -q -f 0.2 -i tail -p path=/in \
+      -p read_from_head=true -p exit_on_eof=true "${f[@]}" -F lua -p script=/e/redact.lua -p call=redact -m '*' -o stdout -p format=json_lines -p json_date_key=false 2>&1 |
+      jq -Sc . > "$1.$i" 2>&1 &
+  done
+  wait
+  cat "$1.any" "$1.caddy" > "$1.log"
   cmp -s "$1.log" monitoring/test/redact.out
 }
-sed 's/<ESC>/\x1b/g' monitoring/test/redact.in > "$tmp/redact.in"
+sed -n '/^<CADDY>/!{s/<ESC>/\x1b/g;p}' monitoring/test/redact.in > "$tmp/in.any"
+sed -n 's/^<CADDY>//p' monitoring/test/redact.in > "$tmp/in.caddy"
 # A twin: a copy of a folder with one sed applied. A sed that changes nothing is a broken twin.
 twin() { # rules|redact file sed-expression label
   local d; d=$(mktemp -d "$tmp/twin.XXXXXX"); chmod 755 "$d"
@@ -56,10 +64,19 @@ T=(
   "rules|$A|s/> 0\.9\$/> 0.99/|a busy processor is not told"
   "redact|$R|/^  s = s:gsub\(\"\[\^%s/d|e-mails stay"
   "redact|$R|/%\+%d\[/d|numbers after a + stay"
-  "redact|$R|/2\[Bb\]216/d|a telephone in an address stays"
-  "redact|$R|/^  FROM .. \"00216\"/d|00216 stays"
-  "redact|$R|/^  FROM .. EIGHT/d|8 digits stay"
-  "redact|$R|/%d%d%-%d%d%d\" .. TO/d|20-123-456 stays"
+  "redact|$R|/%%2\[Bb\]/d|a telephone or an e-mail in an address stays"
+  "redact|$R|s/\"00216\", //|00216 stays"
+  "redact|$R|/one .. EIGHT/d|8 digits stay"
+  "redact|$R|/%d%d%d\" .. G .. \"%d%d%d\"/d|20-123-456 stays"
+  "redact|$R|/rep\(3\)/d|20-12-34-56 stays"
+  "redact|$R|/\"%\(\[2-9\]/d|(20) 123 456 stays"
+  "redact|$R|/Arabic digits\$/d|Arabic digits stay"
+  "redact|$R|/1X%2/d|a size becomes a telephone"
+  "redact|$R|s/ or nil end\)\$/ or \"[email]\" end)/|a program becomes an e-mail"
+  "redact|$R|s/%\[data\[%w_\]\* /%[data_match_%d+ /|a quote cut by Docker stays"
+  "redact|$R|s/%\[data\[%w_\]\* /%[data /|the quotes of several rules stay"
+  "redact|$R|/\"Matched Data:\.\*/s/removed, line cut/&%0/|a quote in no known form stays"
+  "redact|$R|/rest of a long line/d|the rest of a cut line stays"
   "redact|$R|s/(FROM, TO = )\"%f\[%w%-\]\", \"%f\[\^%w%-\]\"/\1\"\", \"\"/|dates and trace ids are cut"
   "redact|$R|/removed\\]\" .. q/d|query strings stay"
   "redact|$R|/s = waf\(s\)/d|the WAF's quotes stay"
@@ -110,6 +127,8 @@ is "the main up starts none of the seven" "$(jq -c --argjson w "$WATCH" '[.servi
 is "the profile starts the seven" "$(jq -c --argjson w "$WATCH" '[.services|keys[]|select(IN($w[]))]' "$tmp/on.json")" "$WATCH"
 is "two ports, on 127.0.0.1 only" "$(jq -r --argjson w "$WATCH" '.services|to_entries[]|select(.key|IN($w[]))|.key as $k|.value.ports//[]|.[]|"\($k) \(.host_ip) \(.target)/\(.protocol)"' "$tmp/on.json")" "fluent-bit 127.0.0.1 5140/udp"$'\n'"grafana 127.0.0.1 3000/tcp"
 is "nothing of the machine is mounted, only these folders, read only" "$(jq -r --argjson w "$WATCH" --arg d "$PWD/monitoring/" '.services|to_entries[]|select(.key|IN($w[]))|.value.volumes//[]|.[]|select(.type=="bind" and (((.source|startswith($d))|not) or .read_only!=true))|.source' "$tmp/on.json")" ""
+# Else Docker makes the folder itself, as root, when it is missing (a rollback to a release without it), and no later checkout can fill it.
+is "a missing folder is never made by Docker" "$(jq -r --argjson w "$WATCH" '[.services|to_entries[]|select(.key|IN($w[]))|.value.volumes//[]|.[]|select(.type=="bind" and .bind.create_host_path!=false)]|length' "$tmp/on.json") $(grep -c 'type: bind.*create_host_path: false' "$C")" "0 6"
 is "each is read only, without rights, with a memory limit" "$(jq -c --argjson w "$WATCH" '[.services|to_entries[]|select(.key|IN($w[]))|select(.value.read_only!=true or .value.cap_drop!=["ALL"] or .value.mem_limit==null or .value.security_opt!=["no-new-privileges:true"])|.key]' "$tmp/on.json")" '[]'
 is "every other service sends its lines, under its own name" "$(jq -c --argjson w "$WATCH" '[.services|to_entries[]|select(.key|IN($w[])|not)|select(.key!="db-setup")|select(.value.logging.driver!="syslog" or .value.logging.options.tag!=.key)|.key]' "$tmp/on.json")" '[]'
 is "every long-running service is asked whether it answers" "$(jq -r --argjson w "$WATCH" '.services|keys[]|select(IN($w[])|not)|select(IN("db-setup","migrate")|not)' "$tmp/on.json")" "$(sed -nE '/job_name: service$/,/relabel/s/.*labels: \{ service: ([a-z0-9-]+).*/\1/p' monitoring/prometheus/prometheus.yml | sort)"

@@ -284,7 +284,7 @@ suite() { # script
     new_env; staging_env "$v"; run_deploy "$s" "deploy $A $DA"
     check "staging.env with '$v': refused, zero docker calls" bash -c '[ "$1" != 0 ] && ! grep -q "^docker" "$2" && [[ "$3" == *DRIVER_DOMAIN* ]]' _ "$RC" "$CALLS" "$OUT"
   done
-  for v in abc 1 "18444/x" ""; do
+  for v in abc 1 65536 "18444/x" ""; do
     new_env; staging_env "DRIVER_DOMAIN=$DRIVER" "BACKOFFICE_PORT=$v"; run_deploy "$s" "deploy $A $DA"
     check "BACKOFFICE_PORT '$v': refused, zero docker calls" bash -c '[ "$1" != 0 ] && ! grep -q "^docker" "$2" && [[ "$3" == *BACKOFFICE_PORT* ]]' _ "$RC" "$CALLS" "$OUT"
   done
@@ -309,6 +309,9 @@ suite() { # script
   check "no checkout yet: clones once" has_call "git clone"
   new_env; run_deploy "$s" "deploy $A $DA"
   check "checkout present: no clone" bash -c '! grep -q "git clone" "$1"' _ "$CALLS"
+  # The containers run as other users: what git wrote under the script's umask must be readable by them, in an old checkout too.
+  new_env; mkdir -p "$ROOT/repo/infra/compose/monitoring"; : > "$ROOT/repo/infra/compose/monitoring/a.yml"; chmod -R go= "$ROOT/repo/infra"; run_deploy "$s" "deploy $A $DA"
+  check "the checkout's infra folder is readable by the containers, and written by its owner only" bash -c '[ "$1" = 0 ] && [ "$(stat -c %a "$2/infra/compose/monitoring" "$2/infra/compose/monitoring/a.yml" | tr "\n" " ")" = "755 644 " ]' _ "$RC" "$ROOT/repo"
 }
 
 # ZC3: the staging.env of a server with the VPN (fake name and addresses). A later line wins.
@@ -465,7 +468,7 @@ analytics_suite() { # script
   check "half the settings: rollback is refused too, both missing keys named, zero docker calls" bash -c '[ "$1" != 0 ] && ! grep -q "^docker" "$2" && [[ "$3" == *"Missing: MATOMO_DATABASE_PASSWORD MATOMO_DATABASE_DBNAME" ]]' _ "$RC" "$CALLS" "$OUT"
 
   # The port.
-  for v in "" 1 123456 018443 18081x ' 18081' 127.0.0.1:18081; do
+  for v in "" 1 65536 123456 018443 18081x ' 18081' 127.0.0.1:18081; do
     new_env; matomo_env "MATOMO_PORT=$v"; refused_env "$s" "MATOMO_PORT '$v'" "MATOMO_PORT in staging.env is invalid"
   done
   # 18443 is HTTPS_PORT and 18444 BACKOFFICE_PORT here.
@@ -579,7 +582,7 @@ monitoring_suite() { # script
 
   # The ports.
   for k in GRAFANA_PORT LOGS_PORT; do
-    for v in "" 1 123456 13001x ' 13001' 127.0.0.1:13001; do
+    for v in "" 1 00 65536 123456 13001x ' 13001' 127.0.0.1:13001; do
       new_env; mon_env "$k=$v"; refused_env "$s" "$k '$v'" "$k in staging.env is invalid"
     done
   done
@@ -722,6 +725,8 @@ declare -a TWINS=(
   'monmail|    :'
   'monwarn|    compose_up --wait-timeout 300 --no-build --force-recreate prometheus alertmanager grafana loki fluent-bit node-exporter blackbox || exit 1'
   'monlimit|    LIMIT=()'
+  'readable|  :'
+  'portrange|port_ok() { [[ "$1" =~ ^[0-9]{2,5}$ ]]; }'
   'monafter|monitoring_up; printf "%s %s %s %s %s %s\n" "$sha" "$api" "$web" "$caddy" "$backoffice" "$driver" > "$ST/current"'
 )
 # Each twin runs in a background subshell (at most DEPLOY_TEST_JOBS at once) and writes its result line to $RES/<n>; the lines

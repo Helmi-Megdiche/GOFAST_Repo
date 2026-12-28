@@ -17,3 +17,13 @@ drop +5 and +12 34 kept
 {"event":"http_request","method":"GET","route":"/v1/health","status":500,"ms":1}
 2026-12-27 23:58:03.609 UTC [1] LOG C-0x7f09: (nodb)/(nouser)@127.0.0.1:59294 no such user: postgres
 2026-12-27 23:58:03.609 UTC [1] LOG C-0x7f09: fastgo/fastgo_app@172.18.0.9:59294 closing because: client close request
+tel +216 (20) 123 456 or (+216) 20 123 456 or 216-20-123-456 or 20-12-34-56 or 20/123/456 or 216 20 12 34 56 or (98) 765 432 end
+GET /x/+216%2020123456 and /x/%2B216%2020%20123%20456 and /x/fatma%40example.tn end
+٢٠١٢٣٤٥٦ and +٢١٦ ٢٠ ١٢٣ ٤٥٦ end
+{"level":"info","duration":25.123456,"size":48500000,"retry_in_ms":30000000,"phone":"20123456"}
+at /app/node_modules/drizzle-orm@0.45.4/x.js on 2026-12-28 and 28/12/2026
+"msg":"[id \"941100\"] [data \"Matched Data: XSS found within ARGS:json.name3: Selma Ghribi, rue de Carth
+"msg":"[data \"Matched Data: a found within ARGS:x: Selma\"] [severity \"critical\"] [msg_match_1 \"XSS\"] [data_match_1 \"Selma Ghribi\"][msg_match_2 \"XSS\"] [data_match_2 \"rue de Carthage\"]"
+"data":"Matched Data: XSS found within ARGS:json.name2: Selma Ghribi"
+<CADDY>Ghribi, rue de Carthage\"] [severity \"critical\"]
+<CADDY>{"level":"info","ts":1.2,"msg":"kept"}

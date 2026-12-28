@@ -58,6 +58,7 @@ done < "$ROOT/deploy.env"
 DOMAIN=""; DRIVER=""; BO_DOMAIN=""; BASIC_USER=""; PORT=443; BO_PORT=18444
 VPN_ADDR=""; VPN_SUBNET=""; STAFF=""; STAFF_SET=""; BO_HOST=""; DRIVER_APP=""; DRIVER_APP_SET=""
 # FE-09: one flag per Matomo setting, set when it has a value. The values are never kept: nothing here can print them.
+port_ok() { [[ "$1" =~ ^[0-9]{2,5}$ ]] && [ "$((10#$1))" -ge 10 ] && [ "$((10#$1))" -le 65535 ]; } # compose refuses the whole file otherwise # MUT-portrange
 given() { case "$1" in "" | '""' | "''") ;; *) echo 1 ;; esac; } # compose reads "" and '' as empty # MUT-matomoquotes
 M_ROOT=""; M_USER=""; M_PASS=""; M_DB=""; M_PORT=18081; MATOMO=""
 # WC8: flags too, except the SMTP host and the watchdog address, kept to check their form and never printed.
@@ -85,8 +86,8 @@ done < "$SEC/staging.env"
 [[ "$DRIVER" =~ ^[a-z0-9][a-z0-9.-]*$ ]] || die "DRIVER_DOMAIN in staging.env is missing or invalid" # MUT-driverdomain
 [ "$DRIVER" != "$DOMAIN" ] || die "DRIVER_DOMAIN in staging.env must differ from STAGING_DOMAIN" # MUT-samedomain
 [[ "$BASIC_USER" =~ ^[A-Za-z0-9_.-]+$ ]] || die "STAGING_USER in staging.env is missing or invalid"
-[[ "$PORT" =~ ^[0-9]{2,5}$ ]] || die "HTTPS_PORT in staging.env is invalid"
-[[ "$BO_PORT" =~ ^[0-9]{2,5}$ ]] || die "BACKOFFICE_PORT in staging.env is invalid" # MUT-boport
+port_ok "$PORT" || die "HTTPS_PORT in staging.env is invalid"
+port_ok "$BO_PORT" || die "BACKOFFICE_PORT in staging.env is invalid" # MUT-boport
 [ -z "$STAFF_SET" ] || [ "$STAFF" = any ] || [ "$STAFF" = backoffice ] || die "STAFF_ACCESS in staging.env must be any or backoffice" # MUT-staffaccess
 [ -z "$DRIVER_APP_SET" ] || [ "$DRIVER_APP" = closed ] || [ "$DRIVER_APP" = open ] || die "STAGING_DRIVER_APP in staging.env must be closed or open" # MUT-driverapp
 # Without BACKOFFICE_DOMAIN the API refuses every staff sign-in (origin) and no invitation leaves. Without the VPN the SSH tunnel is the
@@ -117,7 +118,7 @@ if [ -n "$M_ROOT$M_USER$M_PASS$M_DB" ]; then
   [ -n "$M_PASS" ] || missing+=" MATOMO_DATABASE_PASSWORD"
   [ -n "$M_DB" ] || missing+=" MATOMO_DATABASE_DBNAME"
   [ -z "$missing" ] || die "the Matomo settings of staging.env go together, all four or none. Missing:$missing" # MUT-matomopartial
-  [[ "$M_PORT" =~ ^[0-9]{2,5}$ ]] || die "MATOMO_PORT in staging.env is invalid" # MUT-matomoport
+  port_ok "$M_PORT" || die "MATOMO_PORT in staging.env is invalid" # MUT-matomoport
   case "$((10#$M_PORT))" in 80 | 443 | "$((10#$PORT))" | "$((10#$BO_PORT))") die "MATOMO_PORT in staging.env is taken (80, 443, HTTPS_PORT or BACKOFFICE_PORT)" ;; esac # MUT-matomotaken
   MATOMO=1
 fi
@@ -134,8 +135,8 @@ else
     [ -n "$A_PASS" ] || missing+=" ALERT_SMTP_PASSWORD"
     [ -z "$missing" ] || die "the ALERT_* e-mail settings of staging.env go together, all five or none. Missing:$missing" # MUT-monpartial
   fi
-  [[ "$G_PORT" =~ ^[0-9]{2,5}$ ]] || die "GRAFANA_PORT in staging.env is invalid" # MUT-monport
-  [[ "$LOGS_PORT" =~ ^[0-9]{2,5}$ ]] || die "LOGS_PORT in staging.env is invalid" # MUT-monlogsport
+  port_ok "$G_PORT" || die "GRAFANA_PORT in staging.env is invalid" # MUT-monport
+  port_ok "$LOGS_PORT" || die "LOGS_PORT in staging.env is invalid" # MUT-monlogsport
   case "$((10#$G_PORT))" in 80 | 443 | "$((10#$PORT))" | "$((10#$BO_PORT))") die "GRAFANA_PORT in staging.env is taken (80, 443, HTTPS_PORT or BACKOFFICE_PORT)" ;; esac # MUT-montaken
   [ -z "$MATOMO" ] || [ "$((10#$G_PORT))" != "$((10#$M_PORT))" ] || die "GRAFANA_PORT in staging.env is taken by MATOMO_PORT" # MUT-monmatomoport
   [ -z "$A_HOST" ] || [[ "$A_HOST" =~ ^[a-z0-9.-]+:[0-9]{2,5}$ ]] || die "ALERT_SMTP_HOST in staging.env must be host:port" # MUT-monsmtp
@@ -210,6 +211,9 @@ prepare() { # sha api-digest web-digest caddy-digest backoffice-digest driver-di
   [ "$(rev_of "$(img driver "$6")")" = "$1" ] || { say "refused: the driver image is not built from ${1:0:12}"; return 1; } # MUT-labeldriver
   [[ "$(site_of "$(img web "$3")")" =~ ^https://[a-z0-9.-]+$ ]] || { say "refused: the web image was built without its settings (repository variables SITE_URL and API_DOMAINS)"; return 1; } # MUT-siteurl
   git -C "$REPO" checkout --quiet --detach "$1" || return 1
+  # The umask above makes the checkout readable by this user only, and the containers that mount its files (Caddyfile, monitoring/) run as
+  # others, without the right to go round it. The code is no secret: the secrets are in $SEC. After every checkout, so an old one is repaired.
+  chmod -R go+rX "$REPO/infra" || say "warning: some files of the checkout cannot be made readable: a container may not start" # MUT-readable
 }
 
 # The pages through Caddy, past the staging basic-auth wall. The password goes to curl on stdin as a config
@@ -267,7 +271,7 @@ monitoring_up() {
     LIMIT=(timeout -k 10 600) # as for Matomo: the first download of its images # MUT-monlimit
     compose_up --wait-timeout 300 --no-build --force-recreate prometheus alertmanager grafana loki fluent-bit node-exporter blackbox || say "warning: the monitoring did not start: the deploy goes on without it (look at its logs on the server)" # MUT-monwarn
   else
-    say "warning: this release has no compose.monitoring.yaml: the monitoring is not started"
+    say "warning: this release has no compose.monitoring.yaml: the monitoring is not started, and stops at its next restart"
   fi
 }
 

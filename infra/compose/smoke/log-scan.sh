@@ -44,8 +44,9 @@ sed -n 's/^+216//p' "$tmp/phone" > "$tmp/short"; cat "$tmp/short" >> "$tmp/phone
 
 # --- 1. Each container's own log.
 for s in "${SERVICES[@]}"; do
-  dc logs --no-color --no-log-prefix "$s" > "$tmp/log" 2> /dev/null
+  dc logs --no-color --no-log-prefix "$s" > "$tmp/log" 2> /dev/null || { bad "$s, own log: cannot be read"; continue; }
   n=$(wc -l < "$tmp/log"); hits=""
+  [ "$n" -gt 0 ] || { bad "$s, own log: empty, so nothing was searched"; continue; } # each of them writes at its start
   for k in "${kinds[@]}"; do
     [ -s "$tmp/$k" ] || continue
     c=$(grep -cwFf "$tmp/$k" "$tmp/log"); [ "$c" = 0 ] || hits+=" $k:$c"
@@ -58,7 +59,7 @@ done
 
 # --- 2. The central logs. Prometheus's container asks (Loki has no shell and no host port).
 loki() { # LogQL -> number of lines, at most 20
-  dc exec -T prometheus wget -q -O - "http://loki:3100/loki/api/v1/query_range?since=24h&limit=20&query=$(jq -rn --arg q "$1" '$q|@uri')" 2> /dev/null |
+  dc exec -T prometheus wget -q -O - "http://loki:3100/loki/api/v1/query_range?since=${SINCE:-24h}&limit=20&query=$(jq -rn --arg q "$1" '$q|@uri')" 2> /dev/null |
     jq '[.data.result[].values|length]|add // 0' 2> /dev/null || echo error
 }
 mark="planted-$RANDOM$RANDOM"
@@ -67,6 +68,16 @@ printf '<30>1 %s host api 1 api - %s call +216 20 123 456 or fatma.test@example.
 for _ in $(seq 1 20); do n=$(loki "{job=\"gofast\"} |= \"$mark\""); [ "$n" = 1 ] && break; sleep 1; done
 [ "$n" = 1 ] && ok "twin: a planted line is found in the central logs" || bad "twin: the planted line is not in the central logs ($n)"
 n=$(loki "{job=\"gofast\"} |= \"$mark\" |= \"[phone]\" |= \"[email]\" !~ \"123|fatma\""); [ "$n" = 1 ] && ok "its telephone and e-mail were removed" || bad "the planted telephone or e-mail reached the central logs"
+# A long request that the WAF refuses: it quotes every field, Docker cuts that line at 16 KB, and each piece is redacted alone.
+who="Zohra$RANDOM$RANDOM"
+code=$(jq -n --arg w "$who" '[range(12)|{key:"name\(.)",value:("<script>alert(1)</script> \($w), rue de Carthage "*12)}]|from_entries' |
+  curl -sk -o /dev/null -w '%{http_code}' -H 'content-type: application/json' --data-binary @- "https://localhost:$(dc port caddy 443 | sed 's/.*://')/v1/contact-messages")
+own=$(dc logs --no-color --no-log-prefix caddy 2> /dev/null | grep -F "$who" | awk 'length > 16384' | wc -l)
+[ "$code" = 403 ] && [ "$own" -gt 0 ] && ok "twin: a long request was refused, and its name is in the WAF's own log" || bad "twin: the long request: $code, $own long lines"
+for _ in $(seq 1 20); do n=$(SINCE=1m loki '{service="caddy"} |= "rest of a long line removed"'); [ "$n" != 0 ] && break; sleep 1; done
+sleep 3 # the last pieces
+[ "$n" != 0 ] && [ "$n" != error ] && ok "its pieces reached the central logs" || bad "its pieces are not in the central logs ($n)"
+n=$(loki "{job=\"gofast\"} |= \"$who\""); [ "$n" = 0 ] && ok "its name did not" || bad "the name of a long request reached the central logs ($n)"
 for k in "${kinds[@]}"; do
   hits=0
   # Twenty values at a time: one address holds them all.
