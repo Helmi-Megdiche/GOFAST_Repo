@@ -18,7 +18,15 @@ services:
       POSTGRES_DB: fastgo
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in the env file}
       POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
-    command: ["postgres", "-c", "password_encryption=scram-sha-256"]
+    # WC8 (#32): an error's line keeps its message and the constraint, not the row ("Key (phone_e164)=(+216...)") nor the statement.
+    command:
+      - postgres
+      - -c
+      - password_encryption=scram-sha-256
+      - -c
+      - log_error_verbosity=terse
+      - -c
+      - log_min_error_statement=panic
     volumes:
       - pgdata:/var/lib/postgresql/data
     ports:

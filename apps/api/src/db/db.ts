@@ -128,6 +128,12 @@ export class Db {
     });
   }
 
+  /** WC8: the state of the pool, for the metrics: counts only, the pool itself stays private. */
+  poolStats(): { total: number; idle: number; waiting: number } {
+    const { totalCount, idleCount, waitingCount } = this.pool;
+    return { total: totalCount, idle: idleCount, waiting: waitingCount };
+  }
+
   /**
    * A request of a signed-in person. RLS sees `actor` and nothing else. `retry` names a call of `DEADLOCK_RETRY`
    * (retry.ts): a deadlock then re-runs `fn` once on a fresh transaction.

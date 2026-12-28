@@ -1,0 +1,28 @@
+# WC8 (#32): the central logs, one process, on a volume. No login: only Grafana and fluent-bit reach it, inside the compose network.
+auth_enabled: false
+server: { http_listen_port: 3100, grpc_listen_port: 9096, log_level: warn }
+common:
+  instance_addr: 127.0.0.1
+  path_prefix: /loki
+  storage: { filesystem: { chunks_directory: /loki/chunks, rules_directory: /loki/rules } }
+  replication_factor: 1
+  ring: { kvstore: { store: inmemory } }
+schema_config:
+  configs:
+    - {
+        from: 2026-01-01,
+        store: tsdb,
+        object_store: filesystem,
+        schema: v13,
+        index: { prefix: index_, period: 24h },
+      }
+limits_config:
+  retention_period: 336h # PROVISIONAL: 14 days, the cahier gives no figure
+  ingestion_rate_mb: 4
+  max_query_series: 500
+compactor:
+  working_directory: /loki/compactor
+  retention_enabled: true
+  delete_request_store: filesystem
+# No usage report to Grafana Labs.
+analytics: { reporting_enabled: false }

@@ -201,6 +201,36 @@ docker compose -f compose.yaml -f compose.staging.yaml -f compose.analytics.yaml
   - `config/config.ini.php`, section `[General]`: `proxy_client_headers[] = HTTP_X_FORWARDED_FOR` (Caddy writes the client address there), and `trusted_hosts[] = <STAGING_DOMAIN>`.
 - Not done yet (open items): the Matomo and MariaDB images are pulled from Docker Hub on the server, unlike the five app images from ghcr.io (`deploy.yml` does not build them). The WAF (Coraza, CRS) has not been run against `/stats/matomo.php` hits: check `DetectionOnly` logs on staging before relying on the numbers.
 
+## Watching the server (WC8, #32)
+
+Prometheus, Alertmanager, Grafana and central logs (the cahier's tools), in an opt-in file, `compose.monitoring.yaml`. Everything runs on the server; nothing is sent outside except the alerts themselves, which name services, never a person.
+
+By hand (a laptop), then http://localhost:13001 (`admin` and the password):
+
+```
+export COMPOSE_FILE=compose.yaml:compose.monitoring.yaml GRAFANA_ADMIN_PASSWORD=fake-grafana
+docker compose --env-file .env.example --profile monitoring up -d --wait
+```
+
+| Service | What it does | Memory seen (limit) |
+|---|---|---|
+| `blackbox` | asks the 12 services every 15 s whether they answer, and the public addresses with their certificate | 11 MB (48) |
+| `node-exporter` | processor, memory, the disk of Docker's data; no folder of the machine is mounted | 6 MB (48) |
+| `prometheus` | keeps the figures 15 days or 2 GB, decides on the alerts (`monitoring/prometheus/alerts.yml`) | 48 MB (400) |
+| `alertmanager` | sends the e-mails, calls the watchdog address | 14 MB (64) |
+| `fluent-bit` | takes the log lines, removes personal data (`monitoring/fluent-bit/redact.lua`) | 5 MB (64) |
+| `loki` | keeps the lines 14 days | 48 MB (400) |
+| `grafana` | the page, "GOFAST server" | 300 MB (512) |
+
+About 430 MB in all, measured on a small local stack just after the tests; it grows with the figures kept, up to the limits (about 1.5 GB).
+
+- **Figures of the api:** api, ws and worker serve `/metrics` on port 9464, inside the compose network only (`METRICS_PORT`, set by this file). Labels hold route templates and job names, never an address or a number.
+- **Logs:** each container sends a copy of its lines by UDP to `fluent-bit`. A stopped collector never holds a container. `docker compose logs` still works and holds the lines as they were written, 100 MB per container. In the central logs, telephones, e-mails, what follows `?` in an address, the text the WAF quotes and the end of internet addresses are removed. It cannot recognise a name in a sentence: `smoke/log-scan.sh` looks for those of the test database.
+- **Alerts:** a service that does not answer for 2 minutes, a public address or its certificate, server errors, a background job that keeps failing, a process that restarts, the database pool, disk, memory, processor. Every delay and threshold is PROVISIONAL.
+- **Not watched:** `matomo` and `search` (optional), backups, the age of the waiting SMS and e-mails. Errors of the web and the api with their context (the error tracker) are the second slice of #32.
+- **When the whole machine is off** nothing here can tell. `ALERT_WATCHDOG_URL` is for that: an outside service that writes to the team when the calls stop.
+- **Tests:** `monitoring/test/monitoring.test.sh` (rules, redaction, configurations, with twins; Docker only); in the smoke job, `smoke/watch.sh` (a stopped service is told, and only it) and `smoke/log-scan.sh`.
+
 ## Pinned images
 
 Every image is pinned by tag and digest. Update the digest on purpose, in a PR.

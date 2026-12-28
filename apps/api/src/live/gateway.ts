@@ -22,7 +22,11 @@ export const LIVE_PATH = "/v1/live";
 /** How long the sockets get to answer the close of a shutdown before they are cut. */
 export const CLOSE_GRACE_MS = 2_000;
 
-export type LiveGateway = { close(): Promise<void> };
+export type LiveGateway = {
+  close(): Promise<void>;
+  /** WC8: the sockets open now, for the metrics. */
+  openSockets(): number;
+};
 
 type Conn = { actor: Actor; credentials: Credentials; key: string; alive: boolean };
 
@@ -229,6 +233,7 @@ export function startLiveGateway(opts: {
   subscribe(500);
 
   return {
+    openSockets: () => conns.size,
     async close() {
       stopped = true;
       clearInterval(timer);

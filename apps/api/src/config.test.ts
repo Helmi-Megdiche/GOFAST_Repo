@@ -19,6 +19,13 @@ describe("loadConfig", () => {
       trustProxy: 0,
     });
   });
+  it("WC8: METRICS_PORT is off when missing or empty, else a port", () => {
+    expect(loadConfig({}).metricsPort).toBeUndefined();
+    expect(loadConfig({ METRICS_PORT: "" }).metricsPort).toBeUndefined();
+    expect(loadConfig({ METRICS_PORT: "9464" }).metricsPort).toBe(9464);
+    for (const bad of ["0", "65536", "1.5", "many"])
+      expect(() => loadConfig({ METRICS_PORT: bad })).toThrow(/METRICS_PORT/);
+  });
   it("#139: the database limits default to 2 s lock, 10 s statement, 60 s for the worker (PROVISIONAL); 0 turns one off", () => {
     expect(loadConfig({})).toMatchObject({
       dbTimeouts: { lockTimeoutMs: 2000, statementTimeoutMs: 10000 },

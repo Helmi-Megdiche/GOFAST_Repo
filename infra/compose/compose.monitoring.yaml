@@ -1,0 +1,227 @@
+# WC8 (#32): the watch over the server. Prometheus, Alertmanager, Grafana and the central logs (the cahier's tools). Opt-in file:
+#   docker compose -f compose.yaml -f compose.monitoring.yaml --env-file .env.example --profile monitoring up -d --wait
+# infra/servers/deploy.sh adds it when staging.env sets GRAFANA_ADMIN_PASSWORD. Two parts:
+#   1. The app's containers send a copy of their log lines to `fluent-bit`, and api, ws and worker open their metrics port. This part goes
+#      with the main `up`. The lines go by UDP: a collector that is down or slow never holds a container, its lines are only lost to the
+#      central logs. `docker compose logs` still works: Docker keeps its own copy, 100 MB at most per container.
+#   2. The seven services below, behind the profile `monitoring`: the main `up` does not start them, so they are never a gate.
+# Grafana is the only one with a host port besides the UDP log port, both on 127.0.0.1 (SSH tunnel: infra/servers/README.md). No Docker socket and
+# no folder of the machine is mounted anywhere: both would give a container every secret of the stack.
+# Images are pinned by digest, the tag is in the comment. Memory: see README ("Watching the server").
+
+x-hardened: &hardened
+  profiles: ["monitoring"]
+  read_only: true
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+  restart: unless-stopped
+
+x-log-options: &log-options
+  syslog-address: udp://127.0.0.1:${LOGS_PORT:-15140}
+  syslog-format: rfc5424micro
+
+services:
+  # --- 1. The app's containers. `tag` is the service name in the central logs. ---
+  postgres:
+    logging: { driver: syslog, options: { <<: *log-options, tag: postgres } }
+  pgbouncer:
+    logging: { driver: syslog, options: { <<: *log-options, tag: pgbouncer } }
+  redis:
+    logging: { driver: syslog, options: { <<: *log-options, tag: redis } }
+  s3:
+    logging: { driver: syslog, options: { <<: *log-options, tag: s3 } }
+  clamav:
+    logging: { driver: syslog, options: { <<: *log-options, tag: clamav } }
+  migrate:
+    logging: { driver: syslog, options: { <<: *log-options, tag: migrate } }
+  api:
+    environment: &metrics-env
+      METRICS_PORT: "9464" # a port of its own, inside the compose network: Caddy never routes to it
+    logging: { driver: syslog, options: { <<: *log-options, tag: api } }
+  ws:
+    environment: *metrics-env
+    logging: { driver: syslog, options: { <<: *log-options, tag: ws } }
+  worker:
+    environment: *metrics-env
+    logging: { driver: syslog, options: { <<: *log-options, tag: worker } }
+  web:
+    logging: { driver: syslog, options: { <<: *log-options, tag: web } }
+  backoffice:
+    logging: { driver: syslog, options: { <<: *log-options, tag: backoffice } }
+  driver:
+    logging: { driver: syslog, options: { <<: *log-options, tag: driver } }
+  caddy:
+    logging: { driver: syslog, options: { <<: *log-options, tag: caddy } }
+
+  # --- 2. The watch. ---
+  prometheus:
+    <<: *hardened
+    image: prom/prometheus@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c # v3.17.0
+    mem_limit: 400m
+    environment:
+      # The public addresses are probed, with their certificate, only when Caddy has real ones (entrypoint.sh).
+      PUBLIC_HOSTS: ${STAGING_DOMAIN:-} ${DRIVER_DOMAIN:-}
+      PUBLIC_TLS: ${STAGING_DOMAIN:+${CADDY_TLS:-acme}}
+    entrypoint: ["/bin/sh", "/etc/gofast/entrypoint.sh"]
+    tmpfs: [/tmp]
+    volumes:
+      - {
+          type: bind,
+          source: ./monitoring/prometheus,
+          target: /etc/gofast,
+          read_only: true,
+          bind: { create_host_path: false },
+        }
+      - prometheus_data:/prometheus
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9090/-/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Who hears of an alert. With the five ALERT_* e-mail settings: an e-mail. Without them: the alerts are on the Grafana page only.
+  alertmanager:
+    <<: *hardened
+    image: prom/alertmanager@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36 # v0.35.1
+    mem_limit: 64m
+    environment:
+      ALERT_EMAIL_TO: ${ALERT_EMAIL_TO:-}
+      ALERT_EMAIL_FROM: ${ALERT_EMAIL_FROM:-}
+      ALERT_SMTP_HOST: ${ALERT_SMTP_HOST:-}
+      ALERT_SMTP_USER: ${ALERT_SMTP_USER:-}
+      ALERT_SMTP_PASSWORD: ${ALERT_SMTP_PASSWORD:-}
+      ALERT_WATCHDOG_URL: ${ALERT_WATCHDOG_URL:-}
+    entrypoint: ["/bin/sh", "/etc/gofast/entrypoint.sh"]
+    tmpfs: [/tmp]
+    volumes:
+      - {
+          type: bind,
+          source: ./monitoring/alertmanager,
+          target: /etc/gofast,
+          read_only: true,
+          bind: { create_host_path: false },
+        }
+      - alertmanager_data:/alertmanager
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9093/-/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Asks each service, every 15 s, whether it answers.
+  blackbox:
+    <<: *hardened
+    image: prom/blackbox-exporter@sha256:a4b19cef2800d1ab47dd77f7feb9cd9295d45419b0354339f45c912358b5286e # v0.30.0
+    mem_limit: 48m
+    command: ["--config.file=/etc/gofast/blackbox.yml", "--log.level=warn"]
+    volumes:
+      - {
+          type: bind,
+          source: ./monitoring/blackbox,
+          target: /etc/gofast,
+          read_only: true,
+          bind: { create_host_path: false },
+        }
+
+  # The machine: processor, memory and the disk that holds Docker's data. With no mount: /proc/stat, /proc/meminfo and /proc/loadavg are the
+  # machine's in a container too, and /etc/hosts is a file of Docker's own disk, so its file system is the one that fills up.
+  node-exporter:
+    <<: *hardened
+    image: prom/node-exporter@sha256:7296504d4ada44b7d7ab4431e27e9f9900d8488f8d55842f4b12ae2704e16dfe # v1.13.1
+    mem_limit: 48m
+    command:
+      - --collector.disable-defaults
+      - --collector.cpu
+      - --collector.meminfo
+      - --collector.loadavg
+      - --collector.filesystem
+      - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys)($$|/)
+      - --collector.stat
+
+  # The central logs, 14 days (PROVISIONAL, monitoring/loki/loki.yml).
+  loki:
+    <<: *hardened
+    image: grafana/loki@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e # 3.7.11
+    mem_limit: 400m
+    command: ["-config.file=/etc/gofast/loki.yml"]
+    tmpfs: [/tmp]
+    volumes:
+      - {
+          type: bind,
+          source: ./monitoring/loki,
+          target: /etc/gofast,
+          read_only: true,
+          bind: { create_host_path: false },
+        }
+      - loki_data:/loki
+
+  # Takes the lines, removes what could name a person (redact.lua), hands them to Loki.
+  fluent-bit:
+    <<: *hardened
+    image: fluent/fluent-bit@sha256:eea52a2acac36efb36a1c19b14adce3b739ac2fe75aaa1a2cb6947a314db4caa # 5.2.2
+    user: "65534:65534"
+    mem_limit: 64m
+    command: ["/fluent-bit/bin/fluent-bit", "-c", "/etc/gofast/fluent-bit.yaml"]
+    volumes:
+      - {
+          type: bind,
+          source: ./monitoring/fluent-bit,
+          target: /etc/gofast,
+          read_only: true,
+          bind: { create_host_path: false },
+        }
+    ports:
+      - "127.0.0.1:${LOGS_PORT:-15140}:5140/udp"
+
+  # No volume on purpose: the password, the sources and the dashboard come from the env file and the repo at every start.
+  grafana:
+    <<: *hardened
+    image: grafana/grafana@sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7 # 13.4.1
+    mem_limit: 512m
+    environment:
+      # The profile is optional, so compose must read the file without it: grafana itself refuses to start (entrypoint below).
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SERVER_ROOT_URL: http://localhost:${GRAFANA_PORT:-13001}
+      GF_PATHS_PROVISIONING: /etc/gofast/provisioning
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/gofast/dashboards/gofast.json
+      GF_DATE_FORMATS_DEFAULT_TIMEZONE: Africa/Tunis
+      # The rules are Prometheus's and the dashboard shows them. Nothing is sent outside the machine.
+      GF_UNIFIED_ALERTING_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      GF_SECURITY_DISABLE_GRAVATAR: "true"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_LOG_LEVEL: warn
+    entrypoint:
+      [
+        "/bin/sh",
+        "-c",
+        '[ -n "$$GF_SECURITY_ADMIN_PASSWORD" ] || { echo "GRAFANA_ADMIN_PASSWORD is empty"; exit 1; }; exec /run.sh',
+      ]
+    tmpfs:
+      - /tmp
+      - /var/lib/grafana:uid=472,gid=0,mode=0770
+    volumes:
+      - {
+          type: bind,
+          source: ./monitoring/grafana,
+          target: /etc/gofast,
+          read_only: true,
+          bind: { create_host_path: false },
+        }
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-13001}:3000"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  prometheus_data:
+  alertmanager_data:
+  loki_data:

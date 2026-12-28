@@ -17,6 +17,7 @@ import { serveHealth } from "./health-server.ts";
 import { BrevoEmailSender } from "./mail/brevo.ts";
 import { CappedEmailSender } from "./mail/capped.ts";
 import { FakeEmailSender } from "./mail/sender.ts";
+import { createRegistry, dbPoolGauge, serveMetrics, workerJobMetrics } from "./metrics/metrics.ts";
 import { HttpsWebhookSender } from "./merchants/webhooks/sender.ts";
 import { workerShutdownSteps } from "./lifecycle.ts";
 import { onShutdown } from "./shutdown.ts";
@@ -77,7 +78,12 @@ if (!recurring)
     "APP_DATABASE_URL, AUTH_SECRET or REDIS_URL not set: no recurring order is made",
   );
 const health = serveHealth("worker", config.workerPort, config.host, () => publicUploads);
+// WC8: off without METRICS_PORT. The pool is the worker's main one.
+const registry = config.metricsPort === undefined ? undefined : createRegistry();
+if (registry) dbPoolGauge(registry, () => db.poolStats());
+const metrics = registry && serveMetrics("worker", config.metricsPort!, config.host, registry);
 const loops = startWorkerLoops(db, {
+  ...(registry ? { onPass: workerJobMetrics(registry) } : {}),
   sender: new FakeSmsSender(),
   // SUI-07: only the `fake` WhatsApp exists; `off` sends the notices by SMS alone.
   whatsapp: config.whatsappProvider === "fake" ? new FakeWhatsappSender() : undefined,
@@ -106,5 +112,12 @@ const loops = startWorkerLoops(db, {
 });
 onShutdown(
   "worker",
-  workerShutdownSteps({ loops, health, db, appDb, ...(redis ? { redis } : {}) }),
+  workerShutdownSteps({
+    loops,
+    health,
+    db,
+    appDb,
+    ...(redis ? { redis } : {}),
+    ...(metrics ? { metrics } : {}),
+  }),
 );

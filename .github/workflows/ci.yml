@@ -682,7 +682,11 @@ jobs:
     needs: [changes]
     if: ${{ needs.changes.outputs.smoke == 'true' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 30
+    # WC8: the stack runs with the watch over the server, as on staging. Read by every `docker compose` of this job, the helpers' too.
+    env:
+      COMPOSE_FILE: compose.yaml:compose.monitoring.yaml
+      GRAFANA_ADMIN_PASSWORD: fake-grafana
     steps:
       # Docker Hub refused anonymous pulls (429) on 16 and 17 Dec and turned every Docker job red. The daemon pulls from
       # Google's Docker Hub mirror first and falls back to Docker Hub by itself; images stay pinned by digest (Helmi, 17 Dec).
@@ -731,6 +735,13 @@ jobs:
         working-directory: infra/compose
         run: docker compose --env-file smoke/smoke.env up -d --no-build --wait --wait-timeout 300 --scale worker=0
 
+      # The same call as in infra/servers/deploy.sh.
+      - name: Start the watch over the server (WC8)
+        working-directory: infra/compose
+        run: >-
+          docker compose --env-file smoke/smoke.env up -d --wait --wait-timeout 300 --no-build --force-recreate
+          prometheus alertmanager grafana loki fluent-bit node-exporter blackbox
+
       - name: Seed the smoke account and the fake staff (GH-224)
         working-directory: infra/compose
         run: node smoke/seed.mjs https://localhost:18443 smoke/smoke.env
@@ -738,6 +749,18 @@ jobs:
       # smoke.env sets WAF_ENGINE=On (GH-235): the smoke tests are the false-positive test of the WAF, a block is a 403 in a test.
       - name: Run the smoke tests
         run: pnpm --filter @fastgo/web test:e2e:smoke
+
+      # Before the VPN step, which makes Caddy's container again and so drops its log.
+      - name: No personal data in the logs of the run (WC8)
+        timeout-minutes: 4
+        working-directory: infra/compose
+        run: bash smoke/log-scan.sh smoke/smoke.env
+
+      # The tests leave the worker stopped: that is the service that is down.
+      - name: A stopped service raises the alert (WC8)
+        timeout-minutes: 8
+        working-directory: infra/compose
+        run: bash smoke/watch.sh smoke/smoke.env
 
       # ZC3, T60: the real vpn.sh, kernel WireGuard and the raw-table rules on this runner, two network namespaces as a staff device
       # and a stranger, and the SSH tunnel with setup.sh's settings. It changes this throwaway machine's firewall and users.
@@ -779,7 +802,7 @@ jobs:
         working-directory: infra/compose
         run: |
           docker compose --env-file smoke/smoke.env ps -a > "$GITHUB_WORKSPACE/smoke-compose.log" 2>&1 || true
-          docker compose --env-file smoke/smoke.env logs --no-color api ws worker web caddy backoffice driver migrate clamav >> "$GITHUB_WORKSPACE/smoke-compose.log" 2>&1 || true
+          docker compose --env-file smoke/smoke.env logs --no-color api ws worker web caddy backoffice driver migrate clamav prometheus alertmanager grafana loki fluent-bit node-exporter blackbox >> "$GITHUB_WORKSPACE/smoke-compose.log" 2>&1 || true
 
       - name: Upload the container logs
         if: ${{ failure() || cancelled() }}
@@ -792,7 +815,7 @@ jobs:
       - name: Stop the stack and erase its data
         if: ${{ always() }}
         working-directory: infra/compose
-        run: docker compose --env-file smoke/smoke.env down -v
+        run: docker compose --env-file smoke/smoke.env --profile monitoring down -v
 
   # Server scripts and workflows (#14 PR 4): shell only, no pnpm. Linters and the base image are pinned by digest.
   # Four parts side by side since ZC5: in one job they took 11 to 15 min for a limit of 15. A new test goes in the part of its area.
@@ -826,6 +849,8 @@ jobs:
           .github/scripts/install-chromium.sh .github/scripts/install-chromium.test.sh .github/scripts/waiting-list.sh
           .github/scripts/deploy-settings.sh .github/scripts/deploy-settings.test.sh
           infra/compose/smoke/sms-code.sh infra/compose/smoke/recipient-link.sh infra/compose/smoke/days-ago.sh infra/compose/smoke/smoke-helpers.test.sh
+          infra/compose/smoke/log-scan.sh infra/compose/smoke/watch.sh infra/compose/monitoring/test/monitoring.test.sh
+          infra/compose/monitoring/prometheus/entrypoint.sh infra/compose/monitoring/alertmanager/entrypoint.sh
           infra/proof/lib/staging-only.sh infra/proof/test/staging-only.test.sh infra/proof/lib/backup-common.sh
           infra/proof/backup/backup.sh infra/proof/backup/restore-test.sh infra/proof/test/backup.test.sh infra/proof/test/restore-test.test.sh
           infra/compose/waf.test.sh infra/docker/caddy-entrypoint.sh infra/proof/waf/t58.sh infra/proof/test/t58.test.sh
@@ -847,6 +872,10 @@ jobs:
           bash .github/scripts/deploy-settings.test.sh
           bash infra/compose/check-helpers.test.sh
           bash infra/compose/smoke/smoke-helpers.test.sh
+
+      # The real Prometheus, Alertmanager and fluent-bit, in the images the server runs.
+      - name: Alert rules, log redaction and alert e-mail tests (WC8, with twins)
+        run: bash infra/compose/monitoring/test/monitoring.test.sh
 
   # The deploy tests use fake docker, curl and git; the setup test changes users, so it runs in a throwaway container.
   shell-deploy:

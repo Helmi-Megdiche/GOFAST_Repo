@@ -1,0 +1,110 @@
+# WC8 (#32). When someone is told. Every delay and threshold here is PROVISIONAL (technical choices: the cahier gives none).
+# `critical`: people cannot use the product, or soon will not. `warning`: to look at today. The texts name services, never a person.
+groups:
+  - name: services
+    rules:
+      - alert: ServiceDown
+        expr: probe_success{job="service"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.service }} does not answer"
+          description: "No answer for 2 minutes. On the server: docker compose ps, then the logs of {{ $labels.service }}."
+      - alert: PublicAddressDown
+        expr: probe_success{job="public"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "https://{{ $labels.instance }} does not answer"
+          description: "Caddy, the certificate or the name. If caddy is also reported down, start there."
+      - alert: CertificateEndingSoon
+        expr: probe_ssl_earliest_cert_expiry{job="public"} - time() < 7 * 86400
+        for: 1h
+        labels: { severity: warning }
+        annotations:
+          summary: "The certificate of {{ $labels.instance }} ends in less than 7 days"
+          description: "Caddy renews it by itself well before: look at Caddy's logs for the reason it did not."
+      - alert: ProcessRestarting
+        expr: changes(process_start_time_seconds{job="app"}[30m]) > 3
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.service }} keeps restarting"
+          description: "More than 3 restarts in 30 minutes. Its last log lines before each start say why."
+      - alert: MonitoringPartDown
+        expr: up{job!="service", job!="public"} == 0
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "The figures of {{ or $labels.service $labels.job }} are missing"
+          description: "The service may work: only its figures are not read, so some alerts are blind."
+
+  - name: api
+    rules:
+      # The health check is most of the calls of a quiet night: left out, or it would hide the errors.
+      - alert: ApiErrors
+        expr: |
+          (
+            sum(rate(gofast_http_request_duration_seconds_count{status="5xx", route!="/v1/health"}[5m]))
+              / sum(rate(gofast_http_request_duration_seconds_count{route!="/v1/health"}[5m])) > 0.05
+          ) and sum(increase(gofast_http_request_duration_seconds_count{status="5xx", route!="/v1/health"}[5m])) > 5
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "The API answers with errors"
+          description: "{{ $value | humanizePercentage }} of its answers are server errors. The dashboard shows which routes; the log line of each has a trace_id."
+      - alert: DatabasePoolFull
+        expr: max by (service) (gofast_db_pool_connections{state="waiting"}) > 0
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.service }} waits for database connections"
+          description: "Calls have queued for a connection for 5 minutes: a slow query, or a pool too small."
+      # A failed pass is silent in the logs on purpose; this is where it shows. `exported_job` is the metric's own label `job`.
+      - alert: WorkerJobFailing
+        expr: max by (exported_job) (gofast_worker_job_failing) == 1
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "The background job {{ $labels.exported_job }} fails"
+          description: "Every pass has failed for 10 minutes (a daily job: its last pass). What it sends or cleans is waiting."
+
+  - name: machine
+    rules:
+      # One machine, one disk: Docker's. It carries several mounts of the same device, hence the min.
+      - alert: DiskFilling
+        expr: min(node_filesystem_avail_bytes{mountpoint="/etc/hosts"} / node_filesystem_size_bytes) < 0.15
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "The disk is filling: {{ $value | humanizePercentage }} left"
+          description: "Look for old images (docker image prune), backups and the database."
+      - alert: DiskAlmostFull
+        expr: min(node_filesystem_avail_bytes{mountpoint="/etc/hosts"} / node_filesystem_size_bytes) < 0.05
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "The disk is almost full: {{ $value | humanizePercentage }} left"
+          description: "When it is full the database stops writing. Free space now."
+      - alert: MemoryLow
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.1
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "The memory is nearly used up: {{ $value | humanizePercentage }} left"
+          description: "docker stats shows which container takes it. ClamAV doubles for a minute when its signatures reload."
+      - alert: ProcessorBusy
+        expr: 1 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) > 0.9
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: "The processor has been over 90 % busy for 15 minutes"
+          description: "docker stats shows which container takes it."
+
+  - name: watchdog
+    rules:
+      # Always firing. With ALERT_WATCHDOG_URL, Alertmanager calls that address every few minutes; when the calls stop, the outside
+      # service says so. It is the only way to hear that the whole machine is off.
+      - alert: Watchdog
+        expr: vector(1)
+        labels: { severity: none }
+        annotations: { summary: "The watch is running" }

@@ -117,6 +117,8 @@ export async function createApp(
   await app.register(fastifyCookie);
   // S7 (#161): one log line per request, for every answer (a 404 or a refusal of the framework too).
   app.getHttpAdapter().getInstance().addHook("onResponse", requestLogHook);
+  if (options.httpMetrics)
+    app.getHttpAdapter().getInstance().addHook("onResponse", options.httpMetrics);
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
   return app;

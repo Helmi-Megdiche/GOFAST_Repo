@@ -200,7 +200,7 @@ jobs:
     name: Deploy to staging
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 32 # the site first, then up to 10 minutes each for Matomo and the monitoring (deploy.sh)
     environment: staging
     permissions: {}
     concurrency:
