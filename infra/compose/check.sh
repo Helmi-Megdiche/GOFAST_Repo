@@ -144,6 +144,16 @@ if [ "$MODE" = staging ]; then
     c=$(sc "${BADAUTH[@]}" "$SB$p"); [ "$c" = 401 ] && ok "staging $p with a wrong password: 401" || bad "staging $p with a wrong password: $c, expected 401"
     c=$(sc "${AUTH[@]}" "$SB$p"); [ "$c" = 200 ] && ok "staging $p with the right credentials: 200" || bad "staging $p with the right credentials: $c, expected 200"
   done
+  # WA9 (APP-01): the Android customer app sends its staging pass in place of the password, on the website host only. The wall's 401 asks
+  # for the password (WWW-Authenticate).
+  wall_401() { local r; r=$(sh_ "$@"); [[ $(head -n 1 <<< "$r") == *' 401'* ]] && grep -qi '^www-authenticate: *basic' <<< "$r"; }
+  if [ -n "${STAGING_CLIENT_PASS:-}" ]; then
+    PASS=(-H "X-Gofast-Staging-Pass: $STAGING_CLIENT_PASS")
+    c=$(sc "${PASS[@]}" "$SB/v1/services"); [ "$c" = 200 ] && ok "staging customer app: the pass reaches /v1/services without the password" || bad "staging customer app: /v1/services with the pass: $c, expected 200"
+    wall_401 "${PASS[@]}" "$SB/fr" && ok "staging customer app: the pass opens no page (/fr is the wall's 401)" || bad "staging customer app: /fr with the pass is not the wall's 401"
+  else
+    wall_401 -H "X-Gofast-Staging-Pass: $(printf '0%.0s' $(seq 64))" "$SB/v1/services" && ok "staging customer app closed: a made-up pass is the wall's 401" || bad "staging customer app closed: a made-up pass on /v1/services is not the wall's 401"
+  fi
   # the driver app's host: behind the same password, its own app and the same api
   for p in / /v1/health; do
     c=$(code "${D[@]}" "$DRIVER_BASE$p");               [ "$c" = 401 ] && ok "staging driver host $p without credentials: 401" || bad "staging driver host $p without credentials: $c, expected 401"

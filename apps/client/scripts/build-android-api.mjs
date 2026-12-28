@@ -1,5 +1,6 @@
 // APP-01: the Android DEV build on the real API (`pnpm --filter @fastgo/client android:apiapk`), then `cap sync android`.
 // Needs VITE_FG_API_ORIGIN (shell or .env.local): https://host[:port], or http://localhost[:port] with `adb reverse`.
+// FG_STAGING_PASS (same places), optional: the pass through staging's password wall. This DEV APK then holds it: do not pass it on.
 // Node runs the tools' own entry files, so it works the same on Windows (no shell, no `.cmd`).
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
@@ -7,15 +8,23 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadEnv } from "vite";
 import { nativeApiOrigin } from "@fastgo/native/origin";
+import { isStagingPass, STAGING_PASS_ERROR } from "@fastgo/native/staging-pass";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const raw = loadEnv("production", root, "VITE_").VITE_FG_API_ORIGIN;
+const env = loadEnv("production", root, ["VITE_", "FG_"]);
+const raw = env.VITE_FG_API_ORIGIN;
 if (nativeApiOrigin(raw, true) === null) {
   console.error(
     "build-android-api: set VITE_FG_API_ORIGIN to the API's origin, with no path or trailing slash: https://host[:port], or http://localhost[:port] with `adb reverse`.",
   );
   process.exit(1);
 }
+const pass = env.FG_STAGING_PASS;
+if (pass && !isStagingPass(pass)) {
+  console.error(`build-android-api: ${STAGING_PASS_ERROR}`);
+  process.exit(1);
+}
+console.log(`build-android-api: this build carries ${pass ? "a" : "no"} staging pass.`);
 
 const require = createRequire(import.meta.url);
 /** Runs the `bin` of a dependency with this Node. */

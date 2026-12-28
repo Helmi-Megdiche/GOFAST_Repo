@@ -33,7 +33,12 @@ function create(): ClientSession {
     : nativeApiOrigin(import.meta.env.VITE_FG_API_ORIGIN, __FG_DEV__);
   const send = browser
     ? (request: Request) => fetch(request)
-    : createNativeFetch({ origin, token: tokens.current, isPublicRoute });
+    : createNativeFetch({
+        origin,
+        token: tokens.current,
+        isPublicRoute,
+        stagingPass: __FG_STAGING_PASS__,
+      });
   // APP-03: the street map file comes from that server too.
   if (origin) setTilesOrigin(origin);
   // Before the first client of the website's data layer is made.
