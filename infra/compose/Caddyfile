@@ -71,7 +71,17 @@
 #   device id, the recipient link's token, the BO-18 way out `/stop/` and `/v1/offer-opt-outs/`): the WAF reads them with the secret replaced (`hide_secret`, #185).
 #   Response bodies are not inspected (SecResponseBodyAccess Off): Next.js streams its HTML and Caddy must not hold it.
 #   The random secrets the api makes never trip a rule, so none reaches part H or gets its owner a 403 (#697, apps/api/src/auth/random-token.ts).
-#   Exclusions: one, rule 1032. Every future one goes below with the request that triggered it and why it is safe.
+#   Exclusions (#703): secrets made elsewhere, which the api cannot draw again. Without them their owner gets a 403 and the firewall writes
+#   the secret in its log. Each one names the route, the method, the field of the JSON body (sent once, and in the body only) and the rules; every
+#   rule still reads the rest of the request. waf.test.sh feeds each field random values, and attacks. In a pattern, \A and \z: here ^ and $ match at each line.
+#     - the `auth` secret of a browser's push subscription, the token of an app's push device: `8--Ak...` reads as SQL (942100);
+#     - Google's ID token: a signature that starts with `NsR` or `CVs` reads as the file `.nsr` or `.cvs` (930120).
+#       These three are left out only when the whole value is in their own alphabet, which holds no quote, space, slash, percent sign or bracket.
+#     - a password: anything a person or a password manager makes (`$iN...` reads as MongoDB, `;Su` as a shell command, `%00` as a null byte). It
+#       has no shape, so no rule that reads fields reads it (the tags below, and 921200, LDAP, which has none). The api checks its length and
+#       hashes it, and never stores, prints or runs it.
+#     - the message and the places of an error report (#32): they quote code ("reading 'select'", `document.cookie`), which reads as an attack,
+#       so a real error got a 403. The api keeps a message only when it is one of its fixed sentences, and a place only as function@file.js:line:col.
 (waf) {
 	coraza_waf {args[0]} {
 		load_owasp_crs
@@ -81,10 +91,6 @@
 			# CRS 911100 allows only GET HEAD POST OPTIONS by default (crs-setup, rule id 900200). The API contract uses PUT, PATCH
 			# and DELETE (packages/contract/paths); found by the smoke job in blocking mode (SMK-07, SMK-08). TRACE, CONNECT etc. stay blocked.
 			SecAction "id:900200,phase:1,pass,t:none,nolog,setvar:'tx.allowed_methods=GET HEAD POST OPTIONS PUT PATCH DELETE'"
-			# #32: an error report quotes code ("Cannot read properties of null (reading 'select')", document.cookie, insertBefore), which reads
-			# as an attack, so real errors got 403. Safe: for this exact path only, and only these two fields; the API stores the message
-			# only when it is one of its fixed sentences and the frames only as function@file.js:line:col (packages/domain/src/app-error.ts).
-			SecRule REQUEST_FILENAME "@streq /v1/client-errors" "id:1032,phase:1,pass,t:none,nolog,ctl:ruleRemoveTargetByTag=OWASP_CRS;ARGS:json.message,ctl:ruleRemoveTargetByTag=OWASP_CRS;ARGS:/^json\.frames\.[0-9]+$/"
 			SecRuleEngine {$WAF_ENGINE}
 			SecRequestBodyLimit {args[1]}
 			SecRequestBodyLimitAction Reject
@@ -92,6 +98,60 @@
 			SecAuditLog /dev/stdout
 			SecAuditLogFormat JSON
 			SecAuditLogParts AHZ
+			SecRule REQUEST_FILENAME "@streq /v1/me/push-subscriptions" "id:10010,phase:2,pass,nolog,t:none,chain"
+				SecRule REQUEST_METHOD "@streq POST" "t:none,chain"
+				SecRule REQBODY_PROCESSOR "@streq JSON" "t:none,chain"
+				SecRule &ARGS_POST:json.keys.auth "@eq 1" "t:none,chain"
+				SecRule &ARGS:json.keys.auth "@eq 1" "t:none,chain"
+				SecRule ARGS:json.keys.auth "@rx \A[A-Za-z0-9_-]{22}\z" "t:none,ctl:ruleRemoveTargetById=942100;ARGS:json.keys.auth"
+			SecRule REQUEST_FILENAME "@streq /v1/me/push-devices" "id:10020,phase:2,pass,nolog,t:none,chain"
+				SecRule REQUEST_METHOD "@rx \A(?:POST|DELETE)\z" "t:none,chain"
+				SecRule REQBODY_PROCESSOR "@streq JSON" "t:none,chain"
+				SecRule &ARGS_POST:json.token "@eq 1" "t:none,chain"
+				SecRule &ARGS:json.token "@eq 1" "t:none,chain"
+				SecRule ARGS:json.token "@rx \A[A-Za-z0-9_:.-]+\z" "t:none,ctl:ruleRemoveTargetById=942100;ARGS:json.token"
+			SecRule REQUEST_FILENAME "@streq /v1/sessions/google" "id:10030,phase:2,pass,nolog,t:none,chain"
+				SecRule REQUEST_METHOD "@streq POST" "t:none,chain"
+				SecRule REQBODY_PROCESSOR "@streq JSON" "t:none,chain"
+				SecRule &ARGS_POST:json.credential "@eq 1" "t:none,chain"
+				SecRule &ARGS:json.credential "@eq 1" "t:none,chain"
+				SecRule ARGS:json.credential "@rx \A[A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+\z" "t:none,ctl:ruleRemoveTargetById=930120;ARGS:json.credential"
+			SecRule REQUEST_FILENAME "@rx \A/v1/(?:sessions|staff/sessions|accounts|staff/invitations/accept)\z" "id:10040,phase:2,pass,nolog,t:none,chain"
+				SecRule REQUEST_METHOD "@streq POST" "t:none,chain"
+				SecRule REQBODY_PROCESSOR "@streq JSON" "t:none,chain"
+				SecRule &ARGS_POST:json.password "@eq 1" "t:none,chain"
+				SecRule &ARGS:json.password "@eq 1" "t:none,\
+					ctl:ruleRemoveTargetByTag=attack-sqli;ARGS:json.password,\
+					ctl:ruleRemoveTargetByTag=attack-rce;ARGS:json.password,\
+					ctl:ruleRemoveTargetByTag=attack-xss;ARGS:json.password,\
+					ctl:ruleRemoveTargetByTag=attack-lfi;ARGS:json.password,\
+					ctl:ruleRemoveTargetByTag=attack-rfi;ARGS:json.password,\
+					ctl:ruleRemoveTargetByTag=attack-ssrf;ARGS:json.password,\
+					ctl:ruleRemoveTargetByTag=attack-fixation;ARGS:json.password,\
+					ctl:ruleRemoveTargetByTag=attack-injection-php;ARGS:json.password,\
+					ctl:ruleRemoveTargetByTag=attack-protocol;ARGS:json.password,\
+					ctl:ruleRemoveTargetById=921200;ARGS:json.password"
+			SecRule REQUEST_FILENAME "@streq /v1/password-resets" "id:10050,phase:2,pass,nolog,t:none,chain"
+				SecRule REQUEST_METHOD "@streq POST" "t:none,chain"
+				SecRule REQBODY_PROCESSOR "@streq JSON" "t:none,chain"
+				SecRule &ARGS_POST:json.new_password "@eq 1" "t:none,chain"
+				SecRule &ARGS:json.new_password "@eq 1" "t:none,\
+					ctl:ruleRemoveTargetByTag=attack-sqli;ARGS:json.new_password,\
+					ctl:ruleRemoveTargetByTag=attack-rce;ARGS:json.new_password,\
+					ctl:ruleRemoveTargetByTag=attack-xss;ARGS:json.new_password,\
+					ctl:ruleRemoveTargetByTag=attack-lfi;ARGS:json.new_password,\
+					ctl:ruleRemoveTargetByTag=attack-rfi;ARGS:json.new_password,\
+					ctl:ruleRemoveTargetByTag=attack-ssrf;ARGS:json.new_password,\
+					ctl:ruleRemoveTargetByTag=attack-fixation;ARGS:json.new_password,\
+					ctl:ruleRemoveTargetByTag=attack-injection-php;ARGS:json.new_password,\
+					ctl:ruleRemoveTargetByTag=attack-protocol;ARGS:json.new_password,\
+					ctl:ruleRemoveTargetById=921200;ARGS:json.new_password"
+			SecRule REQUEST_FILENAME "@streq /v1/client-errors" "id:10060,phase:2,pass,nolog,t:none,chain"
+				SecRule REQUEST_METHOD "@streq POST" "t:none,chain"
+				SecRule REQBODY_PROCESSOR "@streq JSON" "t:none,chain"
+				SecRule &ARGS_GET "@eq 0" "t:none,\
+					ctl:ruleRemoveTargetByTag=OWASP_CRS;ARGS:json.message,\
+					ctl:ruleRemoveTargetByTag=OWASP_CRS;ARGS:/^json\.frames\.[0-9]+$/"
 			Include @owasp_crs/*.conf
 			SecAuditLogRelevantStatus "^(403|413)$"
 			SecResponseBodyAccess Off

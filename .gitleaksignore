@@ -33,3 +33,7 @@ b6f7409751de755aca0ff9b8e80f5f096a7adfcf:apps/web/e2e/recipient-link.spec.ts:gen
 9fe2ded1471b8bd7a1a218a93964855db35e110b:apps/api/src/config.ts:generic-api-key:83
 # LIV-08 #590: fake recipient-link token of a mock fixture (FIXTURE_PAID_TOKEN). Never on a server, not a secret.
 6b4cefe9f81cb1023b0bb19e13455a417d18a46a:apps/web/src/lib/data/fixtures/tracking.ts:generic-api-key:20
+# #703: made-up Google ID token of waf.test.sh (payload {"sub":"1"}, signature "NsRabc-_d"), sent to a local stub. Not a secret.
+49353a5d0bed74172e42c6f129d7ea030b6b0646:infra/compose/waf.test.sh:generic-api-key:300
+49353a5d0bed74172e42c6f129d7ea030b6b0646:infra/compose/waf.test.sh:generic-api-key:301
+49353a5d0bed74172e42c6f129d7ea030b6b0646:infra/compose/waf.test.sh:generic-api-key:304

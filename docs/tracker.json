@@ -789,6 +789,13 @@
    "prs": [699, 700, 705, 701]
   },
   {
+   "id": "WC11",
+   "group": "jan15",
+   "title": "A payment step tried again after a busy server is entered once; the firewall no longer refuses a push key, a Google sign-in or a password",
+   "state": "done",
+   "prs": [708, 714]
+  },
+  {
    "id": "WC5",
    "group": "jan15",
    "title": "Driver app: cash amounts at their right size, and the cash asked after a failed last parcel (LIV-08, LIV-09)",
