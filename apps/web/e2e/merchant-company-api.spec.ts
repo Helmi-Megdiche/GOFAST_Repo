@@ -157,9 +157,10 @@ test("PRO-01: the legal information, the validated contract, the team and the pi
   await expect(card(page, "legal")).toContainText("Boutique Test SARL");
   await expect(card(page, "legal")).toContainText("1234567A/M/000");
   await expect(card(page, "legal")).toContainText("1er mars 2025");
-  await expect(
-    card(page, "legal").getByRole("link", { name: /Apex Express Delivery/ }),
-  ).toHaveAttribute("href", "/fr/contact");
+  await expect(card(page, "legal").getByRole("link", { name: /Apex Delivery/ })).toHaveAttribute(
+    "href",
+    "/fr/contact",
+  );
   await expect(card(page, "legal")).toContainText("5 rue Exemple, Tunis");
   await expect(card(page, "legal")).toContainText("Pour corriger la raison sociale");
   // Nothing to type or to send until "Modifier".
@@ -317,7 +318,7 @@ test("PRO-01 R104: a draft contract is waiting and none of its terms show", asyn
   await page.goto("/fr/pro/entreprise");
   await expect(card(page, "contract")).toContainText("En attente de validation");
   await expect(card(page, "contract")).toContainText(
-    "une fois le contrat validé par Apex Express Delivery",
+    "une fois le contrat validé par Apex Delivery",
   );
   await expect(card(page, "contract")).not.toContainText("77");
   await expect(card(page, "contract")).not.toContainText("TND");
@@ -328,7 +329,7 @@ test("PRO-01 R104: with no contract the page says so", async ({ page }) => {
   await page.goto("/fr/pro/entreprise");
   await expect(card(page, "contract")).toContainText("Aucun contrat");
   await expect(card(page, "contract")).toContainText(
-    "une fois le contrat validé par Apex Express Delivery",
+    "une fois le contrat validé par Apex Delivery",
   );
 });
 

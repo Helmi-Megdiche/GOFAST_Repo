@@ -36,10 +36,23 @@ describe("the product's name", () => {
     });
   });
 
-  it("fits where it is shown: 11 letters or digits for an SMS sender, about 12 under an icon", () => {
+  it("only the company's own name says Express: the documents it issues and its legal texts", () => {
+    for (const locale of ["fr", "en", "ar"] as const) {
+      const m = messages[locale];
+      const own = [m.invoices.detail.issuerName, m.apiPdf.sellerName, m.legal.note];
+      expect(own.every((text) => text.includes(BRAND.company))).toBe(true);
+      expect(
+        leaves(m)
+          .filter((text) => text.includes(BRAND.company))
+          .sort(),
+      ).toEqual(own.sort());
+    }
+  });
+
+  it("fits where it is shown: 11 letters or digits for an SMS sender, about 13 under an icon", () => {
     expect(BRAND.smsSender).toMatch(/^[A-Za-z0-9]{1,11}$/);
-    expect(BRAND.short.length).toBeLessThanOrEqual(12);
-    expect(BRAND.driverApp.length).toBeLessThanOrEqual(12);
+    expect(BRAND.short.length).toBeLessThanOrEqual(13);
+    expect(BRAND.driverApp.length).toBeLessThanOrEqual(13);
   });
 
   // Files that cannot read brand.ts.

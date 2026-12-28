@@ -582,7 +582,7 @@ test("GH-151: after a failed pickup the dialog names no amount and posts backOff
   await expect(dialog(page)).toContainText(
     "Des frais de déplacement peuvent s'appliquer selon les CGV",
   );
-  await expect(dialog(page)).toContainText("C'est Apex Express Delivery qui décide.");
+  await expect(dialog(page)).toContainText("C'est Apex Delivery qui décide.");
   await expect(dialog(page)).not.toContainText("TND");
   await confirmCancel(page);
   await expect(page.getByRole("main")).toContainText("Commande annulée");
@@ -595,7 +595,7 @@ test("GH-151: after a failed pickup the dialog names no amount and posts backOff
 for (const [option, fee, travel, expected] of [
   ["free", null, 5200, "Aucuns frais d'annulation"],
   ["withFee", 7500, 5200, "Des frais d'annulation s'appliquent"],
-  ["mayHaveFee", null, 5200, "C'est Apex Express Delivery qui décide."],
+  ["mayHaveFee", null, 5200, "C'est Apex Delivery qui décide."],
 ] as const) {
   test(`T43 R505 CMD-08: ${option} shows the travel fees apart, and posts what it posted before`, async ({
     page,

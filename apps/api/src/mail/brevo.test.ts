@@ -54,7 +54,7 @@ const local: typeof fetch = (url, init) => {
 let clock = Date.parse("2027-01-05T10:00:00Z");
 const sender = (transport = local, timeoutMs = 2000) =>
   new BrevoEmailSender(
-    { apiKey: KEY, from: { email: "envoi@example.tn", name: "Apex Express Delivery" } },
+    { apiKey: KEY, from: { email: "envoi@example.tn", name: "Apex Delivery" } },
     transport,
     timeoutMs,
     () => new Date(clock),
@@ -84,7 +84,7 @@ describe("R904 CLX4: the request", () => {
     expect(seen[0]!.headers["api-key"]).toBe(KEY);
     expect(seen[0]!.headers["content-type"]).toBe("application/json");
     expect(seen[0]!.body).toMatchObject({
-      sender: { email: "envoi@example.tn", name: "Apex Express Delivery" },
+      sender: { email: "envoi@example.tn", name: "Apex Delivery" },
       to: [{ email: "client@example.tn" }],
       subject: "Votre code",
       textContent: email.text,
