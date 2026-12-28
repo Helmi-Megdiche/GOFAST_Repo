@@ -10,14 +10,14 @@ import { expect, test } from "./texts";
  * a page may reach.
  */
 const BUDGETS = [
-  { path: "/fr", kb: 695, requests: 31, cls: 0.05 },
-  { path: "/ar", kb: 900, requests: 32, cls: 0.05 },
-  { path: "/fr/services", kb: 665, requests: 35, cls: 0.05 },
-  { path: "/fr/suivi", kb: 775, requests: 49, cls: 0.05 },
-  { path: "/fr/connexion", kb: 730, requests: 49, cls: 0.05 },
+  { path: "/fr", kb: 625, requests: 31, cls: 0.05 },
+  { path: "/ar", kb: 825, requests: 32, cls: 0.05 },
+  { path: "/fr/services", kb: 595, requests: 35, cls: 0.05 },
+  { path: "/fr/suivi", kb: 705, requests: 49, cls: 0.05 },
+  { path: "/fr/connexion", kb: 660, requests: 49, cls: 0.05 },
   // 0.115: the price box moves down when the form replaces "loading your order". To bring under 0.05 with the
   // loading states of the order flow.
-  { path: "/fr/commander/expediteur", kb: 685, requests: 37, cls: 0.12 },
+  { path: "/fr/commander/expediteur", kb: 615, requests: 37, cls: 0.12 },
 ] as const;
 
 test.use({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true });
