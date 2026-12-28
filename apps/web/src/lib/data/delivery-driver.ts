@@ -10,6 +10,8 @@ export type DeliveryDriverView = {
   firstName: string | null;
   position: (DriverPoint & { atUtc: string }) | null;
   destination: DriverPoint | null;
+  /** SUI-08: a masked call to the driver can be asked now. */
+  canCall: boolean;
 };
 
 export const NO_DRIVER: DeliveryDriverView = {
@@ -17,6 +19,7 @@ export const NO_DRIVER: DeliveryDriverView = {
   firstName: null,
   position: null,
   destination: null,
+  canCall: false,
 };
 
 /** PROVISIONAL (cahier silent): how often the page asks where the driver is. */
@@ -37,6 +40,7 @@ const onTheWay = (now: number): DeliveryDriverView => ({
   firstName: "Sami",
   position: { ...MOCK_POSITION, atUtc: new Date(now - 20_000).toISOString() },
   destination: MOCK_DESTINATION,
+  canCall: true,
 });
 
 /** Mock of GET /v1/orders/{id}/driver: on the way while the order is in transit and no parcel waits after a failure. */
@@ -62,5 +66,6 @@ export async function mockRecipientDriver(
   const { status, parcels } = result.link;
   if (status !== "in_transit" || parcels.some((p) => p.status === "delivery_failed"))
     return NO_DRIVER;
-  return onTheWay(now);
+  // the recipient's link has no call (SUI-08)
+  return { ...onTheWay(now), canCall: false };
 }

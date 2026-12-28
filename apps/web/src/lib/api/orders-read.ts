@@ -1,3 +1,4 @@
+import type { CallResult } from "@/lib/data/call";
 import { NEWS_ORDERS, newsOf } from "../data/news";
 import { exceedsWeightTolerance, isValidTrackingCode, normalizeTrackingCode } from "@fastgo/domain";
 import type { Locale } from "@fastgo/i18n";
@@ -366,6 +367,7 @@ type OrdersRead = Pick<
   | "getOrderDetail"
   | "getOrderCopy"
   | "getOrderDriver"
+  | "callDriver"
   | "getOrderChat"
   | "sendOrderChatMessage"
   | "readOrderChat"
@@ -459,8 +461,19 @@ function driverOf(data: components["schemas"]["DeliveryDriver"]): DeliveryDriver
     firstName: data.first_name,
     position: position ? { lat: position.lat, lng: position.lng, atUtc: position.at } : null,
     destination: data.destination,
+    canCall: data.can_call,
   };
 }
+
+const CALL_REASONS = [
+  "callClosed",
+  "callLimit",
+  "noPhone",
+  "callNotStarted",
+  "callUnknown",
+] as const;
+const isCallRefusal = (reason: string | undefined): reason is (typeof CALL_REASONS)[number] =>
+  (CALL_REASONS as readonly (string | undefined)[]).includes(reason);
 
 export function createApiOrdersRead(client: Client): OrdersRead {
   // SUI-06, ESP-07: the id behind a tracking number never changes, so the repeated driver and chat
@@ -604,6 +617,25 @@ export function createApiOrdersRead(client: Client): OrdersRead {
       });
       if (!response.ok || !data) return refusedRead(response.status, error, NO_DRIVER);
       return driverOf(data);
+    },
+
+    async callDriver(_session, code, key): Promise<CallResult> {
+      try {
+        const order = await lookupId(code);
+        if (order.id === null) return order.status === 429 ? "tooMany" : "failed";
+        const { data, error, response } = await client.POST("/v1/orders/{id}/calls", {
+          params: { path: { id: order.id }, header: { "Idempotency-Key": key } },
+        });
+        if (data) return "ringing";
+        const fields = asErrorBody(error)?.error.fields ?? [];
+        const reason = fields.find((f) => f.name === "call")?.reason;
+        if ((response.status === 409 || response.status === 503) && isCallRefusal(reason))
+          return reason;
+        return response.status === 429 ? "tooMany" : "failed";
+      } catch (error) {
+        if (error instanceof NetworkError) return "failed";
+        throw error;
+      }
     },
 
     async getOrderChat(_session, code) {

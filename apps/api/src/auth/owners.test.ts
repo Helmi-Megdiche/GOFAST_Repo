@@ -291,6 +291,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "createEquipment",
       "createFleetExpense",
       "createMerchantQuote",
+      "createMissionCall", // SUI-08
       "createMissionEvent",
       "createMissionPhoto",
       "createMyEmailCheck",
@@ -298,6 +299,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "createMyPushSubscription",
       "createOfferOptOut",
       "createOrder",
+      "createOrderCall", // SUI-08
       "createOrderImport",
       "createOrderNote",
       "createParcelProof",

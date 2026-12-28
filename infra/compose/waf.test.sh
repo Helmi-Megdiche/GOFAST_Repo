@@ -676,6 +676,7 @@ app_calls() {
   "$1" "GET /v1/driver/session" "200 api" /v1/driver/session "${B[@]}"
   "$1" "GET /v1/missions" "200 api" /v1/missions "${B[@]}"
   "$1" "POST a chat message" "200 api" "/v1/missions/$MID/chat/messages" "${B[@]}" -H 'Content-Type: application/json' -d '{"body":"fake"}'
+  "$1" "POST a masked call" "200 api" "/v1/missions/$MID/calls" "${B[@]}" -X POST
   "$1" "POST /v1/positions" "200 api" /v1/positions "${B[@]}" -H 'Content-Type: application/json' -d '{"positions":[]}'
   "$1" "PUT /v1/driver/pin" "200 api" /v1/driver/pin "${B[@]}" -X PUT -H 'Content-Type: application/json' -d '{"a":"b"}'
   "$1" "DELETE /v1/sessions" "200 api" /v1/sessions "${B[@]}" -X DELETE

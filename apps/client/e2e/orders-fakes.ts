@@ -114,6 +114,7 @@ export async function ordersApi(page: Page, locale: Locale = "fr", orders: Order
       status: 200,
       body: {
         state: "onTheWay",
+        can_call: false,
         first_name: "Sami",
         position: { lat: 36.7988, lng: 10.1805, at: "2026-11-04T08:29:00Z" },
         destination: { lat: 36.8005, lng: 10.1835 },

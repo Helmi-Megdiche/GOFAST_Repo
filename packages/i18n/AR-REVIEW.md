@@ -6895,6 +6895,24 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.alert.soundOff` | الصوت متوقف على هذا الجهاز. | Le son est désactivé sur cet appareil. | [ ] |
 | `driverApp.alert.timeLeft` | الوقت المتبقي: {time} | Temps restant : {time} | [ ] |
 | `driverApp.alert.title` | مهمة جديدة | Nouvelle mission | [ ] |
+| `driverApp.call.body` | يرنّ هاتفك أولاً: أجب، ثم سيتم الاتصال بالشخص. | Votre téléphone sonne d'abord : répondez, puis la personne est appelée. | [ ] |
+| `driverApp.call.button` | اتصال | Appeler | [ ] |
+| `driverApp.call.cancel` | إلغاء | Annuler | [ ] |
+| `driverApp.call.close` | إغلاق | Fermer | [ ] |
+| `driverApp.call.confirm` | ابدأ المكالمة | Lancer l'appel | [ ] |
+| `driverApp.call.error.callClosed` | لم يعد الاتصال ممكنًا لهذه المهمة. | L'appel n'est plus possible pour cette mission. | [ ] |
+| `driverApp.call.error.callLimit` | لقد بلغت عدد المكالمات المسموح به لهذه المهمة. | Vous avez atteint le nombre d'appels possibles pour cette mission. | [ ] |
+| `driverApp.call.error.callNotStarted` | لم تبدأ المكالمة. حاول مرة أخرى. | L'appel n'a pas démarré. Réessayez. | [ ] |
+| `driverApp.call.error.callUnknown` | لا نعرف إن كانت المكالمة قد انطلقت: قد يرنّ هاتفك. انتظر قليلاً قبل طلبها من جديد. | Nous ne savons pas si l'appel est parti : votre téléphone peut encore sonner. Attendez un instant avant de redemander. | [ ] |
+| `driverApp.call.error.failed` | لم يصل الطلب. تحقق من الشبكة وحاول مرة أخرى. | La demande n'a pas abouti. Vérifiez le réseau et réessayez. | [ ] |
+| `driverApp.call.error.noPhone` | الاتصال غير ممكن: أحد الأرقام غير متوفر. تواصل مع المسؤول. | L'appel n'est pas possible : il manque un numéro. Contactez votre responsable. | [ ] |
+| `driverApp.call.error.tooMany` | طُلبت مكالمات كثيرة. انتظر دقيقة ثم حاول مرة أخرى. | Trop d'appels demandés. Attendez une minute, puis réessayez. | [ ] |
+| `driverApp.call.offline` | يلزم وجود شبكة للاتصال. | Il faut du réseau pour appeler. | [ ] |
+| `driverApp.call.private` | لا يرى الشخص رقمك. | La personne ne voit pas votre numéro. | [ ] |
+| `driverApp.call.recipientTitle` | الاتصال بالمستلم | Appeler le destinataire | [ ] |
+| `driverApp.call.ringing` | سيرنّ هاتفك. | Votre téléphone va sonner. | [ ] |
+| `driverApp.call.senderTitle` | الاتصال بالمرسل | Appeler l'expéditeur | [ ] |
+| `driverApp.call.sending` | جارٍ طلب المكالمة… | Demande en cours… | [ ] |
 | `driverApp.cash.ceilingLine` | {segment}: <held></held> من سقف قدره <ceiling></ceiling> | {segment} : <held></held> sur un plafond de <ceiling></ceiling> | [ ] |
 | `driverApp.cash.cod` | الدفع عند الاستلام | COD | [ ] |
 | `driverApp.cash.due` | يجب التسليم قبل <when></when>. | À remettre avant le <when></when>. | [ ] |
@@ -7822,6 +7840,22 @@ native-speaker review before release (CLAUDE.md).
 | `legal.titles.cookies` | ملفات تعريف الارتباط | Cookies | [ ] |
 | `legal.titles.notice` | البيانات القانونية | Mentions légales | [ ] |
 | `legal.titles.privacy` | سياسة الخصوصية | Politique de confidentialité | [ ] |
+| `maskedCall.body` | سيرنّ هاتفك: أجب، ثم سيتم الاتصال بعامل التوصيل. | Votre téléphone va sonner : répondez, puis le livreur est appelé. | [ ] |
+| `maskedCall.button` | الاتصال بعامل التوصيل | Appeler le livreur | [ ] |
+| `maskedCall.cancel` | إلغاء | Annuler | [ ] |
+| `maskedCall.close` | إغلاق | Fermer | [ ] |
+| `maskedCall.confirm` | اتصال | Appeler | [ ] |
+| `maskedCall.error.callClosed` | لم يعد الاتصال ممكنًا لعملية التوصيل هذه. | L'appel n'est plus possible pour cette livraison. | [ ] |
+| `maskedCall.error.callLimit` | لقد بلغت عدد المكالمات المسموح به لعملية التوصيل هذه. | Vous avez atteint le nombre d'appels possibles pour cette livraison. | [ ] |
+| `maskedCall.error.callNotStarted` | لم تبدأ المكالمة. حاول مرة أخرى. | L'appel n'a pas démarré. Réessayez. | [ ] |
+| `maskedCall.error.callUnknown` | لا نعرف إن كانت المكالمة قد انطلقت: قد يرنّ هاتفك. انتظر قليلاً قبل طلبها من جديد. | Nous ne savons pas si l'appel est parti : votre téléphone peut encore sonner. Attendez un instant avant de redemander. | [ ] |
+| `maskedCall.error.failed` | لم يصل الطلب. تحقق من اتصالك وحاول مرة أخرى. | La demande n'a pas abouti. Vérifiez votre connexion et réessayez. | [ ] |
+| `maskedCall.error.noPhone` | الاتصال غير ممكن: أحد الأرقام غير متوفر. | L'appel n'est pas possible : il manque un numéro. | [ ] |
+| `maskedCall.error.tooMany` | طُلبت مكالمات كثيرة. انتظر دقيقة ثم حاول مرة أخرى. | Trop d'appels demandés. Attendez une minute, puis réessayez. | [ ] |
+| `maskedCall.private` | لا يرى عامل التوصيل رقمك. | Le livreur ne voit pas votre numéro. | [ ] |
+| `maskedCall.ringing` | سيرنّ هاتفك. | Votre téléphone va sonner. | [ ] |
+| `maskedCall.sending` | جارٍ طلب المكالمة… | Demande en cours… | [ ] |
+| `maskedCall.title` | الاتصال بعامل التوصيل | Appeler le livreur | [ ] |
 | `merchantCod.adminOnly` | مبالغ الدفع عند الاستلام مخصصة لمسؤول في مؤسستكم. | Les montants du contre-remboursement sont réservés à un administrateur de votre entreprise. | [ ] |
 | `merchantCod.columns.action` | إجراء | Action | [ ] |
 | `merchantCod.columns.collected` | المحصّل | Collecté | [ ] |

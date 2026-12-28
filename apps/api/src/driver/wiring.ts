@@ -29,6 +29,8 @@ export function driverOptions(deps: {
   authSecret: string;
   passwords?: Passwords;
   now?: () => Date;
+  /** SUI-08: masked calls are on (`Mission.can_call`). */
+  callsOn?: boolean;
   /** GH-230: the failure photo needs the object store and the virus scan; without them the two photo routes are not mounted. */
   photos?: { files: FileStore & FileReader; scanner: VirusScanner };
 }): Pick<AppOptions, "controllers" | "providers"> {
@@ -44,6 +46,7 @@ export function driverOptions(deps: {
     sessions: new SessionStore(deps.redis, clock),
     limiter,
     now: deps.now,
+    callsOn: deps.callsOn,
   });
   const registration = new RegistrationService({
     db: deps.db,

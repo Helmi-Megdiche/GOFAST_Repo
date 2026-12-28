@@ -187,6 +187,8 @@ paths:
     $ref: paths/order-chat-messages.yaml
   /v1/orders/{id}/chat/read:
     $ref: paths/order-chat-read.yaml
+  /v1/orders/{id}/calls:
+    $ref: paths/order-calls.yaml
   /v1/orders/{id}/proofs:
     $ref: paths/order-proofs.yaml
   /v1/orders/{id}/cash-receipts:
@@ -433,6 +435,8 @@ paths:
     $ref: paths/mission-chat-messages.yaml
   /v1/missions/{id}/chat/read:
     $ref: paths/mission-chat-read.yaml
+  /v1/missions/{id}/calls:
+    $ref: paths/mission-calls.yaml
   /v1/parcels:
     $ref: paths/parcels.yaml
   /v1/photos/{id}:

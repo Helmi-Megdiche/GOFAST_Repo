@@ -118,6 +118,8 @@ const EXPECTED: Record<string, Expect> = {
   "core.delivery_ratings": { app: [], ro: "none", rls: true },
   // ESP-07 (0157): the chat of a delivery, written and read by the definers of fastgo_order_writer only; no staff role reads it.
   "core.delivery_messages": { app: [], ro: "none", rls: true },
+  // SUI-08 (0206): who asked for a masked call, never a number; written and read by the definers of fastgo_order_writer only.
+  "core.masked_calls": { app: [], ro: "none", rls: true },
   // ZB7 (0186): the staff's internal notes on an order, added and read by the definers of fastgo_order_writer only.
   "core.order_notes": { app: [], ro: "none", rls: true },
   // ZA6 (0189): the pauses of automatic dispatch, written and read by the definers of fastgo_order_writer only.
@@ -1461,6 +1463,8 @@ const ORDER_WRITER: Record<string, Rights> = {
   "core.delivery_ratings": { t: ["INSERT", "SELECT"], c: { UPDATE: ["comment"] } },
   // ESP-07 (0157): the chat definers; a message is only marked read, and the purge and R105 delete.
   "core.delivery_messages": { t: ["DELETE", "INSERT", "SELECT"], c: { UPDATE: ["read_at"] } },
+  // SUI-08 (0206): only the provider's answer is written after the insert; the purge and R105 delete.
+  "core.masked_calls": { t: ["DELETE", "INSERT", "SELECT"], c: { UPDATE: ["state"] } },
   // ZB7 (0186): a note is never changed; R105 deletes.
   "core.order_notes": { t: ["DELETE", "INSERT", "SELECT"] },
   // ZA6 (0189): a pause is only ever ended.

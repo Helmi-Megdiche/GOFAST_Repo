@@ -15,6 +15,8 @@ export class OrderDriverService {
   constructor(
     private readonly db: Db,
     private readonly now: () => Date = () => new Date(),
+    /** SUI-08: masked calls are on. */
+    private readonly callsOn = false,
   ) {}
 
   async read(actor: Actor, orderId: string): Promise<Schemas["DeliveryDriver"]> {
@@ -26,7 +28,8 @@ export class OrderDriverService {
                   ${PROVISIONAL.driverViewMaxAccuracyM}::double precision) as r`,
           )
         ).rows[0] as { r: Schemas["DeliveryDriver"] };
-        return row.r;
+        // SUI-08: the window of a call is the one of this view (the delivery under way)
+        return { ...row.r, can_call: this.callsOn && row.r.state === "onTheWay" };
       });
     } catch (error) {
       throw definerErrorOf(error) ?? error;

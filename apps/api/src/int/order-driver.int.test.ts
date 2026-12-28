@@ -10,7 +10,13 @@ import { readyDriver } from "./driver-ready.ts";
 // phones. The points come in through POST /v1/positions and the mission moves by the driver's and the dispatcher's own routes.
 
 const PIN_AT = { lat: 36.85, lng: 10.25 };
-const NONE = { state: "none", first_name: null, position: null, destination: null };
+const NONE = {
+  state: "none",
+  first_name: null,
+  position: null,
+  destination: null,
+  can_call: false,
+};
 let env: Env;
 beforeAll(async () => {
   env = await startDelivery({ files: new MemoryFileStore() });
@@ -137,6 +143,7 @@ describe("SUI-06 who sees the driver", () => {
       first_name: "Karim",
       position: x.position,
       destination: PIN_AT,
+      can_call: false, // SUI-08: calls are off here
     };
     expect(await both(x)).toEqual(expected);
     env.clock.now += 60_000;
@@ -145,7 +152,13 @@ describe("SUI-06 who sees the driver", () => {
     const res = await both(x);
     expect(res).toEqual({ ...expected, position });
     // the contract's keys, and nothing of the driver but the first name
-    expect(Object.keys(res).sort()).toEqual(["destination", "first_name", "position", "state"]);
+    expect(Object.keys(res).sort()).toEqual([
+      "can_call",
+      "destination",
+      "first_name",
+      "position",
+      "state",
+    ]);
     expect(Object.keys(res.position).sort()).toEqual(["at", "lat", "lng"]);
     expect(Object.keys(res.destination).sort()).toEqual(["lat", "lng"]);
     const raw = (await mine(x.owner, x.order)).text;

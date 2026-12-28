@@ -19,12 +19,14 @@ const answer = {
   first_name: "Sami",
   position: { lat: 36.81, lng: 10.18, at: "2026-12-24T13:00:00Z" },
   destination: { lat: 36.82, lng: 10.17 },
+  can_call: true,
 };
 const view = {
   state: "onTheWay",
   firstName: "Sami",
   position: { lat: 36.81, lng: 10.18, atUtc: "2026-12-24T13:00:00Z" },
   destination: { lat: 36.82, lng: 10.17 },
+  canCall: true,
 };
 
 function port(driver: () => Response | Promise<Response>) {

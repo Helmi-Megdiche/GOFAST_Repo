@@ -228,6 +228,8 @@ export type Mission = {
   /** Cash to collect in millimes, or null. */
   cashMillimes: number | null;
   proofLevel: ProofLevel;
+  /** SUI-08: a masked call to the person at this mission's stop can be asked now. */
+  canCall: boolean;
   offeredAt: string;
   /** End of the acceptance delay, ISO UTC. Null: no delay is set, the offer does not expire (no countdown). */
   expiresAt: string | null;
@@ -738,4 +740,14 @@ export interface ChatPort {
   send(missionId: string, text: string, key: string): Promise<ChatSendResult>;
   /** The customer's messages up to `upTo` are read. False: not stored, ask again. */
   markRead(missionId: string, upTo: string): Promise<boolean>;
+}
+
+/** SUI-08: what asking for a masked call came to. */
+export type CallRefusal =
+  "failed" | "tooMany" | "callClosed" | "callLimit" | "noPhone" | "callNotStarted" | "callUnknown";
+export type CallResult = "ringing" | CallRefusal;
+
+export interface CallPort {
+  /** Asks for a masked call with the person at the mission's stop: the driver's phone rings first. `key`: the Idempotency-Key. */
+  call(missionId: string, key: string): Promise<CallResult>;
 }

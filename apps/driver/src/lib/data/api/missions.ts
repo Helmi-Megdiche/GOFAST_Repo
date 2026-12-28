@@ -95,6 +95,8 @@ export function toMission(m: ContractMission): Mission {
     })),
     cashMillimes: m.cash_to_collect_millimes,
     proofLevel: m.proof_level,
+    // optional for an API before the field
+    canCall: m.can_call === true,
     offeredAt: m.offered_at,
     expiresAt: m.expires_at,
     ...(m.round

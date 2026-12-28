@@ -351,6 +351,11 @@
    "state": "done",
    "name": "Access map to the head office",
    "note": "The address and the point are a setting of A33, empty until GOFAST gives them"
+  },
+  "SUI-08": {
+   "state": "partial",
+   "name": "Masked calls between customer and driver",
+   "note": "Built on a fake and off by default (CALL_PROVIDER): no telephony provider is chosen"
   }
  },
  "groups": [
@@ -2002,6 +2007,15 @@
    "title": "Head office on the contact page: address, map, directions (FE-12)",
    "state": "done",
    "prs": [739]
+  },
+  {
+   "id": "YA4",
+   "group": "clientextras",
+   "title": "Masked calls between customer and driver, on a fake (SUI-08)",
+   "state": "done",
+   "prs": [
+    747
+   ]
   },
   {
    "id": "XC7",

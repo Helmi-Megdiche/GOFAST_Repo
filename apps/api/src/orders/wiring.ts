@@ -8,6 +8,9 @@ import type { FileReader } from "../files/file-store.ts";
 import { ON_INVALID_INPUT, type InvalidInputHooks } from "../http/tokens.ts";
 import { PricingRepo } from "../pricing/pricing.repo.ts";
 import { PricingService } from "../pricing/pricing.service.ts";
+import type { CallBridge } from "./call-bridge.ts";
+import { MaskedCallsController } from "./calls.controller.ts";
+import { MaskedCallService } from "./calls.service.ts";
 import { OrderChatController } from "./chat.controller.ts";
 import { OrderNotesController } from "./notes.controller.ts";
 import { OrderNotesService } from "./notes.service.ts";
@@ -68,6 +71,8 @@ export function ordersOptions(deps: {
   newTrackingNumber?: () => string;
   /** #181: the cookie name and the allowed origins (the auth's CSRF options). Absent: no guest order. */
   guest?: { cookieName: string; allowedOrigins: string[] };
+  /** SUI-08: the telephony provider of the masked calls; without it they are off. */
+  calls?: { bridge: CallBridge; timeoutMs?: number };
   /** SUI-05: the images of the proofs are read from the object store; without it the two proof routes are not mounted. */
   proofs?: { files: FileReader };
 }): Pick<AppOptions, "controllers" | "providers"> {
@@ -101,6 +106,7 @@ export function ordersOptions(deps: {
       OrderDriverController,
       OrderCashReceiptsController,
       OrderChatController,
+      MaskedCallsController,
       OrderNotesController,
       RecurringController,
       ...(proofs ? [OrderProofsController] : []),
@@ -110,7 +116,10 @@ export function ordersOptions(deps: {
       { provide: OrdersService, useValue: service },
       { provide: RecurringService, useValue: recurring },
       { provide: OrderRatingsService, useValue: new OrderRatingsService(deps.db, deps.now) },
-      { provide: OrderDriverService, useValue: new OrderDriverService(deps.db, deps.now) },
+      {
+        provide: OrderDriverService,
+        useValue: new OrderDriverService(deps.db, deps.now, !!deps.calls),
+      },
       { provide: OrderCashReceiptsService, useValue: new OrderCashReceiptsService(deps.db) },
       { provide: OrderNotesService, useValue: new OrderNotesService(deps.db, deps.now) },
       {
@@ -119,6 +128,16 @@ export function ordersOptions(deps: {
           deps.db,
           { limiter: new RateLimiter(deps.redis), keys: new Keys(deps.authSecret) },
           deps.now,
+        ),
+      },
+      {
+        provide: MaskedCallService,
+        useValue: new MaskedCallService(
+          deps.db,
+          { limiter: new RateLimiter(deps.redis), keys: new Keys(deps.authSecret) },
+          deps.calls?.bridge ?? null,
+          deps.now,
+          deps.calls?.timeoutMs,
         ),
       },
       { provide: ON_INVALID_INPUT, useValue: hooks },

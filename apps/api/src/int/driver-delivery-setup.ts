@@ -1,3 +1,4 @@
+import type { CallBridge } from "../orders/call-bridge.ts";
 import { alertsOptions } from "../alerts/wiring.ts";
 import { merchantsOptions } from "../merchants/wiring.ts";
 import { randomUUID } from "node:crypto";
@@ -49,6 +50,8 @@ export async function startDelivery(
     vapidPublicKey?: string;
     /** APP-04: the app's push is on (with `vapidPublicKey`). */
     fcm?: boolean;
+    /** SUI-08: masked calls on, through this provider. Absent: calls off. With `files` (the order routes). */
+    calls?: CallBridge;
     reports?: boolean;
     records?: boolean;
     /** GES-02: the documents library (in-memory object store, fake scanner). */
@@ -81,14 +84,22 @@ export async function startDelivery(
   const auth = authOptions({ nodeEnv: "test", allowedOrigins: [ORIGIN] }, deps);
   const merged = mergeOptions(
     auth,
-    driverOptions(deps),
+    driverOptions({ ...deps, callsOn: extra.calls !== undefined }),
     dispatchOptions({ db, authSecret: SECRET, now: () => new Date(clock.now) }),
     cashOptions({ db, now: () => new Date(clock.now) }),
     alertsOptions({ db, now: () => new Date(clock.now) }),
     vehiclesOptions({ db, now: () => new Date(clock.now) }),
     staffFilesOptions({ db, now: () => new Date(clock.now) }),
     // SUI-05: the sender's reads of the proofs, only for the file that asks for them (it brings the object store).
-    ...(extra.files ? [ordersOptions({ ...deps, proofs: { files: extra.files } })] : []),
+    ...(extra.files
+      ? [
+          ordersOptions({
+            ...deps,
+            proofs: { files: extra.files },
+            ...(extra.calls ? { calls: { bridge: extra.calls } } : {}),
+          }),
+        ]
+      : []),
     ...(extra.checkout
       ? [pricingOptions(deps), ordersOptions({ ...deps, webUrl: ORIGIN, guest: auth.csrf })]
       : []),

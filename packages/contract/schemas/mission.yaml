@@ -211,6 +211,7 @@ Mission:
     - parcels
     - cash_to_collect_millimes
     - proof_level
+    - can_call
   additionalProperties: false
   properties:
     id: { $ref: "common.yaml#/ResourceId" }
@@ -262,6 +263,11 @@ Mission:
         The proof the delivery needs. It is per parcel in the data model (`OrderParcel.proof_level`); the mission takes the
         strongest level among its parcels.
       $ref: "common.yaml#/ProofLevel"
+    can_call:
+      type: boolean
+      description: >-
+        SUI-08. True when `POST /v1/missions/{id}/calls` can place a masked call now: calls are on, the mission is `accepted` or `arrived`
+        and its order has not ended. It never says whether a number exists.
     round:
       description: BO-15. Absent when the mission is in no round. The app shows the missions of a round in its order.
       $ref: "round.yaml#/MissionRound"

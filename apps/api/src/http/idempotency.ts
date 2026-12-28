@@ -35,6 +35,9 @@ export const SAFE_TO_RUN_AGAIN: ReadonlySet<string> = new Set([
   "createOrderImport", // the report and the orders of the lines have ids made from the scope (imports.service.ts)
   "createPayment", // gestion.entry_keys (0098)
   "createRefund", // gestion.entry_keys (0098)
+  // SUI-08: core.store_masked_call finds the row of the same key: it rings nobody again and answers callUnknown, or the first answer.
+  "createOrderCall",
+  "createMissionCall",
   "proposeCreditNote", // gestion.entry_keys (0100)
   // The driver app keeps these two in its offline queue and sends them again: `answerLost` would block the queue behind them.
   "enterMissionCash", // the mission's entry exists: 409 `alreadyEntered`, nothing written, and the queue moves on

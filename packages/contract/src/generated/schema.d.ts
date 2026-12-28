@@ -3309,6 +3309,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/missions/{id}/calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Call the person at the stop (masked)
+         * @description SUI-08. Addition to the cahier. The platform rings the driver, then the person at the stop of their own mission (the sender on a pickup, the recipient on a delivery), while it is `accepted` or `arrived`, and joins them. Neither side gets the other's number. Refusals, nothing sent: 409 STATE_CONFLICT on `call`, `callClosed` (no leg is under way, or calls are off), `callLimit` (this side has asked 5 calls during this mission; a call that did not start does not count) or `noPhone` (one side has no number); 429 after 3 calls in a minute from one account. 503 PROVIDER_UNAVAILABLE on `call`: `callNotStarted` (certainly not placed, not counted; the same key may try again) or `callUnknown` (the call may still come, counted; the same key places no second call). A call lasts at most 10 minutes and is not recorded. The limits are PROVISIONAL, the cahier is silent.
+         */
+        post: operations["createMissionCall"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/missions/{id}/cash": {
         parameters: {
             query?: never;
@@ -3588,6 +3608,26 @@ export interface paths {
          * @description BO-04 ("modification avant enlèvement avec recalcul du prix"), DR06 (Ops, Agt, Log, Adm). Only the fields sent change; the others keep their stored value. Editable while the order is `received` or `confirmed` (PROVISIONAL: a `pickup_failed` order goes back to `confirmed` with `rescheduleOrder` first, which owns the new pickup window of that case). DR06: 403 ACCESS_DENIED when `logistics` edits a `received` order, preview included: it still waits for an agent. The price: when a price input changes (`service.code`, `parcel.type`, `parcel.parcels`, `parcel.fragile`, `parcel.packaging`, `parcel.declared_value_millimes`, or the zone of an address), it is computed again from the whole order as it would be after the change, with the grid in force on the day the order was created (R206) and the settings of today, line by line (R204). When no price input changes, the stored lines and total stay as they are, but for the night surcharge below. The surcharges (ADM4, R207, PROVISIONAL: the cahier does not say) are the exception to "the settings of today": the order keeps the `rain` and `demand` it was created with, and gains none. `night` follows the pickup slot: a new `sender.slot` that starts in the night hours adds it while it is on, one that starts outside them removes it, and an order that has it keeps its amount in another night slot. Only the `surcharge` line and the total then move. `surcharges` names them all before the change is accepted. CMD-10 (provisional, XA2): the order keeps its promo code. When the price is computed again, so is the discount, with the terms of that code, even when it has ended or was stopped since. Two steps on the same route: with `accepted_total_millimes: null` nothing is written and the answer (`applied: false`) shows the new price and the fields that would change; sent again with that total, the change is written (`applied: true`). Replay by state: while the order is editable, a body with a total that changes nothing answers 200 `applied: true` with `changed` empty and writes nothing (with a null total: `applied: false`, `changed` empty). What never changes here (PROVISIONAL, the cahier does not list the fields): the customer, the sender's phone (R102), the payment mode and the freight payer, the COD amounts (frozen at creation) and the number of parcels (their codes may be on labels already). The status does not change either: a `confirmed` order whose new address has no pin keeps its status and shows `address_unconfirmed: true`. When `service.code` changes away from `scheduled`, the stored delivery slot is cleared. A written change goes in the audit log (R805) with the names of the fields and both totals, never their values. A new recipient phone (R406, personal data): every link of the order sent before stops working (404, as an unknown link), the position the recipient shared is erased, and the recipient SMS of the creation goes to the new phone with a new link. `recipient.sms_locale` is the agent's choice of language (R903): it replaces the stored one, also a language the recipient picked on the link, and is listed in `changed` when it differs. Refusals, with nothing written: 409 STATE_CONFLICT on `status`, reason `notEditable` (any other status), or `missionOpen` (a pickup mission is proposed, accepted or arrived: Logistique, Opérations or Admin take it back first with `unassignMission`; PROVISIONAL); 422 RULE_REFUSED `quoteChanged` on `accepted_total_millimes` (not the total computed now), `outOfZone` or `addressUnconfirmed` on `sender.address` or `recipient.address` (R201), `slotInvalid` on `sender.slot` or `service.slot` (the rule of the slots of the create), `parcelCountChanged` on `parcel.parcels`, `tooHeavy` on `parcel.parcels.<i>.weight_g` (as the quote), and the cash ceiling reason of the create on `accepted_total_millimes` when the new price takes the cash of the order over the ceiling (`codAboveCeiling`), and, for an order paid on `account` whose new total is higher, the reasons of the payment on account on `accepted_total_millimes` (R104, R211, MER3): the increase alone is checked, `contractRequired`, `invoiceOverdue` or `creditLimitExceeded` (the increase passes what is left of the limit), also with a null total. The price and credit answer does not depend on the staff role that edits. A change that does not raise the total is never refused for credit (PROVISIONAL, cahier silent on edits).
          */
         patch: operations["editOrder"];
+        trace?: never;
+    };
+    "/v1/orders/{id}/calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Call the driver (masked)
+         * @description SUI-08. Addition to the cahier. The platform rings the signed-in customer (their verified phone, else the order's sender phone), then the driver of the delivery under way, and joins them. Neither side gets the other's number. Same scope and window as the chat. Refusals, nothing sent: 409 STATE_CONFLICT on `call`, `callClosed` (no leg is under way, or calls are off), `callLimit` (this side has asked 5 calls during this mission; a call that did not start does not count) or `noPhone` (one side has no number); 429 after 3 calls in a minute from one account. 503 PROVIDER_UNAVAILABLE on `call`: `callNotStarted` (certainly not placed, not counted; the same key may try again) or `callUnknown` (the call may still come, counted; the same key places no second call). A call lasts at most 10 minutes and is not recorded. The limits are PROVISIONAL, the cahier is silent.
+         */
+        post: operations["createOrderCall"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/orders/{id}/cancel": {
@@ -6924,6 +6964,11 @@ export interface components {
         };
         /** @description The address printed on the invoices of a company (FIN-01). Trimmed, a line break becomes a space; only spaces is 400 `invalid`. */
         BillingAddressInput: string | null;
+        /** @description The call was handed to the telephony provider. The caller's phone rings next. */
+        CallRequested: {
+            id: components["schemas"]["ResourceId"];
+            requested_at: components["schemas"]["UtcTimestamp"];
+        };
         /** @description Its content never changes and it is never deleted. No person, phone or address is ever given. */
         Campaign: {
             /** Format: date-time */
@@ -7928,6 +7973,8 @@ export interface components {
         };
         /** @description SUI-06. The driver of a delivery under way. `onTheWay` lasts from the departure (the driver accepts the delivery mission, LIV-05) until the mission ends (handed over, failed or taken back). Outside it every other field is null. Never the full name, the phone or an id. */
         DeliveryDriver: {
+            /** @description SUI-08. True when `POST /v1/orders/{id}/calls` can place a masked call now: calls are on and the delivery is under way. It never says whether a number exists. Always false on the recipient's link, which has no call. */
+            can_call: boolean;
             /** @description The pin of the delivery address of the order, null when it has none. Never the position the recipient shared for the driver. */
             destination: components["schemas"]["DeliveryPoint"] | null;
             /** @description The driver's first name (mockups C03 and D1). Null also when the driver's account is closed. */
@@ -9965,6 +10012,8 @@ export interface components {
         Mission: {
             /** @description The `occurred_at` of the `arrived` event, accepted only when it is not before the acceptance and not later than the server's reception time plus a skew setting (else 400). Null until then. The reference for the cancel fee and the wait (regles.md line 57). */
             arrived_at: components["schemas"]["UtcTimestamp"] | null;
+            /** @description SUI-08. True when `POST /v1/missions/{id}/calls` can place a masked call now: calls are on, the mission is `accepted` or `arrived` and its order has not ended. It never says whether a number exists. */
+            can_call: boolean;
             /** @description The cash the driver collects on this mission, in millimes. Null when there is none. The leg follows the payment of the order: `cashPickup` makes the pickup leg collect the order total, `cashDelivery` (port dû, R607) makes the delivery leg collect it. The delivery leg also collects the COD of the order's parcels that are not `canceled` (PRO-04, LIV-08, `OrderParcel.cod_millimes`, #187), so a delivery mission carries that COD plus the order total when the payment is `cashDelivery`; a pickup mission carries the order total when the payment is `cashPickup` and never a COD. Null when the sum is 0. */
             cash_to_collect_millimes: components["schemas"]["Money"] | null;
             /** @description The delivery place (the recipient's address). Same shape as `pickup`; see `kind`. */
@@ -20175,6 +20224,39 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    createMissionCall: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. 409 STATE_CONFLICT with the field `request` and the reason `answerLost` (#438): the first call with this key wrote something and its answer could not be kept; nothing is done again; read the list or the item before sending with a new key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["MissionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The provider took the call; the caller's phone rings next. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallRequested"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ProviderUnavailable"];
+        };
+    };
     enterMissionCash: {
         parameters: {
             query?: never;
@@ -20700,6 +20782,39 @@ export interface operations {
             409: components["responses"]["StateConflict"];
             422: components["responses"]["RuleRefused"];
             500: components["responses"]["InternalError"];
+        };
+    };
+    createOrderCall: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. 409 STATE_CONFLICT with the field `request` and the reason `answerLost` (#438): the first call with this key wrote something and its answer could not be kept; nothing is done again; read the list or the item before sending with a new key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["OrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The provider took the call; the caller's phone rings next. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallRequested"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ProviderUnavailable"];
         };
     };
     cancelOrder: {

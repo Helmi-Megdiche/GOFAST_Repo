@@ -258,7 +258,13 @@ async function fakeApi(
     if (found && method === "GET" && path.endsWith("/chat")) return ok(CLOSED_CHAT);
     // SUI-06: asked while an order is in transit.
     if (found && path.endsWith("/driver"))
-      return ok({ state: "none", first_name: null, position: null, destination: null });
+      return ok({
+        state: "none",
+        can_call: false,
+        first_name: null,
+        position: null,
+        destination: null,
+      });
     if (found && method === "GET" && path.endsWith("/rating"))
       return ok({
         state: "closed",

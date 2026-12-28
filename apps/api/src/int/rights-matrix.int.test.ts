@@ -39,6 +39,7 @@ import { driverApplicationsOptions } from "../driver-applications/wiring.ts";
 import { driverOptions } from "../driver/wiring.ts";
 import { meOptions } from "../me/wiring.ts";
 import { pushOptions } from "../push/wiring.ts";
+import { FakeCallBridge } from "../orders/call-bridge.ts";
 import { ordersOptions } from "../orders/wiring.ts";
 import { alertsOptions } from "../alerts/wiring.ts";
 import { auditOptions } from "../audit/wiring.ts";
@@ -143,7 +144,13 @@ beforeAll(async () => {
     pricingOptions({ ...deps, limitPerMinute: 10_000 }),
     addressSearchOptions(deps),
     // the guest wiring of main.ts (#181): without it createOrder answers 401 (orders.controller.ts:68)
-    ordersOptions({ ...deps, webUrl: WEB, guest: auth.csrf, proofs: { files: proofFiles } }),
+    ordersOptions({
+      ...deps,
+      webUrl: WEB,
+      guest: auth.csrf,
+      proofs: { files: proofFiles },
+      calls: { bridge: new FakeCallBridge() }, // SUI-08: on, so an allowed actor's call is a 201
+    }),
     meOptions(deps),
     pushOptions(deps),
     driverOptions({
@@ -734,6 +741,11 @@ const chatState = async (order: string) =>
         order,
       ])
     ).rows,
+  );
+const callState = async (order: string) =>
+  JSON.stringify(
+    (await q("select id, state from core.masked_calls where order_id = $1 order by id", [order]))
+      .rows,
   );
 const missionState = async (id: string) =>
   JSON.stringify(
@@ -1708,6 +1720,31 @@ const DEFS: Record<string, Def> = {
         body: { text: "Bonjour" },
         key: randomUUID(),
         snapshot: () => chatState(order),
+      };
+    },
+  },
+  createOrderCall: {
+    success: 201,
+    prepare: async (actor) => {
+      const { order } = await openChat(ownerOf(actor), "driver");
+      return {
+        method: "POST",
+        url: `/v1/orders/${order}/calls`,
+        key: randomUUID(),
+        snapshot: () => callState(order),
+      };
+    },
+  },
+  createMissionCall: {
+    success: 201,
+    prepare: async (actor) => {
+      const { d, order, mission } = await openChat(actors.individual!, "customer");
+      return {
+        method: "POST",
+        url: `/v1/missions/${mission}/calls`,
+        key: randomUUID(),
+        cookie: actor.role === "driver" ? d.cookie : undefined,
+        snapshot: () => callState(order),
       };
     },
   },

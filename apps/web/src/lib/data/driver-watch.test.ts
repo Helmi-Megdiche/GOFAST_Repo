@@ -8,6 +8,7 @@ const on = (ageMs = 0, lat = 36.8): DeliveryDriverView => ({
   firstName: "Sami",
   position: { lat, lng: 10.18, atUtc: new Date(Date.now() - ageMs).toISOString() },
   destination: null,
+  canCall: false,
 });
 
 /** The part of `document` the watch uses. */

@@ -642,6 +642,8 @@ export const ROWS: Row[] = [
       read("getOrderChat"),
       write("readOrderChat"),
       write("sendOrderChatMessage"),
+      // SUI-08: the masked call to the driver of their own order.
+      write("createOrderCall"),
     ],
   },
   {
@@ -753,6 +755,8 @@ export const ROWS: Row[] = [
       read("getMissionChat"),
       write("readMissionChat"),
       write("sendMissionChatMessage"),
+      // SUI-08: the masked call to the person at the stop of their own mission.
+      write("createMissionCall"),
     ],
   },
   {

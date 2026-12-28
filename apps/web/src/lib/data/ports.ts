@@ -1,3 +1,4 @@
+import type { CallResult } from "./call";
 import type { NewsItem } from "./news";
 import type { OrderChatView, SendChatResult } from "./chat";
 import type { Pin } from "@fastgo/domain";
@@ -277,6 +278,11 @@ export interface OrdersPort {
    * another refusal reads as none. A cut, a 429 or a 5xx throws: the read failed.
    */
   getOrderDriver(session: Session, code: string): Promise<DeliveryDriverView | null>;
+  /**
+   * SUI-08: asks for a masked call with the driver: this person's phone rings first. `key` is the Idempotency-Key of this request.
+   * Never throws.
+   */
+  callDriver(session: Session, code: string, key: string): Promise<CallResult>;
   /**
    * ESP-07: the chat with the driver of one order. Null and refusals as getOrderDriver; another
    * refusal reads as a closed chat with nothing in it.

@@ -223,7 +223,7 @@ Disallow: /
 		not {
 			header !Sec-Fetch-Site
 			expression `{header.Authorization}.matches("^Bearer [A-Za-z0-9_-]{1,100}$") && !{header.Connection}.matches("(?i)(^|,)[[:blank:]]*(authorization|sec-websocket-protocol)[[:blank:]]*(,|$)")`
-			vars_regexp {path} "^/v1/(?:driver/(?:session|pin|duty|planning|unavailable-days|vehicle|history(?:/[0-9-]+)?)|missions(?:/[A-Za-z0-9_-]+/(?:accept|refuse|events|photos|cash|chat|chat/messages|chat/read))?|cash-sessions(?:/[A-Za-z0-9_-]+(?:/(?:handover|confirm))?)?|devices(?:/[A-Za-z0-9_-]+)?|parcels/[A-Za-z0-9_-]+/(?:proofs|validation-requests)|positions)$"
+			vars_regexp {path} "^/v1/(?:driver/(?:session|pin|duty|planning|unavailable-days|vehicle|history(?:/[0-9-]+)?)|missions(?:/[A-Za-z0-9_-]+/(?:accept|refuse|events|photos|cash|chat|chat/messages|chat/read|calls))?|cash-sessions(?:/[A-Za-z0-9_-]+(?:/(?:handover|confirm))?)?|devices(?:/[A-Za-z0-9_-]+)?|parcels/[A-Za-z0-9_-]+/(?:proofs|validation-requests)|positions)$"
 		}
 		not {
 			header !Sec-Fetch-Site
