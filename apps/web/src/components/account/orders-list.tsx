@@ -387,7 +387,7 @@ function Results({
                   <Td label={t("columns.status")} className={tight}>
                     {merchant && (row.priceToAnswer || row.deliveryFailed) ? (
                       <span className="flex flex-col items-start gap-1 @max-cards:items-end">
-                        <OrderStatusBadge status={row.status} />
+                        <OrderStatusBadge status={row.status} returning={row.returning} />
                         {row.deliveryFailed ? (
                           <Badge tone="warning" icon="warn">
                             {parcel("delivery_failed")}
@@ -400,7 +400,7 @@ function Results({
                         ) : null}
                       </span>
                     ) : (
-                      <OrderStatusBadge status={row.status} />
+                      <OrderStatusBadge status={row.status} returning={row.returning} />
                     )}
                   </Td>
                   <Td label={t("columns.date")} className={cn(tight, dateFolded)}>

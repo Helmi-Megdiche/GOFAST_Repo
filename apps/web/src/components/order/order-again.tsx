@@ -86,7 +86,7 @@ export function OrderAgain({ order, inApp = false }: { order: OrderDetail; inApp
   }
 
   return (
-    <div className={cn("flex flex-col gap-2", !inApp && "max-w-full min-w-0 items-start")}>
+    <div className={cn("flex flex-col gap-2", !inApp && "min-w-0")}>
       <Button
         size={inApp ? "lg" : undefined}
         fullWidth={inApp}

@@ -696,7 +696,7 @@ test("S5 N1 (GH-159): C03 says fragile, and a canceled order does not read 0 par
   const api = await fakeApi(page);
   api.state.order = order({ fragile: true });
   await page.goto(`/fr/compte/commandes/${CODE}`);
-  await expect(page.getByText("1 colis, fragile")).toBeVisible();
+  await expect(page.getByText("1 colis, fragile").filter({ visible: true })).toHaveCount(1);
 
   const canceled = await fakeApi(page);
   canceled.state.order = order({
@@ -706,7 +706,12 @@ test("S5 N1 (GH-159): C03 says fragile, and a canceled order does not read 0 par
     parcels: [{ ...order().parcels[0]!, status: "canceled" }],
   });
   await page.goto(`/fr/compte/commandes/${CODE}`);
-  await expect(page.getByText(/\b1 colis\b/).first()).toBeVisible();
+  await expect(
+    page
+      .getByText(/\b1 colis\b/)
+      .filter({ visible: true })
+      .first(),
+  ).toBeVisible();
   await expect(page.getByText(/\b0 colis\b/)).toHaveCount(0);
 });
 

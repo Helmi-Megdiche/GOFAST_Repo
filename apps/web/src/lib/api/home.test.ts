@@ -179,7 +179,25 @@ describe("api home adapter (C01, GH-149)", () => {
       totalMillimes: 12500,
       codTotalMillimes: 0,
       parcelCount: 2,
+      returning: 0,
     });
+  });
+
+  it("R501: counts the parcels that go back once nothing is left to deliver", async () => {
+    const parcels = [parcel(), parcel({ id: "p2", index: 2 })];
+    const { home } = setup({
+      open: () =>
+        page([
+          order({
+            status: "in_transit",
+            parcels: [
+              { ...parcels[0]!, status: "handed_over" },
+              { ...parcels[1]!, status: "returning" },
+            ],
+          }),
+        ]),
+    });
+    expect((await home.getDashboard(SESSION)).inProgress[0]!.returning).toBe(1);
   });
 
   it("passes an ETA the API gives and has no etaUtc key when it is null (RV-28)", async () => {

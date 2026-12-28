@@ -1581,6 +1581,7 @@
       "returned": "Issue de la livraison : {outcome}. Le détail par colis suit.",
       "lost": "Issue de la livraison : {outcome}. Le détail par colis suit.",
       "canceled": "Votre commande est annulée",
+      "delivery_failed": "{count, plural, one {Nous n'avons pas pu livrer votre colis} other {Nous n'avons pas pu livrer tous vos colis}}",
       "returning": "{count, plural, one {Le colis repart chez l'expéditeur} other {Les colis repartent chez l'expéditeur}}"
     },
     "list": {

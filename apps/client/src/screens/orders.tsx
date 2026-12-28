@@ -239,7 +239,7 @@ function Row({ row }: { row: OrderRow }) {
             {row.recipientName === CLOSED_ACCOUNT_NAME ? account("closedName") : row.recipientName}
           </bdi>
           <span className="flex flex-wrap gap-x-3 text-sm text-muted">
-            {row.status === "in_transit" && row.etaUtc ? (
+            {row.status === "in_transit" && row.etaUtc && !row.returning ? (
               <span>
                 <Arrives at={row.etaUtc} />
               </span>
@@ -252,7 +252,7 @@ function Row({ row }: { row: OrderRow }) {
             )}
           </span>
         </span>
-        <OrderStatusBadge status={row.status} />
+        <OrderStatusBadge status={row.status} returning={row.returning} />
       </Link>
     </li>
   );

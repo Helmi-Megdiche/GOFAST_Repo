@@ -32,6 +32,7 @@ import type { DeliveryDriverView } from "@/lib/data/delivery-driver";
 import { CLOSED_ACCOUNT_NAME } from "@/lib/data/order-model";
 import { parcelSummary } from "@/lib/data/order-summary";
 import { FINAL_ORDER_STATES } from "@/lib/data/states";
+import { returningCount } from "@/lib/order/progress";
 import { ScreenHeader, UNDER_CLOCK } from "~/components/screen-header";
 import { backStepWhenDirect } from "~/lib/back";
 
@@ -109,7 +110,8 @@ function Running({ order, driver, onChanged }: Props & { driver: DeliveryDriverV
   const t = useTranslations("orders.detail");
   const chat = useRef<(() => void) | null>(null);
   const [chatShown, setChatShown] = useState(false);
-  const eta = order.status === "pickup_failed" ? null : order.etaUtc;
+  const returning = returningCount(order.parcels.map((parcel) => parcel.status));
+  const eta = order.status === "pickup_failed" || returning ? null : order.etaUtc;
   const firstName = driver?.state === "onTheWay" ? driver.firstName : null;
   const words = useTranslations();
   return (
@@ -125,7 +127,7 @@ function Running({ order, driver, onChanged }: Props & { driver: DeliveryDriverV
         ) : (
           <span />
         )}
-        <OrderStatusBadge status={order.status} />
+        <OrderStatusBadge status={order.status} returning={returning} />
       </div>
       {order.lossReported ? <Alert tone="warning">{t("lossReported")}</Alert> : null}
       {firstName ? (

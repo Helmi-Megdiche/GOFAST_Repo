@@ -1,4 +1,5 @@
 import type { CallResult } from "@/lib/data/call";
+import { returningCount } from "@/lib/order/progress";
 import { NEWS_ORDERS, newsOf } from "../data/news";
 import { exceedsWeightTolerance, isValidTrackingCode, normalizeTrackingCode } from "@fastgo/domain";
 import type { Locale } from "@fastgo/i18n";
@@ -60,6 +61,7 @@ export const rowOf = (order: ApiOrder): OrderRow => ({
   codTotalMillimes: order.cod_total_millimes,
   ...(order.weight_price?.status === "pending" ? { priceToAnswer: true } : {}),
   ...(order.parcels.some((p) => p.status === "delivery_failed") ? { deliveryFailed: true } : {}),
+  returning: returningCount(order.parcels.map((p) => p.status)),
 });
 
 /** Every page of the list, or of the orders in `status` only, or of those created `from` to `to`. */

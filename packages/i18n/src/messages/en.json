@@ -1581,6 +1581,7 @@
       "returned": "Delivery outcome: {outcome}. Details per parcel follow.",
       "lost": "Delivery outcome: {outcome}. Details per parcel follow.",
       "canceled": "Your order is canceled",
+      "delivery_failed": "{count, plural, one {We could not deliver your parcel} other {We could not deliver all your parcels}}",
       "returning": "{count, plural, one {The parcel is going back to the sender} other {The parcels are going back to the sender}}"
     },
     "list": {

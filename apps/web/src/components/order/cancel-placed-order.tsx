@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Alert, Button, Dialog } from "@fastgo/ui";
+import { Alert, Button, cn, Dialog } from "@fastgo/ui";
 import { Money } from "@/components/money";
 import { Link } from "@/i18n/navigation";
 import {
@@ -39,11 +39,14 @@ export function CancelPlacedOrder({
   code,
   offer,
   guarded = false,
+  row = false,
   onChanged,
 }: {
   code: string;
   offer: CancelOffer;
   guarded?: boolean;
+  /** One line of the card of actions (C03). */
+  row?: boolean;
   onChanged: () => void;
 }) {
   const t = useTranslations("orders.cancel");
@@ -76,6 +79,14 @@ export function CancelPlacedOrder({
   ) : null;
 
   if (offer.option === "claimOnly" || problem === "claimOnly") {
+    // A line of the card, and not a coloured box: nothing went wrong here.
+    if (row)
+      return (
+        <p className="flex flex-col gap-1 px-[18px] py-3 text-sm text-muted">
+          {t("claimOnly")}
+          {claim}
+        </p>
+      );
     return (
       <Alert tone="info" className="max-w-full">
         <span className="flex min-w-0 flex-col gap-1">
@@ -152,10 +163,11 @@ export function CancelPlacedOrder({
   const travel = travelLine();
 
   return (
-    <>
-      <div className="flex flex-col items-start gap-2">
+    <div className="min-w-0">
+      <div className={cn("flex flex-col gap-2", !row && "items-start")}>
         <Button
-          variant="secondary"
+          variant={row ? "row" : "secondary"}
+          className={row ? "text-danger" : undefined}
           aria-disabled={busy || undefined}
           onClick={() => {
             if (busy) return;
@@ -190,7 +202,7 @@ export function CancelPlacedOrder({
           {travel ? <p>{travel}</p> : null}
         </div>
       </Dialog>
-    </>
+    </div>
   );
 }
 

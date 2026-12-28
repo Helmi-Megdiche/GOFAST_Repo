@@ -158,7 +158,9 @@ test("ESP-03 C01: the name, both lists and the amount due come from the API", as
   await expect(page.getByText("Bonjour Nour", { exact: true })).toBeVisible();
   await expect(inProgress(page).getByText(OPEN_CODE)).toBeVisible();
   await expect(inProgress(page).getByText("1 colis")).toBeVisible();
-  await expect(inProgress(page).getByRole("listitem")).toHaveCount(1);
+  // H4: the only order in progress is the large card, with no line below.
+  await expect(inProgress(page).locator("[data-tone]")).toHaveCount(1);
+  await expect(inProgress(page).getByRole("listitem")).toHaveCount(0);
   await expect(inProgress(page).getByText("Arrivée estimée")).toHaveCount(0);
   await expect(lastDeliveries(page).getByRole("row")).toHaveCount(2); // header + 1
   await expect(lastDeliveries(page).getByRole("link", { name: DONE_CODE })).toBeVisible();

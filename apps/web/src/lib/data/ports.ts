@@ -92,7 +92,7 @@ export type OrderConfirmation = {
 export type HomeDashboard = {
   /** First name only, for the greeting. */
   firstName: string;
-  /** `etaUtc` absent: the line is not shown (api, no time yet). null: shown as pending. */
+  /** `etaUtc` absent or null: no time yet, the card says the sentence of the status. */
   inProgress: (OrderRow & { parcelCount: number; etaUtc?: string | null })[];
   /** The last three orders that ended (not canceled), newest first. */
   lastDeliveries: OrderRow[];

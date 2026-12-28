@@ -164,6 +164,7 @@ describe("api orders adapter, list (GET /v1/orders)", () => {
         createdAt: "2026-11-10T08:00:00Z",
         totalMillimes: 12500,
         codTotalMillimes: 0,
+        returning: 0,
       },
     ]);
     expect(page).toMatchObject({ total: 1, accountTotal: 1, pages: 1, page: 1 });

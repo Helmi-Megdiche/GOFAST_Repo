@@ -1,3 +1,4 @@
+import { returningCount } from "@/lib/order/progress";
 import { exceedsWeightTolerance, normalizeTrackingCode, weightToleranceG } from "@fastgo/domain";
 import type { Locale } from "@fastgo/i18n";
 import { findById } from "./accounts";
@@ -105,6 +106,7 @@ const rowOf = (order: StoredOrder): OrderRow => {
   return {
     ...(order.weightPrice?.status === "pending" ? { priceToAnswer: true } : {}),
     ...(parcels.some((p) => p.status === "delivery_failed") ? { deliveryFailed: true } : {}),
+    returning: returningCount(parcels.map((p) => p.status)),
     code: order.code,
     recipientName: order.recipient.name,
     service: order.service,

@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { LOCALES, VIEWPORTS, axe, checkPage, openForm } from "./helpers";
 import { chooseStandard, fillParcel, fillRecipient, fillSender, start } from "./flow";
 import { expect, test } from "./texts";
@@ -150,9 +150,10 @@ test.describe("C01 dashboard", () => {
     await expect(page.getByText("Bonjour Sami")).toBeVisible();
     const inProgress = page.locator('[data-slot="inProgress"]');
     await expect(inProgress.getByText("FG-5A1R-0001")).toBeVisible();
-    await expect(
-      inProgress.getByRole("link", { name: /Voir le détail de la commande FG-5A1R-0001/ }),
-    ).toHaveAttribute("href", "/fr/compte/commandes/FG-5A1R-0001");
+    await expect(inProgress.getByRole("link", { name: /FG-5A1R-0001/ })).toHaveAttribute(
+      "href",
+      "/fr/compte/commandes/FG-5A1R-0001",
+    );
     const last = page.locator('[data-slot="lastDeliveries"]');
     await expect(last.getByRole("row")).toHaveCount(4); // header + 3
     // The unpaid and the partly paid invoice (ESP-05): the same 29 DT as on C04 (RV-15).
@@ -160,6 +161,23 @@ test.describe("C01 dashboard", () => {
     await expect(page.locator('[data-slot="toSettle"]')).toContainText("Montant restant à régler");
     await page.goto("/fr/compte/factures");
     await expect(page.locator("main")).toContainText("29,000 TND");
+  });
+
+  test("H4: the order that needs an answer is the large card, the others are lines below", async ({
+    page,
+  }) => {
+    await signInAs(page, CUSTOMER);
+    const inProgress = page.locator('[data-slot="inProgress"]');
+    const hero = inProgress.locator("[data-tone]");
+    await expect(hero).toHaveCount(1);
+    // A failed pickup or delivery comes before the orders on the road.
+    await expect(hero).toHaveAttribute("data-tone", "warning");
+    const code = (await hero.locator(".font-mono").innerText()).trim();
+    await expect(
+      hero.getByRole("link", { name: `Voir le détail de la commande ${code}` }),
+    ).toHaveAttribute("href", `/fr/compte/commandes/${code}`);
+    await expect(inProgress.getByRole("listitem").filter({ hasText: code })).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Bonjour Sami");
   });
 
   test("a customer with nothing to pay sees 0 and is up to date", async ({ page }) => {
@@ -332,6 +350,102 @@ test.describe("C03 order detail", () => {
     // Names and addresses only: no phone number anywhere on the page.
     expect(await page.locator("main").innerText()).not.toMatch(/\+216|\b\d{2} \d{3} \d{3}\b/);
   });
+
+  test("H3: on a phone the status comes first, then the steps, then what can be done", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await signInAs(page, CUSTOMER);
+    await page.goto(orderUrl("FG-5A1C-0002"));
+    const hero = page.locator("main [data-tone]").first();
+    await expect(hero).toContainText("FG-5A1C-0002");
+    const top = async (target: Locator) => (await target.boundingBox())!.y;
+    const steps = page.getByRole("list", { name: "Historique de la commande" });
+    // The step to come is named, in grey, at the end.
+    await expect(steps.getByRole("listitem").last()).toHaveText("Livrée");
+    const cancel = page.getByRole("button", { name: "Annuler la commande" });
+    expect(await top(hero)).toBeLessThan(await top(steps));
+    expect(await top(steps)).toBeLessThan(await top(cancel));
+    await expect(page.getByText("[HEURE]")).toHaveCount(0);
+  });
+
+  /** The parcels of an order in the given states, and the order in its own, as the back-office would leave them. */
+  const setStates = async (page: Page, code: string, status: string, parcels: string[]) => {
+    await patchRow(page, "fg.mock.accountOrders", code, { status });
+    await page.evaluate(
+      ([order, states]) => {
+        const all = JSON.parse(localStorage.getItem("fg.mock.parcels") ?? "{}") as Record<
+          string,
+          { orderCode: string; status: string }
+        >;
+        const own = Object.values(all).filter((row) => row.orderCode === order);
+        if (own.length !== states.length) throw new Error(`${own.length} parcels in ${order}`);
+        own.forEach((row, index) => (row.status = states[index]!));
+        localStorage.setItem("fg.mock.parcels", JSON.stringify(all));
+      },
+      [code, parcels] as const,
+    );
+  };
+
+  for (const state of [
+    {
+      name: "a failed delivery, one of two parcels",
+      order: "in_transit",
+      parcels: ["in_transit", "delivery_failed"],
+      tone: "warning",
+      title: "Nous n'avons pas pu livrer tous vos colis",
+      next: "Livrée",
+    },
+    {
+      name: "a failed pickup",
+      order: "pickup_failed",
+      parcels: ["to_collect", "to_collect"],
+      tone: "warning",
+      title: "La collecte n'a pas pu se faire",
+      next: "Livrée",
+    },
+    {
+      name: "one parcel on the road, one going back",
+      order: "in_transit",
+      parcels: ["in_transit", "returning"],
+      tone: "way",
+      title: null,
+      next: "Livrée en partie",
+    },
+    {
+      name: "R501 every parcel going back to the sender",
+      order: "in_transit",
+      parcels: ["returning", "returning"],
+      tone: "quiet",
+      title: "Les colis repartent chez l'expéditeur",
+      next: "Rendue",
+    },
+    {
+      name: "R501 one parcel delivered, the other going back",
+      order: "in_transit",
+      parcels: ["handed_over", "returning"],
+      tone: "quiet",
+      title: "Le colis repart chez l'expéditeur",
+      next: "Livrée en partie",
+    },
+  ])
+    test(`H3: the status card of ${state.name}`, async ({ page }) => {
+      await signInAs(page, CUSTOMER);
+      // The page writes the mock tables when it first reads them.
+      await expect(page.locator('[data-slot="inProgress"] [data-tone]')).toBeVisible();
+      await setStates(page, "FG-5A1Z-0012", state.order, state.parcels);
+      await page.goto(orderUrl("FG-5A1Z-0012"));
+      const hero = page.locator("main [data-tone]").first();
+      await expect(hero).toHaveAttribute("data-tone", state.tone);
+      if (state.title) await expect(hero.getByRole("heading")).toHaveText(state.title);
+      const steps = page.getByRole("list", { name: "Historique de la commande" });
+      await expect(steps.getByRole("listitem").last()).toHaveText(state.next);
+      if (state.tone === "quiet") {
+        await expect(hero).toContainText("Retour");
+        await expect(hero).not.toContainText("En route");
+      }
+      expect(await axe(page), "axe violations").toEqual([]);
+    });
 
   test("R208: both weights, and a notice only when the gap is above the tolerance", async ({
     page,

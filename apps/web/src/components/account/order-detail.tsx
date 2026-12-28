@@ -27,13 +27,13 @@ import type { OrderDetail, OrderDetailResult, ParcelView } from "@/lib/data/acco
 import { ordersPort, profilePort } from "@/lib/data";
 import { FINAL_ORDER_STATES } from "@/lib/data/states";
 import { watchOrder } from "@/lib/data/order-watch";
-import { ArrivalTime } from "@/components/arrival-time";
 import { formatKg } from "@fastgo/domain";
 import { ORDER_SPACES, type OrderSpace } from "@/lib/account/order-space";
 import { CallDriver } from "@/components/call/call-driver";
 import { OrderChatCard } from "@/components/chat/order-chat-card";
 import { OrderRatingCard } from "@/components/rating/order-rating-card";
-import { OrderStatusBadge } from "./order-status";
+import { comingStep, returningCount } from "@/lib/order/progress";
+import { OrderHero } from "@/components/order/order-hero";
 import { OrderAgain } from "@/components/order/order-again";
 import { PromoCodeText } from "@/components/order/promo-code";
 import { RepeatOrder } from "@/components/recurring/repeat-order";
@@ -174,7 +174,9 @@ function DriverRow({
 export function useOrderDriver(order: OrderDetail | null, onOver: () => Promise<boolean>) {
   return useDeliveryDriver({
     id: order?.code ?? "",
-    active: order?.status === "in_transit",
+    active:
+      order?.status === "in_transit" &&
+      returningCount(order.parcels.map((parcel) => parcel.status)) === 0,
     read: async () => {
       const session = getSession();
       return session && order ? ordersPort().getOrderDriver(session, order.code) : NO_DRIVER;
@@ -194,99 +196,79 @@ function Found({
   onChanged: () => void;
   onDeliveryOver: () => Promise<boolean>;
 }) {
-  const { base, claims, merchant } = ORDER_SPACES[space];
+  const { base, merchant } = ORDER_SPACES[space];
   const m = useTranslations("merchantOrders");
-  const locale = useLocale() as Locale;
   const t = useTranslations("orders.detail");
   const o = useTranslations("offers");
-  const p = useTranslations("placeholders");
+  const failure = useTranslations("parcels.failure");
   const driver = useOrderDriver(order, onDeliveryOver);
-  const final = FINAL_ORDER_STATES.includes(order.status);
-  const showEta = !final && order.status !== "pickup_failed";
   const { count, fragile } = parcelSummary(order.parcels);
+  const summary = t("summary", {
+    service: o(`${order.service}.name`),
+    count,
+    fragile: fragile ? "yes" : "no",
+  });
+  const statuses = order.parcels.map((parcel) => parcel.status);
+  // R503: a parcel that waits for a decision. One that left again is under way like the others.
+  const failed = order.parcels.filter((parcel) => parcel.status === "delivery_failed");
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4 sm:gap-6">
       <Link
         href={base}
         className="flex items-center gap-1.5 self-start text-sm font-semibold text-orange-dark"
       >
-        {merchant ? <Icon name="al" size="sm" /> : null}
+        <Icon name="al" size="sm" />
         {merchant ? m("title") : t("back")}
       </Link>
 
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex min-w-0 flex-col gap-1">
-          <Ltr mono className="text-2xl font-semibold text-ink">
-            {order.code}
-          </Ltr>
-          <p className="text-muted">
-            {t("summary", {
-              service: o(`${order.service}.name`),
-              count,
-              fragile: fragile ? "yes" : "no",
-            })}
-          </p>
-        </div>
-        <div className="flex min-w-0 max-w-full flex-wrap items-start gap-3">
-          {order.slipHref ? (
-            <ApiFileButton
-              href={order.slipHref(locale)}
-              fileName={`${order.code}.pdf`}
-              variant="secondary"
-            >
-              <Icon name="dl" />
-              {t("slip")}
-            </ApiFileButton>
-          ) : null}
-          {featureAvailable(profilePort(), "claims") ? (
-            <Button
-              as={Link}
-              href={{ pathname: `${claims}/nouvelle`, query: { commande: order.code } }}
-              variant="secondary"
-            >
-              <Icon name="warn" />
-              {t("report")}
-            </Button>
-          ) : null}
-          <CancelPlacedOrder
-            code={order.code}
-            offer={order.cancelOffer}
-            guarded
-            onChanged={onChanged}
-          />
-          <OrderAgain order={order} />
-          <RepeatOrder order={order} space={space} />
-        </div>
+      {/* On a phone the status comes first: its card carries the number and this line. */}
+      <div className="hidden min-w-0 flex-col gap-1 sm:flex">
+        <Ltr mono className="self-start text-2xl font-semibold text-ink">
+          {order.code}
+        </Ltr>
+        <p className="text-muted">{summary}</p>
       </div>
 
-      {order.status === "canceled" ? <CanceledNotice cancel={order.cancel} /> : null}
-
-      {merchant ? <WeightPriceCard order={order} onChanged={onChanged} /> : null}
-
-      <OrderRatingCard key={order.code} order={order} onChanged={onChanged} />
-
-      <div className="grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_340px]">
-        <Card className="flex min-w-0 flex-col gap-5">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              {showEta ? (
-                <>
-                  <p className="text-sm text-muted">{t("eta")}</p>
-                  <p className="font-display text-[44px] leading-tight font-bold">
-                    {order.etaUtc ? <ArrivalTime value={order.etaUtc} /> : p("time")}
-                  </p>
-                </>
-              ) : null}
-            </div>
-            <OrderStatusBadge status={order.status} />
-          </div>
+      <div className="grid items-start gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="flex min-w-0 flex-col gap-4">
+          <OrderHero
+            status={order.status}
+            code={<span className="sm:hidden">{order.code}</span>}
+            etaUtc={order.etaUtc}
+            deliveryFailed={failed.length > 0}
+            returning={returningCount(statuses)}
+            parcelCount={count}
+            ended={{
+              parcelStatuses: statuses,
+              history: order.timeline.filter((entry) => entry.kind === "order"),
+            }}
+          >
+            {failed.map((parcel) =>
+              parcel.failureReason ? (
+                <p key={parcel.index} className="text-sm">
+                  {t.rich("timeline.deliveryFailed", {
+                    n: () => <Ltr>{parcel.index}</Ltr>,
+                    reason: failure(parcel.failureReason),
+                  })}
+                </p>
+              ) : null,
+            )}
+            <p className="text-sm text-muted sm:hidden">{summary}</p>
+          </OrderHero>
           {order.lossReported ? <Alert tone="warning">{t("lossReported")}</Alert> : null}
-          <DriverRow driver={driver} code={order.code} onClosed={onChanged} />
-          <DriverBlock driver={driver} />
-          <OrderTimeline order={order} driver={driver} />
-        </Card>
+          {order.status === "canceled" ? <CanceledNotice cancel={order.cancel} /> : null}
+          {merchant ? <WeightPriceCard order={order} onChanged={onChanged} /> : null}
+          <OrderRatingCard key={order.code} order={order} onChanged={onChanged} />
+          <Card className="flex min-w-0 flex-col gap-5">
+            <DriverRow driver={driver} code={order.code} onClosed={onChanged} />
+            <DriverBlock driver={driver} />
+            <OrderTimeline order={order} driver={driver} />
+          </Card>
+        </div>
 
-        <div className="flex flex-col gap-4">
+        <div className="flex min-w-0 flex-col gap-4">
+          <OrderAgain order={order} />
+          <OrderActions order={order} space={space} onChanged={onChanged} />
           <RouteCard order={order} />
           <PriceCard order={order} merchant={merchant} />
           <SenderCashReceipt order={order} onRetry={onChanged} />
@@ -321,6 +303,63 @@ function Found({
   );
 }
 
+/** What can be done with this order: one line each, "Annuler la commande" last. */
+function OrderActions({
+  order,
+  space,
+  onChanged,
+}: {
+  order: OrderDetail;
+  space: OrderSpace;
+  onChanged: () => void;
+}) {
+  const locale = useLocale() as Locale;
+  const t = useTranslations("orders.detail");
+  return (
+    <Card
+      flush
+      as="ul"
+      className="[&>li:empty]:hidden [&>li:not(:first-child)]:border-t [&>li:not(:first-child)]:border-line"
+    >
+      {order.slipHref ? (
+        <li>
+          <ApiFileButton href={order.slipHref(locale)} fileName={`${order.code}.pdf`} variant="row">
+            <Icon name="dl" />
+            {t("slip")}
+          </ApiFileButton>
+        </li>
+      ) : null}
+      {featureAvailable(profilePort(), "claims") ? (
+        <li>
+          <Button
+            as={Link}
+            href={{
+              pathname: `${ORDER_SPACES[space].claims}/nouvelle`,
+              query: { commande: order.code },
+            }}
+            variant="row"
+          >
+            <Icon name="warn" />
+            {t("report")}
+          </Button>
+        </li>
+      ) : null}
+      <li>
+        <RepeatOrder order={order} space={space} row />
+      </li>
+      <li>
+        <CancelPlacedOrder
+          code={order.code}
+          offer={order.cancelOffer}
+          guarded
+          row
+          onChanged={onChanged}
+        />
+      </li>
+    </Card>
+  );
+}
+
 export function OrderTimeline({
   order,
   driver,
@@ -333,6 +372,10 @@ export function OrderTimeline({
   const failure = useTranslations("parcels.failure");
   const d = useTranslations("driverTracking");
   const final = FINAL_ORDER_STATES.includes(order.status);
+  const coming = comingStep(
+    order.status,
+    order.parcels.map((parcel) => parcel.status),
+  );
   const timeline = [...order.timeline].reverse();
   return (
     <Timeline aria-label={t("history")}>
@@ -370,6 +413,11 @@ export function OrderTimeline({
           </span>
         </TimelineItem>
       ))}
+      {coming === null ? null : (
+        <TimelineItem state="todo" className="text-muted">
+          {status(coming)}
+        </TimelineItem>
+      )}
     </Timeline>
   );
 }
