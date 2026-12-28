@@ -268,8 +268,12 @@ describe("GH-205 LIV-01: sign-in, cookie (the iPhone PWA) and bearer (Android)",
     expect((await call("GET", "/v1/driver/session", { cookie: token })).statusCode).toBe(401);
     const c = cookieOf(await signIn(d.deviceId));
     expect((await call("GET", "/v1/driver/session", { bearer: c })).statusCode).toBe(401);
-    // a malformed Bearer is no session, the cookie is not tried instead
-    for (const authorization of ["Bearer ", "Bearer a b", "bearer abc", "Token abc", "Basic", ""])
+    // a dead or malformed Bearer is no session, the cookie is not tried instead
+    const dead = `Bearer ${"a".repeat(43)}`; // well formed, of no session
+    for (const authorization of [
+      dead,
+      ...["Bearer ", "Bearer a b", "bearer abc", "Token abc", "Basic", ""],
+    ])
       expect(
         (await call("GET", "/v1/driver/session", { cookie: c, headers: { authorization } }))
           .statusCode,

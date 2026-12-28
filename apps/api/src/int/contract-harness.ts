@@ -603,7 +603,7 @@ async function specFor(headers: string[]): Promise<string> {
   return file;
 }
 
-/** The operations of a run that only ever answered 401 or 403. Schemathesis warns about them and still passes: both are in the contract. */
+/** The operations that Schemathesis warns about because (nearly) every answer was 401 or 403. It passes them: both are in the contract. */
 function refusedOnly(output: string): string[] {
   const warning = /returned only 401\/403 responses\n([\s\S]*?)💡/.exec(output)?.[1] ?? "";
   return [...warning.matchAll(/^ +- (.+)$/gm)].map((m) => m[1]!.trim());

@@ -35,8 +35,8 @@ describe("Schemathesis against the contract: drivers, their phones, missions and
 
   // GH-205: the signed-in driver routes with `Authorization: Bearer` (the Android app), then the phones as Logistique with the cookie.
   // A deleteDevice id made by Schemathesis is 404 (documented); the fixed header means no request lacks the session, so
-  // `negative_data_rejection` is off like for the order routes. A broken bearer
-  // beside a valid cookie is in driver-signin.int.test.ts.
+  // `negative_data_rejection` is off like for the order routes. A dead bearer beside
+  // a valid cookie is in driver-signin.int.test.ts.
   // With a driver of its own: listDevices gives deleteDevice the real id of the phone, and removing it ends the session.
   it("finds no difference on the driver session and the phones, signed in with the bearer", async () => {
     await schemathesis(
@@ -72,7 +72,7 @@ describe("Schemathesis against the contract: drivers, their phones, missions and
   });
   // GH-205 DA3: the mission routes with the bearer. A mission id made by Schemathesis is 404 (documented, as another driver's); the
   // seeded driver has a live offer and an accepted leg, so the list answers 200 with rows. Accept, refuse and event answer the
-  // documented 409/422 on state the generator cannot know, so `positive_data_acceptance` is off;
+  // documented 409/422 on state the generator cannot know, so `positive_data_acceptance` is off.
   it("finds no difference on the driver mission routes, signed in with the bearer", async () => {
     await asDriver([
       "listMissions",
