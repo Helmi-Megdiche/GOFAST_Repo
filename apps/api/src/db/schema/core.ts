@@ -1342,7 +1342,7 @@ export const emailSends = core.table("email_sends", {
   sentAt: timestamp("sent_at", { withTimezone: true }).notNull(),
 });
 
-/** #733 (0204): one row per SMS that left or may have, to stay under the platform's daily ceiling. No phone; the worker only. */
+/** #733 (0205): one row per SMS that left or may have, to stay under the platform's daily ceiling. No phone; the worker only. */
 export const smsSends = core.table("sms_sends", {
   id: uuid("id").primaryKey().defaultRandom(),
   kind: text("kind", { enum: ["code", "notice", "campaign"] }).notNull(),

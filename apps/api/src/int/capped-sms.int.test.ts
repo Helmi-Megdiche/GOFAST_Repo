@@ -8,7 +8,7 @@ import { runTrackingSms } from "../orders/tracking-sms.ts";
 import { CappedSmsSender } from "../sms-cap/capped-sms.ts";
 import { startTestDb, type TestDb } from "./harness.ts";
 
-// #733: the platform's ceiling of SMS a day (0204), against a real database. Fake phones; no provider is called.
+// #733: the platform's ceiling of SMS a day (0205), against a real database. Fake phones; no provider is called.
 
 let db: TestDb;
 let worker: Db;
