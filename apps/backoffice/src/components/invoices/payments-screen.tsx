@@ -75,10 +75,13 @@ export function PaymentsScreen() {
   const t = useTranslations("backoffice.payments");
   const statements = useTranslations("backoffice.bankStatements");
   const params = useSearchParams();
-  const [filters, go, current] = useAddressFilters(
+  const [asked, go, current] = useAddressFilters(
     parsePaymentFilters(new URLSearchParams(params.toString())),
     paymentFiltersToSearch,
   );
+  // Starting over after a lost answer: the list is read whole, whatever the address says, until the person picks a Mode again.
+  const [whole, setWhole] = useState(false);
+  const filters = whole ? { ...asked, method: null } : asked;
   const [notice, setNotice] = useState<Notice | null>(null);
   // A saved payment starts a clean form.
   const [round, setRound] = useState(0);
@@ -87,27 +90,29 @@ export function PaymentsScreen() {
     (client) => fetchPayments(client, query),
     paymentFiltersToSearch({ ...filters, invoice: "" }),
   );
-  // The step lives here, not in the form: while its answer is awaited or lost, a new address must not bring a fresh form, which would enter a
-  // second payment beside one that may be saved (R202).
+  // The steps live here, not in the form: until the answer has come and the proof is sent, a new address must not bring a fresh form, which
+  // would enter a second payment beside one that may be saved (R202).
   const create = useEntryStep<Payment>();
+  const proof = useStep<Payment>();
   const [prefill, setPrefill] = useState(filters.invoice);
   const [address, setAddress] = useState(filters.invoice);
   if (address !== filters.invoice) {
     setAddress(filters.invoice);
-    if (!create.busy && !create.unsure) {
+    if (!create.busy && !create.unsure && !proof.busy) {
       setPrefill(filters.invoice);
       create.setError(null);
     }
   }
-  // Starting over after a lost answer: the new form waits until the whole list has been read.
+  // The new form waits until that list has been read.
   const [checking, setChecking] = useState(false);
-  if (checking && answer?.status === "ok" && filters.method === null) setChecking(false);
+  if (checking && answer?.status === "ok") setChecking(false);
   const listTitle = useRef<HTMLHeadingElement>(null);
   if (answer?.status === "forbidden") return <ForbiddenPage />;
   const startOver = () => {
     create.setUnsure(false);
     create.setError(null);
     setNotice(null);
+    setWhole(true);
     setChecking(true);
     setPrefill(current().invoice);
     setRound((n) => n + 1);
@@ -150,9 +155,11 @@ export function PaymentsScreen() {
             <Field label={t("modeLabel")} className="w-72 max-w-full">
               <Select
                 value={filters.method ?? ""}
-                onChange={(e) =>
-                  go({ ...filters, method: (e.target.value || null) as PaymentMethodRead | null })
-                }
+                disabled={checking}
+                onChange={(e) => {
+                  setWhole(false);
+                  go({ ...asked, method: (e.target.value || null) as PaymentMethodRead | null });
+                }}
               >
                 <option value="">{t("modeAll")}</option>
                 {PAYMENT_METHODS_READ.map((m) => (
@@ -180,7 +187,9 @@ export function PaymentsScreen() {
           key={`${prefill}#${round}`}
           prefill={prefill}
           create={create}
+          proof={proof}
           waiting={checking}
+          onSend={() => setNotice(null)}
           onLost={reload}
           onStartOver={startOver}
           onSaved={(proofFailed) => {
@@ -471,15 +480,20 @@ type Found =
 function PaymentForm({
   prefill,
   create,
+  proof,
   waiting,
+  onSend,
   onLost,
   onStartOver,
   onSaved,
 }: {
   prefill: string;
   create: ReturnType<typeof useEntryStep<Payment>>;
+  proof: ReturnType<typeof useStep<Payment>>;
   /** Nothing can be entered yet: the list is being read after a lost answer. */
   waiting: boolean;
+  /** A payment is being sent: what the page said of the one before no longer applies. */
+  onSend: () => void;
   /** The answer is lost: the list says if the payment is there. */
   onLost: () => void;
   onStartOver: () => void;
@@ -502,7 +516,6 @@ function PaymentForm({
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [problem, setProblem] = useState<"invoice" | "amount" | "date" | "reference" | null>(null);
-  const proof = useStep<Payment>();
   const typed = number.trim().toUpperCase();
 
   // The invoice a whole number names: its due amount from the list, its buyer from the detail (the list carries no name).
@@ -559,6 +572,7 @@ function PaymentForm({
     }
     setProblem(null);
     setFileError(null);
+    onSend();
     let refusal = "unavailable";
     const payment = await create.run(
       `${found.summary.id}\n${parsed.millimes}\n${method}\n${ref}\n${date}`,
