@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import {
   FIRST_CODE,
   LOCALES,
@@ -20,6 +20,7 @@ import {
   textbox,
   toReview,
 } from "./flow";
+import { expect, test } from "./texts";
 
 /**
  * Order flow (W11 to W17, CMD-01 to CMD-07) on mock data. Fake names and phones only.

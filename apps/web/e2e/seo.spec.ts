@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./texts";
 
 /** FE-08: sitemap, robots.txt and structured data of the public site. */
 

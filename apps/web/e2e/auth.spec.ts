@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import {
   FIRST_CODE,
   LOCALES,
@@ -8,6 +8,7 @@ import {
   checkPage,
   openForm,
 } from "./helpers";
+import { expect, test } from "./texts";
 
 /** Sign-in and sign-up (W18 to W22, ESP-01, ESP-09) on mock data. Fixture values only. */
 

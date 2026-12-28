@@ -1,5 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { LOCALES, VIEWPORTS, checkPage, noOverflow, openForm } from "./helpers";
+import { expect, test } from "./texts";
 
 /**
  * FE-13 / T02 (GH-37): the installable web app. Manifest per language, head tags, the /installer page

@@ -1,5 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { FIRST_CODE, openBeforeScripts } from "./helpers";
+import { expect, test } from "./texts";
 
 /**
  * FIX8: what a visitor types and focuses before the scripts load is kept, on the screen and in the

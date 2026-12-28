@@ -1,6 +1,7 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { openForm, watchCspViolations } from "./helpers";
 import { payAndAccept, start, toReview } from "./flow";
+import { expect, test } from "./texts";
 
 /**
  * GH-162: security headers on web pages. The Content-Security-Policy is ENFORCED: what it does not
