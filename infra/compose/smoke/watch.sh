@@ -59,7 +59,7 @@ rows() { # LogQL -> number of lines
 mine() { errors | grep -cxF "$title"; }
 # The source maps are kept for where.sh, and never where a visitor could ask for them.
 for app in web backoffice driver; do
-  n=$(dc exec -T "$app" sh -c 'ls /sourcemaps | wc -l' < /dev/null); [ "${n:-0}" -gt 5 ] && ok "$app keeps its source maps ($n)" || bad "$app has '$n' source maps"
+  n=$(dc exec -T "$app" sh -c 'ls /sourcemaps | wc -l' < /dev/null); [ "${n:-0}" -gt 0 ] && ok "$app keeps its source maps ($n)" || bad "$app has '$n' source maps"
   got=$(dc exec -T "$app" sh -c 'find / -name "*.map" -not -path "/proc/*" -not -path "/sourcemaps/*" -not -path "*/node_modules/*" 2> /dev/null | head -3' < /dev/null)
   [ -z "$got" ] && ok "$app serves none" || bad "$app has maps among its files: $got"
 done

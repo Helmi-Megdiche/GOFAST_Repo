@@ -14,7 +14,7 @@ import { BUSY_CODES, pgCode } from "../db/retry.ts";
 import { PROVISIONAL } from "../provisional.ts";
 
 /**
- * #32 (WC11), the error tracker: one raw JSON line on stdout for an error of this process, or one a browser or an app reported
+ * #32, the error tracker: one raw JSON line on stdout for an error of this process, or one a browser or an app reported
  * (packages/domain `app-error.ts` says what a line may hold; infra/compose/README.md, "Errors", where it goes). Not the Nest logger:
  * its prefix would hide that the line starts with `{"event":"app_error"`. Nothing here ever throws to the caller.
  */

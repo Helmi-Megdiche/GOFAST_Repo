@@ -7,7 +7,7 @@ import type { SessionResolver } from "../http/session.ts";
 import { startLiveGateway } from "../live/gateway.ts";
 import { startErrorLog, stopErrorLog } from "./app-errors.ts";
 
-// #32 (WC11): an upgrade that fails in an unexpected way is answered 500, and nothing else wrote it.
+// #32: an upgrade that fails in an unexpected way is answered 500, and nothing else wrote it.
 describe("#32 the live channel", () => {
   it("writes the failure of an upgrade", async () => {
     const written: string[] = [];

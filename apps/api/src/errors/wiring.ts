@@ -10,7 +10,7 @@ import {
   ClientErrorsController,
 } from "./client-errors.controller.ts";
 
-/** #32 (WC11): the public way in for the errors of the browsers and the apps. */
+/** #32: the public way in for the errors of the browsers and the apps. */
 export function clientErrorsOptions(deps: {
   redis: Redis;
   authSecret: string;

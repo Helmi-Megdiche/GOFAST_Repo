@@ -10,7 +10,7 @@ export const CLIENT_ERROR_LIMIT = Symbol("fastgo:client-error-limit");
 export type ClientErrorLimit = (ip: string) => Promise<{ allowed: boolean; retryAfterMs: number }>;
 
 /**
- * #32 (WC11): an error a browser or an app caught. Public: nothing of the request but its body reaches the line, and the address
+ * #32: an error a browser or an app caught. Public: nothing of the request but its body reaches the line, and the address
  * only counts the calls (hashed, `wiring.ts`).
  */
 @Controller("v1")

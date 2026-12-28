@@ -9,7 +9,7 @@ import { PROVISIONAL } from "../provisional.ts";
 import { startErrorLog, stopErrorLog } from "./app-errors.ts";
 import { clientErrorsOptions } from "./wiring.ts";
 
-// #32 (WC11): the api's own 500, and the errors a browser or an app reports.
+// #32: the api's own 500, and the errors a browser or an app reports.
 
 const PERSON = "Fatma Ben Ali +216 20 123 456 fatma@example.tn";
 

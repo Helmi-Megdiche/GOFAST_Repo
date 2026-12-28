@@ -11,7 +11,7 @@ import {
   stopErrorLog,
 } from "./app-errors.ts";
 
-// #32 (WC11): what the api, ws and worker write of an error. Nothing of a person, and never a throw.
+// #32: what the api, ws and worker write of an error. Nothing of a person, and never a throw.
 
 const PERSON = "Fatma Ben Ali +216 20 123 456 fatma@example.tn";
 const T = 1_800_000_000_000;

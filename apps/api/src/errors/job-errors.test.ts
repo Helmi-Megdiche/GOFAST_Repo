@@ -7,7 +7,7 @@ import { type RecurringServices, runRecurringOrders } from "../orders/recurring-
 import { runStaffInvitationEmails } from "../users/invitation-email.ts";
 import { startErrorLog, stopErrorLog } from "./app-errors.ts";
 
-// #32 (WC11): a row that fails inside a job is also an error of the tracker, under the job's name.
+// #32: a row that fails inside a job is also an error of the tracker, under the job's name.
 
 let written: string[] = [];
 beforeEach(() => {
