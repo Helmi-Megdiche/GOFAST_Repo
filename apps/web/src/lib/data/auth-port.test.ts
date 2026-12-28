@@ -143,7 +143,7 @@ describe("the mock auth adapter keeps today's behaviour", () => {
   it("signs out, and refreshSession returns the stored session", async () => {
     await auth.signIn(account.phone, FIXTURE_PASSWORD);
     expect((await auth.refreshSession())?.accountId).toBe(account.id);
-    await auth.signOut();
+    expect(await auth.signOut()).toEqual({ ok: true });
     expect(getSession()).toBeNull();
     expect(await auth.refreshSession()).toBeNull();
   });

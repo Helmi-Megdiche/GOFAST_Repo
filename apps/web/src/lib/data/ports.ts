@@ -530,6 +530,8 @@ export interface OrderAccountPort {
   claimPhone(input: { name: string; phone: string }): "ok" | "accountExists";
 }
 
+export type SignOutResult = { ok: boolean };
+
 export interface AuthPort {
   readonly kind: "mock" | "api";
   /** Mock: the account chooser. Api: true only when NEXT_PUBLIC_GOOGLE_CLIENT_ID is set (ESP-09); no mock session mixes with a cookie. */
@@ -546,8 +548,11 @@ export interface AuthPort {
   resetPassword(phone: string, checkId: string | undefined, password: string): Promise<ResetResult>;
   /** Api only (ESP-09): the Google ID token for a session. The mock never calls it: its chooser is separate. */
   googleSession(input: GoogleSessionInput): Promise<GoogleSessionResult>;
-  /** Always clears the local copy, even when the server call fails. */
-  signOut(): Promise<void>;
+  /**
+   * R101, RV-31: `ok` only when the server says the session is over (204 or 401). Otherwise the person
+   * is still signed in and nothing on this device is erased.
+   */
+  signOut(): Promise<SignOutResult>;
   /** Api: GET /v1/me, keeps the copy in step. Mock: the stored session. */
   refreshSession(): Promise<Session | null>;
 }

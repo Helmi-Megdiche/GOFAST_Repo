@@ -1841,7 +1841,8 @@
       "noscript": "تحتاج هذه الصفحة إلى JavaScript لعرض مساحتك."
     },
     "signOut": "تسجيل الخروج",
-    "closedName": "حساب مغلق"
+    "closedName": "حساب مغلق",
+    "signOutFailed": "تعذّر تسجيل الخروج. جلستك ما زالت مفتوحة. أعد المحاولة."
   },
   "invoices": {
     "status": {

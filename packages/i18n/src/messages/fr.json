@@ -1841,7 +1841,8 @@
       "noscript": "Cette page a besoin de JavaScript pour afficher votre espace."
     },
     "signOut": "Se déconnecter",
-    "closedName": "Compte fermé"
+    "closedName": "Compte fermé",
+    "signOutFailed": "La déconnexion n’a pas abouti. Votre session reste ouverte. Réessayez."
   },
   "invoices": {
     "status": {
