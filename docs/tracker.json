@@ -99,7 +99,7 @@
   "SUI-04": {
    "state": "done",
    "name": "Notices at the useful moments",
-   "note": "SMS leave through textbee for tests (SMS1); the launch provider is not chosen"
+   "note": "By SMS the recipient gets the link and the failures only (Helmi, 28 Dec, SMS2); textbee for tests (SMS1), the launch provider is not chosen"
   },
   "SUI-05": {
    "state": "done",
@@ -2139,6 +2139,14 @@
    "state": "done",
    "prs": [744],
    "note": "Only to the listed test phones, never in production; on once the server has the textbee key"
+  },
+  {
+   "id": "SMS2",
+   "group": "clientextras",
+   "title": "Recipient's SMS: only the tracking link and the failures",
+   "state": "done",
+   "prs": [],
+   "note": "Helmi, 28 Dec, to save SMS: driver left and delivered go by WhatsApp when it is on, with no SMS behind"
   },
   {
    "id": "CLX5",

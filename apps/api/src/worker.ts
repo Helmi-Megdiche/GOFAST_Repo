@@ -99,7 +99,7 @@ const metrics = registry && serveMetrics("worker", config.metricsPort!, config.h
 const loops = startWorkerLoops(db, {
   ...(registry ? workerJobMetrics(registry) : {}),
   sender: sms,
-  // SUI-07: only the `fake` WhatsApp exists; `off` sends the notices by SMS alone.
+  // SUI-07: only the `fake` WhatsApp exists; `off` sends the notices by SMS alone (driver left and delivered not at all).
   whatsapp: config.whatsappProvider === "fake" ? new FakeWhatsappSender() : undefined,
   mailer,
   publicWebUrl: config.publicWebUrl,

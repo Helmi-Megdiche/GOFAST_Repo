@@ -7,7 +7,7 @@ import { SmsSender } from "../auth/sms.ts";
 import { authOptions } from "../auth/wiring.ts";
 import { Db } from "../db/index.ts";
 import { runRecipientReturns } from "../dispatch/recipient-returns.ts";
-import { recipientSmsText, runRecipientSms } from "../orders/recipient-sms.ts";
+import { prepareRecipientSms, recipientSmsText, runRecipientSms } from "../orders/recipient-sms.ts";
 import { ordersOptions } from "../orders/wiring.ts";
 import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
 import { account } from "./cash-seed.ts";
@@ -218,6 +218,15 @@ const send = async (s: S) => {
   return sender.sent.filter((m) => m.text.includes(s.tracking));
 };
 
+/** The notice of this order's waiting row, as WhatsApp gets it: these two moments never leave by SMS (Helmi, 28 Dec 2026). */
+const notice = async (s: S, topic: "sms.departure" | "sms.delivered") => {
+  const row = await one(
+    `select id, topic, payload from core.outbox where topic = $1 and payload->>'order_id' = $2 and processed_at is null`,
+    [topic, s.order],
+  );
+  return prepareRecipientSms(workerDb, row as never, WEB, () => new Date());
+};
+
 describe("SUI-04 recipient SMS: one row per useful moment, written with the change", () => {
   it("SUI-04 departure: the delivery mission accepted writes one row, a retry leg writes a new one, a pickup mission writes none", async () => {
     const s = await seed();
@@ -249,13 +258,12 @@ describe("SUI-04 recipient SMS: one row per useful moment, written with the chan
     for (const locale of ["fr", "ar", "en"] as const) {
       const s = await seed({ locale });
       await accepted(s);
-      const sent = await send(s);
-      expect(sent).toHaveLength(1);
-      expect(sent[0]!.phone).toBe(s.phone);
-      expect(sent[0]!.text).not.toContain("http");
-      expect(sent[0]!.text).not.toMatch(/millimes|TND|DT|code/i);
-      expect(sent[0]!.text.startsWith("Apex Delivery")).toBe(true);
-      expect(sent[0]!.text).toMatch(
+      const got = (await notice(s, "sms.departure"))!;
+      expect(got.phone).toBe(s.phone);
+      expect(got.text).not.toContain("http");
+      expect(got.text).not.toMatch(/millimes|TND|DT|code/i);
+      expect(got.text.startsWith("Apex Delivery")).toBe(true);
+      expect(got.text).toMatch(
         { fr: /en route/, ar: /السائق/, en: /on the way/ }[locale] as RegExp,
       );
     }
@@ -346,12 +354,30 @@ describe("SUI-04 recipient SMS: one row per useful moment, written with the chan
     expect(await rows(s, "sms.delivered")).toBe(1);
     await orderTo(s, "partially_delivered", "delivered"); // the rest is delivered later: still one SMS
     expect(await rows(s, "sms.delivered")).toBe(1);
-    const sent = await send(s);
-    expect(sent).toHaveLength(1);
-    expect(sent[0]!.text).toBe(`Apex Delivery: تم تسليم الطرد ${s.tracking}.`);
+    expect((await notice(s, "sms.delivered"))!.text).toBe(
+      `Apex Delivery: تم تسليم الطرد ${s.tracking}.`,
+    );
     const whole = await seed({ orderStatus: "in_transit" });
     await orderTo(whole, "in_transit", "delivered");
     expect(await rows(whole, "sms.delivered")).toBe(1);
+  });
+
+  it("SUI-04 the driver left and delivered: no SMS leaves, the rows are closed and emptied at once", async () => {
+    const s = await seed({ orderStatus: "in_transit" });
+    await accepted(s);
+    await orderTo(s, "in_transit", "delivered");
+    const ids = (
+      await q("select id from core.outbox where payload->>'order_id' = $1", [s.order])
+    ).rows.map((r) => r.id as string);
+    expect(ids).toHaveLength(2);
+    const sender = new CaptureSms();
+    await runRecipientSms(workerDb, sender, WEB);
+    expect(sender.sent.filter((m) => m.phone === s.phone)).toEqual([]);
+    const closed = await q(
+      "select 1 from core.outbox where id = any($1) and processed_at is not null and payload = '{}'::jsonb",
+      [ids],
+    );
+    expect(closed.rows).toHaveLength(2);
   });
 
   it("SUI-04 no SMS for returned, lost or canceled orders", async () => {
@@ -367,30 +393,29 @@ describe("SUI-04 recipient SMS: one row per useful moment, written with the chan
   });
 
   it("T50 SUI-04 R904: the language is the order's at send time, after the recipient switched it on the link (SUI-03)", async () => {
-    const s = await seed({ locale: "fr" });
-    await accepted(s);
-    expect(await rows(s, "sms.departure")).toBe(1);
+    const s = await seed({ locale: "fr", parcels: [failed(0)] });
+    await failedEvent(s, s.parcels[0]!, randomUUID());
     await q(`update core.orders set recipient_locale = 'en' where id = $1`, [s.order]); // what recipient_link_apply does
     const sent = await send(s);
     expect(sent).toHaveLength(1);
-    expect(sent[0]!.text).toMatch(/on the way with your parcel/);
+    expect(sent[0]!.text).toMatch(/window/);
   });
 
   it("SUI-04 a closed account gets nothing: the row is closed, emptied, and no SMS leaves", async () => {
-    const s = await seed({ closed: true });
-    await accepted(s);
-    expect(await rows(s, "sms.departure")).toBe(1);
+    const s = await seed({ closed: true, parcels: [failed(0)] });
+    await failedEvent(s, s.parcels[0]!, randomUUID());
+    expect(await rows(s, "sms.failed")).toBe(1);
     expect(await send(s)).toEqual([]);
-    expect(await rows(s, "sms.departure")).toBe(0);
+    expect(await rows(s, "sms.failed")).toBe(0);
     const row = await one(
-      `select payload, processed_at from core.outbox where payload = '{}'::jsonb and topic = 'sms.departure' limit 1`,
+      `select payload, processed_at from core.outbox where payload = '{}'::jsonb and topic = 'sms.failed' limit 1`,
     );
     expect(row.processed_at).not.toBeNull();
   });
 
   it("SUI-04 the pass sends once: a second pass finds nothing, and the row holds the order id only (no phone, no text)", async () => {
-    const s = await seed();
-    await accepted(s);
+    const s = await seed({ parcels: [failed(0)] });
+    await failedEvent(s, s.parcels[0]!, randomUUID());
     const [pending] = await allRows(s);
     expect(Object.keys(pending!.payload)).toEqual(["order_id"]);
     expect(await send(s)).toHaveLength(1);
@@ -487,7 +512,7 @@ describe("R503 GH-335: each parcel of the return pass has its own transaction", 
 });
 
 describe("SUI-04 R501 T12 the recipient hears each moment once, through the real routes", () => {
-  it("SUI-04 accept, deliveryFailed on 2 parcels (and its replay), a retry and the proofs: one row per moment and per step, one SMS each", async () => {
+  it("SUI-04 accept, deliveryFailed on 2 parcels (and its replay), a retry and the proofs: one row per moment and per step, an SMS for the failure only", async () => {
     const env = await startDelivery();
     const worker = new Db(env.url("fastgo_worker"), 2);
     try {
@@ -550,15 +575,15 @@ describe("SUI-04 R501 T12 the recipient hears each moment once, through the real
         await count("sms.delivered"),
       ]).toEqual([2, 1, 1]);
 
-      // the pass sends them: two departures, one failure (a try left: the window link), one delivery
+      // the pass sends the failure (a try left: the window link); the departures and the delivery are closed without an SMS
       const sender = new CaptureSms();
       await runRecipientSms(worker, sender, WEB);
       const tracking = (
         await env.one("select tracking_number from core.orders where id = $1", [m1.order])
       ).tracking_number as string;
       const mine = sender.sent.filter((x) => x.text.includes(tracking));
-      expect(mine).toHaveLength(4);
-      expect(mine.filter((x) => x.text.includes("/d/"))).toHaveLength(1);
+      expect(mine).toHaveLength(1);
+      expect(mine[0]!.text).toContain("/d/");
     } finally {
       await worker.close();
       await env.stop();
@@ -567,32 +592,29 @@ describe("SUI-04 R501 T12 the recipient hears each moment once, through the real
 });
 
 describe("R406 R903 GH-335: the send of the recipient SMS", () => {
-  it.each(["sms.departure", "sms.failed", "sms.delivered"])(
-    "%s holds no lock on the order: an edit's lock is given while the SMS is being sent",
-    async (topic) => {
-      await q("delete from core.outbox");
-      const s = await seed();
-      await q("delete from core.outbox");
-      await q("insert into core.outbox (topic, payload) values ($1, $2)", [
-        topic,
-        JSON.stringify({ order_id: s.order }),
-      ]);
-      const locks: string[] = [];
-      class Locking extends SmsSender {
-        override async send(): Promise<void> {
-          // what editOrder takes, on another connection
-          locks.push(
-            await q("select 1 from core.orders where id = $1 for no key update nowait", [
-              s.order,
-            ]).then(
-              () => "given",
-              (e: { code: string }) => e.code,
-            ),
-          );
-        }
+  it("sms.failed holds no lock on the order: an edit's lock is given while the SMS is being sent", async () => {
+    await q("delete from core.outbox");
+    const s = await seed();
+    await q("delete from core.outbox");
+    await q("insert into core.outbox (topic, payload) values ($1, $2)", [
+      "sms.failed",
+      JSON.stringify({ order_id: s.order }),
+    ]);
+    const locks: string[] = [];
+    class Locking extends SmsSender {
+      override async send(): Promise<void> {
+        // what editOrder takes, on another connection
+        locks.push(
+          await q("select 1 from core.orders where id = $1 for no key update nowait", [
+            s.order,
+          ]).then(
+            () => "given",
+            (e: { code: string }) => e.code,
+          ),
+        );
       }
-      expect(await runRecipientSms(workerDb, new Locking(), WEB)).toBe(1);
-      expect(locks).toEqual(["given"]);
-    },
-  );
+    }
+    expect(await runRecipientSms(workerDb, new Locking(), WEB)).toBe(1);
+    expect(locks).toEqual(["given"]);
+  });
 });

@@ -163,7 +163,9 @@ test("FE-13 T02: /fr/installer shows both platforms, the SMS note, and the conti
   await page.goto("/fr/installer");
   await expect(page.getByRole("heading", { level: 2, name: "iPhone (Safari)" })).toBeVisible();
   await expect(page.getByRole("heading", { level: 2, name: "Android (Chrome)" })).toBeVisible();
-  await expect(page.getByText("Sans notifications, vous recevez quand même")).toBeVisible();
+  await expect(
+    page.getByText("Sans notifications, suivez vos commandes depuis votre compte"),
+  ).toBeVisible();
   await expect(page.getByRole("link", { name: "Continuer sans installer" })).toHaveAttribute(
     "href",
     "/fr/compte",

@@ -19,6 +19,7 @@ import {
 /**
  * SUI-04: the recipient's SMS at the useful moments. The rows are written by the trigger of `core.status_events` (migration 0058), with the
  * order id only. "Order taken" is the tracking SMS of SUI-02; nothing goes to the sender.
+ * Helmi, 28 Dec 2026: by SMS the recipient gets only the link and the failures. "Driver left" and "delivered" are WhatsApp's alone.
  */
 export const RECIPIENT_SMS_TOPICS = ["sms.departure", "sms.failed", "sms.delivered"] as const;
 type Topic = (typeof RECIPIENT_SMS_TOPICS)[number];
@@ -32,6 +33,8 @@ const KEYS: Record<Topic, "departure" | "deliveryFailed" | "delivered"> = {
   "sms.failed": "deliveryFailed",
   "sms.delivered": "delivered",
 };
+/** The notices that never leave by SMS, not even when WhatsApp failed: their rows are closed and emptied. */
+const WHATSAPP_ONLY: ReadonlySet<string> = new Set<Topic>(["sms.departure", "sms.delivered"]);
 const logger = new Logger("worker");
 
 const templateKey = (topic: Topic, final: boolean) =>
@@ -104,7 +107,7 @@ export async function prepareRecipientSms(
 
 /**
  * One pass over the recipient SMS of the outbox, as the tracking SMS: the pass of `runOutboxPass` (3 tries); the notice is
- * `prepareRecipientSms`'s; the payload is emptied after the send or the last try. Returns how many rows were closed.
+ * `prepareRecipientSms`'s; a `WHATSAPP_ONLY` row is closed without a send; the payload is emptied after the send or the last try. Returns how many rows were closed.
  */
 export async function runRecipientSms(
   db: Db,
@@ -120,6 +123,7 @@ export async function runRecipientSms(
     db,
     { topics: RECIPIENT_SMS_TOPICS, job: "sms_recipient", now, warn, afterWhatsapp },
     async (row) => {
+      if (WHATSAPP_ONLY.has(row.topic)) return null;
       const notice = await prepareRecipientSms(db, row, webUrl, now);
       if (!notice) return null;
       return () => sender.send(notice.phone, notice.text, row.id, "notice");
