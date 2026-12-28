@@ -11,6 +11,7 @@ import { createApiProfile } from "../api/profile";
 import { createApiPush } from "../api/push";
 import { createApiAddressBook } from "../api/address-book";
 import { createApiInvoices } from "../api/invoices";
+import { createApiHeadOffice } from "../api/head-office";
 import { createApiHome } from "../api/home";
 import { createApiMerchant } from "../api/team";
 import { createApiApiKeys } from "../api/api-keys";
@@ -33,6 +34,7 @@ import {
   createMockClaims,
   createMockAuth,
   createMockContact,
+  createMockHeadOffice,
   createMockDriverApplication,
   createMockHome,
   createMockInvoices,
@@ -52,6 +54,7 @@ import type {
   AuthPort,
   ClaimsPort,
   ContactPort,
+  HeadOfficePort,
   DriverApplicationPort,
   HomePort,
   InvoicesPort,
@@ -303,6 +306,15 @@ export function contactPort(
   flag: string | undefined = process.env.NEXT_PUBLIC_API_DOMAINS,
 ): ContactPort {
   return usesApi("orders", flag) ? createApiContact(contactClient()) : createMockContact();
+}
+
+/** FE-12: the address of the contact page. Public: it follows `orders`, like the contact form. */
+export function headOfficePort(
+  flag: string | undefined = process.env.NEXT_PUBLIC_API_DOMAINS,
+): HeadOfficePort {
+  return usesApi("orders", flag)
+    ? createApiHeadOffice(createApiClient({ clearSessionOn401: false }))
+    : createMockHeadOffice();
 }
 
 /** The way out of a campaign message (BO-18). No session: it follows `orders`, like the contact form. */

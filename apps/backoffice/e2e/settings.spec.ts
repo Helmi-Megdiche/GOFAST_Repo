@@ -804,7 +804,7 @@ test("FE-12: admin asks for the address by typing; a missing language is refused
   const f = fakes();
   const admin = await signIn(page, f, "admin");
   const { dialog, field, send } = await askOffice(page);
-  await expect(dialog).toContainText("À définir");
+  await expect(dialog).toContainText("À fixer");
   await field("Adresse en français").fill(OFFICE.fr);
   await field("Adresse en anglais").fill(OFFICE.en);
   await send.click();

@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
-import { Container, Icon, Section, type IconName } from "@fastgo/ui";
+import { Container, Section } from "@fastgo/ui";
+import { ContactColumns, type ContactDetail } from "@/components/contact/contact-columns";
 import { ContactForm } from "@/components/contact/contact-form";
 import { localizedMetadata, resolveLocale, type PageParams } from "@/lib/page";
 
@@ -12,7 +13,7 @@ export default async function ContactPage({ params }: PageParams) {
   const t = await getTranslations("contact");
   const p = await getTranslations("placeholders");
 
-  const details: { icon: IconName; text: string }[] = [
+  const details: ContactDetail[] = [
     { icon: "phone", text: p("phone") },
     { icon: "msg", text: p("email") },
     { icon: "pin", text: p("address") },
@@ -21,21 +22,18 @@ export default async function ContactPage({ params }: PageParams) {
 
   return (
     <Section compact>
-      <Container className="flex flex-col gap-8 md:flex-row md:gap-12">
-        <div className="flex min-w-0 flex-1 flex-col gap-4">
-          <p className="text-eyebrow">{t("eyebrow")}</p>
-          <h1 className="text-d2">{t("title")}</h1>
-          <p className="text-lead">{t("lead")}</p>
-          <ul className="mt-2 flex flex-col gap-4">
-            {details.map((detail) => (
-              <li key={detail.icon} className="flex items-center gap-2.5">
-                <Icon name={detail.icon} className="text-orange-dark" />
-                {detail.text}
-              </li>
-            ))}
-          </ul>
-        </div>
-        <ContactForm />
+      <Container>
+        <ContactColumns
+          intro={
+            <>
+              <p className="text-eyebrow">{t("eyebrow")}</p>
+              <h1 className="text-d2">{t("title")}</h1>
+              <p className="text-lead">{t("lead")}</p>
+            </>
+          }
+          details={details}
+          form={<ContactForm />}
+        />
       </Container>
     </Section>
   );

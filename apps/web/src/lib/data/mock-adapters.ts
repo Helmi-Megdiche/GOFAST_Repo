@@ -61,6 +61,7 @@ import { lookupTracking } from "./tracking";
 import { mockOrderChat, mockSendChatMessage } from "./chat";
 import { mockOrderDriver, mockRecipientDriver } from "./delivery-driver";
 import { submitContact } from "./contact";
+import { readHeadOffice } from "./head-office";
 import { consumeVerification, isTargetVerified, sendCode, verifyCode } from "./otp";
 import {
   addRecipient,
@@ -100,6 +101,7 @@ import type {
   HomePort,
   InvoicesPort,
   ContactPort,
+  HeadOfficePort,
 } from "./ports";
 import {
   getProfile,
@@ -375,6 +377,10 @@ export function createMockClaims(): ClaimsPort {
  * FE-06. The mock server of the contact form: submitContact and the mock captcha behind the port. The
  * Idempotency-Key is an api notion (the mock opens a ticket on every call).
  */
+export function createMockHeadOffice(): HeadOfficePort {
+  return { read: async () => readHeadOffice() };
+}
+
 export function createMockContact(): ContactPort {
   return {
     kind: "mock",
