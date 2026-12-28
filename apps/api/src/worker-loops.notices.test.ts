@@ -26,7 +26,8 @@ vi.mock("./orders/recipient-sms.ts", () => ({ runRecipientSms: jobs.recipient })
 const every = Object.fromEntries(
   Object.keys(WORKER_EVERY).map((key) => [key, 1_000_000]),
 ) as unknown as WorkerEvery;
-const run = async (whatsapp: object | undefined) => {
+/** Starts the loops and waits for `seen`, not for a time: a slow machine does fewer passes in 60 ms. */
+const run = async (whatsapp: object | undefined, seen: () => void) => {
   const loops = startWorkerLoops(
     {} as Db,
     {
@@ -37,7 +38,7 @@ const run = async (whatsapp: object | undefined) => {
     },
     { ...every, smsMs: 5 },
   );
-  await new Promise((r) => setTimeout(r, 60));
+  await vi.waitFor(seen, 10_000);
   return loops;
 };
 
@@ -49,8 +50,7 @@ describe("SUI-07: the loops of the notices", () => {
   it("SUI-07: a WhatsApp pass that hangs does not hold the sign-in codes", async () => {
     let release = () => {};
     jobs.whatsapp.mockReturnValue(new Promise<void>((resolve) => (release = resolve)));
-    const loops = await run({});
-    expect(jobs.codes.mock.calls.length).toBeGreaterThan(2);
+    const loops = await run({}, () => expect(jobs.codes.mock.calls.length).toBeGreaterThan(2));
     expect(jobs.whatsapp).toHaveBeenCalledTimes(1);
     expect(jobs.tracking).not.toHaveBeenCalled();
     release();
@@ -59,7 +59,7 @@ describe("SUI-07: the loops of the notices", () => {
 
   it("SUI-07: with WhatsApp, the SMS jobs after it take what it left, even when its pass fails", async () => {
     jobs.whatsapp.mockRejectedValue(new Error("broken"));
-    const loops = await run({});
+    const loops = await run({}, () => expect(jobs.recipient).toHaveBeenCalled());
     await loops.stop();
     expect(jobs.tracking.mock.calls[0]?.[5]).toBe(true);
     expect(jobs.slot.mock.calls[0]?.[4]).toBe(true);
@@ -68,7 +68,7 @@ describe("SUI-07: the loops of the notices", () => {
   });
 
   it("SUI-07: without WhatsApp, the SMS jobs run as before", async () => {
-    const loops = await run(undefined);
+    const loops = await run(undefined, () => expect(jobs.recipient).toHaveBeenCalled());
     await loops.stop();
     expect(jobs.whatsapp).not.toHaveBeenCalled();
     expect(jobs.codes).toHaveBeenCalled();

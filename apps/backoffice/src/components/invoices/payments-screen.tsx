@@ -501,7 +501,6 @@ function PaymentForm({
 }) {
   const t = useTranslations("backoffice.payments.form");
   const errors = useRefusalText();
-  const list = useTranslations("backoffice.bankStatements.lines");
   const methods = useTranslations("backoffice.payments.methods");
   const locale = useLocale() as Locale;
   const { client } = useSession();
@@ -741,7 +740,7 @@ function PaymentForm({
         </Button>
         {create.unsure ? (
           <Button type="button" variant="secondary" disabled={busy} onClick={onStartOver}>
-            {list("refresh")}
+            {t("startOver")}
           </Button>
         ) : null}
       </form>

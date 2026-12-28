@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { RECIPIENT_LINK_AFTER_DELIVERY_MS } from "@fastgo/domain";
 import { useMemoryStorage } from "../storage";
 import { readTable, writeRow } from "./mock-db";
@@ -24,6 +24,11 @@ import {
   updateRecipientLink,
   type RecipientLinkView,
 } from "./recipient-links";
+
+// The module loads these two on first use: on a busy machine that took more than one test's 5 s.
+beforeAll(async () => {
+  await Promise.all([import("./fixtures/orders"), import("./account-orders")]);
+}, 60_000);
 
 beforeEach(() => {
   useMemoryStorage();

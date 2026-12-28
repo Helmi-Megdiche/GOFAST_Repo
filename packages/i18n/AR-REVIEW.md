@@ -4713,6 +4713,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.payments.form.referenceMissing` | المرجع إلزامي. | La référence est obligatoire. | [ ] |
 | `backoffice.payments.form.sending` | جارٍ التسجيل… | Enregistrement… | [ ] |
 | `backoffice.payments.form.settled` | هذه الفاتورة مسدَّدة بالفعل. | Cette facture est déjà réglée. | [ ] |
+| `backoffice.payments.form.startOver` | إفراغ النموذج | Vider le formulaire | [ ] |
 | `backoffice.payments.form.submit` | تسجيل | Enregistrer | [ ] |
 | `backoffice.payments.form.title` | تسجيل دفعة مستلمة | Enregistrer un règlement reçu | [ ] |
 | `backoffice.payments.listTitle` | آخر المدفوعات | Derniers règlements | [ ] |

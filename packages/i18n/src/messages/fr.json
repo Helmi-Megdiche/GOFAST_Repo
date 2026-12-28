@@ -4604,7 +4604,8 @@
         "submit": "Enregistrer",
         "sending": "Enregistrement…",
         "done": "Le règlement est enregistré.",
-        "fileHint": "Facultatif. PDF, JPEG ou PNG, 5 Mo au plus."
+        "fileHint": "Facultatif. PDF, JPEG ou PNG, 5 Mo au plus.",
+        "startOver": "Vider le formulaire"
       },
       "emptyInvoice": "Aucun règlement enregistré sur cette facture.",
       "dateMethod": "<date></date> · {method}",

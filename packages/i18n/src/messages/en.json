@@ -4604,7 +4604,8 @@
         "submit": "Save",
         "sending": "Saving…",
         "done": "The payment is saved.",
-        "fileHint": "Optional. PDF, JPEG or PNG, 5 MB at most."
+        "fileHint": "Optional. PDF, JPEG or PNG, 5 MB at most.",
+        "startOver": "Clear the form"
       },
       "emptyInvoice": "No payment recorded on this invoice.",
       "dateMethod": "<date></date> · {method}",
