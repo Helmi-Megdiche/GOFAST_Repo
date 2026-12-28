@@ -366,6 +366,24 @@ describe("CLX4: the test e-mail command", () => {
     expect([r.exit, r.lines]).toEqual([1, [`not sent: ${reason}`]]);
   });
 
+  const resend = {
+    EMAIL_PROVIDER: "resend",
+    RESEND_API_KEY: "re_fake_key",
+    EMAIL_FROM_ADDRESS: "envoi@example.tn",
+  };
+
+  it("with resend: the same command through Resend, counted as a code", async () => {
+    const r = await run(["qa@example.tn"], 200, resend);
+    expect([r.exit, r.lines]).toEqual([0, ["accepted by Resend"]]);
+    expect(JSON.parse(r.bodies[0]!)).toMatchObject({ to: ["qa@example.tn"] });
+    expect((await q("select kind from core.email_sends")).rows).toEqual([{ kind: "code" }]);
+  });
+
+  it("with resend: a refused key says refused, without the key", async () => {
+    const r = await run(["qa@example.tn"], 401, resend);
+    expect([r.exit, r.lines]).toEqual([1, ["not sent: refused"]]);
+  });
+
   it("says quota at the daily limit, without calling", async () => {
     await q("insert into core.email_sends (kind, sent_at) values ('code', now())");
     const r = await run(["qa@example.tn"], 201, { ...brevo, EMAIL_DAILY_LIMIT: "1" });

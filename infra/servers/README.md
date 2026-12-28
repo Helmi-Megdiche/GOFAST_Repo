@@ -141,9 +141,19 @@ pnpm --filter @fastgo/api staff:totp reset <account-id> --by <admin-id> --reason
 
 `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL` and `FCM_PRIVATE_KEY` go in the server env file. The three or none: without them the app offers no notification. The api gets the project id only, the private key reaches the worker alone. In the Firebase console, open the project that holds the app `tn.gofast.client`, then Project settings, Service accounts, "Generate new private key": the JSON file gives `project_id`, `client_email` and `private_key` (keep it on one line, with its `\n`, between double quotes). Delete the file afterwards. The worker needs outbound HTTPS to `oauth2.googleapis.com` and `fcm.googleapis.com`.
 
-## E-mails (Brevo)
+## E-mails (Resend or Brevo)
 
-In the server env file: `EMAIL_PROVIDER=brevo`, `BREVO_API_KEY`, `EMAIL_FROM_ADDRESS` (a sender verified at Brevo), and if needed `EMAIL_FROM_NAME` (default `Apex Delivery`) and `EMAIL_DAILY_LIMIT` (default 300, the free plan). compose gives the provider to api, ws and worker, and the rest to the worker only; the worker does not start with `brevo` and no key or address. The worker needs outbound HTTPS to `api.brevo.com`, and the server's public address must be authorised in Brevo's account (else every send is refused with 401).
+### Resend
+
+In the server env file: `EMAIL_PROVIDER=resend`, `RESEND_API_KEY`, `EMAIL_FROM_ADDRESS` (on a domain verified at Resend), and if needed `EMAIL_FROM_NAME`. Leave `EMAIL_DAILY_LIMIT=` empty: it is then 100, the free plan. Without a verified domain, set `EMAIL_FROM_ADDRESS=onboarding@resend.dev`: only the Resend account's own address receives, every other recipient is refused. The worker needs outbound HTTPS to `api.resend.com`.
+
+On the domain in Resend, keep open and click tracking off (click tracking would rewrite the links, which hold secret tokens). Resend keeps the content of the e-mails 30 days, codes and invitation links included.
+
+The test command below prints `accepted by Resend`. At the daily limit the e-mails wait as described below. Past the free plan's 3,000 a month, Resend answers `monthly_quota_exceeded`: the e-mails are held and Exploitation gets the "limit reached" alert until the quota is back.
+
+### Brevo
+
+In the server env file: `EMAIL_PROVIDER=brevo`, `BREVO_API_KEY`, `EMAIL_FROM_ADDRESS` (a sender verified at Brevo), and if needed `EMAIL_FROM_NAME` (default `Apex Delivery`) and `EMAIL_DAILY_LIMIT` (empty: 300, the free plan). compose gives the provider to api, ws and worker, and the rest to the worker only; the worker does not start with `brevo` and no key or address. The worker needs outbound HTTPS to `api.brevo.com`, and the server's public address must be authorised in Brevo's account (else every send is refused with 401).
 
 In Brevo, keep the previews of transactional e-mails off and set a retention rule for the logs (1 month is the shortest): the messages hold codes and invitation links. On the free plan Brevo adds a "Sent with Brevo" mark.
 
