@@ -69,8 +69,11 @@ describe("WC8 the HTTP histogram of the api", () => {
     expect(text).toContain(
       'gofast_http_request_duration_seconds_count{method="GET",route="(unmatched)",status="4xx"} 1',
     );
+    // Without the figure that ends each line: a time such as 0.06411707200000001 holds the digits too.
+    const labels = text.replace(/ [\d.e+-]+$/gm, "");
+    expect(labels).toContain('route="/v1/tracking/{number}"');
     for (const secret of [ID, NUMBER, "20000000", "+216", "%2B216", "phone", "?"])
-      expect(text).not.toContain(secret);
+      expect(labels).not.toContain(secret);
   });
 
   it("has the buckets the dashboards are written against", async () => {
