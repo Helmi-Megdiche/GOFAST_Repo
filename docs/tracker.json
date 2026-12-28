@@ -513,7 +513,7 @@
    "group": "jan15",
    "title": "The back office behind a VPN, with the SSH tunnel as the second way in",
    "state": "done",
-   "prs": [645],
+   "prs": [645, 725],
    "note": "Rehearsed in CI on the real stack. The T60 run waits on the staging server"
   },
   {
