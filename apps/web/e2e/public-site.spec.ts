@@ -3,9 +3,9 @@ import path from "node:path";
 import type { Page } from "@playwright/test";
 import { createTranslator } from "next-intl";
 import { formatDateParts } from "@fastgo/i18n";
-import ar from "@fastgo/i18n/messages/ar.json";
-import en from "@fastgo/i18n/messages/en.json";
-import fr from "@fastgo/i18n/messages/fr.json";
+import ar from "@fastgo/i18n/ar";
+import en from "@fastgo/i18n/en";
+import fr from "@fastgo/i18n/fr";
 import { axe, endOrder, ENDED_AT, ENDED_STATES, openBeforeScripts, openForm } from "./helpers";
 import { expect, test } from "./texts";
 
@@ -565,16 +565,16 @@ test("FE-02 FE-03 services: no simulator, placeholders for prices, hours, limits
   await expect(main.getByText("[HEURE]")).toHaveCount(3);
   await expect(main.getByText("[LIMITE]")).toHaveCount(4);
   await expect(main.getByText("[TARIF]")).toHaveCount(5); // T43 R505: the travel fee is the fifth
-  await expect(main).toContainText("[LISTE À VALIDER PAR GOFAST]");
+  await expect(main).toContainText("[LISTE À VALIDER PAR Apex Express]");
   await expect(main).not.toContainText("La veille");
   await expect(main).not.toContainText("Estimer un prix");
   await expect(main).not.toContainText("11,305");
 });
 
 for (const [code, placeholders] of Object.entries({
-  fr: ["[HEURE]", "[LIMITE]", "[LISTE À VALIDER PAR GOFAST]"],
-  en: ["[TIME]", "[LIMIT]", "[LIST TO BE VALIDATED BY GOFAST]"],
-  ar: ["[الساعة]", "[الحد]", "[قائمة يعتمدها GOFAST]"],
+  fr: ["[HEURE]", "[LIMITE]", "[LISTE À VALIDER PAR Apex Express]"],
+  en: ["[TIME]", "[LIMIT]", "[LIST TO BE VALIDATED BY Apex Express]"],
+  ar: ["[الساعة]", "[الحد]", "[قائمة يعتمدها Apex Express]"],
 })) {
   for (const viewport of VIEWPORTS) {
     test(`FE-02 FE-03 services in ${code} at ${viewport.width} px with nothing set`, async ({
@@ -621,7 +621,7 @@ for (const entry of PAGES.filter((item) => !("status" in item))) {
   test(`metadata: title, description and hreflang on ${entry.ref}`, async ({ page }) => {
     for (const code of ["fr", "ar", "en"]) {
       await page.goto(`/${code}${entry.path}`);
-      await expect(page).toHaveTitle(/GOFAST/);
+      await expect(page).toHaveTitle(/Apex Express Delivery/);
       expect(await page.locator('meta[name="description"]').getAttribute("content")).toBeTruthy();
 
       const links = await page
@@ -941,7 +941,7 @@ for (const [code, messages] of [
 
     const main = page.locator("main");
     await expect(main.getByRole("heading", { level: 1 })).toHaveText(text.title);
-    await expect(main.getByRole("heading", { level: 1 })).toContainText("GOFAST");
+    await expect(main.getByRole("heading", { level: 1 })).toContainText("Apex Express Delivery");
     await expect(main.locator("ol").nth(0).locator("li")).toHaveText([
       plain("closeAccount.app.open", { account: messages.clientApp.tabs.account }),
       plain("closeAccount.app.tap", { close }),

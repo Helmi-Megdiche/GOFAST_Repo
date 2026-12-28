@@ -18,6 +18,7 @@ import {
   valueOf,
   type AuditEvent,
 } from "./audit";
+import { brandText } from "@fastgo/i18n/brand";
 
 const event = (over: Partial<AuditEvent> = {}): AuditEvent => ({
   id: "11111111-2222-3333-4444-555555555555",
@@ -37,9 +38,14 @@ const event = (over: Partial<AuditEvent> = {}): AuditEvent => ({
 describe("labels", () => {
   const catalog = (locale: string) =>
     JSON.parse(
-      readFileSync(
-        path.resolve(import.meta.dirname, `../../../../packages/i18n/src/messages/${locale}.json`),
-        "utf8",
+      brandText(
+        readFileSync(
+          path.resolve(
+            import.meta.dirname,
+            `../../../../packages/i18n/src/messages/${locale}.json`,
+          ),
+          "utf8",
+        ),
       ),
     ).backoffice.audit;
   it("every code has a key, with no dot, in the three catalogs", () => {
@@ -105,9 +111,14 @@ describe("labels", () => {
 describe("GES-07 the fleet in the log", () => {
   const catalog = (locale: string) =>
     JSON.parse(
-      readFileSync(
-        path.resolve(import.meta.dirname, `../../../../packages/i18n/src/messages/${locale}.json`),
-        "utf8",
+      brandText(
+        readFileSync(
+          path.resolve(
+            import.meta.dirname,
+            `../../../../packages/i18n/src/messages/${locale}.json`,
+          ),
+          "utf8",
+        ),
       ),
     ).backoffice.audit;
 
@@ -372,9 +383,14 @@ describe("LIV-11 the weekly hours in the log", () => {
 describe("GES-06 DR36 HR in the log", () => {
   const catalog = (locale: string) =>
     JSON.parse(
-      readFileSync(
-        path.resolve(import.meta.dirname, `../../../../packages/i18n/src/messages/${locale}.json`),
-        "utf8",
+      brandText(
+        readFileSync(
+          path.resolve(
+            import.meta.dirname,
+            `../../../../packages/i18n/src/messages/${locale}.json`,
+          ),
+          "utf8",
+        ),
       ),
     ).backoffice.audit;
   it("GES-06: its actions, entity, fields and setting have a name", () => {
@@ -449,9 +465,14 @@ describe("GES-10: the audit names of the merchant quotes", () => {
 describe("FIN-01 the billing address of a company in the log", () => {
   const catalog = (locale: string) =>
     JSON.parse(
-      readFileSync(
-        path.resolve(import.meta.dirname, `../../../../packages/i18n/src/messages/${locale}.json`),
-        "utf8",
+      brandText(
+        readFileSync(
+          path.resolve(
+            import.meta.dirname,
+            `../../../../packages/i18n/src/messages/${locale}.json`,
+          ),
+          "utf8",
+        ),
       ),
     ).backoffice.audit;
 

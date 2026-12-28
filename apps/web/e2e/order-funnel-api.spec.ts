@@ -229,7 +229,7 @@ test("DR13 W15: a suspended customer is told so, and the order is not left waiti
   );
   await validate(page).click();
   await expect(main(page).getByRole("alert")).toContainText(
-    "Votre compte est suspendu : vous ne pouvez pas passer de nouvelle commande. Contactez GOFAST.",
+    "Votre compte est suspendu : vous ne pouvez pas passer de nouvelle commande. Contactez Apex Express Delivery.",
   );
   await expect(page).not.toHaveURL(/confirmation/);
   // Refused, not lost: no retry is offered, the draft can be changed, and once reopened it goes through.
@@ -248,22 +248,22 @@ const SUSPENDED = {
   fr: {
     title: "Votre compte est suspendu",
     company: "Le compte de votre entreprise est suspendu",
-    text: "Vous ne pouvez pas passer de nouvelle commande pour le moment. Vos commandes déjà passées continuent et vous pouvez toujours les suivre. Pour rétablir votre compte, contactez GOFAST.",
-    contact: "Contacter GOFAST",
+    text: "Vous ne pouvez pas passer de nouvelle commande pour le moment. Vos commandes déjà passées continuent et vous pouvez toujours les suivre. Pour rétablir votre compte, contactez Apex Express Delivery.",
+    contact: "Contacter Apex Express",
     orders: "Voir mes commandes",
   },
   ar: {
     title: "حسابك موقوف",
     company: "حساب شركتك موقوف",
-    text: "لا يمكنك تسجيل طلب جديد في الوقت الحالي. طلباتك المسجلة سابقاً مستمرة ويمكنك دائماً متابعتها. لاستعادة حسابك، اتصل بـ GOFAST.",
-    contact: "اتصل بـ GOFAST",
+    text: "لا يمكنك تسجيل طلب جديد في الوقت الحالي. طلباتك المسجلة سابقاً مستمرة ويمكنك دائماً متابعتها. لاستعادة حسابك، اتصل بـ Apex Express Delivery.",
+    contact: "اتصل بـ Apex Express Delivery",
     orders: "عرض طلباتي",
   },
   en: {
     title: "Your account is suspended",
     company: "Your company's account is suspended",
-    text: "You cannot place a new order for now. The orders you have already placed continue and you can still follow them. To have your account restored, contact GOFAST.",
-    contact: "Contact GOFAST",
+    text: "You cannot place a new order for now. The orders you have already placed continue and you can still follow them. To have your account restored, contact Apex Express Delivery.",
+    contact: "Contact Apex Express Delivery",
     orders: "See my orders",
   },
 } as const;
@@ -605,12 +605,12 @@ test("W14: Programmée is not in the catalog, packaging comes from the catalog",
   await expect(page).toHaveURL(/\/commander\/colis$/);
   // W13: the lowest "from" price of the catalog.
   await expect(main(page).getByText("11,800")).toBeVisible();
-  await page.getByRole("checkbox", { name: "Emballage GOFAST (par colis)" }).check();
+  await page.getByRole("checkbox", { name: "Emballage Apex Express (par colis)" }).check();
   await fillParcel(page);
   await expect(radio(page, /Programmée/)).toBeDisabled();
   await expect(radio(page, /Programmée/)).toHaveAccessibleName(/Pas encore disponible\./);
   await expect(radio(page, /Express/)).toBeDisabled();
-  await expect(radio(page, /Express/)).toHaveAccessibleName(/avec l'emballage GOFAST/);
+  await expect(radio(page, /Express/)).toHaveAccessibleName(/avec l'emballage Apex Express/);
   // 12,750 and 2,300 of packaging.
   await expect(radio(page, /Standard/)).toHaveAccessibleName(/15,050/);
   expect(quotes(api).map((call) => call.body?.service)).toEqual(["standard"]);

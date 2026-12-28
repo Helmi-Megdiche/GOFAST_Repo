@@ -62,8 +62,8 @@ for (const locale of ALL_LOCALES) {
       lang: locale.code,
       dir: locale.dir,
       display: "standalone",
-      name: "GOFAST",
-      short_name: "GOFAST",
+      name: "Apex Express Delivery",
+      short_name: "Apex Express Delivery",
     });
     expect(manifest.description.trim()).not.toBe("");
     expect(manifest.theme_color).toMatch(/^#[0-9a-f]{6}$/i);
@@ -115,7 +115,7 @@ for (const locale of ALL_LOCALES) {
       );
       await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute(
         "content",
-        "GOFAST",
+        "Apex Express Delivery",
       );
 
       // The theme color of the page is the one of the manifest.

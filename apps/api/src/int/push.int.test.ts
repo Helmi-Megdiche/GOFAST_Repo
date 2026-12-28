@@ -20,6 +20,7 @@ import { FcmSender } from "../push/fcm.ts";
 import { type PushSenders, runPushOutbox } from "../push/run-push.ts";
 import { WebPushSender } from "../push/sender.ts";
 import { type Env, ORIGIN, startDelivery } from "./driver-delivery-setup.ts";
+import { brandText } from "@fastgo/i18n/brand";
 
 // FE-13 (#177, screen IP02): web push at the departure, the arrival and the delivery. Real database, real driver events, a fake push service
 // that really receives the encrypted message. The keys are made here. Fake data only.
@@ -375,9 +376,11 @@ describe("FE-13 T02 the three moments", () => {
     expect(got.map((b) => b.tag.split(":")[1])).toEqual(["departure", "arrived", "delivered"]);
     expect(got.map((b) => b.dir)).toEqual(["rtl", "rtl", "rtl"]);
     const ar = JSON.parse(
-      readFileSync(
-        new URL("../../../../packages/i18n/src/messages/ar.json", import.meta.url),
-        "utf8",
+      brandText(
+        readFileSync(
+          new URL("../../../../packages/i18n/src/messages/ar.json", import.meta.url),
+          "utf8",
+        ),
       ),
     ).apiPush;
     expect(got[2].title).toBe(ar.partiallyDelivered.title);

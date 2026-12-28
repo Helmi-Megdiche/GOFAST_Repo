@@ -69,9 +69,9 @@ const SET: Record<Locale, string[]> = {
   ],
 };
 const NONE: Record<Locale, string[]> = {
-  fr: ["[HEURE]", "[LIMITE]", "[LISTE À VALIDER PAR GOFAST]"],
-  en: ["[TIME]", "[LIMIT]", "[LIST TO BE VALIDATED BY GOFAST]"],
-  ar: ["[الساعة]", "[الحد]", "[قائمة يعتمدها GOFAST]"],
+  fr: ["[HEURE]", "[LIMITE]", "[LISTE À VALIDER PAR Apex Express]"],
+  en: ["[TIME]", "[LIMIT]", "[LIST TO BE VALIDATED BY Apex Express]"],
+  ar: ["[الساعة]", "[الحد]", "[قائمة يعتمدها Apex Express]"],
 };
 
 describe.each(["fr", "en", "ar"] as const)("FE-02 FE-03 the catalog values in %s", (locale) => {

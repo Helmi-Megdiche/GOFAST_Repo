@@ -272,7 +272,7 @@ test("W15 lists every price line, even at 0,000, and they add up (R204, R207)", 
     ["Distance", "2,500"],
     ["Poids", "0,000"],
     ["Options", "0,000"],
-    ["Emballage GOFAST", "0,000"],
+    ["Emballage Apex Express", "0,000"],
     ["Majoration pluie (plafond : [PLAFOND])", "1,000"],
     ["Remise", "0,000"],
     ["TVA", "1,805"],
@@ -927,7 +927,7 @@ test.describe("order logic", () => {
     await textbox(page, "Poids du colis 1 (kg)").fill("1");
     await textbox(page, "Poids du colis 2 (kg)").fill("2,5");
     await textbox(page, "Poids du colis 3 (kg)").fill("4");
-    await page.getByRole("checkbox", { name: "Emballage GOFAST (par colis)" }).check();
+    await page.getByRole("checkbox", { name: "Emballage Apex Express (par colis)" }).check();
     await page.goto("/fr/commander/verification");
     await expect(page).toHaveURL(/\/commander\/service$/);
     await page.getByRole("button", { name: "Vérifier ma commande" }).click();
@@ -941,8 +941,8 @@ test.describe("order logic", () => {
     await expect(row("Poids")).toContainText("1,500");
     await expect(row("Poids")).toContainText("Poids différent selon le colis");
     await expect(row("Options")).toContainText("0,000");
-    await expect(row("Emballage GOFAST")).toContainText("6,000");
-    await expect(row("Emballage GOFAST")).toContainText("2,000 TND × 3");
+    await expect(row("Emballage Apex Express")).toContainText("6,000");
+    await expect(row("Emballage Apex Express")).toContainText("2,000 TND × 3");
     await expect(row("Distance")).toContainText("2,500");
     await expect(row("Distance")).not.toContainText("×");
     await expect(row("Majoration pluie")).not.toContainText("×");

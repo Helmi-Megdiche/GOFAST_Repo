@@ -79,7 +79,9 @@ describe("sw.js", () => {
     ]) {
       const sw = worker();
       await sw.fire("push", { data });
-      expect(sw.showNotification).toHaveBeenCalledWith("GOFAST", { icon: "/brand/icon-192.png" });
+      expect(sw.showNotification).toHaveBeenCalledWith("Apex Express", {
+        icon: "/brand/icon-192.png",
+      });
     }
   });
 

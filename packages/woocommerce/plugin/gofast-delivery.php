@@ -1,14 +1,14 @@
 <?php
 /**
- * Plugin Name:          GOFAST for WooCommerce
- * Description:          Sends the orders of your shop to GOFAST and brings their delivery status back.
+ * Plugin Name:          __BRAND__ for WooCommerce
+ * Description:          Sends the orders of your shop to __BRAND_SHORT__ and brings their delivery status back.
  * Version:              1.1.0
  * Requires at least:    6.8
  * Requires PHP:         7.4
  * Requires Plugins:     woocommerce
  * WC requires at least: 9.0
  * WC tested up to:      11.4
- * Author:               GOFAST
+ * Author:               __BRAND_SHORT__
  * License:              GPL-2.0-or-later
  * Text Domain:          gofast-delivery
  * Update URI:           false

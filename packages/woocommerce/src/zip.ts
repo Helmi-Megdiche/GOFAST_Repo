@@ -1,11 +1,11 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { messages } from "@fastgo/i18n";
+import { brandText, messages } from "@fastgo/i18n";
 import { strToU8, zipSync, type Zippable } from "fflate";
 
 /**
  * PRO-08: the WordPress plugin as the zip a merchant uploads (Extensions > Add > Upload). The files
- * of `pluginDir`, plus the address of this site and the French and Arabic words of the plugin, taken
+ * of `pluginDir` with the product's name put in, plus the address of this site and the French and Arabic words of the plugin, taken
  * from the `woocommercePlugin` catalog. Node only: apps/web calls it while it builds.
  */
 
@@ -14,6 +14,8 @@ const SLUG = "gofast-delivery";
 const MAIN_FILE = `${SLUG}.php`;
 const PLACEHOLDER = "__GOFAST_SITE_URL__";
 const NAMESPACE = "woocommercePlugin";
+/** The files that write the product's name as `__BRAND__` and `__BRAND_SHORT__` (packages/i18n/src/brand.ts). */
+const TEXT = /\.(php|txt)$/;
 
 /** Zip dates are local fields, so a date built from fields gives the same bytes in every time zone. */
 const fixedDate = () => new Date(2026, 0, 1, 0, 0, 0);
@@ -94,7 +96,10 @@ export function pluginZip({
 }): Uint8Array {
   const url = checkedSiteUrl(siteUrl);
   const content = new Map<string, Uint8Array>(
-    files(pluginDir).map((file) => [file, readFileSync(path.join(pluginDir, file))]),
+    files(pluginDir).map((file) => {
+      const source = readFileSync(path.join(pluginDir, file));
+      return [file, TEXT.test(file) ? strToU8(brandText(source.toString("utf8"))) : source];
+    }),
   );
   const main = content.get(MAIN_FILE);
   if (!main) throw new Error(`${MAIN_FILE} is missing from ${pluginDir}`);

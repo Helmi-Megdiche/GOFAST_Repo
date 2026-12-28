@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { type Page, type Route } from "@playwright/test";
-import arMessages from "@fastgo/i18n/messages/ar.json";
-import enMessages from "@fastgo/i18n/messages/en.json";
-import frMessages from "@fastgo/i18n/messages/fr.json";
+import arMessages from "@fastgo/i18n/ar";
+import enMessages from "@fastgo/i18n/en";
+import frMessages from "@fastgo/i18n/fr";
 import type { components } from "@fastgo/contract";
 import { expect, test } from "./contract";
 import { NOTIFICATIONS, apiError, uuid } from "./contract-fixtures";
