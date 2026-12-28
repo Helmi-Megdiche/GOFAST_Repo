@@ -850,6 +850,7 @@ jobs:
           .github/scripts/changes.sh .github/scripts/changes.test.sh .github/scripts/e2e-verdict.sh .github/scripts/e2e-verdict.test.sh
           .github/scripts/install-chromium.sh .github/scripts/install-chromium.test.sh .github/scripts/waiting-list.sh
           .github/scripts/deploy-settings.sh .github/scripts/deploy-settings.test.sh
+          .github/scripts/firebase-file.sh .github/scripts/firebase-file.test.sh
           infra/compose/smoke/sms-code.sh infra/compose/smoke/recipient-link.sh infra/compose/smoke/days-ago.sh infra/compose/smoke/smoke-helpers.test.sh
           infra/compose/smoke/log-scan.sh infra/compose/smoke/watch.sh infra/compose/monitoring/test/monitoring.test.sh infra/compose/where.sh infra/compose/where.test.sh
           infra/compose/monitoring/prometheus/entrypoint.sh infra/compose/monitoring/alertmanager/entrypoint.sh
@@ -872,6 +873,7 @@ jobs:
           bash .github/scripts/e2e-verdict.test.sh
           bash .github/scripts/install-chromium.test.sh
           bash .github/scripts/deploy-settings.test.sh
+          bash .github/scripts/firebase-file.test.sh
           bash infra/compose/check-helpers.test.sh
           bash infra/compose/smoke/smoke-helpers.test.sh
           bash infra/compose/where.test.sh
