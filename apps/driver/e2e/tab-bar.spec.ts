@@ -174,6 +174,29 @@ for (const locale of LOCALES) {
     expect(hidden).toEqual([]);
   });
 
+  // A tap scrolls nothing: the next screen would open part-way down, its first links under the header.
+  test(`LIV-04 a tap near the tab bar leaves the page in place (${locale.code})`, async ({
+    page,
+  }) => {
+    await signIn(page, locale.code);
+    await noChat(page);
+    // The button is in the room kept for the tab bar, and the page is longer than the screen, as with a bigger font.
+    await page.addStyleTag({ content: "#main{padding-bottom:120px}" });
+    const button = page.getByRole("button", { name: text(locale.code).home.goOn });
+    expect(
+      await button.evaluate(
+        (element) =>
+          innerHeight - element.getBoundingClientRect().bottom < 200 &&
+          document.documentElement.scrollHeight > innerHeight,
+      ),
+    ).toBe(true);
+    await button.tap();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      text(locale.code).missions.header,
+    );
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  });
+
   for (const times of [1, 2])
     test(`LIV-04 the page stays in place when a tab takes the focus, text ${times} times (${locale.code})`, async ({
       page,
