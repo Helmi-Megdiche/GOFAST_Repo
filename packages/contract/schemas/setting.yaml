@@ -57,6 +57,7 @@ SettingName:
     - claim_reopen_days
     - claim_answer_hours
     - driver_manager_phone
+    - head_office
   description: >-
     One setting of the platform. Cash: `cash_ceiling_b2b_millimes` and `cash_ceiling_b2c_millimes` (R304, the cash one driver may hold for
     merchants and for individuals), `cash_warn_percent` (R701, the share of the ceiling that warns), `cash_handover_cutoff_hour` (R304, the hour in
@@ -108,6 +109,8 @@ SettingName:
     report delay and the flat amount in force when it was created; a claim keeps the reopening and answer times in force when it was opened.
     None of these eight is ever null. The bounds are PROVISIONAL.
     Drivers (AL20): `driver_manager_phone`, the number the driver app calls to reach the logistics manager. Null at first: the app hides the call.
+    Head office (FE-12): `head_office`, the address in three languages (`texts`, each at most 300 characters) and its point on the map
+    (`point`), shown on the contact page (`getHeadOffice`). Its integer value is always null. Null at first: nothing is shown.
 SurchargeSettingName:
   type: string
   enum:
@@ -150,12 +153,14 @@ SettingUnit:
       centimeters,
       phone,
       texts,
+      place,
     ]
   description: >-
     What the integer counts. `hour` is an hour of the day (0 to 23) in Africa/Tunis; `hours`, `days`, `minutes` and `months` are durations.
     `time` is a time of day in Africa/Tunis, in minutes after midnight. `phone` is a Tunisian number written as its digits with the country code and no plus sign
     (21620000000 is +216 20 000 000). `texts` is a text in three languages: the integers are null and the
-    bounds are the length of each text.
+    bounds are the length of each text. `place` is an address in three languages and a point on the map: the integers are null and the bounds are
+    the length of each text of the address.
 SettingTexts:
   type: object
   required: [fr, ar, en]
@@ -173,17 +178,20 @@ SettingValue:
     A whole number in the unit of the setting. Money is in millimes. Null switches the rule off, for a `nullable` setting only.
 Setting:
   type: object
-  required: [setting, unit, value, texts, nullable, minimum, maximum, changed_at, changed_by]
+  required: [setting, unit, value, texts, point, nullable, minimum, maximum, changed_at, changed_by]
   additionalProperties: false
   properties:
     setting: { $ref: "#/SettingName" }
     unit: { $ref: "#/SettingUnit" }
     value:
       $ref: "#/SettingValue"
-      description: The value in force now. Always null for the unit `texts`.
+      description: The value in force now. Always null for the units `texts` and `place`.
     texts:
-      description: The text in force now, for the unit `texts`. Null for every other setting, and while no text is set.
+      description: The text in force now, for the unit `texts`, or the address, for the unit `place`. Null for every other setting, and while none is set.
       oneOf: [{ $ref: "#/SettingTexts" }, { type: "null" }]
+    point:
+      description: The point in force now, for the unit `place`. Null for every other setting, and while no address is set.
+      oneOf: [{ $ref: "order.yaml#/DeliveryPoint" }, { type: "null" }]
     nullable: { type: boolean, description: True when null (rule off) may be asked for. }
     minimum:
       { type: integer, description: The lowest value that may be asked for. A technical bound. }
@@ -225,9 +233,15 @@ SettingChangeCreate:
     value: { $ref: "#/SettingValue" }
     texts:
       description: >-
-        For `forbidden_objects` only, and then required, with a null `value`: the new text in the three languages, or null to take the list
-        away. Absent or null for any other setting.
+        For `forbidden_objects` and `head_office` only, and then required, with a null `value`: the new text in the three languages (for
+        `head_office` the address, each at most 300 characters, with no control character), or null to take it away. Absent or null for any
+        other setting.
       oneOf: [{ $ref: "#/SettingTexts" }, { type: "null" }]
+    point:
+      description: >-
+        For `head_office` only: the point of the address on the map, required with `texts`, and absent or null when `texts` is null. Absent or
+        null for any other setting.
+      oneOf: [{ $ref: "order.yaml#/DeliveryPoint" }, { type: "null" }]
 SettingChange:
   type: object
   required:
@@ -242,6 +256,8 @@ SettingChange:
       value_after,
       texts_before,
       texts_after,
+      point_before,
+      point_after,
       status,
       outdated,
       requested_by,
@@ -277,11 +293,17 @@ SettingChange:
       $ref: "#/SettingValue"
       description: The value asked for.
     texts_before:
-      description: The text in force when the change was asked for (`forbidden_objects`), else null.
+      description: The text (`forbidden_objects`) or the address (`head_office`) in force when the change was asked for, else null.
       oneOf: [{ $ref: "#/SettingTexts" }, { type: "null" }]
     texts_after:
-      description: The text asked for (`forbidden_objects`), else null.
+      description: The text (`forbidden_objects`) or the address (`head_office`) asked for, else null.
       oneOf: [{ $ref: "#/SettingTexts" }, { type: "null" }]
+    point_before:
+      description: The point in force when the change was asked for (`head_office`), else null.
+      oneOf: [{ $ref: "order.yaml#/DeliveryPoint" }, { type: "null" }]
+    point_after:
+      description: The point asked for (`head_office`), else null.
+      oneOf: [{ $ref: "order.yaml#/DeliveryPoint" }, { type: "null" }]
     status: { $ref: "#/SettingChangeStatus" }
     outdated:
       type: boolean
@@ -332,3 +354,19 @@ SettingChangePage:
     next_cursor:
       type: [string, "null"]
       description: Pass it as `cursor` for the next page. Null on the last page.
+HeadOffice:
+  type: object
+  description: FE-12. The head office, as an approved setting gives it.
+  required: [address, point]
+  additionalProperties: false
+  properties:
+    address: { $ref: "#/SettingTexts" }
+    point: { $ref: "order.yaml#/DeliveryPoint" }
+HeadOfficeView:
+  type: object
+  required: [head_office]
+  additionalProperties: false
+  properties:
+    head_office:
+      description: Null while no address is set.
+      oneOf: [{ $ref: "#/HeadOffice" }, { type: "null" }]
