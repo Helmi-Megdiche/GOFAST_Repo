@@ -33,6 +33,7 @@ const OWNED: Expect = { app: ["INSERT", "SELECT", "UPDATE"], ro: "no-hash", rls:
 const EXPECTED: Record<string, Expect> = {
   // CLX4 (0159): the count of the e-mails sent, the worker only: no address, no staff role reads it.
   "core.email_sends": { app: [], ro: "none", rls: true },
+  "core.sms_sends": { app: [], ro: "none", rls: true },
   // ZA8 (0195, #603): the pause of the campaign SMS, the worker only.
   "core.campaign_sms_pause": { app: [], ro: "none", rls: true },
   // BO-18 (0195): the dated agreements, read under the RLS of the accounts; written by the trigger's definer only.
@@ -516,6 +517,7 @@ type Rights = { t?: string[]; c?: Cols };
 const WORKER: Record<string, Rights> = {
   // CLX4 (0159): a send takes its place under the daily limit, gives it back, and the old ones are purged.
   "core.email_sends": { t: ["DELETE", "INSERT", "SELECT"] },
+  "core.sms_sends": { t: ["DELETE", "INSERT", "SELECT"] },
   "core.campaign_sms_pause": { t: ["DELETE", "INSERT", "SELECT", "UPDATE"] },
   "core.zones": { t: ["SELECT"] },
   "core.services": { t: ["SELECT"] },
@@ -2228,6 +2230,7 @@ const SETTING_COLUMNS = [
   "claim_reopen_days",
   "claim_answer_hours",
   "driver_manager_phone", // AL20 (0197)
+  "head_office", // FE-12 (0204)
 ].sort();
 const INVOICE_WRITER: Record<string, Rights> = {
   // INV3: the caller's stored role (RV-19), its row locked FOR SHARE (UPDATE on one harmless column, the policy's CHECK is false)

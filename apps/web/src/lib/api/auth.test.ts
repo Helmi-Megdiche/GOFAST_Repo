@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CODE_RESEND_DELAY_MS } from "@fastgo/domain";
 import {
+  GOOGLE_PENDING_KEY,
   SESSION_KEY,
   adoptSession,
   clearSessionCopy,
@@ -9,8 +10,8 @@ import {
   setSession,
   type Session,
 } from "../data/session";
-import { emptyDraft, isDraftLocked, saveDraft } from "../order/draft";
-import { useMemoryStorage } from "../storage";
+import { DRAFT_KEY, emptyDraft, isDraftLocked, saveDraft } from "../order/draft";
+import { readJson, useMemoryStorage, writeJson } from "../storage";
 import type { components } from "@fastgo/contract";
 import { createApiAuth } from "./auth";
 import { createApiClient } from "./client";
@@ -545,13 +546,22 @@ describe("api auth adapter: session copy", () => {
     expect(await auth.refreshSession()).toEqual(stored);
   });
 
-  it("signOut sends DELETE and clears the copy", async () => {
-    setSession(stored);
-    const { auth, sent } = setup(() => noBody(204));
-    await auth.signOut();
-    expect(sent().map((call) => `${call.method} ${call.path}`)).toEqual(["DELETE /v1/sessions"]);
-    expect(getSession()).toBeNull();
-  });
+  it.each([204, 401])(
+    "R101 signOut: a %i ends the session, the copy and the draft",
+    async (code) => {
+      setSession(stored);
+      saveDraft(emptyDraft(), NOW);
+      writeJson(GOOGLE_PENDING_KEY, {});
+      const { auth, sent } = setup(() =>
+        code === 204 ? noBody(204) : json(401, err("AUTH_REQUIRED")),
+      );
+      expect(await auth.signOut()).toEqual({ ok: true });
+      expect(sent().map((call) => `${call.method} ${call.path}`)).toEqual(["DELETE /v1/sessions"]);
+      expect(getSession()).toBeNull();
+      expect(readJson(DRAFT_KEY)).toBeNull();
+      expect(readJson(GOOGLE_PENDING_KEY)).toBeNull();
+    },
+  );
 
   it.each([
     [
@@ -561,12 +571,28 @@ describe("api auth adapter: session copy", () => {
       },
     ],
     ["a 500", () => json(500, err("INTERNAL_ERROR"))],
-    ["a 401", () => json(401, err("AUTH_REQUIRED"))],
-  ])("signOut clears the copy even after %s", async (_label, respond) => {
+    ["a 503", () => json(503, err("INTERNAL_ERROR"))],
+    ["a 429", () => json(429, err("TOO_MANY_ATTEMPTS"))],
+  ])("R101 signOut: %s is not ok, the person stays signed in", async (_label, respond) => {
     setSession(stored);
+    saveDraft(emptyDraft(), NOW);
+    writeJson(GOOGLE_PENDING_KEY, {});
     const { auth } = setup(respond as () => Response);
-    await auth.signOut();
-    expect(getSession()).toBeNull();
+    expect(await auth.signOut()).toEqual({ ok: false });
+    expect(getSession()).toEqual(stored);
+    expect(readJson(DRAFT_KEY)).not.toBeNull();
+    expect(readJson(GOOGLE_PENDING_KEY)).not.toBeNull();
+  });
+
+  it("R101 signOut: an answer after another sign-in leaves the next person's copy", async () => {
+    setSession(stored);
+    const next = { ...stored, accountId: "acc-2", userId: "acc-2" };
+    const { auth } = setup(() => {
+      adoptSession(next);
+      return noBody(204);
+    });
+    expect(await auth.signOut()).toEqual({ ok: false });
+    expect(getSession()).toEqual(next);
   });
 
   it("the copy key is the one the pages read", () => {

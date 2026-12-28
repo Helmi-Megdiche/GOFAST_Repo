@@ -3,6 +3,7 @@ import { useLocale, useTranslations } from "use-intl";
 import { Badge, Icon, Ltr } from "@fastgo/ui";
 import { Money, Time } from "@/components/format";
 import { useMissions } from "@/components/missions-provider";
+import { apart } from "@/lib/apart";
 import type { Mission } from "@/lib/data";
 import { groupMissions, stepStop } from "@/lib/missions";
 import { addDays, formatDay, tunisDay } from "@/lib/calendar";
@@ -113,14 +114,18 @@ function CurrentCard({ mission }: { mission: Mission }) {
       {stop.name === null ? null : (
         <h2 id="current-mission" className="font-display text-xl font-semibold">
           <Link to={`/${locale}/missions/${mission.id}`} className="underline">
-            {stop.name}
+            <bdi>{stop.name}</bdi>
           </Link>
         </h2>
       )}
       <p className="text-muted">
-        {t("address", { street: stop.street, delegation: stop.delegation })}
+        {t("address", { street: apart(stop.street), delegation: apart(stop.delegation) })}
       </p>
-      {stop.note === null ? null : <p className="text-sm text-muted">{stop.note}</p>}
+      {stop.note === null ? null : (
+        <p className="text-sm text-muted">
+          <bdi>{stop.note}</bdi>
+        </p>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm font-medium">
         {mission.cashMillimes === null ? null : (
           <span className="inline-flex items-center gap-2">
@@ -150,19 +155,19 @@ function NextItem({ mission }: { mission: Mission }) {
       <p className="font-semibold">
         <Link to={`/${locale}/missions/${mission.id}`} className="underline">
           {mission.kind === "pickup"
-            ? t("itemPickup", { street: stop.street })
-            : t("itemDelivery", { street: stop.street })}
+            ? t("itemPickup", { street: apart(stop.street) })
+            : t("itemDelivery", { street: apart(stop.street) })}
         </Link>
       </p>
       <p className="text-sm text-muted">
         {mission.cashMillimes === null
           ? stop.name === null
             ? t("noCash")
-            : t("itemNoCash", { name: stop.name })
+            : t("itemNoCash", { name: apart(stop.name) })
           : stop.name === null
             ? t.rich("cash", { amount: () => <Money millimes={mission.cashMillimes ?? 0} /> })
             : t.rich("itemCash", {
-                name: stop.name,
+                name: apart(stop.name),
                 amount: () => <Money millimes={mission.cashMillimes ?? 0} />,
               })}
       </p>

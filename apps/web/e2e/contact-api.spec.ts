@@ -61,6 +61,8 @@ async function fakeApi(page: Page) {
   await page.route("**/v1/**", async (route: Route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
+    // FE-12: the page reads the head office; here no address is set (head-office-api.spec.ts).
+    if (path === "/v1/head-office") return route.fulfill({ json: { head_office: null } });
     if (request.method() === "GET" && path === "/v1/captcha-challenges") {
       if (state.challengeLimit !== null) {
         return route.fulfill({

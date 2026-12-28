@@ -16,6 +16,8 @@ import {
   CHANGE_VIEWS,
   parseKgToGrams,
   parseSettingTexts,
+  parseSettingPlace,
+  splitPoint,
   fetchAllPending,
   groupSettings,
   parseSettingValue,
@@ -30,6 +32,7 @@ const setting = (name: string, over: Partial<Setting> = {}): Setting => ({
   unit: "count",
   value: 3,
   texts: null,
+  point: null,
   nullable: false,
   minimum: 1,
   maximum: 10,
@@ -48,6 +51,8 @@ const change = (over: Partial<SettingChange> = {}): SettingChange => ({
   value_after: 2,
   texts_before: null,
   texts_after: null,
+  point_before: null,
+  point_after: null,
   status: "pending",
   outdated: false,
   requested_by: "acc-admin",
@@ -448,5 +453,77 @@ describe("AL20: the number drivers call", () => {
     expect(groupSettings([setting("driver_manager_phone")]).map((g) => g.group)).toEqual([
       "dispatch",
     ]);
+  });
+});
+
+describe("FE-12: the head office, an address and a point", () => {
+  const draft = { fr: " Rue A ", ar: "نهج أ", en: "A Street", lat: "36.80650", lng: "10.18150" };
+  const address = { fr: "Rue A", ar: "نهج أ", en: "A Street" };
+  const point = { lat: 36.8065, lng: 10.1815 };
+  const none = { texts: null, point: null };
+  const parse = (over: object, off = false, current: typeof none | object = none) =>
+    parseSettingPlace(
+      { ...draft, ...over },
+      off,
+      current as Parameters<typeof parseSettingPlace>[2],
+    );
+
+  it("FE-12: sends the trimmed address and the point; commas and Arabic-Indic digits are read", () => {
+    expect(parse({})).toEqual({ ok: true, texts: address, point });
+    expect(parse({ lat: "36,80650", lng: " ١٠٫١٨١٥ " })).toEqual({
+      ok: true,
+      texts: address,
+      point,
+    });
+    expect(parse({ lat: "36.80650, 10.18150", lng: "" })).toEqual({
+      ok: true,
+      texts: address,
+      point,
+    });
+  });
+
+  it("FE-12: every language, one line of at most 300 characters, and a point in degrees", () => {
+    expect(parse({ ar: "  " })).toEqual({ ok: false, error: "addressRequired", field: "ar" });
+    expect(parse({ en: "x".repeat(301) })).toEqual({
+      ok: false,
+      error: "addressTooLong",
+      field: "en",
+    });
+    expect(parse({ fr: "Rue A\n1000 Tunis" })).toMatchObject({
+      texts: { fr: "Rue A 1000 Tunis" },
+    });
+    expect(parse({ lat: "" })).toEqual({ ok: false, error: "pointRequired", field: "lat" });
+    expect(parse({ lng: "" })).toEqual({ ok: false, error: "pointRequired", field: "lng" });
+    for (const lat of ["x", "91", "-90.1", "36.8.1"])
+      expect(parse({ lat }), lat).toEqual({ ok: false, error: "pointInvalid", field: "lat" });
+    expect(parse({ lng: "181" })).toEqual({ ok: false, error: "pointInvalid", field: "lng" });
+  });
+
+  it("FE-12: a point outside Tunisia, such as a swapped pair, is refused", () => {
+    const outside = { ok: false, error: "pointOutside" };
+    expect(parse({ lat: "10.18150", lng: "36.80650" })).toEqual({ ...outside, field: "lat" });
+    expect(parse({ lng: "2.35" })).toEqual({ ...outside, field: "lng" });
+  });
+
+  it("FE-12: the same place is unchanged; taking away needs a place in force", () => {
+    const current = { texts: address, point };
+    expect(parse({}, false, current)).toEqual({ ok: false, error: "unchanged" });
+    expect(parse({ lat: "36.81" }, false, current)).toMatchObject({ ok: true });
+    expect(parse({}, true, current)).toEqual({ ok: true, texts: null, point: null });
+    expect(parse({}, true)).toEqual({ ok: false, error: "unchanged" });
+  });
+
+  it("FE-12: splits a pasted pair, and nothing else", () => {
+    expect(splitPoint("36.80650, 10.18150")).toEqual({ lat: "36.80650", lng: "10.18150" });
+    expect(splitPoint(" 36.8 10.1 ")).toEqual({ lat: "36.8", lng: "10.1" });
+    expect(splitPoint("-33.9;18.4")).toEqual({ lat: "-33.9", lng: "18.4" });
+    for (const one of ["36,80650", "36.80650", "36.8, x", ""]) expect(splitPoint(one)).toBeNull();
+  });
+
+  it("FE-12: the card of the head office, shown as to set until it has a value", () => {
+    expect(groupSettings([setting("head_office", { unit: "place" })]).map((g) => g.group)).toEqual([
+      "office",
+    ]);
+    expect(displayValue(null, "place")).toEqual({ kind: "toSet" });
   });
 });

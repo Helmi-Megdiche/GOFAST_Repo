@@ -56,6 +56,6 @@ export async function runRecurringSms(
     const { p } = found;
     if (!p) return null;
     const text = recurringText(p.locale, kind, startAt, p.merchant, publicWebUrl);
-    return () => sender.send(p.phone, text, row.id);
+    return () => sender.send(p.phone, text, row.id, "notice");
   });
 }

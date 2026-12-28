@@ -62,6 +62,7 @@ native-speaker review before release (CLAUDE.md).
 | `account.pro.slots.lastDeliveries` | آخر عمليات التسليم | Dernières livraisons | [ ] |
 | `account.pro.title` | مساحة التاجر | Espace commerçant | [ ] |
 | `account.signOut` | تسجيل الخروج | Se déconnecter | [ ] |
+| `account.signOutFailed` | تعذّر تسجيل الخروج. جلستك ما زالت مفتوحة. أعد المحاولة. | La déconnexion n’a pas abouti. Votre session reste ouverte. Réessayez. | [ ] |
 | `addressBook.addresses.add` | إضافة | Ajouter | [ ] |
 | `addressBook.addresses.edit` | تعديل | Modifier | [ ] |
 | `addressBook.addresses.editLabel` | تعديل {label} | Modifier {label} | [ ] |
@@ -510,6 +511,7 @@ native-speaker review before release (CLAUDE.md).
 | `auth.notices.retry` | أعد المحاولة | Réessayer | [ ] |
 | `auth.notices.unavailable` | الخدمة لا تستجيب حاليًا. بياناتك محفوظة: أعد المحاولة بعد قليل. | Le service ne répond pas pour le moment. Vos informations sont conservées : réessayez dans un instant. | [ ] |
 | `auth.notices.wait` | محاولات كثيرة. أعد المحاولة بعد {seconds} ث. | Trop de tentatives. Réessayez dans {seconds} s. | [ ] |
+| `auth.notices.waitHours` | محاولات كثيرة. أعد المحاولة بعد {hours} س. | Trop de tentatives. Réessayez dans {hours} h. | [ ] |
 | `auth.notices.waitMinutes` | محاولات كثيرة. أعد المحاولة بعد {minutes} د. | Trop de tentatives. Réessayez dans {minutes} min. | [ ] |
 | `auth.or` | أو | ou | [ ] |
 | `auth.signIn.forgot` | نسيت كلمة المرور | Mot de passe oublié | [ ] |
@@ -1123,6 +1125,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.settings.driver_manager_phone` | الرقم الذي يتصل به السائقون | Numéro que les livreurs appellent | [ ] |
 | `backoffice.audit.settings.driver_presence_seconds` | مدة حضور السائق (ث) | Présence du livreur (s) | [ ] |
 | `backoffice.audit.settings.forbidden_objects` | الأشياء الممنوعة | Objets interdits | [ ] |
+| `backoffice.audit.settings.head_office` | عنوان المقر | Adresse du siège | [ ] |
 | `backoffice.audit.settings.mission_offer_seconds` | مهلة الرد على المهمة (ث) | Délai de réponse à une mission (s) | [ ] |
 | `backoffice.audit.settings.mission_refusals_alert` | عدد حالات الرفض قبل التنبيه | Refus avant alerte | [ ] |
 | `backoffice.audit.settings.night` | الليل | Nuit | [ ] |
@@ -4356,6 +4359,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.phoneOrder.customer.code.label` | الرمز الذي يقرؤه المتصل | Code lu par l'appelant | [ ] |
 | `backoffice.orders.phoneOrder.customer.code.language` | لغة الرسالة القصيرة | Langue du SMS | [ ] |
 | `backoffice.orders.phoneOrder.customer.code.limited` | محاولات أو رسائل كثيرة. أعد المحاولة على الساعة <time></time>. | Trop d'essais ou d'envois. Réessayez à <time></time>. | [ ] |
+| `backoffice.orders.phoneOrder.customer.code.limitedDay` | محاولات أو رسائل كثيرة. أعد المحاولة يوم <time></time>. | Trop d'essais ou d'envois. Réessayez le <time></time>. | [ ] |
 | `backoffice.orders.phoneOrder.customer.code.phoneTaken` | هذا الهاتف لأحد الموظفين أو السائقين: لا يمكن استعماله لطلب. | Ce téléphone est celui d'un membre du personnel ou d'un livreur : il ne peut pas servir à une commande. | [ ] |
 | `backoffice.orders.phoneOrder.customer.code.required` | أدخل الرمز المكوّن من 6 أرقام. | Saisissez le code à 6 chiffres. | [ ] |
 | `backoffice.orders.phoneOrder.customer.code.resend` | إرسال رمز آخر | Renvoyer un code | [ ] |
@@ -5793,6 +5797,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.settings.groups.dispatch` | التوزيع | Dispatch | [ ] |
 | `backoffice.settings.groups.documents` | مدة حفظ الوثائق | Conservation des documents | [ ] |
 | `backoffice.settings.groups.fees` | الرسوم | Frais | [ ] |
+| `backoffice.settings.groups.office` | المقر | Siège | [ ] |
 | `backoffice.settings.groups.other` | أخرى | Autres | [ ] |
 | `backoffice.settings.groups.parcels` | حدود الطرود والأشياء الممنوعة | Limites des colis et objets interdits | [ ] |
 | `backoffice.settings.groups.price` | الأسعار | Prix | [ ] |
@@ -5806,6 +5811,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.settings.off` | غير مفعّل | Désactivé | [ ] |
 | `backoffice.settings.parcelsNote` | يُرفض عند الطلب كل طرد أثقل من حد نوعه. أطول ضلع يُعرض فقط. بدون قيمة لا يوجد حد. | Un colis plus lourd que la limite de son type est refusé à la commande. Le plus grand côté est seulement affiché. Sans valeur, aucune limite. | [ ] |
 | `backoffice.settings.priceNote` | تحتفظ عروض الأسعار والطلبات السابقة بقيمها. | Les devis et les commandes déjà faits gardent leurs valeurs. | [ ] |
+| `backoffice.settings.request.addressRequired` | أدخل العنوان باللغات الثلاث. | Saisissez l'adresse dans les trois langues. | [ ] |
+| `backoffice.settings.request.addressTooLong` | يتجاوز هذا العنوان 300 حرف. | Cette adresse dépasse 300 caractères. | [ ] |
 | `backoffice.settings.request.already` | يوجد طلب بانتظار الموافقة: <value></value>. | Une demande attend déjà la validation : <value></value>. | [ ] |
 | `backoffice.settings.request.bounds` | بين <min></min> و<max></max>. | Entre <min></min> et <max></max>. | [ ] |
 | `backoffice.settings.request.cancel` | إلغاء | Annuler | [ ] |
@@ -5836,12 +5843,26 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.settings.request.noLimit` | بدون حد | Aucune limite | [ ] |
 | `backoffice.settings.request.noPeriod` | بدون مدة: لا يُمحى أي شيء | Aucune durée : rien n'est effacé | [ ] |
 | `backoffice.settings.request.noPhone` | بدون رقم: لا يعرض التطبيق الاتصال | Aucun numéro : l'application ne montre pas l'appel | [ ] |
+| `backoffice.settings.request.noPlace` | لا يوجد عنوان | Aucune adresse | [ ] |
 | `backoffice.settings.request.noTexts` | بدون قائمة | Aucune liste | [ ] |
 | `backoffice.settings.request.noTime` | بدون ساعة قصوى | Aucune heure limite | [ ] |
 | `backoffice.settings.request.note` | لا يتغير شيء قبل موافقة الإدارة. | Rien ne change avant la validation par la Direction. | [ ] |
 | `backoffice.settings.request.outOfBounds` | هذه القيمة خارج الحدود المسموح بها. | Cette valeur est hors des limites autorisées. | [ ] |
 | `backoffice.settings.request.periodNote` | المدة المعتمدة تمحو نهائيًا الملفات الأقدم من هذه المدة. | Une durée approuvée efface définitivement les fichiers plus anciens que cette durée. | [ ] |
 | `backoffice.settings.request.phoneHint` | مسؤول اللوجستيك. ما دام فارغًا، لا يعرض التطبيق الاتصال. | Le responsable logistique. Tant qu'il est vide, l'application ne montre pas l'appel. | [ ] |
+| `backoffice.settings.request.place.addressHint` | {max} حرف على الأكثر. تعرض صفحة الاتصال هذا النص كما هو. | {max} caractères au plus. La page de contact affiche ce texte tel quel. | [ ] |
+| `backoffice.settings.request.place.ar` | العنوان بالعربية | Adresse en arabe | [ ] |
+| `backoffice.settings.request.place.en` | العنوان بالإنجليزية | Adresse en anglais | [ ] |
+| `backoffice.settings.request.place.fr` | العنوان بالفرنسية | Adresse en français | [ ] |
+| `backoffice.settings.request.place.lat` | خط العرض | Latitude | [ ] |
+| `backoffice.settings.request.place.lng` | خط الطول | Longitude | [ ] |
+| `backoffice.settings.request.place.mapHelp` | المس الخريطة لوضع العلامة على المقر، ثم اسحبها. | Touchez la carte pour placer le repère sur le siège, puis faites-le glisser. | [ ] |
+| `backoffice.settings.request.place.mapLabel` | الخريطة: المقر | Carte : siège | [ ] |
+| `backoffice.settings.request.place.pin` | علامة المقر. تحرّكها مفاتيح الأسهم، ومع Shift تتحرك أسرع. | Repère du siège. Les flèches le déplacent, avec Maj pour aller plus vite. | [ ] |
+| `backoffice.settings.request.place.pointHint` | يمكنك لصق «<pair></pair>» في خانة خط العرض فتُملأ الخانتان. | Vous pouvez coller « <pair></pair> » dans la latitude : les deux champs se remplissent. | [ ] |
+| `backoffice.settings.request.pointInvalid` | أدخل الدرجات، مثلًا 36.80650. | Saisissez des degrés, par exemple 36.80650. | [ ] |
+| `backoffice.settings.request.pointOutside` | هذه النقطة ليست في تونس. تأكد من أن خط العرض وخط الطول غير معكوسين. | Ce point n'est pas en Tunisie. Vérifiez que la latitude et la longitude ne sont pas inversées. | [ ] |
+| `backoffice.settings.request.pointRequired` | أدخل خط العرض وخط الطول. | Indiquez la latitude et la longitude. | [ ] |
 | `backoffice.settings.request.required` | أدخل قيمة. | Saisissez une valeur. | [ ] |
 | `backoffice.settings.request.sending` | جارٍ الإرسال… | Envoi… | [ ] |
 | `backoffice.settings.request.submit` | إرسال الطلب | Envoyer la demande | [ ] |
@@ -5946,7 +5967,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.shell.alerts.kind.proofRejected` | الطلب <n></n>: تم رفض إثبات التسليم | Commande <n></n> : preuve de remise refusée | [ ] |
 | `backoffice.shell.alerts.kind.proofStateChanged` | الطلب <n></n>: تغيّرت الحالة بعد إثبات التسليم | Commande <n></n> : l'état a changé après la preuve de remise | [ ] |
 | `backoffice.shell.alerts.kind.proofTampered` | يبدو أن إثبات تسليم قد تم تعديله | Une preuve de remise semble modifiée | [ ] |
-| `backoffice.shell.alerts.kind.smsHeld` | رسائل SMS للحملة في الانتظار: خدمة الإرسال غير متاحة أو الحساب مرفوض | Des SMS de campagne attendent : service d'envoi indisponible ou compte refusé | [ ] |
+| `backoffice.shell.alerts.kind.smsHeld` | رسائل SMS في الانتظار: تم بلوغ الحد اليومي أو خدمة الإرسال غير متاحة | Des SMS attendent : limite du jour atteinte ou service d'envoi indisponible | [ ] |
 | `backoffice.shell.alerts.kind.ttnCreditNoteRejected` | إشعار الدائن <n></n> مرفوض من منصة TTN، يجب التحقق منه | Avoir <n></n> refusé par TTN, à vérifier | [ ] |
 | `backoffice.shell.alerts.kind.ttnDown` | منصة TTN لا تستجيب: الفواتير في الانتظار وسترسل لاحقا | TTN ne répond pas : les factures attendent et partiront plus tard | [ ] |
 | `backoffice.shell.alerts.kind.ttnDuplicate` | <n></n>: تقول منصة TTN إنها استلمت هذه الوثيقة من قبل لكنها لا تجدها، يجب التحقق لدى TTN | <n></n> : TTN dit avoir déjà reçu ce document mais ne le retrouve pas, à vérifier auprès de TTN | [ ] |
@@ -6643,6 +6664,10 @@ native-speaker review before release (CLAUDE.md).
 | `contact.form.types.question` | سؤال | Question | [ ] |
 | `contact.form.types.quote` | عرض سعر | Devis | [ ] |
 | `contact.lead` | برقم التتبع، يُربط طلبك مباشرة بالطرد. | Avec un numéro de suivi, votre demande est rattachée directement au colis. | [ ] |
+| `contact.office.directions` | الاتجاهات | Itinéraire | [ ] |
+| `contact.office.mapLabel` | الخريطة: مقرنا | Carte : notre siège | [ ] |
+| `contact.office.newTab` | (علامة تبويب جديدة) | (nouvel onglet) | [ ] |
+| `contact.office.title` | كيف تصل إلينا | Plan d'accès | [ ] |
 | `contact.success.again` | إرسال طلب آخر | Envoyer une autre demande | [ ] |
 | `contact.success.text` | يصلك إشعار بالاستلام تلقائيًا. | Un accusé de réception vous est envoyé automatiquement. | [ ] |
 | `contact.success.textApi` | هذا المرجع هو إشعار استلام طلبك. احتفظ به لأي استفسار عن طلبك. | Cette référence est votre accusé de réception. Gardez-la pour toute question sur votre demande. | [ ] |
@@ -7994,6 +8019,7 @@ native-speaker review before release (CLAUDE.md).
 | `merchantImport.reason.codAboveCeiling` | يتجاوز السقف المسموح | au-dessus du plafond autorisé | [ ] |
 | `merchantImport.reason.contractRequired` | يلزم عقد معتمد | contrat validé nécessaire | [ ] |
 | `merchantImport.reason.creditLimitExceeded` | يتجاوز الرصيد المسموح به | dépasse l'encours autorisé | [ ] |
+| `merchantImport.reason.dailyLimit` | بلغت الحد الأقصى للطلبات خلال 24 ساعة | limite de commandes en 24 heures atteinte | [ ] |
 | `merchantImport.reason.invalid` | قيمة غير صالحة | valeur non valide | [ ] |
 | `merchantImport.reason.invoiceOverdue` | فاتورة متأخرة: الدفع على الحساب معلّق | facture en retard : paiement sur compte suspendu | [ ] |
 | `merchantImport.reason.notNumber` | ليست عددًا (3 أرقام عشرية على الأكثر) | ce n'est pas un nombre (3 décimales au maximum) | [ ] |
@@ -9086,6 +9112,7 @@ native-speaker review before release (CLAUDE.md).
 | `recurring.refusals.alreadyActive` | هذا الطلب مكرَّر بالفعل في هذه الأيام وبهذا التوقيت. | Cette commande est déjà répétée avec ces jours et cet horaire. | [ ] |
 | `recurring.refusals.contractRequired` | يتطلب الدفع على الحساب عقدًا مصادقًا عليه. | Le paiement sur compte demande un contrat validé. | [ ] |
 | `recurring.refusals.creditLimitExceeded` | سيتجاوز هذا الطلب سقف الدين المسموح لشركتك. اختر طريقة دفع أخرى. | Cette commande dépasserait l'encours autorisé de votre entreprise. Choisissez un autre mode de paiement. | [ ] |
+| `recurring.refusals.dailyLimit` | بلغت الحد الأقصى للطلبات خلال 24 ساعة. أعد المحاولة لاحقًا. | Vous avez atteint la limite de commandes en 24 heures. Réessayez plus tard. | [ ] |
 | `recurring.refusals.freightPayerRequired` | وافق على شروط الدفع عند التسليم للتفعيل. | Acceptez les conditions du paiement à la livraison pour activer. | [ ] |
 | `recurring.refusals.invoiceOverdue` | توجد فاتورة متأخرة: الدفع على الحساب معلّق. اختر طريقة دفع أخرى. | Une facture est en retard : le paiement sur compte est suspendu. Choisissez un autre mode de paiement. | [ ] |
 | `recurring.refusals.notFinished` | لم ينتهِ هذا الطلب بعد. | Cette commande n'est pas encore terminée. | [ ] |

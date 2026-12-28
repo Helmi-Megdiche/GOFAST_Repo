@@ -10,14 +10,7 @@ const MAX_ATTEMPTS = 3;
 /** A database limit (#139): the pass stops and the next one retries. 57014 is a statement that ran too long. */
 const LIMIT_CODES = new Set<string>([...BUSY_CODES, "57014"]);
 
-export type OutboxRow<P> = {
-  id: string;
-  topic: string;
-  attempts: number;
-  payload: P;
-  /** When it was queued, in milliseconds since 1970. */
-  created_ms: number;
-};
+export type OutboxRow<P> = { id: string; topic: string; attempts: number; payload: P };
 /** Sends one message; null = nothing to send, the row is closed and emptied. */
 export type Send = (() => Promise<void>) | null;
 
@@ -80,8 +73,7 @@ export async function runOutboxPass<P>(
       // gone meanwhile: another worker holds the row or has closed it
       const row = (
         await tx.execute(sql`
-          select id, topic, attempts, payload, (extract(epoch from created_at) * 1000)::float8 as created_ms
-            from core.outbox
+          select id, topic, attempts, payload from core.outbox
            where id = ${id} and processed_at is null and ${mine} for update skip locked`)
       ).rows[0] as OutboxRow<P> | undefined;
       if (!row) return true;

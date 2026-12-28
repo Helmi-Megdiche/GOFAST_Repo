@@ -785,6 +785,12 @@
       "waitSoon": "Too many requests. Try again in a few moments.",
       "unavailable": "The request could not be sent. You can safely try again: it will be saved only once.",
       "keyReused": "Your request could not be matched with an earlier one. Send it again: you will get a reference."
+    },
+    "office": {
+      "title": "How to find us",
+      "mapLabel": "Map: our head office",
+      "directions": "Directions",
+      "newTab": "(new tab)"
     }
   },
   "driver": {
@@ -1456,7 +1462,8 @@
       "wait": "Too many attempts. Try again in {seconds} s.",
       "unavailable": "The service is not answering right now. Your details are kept: try again in a moment.",
       "maybeChanged": "Your password may already be changed. Try signing in with the new one.",
-      "waitMinutes": "Too many attempts. Try again in {minutes} min."
+      "waitMinutes": "Too many attempts. Try again in {minutes} min.",
+      "waitHours": "Too many attempts. Try again in {hours} h."
     },
     "signUp": {
       "title": "Create an account",
@@ -1841,7 +1848,8 @@
       "noscript": "This page needs JavaScript to show your space."
     },
     "signOut": "Sign out",
-    "closedName": "Closed account"
+    "closedName": "Closed account",
+    "signOutFailed": "Sign-out did not work. You are still signed in. Try again."
   },
   "invoices": {
     "status": {
@@ -2502,7 +2510,7 @@
           "vehiclePaperEnding": "A vehicle paper is ending",
           "driverUnavailable": "A driver reports being unavailable",
           "emailsHeld": "E-mails are waiting: daily limit reached or sending service unavailable",
-          "smsHeld": "Campaign text messages are waiting: sending service unavailable or account refused",
+          "smsHeld": "Text messages are waiting: daily limit reached or sending service unavailable",
           "ttnLookupRefused": "<n></n>: TTN refuses to say whether it has received this document, it is waiting; check with TTN",
           "parcelsToRecover": "Parcels are still with an unreachable driver",
           "pickupToCheck": "Order <n></n>: unreachable driver, had arrived at the pickup. Ask the sender whether parcels or cash were taken"
@@ -2859,6 +2867,7 @@
             "wrong": "Wrong code. {left, plural, one {# try left.} other {# tries left.}}",
             "expired": "This code is no longer valid. Send another one.",
             "limited": "Too many tries or sends. Try again at <time></time>.",
+            "limitedDay": "Too many tries or sends. Try again on <time></time>.",
             "phoneTaken": "This phone belongs to a staff member or a driver: it cannot be used for an order.",
             "unavailable": "The service is not answering. Try again."
           }
@@ -5923,7 +5932,8 @@
         "claim_flat_cap_millimes": "Highest compensation with no declared value",
         "claim_reopen_days": "Time to reopen a claim (days)",
         "claim_answer_hours": "Time to answer a claim",
-        "driver_manager_phone": "Number drivers call"
+        "driver_manager_phone": "Number drivers call",
+        "head_office": "Head office address"
       },
       "words": {
         "state_open": "Open",
@@ -6740,7 +6750,8 @@
         "parcels": "Parcel limits and prohibited items",
         "claims": "Claims",
         "delivery": "Delivery",
-        "price": "Prices"
+        "price": "Prices",
+        "office": "Head office"
       },
       "lastChange": "Changed on <date></date>",
       "initial": "Starting value",
@@ -6817,7 +6828,25 @@
         },
         "textsHint": "1000 characters at most. The website shows this text as it is.",
         "textsRequired": "Enter the list in all three languages.",
-        "textsTooLong": "This text is over 1000 characters."
+        "textsTooLong": "This text is over 1000 characters.",
+        "noPlace": "No address",
+        "addressRequired": "Enter the address in all three languages.",
+        "addressTooLong": "This address is over 300 characters.",
+        "pointRequired": "Enter the latitude and the longitude.",
+        "pointInvalid": "Enter degrees, for example 36.80650.",
+        "pointOutside": "This point is not in Tunisia. Check that latitude and longitude are not swapped.",
+        "place": {
+          "fr": "Address in French",
+          "ar": "Address in Arabic",
+          "en": "Address in English",
+          "lat": "Latitude",
+          "lng": "Longitude",
+          "addressHint": "At most {max} characters. The contact page shows this text as written.",
+          "pointHint": "You can paste “<pair></pair>” into the latitude: both fields are filled.",
+          "mapHelp": "Tap the map to place the marker on the head office, then drag it.",
+          "mapLabel": "Map: head office",
+          "pin": "Head office marker. The arrow keys move it, with Shift to go faster."
+        }
       },
       "requests": {
         "viewsLabel": "Filter the requests",
@@ -10723,7 +10752,8 @@
       "phoneNotVerified": "account phone not verified",
       "quoteChanged": "price or fees changed, check it again",
       "unknown": "line refused",
-      "accountSuspended": "account suspended: contact __BRAND_SHORT__"
+      "accountSuspended": "account suspended: contact __BRAND_SHORT__",
+      "dailyLimit": "limit of orders in 24 hours reached"
     },
     "required": "(required)",
     "surcharge": "{name} surcharge of <amount></amount> per order, capped at <ceiling></ceiling>."
@@ -11670,7 +11700,8 @@
       "unavailable": "The original order no longer has all its details. Repeat another order.",
       "unknown": "The request was not accepted. Check your choices.",
       "alreadyActive": "This order is already repeated on these days at this time.",
-      "promoNotRepeatable": "A price with a promo code cannot be repeated."
+      "promoNotRepeatable": "A price with a promo code cannot be repeated.",
+      "dailyLimit": "You have reached the limit of orders in 24 hours. Try again later."
     },
     "reasons": {
       "priceChanged": "The price or the fees have changed since you agreed.",

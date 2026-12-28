@@ -15,6 +15,7 @@ import {
   useArrive,
   useBase,
 } from "@/components/pickup-parts";
+import { apart } from "@/lib/apart";
 import { problemKey } from "@/lib/delivery-proof";
 import type { Mission } from "@/lib/data";
 import { finishedPath, parcelStateOf } from "@/lib/parcel-state";
@@ -71,11 +72,15 @@ export function DeliveryDetail({ mission }: { mission: Mission }) {
           {t("stop")}
         </h2>
         {stop.name === null ? null : (
-          <p className="font-display text-lg font-semibold">{stop.name}</p>
+          <p className="font-display text-lg font-semibold">
+            <bdi>{stop.name}</bdi>
+          </p>
         )}
-        <p>{`${stop.street}, ${stop.delegation}`}</p>
+        <p>{`${apart(stop.street)}, ${apart(stop.delegation)}`}</p>
         {stop.note === null ? null : (
-          <p className="text-sm font-semibold">{t("instructionLine", { note: stop.note })}</p>
+          <p className="text-sm font-semibold">
+            {t("instructionLine", { note: apart(stop.note) })}
+          </p>
         )}
         <p className="pt-1 text-sm font-semibold">{t("navigate")}</p>
         <Directions mission={mission} />

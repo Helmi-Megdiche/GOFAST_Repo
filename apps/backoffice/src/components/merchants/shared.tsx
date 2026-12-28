@@ -60,7 +60,7 @@ export function PayoutStatusBadge({
 }) {
   const t = useTranslations("backoffice.payouts.status");
   return (
-    <Badge tone={PAYOUT_TONE[payout.status]} className="whitespace-normal">
+    <Badge tone={PAYOUT_TONE[payout.status]} className="whitespace-normal!">
       {payout.status === "transferred" ? (
         <span>{t.rich("transferred", { ref: () => <Ltr>{payout.transfer_reference}</Ltr> })}</span>
       ) : (

@@ -42,7 +42,6 @@ const log: string[] = [];
 beforeEach(() => {
   seen = [];
   log.length = 0;
-  clock = Date.parse("2027-01-05T10:00:00Z");
   answer = reply(200, { data: { success: true } });
   vi.spyOn(Logger.prototype, "warn").mockImplementation((line) => void log.push(String(line)));
 });
@@ -53,9 +52,8 @@ const local: typeof fetch = (url, init) => {
   asked.push(String(url));
   return fetch(`${base}${new URL(String(url)).pathname}`, init);
 };
-let clock = 0;
 const sender = (transport = local, timeoutMs = 2000) =>
-  new TextbeeSmsSender(KEY, transport, timeoutMs, () => new Date(clock));
+  new TextbeeSmsSender(KEY, transport, timeoutMs);
 const send = (s = sender(), ref = "row-1") => s.send(PHONE, TEXT, ref);
 const failure = (p: Promise<unknown>) =>
   p.then(
@@ -178,41 +176,7 @@ describe("R904: what a textbee answer means", () => {
   });
 });
 
-describe("R904: textbee, the pause and the key", () => {
-  it.each([
-    ["quota", 429, 5 * 60_000],
-    ["refused", 401, 30_000],
-    ["busy", 503, 30_000],
-  ])(
-    "R904: after %s (%s) no call for %s ms: held, the same refusal at once",
-    async (reason, status, ms) => {
-      const s = sender();
-      expect(s.held()).toBe(false);
-      answer = reply(status, { error: "x" });
-      await failure(send(s));
-      answer = reply(200);
-      clock += ms - 1;
-      expect(s.held()).toBe(true);
-      expect(await failure(send(s, "row-2"))).toMatchObject({ reason });
-      expect(seen).toHaveLength(1);
-      expect(log).toHaveLength(1);
-      clock += 1;
-      expect(s.held()).toBe(false);
-      await expect(send(s, "row-2")).resolves.toBeUndefined();
-      expect(seen).toHaveLength(2);
-    },
-  );
-
-  it("R904: a refused message or an unknown outcome opens no pause", async () => {
-    const s = sender();
-    for (const status of [400, 500]) {
-      answer = reply(status);
-      await failure(send(s));
-      expect(s.held()).toBe(false);
-    }
-    expect(seen).toHaveLength(2);
-  });
-
+describe("R904: textbee, the key", () => {
   it("R904: a retry has the same key, in the same process and after a restart", async () => {
     const s = sender();
     answer = reply(500);

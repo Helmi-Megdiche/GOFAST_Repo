@@ -123,16 +123,16 @@ describe("submitOrder on the api adapter (R202, #20)", () => {
     });
 
   it.each([
-    [429, "TOO_MANY_ATTEMPTS"],
-    [500, "INTERNAL_ERROR"],
-    [409, "STATE_CONFLICT"],
+    [429, "TOO_MANY_ATTEMPTS", "limited"],
+    [500, "INTERNAL_ERROR", "server"],
+    [409, "STATE_CONFLICT", "server"],
   ])(
     "a %i %s may hide a created order: same key and bytes, and it is not a network cut",
-    async (status, code) => {
+    async (status, code, cause) => {
       const draft = saved();
       answer = failure(status, code);
-      expect(await submitOrder(draft)).toEqual({ status: "lost", cause: "server" });
-      expect(loadDraft()?.pendingSubmit?.cause).toBe("server");
+      expect(await submitOrder(draft)).toEqual({ status: "lost", cause });
+      expect(loadDraft()?.pendingSubmit?.cause).toBe(cause);
       answer = () => json(201, { tracking_number: "FG-5A1C-0001" });
       expect((await submitOrder(draft)).status).toBe("created");
       expect(calls[1]).toEqual(calls[0]);

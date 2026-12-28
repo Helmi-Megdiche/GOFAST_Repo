@@ -53,6 +53,7 @@ describe("CMD-11 the recurring orders on the API", () => {
     [422, refusal("RULE_REFUSED", "addressMismatch"), { status: "requote" }],
     [422, refusal("RULE_REFUSED", "returnFeeDue"), { status: "refused", reason: "returnFeeDue" }],
     [409, refusal("STATE_CONFLICT", "notWaiting"), { status: "conflict" }],
+    [429, refusal("TOO_MANY_ATTEMPTS"), { status: "refused", reason: "dailyLimit" }],
     [
       422,
       {

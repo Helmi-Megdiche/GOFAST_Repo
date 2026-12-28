@@ -49,7 +49,7 @@ export function RecipientLinkView({ token }: { token: string }) {
   const result = stored?.token === token ? stored.result : null;
 
   return (
-    <Container className="flex max-w-[560px] flex-col gap-4 py-6">
+    <Container className="flex max-w-[560px]! flex-col gap-4 py-6">
       {result === null ? (
         <>
           <h1 className="text-h3">{t("title")}</h1>

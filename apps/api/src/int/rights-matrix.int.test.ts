@@ -395,6 +395,9 @@ async function newOrder(owner: Actor, pending = false) {
         }
       : {},
   );
+  // #733: the matrix places far more orders for one account than a day allows
+  const counted = await redis.keys("rl:orders-day:*");
+  if (counted.length > 0) await redis.del(...counted);
   const res = await call("POST", "/v1/orders", { body, cookie: owner.cookie, key: randomUUID() });
   expect(res.statusCode).toBe(201);
   return res.json() as { id: string; status: string; tracking_number: string };
@@ -1890,6 +1893,7 @@ const DEFS: Record<string, Def> = {
     },
   },
   listServices: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/services" }) },
+  getHeadOffice: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/head-office" }) },
   listZoneOutlines: {
     success: 200,
     prepare: async () => ({ method: "GET", url: "/v1/zone-outlines" }),

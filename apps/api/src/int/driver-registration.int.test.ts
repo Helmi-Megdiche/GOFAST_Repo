@@ -1,4 +1,4 @@
-import { CODE_VALIDITY_MS } from "@fastgo/domain";
+import { CODE_LOCK_MS, CODE_VALIDITY_MS } from "@fastgo/domain";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import { sql } from "drizzle-orm";
 import pg from "pg";
@@ -465,6 +465,20 @@ describe("LIV-01 BO-11: the driver's first launch", () => {
     expect(await failed()).toBe(1);
     expect((await open(d.staff, d.id, d.number)).statusCode).toBe(200);
     expect(await failed()).toBe(0);
+  });
+
+  it("LIV-01 #732: ten wrong codes close the registration; once staff reopen it, the driver enrols the same day", async () => {
+    const d = await opened();
+    for (let tries = 0; tries < PROVISIONAL.driverRegistrationMaxWrongCodes; tries += 1) {
+      const code = await codeFor(d.number);
+      await register({ phone: d.number, code: code === "000000" ? "111111" : "000000" });
+    }
+    expect((await open(d.staff, d.id, d.number)).statusCode).toBe(200);
+    // `freeCodes` stands for the quarter of an hour of the lock, so the lock must be no longer.
+    for (const lock of await redis.keys("pcl:*"))
+      expect(await redis.pttl(lock)).toBeLessThanOrEqual(CODE_LOCK_MS);
+    const code = await codeFor(d.number);
+    expect((await register({ phone: d.number, code })).statusCode).toBeLessThan(300);
   });
 
   it("LIV-01: two enrolments at once: exactly one wins", async () => {

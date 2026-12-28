@@ -17,6 +17,7 @@ import {
 import { Badge, Button, Field, Icon, Ltr, Textarea } from "@fastgo/ui";
 import { Money } from "@/components/format";
 import { useMissions } from "@/components/missions-provider";
+import { apart } from "@/lib/apart";
 import { alertSound } from "@/lib/alert-sound";
 import { countdownFraction, formatCountdown, remainingSeconds } from "@/lib/countdown";
 import { missionPort, type Mission, type MissionRefusal } from "@/lib/data";
@@ -68,12 +69,18 @@ function Stop({
     <li className="flex flex-col gap-0.5">
       <span className="text-sm text-muted">{label}</span>
       {stop.name === null ? null : (
-        <span className="font-display text-lg font-semibold">{stop.name}</span>
+        <span className="font-display text-lg font-semibold">
+          <bdi>{stop.name}</bdi>
+        </span>
       )}
       <span className="text-muted">
-        {t("address", { street: stop.street, delegation: stop.delegation })}
+        {t("address", { street: apart(stop.street), delegation: apart(stop.delegation) })}
       </span>
-      {stop.note === null ? null : <span className="text-sm text-muted">{stop.note}</span>}
+      {stop.note === null ? null : (
+        <span className="text-sm text-muted">
+          <bdi>{stop.note}</bdi>
+        </span>
+      )}
     </li>
   );
 }

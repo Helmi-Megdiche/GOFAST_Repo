@@ -6,6 +6,7 @@ import { Ltr } from "@fastgo/ui";
 import {
   TEXT_LANGS,
   displayValue,
+  type SettingPoint,
   type SettingRefusal,
   type SettingTexts,
   type TextLang,
@@ -86,8 +87,30 @@ export function LocalText({ texts, empty }: { texts: SettingTexts | null; empty?
   return texts ? <TextIn texts={texts} lang={locale} /> : <span>{empty ?? t("toSet")}</span>;
 }
 
+/** FE-12: the point of the head office, as a map copies it: latitude, longitude. */
+export function PointText({ point }: { point: SettingPoint | null | undefined }) {
+  if (!point) return null;
+  return (
+    <span data-testid="setting-point" className="block font-normal text-muted">
+      <Ltr>{`${point.lat}, ${point.lng}`}</Ltr>
+    </span>
+  );
+}
+
+/** A setting written in words, not as a number: a text (FE-03), or an address with its point (FE-12). */
+export const isWritten = (unit: string): boolean => unit === "texts" || unit === "place";
+
 /** The three languages, each with its label: what a person reads before approving. */
-export function AllTexts({ texts, empty }: { texts: SettingTexts | null; empty?: string }) {
+export function AllTexts({
+  texts,
+  empty,
+  address = false,
+}: {
+  texts: SettingTexts | null;
+  empty?: string;
+  /** The labels of an address, not of a list. */
+  address?: boolean;
+}) {
   const t = useTranslations("backoffice.settings");
   if (!texts) return <span>{empty ?? t("toSet")}</span>;
   return (
@@ -95,7 +118,7 @@ export function AllTexts({ texts, empty }: { texts: SettingTexts | null; empty?:
       {TEXT_LANGS.map((lang) => (
         <span key={lang} data-lang={lang} className="block min-w-0">
           <span className="block text-2xs font-semibold text-muted">
-            {t(`request.texts.${lang}`)}
+            {t(address ? `request.place.${lang}` : `request.texts.${lang}`)}
           </span>
           <TextIn texts={texts} lang={lang} />
         </span>

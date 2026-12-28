@@ -44,9 +44,11 @@ export function useAuditText() {
   const field = (key: string) =>
     key.startsWith("texts.")
       ? settings(`request.${key}` as "request.texts.fr")
-      : t.has(`fields.${key}` as "fields.name")
-        ? t(`fields.${key}` as "fields.name")
-        : null;
+      : key.startsWith("place.")
+        ? settings(`request.${key}` as "request.place.fr")
+        : t.has(`fields.${key}` as "fields.name")
+          ? t(`fields.${key}` as "fields.name")
+          : null;
   /** The reference of an element: a setting has a name in the catalog. */
   const reference = (ref: string) =>
     t.has(`settings.${ref}` as "settings.cash_warn_percent")

@@ -1,7 +1,6 @@
 import { Logger } from "@nestjs/common";
 import { NEVER_CONNECTED, SEND_TIMEOUT_MS } from "../mail/provider.ts";
 import { NotSentError, ProviderRefusal, type RefusalReason } from "../mail/not-sent.ts";
-import { PROVISIONAL } from "../provisional.ts";
 import { SmsSender } from "./sms.ts";
 
 const SEND_URL = "https://api.textbee.dev/api/v1/gateway/send-sms";
@@ -22,34 +21,21 @@ function parse(text: string): Answer | null {
  * The SMS through textbee.dev (an Android phone as the gateway), for tests. "Sent" means accepted: while the phone is off the message
  * waits there, with no expiry. The idempotency key is always the `ref`: textbee keeps it 24 h, answers the same key and body as the
  * first time without sending, and frees it after a failure before any message left. So a retry never sends twice, even after a crash.
- * Nothing of a message, of textbee's text or of the key is logged.
+ * After a refusal the pause is the caller's (`sms-cap/capped-sms.ts`). Nothing of a message, of textbee's text or of the key is logged.
  */
 export class TextbeeSmsSender extends SmsSender {
   private readonly log = new Logger("Textbee");
-  /** The last refusal: until then textbee is not called (the worker's loops look every few seconds). */
-  private paused?: { until: number; reason: RefusalReason };
 
   constructor(
     private readonly apiKey: string,
     private readonly transport: typeof fetch = fetch,
     private readonly timeoutMs = SEND_TIMEOUT_MS,
-    private readonly now: () => Date = () => new Date(),
   ) {
     super();
   }
 
-  override held(): boolean {
-    return !!this.paused && this.now().getTime() < this.paused.until;
-  }
-
   override async send(phone: string, text: string, ref: string): Promise<void> {
-    if (this.held()) throw new ProviderRefusal(this.paused!.reason);
-    const refused = (reason: RefusalReason) => {
-      const { quotaMs, otherMs } = PROVISIONAL.smsPause;
-      const ms = reason === "quota" ? quotaMs : otherMs;
-      this.paused = { until: this.now().getTime() + ms, reason };
-      return new ProviderRefusal(reason);
-    };
+    const refused = (reason: RefusalReason) => new ProviderRefusal(reason);
     const unknown = () => new Error("sms outcome unknown");
 
     let response: Response;

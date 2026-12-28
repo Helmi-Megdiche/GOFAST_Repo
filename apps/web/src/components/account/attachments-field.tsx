@@ -150,7 +150,7 @@ export function AttachmentsField({
           data-add
           type="button"
           variant="ghost"
-          className="h-auto min-h-11 w-full py-2 whitespace-normal sm:w-auto"
+          className="h-auto! min-h-11 w-full py-2 whitespace-normal! sm:w-auto"
           aria-describedby={error ? `${helpId} ${errorId}` : helpId}
           aria-disabled={locked || undefined}
           onClick={() => {
@@ -164,7 +164,7 @@ export function AttachmentsField({
           <Button
             type="button"
             variant="ghost"
-            className="h-auto min-h-11 w-full py-2 whitespace-normal sm:w-auto"
+            className="h-auto! min-h-11 w-full py-2 whitespace-normal! sm:w-auto"
             aria-disabled={locked || photo === "preparing" || undefined}
             onClick={() => {
               if (!locked && photo !== "preparing") camera.current?.click();

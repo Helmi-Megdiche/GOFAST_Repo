@@ -57,6 +57,9 @@ for (const locale of LOCALES) {
       await expect(page.locator("html")).toHaveAttribute("dir", locale.dir);
       await expect(page.locator("h1")).toHaveCount(1);
       expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+      // One column of 560 px, as wide as the phone on a phone.
+      const column = await main.locator("> div").first().boundingBox();
+      expect(column?.width).toBe(Math.min(560, viewport.width));
       // #504: the arrival time was white on white. The card is dark, its text light, and the ratio is at least the AA one.
       expect(await contrastWithCard(page.locator("h1"))).toBeGreaterThan(4.5);
       expect(await axe(page), "axe violations").toEqual([]);

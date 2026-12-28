@@ -46,7 +46,13 @@ describe("#651 no copy of an answer is kept", () => {
   });
 
   it("#651 the public reads that are the same for everyone say nothing", async () => {
-    for (const id of ["getHealth", "getStaging", "listServices", "listZoneOutlines"])
+    for (const id of [
+      "getHealth",
+      "getStaging",
+      "listServices",
+      "listZoneOutlines",
+      "getHeadOffice",
+    ])
       expect([id, await run(id, ["public"])]).toEqual([id, { headers: {}, passed: true }]);
   });
 });

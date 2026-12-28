@@ -114,13 +114,15 @@ export async function runRecipientSms(
   warn: WorkerWarn = (line) => logger.warn(line),
   afterWhatsapp = false,
 ): Promise<number> {
+  // #733: preparing a notice mints a link, so nothing is prepared while no SMS would leave
+  if (sender.room && !(await sender.room("notice"))) return 0;
   return runOutboxPass<{ order_id?: string }>(
     db,
     { topics: RECIPIENT_SMS_TOPICS, job: "sms_recipient", now, warn, afterWhatsapp },
     async (row) => {
       const notice = await prepareRecipientSms(db, row, webUrl, now);
       if (!notice) return null;
-      return () => sender.send(notice.phone, notice.text, row.id);
+      return () => sender.send(notice.phone, notice.text, row.id, "notice");
     },
   );
 }

@@ -664,16 +664,19 @@ function EditFormScreen({ order, catalog }: { order: OrderDetail; catalog: Catal
               type="button"
               size="lg"
               fullWidth
-              className="h-auto min-h-12 py-2 text-center whitespace-normal"
+              className="h-auto! min-h-12 py-2 text-center whitespace-normal!"
               disabled={busy !== null}
               aria-busy={busy === "confirm" || undefined}
               onClick={() => send("confirm")}
             >
-              {busy === "confirm"
-                ? t("price.confirming")
-                : t.rich("price.confirm", {
-                    total: () => <Money millimes={current.total_millimes} />,
-                  })}
+              {/* One element: the button spaces out its children, brackets included. */}
+              <span>
+                {busy === "confirm"
+                  ? t("price.confirming")
+                  : t.rich("price.confirm", {
+                      total: () => <Money millimes={current.total_millimes} />,
+                    })}
+              </span>
             </Button>
           ) : null}
           <p className="text-xs text-muted">{t("price.hint")}</p>

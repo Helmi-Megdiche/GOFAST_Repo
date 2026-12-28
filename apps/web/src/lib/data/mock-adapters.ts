@@ -61,6 +61,7 @@ import { lookupTracking } from "./tracking";
 import { mockOrderChat, mockSendChatMessage } from "./chat";
 import { mockOrderDriver, mockRecipientDriver } from "./delivery-driver";
 import { submitContact } from "./contact";
+import { readHeadOffice } from "./head-office";
 import { consumeVerification, isTargetVerified, sendCode, verifyCode } from "./otp";
 import {
   addRecipient,
@@ -100,6 +101,7 @@ import type {
   HomePort,
   InvoicesPort,
   ContactPort,
+  HeadOfficePort,
 } from "./ports";
 import {
   getProfile,
@@ -236,6 +238,7 @@ export function createMockAuth(): AuthPort {
     resetPassword: (phone, _checkId, password) => setNewPassword(phone, password),
     async signOut() {
       signOut();
+      return { ok: true };
     },
     async refreshSession() {
       return getSession();
@@ -369,6 +372,11 @@ export function createMockClaims(): ClaimsPort {
     uploadAttachment: uploadClaimFile,
     openAttachment: openClaimFile,
   };
+}
+
+/** FE-12: the head office kept on this device, none by default. */
+export function createMockHeadOffice(): HeadOfficePort {
+  return { read: async () => readHeadOffice() };
 }
 
 /**

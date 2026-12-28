@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { Logger } from "@nestjs/common";
 import { createRedis } from "./auth/redis.ts";
-import { AllowedSmsSender, FakeSmsSender } from "./auth/sms.ts";
+import { AllowedSmsSender, FakeSmsSender, type SmsSender } from "./auth/sms.ts";
 import { TextbeeSmsSender } from "./auth/textbee.ts";
 import { FakeWhatsappSender } from "./notices/whatsapp.ts";
 import {
@@ -24,6 +24,7 @@ import { createRegistry, dbPoolGauge, serveMetrics, workerJobMetrics } from "./m
 import { HttpsWebhookSender } from "./merchants/webhooks/sender.ts";
 import { workerShutdownSteps } from "./lifecycle.ts";
 import { onShutdown } from "./shutdown.ts";
+import { CappedSmsSender } from "./sms-cap/capped-sms.ts";
 import { FakeTtn } from "./invoices/ttn/fake-ttn.ts";
 import { FcmSender } from "./push/fcm.ts";
 import { WebPushSender } from "./push/sender.ts";
@@ -55,11 +56,14 @@ const email = requireEmail(config);
 const mailer = email
   ? new CappedEmailSender(db, providerSender(email), { dailyLimit: email.dailyLimit })
   : new FakeEmailSender();
-// SMS_PROVIDER=textbee (tests): the listed phones only, through one Android phone; else the fake sender.
+// #733: the SMS of every loop are counted against the day's ceiling. SMS_PROVIDER=textbee (tests): the listed phones only, through one
+// Android phone; the others go to a fake sender, uncounted.
+const capped = (inner: SmsSender) =>
+  new CappedSmsSender(db, inner, { dailyLimit: config.smsDailyLimit });
 const textbee = requireSms(config);
 const sms = textbee
-  ? new AllowedSmsSender(new TextbeeSmsSender(textbee.apiKey), textbee.allowedPhones)
-  : new FakeSmsSender();
+  ? new AllowedSmsSender(capped(new TextbeeSmsSender(textbee.apiKey)), textbee.allowedPhones)
+  : capped(new FakeSmsSender());
 // FE-13: web push, when the three VAPID values are set. APP-04: the Android app, when the three FCM values are.
 const vapid = requireVapid(config);
 const fcm = requireFcm(config);

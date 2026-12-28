@@ -24,6 +24,13 @@ describe("N3: a wait is told in minutes from 60 seconds", () => {
     expect(fr_(61_000)).toBe("Trop de tentatives. Réessayez dans 2 min.");
     expect(fr_(895_200)).toBe("Trop de tentatives. Réessayez dans 15 min.");
   });
+  it("#732: tells a wait of two hours or more in hours", () => {
+    expect(fr_(2 * 3_600_000 - 1_000)).toBe("Trop de tentatives. Réessayez dans 120 min.");
+    expect(fr_(2 * 3_600_000)).toBe("Trop de tentatives. Réessayez dans 2 h.");
+    expect(fr_(24 * 3_600_000 - 5_000)).toBe("Trop de tentatives. Réessayez dans 24 h.");
+    expect(tr("en", en)(3 * 3_600_000)).toBe("Too many attempts. Try again in 3 h.");
+    expect(tr("ar", ar)(3 * 3_600_000)).toContain("3");
+  });
   it("is said in en and ar too", () => {
     expect(tr("en", en)(896_000)).toBe("Too many attempts. Try again in 15 min.");
     expect(tr("ar", ar)(896_000)).toContain("15");

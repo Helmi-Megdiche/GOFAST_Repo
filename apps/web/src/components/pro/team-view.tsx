@@ -19,7 +19,7 @@ import {
 import { useLoader } from "@/components/account/use-loader";
 import { useRouter } from "@/i18n/navigation";
 import { merchantPort, sharedAuthPort } from "@/lib/data";
-import type { Session } from "@/lib/data/session";
+import { clearSessionCopy, sessionOwner, signOut, type Session } from "@/lib/data/session";
 import type { TeamMember, TeamRole } from "@/lib/data/team";
 import { useSession } from "@/lib/data/use-session";
 import { AdminOnly } from "./admin-only";
@@ -140,7 +140,12 @@ function Team({
     }
     // Removing oneself ends the session: nothing of the company stays on screen (RV-33).
     if (accountId === session.userId) {
-      await sharedAuthPort().signOut();
+      const { ok } = await sharedAuthPort().signOut();
+      // The removal already ended this person's sessions on the server: the copy goes without an answer.
+      if (!ok && sessionOwner() === session.userId) {
+        signOut();
+        clearSessionCopy();
+      }
       router.replace("/connexion");
       return;
     }

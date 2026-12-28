@@ -167,6 +167,7 @@ const setting = (
   unit: unit as Setting["unit"],
   value,
   texts: null,
+  point: null,
   nullable: false,
   minimum: 0,
   maximum: 100_000_000,
@@ -183,6 +184,7 @@ const SETTINGS = [
   setting("cash_warn_percent", "percent", 80, { minimum: 1, maximum: 100 }),
   setting("cash_handover_cutoff_hour", "hour", 20, { maximum: 23 }),
   setting("cash_answer_hours", "hours", 48),
+  setting("head_office", "place", null, { nullable: true, minimum: 1, maximum: 300 }),
   setting("auto_confirm_max_millimes", "millimes", null, { nullable: true }),
   setting("auto_confirm_refusals_count", "count", 3, { nullable: true, minimum: 1, maximum: 1000 }),
   setting("auto_confirm_refusals_days", "days", 30, { minimum: 1, maximum: 365 }),
@@ -367,12 +369,14 @@ export function pricingApi(
                 : (part as "ceiling_millimes" | "start_hour" | "end_hour")
             ] ?? null)
           : null;
-    const texts = body.setting === "forbidden_objects" ? (body.texts ?? null) : null;
-    const textsBefore = body.setting === "forbidden_objects" ? (known?.texts ?? null) : null;
-    const same =
-      body.setting === "forbidden_objects"
-        ? JSON.stringify(textsBefore) === JSON.stringify(texts)
-        : before === body.value;
+    const written = body.setting === "forbidden_objects" || body.setting === "head_office";
+    const texts = written ? (body.texts ?? null) : null;
+    const textsBefore = written ? (known?.texts ?? null) : null;
+    const point = body.point ?? null;
+    const pointBefore = written ? (known?.point ?? null) : null;
+    const same = written
+      ? JSON.stringify([textsBefore, pointBefore]) === JSON.stringify([texts, point])
+      : before === body.value;
     if (same) return error(422, "RULE_REFUSED", "unchanged");
     // ZA3: the answer time is never longer than the keeping time, with the other value in force.
     const hours = (name: string) =>
@@ -391,6 +395,8 @@ export function pricingApi(
       value_after: body.value,
       texts_before: textsBefore,
       texts_after: texts,
+      point_before: pointBefore,
+      point_after: point,
       status: "pending",
       outdated: false,
       requested_by: by,
@@ -425,6 +431,7 @@ export function pricingApi(
       Object.assign(known, {
         value: change.value_after,
         texts: change.texts_after,
+        point: change.point_after,
         changed_at: "2026-12-22T10:00:00Z",
       });
     const contract = change.contract_id ? companyOf(change.contract_id) : null;

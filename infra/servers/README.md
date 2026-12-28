@@ -155,6 +155,8 @@ The test command below prints `accepted by Resend`. At the daily limit the e-mai
 
 In the server env file: `EMAIL_PROVIDER=brevo`, `BREVO_API_KEY`, `EMAIL_FROM_ADDRESS` (a sender verified at Brevo), and if needed `EMAIL_FROM_NAME` (default `Apex Delivery`) and `EMAIL_DAILY_LIMIT` (empty: 300, the free plan). compose gives the provider to api, ws and worker, and the rest to the worker only; the worker does not start with `brevo` and no key or address. The worker needs outbound HTTPS to `api.brevo.com`, and the server's public address must be authorised in Brevo's account (else every send is refused with 401).
 
+`SMS_DAILY_LIMIT` (default 500, provisional) is the most SMS the worker sends in 24 hours, whatever causes them: codes may use all of it, notices 5/6, campaigns 1/2. Past a share the messages wait and Exploitation gets one alert a day.
+
 In Brevo, keep the previews of transactional e-mails off and set a retention rule for the logs (1 month is the shortest): the messages hold codes and invitation links. On the free plan Brevo adds a "Sent with Brevo" mark.
 
 To try the settings (it sends one real e-mail and counts under the limit): `docker compose ... exec worker node dist/test-email.js <address> [fr|ar|en]`. It prints `accepted by Brevo`, or why not (`quota`, `refused`, `busy`, `message refused`, `unknown`) with exit code 1. Then look in Brevo's transactional logs: a sender that is not verified can be accepted first and refused there.
@@ -167,7 +169,7 @@ textbee.dev turns an Android phone into an SMS gateway. It is for tests until a 
 
 In the server env file: `SMS_PROVIDER=textbee`, `TEXTBEE_API_KEY` and `SMS_ALLOWED_PHONES` (the test phones, comma separated; any other phone gets nothing, only a line in the log). compose gives the provider to api, ws and worker, and the rest to the worker only; the worker does not start with `textbee` and no key or phone. The worker needs outbound HTTPS to `api.textbee.dev`.
 
-The gateway phone must be on, with the textbee app allowed to send SMS. The free plan sends 50 messages a day and 300 a month. A message waits while the phone is off, so a code may arrive after it has expired. textbee stores the messages readable (codes and links included): use test accounts only.
+The gateway phone must be on, with the textbee app allowed to send SMS. The free plan sends 50 messages a day and 300 a month. Set `SMS_DAILY_LIMIT=50` with it, so that notices and campaigns stop first and codes keep the last places; an SMS to an unlisted phone does not count. A message waits while the phone is off, so a code may arrive after it has expired. textbee stores the messages readable (codes and links included): use test accounts only.
 
 ## Webhooks of the merchants (XA4, PRO-07)
 

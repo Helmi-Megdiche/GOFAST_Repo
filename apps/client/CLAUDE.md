@@ -4,6 +4,7 @@ A Vite SPA in Capacitor, set up as apps/driver. App id `tn.gofast.client`, name 
 
 ## The website's screens are reused
 - `@/` is `apps/web/src`, `~/` is this app (`vite.config.ts`, same in `tsconfig.json` `paths`). `src/shims/` answers `@/i18n/navigation`, `next/*` and `next-intl`.
+- Texts: the groups listed in `@fastgo/i18n/client`, never `messages` from `@fastgo/i18n` in app code. A website screen that reads a new group does not compile here until its group is added there.
 - The app keeps the **website's paths** (`/fr/compte`, `/fr/connexion`, `/fr/commander`), so links in those screens work.
 - `src/web-screens.test.ts` packs the website's client-space folders: a change there that the app cannot pack fails it. turbo.json makes the client's tasks depend on `apps/web/src`.
 - A web component that needs a new `process.env.NEXT_PUBLIC_*` needs it in `vite.config.ts`.

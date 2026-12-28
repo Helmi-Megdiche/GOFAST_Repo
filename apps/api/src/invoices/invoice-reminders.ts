@@ -134,7 +134,8 @@ export async function runInvoiceReminders(
     };
     let outcome: "sent" | "refused" | "unknown" | "held" = "sent";
     try {
-      if (row.channel === "sms") await deps.sms.send(row.address, reminderSms(about), row.id);
+      if (row.channel === "sms")
+        await deps.sms.send(row.address, reminderSms(about), row.id, "notice");
       else
         await deps.mailer.send({
           to: row.address,

@@ -88,6 +88,7 @@ export const SETTING_NAMES = [
   "claim_reopen_days",
   "claim_answer_hours",
   "driver_manager_phone",
+  "head_office",
 ] as const satisfies readonly SettingNameOut[];
 
 const pgDetail = (error: unknown): string | undefined => {
@@ -114,13 +115,27 @@ const iso = (v: unknown): string | null => (v == null ? null : new Date(v as str
 /** A bigint column comes as a string; every value is within the safe integers (`gestion.setting_rule`). */
 const int = (v: unknown): number | null => (v == null ? null : Number(v));
 
-/** A jsonb column of the three languages; SQL NULL and the JSON null of `to_jsonb` both read as null. */
-const texts = (v: unknown) => (v as SettingChangeOut["texts_after"]) ?? null;
+/**
+ * A jsonb column of the three languages, with the point of the head office beside them (FE-12); SQL NULL and the JSON null of `to_jsonb`
+ * both read as null.
+ */
+const split = (v: unknown) => {
+  if (v == null) return { texts: null, point: null };
+  const { lat, lng, ...texts } = v as {
+    fr: string;
+    ar: string;
+    en: string;
+    lat?: number;
+    lng?: number;
+  };
+  return { texts, point: lat === undefined || lng === undefined ? null : { lat, lng } };
+};
 
 const columns = sql`c.id, c.setting, r.unit, c.contract_id, k.company_id, co.legal_name as company_name, c.value_before, c.value_after,
   c.texts_before, c.texts_after, c.status,
   coalesce(c.status = 'pending' and (
       (case when c.setting = 'forbidden_objects' then s.forbidden_objects is distinct from c.texts_before
+            when c.setting = 'head_office' then s.head_office is distinct from c.texts_before
             else (case when c.contract_id is null then (to_jsonb(s) ->> c.setting)::bigint else k.credit_limit_millimes end)
                    is distinct from c.value_before end)
       or exists (select 1 from gestion.setting_changes o where o.setting = c.setting and o.contract_id is not distinct from c.contract_id
@@ -144,8 +159,10 @@ const change = (r: Raw): SettingChangeOut => ({
   company_name: (r.company_name as string | null) ?? null,
   value_before: int(r.value_before),
   value_after: int(r.value_after),
-  texts_before: texts(r.texts_before),
-  texts_after: texts(r.texts_after),
+  texts_before: split(r.texts_before).texts,
+  texts_after: split(r.texts_after).texts,
+  point_before: split(r.texts_before).point,
+  point_after: split(r.texts_after).point,
   status: r.status as SettingChangeOut["status"],
   outdated: r.outdated as boolean,
   requested_by: r.requested_by as string,
@@ -172,8 +189,8 @@ export class SettingsRepo implements SettingsPort {
       const found = (
         await tx.execute(
           sql`select n.setting, r.unit, r.nullable, r.minimum, r.maximum,
-                     case when r.unit <> 'texts' then (to_jsonb(s) ->> n.setting)::bigint end as value,
-                     case when r.unit = 'texts' then to_jsonb(s) -> n.setting end as texts, c.approved_at, c.approved_by
+                     case when r.unit not in ('texts', 'place') then (to_jsonb(s) ->> n.setting)::bigint end as value,
+                     case when r.unit in ('texts', 'place') then to_jsonb(s) -> n.setting end as texts, c.approved_at, c.approved_by
                 from unnest(array[${names}]::text[]) with ordinality n(setting, position)
                cross join lateral gestion.setting_rule(n.setting) r
                cross join core.pricing_settings s
@@ -187,7 +204,7 @@ export class SettingsRepo implements SettingsPort {
           setting: r.setting as SettingNameOut,
           unit: r.unit as SettingListOut["items"][number]["unit"],
           value: int(r.value),
-          texts: texts(r.texts),
+          ...split(r.texts),
           nullable: r.nullable as boolean,
           minimum: Number(r.minimum),
           maximum: Number(r.maximum),
@@ -237,7 +254,8 @@ export class SettingsRepo implements SettingsPort {
   }
 
   request(actor: Actor, at: Date, body: SettingChangeCreateIn) {
-    const sent = body.texts ? JSON.stringify(body.texts) : null;
+    // FE-12: the address and its point are stored as one object; the service has checked they come together.
+    const sent = body.texts ? JSON.stringify({ ...body.texts, ...body.point }) : null;
     return this.step(actor, (tx) =>
       tx.execute(
         sql`select gestion.request_setting_change(${body.setting}, ${body.contract_id ?? null}::uuid, ${body.value}::bigint,

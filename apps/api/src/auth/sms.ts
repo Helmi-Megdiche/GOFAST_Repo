@@ -4,6 +4,9 @@ import ar from "@fastgo/i18n/ar";
 import en from "@fastgo/i18n/en";
 import fr from "@fastgo/i18n/fr";
 
+/** #733: what a message is, for the platform's daily ceiling. */
+export type SmsKind = "code" | "notice" | "campaign";
+
 export abstract class SmsSender {
   /**
    * What an error means. `MailHeldError` or `ProviderRefusal`: the provider takes no message at all (down, quota, account refused), not
@@ -11,12 +14,9 @@ export abstract class SmsSender {
    * else: it may have left.
    * `ref`: the id of the row that asks for the message, what says two sends are the same message (as `Email.ref`).
    */
-  abstract send(phone: string, text: string, ref: string): Promise<void>;
-  /**
-   * True while the provider takes no message at all: the worker then prepares none (a notice mints a new link each time). Left out by a
-   * sender that never refuses.
-   */
-  held?(): boolean;
+  abstract send(phone: string, text: string, ref: string, kind: SmsKind): Promise<void>;
+  /** #733: whether a message of this kind would be taken now; only a sender with a daily ceiling says no. */
+  room?(kind: SmsKind): Promise<boolean>;
 }
 
 /** Sends nothing. Logs a masked phone, never the text (it holds a code). Refused in production by config. */
@@ -37,12 +37,13 @@ export class AllowedSmsSender extends SmsSender {
     super();
   }
 
-  override send(phone: string, text: string, ref: string): Promise<void> {
-    return (this.allowed.has(phone) ? this.inner : this.other).send(phone, text, ref);
+  override send(phone: string, text: string, ref: string, kind: SmsKind): Promise<void> {
+    return (this.allowed.has(phone) ? this.inner : this.other).send(phone, text, ref, kind);
   }
 
-  override held(): boolean {
-    return this.inner.held?.() ?? false;
+  /** Asked before the phone is known, so a pause of `inner` holds every notice. */
+  override async room(kind: SmsKind): Promise<boolean> {
+    return (await this.inner.room?.(kind)) ?? true;
   }
 }
 

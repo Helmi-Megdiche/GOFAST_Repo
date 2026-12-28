@@ -32,7 +32,14 @@ export interface SettingsPort {
   withdraw(actor: Actor, at: Date, id: string): Promise<SettingChangeOut>;
 }
 
-/** The 400s the body alone decides: a contract goes with the credit ceiling and with nothing else, a text with `forbidden_objects`. */
+/** FE-12: an address is one line of at most 300 characters (`gestion.head_office_ok`). */
+const addressRefuses = (text: string): boolean =>
+  [...text].length > 300 || /[\p{Cc}\p{Surrogate}]/u.test(text);
+
+/**
+ * The 400s the body alone decides: a contract goes with the credit ceiling and with nothing else, a text with `forbidden_objects` and
+ * `head_office`, a point with the address of `head_office`.
+ */
 export function refusalsOf(body: SettingChangeCreateIn): FieldError[] {
   const contract = body.contract_id ?? null;
   const out: FieldError[] = [];
@@ -40,13 +47,19 @@ export function refusalsOf(body: SettingChangeCreateIn): FieldError[] {
     if (contract === null) out.push({ name: "contract_id", reason: "required" });
   } else if (contract !== null) out.push({ name: "contract_id", reason: "invalid" });
   const texts = body.texts ?? null;
-  if (body.setting === "forbidden_objects") {
-    // The key must be sent: a null takes the list away, and an absent key must not do that by mistake (FE-03).
+  const point = body.point ?? null;
+  if (body.setting === "forbidden_objects" || body.setting === "head_office") {
+    const refuses = body.setting === "head_office" ? addressRefuses : jsonbRefuses;
+    // The key must be sent: a null takes the text away, and an absent key must not do that by mistake (FE-03).
     if (body.texts === undefined) out.push({ name: "texts", reason: "required" });
-    else if (texts && Object.values(texts).some(jsonbRefuses))
+    else if (texts && Object.values(texts).some(refuses))
       out.push({ name: "texts", reason: "invalid" });
     if (body.value !== null) out.push({ name: "value", reason: "invalid" });
   } else if (texts !== null) out.push({ name: "texts", reason: "invalid" });
+  if (body.setting === "head_office" && texts !== null) {
+    if (point === null) out.push({ name: "point", reason: "required" });
+  } else if (point !== null && !(body.setting === "head_office" && body.texts === undefined))
+    out.push({ name: "point", reason: "invalid" });
   return out;
 }
 
