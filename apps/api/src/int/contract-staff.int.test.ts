@@ -1,5 +1,11 @@
 import { describe, it } from "vitest";
-import { c, ORIGIN, schemathesis, startContractApi } from "./contract-harness.ts";
+import {
+  c,
+  managementSession,
+  ORIGIN,
+  schemathesis,
+  startContractApi,
+} from "./contract-harness.ts";
 
 startContractApi();
 
@@ -133,7 +139,7 @@ describe("Schemathesis against the contract: zones, claims, accounts of staff an
     await schemathesis(
       ["listRoleChanges", "approveRoleChange"],
       ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
-      [`Cookie: session=${c.managementCookie}`, `Origin: ${ORIGIN}`],
+      [`Cookie: session=${await managementSession()}`, `Origin: ${ORIGIN}`],
     );
   });
   it("finds no difference on the staff invitation routes (public)", async () => {
@@ -155,7 +161,7 @@ describe("Schemathesis against the contract: zones, claims, accounts of staff an
     await schemathesis(
       ["listCampaigns", "approveCampaign"],
       ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
-      [`Cookie: session=${c.managementCookie}`, `Origin: ${ORIGIN}`],
+      [`Cookie: session=${await managementSession()}`, `Origin: ${ORIGIN}`],
     );
   });
   // GES-10: the merchant quotes. A made-up id is 404 and a past day 422, all documented, so `positive_data_acceptance` is off;
@@ -178,7 +184,7 @@ describe("Schemathesis against the contract: zones, claims, accounts of staff an
     await schemathesis(
       ["listMerchantQuotes", "approveMerchantQuote"],
       ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
-      [`Cookie: session=${c.managementCookie}`, `Origin: ${ORIGIN}`],
+      [`Cookie: session=${await managementSession()}`, `Origin: ${ORIGIN}`],
     );
   });
   it("finds no difference on the way out of a campaign message (public)", async () => {
