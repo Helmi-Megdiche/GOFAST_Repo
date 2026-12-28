@@ -235,6 +235,11 @@ const cookieOf = (res: Res): string => {
 
 // ---- the people ---------------------------------------------------------------------------------------------------------------------
 
+/** Counted, not drawn: accounts and vehicles are unique by phone and by plate, and two equal draws would be a red with no fault. */
+let given = 0;
+const freshPhone = () => `+2169${String(1_000_000 + ++given)}`;
+const freshPlate = () => `100 TU ${String(1000 + ++given)}`;
+
 type Actor = { role: string; id: string; cookie: string; phone?: string; company?: string };
 let seq = 0;
 const validFromOf = async (id: string) =>
@@ -325,7 +330,7 @@ async function loneDriver() {
   const id = (
     await q(
       "insert into core.accounts (kind, role, full_name, phone_e164) values ('staff', 'driver', 'Livreur Test', $1) returning id",
-      [`+2169${String(randomInt(1_000_000, 9_999_999))}`],
+      [freshPhone()],
     )
   ).rows[0].id as string;
   return {
@@ -1277,7 +1282,7 @@ async function newApplication(): Promise<{ id: string; state: () => Promise<stri
        select a.id, 'cin', f.id, now() from a, f returning application_id as id`,
       [
         randomUUID().replaceAll("-", "").repeat(2),
-        `+2169${String(randomInt(1_000_000, 9_999_999))}`,
+        freshPhone(),
         key,
         SAMPLES["image/png"].length,
         "a".repeat(64),
@@ -2020,7 +2025,7 @@ const DEFS: Record<string, Def> = {
   createDriver: {
     success: 201,
     prepare: async () => {
-      const phone = `+2169${String(randomInt(1_000_000, 9_999_999))}`;
+      const phone = freshPhone();
       return {
         method: "POST",
         url: "/v1/drivers",
@@ -2129,7 +2134,7 @@ const DEFS: Record<string, Def> = {
     success: 200,
     prepare: async () => {
       // A driver with no phone enrolled, made fresh.
-      const phone = `+2169${String(randomInt(1_000_000, 9_999_999))}`;
+      const phone = freshPhone();
       const { id } = (
         await q(
           "insert into core.accounts (kind, role, full_name, phone_e164) values ('staff', 'driver', 'Livreur Test', $1) returning id",
@@ -2251,7 +2256,7 @@ const DEFS: Record<string, Def> = {
   createVehicle: {
     success: 201,
     prepare: async () => {
-      const plate = `${randomInt(100, 999)} TU ${randomInt(1000, 9999)}`;
+      const plate = freshPlate();
       return {
         method: "POST",
         url: "/v1/vehicles",

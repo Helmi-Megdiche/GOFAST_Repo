@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2015,SC2329  # ok and bad always succeed; some functions are called by name or by the trap
 # T60 rehearsal (ZC3): the back office behind the real vpn.sh, WireGuard and the raw-table rules, and the SSH tunnel when the VPN is
-# down. For a throwaway machine (a GitHub ubuntu-24.04 runner): it changes its firewall, one kernel setting and its users, and puts
+# down. For a throwaway machine (a GitHub ubuntu-24.04 runner): it changes its firewall, two kernel settings and its users, and puts
 # everything back. Needs root, the smoke stack already up, wireguard-tools, openssh, iptables, ip, curl, python3.
 #   sudo bash infra/servers/test/vpn-net.test.sh
 # Two network namespaces stand for two other machines: `laptop` (a staff device) and `stranger` (a neighbour on the network).
@@ -41,7 +41,7 @@ done
 
 tmp=$(mktemp -d); chmod 755 "$tmp"
 sshd_pid=""; http_pid=""; ssh_pid=""; made_group=0; caddy_changed=0
-nonlocal_was=$(cat /proc/sys/net/ipv4/ip_nonlocal_bind)
+nonlocal_was=$(cat /proc/sys/net/ipv4/ip_nonlocal_bind); reserved_was=$(cat /proc/sys/net/ipv4/ip_local_reserved_ports)
 
 dc() { # extra -f files via DC_VPN=1
   local f files=()
@@ -62,7 +62,7 @@ cleanup() {
   ip link del gfl0 2> /dev/null; ip link del gfs0 2> /dev/null
   command rm -rf /etc/wireguard/wg0.conf /etc/wireguard/gofast-vpn.env /etc/wireguard/gofast-vpn.lock /etc/wireguard/server.key \
     /etc/wireguard/server.pub /etc/wireguard/devices /etc/wireguard/removed /etc/sysctl.d/60-gofast-vpn.conf
-  echo "$nonlocal_was" > /proc/sys/net/ipv4/ip_nonlocal_bind
+  echo "$nonlocal_was" > /proc/sys/net/ipv4/ip_nonlocal_bind; echo "$reserved_was" > /proc/sys/net/ipv4/ip_local_reserved_ports
   ! id "$TUSER" > /dev/null 2>&1 || { pkill -KILL -u "$TUSER" 2> /dev/null; userdel --remove "$TUSER" > /dev/null 2>&1; }
   [ "$made_group" = 0 ] || groupdel "$GROUP" 2> /dev/null
   command rm -rf "$tmp"
