@@ -11,15 +11,22 @@ import {
 } from "@fastgo/domain";
 import { Alert, Button, Dialog, Field, Input, Select, Textarea } from "@fastgo/ui";
 import { useRouter } from "@/i18n/navigation";
-import { createTicket } from "@/lib/claims";
+import { createTicket, type ClaimRefusal } from "@/lib/claims";
 import { AttachButton, AttachHint, ComposerFileList, useComposerFiles } from "./composer-files";
 import { FindingFields, useFindingError, useLateReason } from "./finding-fields";
-import { useClaimStep, useCategoryLabel } from "./shared";
+import { StepFields } from "../step-fields";
+import { useCreateStepWith } from "../use-step";
+import { useCategoryLabel } from "./shared";
 
 const EMPTY = { order: "", category: "", foundOn: "", foundTime: "", message: "" };
 
 /** A claim opened for a customer on the phone (POST /v1/tickets). The message is theirs to read. */
-export function NewTicket() {
+export function NewTicket({
+  onStale,
+}: {
+  /** Closed after a lost answer: the ticket may be in the list. */
+  onStale: () => void;
+}) {
   const t = useTranslations("backoffice.claims.new");
   const composer = useTranslations("backoffice.claims.composer");
   const category = useCategoryLabel();
@@ -35,7 +42,9 @@ export function NewTicket() {
   const [stopped, setStopped] = useState(false);
   const hintId = useId();
   const attachBox = useRef<HTMLDivElement>(null);
-  const step = useClaimStep<{ ref: string }>();
+  const refusals = useTranslations("backoffice.claims.errors");
+  const step = useCreateStepWith<{ ref: string }, ClaimRefusal>((refusal) => refusals(refusal));
+  const send = useId();
   const { error, setError, run } = step;
   // Stays true until the page of the new ticket replaces this one: a second click would open a second ticket.
   const [made, setMade] = useState(false);
@@ -89,6 +98,19 @@ export function NewTicket() {
     setMade(true);
     router.push(`/reclamations/${created.ref}`);
   }
+  const close = () => {
+    setOpen(false);
+    if (!step.unsure) return;
+    // What was typed may be a ticket already: the next form is new.
+    step.setUnsure(false);
+    setError(null);
+    setForm(EMPTY);
+    setChecked(false);
+    setStopped(false);
+    late.drop();
+    files.clear();
+    onStale();
+  };
   return (
     <>
       <Button
@@ -102,7 +124,7 @@ export function NewTicket() {
       </Button>
       <Dialog
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={close}
         locked={busy}
         title={t("title")}
         actions={
@@ -111,6 +133,7 @@ export function NewTicket() {
               {t("cancel")}
             </Button>
             <Button
+              id={send}
               onClick={() => void submit()}
               disabled={busy || files.uploading}
               aria-busy={busy}
@@ -120,7 +143,11 @@ export function NewTicket() {
           </>
         }
       >
-        <div className="flex flex-col gap-3 text-ink">
+        <StepFields
+          step={{ busy, unsure: step.unsure }}
+          send={send}
+          className="flex flex-col gap-3 text-ink"
+        >
           <Field
             label={t("order")}
             error={checked && !form.order.trim() ? t("orderRequired") : undefined}
@@ -178,7 +205,7 @@ export function NewTicket() {
           {stopped && files.failed ? <Alert tone="error">{composer("filesFirst")}</Alert> : null}
           {error ? <Alert tone="error">{error}</Alert> : null}
           {late.field}
-        </div>
+        </StepFields>
       </Dialog>
     </>
   );

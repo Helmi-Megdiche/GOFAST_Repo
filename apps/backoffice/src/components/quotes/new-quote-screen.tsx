@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@fastgo/i18n";
@@ -19,6 +19,7 @@ import {
   type Quote,
   type QuoteErrors,
   type QuoteForm,
+  type QuoteRefusal,
 } from "@/lib/merchant-quotes";
 import type { Company } from "@/lib/merchants";
 import { fetchCatalog } from "@/lib/phone-order";
@@ -29,7 +30,8 @@ import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { PriceCards, useFocusInvalid } from "../pricing/price-cards";
 import type { Catalog } from "../pricing/shared";
-import { useQuoteStep } from "./shared";
+import { StepFields } from "../step-fields";
+import { useCreateStepWith } from "../use-step";
 
 /** DR15: the page of a new merchant quote. `?demande=` is the request it answers, `?modele=` the quote it starts from. */
 export function NewQuoteScreen() {
@@ -177,7 +179,9 @@ function Form({ start }: { start: Start }) {
   // Stays true until the page of the new quote replaces this one: a second click would make a second quote.
   const [made, setMade] = useState(false);
   const [errors, setErrors] = useState<QuoteErrors | null>(null);
-  const step = useQuoteStep<Quote>();
+  const refusals = useTranslations("backoffice.quotes.errors");
+  const step = useCreateStepWith<Quote, QuoteRefusal>((refusal) => refusals(refusal));
+  const send = useId();
   const { form, flag } = useFocusInvalid();
   const set = (patch: Partial<QuoteForm>) => setValues((v) => ({ ...v, ...patch }));
 
@@ -211,131 +215,138 @@ function Form({ start }: { start: Start }) {
       onSubmit={(e) => void submit(e)}
       className="flex min-w-0 flex-col gap-4"
     >
-      <Card as="section" aria-labelledby="quote-who" className="flex flex-col gap-4">
-        <h2 id="quote-who" className="text-h4">
-          {t("who")}
-        </h2>
-        <div className="grid items-start gap-3 sm:grid-cols-2">
-          <Field
-            label={t("shop")}
-            required
-            error={
-              errors?.shop
-                ? t(errors.shop === "required" ? "shopRequired" : "shopTooLong")
-                : undefined
-            }
-          >
-            <Input
-              dir="auto"
-              autoComplete="off"
-              value={values.shop}
-              onChange={(e) => set({ shop: e.target.value })}
+      <StepFields step={step} send={send} className="flex flex-col gap-4">
+        <Card as="section" aria-labelledby="quote-who" className="flex flex-col gap-4">
+          <h2 id="quote-who" className="text-h4">
+            {t("who")}
+          </h2>
+          <div className="grid items-start gap-3 sm:grid-cols-2">
+            <Field
+              label={t("shop")}
+              required
+              error={
+                errors?.shop
+                  ? t(errors.shop === "required" ? "shopRequired" : "shopTooLong")
+                  : undefined
+              }
+            >
+              <Input
+                dir="auto"
+                autoComplete="off"
+                value={values.shop}
+                onChange={(e) => set({ shop: e.target.value })}
+              />
+            </Field>
+            <Field
+              label={t("phone")}
+              required
+              error={errors?.phone ? t("phoneInvalid") : undefined}
+            >
+              <Input
+                dir="ltr"
+                type="tel"
+                autoComplete="off"
+                value={values.phone}
+                onChange={(e) => set({ phone: e.target.value })}
+              />
+            </Field>
+            <Field label={t("email")} error={errors?.email ? t("emailInvalid") : undefined}>
+              <Input
+                dir="ltr"
+                type="email"
+                autoComplete="off"
+                value={values.email}
+                onChange={(e) => set({ email: e.target.value })}
+              />
+            </Field>
+            <Field
+              label={t("validUntil")}
+              required
+              error={
+                errors?.validUntil
+                  ? t(errors.validUntil === "past" ? "validPast" : "validRequired")
+                  : undefined
+              }
+            >
+              <Input
+                type="date"
+                dir="ltr"
+                min={today}
+                value={values.validUntil}
+                onChange={(e) => set({ validUntil: e.target.value })}
+              />
+            </Field>
+          </div>
+          <div className="flex flex-col gap-1">
+            <CompanyPicker
+              value={company}
+              onPick={setCompany}
+              onText={setTyped}
+              error={
+                notPicked && company === null && typed.trim() !== ""
+                  ? t("companyNotPicked")
+                  : undefined
+              }
+              optional
             />
-          </Field>
-          <Field label={t("phone")} required error={errors?.phone ? t("phoneInvalid") : undefined}>
-            <Input
-              dir="ltr"
-              type="tel"
-              autoComplete="off"
-              value={values.phone}
-              onChange={(e) => set({ phone: e.target.value })}
-            />
-          </Field>
-          <Field label={t("email")} error={errors?.email ? t("emailInvalid") : undefined}>
-            <Input
-              dir="ltr"
-              type="email"
-              autoComplete="off"
-              value={values.email}
-              onChange={(e) => set({ email: e.target.value })}
-            />
-          </Field>
-          <Field
-            label={t("validUntil")}
-            required
-            error={
-              errors?.validUntil
-                ? t(errors.validUntil === "past" ? "validPast" : "validRequired")
-                : undefined
-            }
-          >
-            <Input
-              type="date"
-              dir="ltr"
-              min={today}
-              value={values.validUntil}
-              onChange={(e) => set({ validUntil: e.target.value })}
-            />
-          </Field>
-        </div>
-        <div className="flex flex-col gap-1">
-          <CompanyPicker
-            value={company}
-            onPick={setCompany}
-            onText={setTyped}
-            error={
-              notPicked && company === null && typed.trim() !== ""
-                ? t("companyNotPicked")
-                : undefined
-            }
-            optional
+            <p className="text-xs text-muted">{t("companyOptional")}</p>
+          </div>
+        </Card>
+        <Card as="section" aria-labelledby="quote-terms" className="flex flex-col gap-4">
+          <h2 id="quote-terms" className="text-h4">
+            {t("terms")}
+          </h2>
+          <div className="grid items-start gap-3 sm:grid-cols-2">
+            <Field
+              label={contracts("limit")}
+              required
+              error={errors?.limit ? contracts("limitInvalid") : undefined}
+            >
+              <Input
+                dir="ltr"
+                inputMode="decimal"
+                autoComplete="off"
+                value={values.limit}
+                onChange={(e) => set({ limit: e.target.value })}
+              />
+            </Field>
+            <Field
+              label={contracts("terms")}
+              required
+              error={errors?.terms ? contracts("termsInvalid") : undefined}
+            >
+              <Input
+                dir="ltr"
+                inputMode="numeric"
+                autoComplete="off"
+                value={values.terms}
+                onChange={(e) => set({ terms: e.target.value })}
+              />
+            </Field>
+          </div>
+          <p>
+            <span className="block text-xs font-medium text-ink">{contracts("cycle")}</span>
+            {contracts("cycleText")}
+          </p>
+          <Checkbox
+            label={contracts("offsets")}
+            checked={values.offsets}
+            onChange={(e) => set({ offsets: e.target.checked })}
           />
-          <p className="text-xs text-muted">{t("companyOptional")}</p>
-        </div>
-      </Card>
-      <Card as="section" aria-labelledby="quote-terms" className="flex flex-col gap-4">
-        <h2 id="quote-terms" className="text-h4">
-          {t("terms")}
-        </h2>
-        <div className="grid items-start gap-3 sm:grid-cols-2">
-          <Field
-            label={contracts("limit")}
-            required
-            error={errors?.limit ? contracts("limitInvalid") : undefined}
-          >
-            <Input
-              dir="ltr"
-              inputMode="decimal"
-              autoComplete="off"
-              value={values.limit}
-              onChange={(e) => set({ limit: e.target.value })}
-            />
-          </Field>
-          <Field
-            label={contracts("terms")}
-            required
-            error={errors?.terms ? contracts("termsInvalid") : undefined}
-          >
-            <Input
-              dir="ltr"
-              inputMode="numeric"
-              autoComplete="off"
-              value={values.terms}
-              onChange={(e) => set({ terms: e.target.value })}
-            />
-          </Field>
-        </div>
-        <p>
-          <span className="block text-xs font-medium text-ink">{contracts("cycle")}</span>
-          {contracts("cycleText")}
-        </p>
-        <Checkbox
-          label={contracts("offsets")}
-          checked={values.offsets}
-          onChange={(e) => set({ offsets: e.target.checked })}
+        </Card>
+        <PriceCards
+          lines={values.lines}
+          fees={values.fees}
+          errors={errors}
+          catalog={start.catalog}
+          narrow={start.request !== null}
+          onChange={set}
+          onLineCount={() => setErrors((e) => (e ? { ...e, lines: [], noLines: undefined } : e))}
         />
-      </Card>
-      <PriceCards
-        lines={values.lines}
-        fees={values.fees}
-        errors={errors}
-        catalog={start.catalog}
-        narrow={start.request !== null}
-        onChange={set}
-        onLineCount={() => setErrors((e) => (e ? { ...e, lines: [], noLines: undefined } : e))}
-      />
+      </StepFields>
       {step.error ? <Alert tone="error">{step.error}</Alert> : null}
       <Button
+        id={send}
         type="submit"
         className="self-start"
         disabled={step.busy || made}

@@ -148,11 +148,11 @@ export function MaintenanceTab({
           vehicleId={filters.vehicle}
           vehicles={choices.vehicles}
           keys={keys}
-          onClose={(stale) => {
+          onClose={(stale, lost) => {
             setEditing(null);
             onCloseAdd();
             if (stale) {
-              refresh();
+              (lost ? reload : refresh)();
               onChanged();
             }
           }}
@@ -309,7 +309,8 @@ function MaintenanceDialog({
   vehicleId: string;
   vehicles: Vehicle[] | null;
   keys: ReturnType<typeof createDocumentKeys>;
-  onClose: (stale: boolean) => void;
+  /** `lost`: a creation whose answer never came, so the list is read again in sight. */
+  onClose: (stale: boolean, lost: boolean) => void;
   onSaved: () => void;
 }) {
   const t = useTranslations("backoffice.fleet.maintenance");
@@ -322,6 +323,7 @@ function MaintenanceDialog({
     return item ? start : { ...start, vehicle_id: vehicleId };
   });
   const write = useFleetWrite();
+  const locked = !item && write.unsure;
   const said = useFieldError(write.errors);
   const change = (next: Partial<MaintenanceForm>) => {
     setForm((f) => ({ ...f, ...next }));
@@ -340,7 +342,7 @@ function MaintenanceDialog({
         "body" in before ? before.body : {},
         made.body,
       );
-      if (changes === null) return onClose(false);
+      if (changes === null) return onClose(false, false);
       answer = await write.run((client) => updateMaintenance(client, item.id, changes));
     } else {
       const fingerprint = JSON.stringify(made.body);
@@ -388,10 +390,11 @@ function MaintenanceDialog({
       sending={actions("sending")}
       cancel={actions("cancel")}
       busy={write.busy}
+      locked={locked}
       errors={write.errors}
       problem={write.problem}
       onSubmit={(incomplete) => void submit(incomplete)}
-      onClose={() => onClose(write.stale.current)}
+      onClose={() => onClose(write.stale.current, locked)}
       wide={mode !== "done"}
     >
       {mode === "done" && item ? (

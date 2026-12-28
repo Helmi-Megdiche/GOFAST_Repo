@@ -188,10 +188,10 @@ export function EquipmentTab({
           drivers={driverList}
           driversFailed={drivers.answer !== null && drivers.answer.status !== "ok"}
           keys={keys}
-          onClose={(stale) => {
+          onClose={(stale, lost) => {
             setEditing(null);
             onCloseAdd();
-            if (stale) refresh();
+            if (stale) (lost ? reload : refresh)();
           }}
           onSaved={() => {
             const what = editing ? "saved" : "added";
@@ -320,7 +320,8 @@ function EquipmentDialog({
   drivers: DriverItem[] | null;
   driversFailed: boolean;
   keys: ReturnType<typeof createDocumentKeys>;
-  onClose: (stale: boolean) => void;
+  /** `lost`: a creation whose answer never came, so the list is read again in sight. */
+  onClose: (stale: boolean, lost: boolean) => void;
   onSaved: () => void;
 }) {
   const t = useTranslations("backoffice.fleet.equipment");
@@ -330,6 +331,7 @@ function EquipmentDialog({
   const apart = (text: string) => (rtl ? `\u2068${text}\u2069` : text);
   const [form, setForm] = useState<EquipmentForm>(() => equipmentForm(item));
   const write = useFleetWrite();
+  const locked = !item && write.unsure;
   const said = useFieldError(write.errors);
   const held = equipmentCanBeHeld(form.condition);
   const change = (next: Partial<EquipmentForm>) => {
@@ -347,7 +349,7 @@ function EquipmentDialog({
         "body" in before ? before.body : {},
         made.body,
       );
-      if (changes === null) return onClose(false);
+      if (changes === null) return onClose(false, false);
       answer = await write.run((client) => updateEquipment(client, item.id, changes));
     } else {
       const fingerprint = JSON.stringify(made.body);
@@ -366,10 +368,11 @@ function EquipmentDialog({
       sending={actions("sending")}
       cancel={actions("cancel")}
       busy={write.busy}
+      locked={locked}
       errors={write.errors}
       problem={write.problem}
       onSubmit={(incomplete) => void submit(incomplete)}
-      onClose={() => onClose(write.stale.current)}
+      onClose={() => onClose(write.stale.current, locked)}
     >
       <div className="grid items-start gap-4 sm:grid-cols-2">
         <Field label={t("name")} required error={said("name")}>

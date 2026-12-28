@@ -463,6 +463,7 @@ function Conditions({
                 setNotice("created");
                 onStep();
               }}
+              onStale={reload}
             />
           ) : null
         }

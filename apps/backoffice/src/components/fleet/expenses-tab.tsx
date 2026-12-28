@@ -100,8 +100,8 @@ export function ExpensesTab({
   const [correcting, setCorrecting] = useState<FleetExpense | null>(null);
   const [attaching, setAttaching] = useState<FleetExpense | null>(null);
   const [done, setDone] = useState<{ what: Done; seq: number } | null>(null);
-  const changed = () => {
-    refresh();
+  const changed = (read = refresh) => {
+    read();
     onChanged();
   };
   const said = (what: Done) => {
@@ -225,11 +225,11 @@ export function ExpensesTab({
           vehicles={choices.vehicles}
           vehicleId={filters.vehicle}
           keys={keys}
-          onClose={(stale) => {
+          onClose={(stale, lost) => {
             closeForm();
-            if (stale) changed();
+            if (stale) changed(lost ? reload : refresh);
           }}
-          onCreated={changed}
+          onCreated={() => changed()}
           onSaved={(what) => {
             closeForm();
             said(what);

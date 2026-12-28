@@ -203,9 +203,9 @@ function Purchases({ role }: { role: BackofficeRole }) {
           item={editing}
           suppliers={suppliers}
           keys={keys}
-          onClose={(stale) => {
+          onClose={(stale, lost) => {
             closeForm();
-            if (stale) refresh();
+            if (stale) (lost ? reload : refresh)();
           }}
           onCreated={refresh}
           onSaved={(what) => {

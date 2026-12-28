@@ -41,7 +41,14 @@ function Templates() {
         }
       />
       {editing === "new" ? (
-        <TemplateForm template={null} onSaved={saved} onCancel={() => setEditing(null)} />
+        <TemplateForm
+          template={null}
+          onSaved={saved}
+          onCancel={(lost) => {
+            setEditing(null);
+            if (lost) reload();
+          }}
+        />
       ) : null}
       {answer === null ? (
         <Loading>{t("templates.loading")}</Loading>

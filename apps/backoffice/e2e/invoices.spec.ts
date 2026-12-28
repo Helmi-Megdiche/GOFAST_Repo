@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { parseCsv } from "./csv";
 import type { components } from "@fastgo/contract";
-import { LOCALES, VIEWPORTS, checkPage, fakeApi, me } from "./helpers";
+import { LOCALES, VIEWPORTS, answerLostToA503, checkPage, fakeApi, me } from "./helpers";
 import {
   INVOICES,
   INV_PAID,
@@ -648,41 +648,6 @@ test("T26 DR26: only the accountant sees Règlements and enters a payment; a can
   // The invoice is due again in full.
   expect(api.state.invoices.find((i) => i.id === INV_UNPAID)!.due_millimes).toBe(1638000);
 });
-
-/**
- * R202 (#704): a proxy answers 503 to a write the API has done. The API replays an answer by its key; with another key it writes again.
- * `then`: the statuses of the next sends, given before the key is looked up. Returns the keys the page sent.
- */
-async function answerLostToA503(
-  page: Page,
-  api: ReturnType<typeof invoiceApi>,
-  path: RegExp,
-  then: number[] = [],
-) {
-  const keys: string[] = [];
-  const answers = new Map<string, { status: number; body?: unknown }>();
-  await page.route(path, async (route) => {
-    const request = route.request();
-    if (request.method() !== "POST") return route.fallback();
-    const key = request.headers()["idempotency-key"]!;
-    keys.push(key);
-    const refused = then[keys.length - 2];
-    if (refused !== undefined) return route.fulfill({ status: refused, body: "" });
-    const answer =
-      answers.get(key) ??
-      api.handler({
-        method: "POST",
-        path: new URL(request.url()).pathname,
-        search: "",
-        body: request.postDataJSON(),
-        headers: request.headers(),
-      })!;
-    answers.set(key, answer);
-    if (keys.length === 1) return route.fulfill({ status: 503, body: "" });
-    return route.fulfill({ status: answer.status, json: answer.body });
-  });
-  return keys;
-}
 
 test("R202 R608 A21: a saved payment whose answer is a 503 is not entered twice by the retry, also after a 403", async ({
   page,

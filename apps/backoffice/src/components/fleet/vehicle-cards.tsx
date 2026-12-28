@@ -113,8 +113,8 @@ function MileageCard({
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<MileageReading | null>(null);
   const [done, setDone] = useState<{ what: "added" | "removed"; seq: number } | null>(null);
-  const changed = () => {
-    refresh();
+  const changed = (read = refresh) => {
+    read();
     onChanged();
   };
   const said = (what: "added" | "removed") => {
@@ -177,9 +177,9 @@ function MileageCard({
           vehicleId={vehicle.id}
           currentKm={vehicle.mileage_km}
           keys={keys}
-          onClose={(stale) => {
+          onClose={(stale, lost) => {
             setAdding(false);
-            if (stale) changed();
+            if (stale) changed(lost ? reload : refresh);
           }}
           onSaved={() => {
             setAdding(false);
@@ -285,7 +285,8 @@ function MileageDialog({
   vehicleId: string;
   currentKm: number | null;
   keys: ReturnType<typeof createDocumentKeys>;
-  onClose: (stale: boolean) => void;
+  /** `lost`: a creation whose answer never came, so the list is read again in sight. */
+  onClose: (stale: boolean, lost: boolean) => void;
   onSaved: () => void;
 }) {
   const t = useTranslations("backoffice.fleet.mileage");
@@ -294,6 +295,7 @@ function MileageDialog({
   const [today] = useState(() => todayTunis());
   const [form, setForm] = useState<MileageForm>({ read_on: today, km: "" });
   const write = useFleetWrite();
+  const locked = write.unsure;
   const said = useFieldError(write.errors);
   const change = (next: Partial<MileageForm>) => {
     setForm((f) => ({ ...f, ...next }));
@@ -326,10 +328,11 @@ function MileageDialog({
       sending={actions("sending")}
       cancel={actions("cancel")}
       busy={write.busy}
+      locked={locked}
       errors={write.errors}
       problem={write.problem}
       onSubmit={(incomplete) => void submit(incomplete)}
-      onClose={() => onClose(write.stale.current)}
+      onClose={() => onClose(write.stale.current, locked)}
     >
       <Field label={t("day")} required error={said("read_on")}>
         <Input

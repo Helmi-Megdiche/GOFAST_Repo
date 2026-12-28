@@ -78,7 +78,7 @@ function Queue() {
                 {t("templatesLink")}
               </Button>
             ) : null}
-            {canActOnClaims(role) ? <NewTicket /> : null}
+            {canActOnClaims(role) ? <NewTicket onStale={reload} /> : null}
           </>
         }
       />

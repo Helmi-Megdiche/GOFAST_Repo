@@ -63,6 +63,7 @@ export function ContractsTab({
                   setNotice(t("create.done"));
                   reload();
                 }}
+                onStale={reload}
               />
             ) : null}
           </div>
