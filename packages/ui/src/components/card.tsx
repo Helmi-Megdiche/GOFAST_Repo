@@ -35,7 +35,8 @@ export function Card<T extends ElementType = "div">({
       className={cn(
         "rounded-xl border",
         TONES[tone],
-        flush ? "overflow-hidden p-0" : "p-5",
+        // `clip` and not `hidden`: a table header inside can stay at the top of the window.
+        flush ? "overflow-clip p-0" : "p-5",
         className,
       )}
     />

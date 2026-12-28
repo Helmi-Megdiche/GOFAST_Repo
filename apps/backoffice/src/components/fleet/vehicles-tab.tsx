@@ -153,9 +153,9 @@ function NextMaintenance({ next }: { next: Vehicle["next_maintenance"] }) {
   const t = useTranslations("backoffice.fleet");
   if (!next) return <span className="text-muted">{t("noNext")}</span>;
   return (
-    <span className="inline-flex min-w-0 flex-col items-start gap-1 group-data-stacked/table:@max-[600px]:items-end">
+    <span className="inline-flex min-w-0 flex-col items-start gap-1 group-data-stacked/table:@max-cards:items-end">
       <bdi className="break-words">{next.work}</bdi>
-      <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-2xs text-muted group-data-stacked/table:@max-[600px]:justify-end">
+      <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-2xs text-muted group-data-stacked/table:@max-cards:justify-end">
         {next.state === "planned" ? null : <MaintenanceBadge state={next.state} />}
         {next.due_km === null ? null : <Km value={next.due_km} />}
         {next.due_on === null ? null : (

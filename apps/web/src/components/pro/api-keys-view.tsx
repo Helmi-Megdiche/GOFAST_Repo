@@ -323,7 +323,7 @@ function KeyList({
                 <Td
                   alignEnd
                   className={
-                    key.revokedAt ? "group-data-stacked/table:@max-[600px]:hidden!" : undefined
+                    key.revokedAt ? "group-data-stacked/table:@max-cards:hidden!" : undefined
                   }
                 >
                   {key.revokedAt ? null : (

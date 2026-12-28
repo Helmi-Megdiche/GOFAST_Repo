@@ -44,7 +44,7 @@ function Entries({
         <p className="p-5 text-muted">{t("emptyJournal")}</p>
       ) : (
         <Table label={t("journalCaption")} caption={t("journalCaption")} className={PHONE_BLOCK}>
-          <THead className="@max-[600px]:sr-only">
+          <THead className="@max-cards:sr-only">
             <Tr>
               <Th className={CELL}>{t("columns.date")}</Th>
               <Th className={CELL}>{t("columns.journal")}</Th>
@@ -77,11 +77,11 @@ function Entries({
   );
 }
 
-// Below 600 px of width an entry is a card: day, journal and label on top, then one row for each account.
-const PHONE_BLOCK = "@max-[600px]:block";
+// Below 480 px of width an entry is a card: day, journal and label on top, then one row for each account.
+const PHONE_BLOCK = "@max-cards:block";
 const CELL = "px-2.5";
-const CELL_BODY = `${CELL} border-b-0 py-1.5 align-top @max-[600px]:block @max-[600px]:py-1`;
-const AMOUNT = `${CELL_BODY} whitespace-nowrap @max-[600px]:order-4`;
+const CELL_BODY = `${CELL} border-b-0 py-1.5 align-top @max-cards:block @max-cards:py-1`;
+const AMOUNT = `${CELL_BODY} whitespace-nowrap @max-cards:order-4`;
 
 /** One entry: its lines stay together, and the day, the journal and the label are written once. */
 function Entry({ entry }: { entry: JournalEntry }) {
@@ -90,26 +90,21 @@ function Entry({ entry }: { entry: JournalEntry }) {
   return (
     <tbody
       data-entry={entry.id}
-      className="border-t border-line first-of-type:border-t-0 @max-[600px]:block @max-[600px]:py-2 @max-[600px]:first-of-type:border-t-0"
+      className="border-t border-line first-of-type:border-t-0 @max-cards:block @max-cards:py-2 @max-cards:first-of-type:border-t-0"
     >
       {entry.lines.map((line, index) => (
-        <Tr
-          key={index}
-          className="@max-[600px]:flex @max-[600px]:flex-wrap @max-[600px]:items-start"
-        >
+        <Tr key={index} className="@max-cards:flex @max-cards:flex-wrap @max-cards:items-start">
           {index === 0 ? (
             <>
-              <Td rowSpan={rows} className={`${CELL_BODY} whitespace-nowrap @max-[600px]:order-1`}>
+              <Td rowSpan={rows} className={`${CELL_BODY} whitespace-nowrap @max-cards:order-1`}>
                 <DateOnly value={entry.day} style="mediumDate" />
               </Td>
-              <Td rowSpan={rows} className={`${CELL_BODY} @max-[600px]:order-1`}>
-                <span className="@max-[600px]:text-muted">{t(`journals.${entry.journal}`)}</span>
+              <Td rowSpan={rows} className={`${CELL_BODY} @max-cards:order-1`}>
+                <span className="@max-cards:text-muted">{t(`journals.${entry.journal}`)}</span>
               </Td>
             </>
           ) : null}
-          <Td
-            className={`${CELL_BODY} @max-[600px]:order-3 @max-[600px]:min-w-0 @max-[600px]:flex-1`}
-          >
+          <Td className={`${CELL_BODY} @max-cards:order-3 @max-cards:min-w-0 @max-cards:flex-1`}>
             <span className="flex flex-col">
               <Ltr mono className="self-start">
                 {line.account_code ?? ACCOUNT_PLACEHOLDER}
@@ -118,7 +113,7 @@ function Entry({ entry }: { entry: JournalEntry }) {
             </span>
           </Td>
           {index === 0 ? (
-            <Td rowSpan={rows} className={`${CELL_BODY} @max-[600px]:order-2 @max-[600px]:w-full`}>
+            <Td rowSpan={rows} className={`${CELL_BODY} @max-cards:order-2 @max-cards:w-full`}>
               <SourceLabel source={entry.source} />
             </Td>
           ) : null}
@@ -128,12 +123,12 @@ function Entry({ entry }: { entry: JournalEntry }) {
               <Td
                 key={side}
                 alignEnd
-                className={`${AMOUNT} ${millimes === 0 ? "@max-[600px]:hidden" : ""}`}
+                className={`${AMOUNT} ${millimes === 0 ? "@max-cards:hidden" : ""}`}
               >
                 {millimes === 0 ? null : (
                   <>
                     {/* The hidden header already names the column for assistive technology. */}
-                    <span aria-hidden="true" className="block text-2xs text-muted @[600px]:hidden">
+                    <span aria-hidden="true" className="block text-2xs text-muted @cards:hidden">
                       {t(`columns.${side}`)}
                     </span>
                     <Money millimes={millimes} />

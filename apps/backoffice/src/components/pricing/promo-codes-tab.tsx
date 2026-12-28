@@ -144,7 +144,7 @@ function PromoTable({
               return (
                 <Tr key={code.id} data-promo={code.id}>
                   <Td label={c("code")}>
-                    <span className="flex flex-col items-start gap-1 group-data-stacked/table:@max-[600px]:items-end">
+                    <span className="flex flex-col items-start gap-1 group-data-stacked/table:@max-cards:items-end">
                       <Ltr mono className="font-semibold">
                         {code.code}
                       </Ltr>
@@ -152,7 +152,7 @@ function PromoTable({
                     </span>
                   </Td>
                   <Td label={c("discount")}>
-                    <span className="flex flex-col items-start group-data-stacked/table:@max-[600px]:items-end">
+                    <span className="flex flex-col items-start group-data-stacked/table:@max-cards:items-end">
                       <Discount code={code} />
                       <span className="text-2xs text-muted">
                         <Period code={code} />
@@ -160,7 +160,7 @@ function PromoTable({
                     </span>
                   </Td>
                   <Td label={c("uses")}>
-                    <span className="flex flex-col items-start group-data-stacked/table:@max-[600px]:items-end">
+                    <span className="flex flex-col items-start group-data-stacked/table:@max-cards:items-end">
                       <Uses code={code} />
                       <span className="text-2xs text-muted">
                         {t.rich("perCustomer", {

@@ -166,7 +166,7 @@ const Shown = ({ value }: { value: string | null }): ReactNode => (
 
 // The first cell of a line: the heading of its block once the rows stack.
 const LINE_CELL =
-  "font-semibold wrap-anywhere group-data-stacked/table:@max-[600px]:justify-start group-data-stacked/table:@max-[600px]:bg-fill-subtle group-data-stacked/table:@max-[600px]:text-start";
+  "font-semibold wrap-anywhere group-data-stacked/table:@max-cards:justify-start group-data-stacked/table:@max-cards:bg-fill-subtle group-data-stacked/table:@max-cards:text-start";
 
 function PeriodCard({ rows, unit }: { rows: PeriodRow[]; unit: "week" | "month" }) {
   const t = useTranslations("backoffice.reports.satisfaction");

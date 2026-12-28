@@ -405,7 +405,7 @@ export function Preview({ read }: { read: BankRead }) {
                 <Th alignEnd>{lines("amount")}</Th>
               </Tr>
             </THead>
-            <TBody className="group-data-stacked/table:@max-[600px]:p-3">
+            <TBody className="group-data-stacked/table:@max-cards:p-3">
               {read.lines.slice(0, 5).map((line) => (
                 <Tr key={line.row}>
                   <Td label={lines("day")} className="whitespace-nowrap">

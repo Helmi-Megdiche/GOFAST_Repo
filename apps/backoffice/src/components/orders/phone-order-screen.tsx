@@ -369,7 +369,7 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
   const n = parseCount(form.count) ?? 1;
 
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
       <div className="flex min-w-0 flex-col gap-6">
         <Card as="section" aria-labelledby="po-customer" className="flex flex-col gap-4">
           <h2 id="po-customer" className="text-h4">

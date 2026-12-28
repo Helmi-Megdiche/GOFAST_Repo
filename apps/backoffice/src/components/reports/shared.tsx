@@ -151,7 +151,7 @@ export const LINES_SHOWN = 10;
 
 // The first cell of a line: the heading of its block once the rows stack.
 export const LINE_CELL =
-  "font-semibold wrap-anywhere group-data-stacked/table:@max-[600px]:justify-start group-data-stacked/table:@max-[600px]:bg-fill-subtle group-data-stacked/table:@max-[600px]:text-start";
+  "font-semibold wrap-anywhere group-data-stacked/table:@max-cards:justify-start group-data-stacked/table:@max-cards:bg-fill-subtle group-data-stacked/table:@max-cards:text-start";
 
 export function ShowAll({ onClick }: { onClick: () => void }) {
   const t = useTranslations("backoffice.reports");

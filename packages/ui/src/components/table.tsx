@@ -1,8 +1,9 @@
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
 import { cn } from "../lib/cn";
+import { TableFits } from "./table-fits";
 
-// Stacked mode: the region is a container (`@container`, `group/table`) and below 600 px of its
-// own width the table, its rows and cells turn into block cards. The variants are written out in
+// Stacked mode: the region is a container (`@container`, `group/table`) and below the
+// width `--container-cards` (600 px, 480 in the back office) the table, its rows and cells turn into block cards. The variants are written out in
 // full so Tailwind can see them.
 
 export function Table({
@@ -11,6 +12,7 @@ export function Table({
   children,
   className,
   stacked,
+  stickyHead,
 }: {
   /** Accessible name of the scrollable region. Required so keyboard users can scroll it. */
   label: string;
@@ -18,8 +20,10 @@ export function Table({
   caption?: string;
   children: ReactNode;
   className?: string;
-  /** Below 600 px of width the rows become cards and each `Td label` names its column. */
+  /** Below `--container-cards` of width the rows become cards and each `Td label` names its column. */
   stacked?: boolean;
+  /** For a long list: the header stays at the top of the window while the page scrolls, when the table is not wider than its place. */
+  stickyHead?: boolean;
 }) {
   return (
     // The region is focusable on purpose: a wide table scrolls horizontally on phones.
@@ -31,12 +35,13 @@ export function Table({
       // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
       tabIndex={0}
       data-stacked={stacked ? "" : undefined}
-      className="group/table relative overflow-x-auto @container"
+      className="group/table relative overflow-x-auto @container data-fits:overflow-visible"
     >
+      {stickyHead ? <TableFits /> : null}
       <table
         className={cn(
           "w-full border-collapse text-sm",
-          "group-data-stacked/table:@max-[600px]:block",
+          "group-data-stacked/table:@max-cards:block",
           className,
         )}
       >
@@ -50,7 +55,7 @@ export function Table({
 export function THead({ className, ...props }: ComponentPropsWithoutRef<"thead">) {
   // In stacked mode the headers stay in the DOM (screen readers) but are not drawn.
   return (
-    <thead {...props} className={cn("group-data-stacked/table:@max-[600px]:sr-only", className)} />
+    <thead {...props} className={cn("group-data-stacked/table:@max-cards:sr-only", className)} />
   );
 }
 
@@ -60,13 +65,14 @@ export function TBody({ className, ...props }: ComponentPropsWithoutRef<"tbody">
       {...props}
       className={cn(
         "[&>tr:last-child>td]:border-b-0",
-        "group-data-stacked/table:@max-[600px]:block",
+        "group-data-stacked/table:@max-cards:block",
         className,
       )}
     />
   );
 }
 
+/** `highlight`: the selected row, the only one that is tinted. `error`: a red bar at its start; the badge says why. */
 export type RowTone = "default" | "highlight" | "error";
 
 export function Tr({
@@ -79,8 +85,10 @@ export function Tr({
       {...props}
       className={cn(
         tone === "highlight" && "[&>td]:bg-orange-light",
-        tone === "error" && "[&>td]:bg-danger-light",
-        "group-data-stacked/table:@max-[600px]:mb-3 group-data-stacked/table:@max-[600px]:block group-data-stacked/table:@max-[600px]:overflow-hidden group-data-stacked/table:@max-[600px]:rounded-md group-data-stacked/table:@max-[600px]:border group-data-stacked/table:@max-[600px]:border-line",
+        tone === "error" &&
+          // In the first cell: on the row itself a ::before becomes one more cell and moves the others.
+          "[&>td:first-child]:relative [&>td:first-child]:before:absolute [&>td:first-child]:before:inset-y-0 [&>td:first-child]:before:start-0 [&>td:first-child]:before:w-[3px] [&>td:first-child]:before:bg-danger",
+        "group-data-stacked/table:@max-cards:mb-3 group-data-stacked/table:@max-cards:block group-data-stacked/table:@max-cards:overflow-hidden group-data-stacked/table:@max-cards:rounded-md group-data-stacked/table:@max-cards:border group-data-stacked/table:@max-cards:border-line",
         className,
       )}
     />
@@ -97,7 +105,7 @@ export function Th({
       scope="col"
       {...props}
       className={cn(
-        "border-b border-line bg-fill-subtle px-3.5 py-2.5 text-2xs font-semibold whitespace-nowrap text-muted",
+        "border-b border-line bg-fill-subtle px-3.5 py-2.5 text-2xs font-semibold whitespace-nowrap text-muted group-data-fits/table:sticky group-data-fits/table:top-0 group-data-fits/table:z-10",
         alignEnd ? "text-end" : "text-start",
         className,
       )}
@@ -113,22 +121,22 @@ export function Td({
   ...props
 }: ComponentPropsWithoutRef<"td"> & {
   alignEnd?: boolean;
-  /** Column name, shown only in a stacked table below 600 px (the real header is hidden there). */
+  /** Column name, shown only in the cards of a stacked table (the real header is hidden there). */
   label?: string;
 }) {
   return (
     <td
       {...props}
       className={cn(
-        "border-b border-row-line px-3.5 py-3 align-middle",
+        "h-11 border-b border-row-line px-3.5 py-cell align-middle",
         alignEnd ? "text-end" : "text-start",
-        "group-data-stacked/table:@max-[600px]:flex group-data-stacked/table:@max-[600px]:items-center group-data-stacked/table:@max-[600px]:justify-between group-data-stacked/table:@max-[600px]:gap-3 group-data-stacked/table:@max-[600px]:text-end",
+        "group-data-stacked/table:@max-cards:flex group-data-stacked/table:@max-cards:h-auto group-data-stacked/table:@max-cards:py-3 group-data-stacked/table:@max-cards:items-center group-data-stacked/table:@max-cards:justify-between group-data-stacked/table:@max-cards:gap-3 group-data-stacked/table:@max-cards:text-end",
         className,
       )}
     >
       {label ? (
         // aria-hidden: the hidden header already names the column for assistive technology.
-        <span aria-hidden="true" className="text-2xs font-semibold text-muted @[600px]:hidden">
+        <span aria-hidden="true" className="text-2xs font-semibold text-muted @cards:hidden">
           {label}
         </span>
       ) : null}

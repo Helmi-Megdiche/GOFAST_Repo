@@ -199,7 +199,7 @@ function LastSend({ delivery }: { delivery: Webhook["lastDelivery"] }) {
   if (!delivery) return <span className="text-muted">{t("never")}</span>;
   const { ok, status, at } = delivery;
   return (
-    <span className="flex flex-col items-end gap-1 @[600px]:items-start">
+    <span className="flex flex-col items-end gap-1 @cards:items-start">
       <Badge tone={ok ? "success" : "danger"} icon={ok ? "check" : "warn"}>
         {/* One child: the badge spaces its children apart. */}
         <span>

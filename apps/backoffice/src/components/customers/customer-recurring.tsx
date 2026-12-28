@@ -24,7 +24,7 @@ import { Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 
 /** Lines of a cell: at the end of the row once the table is cards. */
-const LINES = "flex flex-col items-start group-data-stacked/table:@max-[600px]:items-end";
+const LINES = "flex flex-col items-start group-data-stacked/table:@max-cards:items-end";
 const STATE_TONE = { active: "success", waiting: "warning", stopped: "neutral" } as const;
 
 /** A11 "Commandes récurrentes" (CMD-11, DR03): one read for every view; staff change nothing. */

@@ -40,7 +40,7 @@ export function TrialBalanceTable({
 
 const CELL = "px-2.5";
 // On a card, a figure that is empty takes no line.
-const HIDDEN_ON_CARD = "group-data-stacked/table:@max-[600px]:hidden";
+const HIDDEN_ON_CARD = "group-data-stacked/table:@max-cards:hidden";
 
 /** A balance of zero is on no side: it is written quietly. */
 function Standing({ balance }: { balance: LedgerBalance }) {
@@ -81,7 +81,7 @@ function Accounts({
         {balance.items.map((line) => (
           <Tr key={line.account}>
             <Td
-              className={`${CELL} group-data-stacked/table:@max-[600px]:justify-start group-data-stacked/table:@max-[600px]:bg-fill-subtle group-data-stacked/table:@max-[600px]:text-start`}
+              className={`${CELL} group-data-stacked/table:@max-cards:justify-start group-data-stacked/table:@max-cards:bg-fill-subtle group-data-stacked/table:@max-cards:text-start`}
             >
               <span className="flex flex-col items-start">
                 <Ltr mono>{line.account_code ?? ACCOUNT_PLACEHOLDER}</Ltr>
@@ -120,7 +120,7 @@ function Accounts({
         <Tr className="font-semibold">
           <Th
             scope="row"
-            className={`${CELL} border-b-0 bg-surface align-top text-sm text-ink group-data-stacked/table:@max-[600px]:block group-data-stacked/table:@max-[600px]:text-start`}
+            className={`${CELL} border-b-0 bg-surface align-top text-sm text-ink group-data-stacked/table:@max-cards:block group-data-stacked/table:@max-cards:text-start`}
           >
             {t("balanceTotal")}
           </Th>

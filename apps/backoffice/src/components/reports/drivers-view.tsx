@@ -186,7 +186,7 @@ function DriversCard({ rows }: { rows: DriversRow[] }) {
         <TBody>
           {(all ? rows : rows.slice(0, DRIVERS_SHOWN)).map((r) => (
             <Tr key={r.key}>
-              <Td className="font-semibold wrap-anywhere group-data-stacked/table:@max-[600px]:justify-start group-data-stacked/table:@max-[600px]:bg-fill-subtle group-data-stacked/table:@max-[600px]:text-start">
+              <Td className="font-semibold wrap-anywhere group-data-stacked/table:@max-cards:justify-start group-data-stacked/table:@max-cards:bg-fill-subtle group-data-stacked/table:@max-cards:text-start">
                 <span data-line>
                   {linked && r.hasPage ? (
                     <Link href={`/livreurs/${r.key}`} className="text-orange-dark underline">

@@ -21,9 +21,9 @@ import { useBankStep } from "./shared";
 
 export type LineNotice = "matched" | "setAside" | "reopened";
 
-/** A cell whose content is long: in a card (below 600 px) it goes under its column name, not beside it. */
+/** A cell whose content is long: in a card (below 480 px) it goes under its column name, not beside it. */
 const BLOCK =
-  "group-data-stacked/table:@max-[600px]:flex-col! group-data-stacked/table:@max-[600px]:items-start! group-data-stacked/table:@max-[600px]:text-start!";
+  "group-data-stacked/table:@max-cards:flex-col! group-data-stacked/table:@max-cards:items-start! group-data-stacked/table:@max-cards:text-start!";
 
 export function LineList({
   answer,
@@ -80,7 +80,7 @@ export function LineList({
               {state !== "outgoing" ? <Th>{t("actions")}</Th> : null}
             </Tr>
           </THead>
-          <TBody className="group-data-stacked/table:@max-[600px]:p-3">
+          <TBody className="group-data-stacked/table:@max-cards:p-3">
             {items.map((line, index) => (
               <Row
                 key={line.id}

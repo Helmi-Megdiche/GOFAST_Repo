@@ -181,13 +181,13 @@ export function OrdersScreen() {
           {answer.items.length === 0 ? (
             <p className="p-5 text-muted">{t("empty")}</p>
           ) : (
-            <Table label={t("caption")} caption={t("caption")} stacked>
+            <Table label={t("caption")} caption={t("caption")} stacked stickyHead>
               <THead>
                 <Tr>
                   {mayPrint ? (
                     <Th className={TICK_CELL}>
-                      {/* Below 600 px the header is only read out: a box nobody sees must not be reachable. */}
-                      <span className="group-data-stacked/table:@max-[600px]:hidden">
+                      {/* Below 480 px the header is only read out: a box nobody sees must not be reachable. */}
+                      <span className="group-data-stacked/table:@max-cards:hidden">
                         <PageCheckbox
                           state={header}
                           disabled={onPage.length === 0 || (full && header === "none")}
@@ -261,9 +261,9 @@ export function OrdersScreen() {
   );
 }
 
-const TICK_CELL = "@[600px]:w-px @[600px]:ps-4 @[600px]:pe-1";
-/** Tighter than the shared cells, so the ten columns hold at 1440 px with the number on one line. From 600 px only: a card keeps the shared padding. */
-const CELL = "@[600px]:px-2";
+const TICK_CELL = "@cards:w-px @cards:ps-4 @cards:pe-1";
+/** Tighter than the shared cells, so the ten columns hold at 1440 px with the number on one line. From 480 px only: a card keeps the shared padding. */
+const CELL = "@cards:px-2";
 
 /** The header checkbox: every printable order of the page, mixed when only some are ticked. */
 function PageCheckbox({

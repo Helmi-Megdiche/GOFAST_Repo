@@ -143,7 +143,7 @@ function CampaignTable({
               return (
                 <Tr key={campaign.id} data-campaign={campaign.id}>
                   <Td label={c("name")}>
-                    <span className="flex min-w-0 flex-col items-start gap-1 group-data-stacked/table:@max-[600px]:items-end">
+                    <span className="flex min-w-0 flex-col items-start gap-1 group-data-stacked/table:@max-cards:items-end">
                       <bdi className="font-semibold wrap-anywhere">{name}</bdi>
                       <span className="text-2xs text-muted">
                         {t(`audience.${campaign.audience}`)}
@@ -166,7 +166,7 @@ function CampaignTable({
                     <Count value={campaign.opt_outs} />
                   </Td>
                   <Td label={c("action")}>
-                    <span className="flex flex-col items-start gap-2 group-data-stacked/table:@max-[600px]:items-end">
+                    <span className="flex flex-col items-start gap-2 group-data-stacked/table:@max-cards:items-end">
                       <Button
                         size="sm"
                         variant="ghost"

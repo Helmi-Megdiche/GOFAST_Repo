@@ -180,7 +180,7 @@ function DelaysCard({ kind, rows }: { kind: "service" | "zone"; rows: DelaysRow[
         <TBody>
           {rows.map((r) => (
             <Tr key={r.key}>
-              <Td className="wrap-anywhere group-data-stacked/table:@max-[600px]:flex-col group-data-stacked/table:@max-[600px]:items-stretch group-data-stacked/table:@max-[600px]:gap-0 group-data-stacked/table:@max-[600px]:bg-fill-subtle group-data-stacked/table:@max-[600px]:text-start">
+              <Td className="wrap-anywhere group-data-stacked/table:@max-cards:flex-col group-data-stacked/table:@max-cards:items-stretch group-data-stacked/table:@max-cards:gap-0 group-data-stacked/table:@max-cards:bg-fill-subtle group-data-stacked/table:@max-cards:text-start">
                 <span data-line className="font-semibold">
                   <Name>{r.label}</Name>
                 </span>

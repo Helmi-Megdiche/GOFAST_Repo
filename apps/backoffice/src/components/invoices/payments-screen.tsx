@@ -146,7 +146,7 @@ export function PaymentsScreen() {
                 : t("cancel.done")}
         </Alert>
       ) : null}
-      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
         <Card flush className="flex min-w-0 flex-col">
           <div className="flex flex-wrap items-end justify-between gap-3 px-5 pt-5 pb-3">
             <h2 ref={listTitle} tabIndex={-1} className="text-h4">

@@ -313,7 +313,7 @@ function PurchaseTable({
               return (
                 <Tr key={item.id} data-purchase={item.id}>
                   <Td label={t("columns.day")}>
-                    <span className="inline-flex flex-col items-start gap-1 group-data-stacked/table:@max-[600px]:items-end">
+                    <span className="inline-flex flex-col items-start gap-1 group-data-stacked/table:@max-cards:items-end">
                       <span className="whitespace-nowrap">
                         <DateOnly value={item.bought_on} style="mediumDate" />
                       </span>
@@ -325,7 +325,7 @@ function PurchaseTable({
                     </span>
                   </Td>
                   <Td label={t("columns.supplier")}>
-                    <span className="inline-flex min-w-0 flex-col break-words group-data-stacked/table:@max-[600px]:items-end">
+                    <span className="inline-flex min-w-0 flex-col break-words group-data-stacked/table:@max-cards:items-end">
                       <span className="font-medium">
                         <Name>{item.supplier}</Name>
                       </span>
@@ -347,7 +347,7 @@ function PurchaseTable({
                     {item.expenses.length === 0 ? (
                       <span aria-hidden="true">–</span>
                     ) : (
-                      <span className="inline-flex flex-col items-start gap-1 group-data-stacked/table:@max-[600px]:items-end">
+                      <span className="inline-flex flex-col items-start gap-1 group-data-stacked/table:@max-cards:items-end">
                         <span className="text-muted">
                           {t.rich("covered", { count: item.expenses.length, n: ltrNumber })}
                         </span>
@@ -368,7 +368,7 @@ function PurchaseTable({
                     </span>
                   </Td>
                   <Td label={t("columns.files")}>
-                    <span className="flex flex-col items-start gap-1 group-data-stacked/table:@max-[600px]:items-end">
+                    <span className="flex flex-col items-start gap-1 group-data-stacked/table:@max-cards:items-end">
                       {item.documents.length ? (
                         <PurchaseFiles files={item.documents} />
                       ) : (

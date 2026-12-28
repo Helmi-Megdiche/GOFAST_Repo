@@ -3,3 +3,9 @@
 
 /* Tailwind scans the shared UI package for class names. */
 @source "../../../../packages/ui/src";
+
+/* Dense lists for people at a laptop: a table stays a table down to 480 px, with rows of 44 px. */
+@theme {
+  --container-cards: 30rem;
+  --spacing-cell: 0.25rem;
+}

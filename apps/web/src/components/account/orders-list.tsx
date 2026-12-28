@@ -42,11 +42,11 @@ import { useLoader } from "./use-loader";
  * 860 px the offer goes under the recipient, so it never scrolls sideways. Written out in full for
  * Tailwind.
  */
-const TIGHT = "@[600px]:px-2 @[860px]:px-3";
-const FOLDED = "@[600px]:@max-[860px]:hidden";
-const UNDER = "hidden text-xs text-muted @[600px]:@max-[860px]:block";
-const DATE_FOLDED = "@[600px]:hidden";
-const DATE_UNDER = "hidden text-xs whitespace-nowrap text-muted @[600px]:block";
+const TIGHT = "@cards:px-2 @[860px]:px-3";
+const FOLDED = "@cards:@max-[860px]:hidden";
+const UNDER = "hidden text-xs text-muted @cards:@max-[860px]:block";
+const DATE_FOLDED = "@cards:hidden";
+const DATE_UNDER = "hidden text-xs whitespace-nowrap text-muted @cards:block";
 
 const FILTERS: OrderFilter[] = ["all", "inProgress", "delivered", "failed"];
 const MERCHANT_FILTERS: OrderFilter[] = [

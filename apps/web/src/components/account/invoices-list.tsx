@@ -48,9 +48,9 @@ export function InvoiceStatusBadge({ status }: { status: InvoiceStatus }) {
  * orders: tighter cells, and the issue date goes under the number until there is room (860 px of
  * table width). Written out in full for Tailwind.
  */
-const TIGHT = "@[600px]:px-2 @[860px]:px-3";
-const DATE_FOLDED = "@[600px]:@max-[860px]:hidden";
-const DATE_UNDER = "hidden text-xs whitespace-nowrap text-muted @[600px]:@max-[860px]:block";
+const TIGHT = "@cards:px-2 @[860px]:px-3";
+const DATE_FOLDED = "@cards:@max-[860px]:hidden";
+const DATE_UNDER = "hidden text-xs whitespace-nowrap text-muted @cards:@max-[860px]:block";
 
 /** C04 (ESP-05): the account's invoices and issued credit notes. */
 export function InvoicesList() {
@@ -162,7 +162,7 @@ export function InvoicesTable({
               {merchant ? (
                 <Td label={t("columns.dueOn")} className={tight}>
                   {row.dueOn ? (
-                    <span className="flex flex-col items-start gap-1 @max-[600px]:items-end">
+                    <span className="flex flex-col items-start gap-1 @max-cards:items-end">
                       <span className="whitespace-nowrap">
                         <Day value={row.dueOn} />
                       </span>
@@ -192,7 +192,7 @@ export function InvoicesTable({
                 {row.status ? (
                   <InvoiceStatusBadge status={row.status} />
                 ) : (
-                  <span className="flex flex-col items-start gap-1 @max-[600px]:items-end">
+                  <span className="flex flex-col items-start gap-1 @max-cards:items-end">
                     <Badge tone="neutral">{t("creditNote")}</Badge>
                     <span className="text-xs text-muted">
                       {t.rich("creditNoteOf", {

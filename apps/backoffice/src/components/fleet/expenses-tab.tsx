@@ -351,7 +351,7 @@ function ExpenseTable({
               return (
                 <Tr key={item.id} data-expense={item.id}>
                   <Td label={t("columns.day")}>
-                    <span className="inline-flex flex-col items-start gap-1 group-data-stacked/table:@max-[600px]:items-end">
+                    <span className="inline-flex flex-col items-start gap-1 group-data-stacked/table:@max-cards:items-end">
                       <span className="whitespace-nowrap">
                         <DateOnly value={item.spent_on} style="mediumDate" />
                       </span>
@@ -363,7 +363,7 @@ function ExpenseTable({
                     </span>
                   </Td>
                   <Td label={t("columns.category")}>
-                    <span className="inline-flex flex-col group-data-stacked/table:@max-[600px]:items-end">
+                    <span className="inline-flex flex-col group-data-stacked/table:@max-cards:items-end">
                       <span className="font-medium">{words.category}</span>
                       {item.fuel_ml !== null || item.mileage_km !== null ? (
                         <span className="flex flex-wrap gap-x-2 text-2xs text-muted">
@@ -381,7 +381,7 @@ function ExpenseTable({
                     )}
                   </Td>
                   <Td label={t("columns.supplier")}>
-                    <span className="inline-flex min-w-0 flex-col group-data-stacked/table:@max-[600px]:items-end">
+                    <span className="inline-flex min-w-0 flex-col group-data-stacked/table:@max-cards:items-end">
                       {item.supplier ? (
                         <Name>{item.supplier}</Name>
                       ) : (
@@ -401,7 +401,7 @@ function ExpenseTable({
                     </span>
                   </Td>
                   <Td label={t("columns.receipt")}>
-                    <span className="flex flex-wrap items-center gap-2 group-data-stacked/table:@max-[600px]:justify-end">
+                    <span className="flex flex-wrap items-center gap-2 group-data-stacked/table:@max-cards:justify-end">
                       {item.receipts.length === 0 ? (
                         <Badge tone="warning">{t("noReceipt")}</Badge>
                       ) : (

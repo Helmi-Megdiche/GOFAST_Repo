@@ -76,12 +76,12 @@ export function BreakdownView({
 
 // Every cell of a line starts on the same baseline: the rates have a second line under them.
 // The first and last columns start and end under the title of the card.
-const EDGES = "px-3! @min-[600px]:first:ps-5! @min-[600px]:last:pe-5!";
+const EDGES = "px-3! @cards:first:ps-5! @cards:last:pe-5!";
 const CELL = `${EDGES} align-baseline! tabular-nums`;
 const HEAD = `${EDGES} align-bottom whitespace-normal!`;
 // A rule over the total; once the rows stack, around its block instead of between its cells.
 const TOTAL =
-  "font-bold @min-[600px]:[&>td]:border-t-2 @min-[600px]:[&>td]:border-t-ink group-data-stacked/table:@max-[600px]:border-2 group-data-stacked/table:@max-[600px]:border-ink!";
+  "font-bold @cards:[&>td]:border-t-2 @cards:[&>td]:border-t-ink group-data-stacked/table:@max-cards:border-2 group-data-stacked/table:@max-cards:border-ink!";
 // The two tables share these widths, so their columns line up with each other.
 const WIDTH = "w-[15%]";
 
