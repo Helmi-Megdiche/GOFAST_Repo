@@ -33,9 +33,13 @@ jobs:
     permissions:
       contents: read
       packages: write
+    env:
+      # The first part of the five image names. Empty = `gofast`, the first packages, public for good. The variable names the private ones.
+      IMAGE_PREFIX: ${{ vars.IMAGE_PREFIX || 'gofast' }}
     outputs:
       sha: ${{ steps.sha.outputs.sha }}
       fit: ${{ steps.settings.outputs.fit }}
+      private: ${{ steps.private.outputs.private }}
       api_digest: ${{ steps.push.outputs.api_digest }}
       web_digest: ${{ steps.push.outputs.web_digest }}
       caddy_digest: ${{ steps.push.outputs.caddy_digest }}
@@ -71,6 +75,20 @@ jobs:
             { echo "### This website image cannot be deployed"; echo "$problems"; echo "Set them in Settings, Secrets and variables, Actions, Variables."; } >> "$GITHUB_STEP_SUMMARY"
           fi
 
+      # Before anything is sent: pushing to a name that does not exist would create the package, perhaps public, and that cannot be undone.
+      - name: Check that the packages exist and are private
+        if: vars.IMAGE_PREFIX != ''
+        env:
+          IMAGES_USER: ${{ github.actor }}
+          IMAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for mode in exist private; do
+            problems=$(bash .github/scripts/images-private.sh "$mode" "${GITHUB_REPOSITORY_OWNER,,}" "$IMAGE_PREFIX") || break
+            [ "$mode" != private ] || exit 0
+          done
+          while read -r line; do echo "::error title=Nothing was pushed::$line"; done <<< "$problems"
+          exit 1
+
       - name: Log in to GHCR
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -89,11 +107,11 @@ jobs:
         run: |
           owner="${GITHUB_REPOSITORY_OWNER,,}"
           src="https://github.com/$GITHUB_REPOSITORY"
-          api="ghcr.io/$owner/gofast-api:$SHA"
-          web="ghcr.io/$owner/gofast-web:$SHA"
-          caddy="ghcr.io/$owner/gofast-caddy:$SHA"
-          backoffice="ghcr.io/$owner/gofast-backoffice:$SHA"
-          driver="ghcr.io/$owner/gofast-driver:$SHA"
+          api="ghcr.io/$owner/$IMAGE_PREFIX-api:$SHA"
+          web="ghcr.io/$owner/$IMAGE_PREFIX-web:$SHA"
+          caddy="ghcr.io/$owner/$IMAGE_PREFIX-caddy:$SHA"
+          backoffice="ghcr.io/$owner/$IMAGE_PREFIX-backoffice:$SHA"
+          driver="ghcr.io/$owner/$IMAGE_PREFIX-driver:$SHA"
           # BuildKit in its own container sends the images itself. Never `docker push` here (nor the default "docker" builder, which uses it):
           # after each layer GHCR has accepted (201), `docker push` asks "do you have it?" at once, and GHCR often answers no (404). That is
           # the "unknown blob" failure of Dec 2026. BuildKit does not ask; `push` below reads the whole image back instead. Pinned: v0.35.2.
@@ -126,12 +144,12 @@ jobs:
             build "$@" --output type=cacheonly > "$RUNNER_TEMP/$name.log" 2>&1 &
             names+=("$name"); pids+=("$!")
           }
-          try_build gofast-api "$api" infra/docker/api.Dockerfile .
-          try_build gofast-web "$web" infra/docker/web.Dockerfile . "${web_args[@]}"
+          try_build api "$api" infra/docker/api.Dockerfile .
+          try_build web "$web" infra/docker/web.Dockerfile . "${web_args[@]}"
           # Caddy with the Coraza WAF: its build context is infra/docker (the Dockerfile copies the entrypoint from there).
-          try_build gofast-caddy "$caddy" infra/docker/caddy.Dockerfile infra/docker
-          try_build gofast-backoffice "$backoffice" infra/docker/backoffice.Dockerfile .
-          try_build gofast-driver "$driver" infra/docker/driver.Dockerfile .
+          try_build caddy "$caddy" infra/docker/caddy.Dockerfile infra/docker
+          try_build backoffice "$backoffice" infra/docker/backoffice.Dockerfile .
+          try_build driver "$driver" infra/docker/driver.Dockerfile .
           broken=0
           for i in "${!pids[@]}"; do
             status=0; wait "${pids[$i]}" || status=$?
@@ -151,7 +169,7 @@ jobs:
           # share some. A late answer from GHCR is given 35 s; after that a layer counts as lost.
           pull_back() { # name
             local wait image
-            image="ghcr.io/$owner/$1@$(digest "$1")"
+            image="ghcr.io/$owner/$IMAGE_PREFIX-$1@$(digest "$1")"
             for wait in 0 5 10 20; do
               sleep "$wait"
               if docker pull --quiet "$image"; then
@@ -177,24 +195,36 @@ jobs:
             done
             return 1
           }
-          push gofast-api "$api" infra/docker/api.Dockerfile .
-          push gofast-web "$web" infra/docker/web.Dockerfile . "${web_args[@]}"
-          push gofast-caddy "$caddy" infra/docker/caddy.Dockerfile infra/docker
-          push gofast-backoffice "$backoffice" infra/docker/backoffice.Dockerfile .
-          push gofast-driver "$driver" infra/docker/driver.Dockerfile .
-          api_digest=$(digest gofast-api)
-          web_digest=$(digest gofast-web)
-          caddy_digest=$(digest gofast-caddy)
-          backoffice_digest=$(digest gofast-backoffice)
-          driver_digest=$(digest gofast-driver)
+          push api "$api" infra/docker/api.Dockerfile .
+          push web "$web" infra/docker/web.Dockerfile . "${web_args[@]}"
+          push caddy "$caddy" infra/docker/caddy.Dockerfile infra/docker
+          push backoffice "$backoffice" infra/docker/backoffice.Dockerfile .
+          push driver "$driver" infra/docker/driver.Dockerfile .
+          api_digest=$(digest api)
+          web_digest=$(digest web)
+          caddy_digest=$(digest caddy)
+          backoffice_digest=$(digest backoffice)
+          driver_digest=$(digest driver)
           {
             echo "api_digest=$api_digest"; echo "web_digest=$web_digest"; echo "caddy_digest=$caddy_digest"
             echo "backoffice_digest=$backoffice_digest"; echo "driver_digest=$driver_digest"
           } >> "$GITHUB_OUTPUT"
           {
             echo "### Images pushed"
-            echo "- \`gofast-api\` \`${api_digest:0:19}…\`, \`gofast-web\` \`${web_digest:0:19}…\`, \`gofast-caddy\` \`${caddy_digest:0:19}…\`, \`gofast-backoffice\` \`${backoffice_digest:0:19}…\` and \`gofast-driver\` \`${driver_digest:0:19}…\` for commit \`${SHA:0:12}\`"
+            echo "- \`$IMAGE_PREFIX-api\` \`${api_digest:0:19}…\`, \`$IMAGE_PREFIX-web\` \`${web_digest:0:19}…\`, \`$IMAGE_PREFIX-caddy\` \`${caddy_digest:0:19}…\`, \`$IMAGE_PREFIX-backoffice\` \`${backoffice_digest:0:19}…\` and \`$IMAGE_PREFIX-driver\` \`${driver_digest:0:19}…\` for commit \`${SHA:0:12}\`"
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # A public image still proves that everything builds, but the job below refuses it once a server exists.
+      - name: Check that the images are private
+        id: private
+        run: |
+          private=true
+          problems=$(bash .github/scripts/images-private.sh private "${GITHUB_REPOSITORY_OWNER,,}" "$IMAGE_PREFIX") || private=false
+          echo "private=$private" >> "$GITHUB_OUTPUT"
+          if [ "$private" = false ]; then
+            while read -r line; do echo "::warning title=These images cannot be deployed::$line"; done <<< "$problems"
+            { echo "### These images cannot be deployed"; echo "$problems"; echo "How to create private ones: infra/servers/README.md."; } >> "$GITHUB_STEP_SUMMARY"
+          fi
 
   deploy:
     name: Deploy to staging
@@ -233,6 +263,16 @@ jobs:
         run: |
           if [ "$FIT" != true ]; then
             echo "::error::Nothing was deployed: the repository variables SITE_URL and API_DOMAINS are missing or wrong. The build job says which."
+            exit 1
+          fi
+
+      - name: Refuse public images
+        if: steps.gate.outputs.have == 'true'
+        env:
+          PRIVATE: ${{ needs.build.outputs.private }}
+        run: |
+          if [ "$PRIVATE" != true ]; then
+            echo "::error::Nothing was deployed: the images are not known to be private. The build job says which."
             exit 1
           fi
 

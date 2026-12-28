@@ -38,7 +38,7 @@ staging_env() { # extra lines of staging.env, replacing the file (no argument: n
 new_env() { # fresh server root, fake bin, empty call log
   T=$(mktemp -d "$TMP/t.XXXX"); ROOT="$T/root"; BIN="$T/bin"; CALLS="$T/calls"; : > "$CALLS"
   mkdir -p "$ROOT/secrets" "$ROOT/state" "$ROOT/repo/.git" "$BIN"
-  printf 'GHCR_OWNER=owner-x\nGHCR_USER=user-x\nREPO_URL=https://example.invalid/repo.git\n' > "$ROOT/deploy.env"
+  printf 'GHCR_OWNER=owner-x\nGHCR_USER=user-x\nREPO_URL=https://example.invalid/repo.git\nIMAGE_PREFIX=private-x\n' > "$ROOT/deploy.env"
   # ZC3: the checkout's VPN file (the fake git writes none), and the kernel setting vpn.sh makes.
   mkdir -p "$ROOT/repo/infra/compose" "$T/proc/sys/net/ipv4"; : > "$ROOT/repo/infra/compose/compose.vpn.yaml"
   : > "$ROOT/repo/infra/compose/compose.analytics.yaml" # FE-09: the Matomo file of the checkout
@@ -106,7 +106,7 @@ no_secret_leak() { ! grep -qF -e "$TOKEN" -e "$PW" "$CALLS" && ! printf '%s' "$O
 last_up_is() { # five digests: the last compose up ran exactly these
   [ "$(grep '^up ' "$CALLS" | tail -1)" = "up API_IMAGE=$(img api "$1") WEB_IMAGE=$(img web "$2") CADDY_IMAGE=$(img caddy "$3") BACKOFFICE_IMAGE=$(img backoffice "$4") DRIVER_IMAGE=$(img driver "$5")" ]
 }
-img() { printf 'ghcr.io/owner-x/gofast-%s@%s' "$1" "$2"; } # name digest: the only form that may be pulled or run
+img() { printf 'ghcr.io/owner-x/private-x-%s@%s' "$1" "$2"; } # name digest: the only form that may be pulled or run
 
 suite() { # script
   local s="$1" bad c i holder
@@ -143,7 +143,7 @@ suite() { # script
   check "first deploy: no previous yet" test -z "$(state previous)"
   check "first deploy: pulls the api image by digest" has_call "docker pull $(img api "$AD")"
   check "first deploy: pulls the web image by digest" has_call "docker pull $(img web "$AW")"
-  check "first deploy: nothing is pulled by tag" bash -c '! grep "^docker pull" "$1" | grep -q "gofast-[a-z]*:"' _ "$CALLS"
+  check "first deploy: nothing is pulled by tag" bash -c '! grep "^docker pull" "$1" | grep -q "private-x-[a-z]*:"' _ "$CALLS"
   check "first deploy: pulls the caddy image by digest" has_call "docker pull $(img caddy "$AC")"
   check "first deploy: pulls the backoffice image by digest" has_call "docker pull $(img backoffice "$AB")"
   check "first deploy: pulls the driver image by digest" has_call "docker pull $(img driver "$AV")"
@@ -175,9 +175,9 @@ suite() { # script
   check "failed health: says it rolled back" bash -c '[[ "$1" == *"rolled back"* ]]' _ "$OUT"
   # The caddy switch is part of the health check: only the new caddy fails, all five images go back to what ran.
   new_env; set_state current "$RB"; set_state previous "$RA"; EXTRA="FAKE_HEALTH_FAIL=$CC" run_deploy "$s" "deploy $C $DC"
-  check "health fails after the caddy switch: exit non-zero, the new caddy was up first" bash -c '[ "$1" != 0 ] && grep "^up " "$2" | head -1 | grep -q "gofast-caddy@$3 "' _ "$RC" "$CALLS" "$CC"
+  check "health fails after the caddy switch: exit non-zero, the new caddy was up first" bash -c '[ "$1" != 0 ] && grep "^up " "$2" | head -1 | grep -q "private-x-caddy@$3 "' _ "$RC" "$CALLS" "$CC"
   check "health fails after the caddy switch: the running release is the last up" last_up_is "$BD" "$BW" "$BC" "$BB" "$BV"
-  check "health fails after the caddy switch: the running caddy is pulled again by digest, state unchanged" bash -c 'grep -q "docker pull .*gofast-caddy@$2" "$1" && [ "$(cat "$3/current")" = "$4" ] && [ "$(cat "$3/previous")" = "$5" ]' _ "$CALLS" "$BC" "$ROOT/state" "$RB" "$RA"
+  check "health fails after the caddy switch: the running caddy is pulled again by digest, state unchanged" bash -c 'grep -q "docker pull .*private-x-caddy@$2" "$1" && [ "$(cat "$3/current")" = "$4" ] && [ "$(cat "$3/previous")" = "$5" ]' _ "$CALLS" "$BC" "$ROOT/state" "$RB" "$RA"
   # One probe alone failing (the driver host, or the back office) brings all five back.
   local u
   for u in "https://$DRIVER:18443/" "https://$DRIVER:18443/v1/health" "https://localhost:18444/fr"; do
@@ -197,7 +197,7 @@ suite() { # script
   check "rollback: exit 0, current A, previous B" bash -c '[ "$1" = 0 ] && [ "$2" = "$3" ] && [ "$4" = "$5" ]' _ "$RC" "$(state current)" "$RA" "$(state previous)" "$RB"
   check "rollback: compose up with the previous digests, all five" last_up_is "$AD" "$AW" "$AC" "$AB" "$AV"
   check "rollback: no image of the current release is touched" bash -c 'for d in "${@:2}"; do ! grep -qF "$d" "$1" || exit 1; done' _ "$CALLS" "$BD" "$BW" "$BC" "$BB" "$BV"
-  check "rollback: pulls the previous digests, not tags" bash -c 'grep -q "docker pull .*gofast-api@$2" "$1" && ! grep "^docker pull" "$1" | grep -q "gofast-[a-z]*:"' _ "$CALLS" "$AD"
+  check "rollback: pulls the previous digests, not tags" bash -c 'grep -q "docker pull .*private-x-api@$2" "$1" && ! grep "^docker pull" "$1" | grep -q "private-x-[a-z]*:"' _ "$CALLS" "$AD"
   new_env; set_state current "$RB"; set_state previous "$RA"; EXTRA="FAKE_NOT_ANCESTOR=$B,$A" run_deploy "$s" rollback
   check "rollback to an older commit is allowed (that is what it is for)" bash -c '[ "$1" = 0 ] && [ "$2" = "$3" ]' _ "$RC" "$(state current)" "$RA"
 
@@ -223,7 +223,7 @@ suite() { # script
   # 7b. Each digest must belong to the commit: the image's revision label must equal the sha, for BOTH images.
   # Refused after the pulls and before compose up, nothing changed (a valid main commit paired with another real image).
   new_env; set_state current "$RA"; run_deploy "$s" "deploy $B $DB"
-  check "labels match: all five images are inspected with the revision label, then it deploys" bash -c '[ "$1" = 0 ] && [ "$(grep -c "^docker image inspect --format {{index .Config.Labels \"org.opencontainers.image.revision\"}} ghcr.io/owner-x/gofast-" "$2")" = 5 ]' _ "$RC" "$CALLS"
+  check "labels match: all five images are inspected with the revision label, then it deploys" bash -c '[ "$1" = 0 ] && [ "$(grep -c "^docker image inspect --format {{index .Config.Labels \"org.opencontainers.image.revision\"}} ghcr.io/owner-x/private-x-" "$2")" = 5 ]' _ "$RC" "$CALLS"
   new_env; set_state current "$RA"; set_state previous "$RA"; run_deploy "$s" "deploy $B $AD $BW $BC $BB $BV"
   check "api digest built from another commit: refused, no compose up, no checkout, state unchanged" bash -c '[ "$1" = 1 ] && ! grep -q "^up " "$2" && ! grep -q "checkout" "$2" && [ "$(cat "$3/current")" = "$4" ] && [ "$(cat "$3/previous")" = "$4" ]' _ "$RC" "$CALLS" "$ROOT/state" "$RA"
   check "api digest built from another commit: says which image" bash -c '[[ "$1" == *"api image"*"not built from"* ]]' _ "$OUT"
@@ -273,8 +273,12 @@ suite() { # script
   # 8. Not configured: refuse before docker.
   new_env; printf 'GHCR_USER=user-x\n' > "$ROOT/deploy.env"; run_deploy "$s" "deploy $A $DA"
   check "deploy.env without GHCR_OWNER: exit non-zero, zero docker calls" bash -c '[ "$1" != 0 ] && ! grep -q "^docker" "$2"' _ "$RC" "$CALLS"
-  new_env; printf 'GHCR_OWNER=Bad/Owner\nGHCR_USER=user-x\nREPO_URL=https://example.invalid/r.git\n' > "$ROOT/deploy.env"; run_deploy "$s" "deploy $A $DA"
+  new_env; printf 'GHCR_OWNER=Bad/Owner\nGHCR_USER=user-x\nREPO_URL=https://example.invalid/r.git\nIMAGE_PREFIX=private-x\n' > "$ROOT/deploy.env"; run_deploy "$s" "deploy $A $DA"
   check "an owner that is not a plain lowercase name is refused, zero docker calls" bash -c '[ "$1" != 0 ] && ! grep -q "^docker" "$2"' _ "$RC" "$CALLS"
+  for c in '' 'IMAGE_PREFIX=\n' 'IMAGE_PREFIX=gofast\n' 'IMAGE_PREFIX=Bad/Prefix\n' 'IMAGE_PREFIX=a--b\n'; do
+    new_env; { printf "GHCR_OWNER=owner-x\nGHCR_USER=user-x\nREPO_URL=https://example.invalid/repo.git\n"; printf "%b" "$c"; } > "$ROOT/deploy.env"; run_deploy "$s" "deploy $A $DA"
+    check "image prefix '${c%\\n}': exit non-zero, zero docker calls" bash -c '[ "$1" != 0 ] && ! grep -q "^docker" "$2"' _ "$RC" "$CALLS"
+  done
   new_env; set_state current "$A $AD $AW"; run_deploy "$s" "deploy $B $DB"
   check "a two-digest state record (the old format) is refused, zero docker calls, state unchanged" bash -c '[ "$1" != 0 ] && ! grep -q "^docker" "$2" && [ "$(cat "$3/current")" = "$4" ]' _ "$RC" "$CALLS" "$ROOT/state" "$A $AD $AW"
   new_env; set_state current "$A $AD $AW $AC"; run_deploy "$s" "deploy $B $DB"
@@ -680,7 +684,7 @@ echo "== twins: each broken copy of deploy.sh must make the suite fail"
 declare -a TWINS=(
   'validate|elif [[ "$cmd" == "deploy "* ]]; then action=deploy; read -r _ sha api web caddy backoffice driver <<< "$cmd"'
   'digest|re_deploy='"'"'^deploy ([0-9a-f]{40}) ([^ ]+) ([^ ]+) ([^ ]+) ([^ ]+) ([^ ]+)$'"'"
-  'pulltag|img() { printf "ghcr.io/%s/gofast-%s:latest" "$GHCR_OWNER" "$1"; }'
+  'pulltag|img() { printf "ghcr.io/%s/%s-%s:latest" "$GHCR_OWNER" "$IMAGE_PREFIX" "$1"; }'
   'older|:'
   'staterec|:'
   'norollback|if false; then'
@@ -703,6 +707,8 @@ declare -a TWINS=(
   'tokenargv|docker login ghcr.io -u "$GHCR_USER" -p "$(cat "$SEC/ghcr-token")" > /dev/null'
   'nolock|:'
   'owner|:'
+  'imageprefix|:'
+  'publicimages|:'
   'staffaccess|:'
   'driverapp|:'
   'clientpass|:'
