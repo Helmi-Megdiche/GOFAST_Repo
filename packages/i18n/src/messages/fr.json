@@ -10189,6 +10189,28 @@
         "noVehicle": "Aucun véhicule enregistré."
       },
       "seeDocuments": "Voir mes documents"
+    },
+    "call": {
+      "button": "Appeler",
+      "senderTitle": "Appeler l'expéditeur",
+      "recipientTitle": "Appeler le destinataire",
+      "body": "Votre téléphone sonne d'abord : répondez, puis la personne est appelée.",
+      "private": "La personne ne voit pas votre numéro.",
+      "confirm": "Lancer l'appel",
+      "sending": "Demande en cours…",
+      "cancel": "Annuler",
+      "close": "Fermer",
+      "ringing": "Votre téléphone va sonner.",
+      "offline": "Il faut du réseau pour appeler.",
+      "error": {
+        "failed": "La demande n'a pas abouti. Vérifiez le réseau et réessayez.",
+        "tooMany": "Trop d'appels demandés. Attendez une minute, puis réessayez.",
+        "callNotStarted": "L'appel n'a pas démarré. Réessayez.",
+        "callUnknown": "Nous ne savons pas si l'appel est parti : votre téléphone peut encore sonner. Attendez un instant avant de redemander.",
+        "callClosed": "L'appel n'est plus possible pour cette mission.",
+        "callLimit": "Vous avez atteint le nombre d'appels possibles pour cette mission.",
+        "noPhone": "L'appel n'est pas possible : il manque un numéro. Contactez votre responsable."
+      }
     }
   },
   "pwa": {
@@ -11780,5 +11802,25 @@
       "answer": "Répondre"
     },
     "driverCalls": "Le livreur appellera le <phone></phone> pour l'enlèvement."
+  },
+  "maskedCall": {
+    "button": "Appeler le livreur",
+    "title": "Appeler le livreur",
+    "body": "Votre téléphone va sonner : répondez, puis le livreur est appelé.",
+    "private": "Le livreur ne voit pas votre numéro.",
+    "confirm": "Appeler",
+    "sending": "Demande en cours…",
+    "cancel": "Annuler",
+    "close": "Fermer",
+    "ringing": "Votre téléphone va sonner.",
+    "error": {
+      "failed": "La demande n'a pas abouti. Vérifiez votre connexion et réessayez.",
+      "tooMany": "Trop d'appels demandés. Attendez une minute, puis réessayez.",
+      "callNotStarted": "L'appel n'a pas démarré. Réessayez.",
+      "callUnknown": "Nous ne savons pas si l'appel est parti : votre téléphone peut encore sonner. Attendez un instant avant de redemander.",
+      "callClosed": "L'appel n'est plus possible pour cette livraison.",
+      "callLimit": "Vous avez atteint le nombre d'appels possibles pour cette livraison.",
+      "noPhone": "L'appel n'est pas possible : il manque un numéro."
+    }
   }
 }

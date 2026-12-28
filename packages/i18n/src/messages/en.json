@@ -10189,6 +10189,28 @@
         "noVehicle": "No vehicle recorded."
       },
       "seeDocuments": "See my documents"
+    },
+    "call": {
+      "button": "Call",
+      "senderTitle": "Call the sender",
+      "recipientTitle": "Call the recipient",
+      "body": "Your phone rings first: answer it, then the person is called.",
+      "private": "The person does not see your number.",
+      "confirm": "Start the call",
+      "sending": "Asking for the call…",
+      "cancel": "Cancel",
+      "close": "Close",
+      "ringing": "Your phone is about to ring.",
+      "offline": "A network is needed to call.",
+      "error": {
+        "failed": "The request did not get through. Check the network and try again.",
+        "tooMany": "Too many calls requested. Wait a minute, then try again.",
+        "callNotStarted": "The call did not start. Try again.",
+        "callUnknown": "We do not know whether the call went out: your phone may still ring. Wait a moment before asking again.",
+        "callClosed": "A call is no longer possible for this job.",
+        "callLimit": "You have reached the number of calls allowed for this job.",
+        "noPhone": "A call is not possible: a number is missing. Contact your manager."
+      }
     }
   },
   "pwa": {
@@ -11780,5 +11802,25 @@
       "answer": "Answer"
     },
     "driverCalls": "The driver will call <phone></phone> for the pickup."
+  },
+  "maskedCall": {
+    "button": "Call the driver",
+    "title": "Call the driver",
+    "body": "Your phone will ring: answer it, then the driver is called.",
+    "private": "The driver does not see your number.",
+    "confirm": "Call",
+    "sending": "Asking for the call…",
+    "cancel": "Cancel",
+    "close": "Close",
+    "ringing": "Your phone is about to ring.",
+    "error": {
+      "failed": "The request did not get through. Check your connection and try again.",
+      "tooMany": "Too many calls requested. Wait a minute, then try again.",
+      "callNotStarted": "The call did not start. Try again.",
+      "callUnknown": "We do not know whether the call went out: your phone may still ring. Wait a moment before asking again.",
+      "callClosed": "A call is no longer possible for this delivery.",
+      "callLimit": "You have reached the number of calls allowed for this delivery.",
+      "noPhone": "A call is not possible: a number is missing."
+    }
   }
 }
