@@ -1,3 +1,4 @@
+import { mockCallDriver } from "./call";
 import { ORDER_SPACES } from "../account/order-space";
 import { NEWS_ORDERS, newsOf } from "./news";
 import { startMockApplication, submitMockApplication, uploadMockDocument } from "./driver";
@@ -147,6 +148,7 @@ export function createMockOrders(): OrdersPort {
     getOrderDetail,
     getOrderCopy,
     getOrderDriver: (session, code) => mockOrderDriver(session, code),
+    callDriver: (session, code) => mockCallDriver(session, code),
     getOrderChat: (session, code) => mockOrderChat(session, code),
     sendOrderChatMessage: (session, code, text, key) =>
       mockSendChatMessage(session, code, text, key),

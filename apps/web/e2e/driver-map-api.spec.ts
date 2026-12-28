@@ -23,12 +23,14 @@ const NO_POSITION = "La position du livreur n'est pas disponible pour le moment.
 const driver = (over: Partial<NonNullable<S["DeliveryDriver"]["position"]>> = {}) =>
   ({
     state: "onTheWay",
+    can_call: false,
     first_name: "Sami",
     position: { lat: 36.7992, lng: 10.1797, at: "2026-12-24T13:12:00Z", ...over },
     destination: { lat: 36.8012, lng: 10.1772 },
   }) satisfies S["DeliveryDriver"];
 const NONE: S["DeliveryDriver"] = {
   state: "none",
+  can_call: false,
   first_name: null,
   position: null,
   destination: null,

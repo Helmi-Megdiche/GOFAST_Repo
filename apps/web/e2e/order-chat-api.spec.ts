@@ -175,6 +175,7 @@ async function setup(page: Page, { kind = "customer", chat, down = false }: Opti
     else if (key === `GET /v1/orders/${ID}/driver`)
       body = {
         state: "onTheWay",
+        can_call: false,
         first_name: "Sami",
         position: null,
         destination: null,

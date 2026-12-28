@@ -274,8 +274,14 @@ test.describe("APP-04 an order under way", () => {
     api.answers[`GET /v1/orders/${order.id}/driver`] = () => ({
       status: 200,
       body: over
-        ? { state: "none", first_name: null, position: null, destination: null }
-        : { state: "onTheWay", first_name: "Sami", position: null, destination: null },
+        ? { state: "none", can_call: false, first_name: null, position: null, destination: null }
+        : {
+            state: "onTheWay",
+            can_call: false,
+            first_name: "Sami",
+            position: null,
+            destination: null,
+          },
     });
     await openAt(page, detail(order));
     // The driver has answered, not only the chat.

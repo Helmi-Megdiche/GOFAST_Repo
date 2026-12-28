@@ -16,6 +16,7 @@ import {
 import { OrderStatusBadge } from "@/components/account/order-status";
 import { ApiFileButton } from "@/components/api-file";
 import { SenderCashReceipt } from "@/components/cash-receipt";
+import { CallDriver } from "@/components/call/call-driver";
 import { OrderChatCard } from "@/components/chat/order-chat-card";
 import { DriverBlock } from "@/components/map/driver-block";
 import { ArrivalTime } from "@/components/arrival-time";
@@ -128,13 +129,19 @@ function Running({ order, driver, onChanged }: Props & { driver: DeliveryDriverV
       </div>
       {order.lossReported ? <Alert tone="warning">{t("lossReported")}</Alert> : null}
       {firstName ? (
-        <div className="flex items-center gap-3 border-b border-line pb-4">
+        <div className="flex flex-wrap items-center gap-3 border-b border-line pb-4">
           <span aria-hidden="true">
             <Avatar name={firstName} tone="navy" />
           </span>
           <p className="min-w-0 flex-1 font-semibold break-words">
             <bdi>{firstName}</bdi>
           </p>
+          <CallDriver
+            code={order.code}
+            canCall={driver?.canCall ?? false}
+            onClosed={onChanged}
+            icon
+          />
           {chatShown ? (
             <button
               type="button"

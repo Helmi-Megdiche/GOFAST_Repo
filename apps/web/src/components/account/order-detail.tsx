@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import {
   Alert,
+  Avatar,
   Badge,
   Button,
   Card,
@@ -29,6 +30,7 @@ import { watchOrder } from "@/lib/data/order-watch";
 import { ArrivalTime } from "@/components/arrival-time";
 import { formatKg } from "@fastgo/domain";
 import { ORDER_SPACES, type OrderSpace } from "@/lib/account/order-space";
+import { CallDriver } from "@/components/call/call-driver";
 import { OrderChatCard } from "@/components/chat/order-chat-card";
 import { OrderRatingCard } from "@/components/rating/order-rating-card";
 import { OrderStatusBadge } from "./order-status";
@@ -136,6 +138,34 @@ export function OrderUnavailable({
         {back}
       </Button>
     </Card>
+  );
+}
+
+/** SUI-08 (mockup AC13): the driver's row with the masked call. Nothing at all when the server offers no call. */
+function DriverRow({
+  driver,
+  code,
+  onClosed,
+}: {
+  driver: DeliveryDriverView | null;
+  code: string;
+  onClosed: () => void;
+}) {
+  const firstName = driver?.canCall ? driver.firstName : null;
+  return (
+    <div className="flex flex-wrap items-center gap-3 empty:hidden">
+      {firstName ? (
+        <>
+          <span aria-hidden="true">
+            <Avatar name={firstName} tone="navy" />
+          </span>
+          <p className="min-w-0 flex-1 font-semibold break-words">
+            <bdi>{firstName}</bdi>
+          </p>
+        </>
+      ) : null}
+      <CallDriver code={code} canCall={driver?.canCall ?? false} onClosed={onClosed} />
+    </div>
   );
 }
 
@@ -250,6 +280,7 @@ function Found({
             <OrderStatusBadge status={order.status} />
           </div>
           {order.lossReported ? <Alert tone="warning">{t("lossReported")}</Alert> : null}
+          <DriverRow driver={driver} code={order.code} onClosed={onChanged} />
           <DriverBlock driver={driver} />
           <OrderTimeline order={order} driver={driver} />
         </Card>
