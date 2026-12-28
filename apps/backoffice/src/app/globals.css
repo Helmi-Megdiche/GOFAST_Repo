@@ -8,4 +8,5 @@
 @theme {
   --container-cards: 30rem;
   --spacing-cell: 0.25rem;
+  --spacing-cell-x: 0.75rem;
 }

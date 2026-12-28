@@ -28,6 +28,8 @@
   --container-cards: 37.5rem; /* 600px */
   /* Space above and below the content of a table cell, in a row and not in a card. */
   --spacing-cell: 0.75rem;
+  /* Space at each side of it. */
+  --spacing-cell-x: 0.875rem;
 
   --radius-sm: 8px;
   --radius-md: 10px;

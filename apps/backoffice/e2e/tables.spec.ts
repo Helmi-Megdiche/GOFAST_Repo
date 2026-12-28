@@ -4,7 +4,8 @@ import { LOCALES, fakeApi, me } from "./helpers";
 
 // DR27 A22: what every list of the back office shares, seen on the cash list beside its open panel (the narrowest table of a laptop).
 
-const LAPTOP = { width: 1280, height: 800 };
+// A window of 1280 px whose scroll bar takes 17 px (Windows): the test browser draws none.
+const LAPTOP = { width: 1263, height: 800 };
 
 async function openCash(page: Page, locale: string) {
   await page.setViewportSize(LAPTOP);
@@ -24,6 +25,7 @@ for (const locale of LOCALES) {
     const table = await openCash(page, locale.code);
     const rows = table.locator("tbody tr");
     await expect(rows).toHaveCount(ITEMS.length);
+    await expect(page.locator("[data-fits] table")).toBeVisible();
     const seen = await table.evaluate((t: HTMLTableElement) => {
       const lefts = (row: HTMLTableRowElement) =>
         [...row.cells].map((cell) => Math.round(cell.getBoundingClientRect().left));
@@ -72,7 +74,9 @@ for (const locale of LOCALES)
 
 test("DR27 A22 the header stays at the top of the window in a long list", async ({ page }) => {
   const table = await openCash(page, "fr");
-  await page.setViewportSize({ width: 1280, height: 200 });
+  // As wide as its place: only then can the header stay.
+  await expect(page.locator("[data-fits] table")).toBeVisible();
+  await page.setViewportSize({ ...LAPTOP, height: 200 });
   const last = table.locator("tbody tr").last();
   await last.evaluate((row) => row.scrollIntoView({ block: "end" }));
   await expect.poll(() => table.evaluate((t) => t.getBoundingClientRect().top)).toBeLessThan(0);
@@ -85,7 +89,7 @@ test("A22 WCAG 2.4.11: a link reached with Shift+Tab is never under the header",
   page,
 }) => {
   const table = await openCash(page, "fr");
-  await page.setViewportSize({ width: 1280, height: 200 });
+  await page.setViewportSize({ ...LAPTOP, height: 200 });
   const links = table.locator("tbody").locator("a, button");
   await links.last().focus();
   for (let i = (await links.count()) - 1; i > 0; i--) {

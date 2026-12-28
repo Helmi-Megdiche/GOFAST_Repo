@@ -123,7 +123,7 @@ export function CashScreen() {
       ) : (
         <>
           <Tiles items={answer.items} now={now} />
-          <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
             <List answer={answer} filters={filters} onChange={go} now={now} />
             {chosen && role && me ? (
               <CashPanel

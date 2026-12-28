@@ -107,7 +107,7 @@ export function Th({
       scope="col"
       {...props}
       className={cn(
-        "border-b border-line bg-fill-subtle px-3.5 py-2.5 text-2xs font-semibold whitespace-nowrap text-muted group-data-fits/table:sticky group-data-fits/table:top-0 group-data-fits/table:z-10",
+        "border-b border-line bg-fill-subtle px-cell-x py-2.5 text-2xs font-semibold whitespace-nowrap text-muted group-data-fits/table:sticky group-data-fits/table:top-0 group-data-fits/table:z-10",
         alignEnd ? "text-end" : "text-start",
         className,
       )}
@@ -130,7 +130,7 @@ export function Td({
     <td
       {...props}
       className={cn(
-        "h-11 border-b border-row-line px-3.5 py-cell align-middle",
+        "h-11 border-b border-row-line px-cell-x py-cell align-middle",
         alignEnd ? "text-end" : "text-start",
         "group-data-stacked/table:@max-cards:flex group-data-stacked/table:@max-cards:h-auto group-data-stacked/table:@max-cards:py-3 group-data-stacked/table:@max-cards:items-center group-data-stacked/table:@max-cards:justify-between group-data-stacked/table:@max-cards:gap-3 group-data-stacked/table:@max-cards:text-end",
         className,
