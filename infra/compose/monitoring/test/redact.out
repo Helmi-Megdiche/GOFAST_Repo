@@ -22,8 +22,17 @@
 {"level":"info","log":"\"data\":\"[data removed, line cut]","service":"unknown"}
 {"level":"info","log":"{\"stack\":\"x\\n[phone]\\t[phone]\\nend\",\"two\":\"[phone]\",\"pair\":\"[phone]\",\"bytes\":25000000}","service":"unknown"}
 {"level":"info","log":"from 41.226.10.x and 197.5.128.x and [phone] and [phone] and 10.1.2.x. and pkg@1.2.3 and 13.64.22.x end","service":"unknown"}
+{"level":"info","log":"{\"event\":\"app_error\",\"stack\":\"nobody\"}","service":"unknown"}
 {"level":"info","log":"[rest of a long line removed]","service":"caddy"}
 {"level":"info","log":"{\"level\":\"info\",\"ts\":1.2,\"msg\":\"kept\"}","service":"caddy"}
 {"level":"info","log":"[rest of a long line removed]","service":"caddy"}
 {"level":"info","log":"{\"msg\":\"[client] Coraza [data removed] [severity \\\"critical\\\"] [uri \\\"/fr/(nodb)/key not found in collection\\\"]\"}","service":"caddy"}
+{"level":"info","log":"{\"event\":\"app_error\",\"stack\":\"[email]:1:2345\"}","service":"caddy"}
 {"level":"info","log":"{\"event\":\"http_request\",\"method\":\"GET\",\"route\":\"/v1/health\",\"status\":500,\"ms\":1}","service":"api"}
+{"kind":"error","level":"error","log":"{\"event\":\"app_error\",\"level\":\"error\",\"app\":\"api\",\"error\":\"0123456789ab\",\"title\":\"Error 23505 at OrdersService.create@orders.service.ts in /d/:id\",\"stack\":\"OrdersService.create@orders.service.ts:120:7 < total@0-12345678ab.js:1:234567 < @page.tsx:3:1\",\"trace_id\":\"22345678-2134-4567-8901-234567890123\",\"times\":1}","service":"api"}
+{"kind":"error","level":"info","log":"{\"event\":\"app_error\",\"app\":\"api\",\"title\":\"never: [email] [email] [phone]\",\"times\":2}","service":"api"}
+{"level":"info","log":"late {\"event\":\"app_error\",\"stack\":\"[email]:1:2345\"}","service":"api"}
+{"kind":"error","level":"info","log":"{\"event\":\"app_error\",\"stack\":\"push@gateway.ts:141:5\"}","service":"ws"}
+{"kind":"error","level":"info","log":"{\"event\":\"app_error\",\"stack\":\"send@main.mjs:4:1\"}","service":"worker"}
+{"kind":"error","level":"info","log":"{\"event\":\"app_error\",\"stack\":\"total@0abc.js:1:2345\"}","service":"web"}
+{"kind":"error","level":"info","log":"{\"event\":\"app_error\",\"stack\":\"fmt@page-22aa.js:1:900\"}","service":"backoffice"}

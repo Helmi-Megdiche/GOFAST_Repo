@@ -12,6 +12,7 @@ import { orderBodyOf, quoteRequestOf, usableCopy, verifiedPhone } from "./recurr
 import { agreedOf, type NoOrder, RecurringGone, RecurringRepo } from "./recurring.repo.ts";
 import { recurringScope } from "./recurring.service.ts";
 import { orderServices } from "./wiring.ts";
+import { recordJobError } from "../errors/app-errors.ts";
 
 /** How often the worker looks (PROVISIONAL): a day is made 24 h ahead, give or take this. */
 export const RECURRING_EVERY_MS = 60_000;
@@ -74,6 +75,7 @@ export async function runRecurringOrders(
       // the message is not logged: it could hold a phone or an address
       const code = pgCode(error) ?? (error instanceof ApiError ? error.code : "unknown");
       warn(JSON.stringify({ event: "worker_row_error", job: "recurring_orders", row: d.id, code }));
+      recordJobError(error, "recurring_orders");
     }
   }
 }

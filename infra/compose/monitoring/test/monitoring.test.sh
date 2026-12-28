@@ -2,39 +2,41 @@
 # WC8 (#32): tests of the watch over the server, with the real programs in their pinned images. No stack needed, only Docker.
 #   bash infra/compose/monitoring/test/monitoring.test.sh
 # Each check has twins: a copy with one line broken, which must fail (they run side by side).
-# shellcheck disable=SC2015 # ok and bad always succeed
+# shellcheck disable=SC2015,SC2016 # ok and bad always succeed; the sed expressions are not for the shell to expand
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 2 # infra/compose
 C=compose.monitoring.yaml
 image() { sed -n "s#^ *image: \($1@sha256:[0-9a-f]*\).*#\1#p" "$C"; }
-PROM=$(image prom/prometheus); AM=$(image prom/alertmanager); FB=$(image fluent/fluent-bit)
+PROM=$(image prom/prometheus); AM=$(image prom/alertmanager); FB=$(image fluent/fluent-bit); LOKI=$(image grafana/loki)
 tmp=$(mktemp -d) || exit 2
-trap 'rm -rf "$tmp"' EXIT
+run=wc8test-$$ # names the containers and networks of section 5
+trap 'docker rm -f $(docker ps -aq --filter "name=$run-") > /dev/null 2>&1; docker network ls -q --filter "name=$run-" | xargs -r docker network rm > /dev/null 2>&1; rm -rf "$tmp"' EXIT
 chmod 755 "$tmp"
 fail=0
 ok() { printf 'OK    %s\n' "$1"; }
 bad() { printf 'FAIL  %s\n' "$1"; fail=1; }
 is() { if [ "$2" = "$3" ]; then ok "$1"; else bad "$1: '$2' instead of '$3'"; fi; }
-for i in "$PROM" "$AM" "$FB"; do docker pull -q "$i" > /dev/null || { echo "cannot pull $i"; exit 2; }; done
+for i in "$PROM" "$AM" "$FB" "$LOKI"; do docker pull -q "$i" > /dev/null || { echo "cannot pull $i"; exit 2; }; done
 
 # --- 1. The alert rules (alerts.test.yml).
 rules() { docker run --rm --network none -v "$1:/etc/gofast:ro" -v "$PWD/monitoring/test:/t:ro" --entrypoint promtool "$PROM" test rules /t/alerts.test.yml > "$1.log" 2>&1; }
 # --- 2. The redaction (redact.in, redact.out).
-# A line marked <CADDY>, <PGBOUNCER> or <API> comes from that service. The inputs run side by side; the order of the keys changes from run to run.
+# A line marked <CADDY>, <PGBOUNCER>, <API>, <WS>, <WORKER>, <WEB> or <BACKOFFICE> comes from that service (mark.lua). The order of the keys changes from run to run.
+# Fluent Bit 5.2.2 sometimes never ends after `exit_on_eof` (#713): when its engine has finished before its main thread begins to wait, that
+# one sleeps for ever, with everything already written. Seen about once in 1,500 runs on a starved processor, with our script and without
+# any. The server never stops at the end of a file. So: a limit, SIGTERM ends it, and what counts is what it wrote.
+fb() { # docker options -- fluent-bit options; 124 = it was stopped
+  local d=(); while [ "$1" != -- ]; do d+=("$1"); shift; done; shift
+  timeout -k 5 60 docker run --rm --network none "${d[@]}" "$FB" /fluent-bit/bin/fluent-bit -q -f 0.2 -i tail -p path=/in -p read_from_head=true -p exit_on_eof=true "$@" 2>&1
+}
 redact() {
-  local i f
-  for i in any caddy pgbouncer api; do
-    f=(); [ "$i" != any ] && f=(-F modify -p "add=service $i" -m '*')
-    docker run --rm --network none -v "$1:/e:ro" -v "$tmp/in.$i:/in:ro" "$FB" /fluent-bit/bin/fluent-bit -q -f 0.2 -i tail -p path=/in \
-      -p read_from_head=true -p exit_on_eof=true "${f[@]}" -F lua -p script=/e/redact.lua -p call=redact -m '*' -o stdout -p format=json_lines -p json_date_key=false 2>&1 |
-      jq -Sc . > "$1.$i" 2>&1 &
-  done
-  wait
-  cat "$1.any" "$1.caddy" "$1.pgbouncer" "$1.api" > "$1.log"
+  fb -v "$1:/e:ro" -v "$tmp/in:/in:ro" -v "$PWD/monitoring/test/mark.lua:/mark.lua:ro" -- -F lua -p script=/mark.lua -p call=mark -m '*' \
+    -F lua -p script=/e/redact.lua -p call=redact -m '*' -o stdout -p format=json_lines -p json_date_key=false | jq -Sc . > "$1.log" 2>&1
   cmp -s "$1.log" monitoring/test/redact.out
 }
-sed -nE '/^<(CADDY|PGBOUNCER|API)>/!{s/<ESC>/\x1b/g;p}' monitoring/test/redact.in > "$tmp/in.any"
-for i in caddy pgbouncer api; do sed -n "s/^<${i^^}>//p" monitoring/test/redact.in > "$tmp/in.$i"; done
+MARKS='CADDY|PGBOUNCER|API|WS|WORKER|WEB|BACKOFFICE'
+{ sed -nE "/^<($MARKS)>/!{s/<ESC>/\x1b/g;p}" monitoring/test/redact.in
+  for i in ${MARKS//|/ }; do grep "^<$i>" monitoring/test/redact.in; done; } > "$tmp/in"
 # A twin: a copy of a folder with one sed applied. A sed that changes nothing is a broken twin.
 twin() { # rules|redact file sed-expression label
   local d; d=$(mktemp -d "$tmp/twin.XXXXXX"); chmod 755 "$d"
@@ -97,6 +99,19 @@ T=(
   "redact|$R|s/(\"route\":\"\/v1\/health\"),\"status\":200/\1/|a failed health check goes too"
   "redact|$R|/colours/d|colours stay"
   "redact|$R|s/return \"error\"/return \"info\"/|an error has no level"
+  "redact|$R|s/kind = is_error and \"error\" or nil/kind = nil/|no line of the error tracker has its kind"
+  "redact|$R|s/ERRORS\[record\[\"service\"\]\] and //|any program writes errors of the tracker"
+  "redact|$R|s/s:sub\(1, #ERROR_START\) == ERROR_START/s:find(ERROR_START, 1, true)/|an error line quoted in a line is taken for one"
+  "redact|$R|s/worker = true, //|the worker's errors are not seen"
+  "redact|$R|s/not \(is_error and [^)]*\)\)/true/|the places in the code become e-mails"
+  "redact|$R|s/is_error and d:find/is_error or d:find/|an e-mail in an error line stays"
+  "rules|$A|s/> 15 \* 60/> 24 * 3600/|a stuck job is not told"
+  "rules|$A|s/> 15 \* 60/> 0/|a pass that has just begun is told"
+  "rules|$A|s/> 3 \* 3600/> 15 * 60/|a long campaign is told as stuck"
+  "rules|$A|s/> 3 \* 3600/> 24 * 3600/|a campaign that hangs is not told"
+  "rules|$A|/exported_job[=!]~/s/.proof_files//|the purge of the files is held to 15 minutes"
+  "rules|$A|s/ > 0\) > ([0-9])/) > \\1/|a job with no pass in flight is told as stuck"
+  "rules|$A|s/- min by/- max by/|a second worker hides the one that is stuck"
 )
 i=0
 for t in "${T[@]}"; do
@@ -113,9 +128,14 @@ is "every twin ran" "$(cat "$tmp"/out.* | grep -c .)" "${#T[@]}"
   for _ in $(seq 30); do printf '?'; head -c 15900 /dev/zero | tr '\0' '\134'; echo x; done
   for w in '[data \"' '@a' 'a@' '+1' '.aa-' '20' '"ip' '[data' '?a' '%2B' '\n2' '1.1'; do yes "$w" | head -n 16000 | tr -d '\n' | head -c 16000; echo; done; } > "$tmp/long"
 seconds() { # redact.lua -> "<lines read> <seconds>"
-  local t=$SECONDS n
-  n=$(docker run --rm --network none -v "$1:/e/redact.lua:ro" -v "$tmp/long:/in:ro" "$FB" /fluent-bit/bin/fluent-bit -q -f 0.2 -i tail -p path=/in -p buffer_chunk_size=64k -p buffer_max_size=64k \
-    -p read_from_head=true -p exit_on_eof=true -F lua -p script=/e/redact.lua -p call=redact -m '*' -o stdout -p format=json_lines 2>&1 | grep -c '"log"')
+  local t n rc f; f=$(mktemp "$tmp/read.XXXXXX")
+  for _ in 1 2 3; do
+    t=$SECONDS
+    fb -v "$1:/e/redact.lua:ro" -v "$tmp/long:/in:ro" -- -p buffer_chunk_size=64k -p buffer_max_size=64k \
+      -F lua -p script=/e/redact.lua -p call=redact -m '*' -o stdout -p format=json_lines > "$f"; rc=$?
+    n=$(grep -c '"log"' "$f")
+    [ "$rc" = 124 ] && [ "$n" = 45 ] || break # #713: everything read, but it did not end
+  done
   echo "$n $((SECONDS - t))"
 }
 read -r n t <<< "$(seconds "$PWD/monitoring/fluent-bit/redact.lua")"; [ "$t" -le 6 ] && [ "$n" = 45 ] && ok "45 long words are read in $t s" || bad "$n of 45 long words read in $t s"
@@ -133,13 +153,36 @@ am() { # KEY=value ... -- command run after the entrypoint has written the file
 MAIL=("ALERT_EMAIL_TO=team@example.tn,second@example.tn" ALERT_EMAIL_FROM=alerts@example.tn ALERT_SMTP_HOST=smtp.example.tn:587 ALERT_SMTP_USER=user "ALERT_SMTP_PASSWORD=FAKE'pass: #1")
 CHECK='amtool check-config /tmp/alertmanager.yml > /dev/null && echo valid'
 is "no setting: a valid configuration, no e-mail" "$(am X=1 -- "$CHECK; grep -c -e email_configs -e webhook /tmp/alertmanager.yml")" "valid"$'\n'0
-is "e-mail and watchdog: a valid configuration" "$(am "${MAIL[@]}" ALERT_WATCHDOG_URL=https://watch.example.tn/abc -- "$CHECK; grep -c -e email_configs -e webhook_configs /tmp/alertmanager.yml")" "valid"$'\n'2
+is "e-mail and watchdog: a valid configuration" "$(am "${MAIL[@]}" ALERT_WATCHDOG_URL=https://watch.example.tn/abc -- "$CHECK; grep -c -e email_configs -e webhook_configs /tmp/alertmanager.yml")" "valid"$'\n'3
 is "the password and the watchdog's address are in files only the container reads" "$(am "${MAIL[@]}" ALERT_WATCHDOG_URL=https://watch.example.tn/abc -- 'grep -c -e FAKE -e watch.example /tmp/alertmanager.yml; cat /tmp/smtp-password; echo; stat -c %a /tmp/smtp-password')" "0"$'\n'"FAKE'pass: #1"$'\n'600
 is "half the e-mail settings: refused" "$(am ALERT_EMAIL_TO=a@example.tn -- 'echo started')" "alertmanager: the five ALERT_* e-mail settings go together"
 is "a quote in an address: refused" "$(am "ALERT_EMAIL_TO=a'b@example.tn" -- 'echo started')" "alertmanager: an ALERT_* setting holds a quote or a new line"
 route() { am X=1 -- "amtool config routes test --config.file=/tmp/alertmanager.yml $1"; }
 is "Watchdog goes to the watchdog only" "$(route alertname=Watchdog)" watchdog
 is "ServiceDown goes to the team" "$(route 'alertname=ServiceDown service=api')" team
+is "a new error goes to its own receiver" "$(route 'alertname=NewError app=api error=0123456789ab severity=warning')" errors
+is "WorkerJobStuck goes to the team" "$(route 'alertname=WorkerJobStuck severity=warning')" team
+# One e-mail per error, none again while it lasts, none when it ends; the others keep what they had. Alertmanager forgets what it sent after
+# data.retention, so that must be longer than the repeat.
+is "the e-mails of a new error: grouped by error, never repeated while kept, no Solved" "$(am "${MAIL[@]}" -- "sed -n '/receiver: errors/,/^inhibit/p' /tmp/alertmanager.yml | grep -E 'group_by|repeat'; sed -n '/name: team/,\$p' /tmp/alertmanager.yml | grep -E 'name:|send_resolved'")" \
+  "      group_by: [alertname, error]"$'\n'"      repeat_interval: 336h"$'\n'"  - name: team"$'\n'"        send_resolved: true"$'\n'"  - name: errors"$'\n'"        send_resolved: false"
+kept=$(sed -n 's/.*--data.retention=\([0-9]*\)h.*/\1/p' monitoring/alertmanager/entrypoint.sh)
+[ "${kept:-0}" -gt 336 ] && ok "what was sent is kept longer than the repeat" || bad "data.retention is '${kept:-unset}' h, the repeat 336 h"
+# A new error is told during an outage too: inhibition would only hold its e-mail back until the outage ends, it would save none.
+held() { # folder of the entrypoint -> how many alerts hold NewError back while the database is down
+  local c="$run-am-$RANDOM"
+  docker run -d --name "$c" --network none -v "$1:/etc/gofast:ro" --entrypoint sh "$AM" /etc/gofast/entrypoint.sh > /dev/null
+  for _ in $(seq 20); do docker exec "$c" wget -q -O /dev/null http://127.0.0.1:9093/-/ready 2> /dev/null && break; sleep 0.5; done
+  docker exec "$c" amtool --alertmanager.url=http://127.0.0.1:9093 alert add alertname=ServiceDown service=postgres severity=critical
+  docker exec "$c" amtool --alertmanager.url=http://127.0.0.1:9093 alert add alertname=NewError app=api error=0123456789ab severity=warning
+  sleep 2
+  docker exec "$c" wget -q -O - http://127.0.0.1:9093/api/v2/alerts | jq '[.[]|select(.labels.alertname=="NewError")|.status.inhibitedBy[]]|length'
+  docker rm -f "$c" > /dev/null
+}
+is "a new error is told while the database is down" "$(held "$PWD/monitoring/alertmanager")" 0
+mkdir "$tmp/inhibit"; cp monitoring/alertmanager/* "$tmp/inhibit/"; chmod -R a+rX "$tmp/inhibit"
+sed -i 's/^inhibit_rules:$/&\n  - source_matchers: ['"'"'alertname = "ServiceDown"'"'"']\n    target_matchers: ['"'"'alertname = "NewError"'"'"']/' "$tmp/inhibit/entrypoint.sh"
+is "twin seen: an inhibition is noticed" "$(held "$tmp/inhibit")" 1
 render() { am X=1 -- "amtool template render --template.glob=/etc/gofast/mail.tmpl --template.text='{{ template \"$1\" . }}'"; }
 is "the e-mail's subject" "$(render gofast.subject | grep -c '^\[GOFAST\] ')" 1
 is "the e-mail's text gives the time of Tunis" "$(render gofast.text | grep -c '(Tunis)$' | sed 's/^[1-9][0-9]*$/some/')" some
@@ -160,7 +203,45 @@ is "every other service sends its lines, under its own name" "$(jq -c --argjson 
 is "every long-running service is asked whether it answers" "$(jq -r --argjson w "$WATCH" '.services|keys[]|select(IN($w[])|not)|select(IN("db-setup","migrate")|not)' "$tmp/on.json")" "$(sed -nE '/job_name: service$/,/relabel/s/.*labels: \{ service: ([a-z0-9-]+).*/\1/p' monitoring/prometheus/prometheus.yml | sort)"
 # Every error of PostgreSQL otherwise quotes the row ("Key (phone_e164)=(+216...) already exists") and the statement.
 is "PostgreSQL's lines quote no row and no statement" "$(jq -c '[.services.postgres.command[]|select(IN("log_error_verbosity=terse","log_min_error_statement=panic"))]' "$tmp/off.json")" '["log_error_verbosity=terse","log_min_error_statement=panic"]'
-is "the dashboard is JSON" "$(jq -r .uid monitoring/grafana/dashboards/gofast.json)" gofast
+is "the dashboards are JSON and link to each other" "$(jq -r '"\(.uid)>\(.links[].url)"' monitoring/grafana/dashboards/gofast.json monitoring/grafana/dashboards/errors.json | tr '\n' ' ')" "gofast>/d/gofast-errors gofast-errors>/d/gofast "
+
+# --- 5. The error tracker end to end, with the files of the repo: a line as Docker sends it, fluent-bit, Loki's ruler, Alertmanager.
+if docker run --rm --network none -v "$PWD/monitoring/loki:/etc/gofast:ro" "$LOKI" -config.file=/etc/gofast/loki.yml -verify-config > "$tmp/loki.log" 2>&1; then ok "loki.yml is valid"; else bad "loki.yml"; tail -n 5 "$tmp/loki.log"; fi
+# A network of its own for each, with no way out. The ruler looks every 10 s here instead of every minute.
+pipeline() { # name, sed of fluent-bit.yaml, sed of errors.yml -> "<rules loaded> <health> | <NewError titles>"
+  local n="$run-$1" d="$tmp/$1" got=""
+  mkdir -p "$d"; cp -R monitoring/fluent-bit monitoring/loki monitoring/alertmanager "$d/"
+  sed -i "$2" "$d/fluent-bit/fluent-bit.yaml"; sed -i "s/interval: 1m/interval: 10s/; $3" "$d/loki/rules/fake/errors.yml"; chmod -R a+rX "$d"
+  docker network create --internal "$n-net" > /dev/null
+  docker run -d --name "$n-am" --network "$n-net" --network-alias alertmanager -v "$d/alertmanager:/etc/gofast:ro" --entrypoint sh "$AM" /etc/gofast/entrypoint.sh > /dev/null
+  docker run -d --name "$n-loki" --network "$n-net" --network-alias loki -v "$d/loki:/etc/gofast:ro" "$LOKI" -config.file=/etc/gofast/loki.yml > /dev/null
+  docker run -d --name "$n-fb" --network "$n-net" --network-alias fluent-bit -v "$d/fluent-bit:/etc/gofast:ro" "$FB" /fluent-bit/bin/fluent-bit -c /etc/gofast/fluent-bit.yaml > /dev/null
+  in_net() { docker exec "$n-am" "$@" 2> /dev/null; }
+  for _ in $(seq 60); do in_net wget -q -O /dev/null http://loki:3100/ready && break; sleep 1; done
+  send() { in_net sh -c "printf '%s' '<30>1 $(date -u +%Y-%m-%dT%H:%M:%S.000000Z) host api 1 api - $1' | nc -u -w 1 fluent-bit 5140"; }
+  told() { in_net wget -q -O - http://127.0.0.1:9093/api/v2/alerts | jq -r '[.[]|select(.labels.alertname=="NewError")|.annotations.summary]|sort|join(";")'; }
+  # A broken error, which has no field: the rule must leave it out. Then a whole one: when it is told, the first has been read too.
+  send '{"event":"app_error",broken'
+  # One from outside: the mail has no page (a stranger can write a sentence there) and no dot.
+  send '{"event":"app_error","app":"web","error":"ba9876543210","title":"XError at a@b.js:1:2 in /call-us/now","times":1}'
+  send '{"event":"app_error","app":"api","error":"0123456789ab","title":"Error at total@orders.service.ts","times":1}'
+  for _ in $(seq 12); do
+    sleep 5
+    got=$(told); [ -n "$got" ] || continue
+    sleep 12; got=$(told); break # Loki may have looked between two lines: one more look (every 10 s here) sees all of them
+  done
+  echo "$(in_net wget -q -O - http://loki:3100/prometheus/api/v1/rules | jq -r '[.data.groups[].rules[]|"\(.name) \(.health)"]|join(";")') | $got"
+  docker rm -f "$n-am" "$n-loki" "$n-fb" > /dev/null; docker network rm "$n-net" > /dev/null
+}
+pipeline ok '' '' > "$tmp/p.ok" &
+pipeline nolabel 's/,$kind\b//' '' > "$tmp/p.nolabel" &
+pipeline norules '' 's/^groups:/group:/' > "$tmp/p.norules" &
+pipeline loose '' 's/ | error!=""//' > "$tmp/p.loose" &
+wait
+is "an error line becomes an alert, though another line is broken" "$(cat "$tmp/p.ok")" "NewError ok | New error: Error at total@orders.service.ts;New error: XError at a@b·js:1:2"
+is "twin seen: without the label no alert" "$(cat "$tmp/p.nolabel")" "NewError ok | "
+is "twin seen: a broken rule file is not loaded" "$(sed 's/^ *|/none |/' "$tmp/p.norules")" "none | "
+is "twin seen: a rule that keeps the broken line tells an error with no title" "$(grep -c 'New error: ;\|New error: $\|;New error:$\|New error:;' "$tmp/p.loose")" 1
 
 [ "$fail" = 0 ] && echo "monitoring tests: all passed" || echo "monitoring tests: FAILED"
 exit "$fail"

@@ -4,6 +4,7 @@ import { createAppFetch, isPublicRoute } from "./app-fetch";
 it.each([
   ["GET", "/v1/captcha-challenges"],
   ["POST", "/v1/contact-requests"],
+  ["POST", "/v1/client-errors"],
 ])("APP-06 FE-06 %s %s is public: the contact form is never tied to an account", async (m, p) => {
   expect(isPublicRoute(m, p)).toBe(true);
   const send = vi.fn(async () => new Response(null, { status: 401 }));

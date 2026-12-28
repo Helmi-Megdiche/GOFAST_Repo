@@ -12,6 +12,8 @@
     "./address/pin-map": "./src/address/pin-map.tsx",
     "./address/street-map-base": "./src/address/street-map-base.tsx",
     "./answer-lost": "./src/lib/answer-lost.ts",
+    "./error-report": "./src/lib/error-report.ts",
+    "./server-error": "./src/lib/server-error.ts",
     "./styles/theme.css": "./src/styles/theme.css",
     "./styles/tokens.css": "./src/styles/tokens.css",
     "./print-colors": "./src/print-colors.ts"

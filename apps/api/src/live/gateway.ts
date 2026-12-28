@@ -6,6 +6,7 @@ import { Logger } from "@nestjs/common";
 import { WebSocket, WebSocketServer } from "ws";
 import { sessionKeyOf } from "../auth/crypto.ts";
 import { isRedisLost, type Redis } from "../auth/redis.ts";
+import { recordError } from "../errors/app-errors.ts";
 import { type StaffAccess, staffRefused } from "../http/door.ts";
 import { STATUS_OF, type ErrorCode } from "../http/errors.ts";
 import { errorMessage } from "../http/messages.ts";
@@ -135,7 +136,11 @@ export function startLiveGateway(opts: {
       });
     } catch (error) {
       if (socket.destroyed) return;
-      if (!isRedisLost(error)) return refuse(socket, "INTERNAL_ERROR", undefined);
+      if (!isRedisLost(error)) {
+        // #32: nothing else writes this failure.
+        recordError(error, { where: "live" });
+        return refuse(socket, "INTERNAL_ERROR", undefined);
+      }
       // T59: the session cannot be read: refused before the upgrade, like the API's routes.
       const traceId = randomUUID();
       log.warn(

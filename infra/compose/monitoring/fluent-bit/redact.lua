@@ -24,7 +24,7 @@ end
 -- The figures Caddy and the api write as numbers, never a telephone: a mark (byte 1, then a letter) keeps them from looking like one.
 local FIGURES = { "duration", "size", "bytes", "bytes_read", "retry_in_ms", "ms", "pid" }
 
-local function clean(s)
+local function clean(s, is_error)
   s = s:gsub("\27%[[%d;]*m", "") -- colours
   -- What follows the `?` of an address can hold a search, a name, a token: the path is enough. Up to a space or a quote; the backslash
   -- that escapes that quote in a JSON line stays.
@@ -36,10 +36,11 @@ local function clean(s)
   -- The same signs written another way: escaped in an address, or in Arabic digits.
   s = s:gsub("%%2[Bb]", "+"):gsub("%%20", " "):gsub("%%40", "@")
   s = s:gsub("\217([\160-\169])", function(d) return string.char(d:byte() - 112) end) -- Arabic digits
-  -- Word by word, so that a long word is read once. A domain has a part in letters: `drizzle-orm@0.45.4` is a program.
+  -- Word by word, so that a long word is read once. A domain has a part in letters: `drizzle-orm@0.45.4` is a program. In a line of the
+  -- error tracker, `total@0abc.js` is a place in the code: no e-mail address ends like a file of a program.
   s = s:gsub("[^%s\"'<>,;:=()%[%]{}\\]+", function(w)
     if not w:find("@", 1, true) then return nil end
-    return (w:gsub("^.+@([%w-]+%.[%w.-]+)", function(d) return d:find("%.%a%a") and "[email]" or nil end))
+    return (w:gsub("^.+@([%w-]+%.[%w.-]+)", function(d) return d:find("%.%a%a") and not (is_error and d:find("%.[mc]?[jt]sx?$")) and "[email]" or nil end))
   end)
   -- An address on the internet is a person's too: the last part goes, the network stays for an investigation. Before the telephones, which
   -- would take its middle; but four pairs of digits are more often a telephone.
@@ -79,6 +80,11 @@ local function level(s)
   return "info"
 end
 
+-- The error tracker (#32): each process writes its errors as one line that starts exactly like this (packages/domain/src/app-error.ts). Only
+-- these programs write it: the same text from another one, or further in a line, is a line like any other.
+local ERRORS = { api = true, ws = true, worker = true, web = true, backoffice = true }
+local ERROR_START = '{"event":"app_error",'
+
 -- Lines that say nothing and would be nine out of ten: what the WAF writes some twenty times per visit, whatever the visit, and the
 -- health checks that went well (Docker's, every 5 seconds, on Caddy, PgBouncer and the api).
 -- Each text counts only for the program that writes it, and with the quotes of its JSON, which a visitor's text cannot hold unescaped: nobody
@@ -100,5 +106,7 @@ function redact(_, ts, record)
   -- Caddy writes JSON only: a line that does not start like it is the rest of one cut at 16 KB, perhaps in the middle of a quote.
   if record["service"] == "caddy" and s:sub(1, 2) ~= '{"' then s = "[rest of a long line removed]" end
   if s:find("[data", 1, true) or s:find("Matched Data:", 1, true) then s = waf(s) end
-  return 1, ts, { service = record["service"] or "unknown", level = level(s), log = clean(s) }
+  local is_error = ERRORS[record["service"]] and s:sub(1, #ERROR_START) == ERROR_START
+  -- `kind` becomes a label in Loki (fluent-bit.yaml): the rule that tells of a new error reads these streams only.
+  return 1, ts, { service = record["service"] or "unknown", level = level(s), log = clean(s, is_error), kind = is_error and "error" or nil }
 end

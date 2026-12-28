@@ -33,8 +33,18 @@ export function httpDurationHook(registry: Registry) {
   };
 }
 
-/** Records the finished passes of the worker loops. A job has no series until its first pass ends. */
-export function workerJobMetrics(registry: Registry): (job: string, ok: boolean) => void {
+/** Records the passes of the worker loops. A job has no series of an outcome until its first pass ends. */
+export function workerJobMetrics(registry: Registry): {
+  onStart: (job: string) => void;
+  onPass: (job: string, ok: boolean) => void;
+} {
+  // WC12: a pass that hangs never ends, and a loop starts no second one: only the time it began shows it.
+  const running = new Gauge({
+    name: "gofast_worker_job_running_since_seconds",
+    help: "Unix time when the pass in flight of the worker loop began, 0 when none.",
+    labelNames: ["job"],
+    registers: [registry],
+  });
   const failing = new Gauge({
     name: "gofast_worker_job_failing",
     help: "1 when the last finished pass of the worker loop failed, else 0.",
@@ -47,9 +57,13 @@ export function workerJobMetrics(registry: Registry): (job: string, ok: boolean)
     labelNames: ["job"],
     registers: [registry],
   });
-  return (job, ok) => {
-    failing.set({ job }, ok ? 0 : 1);
-    if (ok) lastSuccess.set({ job }, Date.now() / 1000);
+  return {
+    onStart: (job) => running.set({ job }, Date.now() / 1000),
+    onPass: (job, ok) => {
+      running.set({ job }, 0);
+      failing.set({ job }, ok ? 0 : 1);
+      if (ok) lastSuccess.set({ job }, Date.now() / 1000);
+    },
   };
 }
 

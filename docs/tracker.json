@@ -624,6 +624,13 @@
    "prs": [702]
   },
   {
+   "id": "WC12",
+   "group": "jan15",
+   "title": "Error tracker: one e-mail for each new error of the servers, the websites and the apps, with its place in the code and no personal data; an alert when a worker job hangs (#32)",
+   "state": "done",
+   "prs": [715]
+  },
+  {
    "id": "WB1",
    "group": "jan15",
    "title": "Phone orders: address search and map pin as on the website, and a line when a handover code will be asked (CMD-02, BO-04, D8)",
