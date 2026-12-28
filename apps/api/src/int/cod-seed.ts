@@ -149,12 +149,19 @@ export async function codParcel(
   };
 }
 
-export async function countSession(db: TestDb, session: string, total: number, at: string) {
+/** `expected` is what the entries add up to: another number than `total` leaves a gap on the session, not decided yet. */
+export async function countSession(
+  db: TestDb,
+  session: string,
+  total: number,
+  at: string,
+  expected = total,
+) {
   const cashier = await account(db, "cashier");
   await db.superClient.query(
     `update gestion.cash_sessions set status = 'counted', declared_millimes = $2, declared_at = $3, counted_millimes = $2,
-            expected_at_count_millimes = $2, counted_at = $3, counted_by = $4 where id = $1`,
-    [session, total, at, cashier],
+            expected_at_count_millimes = $5, counted_at = $3, counted_by = $4, count_reason = $6 where id = $1`,
+    [session, total, at, cashier, expected, expected === total ? null : "wrongEntry"],
   );
 }
 

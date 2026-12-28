@@ -1,10 +1,13 @@
--- #734 (security review, FIN-08, R703, R707, T28): the merchant is owed the COD of each parcel, never more. A driver who enters more than
--- expected puts the surplus on the last COD line (`gestion.enter_mission_cash`, 0123), and the payout added it up even when the cashier had
--- counted less and the gap was undecided. The line now counts for at most its expected amount, in the payout, in the balance still to
--- prepare (and `gestion.indicators`, which reads it) and in the merchant's home. The cash entry itself keeps what the driver entered: the
--- gap, its alert and its decision (R703, R704) do not change.
--- PROVISIONAL (the cahier is silent): a surplus the recipient really paid stays in the cash session's gap, for the accountant to settle by
--- hand; a payout prepared before this migration is not changed. The three bodies are those of 0077, 0075 and 0079 with that one change.
+-- #734 (security review, FIN-08, GES-05, R703, R707, T28): the merchant is owed the COD of each parcel, never more. A driver who enters more
+-- than expected puts the surplus on the last COD line (`gestion.enter_mission_cash`, 0123), and the payout added it up, even when the cashier
+-- had counted less. The line now counts for at most its expected amount in the payout, in the balance still to prepare (and
+-- `gestion.indicators`, which reads it), in the merchant's home and in what the ledger says is owed to the merchants. The cash entry keeps
+-- what the driver entered: the count, its gap, the alerts and the decision (R703, R704) do not change, and the staff's "with drivers"
+-- figure still says the cash the drivers declared.
+-- PROVISIONAL (the cahier is silent): a surplus goes to the ledger's cash gap account. If it was a typing mistake, the count clears it; if the
+-- recipient really paid it (the cashier counts as much, so the session has no gap), it stays there and in the `cashCollectionGap` alert,
+-- for the accountant to settle by hand. A payout prepared, or a month closed, before this migration is not changed. The four bodies are
+-- those of 0077, 0075, 0079 and 0143 with that one change.
 
 do $$
 begin
@@ -192,6 +195,80 @@ begin
     into v_body;
   return v_body;
 end $$;
+
+create or replace function gestion.accounting_lines(p_from date, p_to date)
+  returns table (entry_id text, day date, seq bigint, journal text, kind text, reference text, document_number text, party text, invoice_id uuid,
+                 line integer, account text, debit bigint, credit bigint)
+  language sql stable set search_path = pg_catalog, core, gestion, pg_temp as $$
+  with bounds as (
+    select p_from::timestamp at time zone 'Africa/Tunis' as t_from, (p_to + 1)::timestamp at time zone 'Africa/Tunis' as t_to
+  ), records as (
+    -- An invoice (R601, FIN-02). `invoices_total` (0063) makes the total its net, VAT and stamp; those two stay NULL while no value is decided.
+    select 'invoice' as kind, i.id, null::date as on_day, i.issued_at as at, 'sales' as journal, i.number as reference, i.number as document_number,
+           i.buyer_name as party, i.id as invoice_id,
+           array['customers', 'revenue', 'vat', 'stamp'] as accounts,
+           array[i.total_millimes, -i.net_millimes, -coalesce(i.vat_millimes, 0), -coalesce(i.stamp_millimes, 0)] as amounts
+      from gestion.invoices i, bounds b where i.issued_at >= b.t_from and i.issued_at < b.t_to
+    union all
+    -- An issued credit note (R603), taken whole from the revenue: it has no VAT of its own yet (0065).
+    select 'creditNote', c.id, null, c.issued_at, 'sales', c.number, i.number, i.buyer_name, i.id,
+           array['revenue', 'customers'], array[c.total_millimes, -c.total_millimes]
+      from gestion.credit_notes c join gestion.invoices i on i.id = c.invoice_id, bounds b
+     where c.status = 'issued' and c.issued_at >= b.t_from and c.issued_at < b.t_to
+    union all
+    -- A payment, on its day or, when the books of that day were closed already, on the day it was written (`accounting_on`). Cash of a driver was
+    -- already collected (below) and only leaves the cash to allocate; a COD offset pays the invoice with what GOFAST owes the merchant (0075).
+    select 'payment', p.id, coalesce(p.accounting_on, p.paid_on), p.entered_at, case when p.source <> 'manual' then 'misc' when p.method = 'cash' then 'cash' else 'bank' end,
+           p.reference, i.number, i.buyer_name, i.id,
+           array[case p.source when 'cashSession' then 'cashToAllocate' when 'codPayout' then 'merchantCod'
+                   else case p.method when 'cash' then 'cashDesk' else 'bank' end end, 'customers'], array[p.amount_millimes, -p.amount_millimes]
+      from gestion.payments p join gestion.invoices i on i.id = p.invoice_id
+     where coalesce(p.accounting_on, p.paid_on) between p_from and p_to
+       and not (p.source = 'cashSession' and p.canceled_at is not null and (p.canceled_by is null or gestion.payment_restated(p.id)))
+    union all
+    -- Its cancel, an entry of its own on the day of the cancel (R608).
+    select 'paymentCancel', p.id, null, p.canceled_at, case when p.source <> 'manual' then 'misc' when p.method = 'cash' then 'cash' else 'bank' end,
+           p.reference, i.number, i.buyer_name, i.id,
+           array[case p.source when 'cashSession' then 'cashToAllocate' when 'codPayout' then 'merchantCod'
+                   else case p.method when 'cash' then 'cashDesk' else 'bank' end end, 'customers'], array[-p.amount_millimes, p.amount_millimes]
+      from gestion.payments p join gestion.invoices i on i.id = p.invoice_id, bounds b
+     where p.canceled_at >= b.t_from and p.canceled_at < b.t_to
+       and not (p.source = 'cashSession' and p.canceled_at is not null and (p.canceled_by is null or gestion.payment_restated(p.id)))
+    union all
+    -- Money given back on a credit note (R606).
+    select 'refund', r.id, r.refunded_on, r.entered_at, case r.method when 'cash' then 'cash' else 'bank' end, r.reference, c.number, i.buyer_name, i.id,
+           array['customers', case r.method when 'cash' then 'cashDesk' else 'bank' end], array[r.amount_millimes, -r.amount_millimes]
+      from gestion.refunds r join gestion.credit_notes c on c.id = r.credit_note_id join gestion.invoices i on i.id = r.invoice_id
+     where r.refunded_on between p_from and p_to
+    union all
+    -- Cash a driver collected: freight waits for its invoice, COD is owed to the merchant (R701 to R704), up to the COD of the parcel (#734).
+    -- What was entered above it is a gap: a typing mistake is cleared by the count, a real surplus stays on that account.
+    select case e.kind when 'cod' then 'codCollected' else 'freightCollected' end, e.id, e.accounting_on, e.collected_at, 'cash', o.tracking_number, null, null, null,
+           array['driverCash', case e.kind when 'cod' then 'merchantCod' else 'cashToAllocate' end, 'cashGap'],
+           array[e.collected_millimes, x.over - e.collected_millimes, -x.over]
+      from gestion.cash_entries e join core.orders o on o.id = e.order_id
+           cross join lateral (select case e.kind when 'cod' then greatest(e.collected_millimes - e.expected_millimes, 0) else 0 end as over) x
+     where coalesce(e.accounting_on, (e.collected_at at time zone 'Africa/Tunis')::date) between p_from and p_to
+    union all
+    -- The count of a session (R702, R703): the driver is cleared of what was expected, the cash desk gets what was counted, the rest is the gap.
+    select 'cashCount', s.id, null, s.counted_at, 'cash', (select r.number from gestion.cash_receipts r where r.session_id = s.id and r.party = 'cashier'),
+           null, null, null,
+           array['cashDesk', 'cashGap', 'driverCash'],
+           array[s.counted_millimes, s.expected_at_count_millimes - s.counted_millimes, -s.expected_at_count_millimes]
+      from gestion.cash_sessions s, bounds b where s.counted_at >= b.t_from and s.counted_at < b.t_to
+    union all
+    -- A COD payout sent to the merchant (D10). Its deductions are payments (above); its fee is 0 by a constraint of 0075, a fee will need its line.
+    select 'codPayout', k.id, k.transferred_on, k.transferred_at, 'bank', k.transfer_reference, null, c.legal_name, null,
+           array['merchantCod', 'bank'], array[k.net_millimes, -k.net_millimes]
+      from gestion.cod_payouts k join core.companies c on c.id = k.company_id
+     where k.status = 'transferred' and k.transferred_on between p_from and p_to
+  )
+  select r.kind || ':' || r.id, coalesce(r.on_day, (r.at at time zone 'Africa/Tunis')::date), (extract(epoch from r.at) * 1000000)::bigint,
+         r.journal, r.kind, r.reference, r.document_number, r.party, r.invoice_id,
+         l.line::integer, l.account, greatest(l.amount, 0), greatest(-l.amount, 0)
+    from records r cross join lateral unnest(r.accounts, r.amounts) with ordinality l (account, amount, line)
+   where l.amount <> 0
+$$;
 
 reset role;
 revoke create on schema gestion from fastgo_invoice_writer;

@@ -253,7 +253,7 @@ describe("T28 PRO-04 FIN-08 R707: the weekly payout and its statement", () => {
       reason: "paidMore",
       countedAt: null,
     });
-    await countSession(testDb, over.session, 30_000, "2026-12-18T16:00:00.000Z");
+    await countSession(testDb, over.session, 30_000, "2026-12-18T16:00:00.000Z", 900_000_000);
     // Paid less than asked: what was collected, as before.
     await codParcel(testDb, m, { cod: 10_000, collected: 4_000, reason: "Refus de payer" });
 

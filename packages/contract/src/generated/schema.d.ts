@@ -7253,12 +7253,12 @@ export interface components {
             to_transfer_millimes: components["schemas"]["Money"];
             /** @description The net of the payouts whose `transferred_on` is in the current month in Africa/Tunis (A23 "Reversé en"). */
             transferred_month_millimes: components["schemas"]["Money"];
-            /** @description COD collected by the drivers whose cash session is not counted yet, at the time of the read (A23 "Encore chez les livreurs"). It is on no payout until the cashier counts it. */
+            /** @description COD collected by the drivers whose cash session is not counted yet, at the time of the read (A23 "Encore chez les livreurs"). It is the cash they declared, a surplus included (#734), and is on no payout until the cashier counts it. */
             with_drivers_millimes: components["schemas"]["Money"];
         };
         /** @description One company with COD to pay out on `payout_on` (MER9). */
         CodBalanceItem: {
-            /** @description The COD collected on these parcels, before fees and deductions. */
+            /** @description The COD collected on these parcels, at most the COD of each (#734), before fees and deductions. */
             collected_millimes: components["schemas"]["Money"];
             company_id: components["schemas"]["ResourceId"];
             company_name: string;
@@ -7299,7 +7299,7 @@ export interface components {
             lines: components["schemas"]["CodPayoutLine"][];
         };
         CodPayoutFields: {
-            /** @description The sum of the parcels' COD collected from the recipients. It is the merchant's money, never FastGo revenue (R708). */
+            /** @description The sum of the lines' `collected_millimes`. It is the merchant's money, never FastGo revenue (R708). */
             collected_millimes: components["schemas"]["Money"];
             company_id: components["schemas"]["ResourceId"];
             /** @description The company's legal name as it is now. */
@@ -7343,7 +7343,7 @@ export interface components {
             barcode: string;
             /** @description The COD asked on the order. */
             cod_millimes: components["schemas"]["Money"];
-            /** @description What the driver collected from the recipient (FIN-06). It may differ from `cod_millimes`, with the driver's reason. */
+            /** @description What the driver collected from the recipient (FIN-06), at most `cod_millimes` (#734). It may be less, with the driver's reason. */
             collected_millimes: components["schemas"]["Money"];
             /** @description When the driver recorded the COD at the delivery. */
             delivered_at: components["schemas"]["UtcTimestamp"];
