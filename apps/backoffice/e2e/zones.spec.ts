@@ -442,6 +442,47 @@ test("BO-13: a zone saved without an answer is said to be perhaps saved, and the
   await expect(card(page, Z_NEW)).toBeVisible();
 });
 
+for (const then of ["sent again", "closed"] as const) {
+  test(`BO-13: the zone of a lost answer is in the list when the first read fails too (${then})`, async ({
+    page,
+  }) => {
+    const { state } = await setup(page, {
+      write: (_, n) => {
+        if (n > 0) {
+          const fields = [{ name: "name", reason: "zoneNameTaken" }];
+          const error = { code: "RULE_REFUSED", message: "x", fields, trace_id: "tr-e2e" };
+          return { status: 422, body: { error } };
+        }
+        state.items = [...state.items, { ...LAC, id: Z_NEW, name: "Lac Sud" }];
+        return "abort";
+      },
+    });
+    await page.goto("/fr/zones");
+    await button(page, fr.draw).click();
+    await fill(page, "Lac Sud");
+    await tap(page, 150, 150);
+    await tap(page, 350, 150);
+    await tap(page, 350, 300);
+    let cut = 0;
+    await page.route(/\/v1\/zones\/map/, (route) => {
+      cut += 1;
+      return route.abort();
+    });
+    await save(page).click();
+    await expect(page.getByText(UNSURE)).toBeVisible();
+    await expect.poll(() => cut).toBeGreaterThan(0);
+    // The connection is back.
+    await page.unroute(/\/v1\/zones\/map/);
+    if (then === "sent again") {
+      await save(page).click();
+      await expect(page.getByText(UNSURE)).toHaveCount(0);
+    }
+    await button(page, fr.form.cancel).click();
+    await page.getByRole("dialog").getByRole("button", { name: fr.leave.confirm }).click();
+    await expect(card(page, Z_NEW)).toBeVisible();
+  });
+}
+
 test("BO-13 DR18 switch off asks first, switch on does not, and the overlaps are named", async ({
   page,
 }) => {

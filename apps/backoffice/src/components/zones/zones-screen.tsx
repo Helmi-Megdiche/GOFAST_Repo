@@ -156,7 +156,14 @@ function Zones({ canWrite }: { canWrite: boolean }) {
       corners: (zone?.points ?? []).map(corner),
     });
   };
+  /** A save had no answer: the zone may be saved, so the list is read again until the form is closed. */
+  const lost = useRef(false);
+  const readLost = () => {
+    if (lost.current) refresh();
+    lost.current = false;
+  };
   const stop = () => {
+    readLost();
     setLeaving(null);
     setDrawing(null);
     setRefusal(null);
@@ -171,6 +178,7 @@ function Zones({ canWrite }: { canWrite: boolean }) {
       : d.corners.length > 0 ||
         Boolean(d.form.name || d.form.name_ar || d.form.name_en || d.form.capacity);
   const closeEdit = () => {
+    readLost();
     setLeaving(null);
     setEdit(null);
     setRefusal(null);
@@ -247,12 +255,14 @@ function Zones({ canWrite }: { canWrite: boolean }) {
     });
     sending.current = false;
     if (!result) {
-      // The answer may be lost and the zone saved: the map, and the list once the drawing is closed, must show it.
-      if (!refused) refresh();
+      if (!refused) lost.current = true;
+      // Also after a refusal that follows: the first read may have failed with the same connection.
+      if (lost.current) refresh();
       return false;
     }
     // Saved while the session ended under it: that drawing must not come back.
     if (kept && kept.drawing === drawing) kept = null;
+    lost.current = false; // read again below
     if (!mounted.current) return false;
     setSaved({ zone: result.zone, base: answer });
     setNotice({ kind, overlaps: result.overlaps.map((o) => zoneName(o, locale)) });
