@@ -379,18 +379,27 @@ describe("FIN-05 DR26: the proof of a payment", () => {
     expect((await get(`/v1/payments/${id}/proof`, accountant.cookie)).statusCode).toBe(404);
   });
 
-  it("FIN-05 DR26: the scan down is 503 PROVIDER_UNAVAILABLE, the store down is 503, nothing stored; sent again it works", async () => {
+  it("T59 FIN-05 DR26: the scan down and the store down are 503 naming their cause, nothing stored; sent again it works", async () => {
     const id = await payment();
     scanner.down = true;
     try {
-      expect((await upload(id, accountant.cookie, pdf())).statusCode).toBe(503);
+      const r = await upload(id, accountant.cookie, pdf());
+      expect(reason(r)).toEqual([
+        503,
+        "PROVIDER_UNAVAILABLE",
+        { name: "file", reason: "scanUnavailable" },
+      ]);
     } finally {
       scanner.down = false;
     }
     files.down = true;
     try {
       const r = await upload(id, accountant.cookie, pdf());
-      expect([r.statusCode, r.json().error?.code]).toEqual([503, "PROVIDER_UNAVAILABLE"]);
+      expect(reason(r)).toEqual([
+        503,
+        "PROVIDER_UNAVAILABLE",
+        { name: "file", reason: "storeUnavailable" },
+      ]);
     } finally {
       files.down = false;
     }

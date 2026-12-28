@@ -21,6 +21,10 @@ export function checkSingleFile(uploads: Upload[]): { upload: Upload; type: Atta
   return { upload, type };
 }
 
+/** T59: the 503 of a file step names what did not answer, so that a screen says the right cause. */
+export const fileUnavailable = (reason: "scanUnavailable" | "storeUnavailable") =>
+  new ApiError("PROVIDER_UNAVAILABLE", [{ name: "file", reason }]);
+
 /** The verdict, or 503 when none could be had. */
 export async function scanOrUnavailable(
   scanner: VirusScanner,
@@ -29,7 +33,7 @@ export async function scanOrUnavailable(
   try {
     return await scanner.scan(bytes);
   } catch (error) {
-    if (error instanceof ScanUnavailable) throw new ApiError("PROVIDER_UNAVAILABLE");
+    if (error instanceof ScanUnavailable) throw fileUnavailable("scanUnavailable");
     throw error;
   }
 }
@@ -64,7 +68,7 @@ export async function putOrForget(
     await files.put(key, bytes, type);
   } catch (error) {
     await forgetObject(files, key, log, what);
-    if (error instanceof FileStoreUnavailable) throw new ApiError("PROVIDER_UNAVAILABLE");
+    if (error instanceof FileStoreUnavailable) throw fileUnavailable("storeUnavailable");
     throw error;
   }
 }

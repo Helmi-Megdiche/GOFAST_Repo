@@ -4,9 +4,9 @@ import { sql } from "drizzle-orm";
 import { pgCode, pgHint } from "../db/retry.ts";
 import type { Db } from "../db/index.ts";
 import { type FileReader, type FileStore, FileStoreUnavailable } from "../files/file-store.ts";
-import { ScanUnavailable, type VirusScanner } from "../files/scan.ts";
+import type { VirusScanner } from "../files/scan.ts";
 import { sniffType } from "../files/sniff.ts";
-import { forgetObject } from "../files/upload.ts";
+import { fileUnavailable, forgetObject, scanOrUnavailable } from "../files/upload.ts";
 import { ApiError } from "../http/errors.ts";
 import type { Upload } from "../http/multipart.ts";
 import type { Actor } from "../http/session.ts";
@@ -97,14 +97,7 @@ export class PaymentProofsService {
     await this.run(actor, paymentId, null, this.now());
 
     // 4. the scan.
-    let verdict: "clean" | "infected";
-    try {
-      verdict = await this.d.scanner.scan(upload.bytes);
-    } catch (error) {
-      if (error instanceof ScanUnavailable) throw new ApiError("PROVIDER_UNAVAILABLE");
-      throw error;
-    }
-    if (verdict === "infected")
+    if ((await scanOrUnavailable(this.d.scanner, upload.bytes)) === "infected")
       throw new ApiError("RULE_REFUSED", [{ name: "file", reason: "infected" }]);
 
     // 5. the object, then the row.
@@ -113,7 +106,7 @@ export class PaymentProofsService {
       await this.d.files.put(key, upload.bytes, type);
     } catch (error) {
       await this.forget(key);
-      if (error instanceof FileStoreUnavailable) throw new ApiError("PROVIDER_UNAVAILABLE");
+      if (error instanceof FileStoreUnavailable) throw fileUnavailable("storeUnavailable");
       throw error;
     }
     try {

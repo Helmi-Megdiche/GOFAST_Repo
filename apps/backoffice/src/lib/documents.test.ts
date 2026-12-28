@@ -204,7 +204,6 @@ describe("the dialog", () => {
     expect(uploadDocumentRefusalOf(400, body("expires_on", "invalid"))).toBe("badDate");
     expect(uploadDocumentRefusalOf(403, {})).toBe("forbidden");
     expect(uploadDocumentRefusalOf(429, {})).toBe("rateLimited");
-    expect(uploadDocumentRefusalOf(503, {})).toBe("scanDown");
     expect(uploadDocumentRefusalOf(409, { error: { code: "KEY_REUSED" } })).toBe("keyReused");
     expect(uploadDocumentRefusalOf(409, {})).toBe("busy");
     expect(uploadDocumentRefusalOf(500, {})).toBeNull();
@@ -212,6 +211,17 @@ describe("the dialog", () => {
     expect(uploadFieldOf("linkNotFound")).toBe("link");
     expect(uploadFieldOf("badDate")).toBe("expiry");
     expect(uploadFieldOf("forbidden")).toBeNull();
+  });
+  it.each([
+    ["scanUnavailable", "scanDown"],
+    ["storeUnavailable", "storeDown"],
+    ["storageFull", "storageFull"],
+    [undefined, "serviceDown"],
+  ] as const)("T59 GES-02: a 503 with reason %s is %s and keeps the key", (reason, said) => {
+    const answer = reason ? { error: { fields: [{ name: "file", reason }] } } : "";
+    expect(uploadDocumentRefusalOf(503, answer)).toBe(said);
+    expect(keepsDocumentKey(said)).toBe(true);
+    expect(uploadFieldOf(said)).toBeNull();
   });
   it("keeps the key while nothing is decided (R202)", () => {
     for (const r of ["unavailable", "busy", "rateLimited", "scanDown"] as const)
@@ -369,8 +379,12 @@ describe("the text of an upload that did not succeed", () => {
     expect(uploadTextKeyOf("unavailable")).toBe("errors.unsure");
   });
 
-  it("503 stores nothing and keeps its own text", () => {
+  it("T59 GES-02: a 503 stores nothing and says its own cause", () => {
     expect(uploadTextKeyOf("scanDown")).toBe("errors.scanDown");
+    expect(uploadTextKeyOf("storeDown")).toBe("errors.storeDown");
+    expect(uploadTextKeyOf("serviceDown")).toBe("errors.serviceDown");
+    // only claim files can fill the store: the text is the file's own
+    expect(uploadTextKeyOf("storageFull")).toBeNull();
   });
 
   it("the other refusals of the form, and those the file rules say", () => {

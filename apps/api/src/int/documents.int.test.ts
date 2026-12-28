@@ -1197,7 +1197,7 @@ describe("DR31 GES-02: adding a document", () => {
     expect(file.rawPayload.equals(pdf().bytes)).toBe(true);
   });
 
-  it("DR31: 400 on the file and on expires_on, 422 on the link and an infected file, 503 when the scan or the store is down: nothing stored", async () => {
+  it("T59 DR31: 400 on the file and on expires_on, 422 on the link and an infected file, 503 when the scan or the store is down: nothing stored", async () => {
     const before = [files.objects.size, await count("core.documents")];
     const fields = { kind: "order_document", link_id: targets.order_document };
     const on = (parts: Part[], f: Record<string, string> = fields) => upload(admin, f, parts);
@@ -1241,10 +1241,18 @@ describe("DR31 GES-02: adding a document", () => {
     const virus = { bytes: Buffer.concat([SAMPLES["application/pdf"], Buffer.from(EICAR)]) };
     expect(errorOf(await on([virus]))).toEqual([422, "RULE_REFUSED", field("file", "infected")]);
     scanner.down = true;
-    expect((await on([pdf()])).statusCode).toBe(503);
+    expect(errorOf(await on([pdf()]))).toEqual([
+      503,
+      "PROVIDER_UNAVAILABLE",
+      field("file", "scanUnavailable"),
+    ]);
     scanner.down = false;
     files.down = true;
-    expect((await on([pdf()])).statusCode).toBe(503);
+    expect(errorOf(await on([pdf()]))).toEqual([
+      503,
+      "PROVIDER_UNAVAILABLE",
+      field("file", "storeUnavailable"),
+    ]);
     files.down = false;
     expect([files.objects.size, await count("core.documents")]).toEqual(before);
   });

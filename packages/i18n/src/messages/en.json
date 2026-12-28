@@ -4387,6 +4387,9 @@
         "invalidType": "The proof must be a PDF, a JPEG or a PNG.",
         "tooLarge": "The proof is larger than 5 MB.",
         "scanDown": "The file scan is unavailable. Try again in a moment.",
+        "storeDown": "The file store is not answering. Try again in a moment.",
+        "storageFull": "The file storage is full for now. Try again later.",
+        "serviceDown": "The service is not available for the moment. Try again in a moment.",
         "invalid": "The information sent is not valid.",
         "unavailable": "The service does not answer. Try again.",
         "monthClosed": "The month of this date is closed. Choose a date in the open month.",
@@ -6256,6 +6259,9 @@
           "tooManyUnsent": "Too many files are waiting to be sent with a message. Try again later.",
           "rateLimited": "Too many uploads in a short time. Try again in a moment.",
           "scanDown": "The antivirus scan is not answering. Try again.",
+          "storeDown": "The file store is not answering. Try again.",
+          "storageFull": "The file storage is full for now. Try again later.",
+          "serviceDown": "The service is not available for the moment. Try again.",
           "busy": "The upload is still being processed. Try again in a moment.",
           "keyReused": "The upload failed. Try again.",
           "forbidden": "You may not attach a file.",
@@ -7775,7 +7781,9 @@
         "errors": {
           "linkNotFound": "This item cannot be found. Pick another one.",
           "forbidden": "You are not allowed to add this type of document.",
-          "scanDown": "The virus scan or the file store is not answering. Try again.",
+          "scanDown": "The virus scan is not answering. Try again.",
+          "storeDown": "The file store is not answering. Try again.",
+          "serviceDown": "The service is not available for the moment. Try again.",
           "unsure": "We do not know whether the file arrived. Send the same file again: it will not be added twice."
         }
       },
