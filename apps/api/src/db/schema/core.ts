@@ -238,6 +238,14 @@ export const pricingSettings = core.table("pricing_settings", {
   claimAnswerHours: integer("claim_answer_hours").notNull().default(48),
   /** AL20 (0197): the number drivers call, as E.164 digits; NULL until set. */
   driverManagerPhone: bigint("driver_manager_phone", { mode: "number" }),
+  /** FE-12 (0203): the address of the head office and its point, or NULL while none is set. */
+  headOffice: jsonb("head_office").$type<{
+    fr: string;
+    ar: string;
+    en: string;
+    lat: number;
+    lng: number;
+  }>(),
   maxParcels: integer("max_parcels").notNull().default(10),
   maxParcelWeightG: integer("max_parcel_weight_g"),
   taxBasis: text("tax_basis"),

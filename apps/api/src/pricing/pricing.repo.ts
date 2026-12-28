@@ -15,6 +15,7 @@ import type {
   PromoCustomer,
   ReadQuote,
   Settings,
+  HeadOfficeOut,
   StoredQuote,
   ZoneRow,
 } from "./pricing.service.ts";
@@ -80,6 +81,16 @@ export class PricingRepo implements PricingStore<Tx> {
     );
     const row = (r.rows as Raw[])[0];
     return row ? zoneRow(row) : null;
+  }
+
+  /** FE-12: stored as one object, the point beside the three texts (0203). */
+  async headOffice(tx: Tx): Promise<HeadOfficeOut["head_office"]> {
+    const r = await tx.execute(sql`select head_office from core.pricing_settings`);
+    const stored = (r.rows as Raw[])[0]?.head_office as
+      { fr: string; ar: string; en: string; lat: number; lng: number } | null | undefined;
+    if (!stored) return null;
+    const { fr, ar, en, lat, lng } = stored;
+    return { address: { fr, ar, en }, point: { lat, lng } };
   }
 
   async settingsRow(tx: Tx): Promise<Settings> {

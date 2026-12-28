@@ -6,6 +6,7 @@ import {
   type GridFees,
   type OutlineRow,
   type PricingStore,
+  type HeadOfficeOut,
   type Settings,
   type ZoneRow,
   PricingService,
@@ -119,6 +120,10 @@ class FakeStore implements PricingStore {
   }
   async settingsRow() {
     return this.settings;
+  }
+  office: HeadOfficeOut["head_office"] = null;
+  async headOffice() {
+    return this.office;
   }
   fees: GridFees = {
     distanceMillimes: null,
@@ -939,5 +944,16 @@ describe("ADM2 R206: whose grid prices", () => {
     expect(await lineOf("distance")).toBe(500);
     store.fees = { ...store.fees, distanceMillimes: 900 };
     expect(await lineOf("distance")).toBe(900);
+  });
+});
+
+describe("FE-12: GET /v1/head-office", () => {
+  it("is null while no address is set, then what the store holds", async () => {
+    expect(await service().headOffice()).toEqual({ head_office: null });
+    store.office = {
+      address: { fr: "Rue A", ar: "نهج أ", en: "A Street" },
+      point: { lat: 36.8065, lng: 10.1815 },
+    };
+    expect(await service().headOffice()).toEqual({ head_office: store.office });
   });
 });

@@ -2228,6 +2228,7 @@ const SETTING_COLUMNS = [
   "claim_reopen_days",
   "claim_answer_hours",
   "driver_manager_phone", // AL20 (0197)
+  "head_office", // FE-12 (0203)
 ].sort();
 const INVOICE_WRITER: Record<string, Rights> = {
   // INV3: the caller's stored role (RV-19), its row locked FOR SHARE (UPDATE on one harmless column, the policy's CHECK is false)
