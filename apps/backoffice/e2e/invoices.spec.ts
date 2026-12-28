@@ -855,6 +855,27 @@ test("FIN-05: a proof is attached and downloadable; a too large file is refused 
   expect(asked).toEqual([`/v1/payments/${PAY_VALID}/proof`]);
 });
 
+for (const [reason, message] of [
+  ["scanUnavailable", "L'analyse du fichier est indisponible."],
+  ["storeUnavailable", "Le stockage des fichiers ne répond pas."],
+  ["", "Le service n'est pas disponible pour le moment."],
+] as const)
+  test(`T59 FIN-05: a proof answered 503 ${reason || "with no reason"} says its cause`, async ({
+    page,
+  }) => {
+    const api = invoiceApi();
+    await signIn(page, api, "accountant");
+    await page.goto("/fr/reglements");
+    const row = page.locator(`tr[data-payment="${PAY_VALID}"]`);
+    api.state.refuseProof = reason
+      ? error(503, "PROVIDER_UNAVAILABLE", reason)
+      : error(503, "PROVIDER_UNAVAILABLE");
+    await row.locator('input[type="file"]').setInputFiles(proofPng(1200));
+    await expect(row.getByRole("alert")).toContainText(message);
+    await row.locator('input[type="file"]').setInputFiles(proofPng(1200));
+    await expect(page.getByText("Le justificatif est ajouté.")).toBeVisible();
+  });
+
 test("FIN-05: a payment entered with a file whose upload fails stays saved, and its row offers the upload again", async ({
   page,
 }) => {

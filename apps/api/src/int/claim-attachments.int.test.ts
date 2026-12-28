@@ -323,7 +323,7 @@ describe("ESP-06 GH-413: uploading an attachment", () => {
     expect((await upload(me, [pdf("a.pdf", MB5)])).statusCode).toBe(201);
   });
 
-  it("ESP-06: EICAR is 422, clamd down and store down are 503, nothing stored", async () => {
+  it("T59 ESP-06: EICAR is 422, clamd down and store down are 503 naming their cause, nothing stored", async () => {
     const me = await account("individual");
     const before = [files.objects.size, await count("core.claim_uploads")];
     const virus = { bytes: Buffer.concat([SAMPLES["application/pdf"], Buffer.from(EICAR)]) };
@@ -333,10 +333,18 @@ describe("ESP-06 GH-413: uploading an attachment", () => {
       field("file", "infected"),
     ]);
     scanner.down = true;
-    expect((await upload(me, [png()])).statusCode).toBe(503);
+    expect(errorOf(await upload(me, [png()]))).toEqual([
+      503,
+      "PROVIDER_UNAVAILABLE",
+      field("file", "scanUnavailable"),
+    ]);
     scanner.down = false;
     files.down = true;
-    expect((await upload(me, [png()])).statusCode).toBe(503);
+    expect(errorOf(await upload(me, [png()]))).toEqual([
+      503,
+      "PROVIDER_UNAVAILABLE",
+      field("file", "storeUnavailable"),
+    ]);
     files.down = false;
     expect([files.objects.size, await count("core.claim_uploads")]).toEqual(before);
   });
@@ -615,7 +623,7 @@ describe("ESP-06 BO-12 GH-413: sending and reading", () => {
     expect((await download(undefined, ref, id)).statusCode).toBe(401);
   });
 
-  it("EX10: an id of another claim, an unsent upload and an unknown claim are 404; a store outage is 503", async () => {
+  it("T59 ESP-06 EX10: an id of another claim, an unsent upload and an unknown claim are 404; a store outage is 503", async () => {
     const me = await account("individual");
     const agent = await account("agent");
     const id = await up(me);
@@ -628,7 +636,11 @@ describe("ESP-06 BO-12 GH-413: sending and reading", () => {
       expect((await download(who, "T-999999", id)).statusCode).toBe(404);
     }
     files.down = true;
-    expect((await download(me, ref, id)).statusCode).toBe(503);
+    expect(errorOf(await download(me, ref, id))).toEqual([
+      503,
+      "PROVIDER_UNAVAILABLE",
+      field("file", "storeUnavailable"),
+    ]);
   });
 });
 
@@ -681,10 +693,14 @@ describe("BO-12 GH-413: the file of a contact request", () => {
       expect((await download(await account(role), c.ref, c.id)).statusCode, role).toBe(404);
   });
 
-  it("BO-12: scanner down is 503 and nothing is written", async () => {
+  it("T59 BO-12: scanner down is 503 and nothing is written", async () => {
     const c = await contactWithFile();
     scanner.down = true;
-    expect((await download(await account("agent"), c.ref, c.id)).statusCode).toBe(503);
+    expect(errorOf(await download(await account("agent"), c.ref, c.id))).toEqual([
+      503,
+      "PROVIDER_UNAVAILABLE",
+      field("file", "scanUnavailable"),
+    ]);
     expect(await verdict(c.id)).toEqual({ scanned_at: null, refused_at: null });
   });
 

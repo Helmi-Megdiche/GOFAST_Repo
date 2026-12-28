@@ -4,6 +4,7 @@ import {
   FILE_TIMEOUT_MS,
   createFileClient,
   fileSize,
+  canRetryUpload,
   keepsUploadKey,
   openAttachment,
   uploadAttachment,
@@ -57,12 +58,25 @@ describe("BO-12 claim files: upload and opening", () => {
     expect(of(422, "infected")).toBe("infected");
     expect(of(422, "tooManyUnsent")).toBe("tooManyUnsent");
     expect(of(429, "")).toBe("rateLimited");
-    expect(of(503, "")).toBe("scanDown");
     expect(of(409, "busy")).toBe("busy");
     expect(of(409, "", "KEY_REUSED")).toBe("keyReused");
     expect(of(403, "")).toBe("forbidden");
     expect(of(500, "")).toBeNull();
   });
+
+  it.each([
+    ["scanUnavailable", "scanDown"],
+    ["storeUnavailable", "storeDown"],
+    ["storageFull", "storageFull"],
+    ["", "serviceDown"],
+  ] as const)(
+    "T59 BO-12: a 503 with reason '%s' is %s, retried with the same key",
+    (reason, said) => {
+      const answer = reason ? refusal(reason) : {};
+      expect(uploadRefusalOf(503, answer)).toBe(said);
+      expect([canRetryUpload(said), keepsUploadKey(said)]).toEqual([true, true]);
+    },
+  );
 
   it("R202 BO-12: the key stays while nothing is decided, and changes after a definite refusal", () => {
     for (const kept of ["unavailable", "busy", "rateLimited", "scanDown"] as const)

@@ -164,6 +164,11 @@ if start On; then
   [ "$c" = 200 ] && ok "On: sign-in with a +216 phone passes" || bad "On: sign-in gave $c"
   c=$(code -X POST -H 'Content-Type: application/json' -d '{"code":"123456","challenge":"abc123DEF_-","totp":"654321"}' "$(U "/v1/staff/totp")")
   [ "$c" = 200 ] && ok "On: staff TOTP code passes" || bad "On: TOTP gave $c"
+  # #697: a session token with two hyphens in a row reads as an SQL comment (CRS 942100), so the api never makes one (auth/random-token.ts).
+  c=$(code -H 'Cookie: session=8-Wjp-ofZ0Te4bJ4s4lyv7v-yBoPPVLk-70O9jlcik0' "$(U "/v1/me")")
+  [ "$c" = 200 ] && ok "On: a session token with single hyphens passes" || bad "On: session token gave $c"
+  c=$(code -H 'Cookie: session=8-Wjp--ofZ0Te4bJ4s4lyv7v-yBoPPVLk-70O9jlcik' "$(U "/v1/me")")
+  [ "$c" = 403 ] && ok "On: a session token with two hyphens in a row -> 403, why the api makes none" || bad "On: session token with -- gave $c: the rule of random-token.ts may no longer be needed"
   # the API contract (packages/contract/paths) uses PUT, PATCH and DELETE: CRS 911100 must let them through
   c=$(code -X PATCH -H 'Content-Type: application/json' -d '{"name":"Test Fake"}' "$(U "/v1/me")")
   [ "$c" = 200 ] && ok "On: PATCH /v1/me (JSON) passes" || bad "On: PATCH /v1/me gave $c"

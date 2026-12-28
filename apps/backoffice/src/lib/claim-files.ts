@@ -2,6 +2,7 @@ import type { components } from "@fastgo/contract";
 import type { StepAnswerOf } from "./answers";
 import { createApiClient, type ApiClient } from "./api";
 import { wireName } from "./file-name";
+import { UNAVAILABLE_REFUSALS, unavailableRefusalOf, type UnavailableRefusal } from "./unavailable";
 
 // BO-12 DR21 T30: the files of a claim. Upload first, then send the ids with the message; a file is read through its claim only.
 
@@ -23,7 +24,7 @@ export type UploadRefusal =
   | "infected"
   | "tooManyUnsent"
   | "rateLimited"
-  | "scanDown"
+  | UnavailableRefusal
   | "busy"
   | "keyReused"
   | "forbidden";
@@ -38,7 +39,7 @@ export function uploadRefusalOf(status: number, body: unknown): UploadRefusal | 
   if (status === 403) return "forbidden";
   if (status === 409) return error?.code === "KEY_REUSED" ? "keyReused" : "busy";
   if (status === 429) return "rateLimited";
-  if (status === 503) return "scanDown";
+  if (status === 503) return unavailableRefusalOf(body);
   if (status === 400 || status === 422)
     return (
       (["tooLarge", "badType", "infected", "tooManyUnsent"] as const).find((r) =>
@@ -54,7 +55,7 @@ export const canRetryUpload = (problem: FileProblem): boolean =>
     "unavailable",
     "busy",
     "rateLimited",
-    "scanDown",
+    ...UNAVAILABLE_REFUSALS,
     "keyReused",
     "tooManyUnsent",
     "expired",
@@ -62,7 +63,7 @@ export const canRetryUpload = (problem: FileProblem): boolean =>
 
 /** R202: while nothing is decided the retry keeps its key (the server replays a stored answer); otherwise it takes a new one. */
 export const keepsUploadKey = (problem: FileProblem): boolean =>
-  ["unavailable", "busy", "rateLimited", "scanDown"].includes(problem);
+  ["unavailable", "busy", "rateLimited", ...UNAVAILABLE_REFUSALS].includes(problem);
 
 /** POST /v1/ticket-attachments: one part, `file`. */
 export async function uploadAttachment(

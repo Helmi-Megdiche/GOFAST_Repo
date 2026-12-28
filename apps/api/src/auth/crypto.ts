@@ -1,4 +1,5 @@
-import { createHash, createHmac, hkdfSync, randomBytes, randomInt } from "node:crypto";
+import { createHash, createHmac, hkdfSync, randomInt } from "node:crypto";
+import { randomToken } from "./random-token.ts";
 
 /**
  * Keyed hashes of what must not sit readable in Redis or logs (RV-18): phones, identifiers, codes.
@@ -21,7 +22,7 @@ export class Keys {
 
 /** 256 random bits. Sent to the browser once, never stored as is. */
 export function newSessionId(): string {
-  return randomBytes(32).toString("base64url");
+  return randomToken(32);
 }
 
 /** The Redis key of a session: the hash of the id, so a copy of Redis is not a list of valid ids. */

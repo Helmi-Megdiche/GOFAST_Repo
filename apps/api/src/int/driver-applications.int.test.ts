@@ -585,10 +585,18 @@ describe("the files", () => {
         field("file", "infected"),
       ]);
       scanner.down = true;
-      expect((await upload(token, kind)).statusCode).toBe(503);
+      expect(errorOf(await upload(token, kind))).toEqual([
+        503,
+        "PROVIDER_UNAVAILABLE",
+        field("file", "scanUnavailable"),
+      ]);
       scanner.down = false;
       files.down = true;
-      expect((await upload(token, kind)).statusCode).toBe(503);
+      expect(errorOf(await upload(token, kind))).toEqual([
+        503,
+        "PROVIDER_UNAVAILABLE",
+        field("file", "storeUnavailable"),
+      ]);
       files.down = false;
       await q(
         "create function public.boom() returns trigger language plpgsql as $$ begin raise exception 'boom'; end $$",

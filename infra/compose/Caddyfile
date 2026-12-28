@@ -66,6 +66,7 @@
 #   A secret that a client puts in a query string of a logged request IS in part A: keep secrets out of URLs. Four paths hold one (the
 #   device id, the recipient link's token, the BO-18 way out `/stop/` and `/v1/offer-opt-outs/`): the WAF reads them with the secret replaced (`hide_secret`, #185).
 #   Response bodies are not inspected (SecResponseBodyAccess Off): Next.js streams its HTML and Caddy must not hold it.
+#   The random secrets the api makes never trip a rule, so none reaches part H or gets its owner a 403 (#697, apps/api/src/auth/random-token.ts).
 #   Exclusions: none needed so far. Every future one goes below with the request that triggered it and why it is safe.
 (waf) {
 	coraza_waf {args[0]} {

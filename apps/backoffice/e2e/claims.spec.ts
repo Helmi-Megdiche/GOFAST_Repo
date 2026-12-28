@@ -724,6 +724,29 @@ test("R202 BO-12: a lost upload keeps its key, a lost message keeps files and ke
   expect(posts[1]!.headers["idempotency-key"]).toBe(posts[0]!.headers["idempotency-key"]);
 });
 
+for (const [reason, message] of [
+  ["scanUnavailable", "L'analyse antivirus ne répond pas. Réessayez."],
+  ["storeUnavailable", "Le stockage des fichiers ne répond pas. Réessayez."],
+  [
+    "storageFull",
+    "L'espace de stockage des fichiers est plein pour le moment. Réessayez plus tard.",
+  ],
+  ["", "Le service n'est pas disponible pour le moment. Réessayez."],
+] as const)
+  test(`T59 BO-12: an upload answered 503 ${reason || "with no reason"} says its cause and keeps the key`, async ({
+    page,
+  }) => {
+    const { api } = await signIn(page, "agent");
+    await page.goto("/fr/reclamations/T-2041");
+    api.state.refuseUpload = [503, reason];
+    await attach(page, pdf());
+    await expect(pickedRow(page, "constat.pdf")).toContainText(message);
+    await retry(page, "constat.pdf").click();
+    await expect(pickedRow(page, "constat.pdf")).toContainText("Prêt");
+    const [first, second] = api.state.uploadRequests;
+    expect(second!.key).toBe(first!.key);
+  });
+
 test("R202 BO-12: an upload answered busy is retried with the same key", async ({ page }) => {
   const { api } = await signIn(page, "agent");
   await page.goto("/fr/reclamations/T-2041");

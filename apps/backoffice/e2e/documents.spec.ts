@@ -423,7 +423,26 @@ for (const [name, answer, message] of [
   ],
   ["403", { status: 403 }, "Vous n'avez pas le droit d'ajouter ce type de document."],
   ["429", { status: 429 }, "Trop d'envois en peu de temps. Réessayez dans un instant."],
-  ["503", { status: 503 }, "L'antivirus ou le stockage des fichiers ne répond pas. Réessayez."],
+  [
+    "T59 GES-02 503 scan",
+    { status: 503, name: "file", reason: "scanUnavailable" },
+    "L'analyse antivirus ne répond pas. Réessayez.",
+  ],
+  [
+    "T59 GES-02 503 store",
+    { status: 503, name: "file", reason: "storeUnavailable" },
+    "Le stockage des fichiers ne répond pas. Réessayez.",
+  ],
+  [
+    "T59 GES-02 503 full",
+    { status: 503, name: "file", reason: "storageFull" },
+    "L'espace de stockage des fichiers est plein pour le moment. Réessayez plus tard.",
+  ],
+  [
+    "T59 GES-02 503 with no reason",
+    { status: 503 },
+    "Le service n'est pas disponible pour le moment. Réessayez.",
+  ],
 ] as const) {
   test(`add: ${name} is said in our own words`, async ({ page }) => {
     const api = await openAdd(page);

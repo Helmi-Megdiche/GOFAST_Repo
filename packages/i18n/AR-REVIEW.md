@@ -1771,6 +1771,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.claims.files.problem.keyReused` | فشل الإرسال. أعد المحاولة. | L'envoi a échoué. Réessayez. | [ ] |
 | `backoffice.claims.files.problem.rateLimited` | عمليات إرسال كثيرة في وقت قصير. أعد المحاولة بعد قليل. | Trop d'envois en peu de temps. Réessayez dans un instant. | [ ] |
 | `backoffice.claims.files.problem.scanDown` | خدمة الفحص ضد الفيروسات لا تستجيب. أعد المحاولة. | L'analyse antivirus ne répond pas. Réessayez. | [ ] |
+| `backoffice.claims.files.problem.serviceDown` | الخدمة غير متاحة حاليًا. أعد المحاولة. | Le service n'est pas disponible pour le moment. Réessayez. | [ ] |
+| `backoffice.claims.files.problem.storageFull` | مساحة تخزين الملفات ممتلئة حاليًا. أعد المحاولة لاحقًا. | L'espace de stockage des fichiers est plein pour le moment. Réessayez plus tard. | [ ] |
+| `backoffice.claims.files.problem.storeDown` | مخزن الملفات لا يستجيب. أعد المحاولة. | Le stockage des fichiers ne répond pas. Réessayez. | [ ] |
 | `backoffice.claims.files.problem.tooLarge` | حجم الملف يتجاوز {size} ميغابايت. | Le fichier dépasse {size} Mo. | [ ] |
 | `backoffice.claims.files.problem.tooManyUnsent` | هناك ملفات كثيرة تنتظر إرسالها مع رسالة. أعد المحاولة لاحقًا. | Trop de fichiers attendent d'être envoyés avec un message. Réessayez plus tard. | [ ] |
 | `backoffice.claims.files.problem.unavailable` | لم يكتمل الإرسال. أعد المحاولة. | L'envoi n'a pas abouti. Réessayez. | [ ] |
@@ -2500,7 +2503,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.documents.form.choose` | اختيار ملف | Choisir un fichier | [ ] |
 | `backoffice.documents.form.errors.forbidden` | ليست لديك صلاحية إضافة هذا النوع من الوثائق. | Vous n'avez pas le droit d'ajouter ce type de document. | [ ] |
 | `backoffice.documents.form.errors.linkNotFound` | تعذّر العثور على هذا العنصر. اختر عنصرًا آخر. | Cet élément est introuvable. Choisissez-en un autre. | [ ] |
-| `backoffice.documents.form.errors.scanDown` | الفحص ضد الفيروسات أو مخزن الملفات لا يستجيب. أعد المحاولة. | L'antivirus ou le stockage des fichiers ne répond pas. Réessayez. | [ ] |
+| `backoffice.documents.form.errors.scanDown` | خدمة الفحص ضد الفيروسات لا تستجيب. أعد المحاولة. | L'analyse antivirus ne répond pas. Réessayez. | [ ] |
+| `backoffice.documents.form.errors.serviceDown` | الخدمة غير متاحة حاليًا. أعد المحاولة. | Le service n'est pas disponible pour le moment. Réessayez. | [ ] |
+| `backoffice.documents.form.errors.storeDown` | مخزن الملفات لا يستجيب. أعد المحاولة. | Le stockage des fichiers ne répond pas. Réessayez. | [ ] |
 | `backoffice.documents.form.errors.unsure` | لا نعلم إن كان الملف قد وصل. أعد إرسال الملف نفسه: لن يُضاف مرّتين. | Nous ne savons pas si le fichier est arrivé. Renvoyez le même fichier : il ne sera pas ajouté deux fois. | [ ] |
 | `backoffice.documents.form.expiry` | تاريخ انتهاء الصلاحية (اختياري) | Date d'expiration (facultative) | [ ] |
 | `backoffice.documents.form.expiryInvalid` | أدخل تاريخًا صالحًا. | Saisissez une date valide. | [ ] |
@@ -3931,7 +3936,10 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.invoices.errors.required` | هناك حقل إلزامي فارغ. | Un champ obligatoire est vide. | [ ] |
 | `backoffice.invoices.errors.sameActor` | لا يمكنك اعتماد أو إصدار إشعار دائن اقترحته أو اعتمدته بنفسك. | Vous ne pouvez pas valider ou émettre un avoir que vous avez vous-même proposé ou validé. | [ ] |
 | `backoffice.invoices.errors.scanDown` | فحص الملف غير متاح. أعد المحاولة بعد قليل. | L'analyse du fichier est indisponible. Réessayez dans un instant. | [ ] |
+| `backoffice.invoices.errors.serviceDown` | الخدمة غير متاحة حاليًا. أعد المحاولة بعد قليل. | Le service n'est pas disponible pour le moment. Réessayez dans un instant. | [ ] |
 | `backoffice.invoices.errors.stale` | تغيّرت الحالة في هذه الأثناء. أعد تحميل الصفحة. | L'état a changé entre-temps. Actualisez la page. | [ ] |
+| `backoffice.invoices.errors.storageFull` | مساحة تخزين الملفات ممتلئة حاليًا. أعد المحاولة لاحقًا. | L'espace de stockage des fichiers est plein pour le moment. Réessayez plus tard. | [ ] |
+| `backoffice.invoices.errors.storeDown` | مخزن الملفات لا يستجيب. أعد المحاولة بعد قليل. | Le stockage des fichiers ne répond pas. Réessayez dans un instant. | [ ] |
 | `backoffice.invoices.errors.tooLarge` | حجم وثيقة الإثبات يتجاوز 5 ميغابايت. | Le justificatif dépasse 5 Mo. | [ ] |
 | `backoffice.invoices.errors.unavailable` | الخدمة لا تستجيب. أعد المحاولة. | Le service ne répond pas. Réessayez. | [ ] |
 | `backoffice.invoices.export.busy` | جارٍ التصدير… | Export en cours… | [ ] |

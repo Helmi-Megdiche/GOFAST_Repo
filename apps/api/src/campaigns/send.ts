@@ -1,4 +1,5 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash } from "node:crypto";
+import { randomToken } from "../auth/random-token.ts";
 import { Logger } from "@nestjs/common";
 import { sql } from "drizzle-orm";
 import ar from "@fastgo/i18n/messages/ar.json" with { type: "json" };
@@ -137,7 +138,7 @@ export async function runCampaigns(
   for (let n = 0; n < BATCH; n++) {
     if (stopping() || !sendingHour(now())) break;
     // 16 random bytes: 22 characters. Only its hash is stored, at the claim.
-    const token = randomBytes(16).toString("base64url");
+    const token = randomToken(16);
     const row = await db.withWorker(async (tx) => {
       // one claim at a time: two passes at once would each skip the rows the other has locked, find nothing and both stop
       await tx.execute(

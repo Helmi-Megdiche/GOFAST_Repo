@@ -1,4 +1,5 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash } from "node:crypto";
+import { randomToken } from "../auth/random-token.ts";
 import { Logger } from "@nestjs/common";
 import { sql } from "drizzle-orm";
 import ar from "@fastgo/i18n/messages/ar.json" with { type: "json" };
@@ -41,7 +42,7 @@ export const recipientLink = (locale: string, webUrl: string, token: string): st
   `${webUrl}/${smsLocale(locale)}/d/${token}`;
 
 /** SUI-02, R406: a token of 16 random bytes in 22 base64url characters; the database keeps only its sha256 hex. */
-export const mintRecipientToken = (): string => randomBytes(16).toString("base64url");
+export const mintRecipientToken = (): string => randomToken(16);
 export const hashOf = (token: string): string => createHash("sha256").update(token).digest("hex");
 
 /** What the job writes: one line per database failure, with the job, the row and the Postgres code only (never a phone or a text). */

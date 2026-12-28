@@ -1,4 +1,5 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash } from "node:crypto";
+import { randomToken } from "../auth/random-token.ts";
 import type { components } from "@fastgo/contract";
 import {
   DRIVER_APPLICATION_KINDS,
@@ -140,7 +141,7 @@ export class DriverApplicationsService {
     const at = this.now();
     const spent = await this.d.captcha.spend(altcha, at);
     if (!spent) throw new ApiError("RULE_REFUSED", [{ name: "captcha", reason: "failed" }]);
-    const token = randomBytes(32).toString("base64url");
+    const token = randomToken(32);
     try {
       await this.noActor(
         sql`select core.start_driver_application(${tokenHash(token)}, ${at.toISOString()}::timestamptz)`,

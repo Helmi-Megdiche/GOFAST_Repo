@@ -1,3 +1,4 @@
+import { Logger } from "@nestjs/common";
 import { Redis } from "ioredis";
 
 export type { Redis };
@@ -6,12 +7,13 @@ export type { Redis };
 const lost = new WeakSet<object>();
 
 /**
- * What ioredis (6) rejects a command with when Redis is away: the retry limit, a connection that has ended or that died in the middle of
- * a MULTI, and a Redis that is still loading its data. Any other reply error (a wrong command, a script error) is our fault: a 500.
+ * What ioredis (6) rejects a command with when Redis is away: the retry limit, no answer in time, a connection that has ended or that
+ * died in the middle of a MULTI, and a Redis that is still loading its data. Any other reply error (a wrong command, a script error) is our fault: a 500.
  */
 function meansLost(error: Error): boolean {
   return (
     error.name === "MaxRetriesPerRequestError" ||
+    error.message === "Command timed out" ||
     error.message === "Connection is closed." ||
     (error.name === "AbortError" && error.message === "Command aborted due to connection close") ||
     (error.name === "ReplyError" && error.message.startsWith("LOADING "))
@@ -36,13 +38,32 @@ export function isRedisLost(error: unknown): boolean {
  * One connection for sessions, codes and counters. It fails fast instead of queueing forever: a command is refused after three tries
  * to connect. T59: the tries are at most 1 s apart and each gives up after 2 s (ioredis waits up to 5 s and 10 s), so that the 503
  * reaches a caller before it stops waiting (10 s for the web client).
+ * A Redis that hangs keeps its connections open and answers nothing: a connection that waits 2 s for a reply is cut and opened again (it
+ * may also be a dead one), and a command gives up after 5 s, whatever the tries came to.
+ * One log line when the connection is lost and one when it is back, whatever the number of tries. `name` says which connection.
  */
-export function createRedis(url: string): Redis {
+export function createRedis(url: string, name = "main"): Redis {
   const redis = new Redis(url, {
     maxRetriesPerRequest: 2,
     enableReadyCheck: true,
     connectTimeout: 2000,
+    socketTimeout: 2000,
+    commandTimeout: 5000,
     retryStrategy: (times) => Math.min(times * 100, 1000),
+  });
+  const log = new Logger("Redis");
+  let away = false;
+  redis.on("error", (error: Error & { code?: string }) => {
+    if (away) return;
+    away = true;
+    log.warn(
+      JSON.stringify({ event: "redis_lost", connection: name, cause: error.code ?? error.message }),
+    );
+  });
+  redis.on("ready", () => {
+    if (!away) return;
+    away = false;
+    log.log(JSON.stringify({ event: "redis_back", connection: name }));
   });
   // Every command of the connection, those of a MULTI included, goes through `sendCommand`.
   const send = redis.sendCommand.bind(redis);
