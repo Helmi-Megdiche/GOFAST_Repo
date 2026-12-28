@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { recordJobError } from "../errors/app-errors.ts";
 import { MailHeldError } from "../mail/not-sent.ts";
 import { PROVISIONAL } from "../provisional.ts";
 import type { Db } from "./db.ts";
@@ -87,6 +88,7 @@ export async function runOutboxPass<P>(
         }
         // the message is not logged: it could hold a phone or an address
         warn(JSON.stringify({ event: "worker_row_error", job, row: row.id, code }));
+        recordJobError(error, job);
       }
       let done = send === null;
       if (send) {

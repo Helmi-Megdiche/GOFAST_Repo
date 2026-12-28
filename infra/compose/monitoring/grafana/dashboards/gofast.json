@@ -12,6 +12,15 @@
     "to": "now"
   },
   "graphTooltip": 1,
+  "links": [
+    {
+      "type": "link",
+      "title": "GOFAST errors",
+      "url": "/d/gofast-errors",
+      "icon": "bolt",
+      "tooltip": "The errors of the code"
+    }
+  ],
   "templating": {
     "list": [
       {
@@ -807,6 +816,18 @@
           "instant": true,
           "range": false,
           "format": "table"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prom"
+          },
+          "expr": "time() - min by (exported_job) (gofast_worker_job_running_since_seconds > 0)",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
         }
       ],
       "fieldConfig": {
@@ -859,6 +880,22 @@
                 "value": 0
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Running for"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
           }
         ]
       },
@@ -886,12 +923,14 @@
             "excludeByName": {
               "Time": true,
               "Time 1": true,
-              "Time 2": true
+              "Time 2": true,
+              "Time 3": true
             },
             "renameByName": {
               "exported_job": "Job",
               "Value #A": "State",
-              "Value #B": "Last success, ago"
+              "Value #B": "Last success, ago",
+              "Value #C": "Running for"
             }
           }
         }

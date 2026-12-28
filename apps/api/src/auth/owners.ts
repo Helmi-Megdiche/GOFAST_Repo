@@ -383,6 +383,9 @@ const CAMPAIGNS = new Set([
   "oneClickOfferOptOut",
 ]);
 
+/** #32 (WC11): the error a browser or an app reports. Public, and nothing to own. */
+const CLIENT_ERRORS = new Set(["reportClientError"]);
+
 /**
  * FIN-11 (YB2, DR26): the bank statements. The accountant only; the definers of 0176 read the stored role and answer "not found" for an
  * unknown id.
@@ -681,6 +684,7 @@ export class AuthOwners extends OwnerCheck {
       PROMO_CODES.has(id) ||
       MERCHANT_QUOTES.has(id) ||
       CAMPAIGNS.has(id) ||
+      CLIENT_ERRORS.has(id) ||
       BANK.has(id) ||
       SETTINGS.has(id) ||
       SURCHARGES.has(id) ||

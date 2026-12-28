@@ -2,7 +2,8 @@
 # WC8 (#32): is the watch over the server awake? On the running smoke stack, whose worker is stopped (the smoke tests stop it when they end):
 #   bash smoke/watch.sh smoke/smoke.env      (COMPOSE_FILE=compose.yaml:compose.monitoring.yaml, from infra/compose)
 # 1. The stopped worker, and nothing else, raises ServiceDown, up to Alertmanager. 2. The figures of the api and the machine are read.
-# 3. The worker started again: the alert ends. Exit 0: all of it. Takes up to 5 minutes, because the alert waits 2 by design.
+# 3. The worker started again: the alert ends. 4. The error tracker: a browser's report is told once, a name in it is nowhere, and the run
+# leaves no error it did not make itself. Exit 0: all of it. Takes up to 8 minutes: ServiceDown waits 2 by design, Loki looks every minute.
 # shellcheck disable=SC2015,SC2329 # ok and bad always succeed; functions are called through until_is
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 2
@@ -13,8 +14,8 @@ ok() { printf 'OK    %s\n' "$1"; }
 bad() { printf 'FAIL  %s\n' "$1"; fail=1; }
 get() { dc exec -T prometheus wget -q -O - "$1" 2> /dev/null; }
 query() { get "http://127.0.0.1:9090/api/v1/query?query=$(jq -rn --arg q "$1" '$q|@uri')" | jq -r "[.data.result[]|$2]|sort|join(\" \")"; }
-# What Alertmanager would tell the team: every alert it holds but the watchdog's own.
-told() { get http://alertmanager:9093/api/v2/alerts | jq -r '[.[]|select(.labels.alertname!="Watchdog")|"\(.labels.alertname):\(.labels.service // "-")"]|sort|join(" ")'; }
+# What Alertmanager would tell the team: every alert it holds but the watchdog's own, and the errors of the code (part 4).
+told() { get http://alertmanager:9093/api/v2/alerts | jq -r '[.[]|select(.labels.alertname!="Watchdog" and .labels.alertname!="NewError")|"\(.labels.alertname):\(.labels.service // "-")"]|sort|join(" ")'; }
 until_is() { # seconds expected command...
   local end=$((SECONDS + $1)) want=$2 got; shift 2
   while got=$("$@"); [ "$got" != "$want" ]; do [ "$SECONDS" -lt "$end" ] || { echo "$got"; return 1; }; sleep 5; done
@@ -41,6 +42,35 @@ dc up -d --no-build --no-deps --wait --wait-timeout 90 worker > /dev/null 2>&1 |
 got=$(until_is 90 "" query 'ALERTS{alertname="ServiceDown"}' .metric.service) && ok "the worker is back: the alert ends" || bad "still told after the worker is back: $got"
 got=$(until_is 60 "0" query 'max(gofast_worker_job_failing)' '.value[1]') && ok "its jobs work" || bad "a job fails, or none is read: '$got'"
 dc stop worker > /dev/null 2>&1
+
+# --- The error tracker. A page name of this run only: its errors are new each time.
+word="smoke-watch-$(tr -dc "[:lower:]" < /dev/urandom | head -c 8)"
+name="Fatma $(tr -dc "[:lower:]" < /dev/urandom | head -c 10) Ben Ali"
+title="TypeError: Cannot read properties of undefined (reading 'price') in /$word"
+report() { # message -> HTTP code; through Caddy and its WAF, as a browser sends it
+  jq -n --arg m "$1" --arg w "/$word" '{app:"web",name:"TypeError",message:$m,where:$w,frames:["total@0abc.js:1:2345"]}' |
+    curl -sk -o /dev/null -w '%{http_code}' -H 'content-type: application/json' --data-binary @- "https://localhost:$port/v1/client-errors"
+}
+errors() { get http://alertmanager:9093/api/v2/alerts | jq -r '.[]|select(.labels.alertname=="NewError")|.labels.title'; }
+rows() { # LogQL -> number of lines
+  dc exec -T prometheus wget -q -O - "http://loki:3100/loki/api/v1/query_range?since=1h&limit=20&query=$(jq -rn --arg q "$1" '$q|@uri')" 2> /dev/null |
+    jq '[.data.result[].values|length]|add // 0' 2> /dev/null || echo error
+}
+mine() { errors | grep -cxF "$title"; }
+message="Cannot read properties of undefined (reading 'price')"
+got="$(report "$message") $(report "$message")"
+[ "$got" = "204 204" ] && ok "a browser's error is accepted, twice" || bad "the report of an error answers $got"
+n=$(until_is 150 1 mine) && ok "the new error is told, once" || bad "alerts with its title: $n"
+n=$(until_is 30 1 rows "{kind=\"error\"} |= \"/$word\"") && ok "one line of it in the central logs" || bad "lines of it in the central logs: $n"
+got=$(report "$name")
+[ "$got" = 204 ] && ok "a report with a name in its message is accepted" || bad "the report with a name answers $got"
+# Its line first (it has no sentence, so it is named by its place), else the name would be missing for having not arrived yet.
+n=$(until_is 30 2 rows "{kind=\"error\"} |= \"/$word\"") && ok "twin: its line reached the central logs" || bad "lines of /$word: $n"
+n=$(rows "{job=\"gofast\"} |= \"$name\"")
+[ "$n" = 0 ] && ok "the name is nowhere in them" || bad "the name reached the central logs ($n)"
+# Last, so that an error of anything above is in the list too: every error of the run but this script's own is a fault to look at.
+unknown=$(errors | grep -v 'in /smoke-watch-' | sort)
+[ -z "$unknown" ] && ok "no unknown error" || bad "errors of the run: $(tr '\n' ';' <<< "$unknown")"
 
 [ "$fail" = 0 ] && echo "the watch is awake" || echo "the watch: FAILED"
 exit "$fail"

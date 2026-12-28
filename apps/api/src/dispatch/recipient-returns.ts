@@ -2,6 +2,7 @@ import { Logger } from "@nestjs/common";
 import { sql } from "drizzle-orm";
 import { nextOrderOutcome, type OrderStatus, type ParcelStatus } from "@fastgo/domain";
 import { BUSY_CODES, type Db, pgCode } from "../db/index.ts";
+import { recordJobError } from "../errors/app-errors.ts";
 import type { WorkerWarn } from "../orders/tracking-sms.ts";
 
 export const RECIPIENT_RETURN_EVERY_MS = 5 * 60_000;
@@ -64,6 +65,7 @@ export async function runRecipientReturns(
           code,
         }),
       );
+      recordJobError(error, "recipient_returns");
     }
   }
   return moved;

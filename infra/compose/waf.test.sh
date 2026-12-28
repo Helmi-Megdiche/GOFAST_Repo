@@ -541,6 +541,7 @@ app_calls() {
   "$1" "POST /v1/driver/sessions, no token" "200 api" /v1/driver/sessions -H 'Content-Type: application/json' -d '{"a":"b"}'
   "$1" "POST /v1/driver/registrations, no token" "200 api" /v1/driver/registrations -H 'Content-Type: application/json' -d '{"a":"b"}'
   "$1" "POST /v1/driver/registrations/code, no token" "200 api" /v1/driver/registrations/code -H 'Content-Type: application/json' -d '{"a":"b"}'
+  "$1" "POST /v1/client-errors, no token" "200 api" /v1/client-errors -H 'Content-Type: application/json' -d '{"a":"b"}'
   "$1" "the live channel" "101 ws" /v1/live "${UP[@]}" "${ORIGIN[@]}" "${PROTO[@]}"
 }
 # shellcheck disable=SC2329  # the callbacks, called through "$1" of app_calls

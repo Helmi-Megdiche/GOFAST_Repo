@@ -152,6 +152,8 @@ export async function createFakeStack() {
         headers: { "set-cookie": `fg_session=${token}; HttpOnly; Path=/; SameSite=Lax` },
       };
     }
+    // #32: public, no session.
+    if (route === "POST /v1/client-errors") return { status: 204 };
     const driver = driverOf(request);
     const known = [
       "GET /v1/driver/session",

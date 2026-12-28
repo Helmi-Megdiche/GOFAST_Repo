@@ -31,7 +31,8 @@ export default defineConfig(({ mode }) => {
     resolve: { alias: { "@": path.resolve(import.meta.dirname, "src") } },
     build: {
       outDir: "dist",
-      sourcemap: false,
+      // #32: the image and the Android build ask for them, and move them out of what is served or shipped.
+      sourcemap: process.env.FG_SOURCEMAPS ? "hidden" : false,
       rolldownOptions: {
         // packages/ui and lucide-react start some files with "use client" (a Next.js marker). It means nothing in a plain SPA.
         onwarn(warning, defaultHandler) {

@@ -11,6 +11,7 @@ import {
   requireVapid,
 } from "./config.ts";
 import { Db } from "./db/index.ts";
+import { startErrorLog } from "./errors/app-errors.ts";
 import { S3FileStore } from "./files/file-store.ts";
 import type { PublicUploadsFigure } from "./files/upload-watch.ts";
 import { serveHealth } from "./health-server.ts";
@@ -31,6 +32,8 @@ import { startWorkerLoops } from "./worker-loops.ts";
 // The `worker` process: sends the SMS and the order e-mails of the outbox and purges the expired quotes and idempotency keys (login `fastgo_worker`).
 // Other jobs (queues) arrive with their PRs. On SIGTERM it starts no new pass, lets the passes in flight end, closes its
 // health port, then the database, and exits.
+// #32: first, so that a crash while starting is written too.
+startErrorLog("worker");
 const config = loadConfig();
 if (!config.databaseUrl) throw new Error("Missing environment: DATABASE_URL");
 const db = new Db(config.databaseUrl, undefined, undefined, undefined, config.dbWorkerTimeouts);
@@ -83,7 +86,7 @@ const registry = config.metricsPort === undefined ? undefined : createRegistry()
 if (registry) dbPoolGauge(registry, () => db.poolStats());
 const metrics = registry && serveMetrics("worker", config.metricsPort!, config.host, registry);
 const loops = startWorkerLoops(db, {
-  ...(registry ? { onPass: workerJobMetrics(registry) } : {}),
+  ...(registry ? workerJobMetrics(registry) : {}),
   sender: new FakeSmsSender(),
   // SUI-07: only the `fake` WhatsApp exists; `off` sends the notices by SMS alone.
   whatsapp: config.whatsappProvider === "fake" ? new FakeWhatsappSender() : undefined,

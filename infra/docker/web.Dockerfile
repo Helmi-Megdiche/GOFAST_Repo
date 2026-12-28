@@ -21,6 +21,8 @@ ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL NEXT_PUBLIC_API_DOMAINS=$NEXT_PUB
 # NEXT_OUTPUT is set here only: the e2e build (next build && next start) keeps its normal output.
 ENV NEXT_OUTPUT=standalone NEXT_TELEMETRY_DISABLED=1
 RUN pnpm install --frozen-lockfile --filter "@fastgo/web..." && pnpm --filter @fastgo/web build
+# #32: the source maps leave what is served (and the server's chunks) for /sourcemaps, read only by infra/compose/where.sh.
+RUN node packages/ui/scripts/move-sourcemaps.mjs /sourcemaps apps/web/.next/static apps/web/.next/server apps/web/.next/standalone/apps/web/.next/server
 
 FROM ${NODE_IMAGE} AS run
 WORKDIR /app
@@ -28,6 +30,7 @@ ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
 COPY --from=build /app/apps/web/.next/standalone ./
 COPY --from=build /app/apps/web/.next/static apps/web/.next/static
 COPY --from=build /app/apps/web/public apps/web/public
+COPY --from=build /sourcemaps /sourcemaps
 USER node
 EXPOSE 3000
 CMD ["node", "apps/web/server.js"]

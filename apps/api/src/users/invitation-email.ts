@@ -5,6 +5,7 @@ import en from "@fastgo/i18n/messages/en.json" with { type: "json" };
 import fr from "@fastgo/i18n/messages/fr.json" with { type: "json" };
 import type { Db, Tx } from "../db/index.ts";
 import { runOutboxPass } from "../db/outbox-pass.ts";
+import { recordJobError } from "../errors/app-errors.ts";
 import { MailHeldError } from "../mail/not-sent.ts";
 import type { Email, EmailSender } from "../mail/sender.ts";
 import type { WorkerWarn } from "../orders/tracking-sms.ts";
@@ -75,10 +76,12 @@ export async function runStaffInvitationEmails(
           });
         } catch (error) {
           // the reason is not logged: it could hold the address or the link
-          if (!(error instanceof MailHeldError))
+          if (!(error instanceof MailHeldError)) {
             warn(
               JSON.stringify({ event: "worker_row_error", job: "staff_invitation", row: row.id }),
             );
+            recordJobError(error, "staff_invitation");
+          }
           throw error;
         }
       };

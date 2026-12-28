@@ -341,6 +341,15 @@ export const PROVISIONAL = {
    * 1 s the client library waits at most before it tries to reconnect (auth/redis.ts).
    */
   redisRetryAfterSeconds: 5,
+  /**
+   * #32 (WC11), PROVISIONAL (team choice): the new errors of one app a process names in a day; the others share one id, as each new id
+   * is an e-mail to the team.
+   */
+  newErrorsPerDay: 20,
+  /** #32 (WC11), PROVISIONAL (team choice): the same for what browsers and apps report. Lower: anyone can invent errors, and the mails have a daily limit. */
+  newClientErrorsPerDay: 5,
+  /** #32 (WC11), PROVISIONAL (team choice): error reports of browsers and apps per IP. */
+  clientErrorsPerIp: { limit: 30, windowMs: 15 * 60_000 },
   /** Session cookie name. */
   cookieName: "session",
 } as const;

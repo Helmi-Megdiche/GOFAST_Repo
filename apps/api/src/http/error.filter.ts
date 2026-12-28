@@ -8,6 +8,7 @@ import {
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { isRedisLost } from "../auth/redis.ts";
 import { BUSY_CODES, pgCode } from "../db/retry.ts";
+import { recordError } from "../errors/app-errors.ts";
 import { PROVISIONAL } from "../provisional.ts";
 import { ApiError, BUSY_FIELDS, type ErrorCode, type FieldError, STATUS_OF } from "./errors.ts";
 import { errorMessage } from "./messages.ts";
@@ -140,6 +141,8 @@ export class ErrorFilter implements ExceptionFilter {
       this.log.error(
         `${req.method} ${routeOf(req)} ${req.id} op=${req.operation?.operationId ?? "-"} ${describe(error)}${message ? ` message="${message}"` : ""}`,
       );
+      // #32: the same failure, for the error tracker.
+      recordError(error, { where: `${req.method} ${routeOf(req)}`, trace_id: String(req.id) });
     }
 
     if (retryAfter !== undefined) void reply.header("Retry-After", String(retryAfter));

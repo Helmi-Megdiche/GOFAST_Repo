@@ -83,7 +83,7 @@ services:
   alertmanager:
     <<: *hardened
     image: prom/alertmanager@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36 # v0.35.1
-    mem_limit: 64m
+    mem_limit: 192m # one group per error of the code (NewError): 63 MB were seen with 2000 of them
     environment:
       ALERT_EMAIL_TO: ${ALERT_EMAIL_TO:-}
       ALERT_EMAIL_FROM: ${ALERT_EMAIL_FROM:-}

@@ -24,6 +24,8 @@ const calls = [
   })),
   // The native positions adapter does not use the typed client.
   { method: "POST", route: "/v1/positions" },
+  // #32: lib/error-reports.ts writes its request by hand.
+  { method: "POST", route: "/v1/client-errors" },
 ];
 
 /** The yaml block of one operation. */

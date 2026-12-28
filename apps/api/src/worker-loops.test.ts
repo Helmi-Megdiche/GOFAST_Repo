@@ -1,3 +1,4 @@
+import { startErrorLog, stopErrorLog } from "./errors/app-errors.ts";
 import { Logger } from "@nestjs/common";
 import { describe, expect, it, vi } from "vitest";
 import type { Db } from "./db/index.ts";
@@ -631,6 +632,57 @@ describe("WC8: the loops report their passes", () => {
     const loops = start(empty, onPass);
     await vi.waitFor(() => expect(onPass.mock.calls.length).toBeGreaterThan(2));
     await expect(loops.stop()).resolves.toBeUndefined();
+  });
+
+  it("tells when a pass begins, before it ends; a hung pass is never told as ended", async () => {
+    const onStart = vi.fn();
+    const onPass = vi.fn();
+    const loops = startWorkerLoops(
+      { withWorker: () => new Promise(() => undefined) } as unknown as Db,
+      { sender: { send: vi.fn() } as never, mailer: { send: vi.fn() }, onStart, onPass },
+      every,
+    );
+    await vi.waitFor(() => expect(onStart).toHaveBeenCalledWith("sms"));
+    expect(onPass).not.toHaveBeenCalled();
+    expect(onStart.mock.calls.filter(([job]) => job === "sms")).toHaveLength(1);
+    void loops.stop();
+  });
+
+  it("an onStart that throws does not stop the pass", async () => {
+    const onPass = vi.fn();
+    const onStart = () => {
+      throw new Error("boom");
+    };
+    const loops = startWorkerLoops(
+      { withWorker: empty } as unknown as Db,
+      { sender: { send: vi.fn() } as never, mailer: { send: vi.fn() }, onStart, onPass },
+      every,
+    );
+    await vi.waitFor(() => expect(onPass).toHaveBeenCalledWith("sms", true));
+    await loops.stop();
+  });
+
+  // #32 (WC11): a failed pass is also an error of the tracker; a busy database is not.
+  it.each([
+    ["57014", ["Error 57014 in sms"]],
+    [undefined, ["Error in sms"]],
+    ["55P03", []],
+    ["40P01", []],
+  ])("a pass that fails with %s writes %j", async (code, titles) => {
+    const written: string[] = [];
+    startErrorLog("worker", { write: (text) => written.push(text) });
+    const error = Object.assign(new Error("+21620000000"), { code });
+    error.stack = "";
+    const onPass = vi.fn();
+    const loops = start(() => Promise.reject(error), onPass);
+    await vi.waitFor(() => expect(onPass).toHaveBeenCalledWith("sms", false));
+    await loops.stop();
+    stopErrorLog();
+    const sms = written
+      .map((w) => (JSON.parse(w) as { title: string }).title)
+      .filter((t) => t.endsWith(" sms"));
+    expect(sms).toEqual(titles);
+    expect(written.join("")).not.toContain("+216");
   });
 
   it("whatsapp is a job of its own: its failure does not make `notices` fail", async () => {

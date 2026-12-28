@@ -1,0 +1,25 @@
+post:
+  operationId: reportClientError
+  summary: Report an error of the website, the back office or an app
+  description: >-
+    #32, the error tracker. A browser or an app sends one error it caught, to its own origin; the api writes it as one line of the logs. No
+    session, cookie or address is read, and nothing of a person is accepted: a class name, a sentence of the JavaScript engine (any other
+    message is dropped), a page template and places in the program's files. 204 whenever the report is accepted, also when no line is written
+    (the same error at most once a minute). Limited per IP: 429.
+  tags: [system]
+  x-roles: [public]
+  x-replay: none
+  x-cahier: addition
+  security: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/client-error.yaml#/ClientErrorReport" }
+  responses:
+    "204":
+      description: Received.
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "429": { $ref: "../responses/errors.yaml#/TooManyAttempts" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+    "503": { $ref: "../responses/errors.yaml#/ProviderUnavailable" }

@@ -18,6 +18,16 @@ if [ -n "$mail" ]; then
   printf '%s' "$ALERT_SMTP_PASSWORD" > /tmp/smtp-password
 fi
 [ -z "${ALERT_WATCHDOG_URL:-}" ] || printf '%s' "$ALERT_WATCHDOG_URL" > /tmp/watchdog-url
+mailto() { # true|false: whether the end of an alert is told too
+  [ -z "$mail" ] || cat << EOF
+    email_configs:
+      - to: '$ALERT_EMAIL_TO'
+        send_resolved: $1
+        headers: { Subject: '{{ template "gofast.subject" . }}' }
+        html: '{{ template "gofast.html" . }}'
+        text: '{{ template "gofast.text" . }}'
+EOF
+}
 {
   echo "templates: ['/etc/gofast/mail.tmpl']"
   # The encryption of the connection stays required (Alertmanager's default): the password never travels in clear.
@@ -42,6 +52,11 @@ route:
       group_wait: 0s
       group_interval: 1m
       repeat_interval: 5m
+    # The error tracker (#32): one e-mail per new error, none again while it lasts and none when it is forgotten.
+    - receiver: errors
+      matchers: ['alertname = "NewError"']
+      group_by: [alertname, error]
+      repeat_interval: 336h
 inhibit_rules:
   - source_matchers: ['alertname = "DiskAlmostFull"']
     target_matchers: ['alertname = "DiskFilling"']
@@ -54,13 +69,9 @@ EOF
         send_resolved: false
 EOF
   echo "  - name: team"
-  [ -z "$mail" ] || cat << EOF
-    email_configs:
-      - to: '$ALERT_EMAIL_TO'
-        send_resolved: true
-        headers: { Subject: '{{ template "gofast.subject" . }}' }
-        html: '{{ template "gofast.html" . }}'
-        text: '{{ template "gofast.text" . }}'
-EOF
+  mailto true
+  echo "  - name: errors"
+  mailto false
 } > "$conf"
-exec /bin/alertmanager --config.file="$conf" --storage.path=/alertmanager --cluster.listen-address= --log.level=warn "$@"
+# Alertmanager forgets what it has sent after data.retention (5 days unless said), whatever repeat_interval says: it must be the longer one.
+exec /bin/alertmanager --config.file="$conf" --storage.path=/alertmanager --data.retention=720h --cluster.listen-address= --log.level=warn "$@"

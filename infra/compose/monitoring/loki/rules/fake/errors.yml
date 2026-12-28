@@ -1,0 +1,14 @@
+# The error tracker (#32): Loki's ruler tells Alertmanager of an error. PROVISIONAL: an error is known for 7 days after it was last seen.
+# While it keeps coming back it is one alert, told once; after 7 days of silence it is forgotten and would be told again.
+groups:
+  - name: errors
+    interval: 1m
+    rules:
+      - alert: NewError
+        # `error!=""`: a line that is not whole JSON has no field, and would be told as a new error with no title.
+        expr: |
+          sum by (error, app, title) (count_over_time({kind="error"} | json error="error", app="app", title="title" | error!="" [7d])) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: "New error: {{ $labels.title }}"
+          description: '{{ if match ".*-others$" $labels.error }}Too many new errors in a day in {{ $labels.app }}.{{ else }}In {{ $labels.app }}.{{ end }} The page "GOFAST errors" has the places in the code.'

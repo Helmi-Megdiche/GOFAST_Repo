@@ -757,8 +757,8 @@ jobs:
         run: bash smoke/log-scan.sh smoke/smoke.env
 
       # The tests leave the worker stopped: that is the service that is down.
-      - name: A stopped service raises the alert (WC8)
-        timeout-minutes: 8
+      - name: A stopped service raises the alert, and a browser's error its own (WC8, WC11)
+        timeout-minutes: 12
         working-directory: infra/compose
         run: bash smoke/watch.sh smoke/smoke.env
 
@@ -849,7 +849,7 @@ jobs:
           .github/scripts/install-chromium.sh .github/scripts/install-chromium.test.sh .github/scripts/waiting-list.sh
           .github/scripts/deploy-settings.sh .github/scripts/deploy-settings.test.sh
           infra/compose/smoke/sms-code.sh infra/compose/smoke/recipient-link.sh infra/compose/smoke/days-ago.sh infra/compose/smoke/smoke-helpers.test.sh
-          infra/compose/smoke/log-scan.sh infra/compose/smoke/watch.sh infra/compose/monitoring/test/monitoring.test.sh
+          infra/compose/smoke/log-scan.sh infra/compose/smoke/watch.sh infra/compose/monitoring/test/monitoring.test.sh infra/compose/where.sh infra/compose/where.test.sh
           infra/compose/monitoring/prometheus/entrypoint.sh infra/compose/monitoring/alertmanager/entrypoint.sh
           infra/proof/lib/staging-only.sh infra/proof/test/staging-only.test.sh infra/proof/lib/backup-common.sh
           infra/proof/backup/backup.sh infra/proof/backup/restore-test.sh infra/proof/test/backup.test.sh infra/proof/test/restore-test.test.sh
@@ -872,6 +872,7 @@ jobs:
           bash .github/scripts/deploy-settings.test.sh
           bash infra/compose/check-helpers.test.sh
           bash infra/compose/smoke/smoke-helpers.test.sh
+          bash infra/compose/where.test.sh
 
       # The real Prometheus, Alertmanager and fluent-bit, in the images the server runs.
       - name: Alert rules, log redaction and alert e-mail tests (WC8, with twins)

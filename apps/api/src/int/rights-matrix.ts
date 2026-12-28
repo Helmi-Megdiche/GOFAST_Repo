@@ -910,6 +910,8 @@ export const NO_ROW: Record<string, string> = {
     'BO-18 (YB1, CC4): management, never the author, a set no cahier row gives; `campaigns.int.test.ts` "the author cannot approve"',
   stopCampaign:
     'BO-18 (YB1): management, operations and admin stop a campaign; `campaigns.int.test.ts` "other roles are refused"',
+  reportClientError:
+    "#32 (WC11): public, writes one log line and nothing else, not a cahier route (x-cahier: addition); `errors/client-errors.test.ts`",
   createOfferOptOut:
     'BO-18 (YB1): public, the token of a message is the proof; `campaigns.int.test.ts` "the way out"',
   openOfferOptOut:
