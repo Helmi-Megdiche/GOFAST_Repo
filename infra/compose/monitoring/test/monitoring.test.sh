@@ -219,6 +219,7 @@ pipeline() { # name, sed of fluent-bit.yaml, sed of errors.yml -> "<rules loaded
   in_net() { docker exec "$n-am" "$@" 2> /dev/null; }
   for _ in $(seq 60); do in_net wget -q -O /dev/null http://loki:3100/ready && break; sleep 1; done
   send() { in_net sh -c "printf '%s' '<30>1 $(date -u +%Y-%m-%dT%H:%M:%S.000000Z) host api 1 api - $1' | nc -u -w 1 fluent-bit 5140"; }
+  told() { in_net wget -q -O - http://127.0.0.1:9093/api/v2/alerts | jq -r '[.[]|select(.labels.alertname=="NewError")|.annotations.summary]|sort|join(";")'; }
   # A broken error, which has no field: the rule must leave it out. Then a whole one: when it is told, the first has been read too.
   send '{"event":"app_error",broken'
   # One from outside: the mail has no page (a stranger can write a sentence there) and no dot.
@@ -226,8 +227,8 @@ pipeline() { # name, sed of fluent-bit.yaml, sed of errors.yml -> "<rules loaded
   send '{"event":"app_error","app":"api","error":"0123456789ab","title":"Error at total@orders.service.ts","times":1}'
   for _ in $(seq 12); do
     sleep 5
-    got=$(in_net wget -q -O - http://127.0.0.1:9093/api/v2/alerts | jq -r '[.[]|select(.labels.alertname=="NewError")|.annotations.summary]|sort|join(";")')
-    [ -z "$got" ] || break
+    got=$(told); [ -n "$got" ] || continue
+    sleep 12; got=$(told); break # Loki may have looked between two lines: one more look (every 10 s here) sees all of them
   done
   echo "$(in_net wget -q -O - http://loki:3100/prometheus/api/v1/rules | jq -r '[.data.groups[].rules[]|"\(.name) \(.health)"]|join(";")') | $got"
   docker rm -f "$n-am" "$n-loki" "$n-fb" > /dev/null; docker network rm "$n-net" > /dev/null
