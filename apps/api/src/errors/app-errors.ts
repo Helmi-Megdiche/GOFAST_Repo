@@ -1,3 +1,4 @@
+import { NotSentError } from "../mail/not-sent.ts";
 import { existsSync, readFileSync, writeSync } from "node:fs";
 import { SourceMap, type SourceMapPayload } from "node:module";
 import { basename, dirname, join } from "node:path";
@@ -86,6 +87,8 @@ export function recordError(error: unknown, context: Context = {}): void {
 /** A failed pass or row of the worker. A busy database or a lost Redis is retried and has its own line: not an error. */
 export function recordJobError(error: unknown, job: string): void {
   try {
+    // Not a fault of our code: a refused address or a provider that takes nothing, a busy database, a Redis that is not there.
+    if (error instanceof NotSentError) return;
     if (BUSY_CODES.has(pgCode(error) ?? "") || isRedisLost(error)) return;
   } catch {
     // a hostile value: record it

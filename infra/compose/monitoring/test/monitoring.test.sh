@@ -221,10 +221,12 @@ pipeline() { # name, sed of fluent-bit.yaml, sed of errors.yml -> "<rules loaded
   send() { in_net sh -c "printf '%s' '<30>1 $(date -u +%Y-%m-%dT%H:%M:%S.000000Z) host api 1 api - $1' | nc -u -w 1 fluent-bit 5140"; }
   # A broken error, which has no field: the rule must leave it out. Then a whole one: when it is told, the first has been read too.
   send '{"event":"app_error",broken'
+  # One from outside: the mail has no page (a stranger can write a sentence there) and no dot.
+  send '{"event":"app_error","app":"web","error":"ba9876543210","title":"XError at a@b.js:1:2 in /call-us/now","times":1}'
   send '{"event":"app_error","app":"api","error":"0123456789ab","title":"Error at total@orders.service.ts","times":1}'
   for _ in $(seq 12); do
     sleep 5
-    got=$(in_net wget -q -O - http://127.0.0.1:9093/api/v2/alerts | jq -r '[.[]|select(.labels.alertname=="NewError")|.annotations.summary]|join(";")')
+    got=$(in_net wget -q -O - http://127.0.0.1:9093/api/v2/alerts | jq -r '[.[]|select(.labels.alertname=="NewError")|.annotations.summary]|sort|join(";")')
     [ -z "$got" ] || break
   done
   echo "$(in_net wget -q -O - http://loki:3100/prometheus/api/v1/rules | jq -r '[.data.groups[].rules[]|"\(.name) \(.health)"]|join(";")') | $got"
@@ -235,7 +237,7 @@ pipeline nolabel 's/,$kind\b//' '' > "$tmp/p.nolabel" &
 pipeline norules '' 's/^groups:/group:/' > "$tmp/p.norules" &
 pipeline loose '' 's/ | error!=""//' > "$tmp/p.loose" &
 wait
-is "an error line becomes an alert, though another line is broken" "$(cat "$tmp/p.ok")" "NewError ok | New error: Error at total@orders.service.ts"
+is "an error line becomes an alert, though another line is broken" "$(cat "$tmp/p.ok")" "NewError ok | New error: Error at total@orders.service.ts;New error: XError at a@b·js:1:2"
 is "twin seen: without the label no alert" "$(cat "$tmp/p.nolabel")" "NewError ok | "
 is "twin seen: a broken rule file is not loaded" "$(sed 's/^ *|/none |/' "$tmp/p.norules")" "none | "
 is "twin seen: a rule that keeps the broken line tells an error with no title" "$(grep -c 'New error: ;\|New error: $\|;New error:$\|New error:;' "$tmp/p.loose")" 1

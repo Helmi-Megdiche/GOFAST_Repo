@@ -182,7 +182,7 @@ export async function runCampaigns(
       } else {
         outcome = error instanceof NotSentError ? "refused" : "unknown";
         warn(JSON.stringify({ event: "worker_send_failed", job: "campaigns", row: row.id }));
-        if (outcome === "unknown") recordJobError(error, "campaigns"); // a refused address is not a fault of ours
+        recordJobError(error, "campaigns");
       }
     }
     await db.withWorker((tx) =>

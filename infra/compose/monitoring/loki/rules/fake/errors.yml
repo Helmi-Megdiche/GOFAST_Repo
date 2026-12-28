@@ -10,6 +10,6 @@ groups:
           sum by (error, app, title) (count_over_time({kind="error"} | json error="error", app="app", title="title" | error!="" [7d])) > 0
         labels: { severity: warning }
         annotations:
-          # What a browser reports was typed by anyone: with no dot, no mail program makes an address of it, and the mail says where it is from.
-          summary: 'New error: {{ if match "^(web|backoffice|driver|client)$" $labels.app }}{{ reReplaceAll "[.]" "·" $labels.title }}{{ else }}{{ $labels.title }}{{ end }}'
+          # What a browser reports was typed by anyone: with no dot, no mail program makes an address of it; the page, where a sentence would fit, is only in Grafana; and the mail says where it is from.
+          summary: 'New error: {{ if match "^(web|backoffice|driver|client)$" $labels.app }}{{ reReplaceAll " in /.*$" "" $labels.title | reReplaceAll "[.]" "·" }}{{ else }}{{ $labels.title }}{{ end }}'
           description: '{{ if match "-others-" $labels.error }}Too many new errors today in {{ $labels.app }}: each is on the page.{{ else }}In {{ $labels.app }}.{{ end }}{{ if match "^(web|backoffice|driver|client)$" $labels.app }} Reported from outside: anyone can send this.{{ end }} The page "Errors in the code" has the places in the code.'
