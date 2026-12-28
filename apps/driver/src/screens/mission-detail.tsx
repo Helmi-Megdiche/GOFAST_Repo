@@ -1,6 +1,7 @@
 import { Link, Navigate } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { Button, Icon, Ltr } from "@fastgo/ui";
+import { CallButton } from "@/components/call-button";
 import { Money } from "@/components/format";
 import { Directions } from "@/components/missions-list";
 import { useMissions } from "@/components/missions-provider";
@@ -59,6 +60,7 @@ export function PickupDetail({ mission }: { mission: Mission }) {
           <p className="font-display text-lg font-semibold">{stop.name}</p>
         )}
         <p>{`${stop.street}, ${stop.delegation}`}</p>
+        <CallButton mission={mission} />
         <p className="pt-1 text-sm font-semibold">{t("navigate")}</p>
         <Directions mission={mission} />
       </section>

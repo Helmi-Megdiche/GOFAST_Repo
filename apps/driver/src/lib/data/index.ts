@@ -2,6 +2,7 @@ import { Capacitor } from "@capacitor/core";
 import type {
   ActivityPort,
   CashPort,
+  CallPort,
   ChatPort,
   DriverAuthPort,
   DutyPort,
@@ -12,6 +13,7 @@ import { usesApi } from "./api-domains";
 import { createApiActivity } from "./api/activity";
 import { createApiAuth } from "./api/auth";
 import { createApiCash } from "./api/cash";
+import { createApiCalls } from "./api/calls";
 import { createApiChat } from "./api/chat";
 import { createApiDuty } from "./api/duty";
 import { createApiMissions } from "./api/missions";
@@ -20,6 +22,7 @@ import { createApiPositions } from "./api/positions";
 import { createMockActivityPort } from "./mock/activity";
 import { createMockAuthPort } from "./mock/auth";
 import { createMockCashPort } from "./mock/cash";
+import { createMockCallPort } from "./mock/calls";
 import { createMockChatPort } from "./mock/chat";
 import { createMockDutyPort } from "./mock/duty";
 import { createMockMissionPort } from "./mock/missions";
@@ -106,6 +109,11 @@ const chat: ChatPort = usesApi("missions")
   ? createApiChat(auth, { ...wiring?.client, onUnauthorized })
   : createMockChatPort(auth);
 
+// SUI-08: the masked call to the person at the stop, in the `missions` domain too.
+const calls: CallPort = usesApi("missions")
+  ? createApiCalls(auth, { ...wiring?.client, onUnauthorized })
+  : createMockCallPort(auth);
+
 // The Android app sends natively: the WebView stops requests once it has left the screen.
 const apiPositions = () =>
   Capacitor.getPlatform() === "android"
@@ -142,6 +150,10 @@ export function chatPort(): ChatPort {
   return chat;
 }
 
+export function callPort(): CallPort {
+  return calls;
+}
+
 export function positionPort(): PositionPort {
   return positions;
 }
@@ -172,6 +184,9 @@ export type {
   CashCeilingLevel,
   CashEntry,
   CashPort,
+  CallPort,
+  CallRefusal,
+  CallResult,
   ChatMessage,
   ChatPort,
   ChatRefusal,

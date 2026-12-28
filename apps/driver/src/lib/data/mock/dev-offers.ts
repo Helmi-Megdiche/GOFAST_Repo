@@ -55,6 +55,7 @@ export function createDevOfferTool(
         ],
         cashMillimes: 48_500,
         proofLevel: "codeOrAgentPhoneWithSignatureAndPhoto",
+        canCall: false,
         offeredAt: new Date(at).toISOString(),
         expiresAt:
           kind === "noDelay" ? null : new Date(at + MISSION_ACCEPT_DELAY_S * 1000).toISOString(),

@@ -63,6 +63,7 @@ const wire = (overrides: Record<string, unknown> = {}) => ({
   },
   cash_to_collect_millimes: 48_500,
   proof_level: "codeOrAgentPhoneWithSignatureAndPhoto",
+  can_call: true,
   ...overrides,
 });
 const page = (items: unknown[], next_cursor: string | null = null) => ({
@@ -176,6 +177,7 @@ describe("LIV-03 LIV-04 mission mapping (contract Mission to the screens' Missio
       ],
       cashMillimes: 48_500,
       proofLevel: "codeOrAgentPhoneWithSignatureAndPhoto",
+      canCall: true,
       offeredAt: OFFERED,
       expiresAt: "2026-12-15T10:02:00.000Z",
     });

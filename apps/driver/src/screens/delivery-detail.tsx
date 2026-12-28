@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { Link, useNavigate } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { Alert, Badge, Button, Icon, Ltr } from "@fastgo/ui";
+import { CallButton } from "@/components/call-button";
 import { useChats } from "@/components/chat-provider";
 import { Money, Time } from "@/components/format";
 import { Directions, PointDirections } from "@/components/missions-list";
@@ -77,6 +78,7 @@ export function DeliveryDetail({ mission }: { mission: Mission }) {
         {stop.note === null ? null : (
           <p className="text-sm font-semibold">{t("instructionLine", { note: stop.note })}</p>
         )}
+        <CallButton mission={mission} />
         <p className="pt-1 text-sm font-semibold">{t("navigate")}</p>
         <Directions mission={mission} />
         {shared === null ? null : (
