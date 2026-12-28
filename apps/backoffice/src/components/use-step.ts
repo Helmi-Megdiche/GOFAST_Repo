@@ -8,8 +8,8 @@ import { endsAttempt } from "@/lib/unavailable";
 import { useSession } from "./session";
 
 /**
- * Runs a step and shows what came of it: a refusal says why in the person's language (`text`), never with the server's text. A cut or a
- * 503 keeps the key (the retry replays the first answer, R202); an answer that ends the attempt (`endsAttempt`) takes a new key next time.
+ * Runs a step and shows what came of it: a refusal says why in the person's language (`text`), never with the server's text. A cut, a
+ * 503 or a 403 keeps the key (the retry replays the first answer, R202); an answer that ends the attempt (`endsAttempt`) takes a new key next time.
  */
 export function useStepWith<T, R extends string>(text: (refusal: R | "unavailable") => string) {
   const { client, reload } = useSession();

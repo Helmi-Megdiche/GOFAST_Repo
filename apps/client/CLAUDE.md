@@ -12,6 +12,7 @@ A Vite SPA in Capacitor, set up as apps/driver. App id `tn.gofast.client`, name 
 - `vite build` is always on the API (`auth,orders,pricing,account`), at `VITE_FG_API_ORIGIN` (bad or missing: everything "unavailable", nothing sent). The website's mock adapters and fixtures are replaced by empty modules (`SHOWN_EXAMPLES` in `vite.config.ts` keeps the placeholders people see); `check:dist` fails a bundle that holds them or the dev token store.
 - DEV (`vite`, or `VITE_FG_DEV=1`): `VITE_FG_MOCK=1` runs on the website's mock. Without it, a plain browser keeps the token in sessionStorage and calls its own origin (`FG_API_ORIGIN` proxies `/v1`).
 - `android:devapk` (mock), `android:apiapk` (real API). `FG_CAP_WEBDIR` picks `dist` or `dist-devapk`.
+- Staging is behind a password: `FG_STAGING_PASS` (shell or `.env.local`, 64 hex, the server's `STAGING_CLIENT_PASS`) goes into a DEV build on the API, which sends it as `X-Gofast-Staging-Pass` on every native call. That APK holds a secret: do not pass it on. A release build never holds it (`check:dist`).
 
 ## Session
 - Token in memory and Android Keystore only (`@fastgo/native/session-token`, prefix `gofast.client.`). `lib/session.ts`: start, sign-in (`POST /v1/app/sessions`), sign-out. `lib/app-fetch.ts` adds the token and wipes it on a 401 that answered the current one; a 401 for an older token is turned into a lost answer.

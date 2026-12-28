@@ -28,4 +28,12 @@ if [ "${STAGING_DRIVER_APP+set}" = set ]; then
       ;;
   esac
 fi
+# APP-01: STAGING_CLIENT_PASS opens the staging wall of the website host to the customer app. Empty or unset is closed; else exactly
+# 64 lowercase hex characters on one line. The value is a secret: the message never holds it.
+if [ -n "${STAGING_CLIENT_PASS-}" ]; then
+  if [ "$(printf '%s\n' "$STAGING_CLIENT_PASS" | wc -l)" -ne 1 ] || ! printf '%s\n' "$STAGING_CLIENT_PASS" | grep -Eqx '[0-9a-f]{64}'; then
+    echo "caddy: STAGING_CLIENT_PASS must be empty or 64 lowercase hex characters (openssl rand -hex 32): refusing to start" >&2
+    exit 64
+  fi
+fi
 exec "$@"

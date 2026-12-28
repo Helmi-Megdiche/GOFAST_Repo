@@ -62,7 +62,10 @@ class H(BaseHTTPRequestHandler):
         code = 404 if self.path.startswith("/v1/auth/reset") else 500 if self.path.startswith("/v1/boom") else 200
         self.send_response(code); self.send_header("X-Stub-Name", self.server.name); self.send_header("X-Stub-Path", self.path); self.send_header("X-Stub-Bytes", str(got)); self.send_header("X-Stub-Copy", self.server.server_address[0]); self.door()
         self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
-    def door(self): self.send_header("X-Stub-Door", ",".join(self.headers.get_all("X-Gofast-Door") or ["none"]))
+    def door(self):
+        self.send_header("X-Stub-Door", ",".join(self.headers.get_all("X-Gofast-Door") or ["none"]))
+        # WA9: which of these headers arrived, never their values (the debug log would hold them)
+        self.send_header("X-Stub-Has", "+".join(n for n, h in (("pass", "X-Gofast-Staging-Pass"), ("auth", "Authorization"), ("cookie", "Cookie")) if self.headers.get(h)) or "none")
     do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = do_HEAD = handle_any
     def log_message(self, *a): pass
 # One server per upstream of the Caddyfile; they listen from here on, and the ports go to the file given, in one move.
@@ -110,12 +113,14 @@ mkdir -p "$tmp/srv/tiles"; printf 'PMTiles-fake-map-file' > "$tmp/srv/tiles/tuni
 # 127.0.0.2 stands for a VPN device (curl --interface), 127.0.0.1 for anyone else; the entrypoint, which takes a /24 only, is not in
 # the way here. VPN=unset leaves VPN_SUBNET out.
 VPN=127.0.0.2/32
-# The mode, and on staging the password's hash and STAGING_DRIVER_APP (unset leaves it out): set by the staging wall's section.
-CMODE=open DOOR=unset PWHASH=unset PW=""
+# The mode, and on staging the password's hash, STAGING_DRIVER_APP and STAGING_CLIENT_PASS (unset leaves one out): set by the staging
+# walls' sections.
+CMODE=open DOOR=unset CPASS=unset PWHASH=unset PW=""
 sites() {
   SITES=(SITE_ADDRESS="http://localhost:$PORT" DRIVER_ADDRESS="http://driver.localhost:$DPORT" BACKOFFICE_ADDRESS="http://localhost:$BPORT" BACKOFFICE_VPN_ADDRESS="http://localhost:$VPORT" CADDY_TLS=acme BACKOFFICE_TLS=acme CADDY_MODE="$CMODE")
   [ "$PWHASH" = unset ] || SITES+=(STAGING_PASSWORD_HASH="$PWHASH")
   [ "$DOOR" = unset ] || SITES+=(STAGING_DRIVER_APP="$DOOR")
+  [ "$CPASS" = unset ] || SITES+=(STAGING_CLIENT_PASS="$CPASS")
   [ "$VPN" = unset ] || SITES+=(VPN_SUBNET="$VPN")
 }
 start() { # engine -> sets PORT, DPORT, BPORT, CPID; stdout of caddy (audit log) in $tmp/out.log, stderr in $tmp/err.log
@@ -644,5 +649,226 @@ wall_twin() { # name, sed expression, path, curl arguments
 }
 wall_twin "Sec-Fetch-Site" '/^\t\t\theader !Sec-Fetch-Site$/d' /v1/driver/session "${B[@]}" -H 'Sec-Fetch-Site: none'
 wall_twin "Origin" '/^\t\t\theader Origin https:\/\/localhost$/d' /v1/live "${UP[@]}" -H 'Origin: https://evil.test' "${PROTO[@]}"
+
+# --- WA9 (APP-01): the Android customer app behind the staging password (STAGING_CLIENT_PASS, website host only) ---------------------
+# The same stack, debug still on. The staging pass is made at run time, never a real secret.
+unset STAGING_CLIENT_PASS
+CP=$(python3 -c 'import secrets; print(secrets.token_hex(32))')
+OTHER=$(python3 -c 'import secrets; print(secrets.token_hex(32))')
+HDR=(-H "X-Gofast-Staging-Pass: $CP")
+JSON=(-H 'Content-Type: application/json' -d '{"a":"b"}')
+MAP=/tiles/tunisia.pmtiles
+RANGE=(-H 'Range: bytes=0-6')
+PREFLIGHT=(-X OPTIONS -H 'Access-Control-Request-Method: GET' -H 'Access-Control-Request-Headers: range')
+printf 'PMTiles-fake-map-file' > "$tmp/srv/tiles/tunisia.pmtiles"
+# The app's API calls, each given to "$1" as: label, the upstream's answer when it passes, path, curl arguments (no pass among them).
+client_calls() {
+  "$1" "POST /v1/phone-checks" "200 api" /v1/phone-checks "${JSON[@]}"
+  "$1" "POST /v1/phone-checks/verify" "200 api" /v1/phone-checks/verify "${JSON[@]}"
+  "$1" "POST /v1/app/sessions" "200 api" /v1/app/sessions "${JSON[@]}"
+  "$1" "GET /v1/services" "200 api" /v1/services
+  "$1" "POST /v1/quotes" "200 api" /v1/quotes "${JSON[@]}"
+  "$1" "POST /v1/orders with a bearer" "200 api" /v1/orders "${B[@]}" "${JSON[@]}"
+  "$1" "GET /v1/me/orders with a bearer" "200 api" "/v1/me/orders?page=1" "${B[@]}"
+  "$1" "DELETE /v1/sessions" "200 api" /v1/sessions "${B[@]}" -X DELETE
+  "$1" "GET a recipient link" "200 api" "/v1/recipient-links/fake_link-$ID"
+  "$1" "GET a tracking code" "200 api" /v1/tracking/GF-ABCD-1234
+}
+# The two calls the WebView makes itself: no header of ours on them.
+client_web() {
+  "$1" "the live channel" "101 ws" /v1/live "${UP[@]}" "${ORIGIN[@]}" "${PROTO[@]}"
+  "$1" "a range of the map file" "206 " "$MAP" "${ORIGIN[@]}" "${RANGE[@]}"
+  "$1" "HEAD of the map file" "200 " "$MAP" "${ORIGIN[@]}" -I
+  "$1" "the map file's preflight" "204 " "$MAP" "${ORIGIN[@]}" "${PREFLIGHT[@]}"
+}
+# shellcheck disable=SC2329  # the callbacks, called through "$1" of client_calls and client_web
+{
+c_passes() { local l=$1 want=$2 p=$3 r; shift 3; r=$(hit "${HDR[@]}" "$@" "$(U "$p")"); [ "$r" = "$want" ] && ok "$STATE: $l passes" || bad "$STATE: $l: '$r', expected '$want'"; }
+w_passes() { local l=$1 want=$2 p=$3 r; shift 3; r=$(hit "$@" "$(U "$p")"); [ "$r" = "$want" ] && ok "$STATE: $l passes" || bad "$STATE: $l: '$r', expected '$want'"; }
+w_refused() { local l=$1 p=$3; shift 3; no_entry "$l" "$(U "$p")" "$@"; }
+# every way of not holding the pass, on every API call
+c_refused() { local l=$1 p=$3; shift 3
+  no_entry "$l without the pass" "$(U "$p")" "$@"
+  no_entry "$l with a wrong pass" "$(U "$p")" "$@" -H "X-Gofast-Staging-Pass: $OTHER"
+  no_entry "$l with an empty pass" "$(U "$p")" "$@" -H 'X-Gofast-Staging-Pass;'
+  no_entry "$l with the pass twice" "$(U "$p")" "$@" "${HDR[@]}" "${HDR[@]}"
+  no_entry "$l with the pass joined to another value" "$(U "$p")" "$@" -H "X-Gofast-Staging-Pass: $CP, x"
+  no_entry "$l with the pass in upper case" "$(U "$p")" "$@" -H "X-Gofast-Staging-Pass: ${CP^^}"
+  no_entry "$l from a browser (Sec-Fetch-Site)" "$(U "$p")" "$@" "${HDR[@]}" -H 'Sec-Fetch-Site: none'; }
+c_password() { local l=$1 want=$2 p=$3 r a=(); shift 3
+  while [ $# -gt 0 ]; do if [ "$1" = -H ] && [[ "$2" == Authorization:* ]]; then shift 2; else a+=("$1"); shift; fi; done
+  r=$(hit -u "gofast:$PW" ${a[@]+"${a[@]}"} "$(U "$p")"); [ "$r" = "$want" ] && ok "$STATE: $l with the password passes" || bad "$STATE: $l with the password: '$r'"; }
+}
+# what reached the upstream: "<status> <upstream> <headers that arrived>"
+got() { curl -s --path-as-is -D - -o /dev/null --max-time 5 "$@" | tr -d '\r' | awk -F': ' 'NR==1{split($0,a," "); c=a[2]} tolower($1)=="x-stub-name"{n=$2} tolower($1)=="x-stub-has"{h=$2} END{print c, n, h}'; }
+leak_check() { # no staging pass in Caddy's lines (debug on) nor in its saved config; the password still in none either
+  local f leaked="" files=("$tmp/out.log" "$tmp/err.log")
+  while IFS= read -r f; do files+=("$f"); done < <(find "$tmp/cfg" -name autosave.json)
+  [ "${#files[@]}" -gt 2 ] || { bad "$STATE: no saved config found, nothing was checked"; return; }
+  grep -qiF -e "$CP" -e "$OTHER" "${files[@]}" && leaked=x
+  if ! grep -q '"uri":"/v1/services"' "$tmp/err.log"; then bad "$STATE: no debug line of these calls, nothing was checked"
+  elif [ -n "$leaked" ]; then bad "$STATE: a staging pass is in the logs or the saved config"
+  else ok "$STATE: no staging pass in the logs or the saved config"; fi
+}
+
+# closed: unset or empty
+DOOR=unset ENGINE=On
+for CPASS in unset ""; do
+  STATE="client wall, pass '$CPASS'"
+  rm -rf "$tmp/cfg"
+  if start On; then
+    client_calls c_refused
+    client_web w_refused
+    no_entry "an empty pass on /v1/services" "$(U /v1/services)" -H 'X-Gofast-Staging-Pass;'
+    client_calls c_password
+    client_web c_password
+    stop
+  else bad "$STATE: caddy did not start"; tail -n 5 "$tmp/err.log"; stop; fi
+done
+# a value the entrypoint would refuse, given to Caddy directly: it opens nothing, not even to whoever sends it
+for CPASS in open "${CP^^}" "${CP:1}" "${CP}0" '{env.STAGING_CLIENT_PASS}'; do
+  STATE="client wall, malformed pass (${#CPASS} characters)"
+  if start On; then
+    no_entry "that value on /v1/services" "$(U /v1/services)" -H "X-Gofast-Staging-Pass: $CPASS"
+    no_entry "that value on a sign-in" "$(U /v1/app/sessions)" "${JSON[@]}" -H "X-Gofast-Staging-Pass: $CPASS"
+    client_web w_refused
+    stop
+  else bad "$STATE: caddy did not start"; tail -n 5 "$tmp/err.log"; stop; fi
+done
+
+CPASS=$CP
+for ENGINE in On Off; do
+  STATE="client wall set, WAF $ENGINE"
+  rm -rf "$tmp/cfg"
+  if start "$ENGINE"; then
+    client_calls c_passes
+    client_web w_passes
+    client_calls c_refused
+    client_calls c_password
+    client_web c_password
+    r=$(hit -u "gofast:$PW" "$(U /fr)"); [ "$r" = "200 web" ] && ok "$STATE: the password opens everything" || bad "$STATE: password on /fr: $r"
+    for p in / /fr /robots.txt /ws/health /ws/orders/1 /stats/matomo.js /stats/matomo.php /stats /v1 /v1/ /v1/services/ /tiles/other.txt \
+      /v1/staff /v1/staff/sessions /v1/Staff/sessions /v1/STAFF /V1/STAFF/sessions /v1//staff/sessions /v1/x/../staff/sessions \
+      /v1/x/%2e%2e/staff/sessions /v1/%73taff/sessions /v1/staf%66 /v1%2Fstaff/sessions /v1/staff%2Fsessions /v1/x%2F..%2Fstaff \
+      '/v1/staff;x/sessions' /v1/../fr /v1/%2e%2e/fr /v1/..%2ffr /v1/orders/../../fr /v1//services /v1/services. //v1/services /V1/services; do
+      no_entry "the pass on $p" "$(U "$p")" "${HDR[@]}"
+    done
+    no_entry "a wrong password with a wrong pass" "$(U /v1/services)" -u "gofast:$WRONG" -H "X-Gofast-Staging-Pass: $OTHER"
+    no_entry "the placeholder's own text as a pass" "$(U /v1/services)" -H 'X-Gofast-Staging-Pass: {env.STAGING_CLIENT_PASS}'
+    # the live channel: WA1's tricks
+    no_entry "/v1/live without the upgrade" "$(U /v1/live)" "${ORIGIN[@]}" "${PROTO[@]}"
+    no_entry "/v1/live from another origin" "$(U /v1/live)" "${UP[@]}" -H 'Origin: https://evil.test' "${PROTO[@]}"
+    no_entry "/v1/live with no origin" "$(U /v1/live)" "${UP[@]}" "${PROTO[@]}"
+    no_entry "/v1/live with a second subprotocol header" "$(U /v1/live)" "${UP[@]}" "${ORIGIN[@]}" -H 'Sec-WebSocket-Protocol: other' "${PROTO[@]}"
+    no_entry "/v1/live without the token" "$(U /v1/live)" "${UP[@]}" "${ORIGIN[@]}" -H 'Sec-WebSocket-Protocol: fastgo.live.v1'
+    no_entry "/v1/live with a cookie only" "$(U /v1/live)" "${UP[@]}" "${ORIGIN[@]}" -H 'Cookie: session_token=fake-cookie-456'
+    # the map file: this file, this origin, these methods
+    for p in /tiles//tunisia.pmtiles /tiles/Tunisia.pmtiles /tiles/tunisia.pmtiles/ /tiles/x/../tunisia.pmtiles /tiles/%74unisia.pmtiles /tiles%2Ftunisia.pmtiles "$MAP?x=1" /tiles /tiles/other.txt; do
+      no_entry "the map's origin on $p" "$(U "$p")" "${ORIGIN[@]}"
+    done
+    no_entry "the map file from another origin" "$(U "$MAP")" -H 'Origin: https://evil.test' "${RANGE[@]}"
+    no_entry "the map file from http://localhost" "$(U "$MAP")" -H 'Origin: http://localhost' "${RANGE[@]}"
+    no_entry "the map file with no origin" "$(U "$MAP")" "${RANGE[@]}"
+    no_entry "POST on the map file" "$(U "$MAP")" "${ORIGIN[@]}" -X POST -d 'a=b'
+    # the driver host: the pass opens nothing there
+    for p in /v1/services /v1/app/sessions /v1/driver/session /v1/live "$MAP" /; do
+      no_entry "the pass on the driver host, $p" "$(D "$p")" "${HDR[@]}" "${ORIGIN[@]}"
+    done
+    # Connection names a header the wall read: the proxy would drop it after
+    for c in Authorization authorization 'keep-alive, AUTHORIZATION' 'Authorization , close' Sec-WebSocket-Protocol; do
+      no_entry "the pass with 'Connection: $c'" "$(U /v1/me)" "${HDR[@]}" "${B[@]}" -H 'Cookie: session=fake-cookie-456' -H "Connection: $c"
+    done
+    no_entry "the pass with two Connection headers" "$(U /v1/me)" "${HDR[@]}" "${B[@]}" -H 'Cookie: session=fake-cookie-456' -H 'Connection: keep-alive' -H 'Connection: Authorization'
+    for c in sec-websocket-protocol 'Upgrade, Sec-WebSocket-Protocol' Authorization; do
+      no_entry "/v1/live with 'Connection: $c'" "$(U /v1/live)" "${UP[@]:2}" "${ORIGIN[@]}" "${PROTO[@]}" -H "Connection: $c"
+    done
+    for c in Keep-Alive close Upgrade 'keep-alive, Upgrade'; do
+      r=$(hit "${HDR[@]}" "${B[@]}" -H "Connection: $c" "$(U /v1/me)"); [ "$r" = "200 api" ] && ok "$STATE: 'Connection: $c' still passes" || bad "$STATE: 'Connection: $c': $r"
+    done
+    r=$(got "${HDR[@]}" "${B[@]}" -H 'Connection: X-Gofast-Staging-Pass' "$(U /v1/me)")
+    [ "$r" = "200 api auth" ] && ok "$STATE: 'Connection: X-Gofast-Staging-Pass' keeps the token and sends no pass" || bad "$STATE: Connection names the pass: $r"
+    # the pass goes no further than Caddy, whatever opened the door
+    r=$(got "${HDR[@]}" "${B[@]}" "$(U /v1/me)"); [ "$r" = "200 api auth" ] && ok "$STATE: the api gets the token, never the pass" || bad "$STATE: api got: $r"
+    for spec in "/fr web" "/ws/health ws" "/v1/services api" "/v1/live ws" "/v1/order-imports api" "$MAP "; do
+      p=${spec%% *} up=${spec#* }; [ -n "$up" ] || continue
+      r=$(got -u "gofast:$PW" "${HDR[@]}" "$(U "$p")")
+      { [[ "$r" == 200\ *\ auth ]] && [[ -z "$up" || "$r" == "200 $up auth" ]]; } && ok "$STATE: password and pass on $p: the upstream gets no pass" || bad "$STATE: $p got: $r"
+    done
+    for u in "$(D /v1/services)" "http://localhost:$BPORT/v1/services" "http://localhost:$BPORT/fr"; do
+      a=(); [[ "$u" != *"driver.localhost"* ]] || a=(-u "gofast:$PW")
+      r=$(got ${a[@]+"${a[@]}"} "${HDR[@]}" "$u"); [[ "$r" == 200\ * && "$r" != *pass* ]] && ok "$STATE: $u: the upstream gets no pass" || bad "$STATE: $u got: $r"
+    done
+    r=$(hit "http://localhost:$BPORT/fr"); [ "$r" = "200 backoffice" ] && ok "$STATE: the tunnel site asks no password" || bad "$STATE: tunnel site: $r"
+    r=$(hit -4 --interface 127.0.0.2 "http://localhost:$VPORT/fr"); [ "$r" = "200 backoffice" ] && ok "$STATE: the VPN site asks no password" || bad "$STATE: VPN site: $r"
+    r=$(hit -4 --interface 127.0.0.1 "${HDR[@]}" "http://localhost:$VPORT/v1/services"); [ "$r" = "403 " ] && ok "$STATE: the VPN site refuses an outside address, pass or not" || bad "$STATE: VPN site from outside: $r"
+    sleep 0.5; stop
+    leak_check
+  else bad "$STATE: caddy did not start"; tail -n 5 "$tmp/err.log"; stop; fi
+done
+# the pass as a query string (on its own run: a query is in the logs, which is why the app never writes it there)
+STATE="client wall set"
+if start On; then
+  no_entry "the pass in the query" "$(U "/v1/services?X-Gofast-Staging-Pass=$CP")"
+  no_entry "the pass in the query of the map file" "$(U "$MAP?X-Gofast-Staging-Pass=$CP")"
+  stop
+else bad "$STATE: caddy did not start"; stop; fi
+
+# WA1's wall, the same Connection trick (#678 review)
+DOOR=open CPASS=unset
+for ENGINE in On Off; do
+  STATE="wall open, WAF $ENGINE, Connection"
+  if start "$ENGINE"; then
+    for c in Authorization 'keep-alive, authorization' Sec-WebSocket-Protocol; do
+      no_entry "a bearer with 'Connection: $c'" "$(D /v1/missions)" "${B[@]}" -H 'Cookie: session=fake-cookie-456' -H "Connection: $c"
+      no_entry "the sign-out with 'Connection: $c'" "$(D /v1/sessions)" -X DELETE "${B[@]}" -H 'Cookie: session=fake-cookie-456' -H "Connection: $c"
+    done
+    no_entry "a bearer with two Connection headers" "$(D /v1/missions)" "${B[@]}" -H 'Connection: close' -H 'Connection: Authorization'
+    for c in Sec-WebSocket-Protocol 'Upgrade, sec-websocket-protocol' Authorization; do
+      no_entry "/v1/live with 'Connection: $c'" "$(D /v1/live)" "${UP[@]:2}" "${ORIGIN[@]}" "${PROTO[@]}" -H "Connection: $c"
+    done
+    for c in Keep-Alive close Upgrade 'keep-alive, Upgrade'; do
+      r=$(hit "${B[@]}" -H "Connection: $c" "$(D /v1/missions)"); [ "$r" = "200 api" ] && ok "$STATE: 'Connection: $c' still passes" || bad "$STATE: 'Connection: $c': $r"
+    done
+    stop
+  else bad "$STATE: caddy did not start"; tail -n 5 "$tmp/err.log"; stop; fi
+done
+
+# STAGING_CLIENT_PASS: the entrypoint takes empty or 64 lowercase hex, and never prints the value
+env -i PATH="$PATH" WAF_ENGINE=On sh "$ENTRY" true > /dev/null 2>&1 && ok "entrypoint accepts STAGING_CLIENT_PASS unset" || bad "entrypoint refused STAGING_CLIENT_PASS unset"
+for v in "" "$CP"; do
+  env -i PATH="$PATH" WAF_ENGINE=On STAGING_CLIENT_PASS="$v" sh "$ENTRY" true > /dev/null 2>&1 && ok "entrypoint accepts a STAGING_CLIENT_PASS of ${#v} characters" || bad "entrypoint refused a STAGING_CLIENT_PASS of ${#v} characters"
+done
+n=0
+for v in "${CP:1}" "${CP}0" "${CP^^}" "$CP"$'\n' "$CP"$'\n'"$OTHER" "x"$'\n'"$CP" open " $CP" "${CP:1}g"; do
+  out=$(env -i PATH="$PATH" WAF_ENGINE=On STAGING_CLIENT_PASS="$v" sh "$ENTRY" true 2>&1); rc=$?
+  n=$((n + 1))
+  [ "$rc" = 64 ] && ok "entrypoint refuses a bad STAGING_CLIENT_PASS (case $n, ${#v} characters)" || bad "entrypoint: bad STAGING_CLIENT_PASS case $n (${#v} characters) gave $rc"
+  { [[ "$out" != *"${CP:1:40}"* && "${out,,}" != *"${CP:1:40}"* && "$out" != *"got:"* ]] && [[ "$out" == *STAGING_CLIENT_PASS* ]]; } && ok "entrypoint: the message names the setting, not the value" || bad "entrypoint: the message of a refused pass is wrong"
+done
+
+# twins: without its line, what that line keeps out is let through
+DOOR=unset CPASS=$CP
+client_twin() { # name, sed expression, path, curl arguments
+  local name=$1 expr=$2 p=$3 r; shift 3
+  cp "$tmp/Caddyfile.in" "$tmp/Caddyfile.real"; sed -i "$expr" "$tmp/Caddyfile.in"
+  if ! cmp -s "$tmp/Caddyfile.in" "$tmp/Caddyfile.real" && start Off; then
+    r=$(hit "$@" "$(U "$p")"); [[ "$r" == 200\ * || "$r" == "101 ws" || "$r" == 206\ * ]] && ok "twin: without $name it is let through" || bad "twin: without $name: $r"
+    stop
+  else bad "twin: no $name line, or caddy did not start"; stop; fi
+  mv "$tmp/Caddyfile.real" "$tmp/Caddyfile.in"
+}
+NOCONN='s/ \&\& !{header.Connection}.matches("[^"]*")//'
+client_twin "the Connection guard" "$NOCONN" /v1/me "${HDR[@]}" "${B[@]}" -H 'Connection: Authorization'
+client_twin "Sec-Fetch-Site" '/^\t\t\theader !Sec-Fetch-Site$/d' /v1/services "${HDR[@]}" -H 'Sec-Fetch-Site: none'
+client_twin "the pass comparison" 's/ \&\& {header.X-Gofast-Staging-Pass} == {env.STAGING_CLIENT_PASS}//' /v1/services -H "X-Gofast-Staging-Pass: $OTHER"
+client_twin "the staff exclusion" '/^\t\t\tnot path \/v1\/staff /d' /v1/staff/sessions "${HDR[@]}"
+client_twin "the map's Origin" '/^\t\t\theader Origin https:\/\/localhost$/d' "$MAP" -H 'Origin: https://evil.test' "${RANGE[@]}"
+CPASS=""
+client_twin "the pass-is-set test of the map" 's/`{env.STAGING_CLIENT_PASS}\.matches("[^"]*")`$/`true`/' "$MAP" "${ORIGIN[@]}" "${RANGE[@]}"
+# the most important one: without it an unset pass equals an absent header, and /v1 is open to anyone
+client_twin "the pass-is-set test of the API calls" '/X-Gofast-Staging-Pass} ==/s/{env.STAGING_CLIENT_PASS}\.matches("[^"]*") \&\& //' /v1/services
+client_twin "the pass-is-set test of the live channel" '/Sec-WebSocket-Protocol}.matches/s/{env.STAGING_CLIENT_PASS}\.matches("[^"]*") \&\& //' /v1/live "${UP[@]}" "${ORIGIN[@]}" "${PROTO[@]}"
+DOOR=open CPASS=unset
+wall_twin "the Connection guard of the driver wall" "$NOCONN" /v1/missions "${B[@]}" -H 'Connection: Authorization'
 
 exit $fail

@@ -293,6 +293,13 @@ Keep it open and go to https://localhost:18444 (if `BACKOFFICE_PORT` is changed,
 
 **The Android driver app and the staging password.** `STAGING_DRIVER_APP=closed` (the default) keeps staging fully closed. `STAGING_DRIVER_APP=open` in `staging.env`, then a deploy, lets the app's own calls pass without the password, on `DRIVER_DOMAIN` only: its token on the driver routes, the four calls made before there is a token (first launch and PIN), and its live channel. The website, every other route and browsers still get the password. It keeps people and robots out, it is not what protects the api (a script can copy these requests; the api checks the token and limits the tries). To turn it off, remove the line or set `closed`, then deploy. The app must be built with `VITE_FG_API_ORIGIN=https://<DRIVER_DOMAIN>`. `deploy.sh` and the Caddy image refuse any other value (run `setup.sh` again first if the `deploy.sh` on the server is older than this setting).
 
+**The Android customer app and the staging password (PROVISIONAL: Helmi says yes or no on server day).** The app has the same problem, and also calls many public routes with no token, so no list of routes: a DEV build carries a staging pass of its own, not the staging password. Unset or empty (the default) keeps staging closed to the app.
+
+- What it opens, on `STAGING_DOMAIN` only: with the pass, every `/v1` route except `/v1/staff`. The other staff routes are held by the api (`STAFF_ACCESS=backoffice`, the default): do not set `any` while the pass is set. While the pass is set, the live channel and the street map file also pass from the app's origin without it (the app's WebView cannot add a header there; the live channel still needs a session token). No page, no `/ws`, no `/stats`, nothing on the driver host.
+- Turn it on: `openssl rand -hex 32`, then `STAGING_CLIENT_PASS=<that value>` in `staging.env` (no quotes), then deploy. Anything but 64 lowercase hex stops the deploy. Run `setup.sh` again first if the `deploy.sh` on the server is older than this setting.
+- Build the app: set `VITE_FG_API_ORIGIN=https://<STAGING_DOMAIN>` and `FG_STAGING_PASS=<the same value>`, then `pnpm --filter @fastgo/client android:apiapk`. Only DEV builds take the pass; a release build and production never do.
+- Whoever holds such an APK holds the pass: do not share the APK outside the team. To turn it off, empty the line or remove it, then deploy. To cut off old APKs, and whenever someone who had one leaves the team, change the value, deploy and build again.
+
 ## Removing a person: `offboard.sh`
 
 ```

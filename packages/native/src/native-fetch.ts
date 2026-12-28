@@ -1,4 +1,5 @@
 import { CapacitorHttp, type HttpOptions, type HttpResponse } from "@capacitor/core";
+import { STAGING_PASS_HEADER } from "./staging-pass";
 
 /**
  * The `fetch` of the API client in a native app (LIV-01, APP-01): the API has no CORS, so requests go through Capacitor's native HTTP,
@@ -12,6 +13,8 @@ export type NativeFetchOptions = {
   /** True for a route that must not get the token (`method`, path). */
   isPublicRoute?: (method: string, path: string) => boolean;
   http?: Pick<typeof CapacitorHttp, "request">;
+  /** APP-01, DEV builds on staging: sent on every request to the origin, public routes too. Empty or absent: no header. */
+  stagingPass?: string | null;
 };
 
 /** `idempotency-key` to `Idempotency-Key`: Java reads `Content-Type` by that name. */
@@ -40,6 +43,7 @@ export function createNativeFetch({
   token,
   isPublicRoute = () => false,
   http = CapacitorHttp,
+  stagingPass,
 }: NativeFetchOptions) {
   return async (request: Request): Promise<Response> => {
     const url = new URL(request.url);
@@ -53,6 +57,7 @@ export function createNativeFetch({
     if (isPublicRoute(request.method, url.pathname)) delete headers.Authorization;
     // A header the caller set wins: it ends an older session after a new sign-in.
     else if (bearer !== null) headers.Authorization ??= `Bearer ${bearer}`;
+    if (stagingPass) headers[STAGING_PASS_HEADER] = stagingPass;
 
     const options: HttpOptions = {
       url: request.url,

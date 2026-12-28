@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { defineConfig, loadEnv, normalizePath, type Plugin } from "vite";
+import { isStagingPass, STAGING_PASS_ERROR } from "@fastgo/native/staging-pass";
 
 const here = (file: string) => path.resolve(import.meta.dirname, file);
 const WEB_SRC = here("../web/src");
@@ -44,6 +45,16 @@ export function noMockData(webSrc = WEB_SRC): Plugin {
   };
 }
 
+/**
+ * APP-01: the staging pass (`FG_STAGING_PASS`, no `VITE_` prefix so that Vite never inlines it by itself) goes into a DEV build on the
+ * API only. A release or mock build holds "", whatever the variable is.
+ */
+export function stagingPassDefine(build: { dev: boolean; mock: boolean; value?: string }): string {
+  if (!build.dev || build.mock || !build.value) return "";
+  if (!isStagingPass(build.value)) throw new Error(STAGING_PASS_ERROR);
+  return build.value;
+}
+
 // A plain Vite SPA that mounts the website's screens and data layer (apps/client/CLAUDE.md): `@/` is apps/web/src, `~/` is this app,
 // and the few Next.js imports those screens make are answered by src/shims. tsconfig `paths` say the same.
 export default defineConfig(({ command, mode }) => {
@@ -53,6 +64,8 @@ export default defineConfig(({ command, mode }) => {
   const mock = dev && env.VITE_FG_MOCK === "1";
   const apiOrigin = env.FG_API_ORIGIN || process.env.FG_API_ORIGIN;
   const proxy = apiOrigin ? { "/v1": { target: apiOrigin } } : undefined;
+  // loadEnv puts process.env over the .env files.
+  const stagingPass = stagingPassDefine({ dev, mock, value: env.FG_STAGING_PASS });
   const publicEnv: Record<string, string> = {
     NEXT_PUBLIC_API_DOMAINS: mock ? "" : API_DOMAINS,
     NEXT_PUBLIC_FG_MOCK_DELAY_MS: env.VITE_FG_MOCK_DELAY_MS ?? "",
@@ -66,6 +79,7 @@ export default defineConfig(({ command, mode }) => {
     define: {
       __FG_DEV__: JSON.stringify(dev),
       __FG_MOCK__: JSON.stringify(mock),
+      __FG_STAGING_PASS__: JSON.stringify(stagingPass),
       ...Object.fromEntries(
         Object.entries(publicEnv).map(([key, value]) => [
           `process.env.${key}`,

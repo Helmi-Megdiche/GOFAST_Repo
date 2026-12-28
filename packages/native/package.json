@@ -9,6 +9,7 @@
     "./origin": "./src/origin.ts",
     "./photo": "./src/photo.ts",
     "./session-token": "./src/session-token.ts",
+    "./staging-pass": "./src/staging-pass.ts",
     "./system-bars": "./src/system-bars.ts",
     "./testing": "./src/fake-vault.ts"
   },
