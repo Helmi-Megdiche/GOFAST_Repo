@@ -240,9 +240,9 @@ services:
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       # APP-04: the Android app's push, the Firebase project id only (not a secret). Empty: the app offers none.
       FCM_PROJECT_ID: ${FCM_PROJECT_ID:-}
-      # CLX4: `fake` (empty, the default) or `brevo`. The worker sends: it alone gets the key and the sender's address.
+      # CLX4: `fake` (empty, the default), `brevo` or `resend`. The worker sends: it alone gets the key and the sender's address.
       EMAIL_PROVIDER: ${EMAIL_PROVIDER:-}
-      # BO-18: the worker's value; the api says how many campaign e-mails leave in a day. Empty: 300.
+      # BO-18: the worker's value; the api says how many campaign e-mails leave in a day. Empty: 300 with brevo, 100 with resend.
       EMAIL_DAILY_LIMIT: ${EMAIL_DAILY_LIMIT:-}
       # CMD-02: http://search:2322 with the `search` profile. Empty: no address suggestions. No depends_on on purpose.
       ADDRESS_SEARCH_URL: ${ADDRESS_SEARCH_URL:-}
@@ -329,9 +329,11 @@ services:
       FCM_PRIVATE_KEY: ${FCM_PRIVATE_KEY:-}
       # XA4 (PRO-07): opens the webhooks' signing secrets (the api's value). Empty: no webhook is sent.
       WEBHOOK_SECRET_KEY: ${WEBHOOK_SECRET_KEY:-}
-      # CLX4: the e-mails. With `brevo` the worker does not start without the key and the address. Empty name: GOFAST; empty limit: 300 a day.
+      # CLX4: the e-mails. With `brevo` or `resend` the worker does not start without its key and the address. Empty name: GOFAST; empty limit:
+      # 300 a day with brevo, 100 with resend.
       EMAIL_PROVIDER: ${EMAIL_PROVIDER:-}
       BREVO_API_KEY: ${BREVO_API_KEY:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
       EMAIL_FROM_ADDRESS: ${EMAIL_FROM_ADDRESS:-}
       EMAIL_FROM_NAME: ${EMAIL_FROM_NAME:-}
       EMAIL_DAILY_LIMIT: ${EMAIL_DAILY_LIMIT:-}
