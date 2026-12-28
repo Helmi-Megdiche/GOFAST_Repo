@@ -1609,3 +1609,48 @@ test("R804 BO-12 live: the focus goes to the title when the claim is archived wh
   await expect(replyBox(page)).toHaveCount(0);
   await expect(page.locator("main h1")).toBeFocused();
 });
+
+test("R804 BO-12 live: a person who left the box during a send keeps the focus when the claim is archived", async ({
+  page,
+}) => {
+  const { api, open, changed, delivered } = await liveSignIn(page);
+  await open("/fr/reclamations/T-2041");
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/v1\/tickets\/T-2041\/messages$/, async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await replyBox(page).fill("Nous regardons.");
+  await send(page).click();
+  await expect(send(page)).toBeDisabled();
+  const back = page.locator("main").getByRole("link", { name: frCatalog.backoffice.claims.back });
+  await back.focus();
+  release();
+  await expect(messages(page)).toHaveCount(2);
+  api.find("T-2041")!.state = "archived";
+  changed("T-2041");
+  await delivered();
+  await page.clock.runFor(3000);
+  await expect(replyBox(page)).toHaveCount(0);
+  await expect(back).toBeFocused();
+});
+
+test("R804 BO-12 live: the page does not move when the claim is archived while the person only reads", async ({
+  page,
+}) => {
+  const { api, open, changed, delivered } = await liveSignIn(page);
+  await page.setViewportSize({ width: 360, height: 400 });
+  await open("/fr/reclamations/T-2041");
+  await expect(replyBox(page)).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 300));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(300);
+  api.find("T-2041")!.state = "archived";
+  changed("T-2041");
+  await delivered();
+  await page.clock.runFor(3000);
+  await expect(replyBox(page)).toHaveCount(0);
+  await expect(page.locator("main h1")).not.toBeFocused();
+  // The browser itself adds what came in above the text being read.
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThanOrEqual(300);
+});
