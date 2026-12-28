@@ -184,7 +184,7 @@ mkdir "$tmp/inhibit"; cp monitoring/alertmanager/* "$tmp/inhibit/"; chmod -R a+r
 sed -i 's/^inhibit_rules:$/&\n  - source_matchers: ['"'"'alertname = "ServiceDown"'"'"']\n    target_matchers: ['"'"'alertname = "NewError"'"'"']/' "$tmp/inhibit/entrypoint.sh"
 is "twin seen: an inhibition is noticed" "$(held "$tmp/inhibit")" 1
 render() { am X=1 -- "amtool template render --template.glob=/etc/gofast/mail.tmpl --template.text='{{ template \"$1\" . }}'"; }
-is "the e-mail's subject" "$(render gofast.subject | grep -c '^\[GOFAST\] ')" 1
+is "the e-mail's subject" "$(render gofast.subject | grep -c '^\[Apex Express\] ')" 1
 is "the e-mail's text gives the time of Tunis" "$(render gofast.text | grep -c '(Tunis)$' | sed 's/^[1-9][0-9]*$/some/')" some
 is "the e-mail's page is whole" "$(render gofast.html | grep -c '</html>')" 1
 
