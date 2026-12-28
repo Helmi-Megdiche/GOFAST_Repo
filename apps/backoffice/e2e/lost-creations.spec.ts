@@ -549,5 +549,14 @@ test("R202 GES-10 A25: a refused quote gives the focus back to the field it was 
   await terms.press("Enter");
   await expect(form.getByRole("alert")).toBeVisible();
   await expect(terms).toBeEnabled();
-  await expect(terms).toBeFocused();
+  // Names what holds the focus instead, if anything does.
+  const id = await terms.getAttribute("id");
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const at = document.activeElement;
+        return at?.id || `${at?.tagName} ${document.hasFocus()}`;
+      }),
+    )
+    .toBe(id);
 });

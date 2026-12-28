@@ -71,11 +71,23 @@ export function useHeldFocus({ busy, locked }: { busy: boolean; locked: boolean 
     if (busy || !was.current) return;
     const before = was.current;
     was.current = null;
-    const at = document.activeElement;
-    // A dialog takes the focus that its button lost.
-    if (at && at !== document.body && at.tagName !== "DIALOG" && !at.matches(":disabled")) return;
-    const to = locked ? document.getElementById(send) : before;
-    if (to instanceof HTMLElement && to.isConnected) to.focus();
+    const restore = () => {
+      const at = document.activeElement;
+      // A dialog takes the focus that its button lost.
+      if (at && at !== document.body && at.tagName !== "DIALOG" && !at.matches(":disabled")) return;
+      const to = locked ? document.getElementById(send) : before;
+      if (to instanceof HTMLElement && to.isConnected) to.focus();
+    };
+    restore();
+    // Once more after the next frame: the browser drops the focus of a disabled field late, on its own time.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const frame = requestAnimationFrame(() => {
+      timer = setTimeout(restore, 0);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+    };
   }, [busy, locked, send]);
 }
 
