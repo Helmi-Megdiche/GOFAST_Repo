@@ -295,33 +295,41 @@ async function buildBundle(): Promise<void> {
   await build({ config: join(process.cwd(), "tsup.config.ts"), outDir: BUNDLE, clean: false });
 }
 
-describe("GH-118: a real SIGTERM on the api process", () => {
+/** What `main.ts` and `ws.ts` need to start. */
+const processEnv = () => ({
+  ...process.env,
+  NODE_ENV: "development",
+  HOST: "127.0.0.1",
+  DATABASE_URL: testDb.url("fastgo_app"),
+  REDIS_URL: redisUrl,
+  AUTH_SECRET: "s".repeat(40),
+  TOTP_KEY: Buffer.alloc(32, 6).toString("base64"), // required at boot since GH-25 (RV-27: every place that starts the process)
+  // GH-27 (RV-27): the contact form's captcha key and file store are required at boot too. The S3 client connects only when a
+  // file is sent, which this test never does, so no store runs behind the endpoint.
+  ALTCHA_HMAC_KEY: "h".repeat(40),
+  S3_ENDPOINT: "http://127.0.0.1:9",
+  S3_BUCKET: "gofast-files-test",
+  S3_ACCESS_KEY: "test-access",
+  S3_SECRET_KEY: "test-secret",
+  // GH-230 (RV-27): the scan is required at boot (no scan, no photo). Nothing connects to it in this test.
+  CLAMAV_HOST: "127.0.0.1",
+  CLAMAV_PORT: "3310",
+});
+
+describe("GH-118: a real SIGTERM on a real process", () => {
+  beforeAll(async () => {
+    if (process.platform !== "win32") await buildBundle();
+  }, 60_000);
+
   it.skipIf(process.platform === "win32")(
     "answers the request in flight, exits 0 and leaves no connection",
     async () => {
-      await buildBundle();
       const port = 20_000 + Math.floor(Math.random() * 20_000);
       const child = spawn(process.execPath, [join(BUNDLE, "main.js")], {
         cwd: process.cwd(),
         env: {
-          ...process.env,
-          NODE_ENV: "development",
-          HOST: "127.0.0.1",
+          ...processEnv(),
           PORT: String(port),
-          DATABASE_URL: testDb.url("fastgo_app"),
-          REDIS_URL: redisUrl,
-          AUTH_SECRET: "s".repeat(40),
-          TOTP_KEY: Buffer.alloc(32, 6).toString("base64"), // required at boot since GH-25 (RV-27: every place that starts the process)
-          // GH-27 (RV-27): the contact form's captcha key and file store are required at boot too. The S3 client connects only when a
-          // file is sent, which this test never does, so no store runs behind the endpoint.
-          ALTCHA_HMAC_KEY: "h".repeat(40),
-          S3_ENDPOINT: "http://127.0.0.1:9",
-          S3_BUCKET: "gofast-files-test",
-          S3_ACCESS_KEY: "test-access",
-          S3_SECRET_KEY: "test-secret",
-          // GH-230 (RV-27): the scan is required at boot (no scan, no photo). Nothing connects to it in this test.
-          CLAMAV_HOST: "127.0.0.1",
-          CLAMAV_PORT: "3310",
         },
         stdio: ["ignore", "pipe", "pipe"],
       });
@@ -378,5 +386,38 @@ describe("GH-118: a real SIGTERM on the api process", () => {
       }
     },
     120_000,
+  );
+
+  it.skipIf(process.platform === "win32")(
+    "T59: the live process whose Redis never answered still stops at once, with exit 0",
+    async () => {
+      const child = spawn(process.execPath, [join(BUNDLE, "ws.js")], {
+        cwd: process.cwd(),
+        // Nothing listens on port 9: its subscribe waits in the queue.
+        env: {
+          ...processEnv(),
+          REDIS_URL: "redis://127.0.0.1:9",
+          WS_PORT: String(20_000 + Math.floor(Math.random() * 20_000)),
+        },
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      let output = "";
+      child.stdout.on("data", (d: Buffer) => (output += d.toString()));
+      child.stderr.on("data", (d: Buffer) => (output += d.toString()));
+      const exited = new Promise((resolve) =>
+        child.on("exit", (code, signal) => resolve({ code, signal })),
+      );
+      try {
+        await until(async () => output.includes("redis_lost"), "the live process to start", 30_000);
+        child.kill("SIGTERM");
+        const end = await Promise.race([exited, settle(15_000).then(() => "hung" as const)]);
+        expect(end, `Output: ${output.slice(-800)}`).toEqual({ code: 0, signal: null });
+        expect(output).toContain("shutdown_done");
+        expect(output).not.toContain("shutdown_step_failed");
+      } finally {
+        if (child.exitCode === null) child.kill("SIGKILL");
+      }
+    },
+    60_000,
   );
 });

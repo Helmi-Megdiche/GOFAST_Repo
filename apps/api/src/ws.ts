@@ -34,6 +34,7 @@ onShutdown("ws", [
   { name: "gateway", run: () => gateway.close() },
   { name: "health", run: () => health.close() },
   { name: "redis", run: async () => void (await redis.quit()) },
-  { name: "redis_sub", run: async () => void (await redisSub.quit()) },
+  // Not `quit`: it would wait behind a subscribe that is still queued while Redis is away.
+  { name: "redis_sub", run: async () => redisSub.disconnect() },
   { name: "db", run: () => db.close() },
 ]);
