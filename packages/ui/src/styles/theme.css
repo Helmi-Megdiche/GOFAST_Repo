@@ -70,6 +70,13 @@
     }
   }
 
+  --animate-fade: fade 160ms ease-out;
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+
   /* The tick of a thing done, once (W16). */
   --animate-pop: pop 400ms ease-out;
   @keyframes pop {

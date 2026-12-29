@@ -1,6 +1,7 @@
 import type { Page, Route } from "@playwright/test";
 import type { components } from "@fastgo/contract";
 import { expect, offContract, test } from "./contract";
+import { openContact } from "./flow";
 import {
   catalog,
   funnelReply,
@@ -188,6 +189,7 @@ const next = (page: Page, name: string) => page.getByRole("button", { name }).cl
 /** A draft the customer had started. */
 async function startedDraft(page: Page) {
   await page.goto("/fr/commander/expediteur");
+  await openContact(page);
   await page.getByRole("textbox", { name: "Votre nom", exact: true }).fill("Salma K.");
   await expect.poll(async () => (await readDraft(page))?.sender.name).toBe("Salma K.");
   return readDraft(page);
@@ -207,6 +209,7 @@ test("CMD-11 R205 R206: from a delivered order to W15 at today's price, then a n
 
   await expect(page).toHaveURL(/\/commander\/expediteur$/);
   await expect(page.getByRole("status").filter({ hasText: /desservie/ })).toBeVisible();
+  await openContact(page);
   await expect(page.getByRole("textbox", { name: "Votre nom", exact: true })).toHaveValue(
     "Yasmine K.",
   );

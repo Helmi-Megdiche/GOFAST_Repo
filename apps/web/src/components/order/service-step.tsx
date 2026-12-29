@@ -43,7 +43,7 @@ export function ServiceStep({ heading }: { heading: ReactNode }) {
     lowest != null && !step.draft?.service.code ? (
       <PriceFrom millimes={lowest} />
     ) : (
-      <PricePending />
+      <PricePending quoting />
     );
   const Form = usesApi("pricing") ? ApiServiceForm : ServiceForm;
   return (

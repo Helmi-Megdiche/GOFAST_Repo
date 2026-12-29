@@ -1,6 +1,7 @@
 import { useTranslations } from "next-intl";
 import { Container, Logo } from "@fastgo/ui";
 import { Link } from "@/i18n/navigation";
+import { LocaleMenu } from "../locale-menu";
 import { LocaleSwitcher } from "../locale-switcher";
 import { ThemeToggle } from "../theme-toggle";
 
@@ -23,7 +24,12 @@ export function CmdHeader() {
           <span className="hidden sm:contents">
             <ThemeToggle />
           </span>
-          <LocaleSwitcher variant="on-dark" />
+          <div className="max-sm:hidden">
+            <LocaleSwitcher variant="on-dark" />
+          </div>
+          <div className="sm:hidden">
+            <LocaleMenu />
+          </div>
           <Link
             href="/"
             className="min-w-0 text-end text-xs leading-tight font-medium text-on-inverse underline-offset-4 hover:underline sm:text-sm"

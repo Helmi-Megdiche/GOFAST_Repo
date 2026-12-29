@@ -725,6 +725,51 @@ test("the focus moves to the new h1 after each step", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1, name: "Où va-t-il ?" })).toBeFocused();
 });
 
+test("O2 at 360 px: the price and the button stay in view, the step is said in words, one button opens the languages", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await start(page);
+  const next = page.getByRole("button", { name: "Continuer" });
+  const bar = page.locator(".step-bar");
+  await expect(next).toBeInViewport({ ratio: 1 });
+  await expect(bar.getByText(/TND/)).toBeInViewport({ ratio: 1 });
+  await expect(
+    page.locator("main").getByText("1. Expéditeur", { exact: true }).last(),
+  ).toBeVisible();
+  // The card of the desktop is not there as well.
+  await expect(page.getByRole("complementary", { name: "Votre prix" })).toHaveCount(0);
+  // The last field reached with the keyboard is above the bar.
+  const slot = page.getByLabel("Créneau de collecte");
+  await slot.focus();
+  const field = (await slot.boundingBox())!;
+  expect(field.y + field.height).toBeLessThanOrEqual((await bar.boundingBox())!.y);
+
+  const languages = page.locator("header summary");
+  await languages.click();
+  const english = page.locator("header").getByRole("link", { name: "EN", exact: true });
+  await expect(english).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(english).toBeHidden();
+  await expect(languages).toBeFocused();
+  await languages.click();
+  await english.click();
+  await expect(page).toHaveURL(/\/en\/commander\/expediteur$/);
+});
+
+test.describe("O2 on a touch screen", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 360, height: 640 } });
+  test("the bar leaves the room to the keyboard while somebody types", async ({ page }) => {
+    await start(page);
+    const bar = page.locator(".step-bar");
+    await expect(bar).toHaveCSS("position", "sticky");
+    await textbox(page, "Adresse de collecte").focus();
+    await expect(bar).toHaveCSS("position", "static");
+    await textbox(page, "Adresse de collecte").blur();
+    await expect(bar).toHaveCSS("position", "sticky");
+  });
+});
+
 // ── After the order (W16, CMD-06) ────────────────────────────────────────────────────────────
 test("W16: tracking link, sample slip, /suivi finds the order without personal data", async ({
   page,
@@ -1133,7 +1178,7 @@ test.describe("order logic", () => {
 test.describe("languages, focus and mockup", () => {
   test("W16: the language switcher keeps ?n= (item 19)", async ({ page }) => {
     const code = await placeGuestOrder(page);
-    await page.locator('header a[hreflang="ar"]').click();
+    await page.locator('header a[hreflang="ar"]:visible').click();
     await expect(page).toHaveURL(new RegExp(`/ar/commander/confirmation\\?n=${code}$`));
     await expect(page.getByText(code)).toBeVisible();
   });

@@ -1007,7 +1007,8 @@ test("GH-143: another account signs in: the order form is empty", async ({ page 
   api.state.signsIn = me({ account_id: ACCOUNTS.other, user_id: ACCOUNTS.other });
   await signIn(page);
   await expect(page).toHaveURL(/\/fr\/commander\/expediteur$/);
-  await expect(textbox(page, "Votre nom")).toHaveValue("");
+  // The name line is the account's own (O3): the fields of the other person's draft are empty.
+  await expect(page.getByRole("combobox", { name: "Adresse de collecte" })).toHaveValue("");
   expect(await storedDraft(page)).not.toContain("Yasmine K.");
 });
 
@@ -1346,6 +1347,7 @@ test("CMD-10 R202: a guest's order refused for its code creates nothing and asks
   await start(page);
   await toReview(page);
   await page.goto("/fr/commander/service");
+  await page.getByRole("button", { name: "Code promo (facultatif)" }).click();
   await textbox(page, "Code promo (facultatif)").fill("BIENVENUE");
   await page.getByRole("button", { name: "Appliquer" }).click();
   await page.getByRole("button", { name: "Vérifier ma commande" }).click();

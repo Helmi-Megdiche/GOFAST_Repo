@@ -438,7 +438,8 @@ test.describe("C08: addresses and recipients (CMD-02)", () => {
       phone: "+21650000000",
       address: { text: "Rue Ibn Khaldoun", confirmed: true },
     });
-    expect(draft.sender.name).toBe("");
+    // The order was placed: only the account's own name fills the new one (O3).
+    expect(draft.sender.address.text).toBe("");
   });
 });
 

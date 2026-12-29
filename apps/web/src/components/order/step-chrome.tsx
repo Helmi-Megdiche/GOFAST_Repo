@@ -13,12 +13,15 @@ const Chrome = createContext<AppChrome | null>(null);
 export const OrderChromeProvider = Chrome.Provider;
 export const useAppChrome = () => useContext(Chrome);
 
-/** App only: the step's price, drawn in the bar of StepActions. */
+/** The step's price, drawn in the bar of StepActions: always in the app, on a phone on the website (O2). */
 const BarPrice = createContext<ReactNode>(null);
+const InBar = createContext(false);
+/** True for a price drawn in the website's bar. */
+export const useInBar = () => useContext(InBar);
 
 /** A step's form. In the app it fills the screen, so the bar reaches the bottom. */
 export const formClass = (app: AppChrome | null) =>
-  app ? "flex flex-1 flex-col gap-4" : "flex flex-col gap-4";
+  app ? "flex flex-1 flex-col gap-4" : "flex flex-col gap-4 max-md:flex-1";
 
 export function StepBody({
   heading,
@@ -37,12 +40,12 @@ export function StepBody({
       </div>
     );
   return (
-    <div className="grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_320px]">
+    <div className="step-page grid items-start gap-6 max-md:items-stretch md:grid-cols-[minmax(0,1fr)_320px]">
       <div className="flex min-w-0 flex-col gap-4">
         {heading}
-        {children}
+        <BarPrice.Provider value={price}>{children}</BarPrice.Provider>
       </div>
-      {price}
+      <div className="max-md:hidden md:sticky md:top-4">{price}</div>
     </div>
   );
 }
@@ -56,7 +59,7 @@ export function StepCard({ children }: { children: ReactNode }) {
   );
 }
 
-/** "Retour" and the main button. In the app: price and full-width button in a bottom bar. */
+/** "Retour" and the main button. On a phone the button and the price are in a bottom bar, and "Retour" is above it. */
 export function StepActions({
   back,
   start,
@@ -98,18 +101,31 @@ export function StepActions({
       </>
     );
   return (
-    <div className="flex flex-wrap-reverse items-center justify-between gap-3">
-      {back ? (
-        <Button variant="ghost" className="border-transparent text-orange-dark" onClick={back}>
-          {c("back")}
+    <div className="flex items-center justify-between gap-3 max-md:contents">
+      <div className="max-md:self-start max-md:[&>button]:bg-transparent! max-md:[&>button]:px-0!">
+        {back ? (
+          <Button variant="ghost" className="border-transparent text-orange-dark" onClick={back}>
+            {c("back")}
+          </Button>
+        ) : (
+          start
+        )}
+      </div>
+      <div className="step-bar flex items-center justify-between gap-3">
+        <InBar.Provider value>
+          <div className="flex-none md:hidden">{price}</div>
+        </InBar.Provider>
+        <Button
+          {...action}
+          id={id}
+          size="lg"
+          aria-disabled={disabled || undefined}
+          className="ms-auto max-md:h-auto! max-md:min-h-12 max-md:min-w-0 max-md:px-4! max-md:py-2! max-md:text-sm! max-md:whitespace-normal!"
+        >
+          {children}
+          <Icon name="ar" className="max-md:hidden" />
         </Button>
-      ) : (
-        start
-      )}
-      <Button {...action} id={id} size="lg" aria-disabled={disabled || undefined}>
-        {children}
-        <Icon name="ar" />
-      </Button>
+      </div>
     </div>
   );
 }
