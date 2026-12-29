@@ -7831,7 +7831,7 @@
         "confirm": {
           "title": "{count, plural, one {Mark # alert as handled?} other {Mark # alerts as handled?}}",
           "note": "They leave the list for the whole team. Each one can be reopened afterwards.",
-          "partial": "Other alerts of this group are not loaded yet: they stay to handle.",
+          "partial": "This group may have other alerts that are not loaded yet: they would stay to handle.",
           "action": "{count, plural, one {Mark # alert} other {Mark # alerts}}",
           "cancel": "Cancel",
           "sending": "Working…",
@@ -7842,6 +7842,12 @@
           "denied": "Stopped: your role cannot change this alert. {done} of {total} marked as handled, the rest is still open.",
           "gone": "Stopped: an alert no longer exists. {done} of {total} marked as handled, the rest is still open.",
           "unavailable": "Stopped: the connection was cut or the server refused. {done} of {total} marked as handled, the rest is still open."
+        },
+        "markAllShort": "Mark all",
+        "unsure": {
+          "denied": "Stopped: your role cannot change this alert. Some of the {total} alerts may have been marked as handled.",
+          "gone": "Stopped: an alert no longer exists. Some of the {total} alerts may have been marked as handled.",
+          "unavailable": "Stopped: the connection was cut or the server refused. Some of the {total} alerts may have been marked as handled."
         }
       },
       "summary": "{count, plural, one {# alert to handle} other {# alerts to handle}}",

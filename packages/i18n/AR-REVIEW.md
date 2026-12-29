@@ -689,14 +689,15 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.alerts.group.confirm.action` | {count, plural, zero {لا شيء للمعالجة} one {معالجة تنبيه واحد} two {معالجة تنبيهين} few {معالجة # تنبيهات} many {معالجة # تنبيهًا} other {معالجة # تنبيه}} | {count, plural, one {Marquer # alerte} other {Marquer # alertes}} | [ ] |
 | `backoffice.alerts.group.confirm.cancel` | إلغاء | Annuler | [ ] |
 | `backoffice.alerts.group.confirm.note` | ستختفي من قائمة الفريق كله. ويمكن إعادة فتح كل منها لاحقًا. | Elles disparaissent de la liste de toute l'équipe. Chacune peut ensuite être rouverte. | [ ] |
-| `backoffice.alerts.group.confirm.partial` | تنبيهات أخرى من هذه المجموعة لم تُحمَّل بعد: ستبقى للمعالجة. | D'autres alertes de ce groupe ne sont pas encore chargées : elles restent à traiter. | [ ] |
+| `backoffice.alerts.group.confirm.partial` | قد تكون لهذه المجموعة تنبيهات أخرى لم تُحمَّل بعد: ستبقى للمعالجة. | Ce groupe a peut-être d'autres alertes pas encore chargées : elles resteraient à traiter. | [ ] |
 | `backoffice.alerts.group.confirm.progress` | تمت معالجة {done} من {total} | {done} sur {total} marquées | [ ] |
 | `backoffice.alerts.group.confirm.sending` | جارٍ التنفيذ… | En cours… | [ ] |
 | `backoffice.alerts.group.confirm.title` | {count, plural, zero {لا توجد تنبيهات للمعالجة} one {هل تريد معالجة تنبيه واحد؟} two {هل تريد معالجة تنبيهين؟} few {هل تريد معالجة # تنبيهات؟} many {هل تريد معالجة # تنبيهًا؟} other {هل تريد معالجة # تنبيه؟}} | {count, plural, one {Marquer # alerte comme traitée ?} other {Marquer # alertes comme traitées ?}} | [ ] |
 | `backoffice.alerts.group.countMore` | {count}+ | {count}+ | [ ] |
 | `backoffice.alerts.group.done` | {count, plural, zero {لم تتم معالجة أي تنبيه.} one {تمت معالجة تنبيه واحد.} two {تمت معالجة تنبيهين.} few {تمت معالجة # تنبيهات.} many {تمت معالجة # تنبيهًا.} other {تمت معالجة # تنبيه.}} | {count, plural, one {# alerte marquée comme traitée.} other {# alertes marquées comme traitées.}} | [ ] |
-| `backoffice.alerts.group.markAll` | وضع علامة «تمت المعالجة» على الكل | Tout marquer comme traité | [ ] |
-| `backoffice.alerts.group.markAllFor` | وضع علامة «تمت المعالجة» على الكل: {text} | Tout marquer comme traité : {text} | [ ] |
+| `backoffice.alerts.group.markAll` | معالجة الكل | Tout marquer comme traité | [ ] |
+| `backoffice.alerts.group.markAllFor` | معالجة الكل: {text} | Tout marquer comme traité : {text} | [ ] |
+| `backoffice.alerts.group.markAllShort` | معالجة الكل | Tout marquer | [ ] |
 | `backoffice.alerts.group.named` | {reason}، {day} | {reason}, {day} | [ ] |
 | `backoffice.alerts.group.oldest` | الأقدم على الساعة <time></time> | La plus ancienne à <time></time> | [ ] |
 | `backoffice.alerts.group.oldestPartial` | {count} أو أكثر، أقدم تنبيه معروض على الساعة <time></time> | {count} ou plus, la plus ancienne affichée à <time></time> | [ ] |
@@ -738,6 +739,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.alerts.group.stopped.denied` | توقف التنفيذ: دورك لا يسمح بتعديل هذا التنبيه. تمت معالجة {done} من {total} والباقي ما زال مفتوحًا. | Arrêté : votre rôle ne permet pas de modifier cette alerte. {done} sur {total} marquées comme traitées, le reste est à traiter. | [ ] |
 | `backoffice.alerts.group.stopped.gone` | توقف التنفيذ: أحد التنبيهات لم يعد موجودًا. تمت معالجة {done} من {total} والباقي ما زال مفتوحًا. | Arrêté : une alerte n'existe plus. {done} sur {total} marquées comme traitées, le reste est à traiter. | [ ] |
 | `backoffice.alerts.group.stopped.unavailable` | توقف التنفيذ: انقطع الاتصال أو رفض الخادم الطلب. تمت معالجة {done} من {total} والباقي ما زال مفتوحًا. | Arrêté : la connexion a été coupée ou le serveur a refusé. {done} sur {total} marquées comme traitées, le reste est à traiter. | [ ] |
+| `backoffice.alerts.group.unsure.denied` | توقف التنفيذ: دورك لا يسمح بتعديل هذا التنبيه. قد تكون بعض التنبيهات من أصل {total} قد عولجت. | Arrêté : votre rôle ne permet pas de modifier cette alerte. Certaines des {total} alertes ont peut-être été marquées comme traitées. | [ ] |
+| `backoffice.alerts.group.unsure.gone` | توقف التنفيذ: أحد التنبيهات لم يعد موجودًا. قد تكون بعض التنبيهات من أصل {total} قد عولجت. | Arrêté : une alerte n'existe plus. Certaines des {total} alertes ont peut-être été marquées comme traitées. | [ ] |
+| `backoffice.alerts.group.unsure.unavailable` | توقف التنفيذ: انقطع الاتصال أو رفض الخادم الطلب. قد تكون بعض التنبيهات من أصل {total} قد عولجت. | Arrêté : la connexion a été coupée ou le serveur a refusé. Certaines des {total} alertes ont peut-être été marquées comme traitées. | [ ] |
 | `backoffice.alerts.handle` | تحديد كمعالج | Marquer comme traitée | [ ] |
 | `backoffice.alerts.handleFor` | تحديد كمعالج: {text} | Marquer comme traitée : {text} | [ ] |
 | `backoffice.alerts.handledBy` | تمت معالجته من قبل <name></name>، <time></time> | Traitée par <name></name>, <time></time> | [ ] |

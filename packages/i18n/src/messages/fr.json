@@ -7831,7 +7831,7 @@
         "confirm": {
           "title": "{count, plural, one {Marquer # alerte comme traitée ?} other {Marquer # alertes comme traitées ?}}",
           "note": "Elles disparaissent de la liste de toute l'équipe. Chacune peut ensuite être rouverte.",
-          "partial": "D'autres alertes de ce groupe ne sont pas encore chargées : elles restent à traiter.",
+          "partial": "Ce groupe a peut-être d'autres alertes pas encore chargées : elles resteraient à traiter.",
           "action": "{count, plural, one {Marquer # alerte} other {Marquer # alertes}}",
           "cancel": "Annuler",
           "sending": "En cours…",
@@ -7842,6 +7842,12 @@
           "denied": "Arrêté : votre rôle ne permet pas de modifier cette alerte. {done} sur {total} marquées comme traitées, le reste est à traiter.",
           "gone": "Arrêté : une alerte n'existe plus. {done} sur {total} marquées comme traitées, le reste est à traiter.",
           "unavailable": "Arrêté : la connexion a été coupée ou le serveur a refusé. {done} sur {total} marquées comme traitées, le reste est à traiter."
+        },
+        "markAllShort": "Tout marquer",
+        "unsure": {
+          "denied": "Arrêté : votre rôle ne permet pas de modifier cette alerte. Certaines des {total} alertes ont peut-être été marquées comme traitées.",
+          "gone": "Arrêté : une alerte n'existe plus. Certaines des {total} alertes ont peut-être été marquées comme traitées.",
+          "unavailable": "Arrêté : la connexion a été coupée ou le serveur a refusé. Certaines des {total} alertes ont peut-être été marquées comme traitées."
         }
       },
       "summary": "{count, plural, one {# alerte à traiter} other {# alertes à traiter}}",
