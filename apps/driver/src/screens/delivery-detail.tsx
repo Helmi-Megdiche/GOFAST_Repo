@@ -87,13 +87,10 @@ export function DeliveryDetail({ mission }: { mission: Mission }) {
         )}
         <p className="text-lg font-semibold">{`${apart(stop.street)}, ${apart(stop.delegation)}`}</p>
         {stop.note === null ? null : (
-          <p className="text-sm font-semibold">
-            {t("instructionLine", { note: apart(stop.note) })}
-          </p>
+          <p className="font-semibold">{t("instructionLine", { note: apart(stop.note) })}</p>
         )}
-        <CallButton mission={mission} />
-        <p className="pt-1 text-sm font-semibold">{t("navigate")}</p>
         <Directions mission={mission} />
+        <CallButton mission={mission} />
         {shared === null ? null : (
           <div className="flex flex-col gap-2 border-t border-line pt-3">
             <p id="recipient-position" className="text-sm font-semibold">

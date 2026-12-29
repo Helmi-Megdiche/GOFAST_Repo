@@ -9600,7 +9600,10 @@
       "noCash": "بدون تحصيل",
       "roundStop": "المحطة {position} من {total}، <name></name>",
       "beforeTomorrow": "غدًا، قبل <time></time>",
-      "beforeDay": "{day}، قبل <time></time>"
+      "beforeDay": "{day}، قبل <time></time>",
+      "navigate": "التنقل",
+      "chooseMap": "اختيار Google Maps أو Waze",
+      "navigateLabel": "التنقل، {route}"
     },
     "alert": {
       "title": "مهمة جديدة",
@@ -9644,7 +9647,6 @@
       "loading": "جارٍ تحميل المهمة…",
       "notFound": "هذه المهمة لم تعد موجودة.",
       "stop": "عنوان الاستلام",
-      "navigate": "التنقل",
       "parcelsTitle": "الطرود المطلوب استلامها",
       "cashTitle": "المبلغ عند الاستلام",
       "noCash": "لا يوجد",
@@ -9725,7 +9727,6 @@
       "title": "التسليم",
       "step": "الخطوة 2 من 2",
       "stop": "عنوان التسليم",
-      "navigate": "التنقل",
       "cashTitle": "المبلغ المطلوب تحصيله نقداً",
       "listTitle": "الطرود المطلوب تسليمها",
       "listLabel": "طرود التسليم",
