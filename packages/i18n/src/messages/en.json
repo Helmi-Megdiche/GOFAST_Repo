@@ -9944,7 +9944,8 @@
         "photoRefused": "The photo of the failed pickup was refused: the report was not recorded. Report it to operations.",
         "photoLost": "The photo of the failed pickup is no longer on the phone: the report was not recorded. Report it to operations."
       },
-      "noData": "No network. Your missions will show as soon as it is back."
+      "noData": "No network. Your missions will show as soon as it is back.",
+      "emptyTitle": "Sending"
     },
     "cash": {
       "title": "My cash",

@@ -9944,7 +9944,8 @@
         "photoRefused": "La photo de la collecte impossible a été refusée : la déclaration n'a pas été enregistrée. Signalez-le à l'exploitation.",
         "photoLost": "La photo de la collecte impossible n'est plus sur le téléphone : la déclaration n'a pas été enregistrée. Signalez-le à l'exploitation."
       },
-      "noData": "Pas de réseau. Vos missions s'affichent dès son retour."
+      "noData": "Pas de réseau. Vos missions s'affichent dès son retour.",
+      "emptyTitle": "Envois"
     },
     "cash": {
       "title": "Ma caisse",

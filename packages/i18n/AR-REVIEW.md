@@ -7324,6 +7324,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.offline.cashSub` | <ltr>{code}</ltr>، {time} | <ltr>{code}</ltr>, {time} | [ ] |
 | `driverApp.offline.cashTitle` | تسجيل مبلغ <amount></amount> | Encaissement <amount></amount> | [ ] |
 | `driverApp.offline.empty` | لا شيء في انتظار الإرسال. | Rien n'est en attente d'envoi. | [ ] |
+| `driverApp.offline.emptyTitle` | عمليات الإرسال | Envois | [ ] |
 | `driverApp.offline.failureTitle` | تعذّر التسليم <ltr>{code}</ltr> | Livraison impossible <ltr>{code}</ltr> | [ ] |
 | `driverApp.offline.keepOpen` | على iPhone، لا يتم الإرسال إلا عندما يكون __BRAND_DRIVER__ مفتوحًا. ابقَ في هذه الشاشة حتى نهاية الإرسال. | Sur iPhone, l'envoi se fait seulement quand __BRAND_DRIVER__ est ouvert. Restez sur cet écran jusqu'à la fin de l'envoi. | [ ] |
 | `driverApp.offline.listLabel` | الإجراءات المعلّقة | Actions en attente | [ ] |
