@@ -2499,7 +2499,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.result.assignedDelivery` | أُسند التسليم إلى {name} عبر الهاتف. | Livraison confiée à {name} par téléphone. | [ ] |
 | `backoffice.dispatch.result.offered` | أُرسل العرض إلى {name}، وينتظر ردّه. | Offre envoyée à {name}, en attente de sa réponse. | [ ] |
 | `backoffice.dispatch.retry` | إعادة المحاولة | Réessayer | [ ] |
-| `backoffice.dispatch.suggestions.cash` | النقد بحوزته <held></held>، السقف <ceiling></ceiling> | Espèces en main <held></held>, plafond <ceiling></ceiling> | [ ] |
+| `backoffice.dispatch.suggestions.cash` | النقد مع هذه المهمة <total></total>، السقف <ceiling></ceiling> | Espèces avec cette mission <total></total>, plafond <ceiling></ceiling> | [ ] |
 | `backoffice.dispatch.suggestions.details` | التفاصيل | Détails | [ ] |
 | `backoffice.dispatch.suggestions.detailsAria` | التفاصيل: {name} | Détails : {name} | [ ] |
 | `backoffice.dispatch.suggestions.first` | الأول في الترتيب | 1er du classement | [ ] |

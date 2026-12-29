@@ -3483,7 +3483,7 @@
         "toCall": "للاتصال",
         "details": "التفاصيل",
         "detailsAria": "التفاصيل: {name}",
-        "cash": "النقد بحوزته <held></held>، السقف <ceiling></ceiling>"
+        "cash": "النقد مع هذه المهمة <total></total>، السقف <ceiling></ceiling>"
       }
     },
     "drivers": {

@@ -3483,7 +3483,7 @@
         "toCall": "À appeler",
         "details": "Détails",
         "detailsAria": "Détails : {name}",
-        "cash": "Espèces en main <held></held>, plafond <ceiling></ceiling>"
+        "cash": "Espèces avec cette mission <total></total>, plafond <ceiling></ceiling>"
       }
     },
     "drivers": {

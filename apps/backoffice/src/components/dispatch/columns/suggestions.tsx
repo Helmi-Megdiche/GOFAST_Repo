@@ -150,7 +150,7 @@ function Driver({
           {cash ? (
             <Fact icon="cash">
               {s.rich("cash", {
-                held: () => <Money millimes={cash.held_millimes} />,
+                total: () => <Money millimes={cashTotal(cash)} />,
                 ceiling: () => <Money millimes={cash.ceiling_millimes} />,
               })}
             </Fact>
