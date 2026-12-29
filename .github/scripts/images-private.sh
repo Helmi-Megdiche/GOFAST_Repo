@@ -20,9 +20,9 @@ ask() { # package, then "login" or nothing -> the HTTP status of its tag list, 0
     answer=$(curl -sS --max-time 20 --retry 3 "$registry/token?service=ghcr.io&scope=repository:$repo:pull" 2> /dev/null) || { printf 000; return; }
   fi
   token=$(jq -r '.token // empty' <<< "$answer" 2> /dev/null) || token=""
-  # GHCR refuses a visitor the token itself when the package is private or missing.
+  # GHCR refuses a visitor the token itself: UNAUTHORIZED when the package is private, DENIED when it is missing (seen 29 Dec 2026).
   if [ -z "$token" ]; then
-    if jq -e '.errors[0].code == "DENIED"' <<< "$answer" > /dev/null 2>&1; then printf 403; else printf 000; fi
+    if jq -e '.errors[0].code | . == "DENIED" or . == "UNAUTHORIZED"' <<< "$answer" > /dev/null 2>&1; then printf 403; else printf 000; fi # MUT-refusal
     return
   fi
   printf 'header = "Authorization: Bearer %s"\n' "$token" \

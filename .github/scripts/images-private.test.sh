@@ -16,8 +16,10 @@ result() { # ok|bad, name
   return 0
 }
 
-# GHCR as seen on 28 Dec 2026: a visitor gets no token for a private or missing package (DENIED), and one for a public package.
+# GHCR as seen on 29 Dec 2026: a visitor gets a token for a public package only. The refusal is UNAUTHORIZED for a private package
+# that exists, DENIED for a missing one (on 28 Dec only DENIED had been seen: no private package existed yet).
 # PUBLIC and OWN are the packages anyone, or only the workflow, can read. DOWN=1: no answer. ODD=1: a token, then a 500.
+# LIMIT=1: no token, for a reason that says nothing about who can read the package.
 cat > "$TMP/bin/curl" <<'F'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$CALLS"
@@ -32,7 +34,10 @@ case "$url" in
       "") ok=" $PUBLIC " ;;
       *) ok="" ;;
     esac
-    case "$ok" in *" $name "*) echo '{"token":"t"}' ;; *) echo '{"errors":[{"code":"DENIED"}]}' ;; esac ;;
+    code=DENIED
+    case " $OWN " in *" $name "*) code=UNAUTHORIZED ;; esac
+    [ "${LIMIT:-}" != 1 ] || { ok=""; code=TOOMANYREQUESTS; }
+    case "$ok" in *" $name "*) echo '{"token":"t"}' ;; *) echo '{"errors":[{"code":"'"$code"'"}]}' ;; esac ;;
   */v2/*/tags/list*) [ "$in" = 'header = "Authorization: Bearer t"' ] && { [ "${ODD:-}" = 1 ] && printf 500 || printf 200; } || printf 401 ;;
 esac
 F
@@ -55,10 +60,12 @@ suite() { # script
   OWN="${FIVE/ p-x-caddy/}" run "$1" exist p-x; want "one is missing" 1 1
   DOWN=1 OWN="$FIVE" run "$1" exist p-x; want "no answer is not 'exists'" 1 5
   OWN="$FIVE" run "$1" private p-x; want "all five private" 0 0
+  OWN="" run "$1" private p-x; want "a missing package is not public" 0 0
   PUBLIC="$FIVE" run "$1" private p-x; want "all five public" 1 5
   PUBLIC=p-x-backoffice OWN="$FIVE" run "$1" private p-x; want "one is public" 1 1
   DOWN=1 OWN="$FIVE" run "$1" private p-x; want "no answer is not 'private'" 1 5
   ODD=1 PUBLIC="$FIVE" run "$1" private p-x; want "an odd answer is not 'private'" 1 5
+  LIMIT=1 OWN="$FIVE" run "$1" private p-x; want "a refusal for another reason is not 'private'" 1 5
   local p
   for p in "" P-x p--x "p x" p/x -p; do run "$1" private "$p"; want "prefix '$p'" 1 1; [ -s "$CALLS" ] && result bad "prefix '$p': GHCR was asked"; done
 }
@@ -104,6 +111,9 @@ twin prefix-unchecked '/# MUT-prefix$/d'
 twin missing-accepted '/# MUT-exist$/d'
 twin public-accepted 's/bad=1 ;; # MUT-public$/;;/'
 twin unclear-accepted 's/bad=1 ;; # MUT-unclear$/;;/'
+twin only-denied 's/ or \. == "UNAUTHORIZED"//'
+twin only-unauthorized 's/\. == "DENIED" or //'
+twin any-refusal 's/if jq -e .* # MUT-refusal$/if true; then printf 403; else printf 000; fi/'
 twin token-in-argument 's/| curl -sS --max-time 20 --retry 3 -K -/| curl -u "$IMAGES_USER:$IMAGES_TOKEN" -K -/'
 twin always-green 's/^exit "\$bad"$/exit 0/'
 [ "$bad_twins" = 0 ] || { echo "FAIL: $bad_twins twin(s) did not fail"; exit 1; }
