@@ -208,7 +208,7 @@ test("DR05 confirm on the detail: the order is read again as confirmed and the b
   await dialog(page).getByRole("button", { name: "Confirmer la commande" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Commande confirmée." })).toBeVisible();
   await expect(page.getByRole("button", { name: "Confirmer", exact: true })).toHaveCount(0);
-  await expect(page.locator("main")).toContainText("Confirmée");
+  await expect(page.locator("main").getByText("Confirmée", { exact: true }).first()).toBeVisible();
   expect(api.calls.filter((c) => c.method === "POST").map((c) => c.path)).toEqual([
     `/v1/orders/${ID_B}/confirm`,
   ]);

@@ -28,17 +28,25 @@ export function ViewChips<V extends string>({
   current,
   text,
   onPick,
+  inLine = false,
 }: {
   label: string;
   views: readonly V[];
   current: V;
   text: (view: V) => ReactNode;
   onPick: (view: V) => void;
+  /** Inside a FilterLine: the chips are tighter and wrap one by one with the other controls. */
+  inLine?: boolean;
 }) {
   return (
-    <div role="group" aria-label={label} className="flex flex-wrap gap-2">
+    <div role="group" aria-label={label} className={inLine ? "contents" : "flex flex-wrap gap-2"}>
       {views.map((view) => (
-        <Chip key={view} aria-pressed={current === view} onClick={() => onPick(view)}>
+        <Chip
+          key={view}
+          className={inLine ? "px-2!" : undefined}
+          aria-pressed={current === view}
+          onClick={() => onPick(view)}
+        >
           {text(view)}
         </Chip>
       ))}

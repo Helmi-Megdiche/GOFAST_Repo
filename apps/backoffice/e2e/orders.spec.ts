@@ -33,6 +33,7 @@ import {
   ORDER_RECEIVED,
   order,
 } from "./orders-fixtures";
+import { openDates, openStates } from "./filter-menus";
 
 // 26c-1 BO-03, DR03 (A02 list, A03 detail): read only, against a faked /v1. The fake answers are typed on the contract (orders-fixtures.ts).
 
@@ -72,7 +73,7 @@ for (const locale of LOCALES) {
       const t = messages[locale.code].backoffice.orders.list;
       await expect(page.getByLabel(t.offer, { exact: true })).toHaveValue("express");
       await expect(page.getByLabel(t.zone, { exact: true })).toHaveValue(ZONE_LAC);
-      await expect(page.getByLabel(t.zone, { exact: true }).locator("option")).toHaveCount(4);
+      await expect(page.getByLabel(t.zone, { exact: true }).locator("option")).toHaveCount(5);
       await expect(page.getByRole("button", { name: t.unassigned, exact: true })).toHaveAttribute(
         "aria-pressed",
         "true",
@@ -171,6 +172,7 @@ test("DR03 filters are written to the address and sent to the API; a new filter 
   await expect(page.getByRole("link", { name: "FG-R9XT-4MLA" })).toBeVisible();
   await page.getByRole("button", { name: "Suivant" }).click();
   await expect(page).toHaveURL(/cursor=cur-1/);
+  await openStates(page);
   await page.getByRole("button", { name: "Reçue", exact: true }).click();
   await expect(page).toHaveURL(/\/fr\/commandes\?status=received$/);
   await expect(page.getByRole("button", { name: "Reçue", exact: true })).toHaveAttribute(
@@ -179,6 +181,7 @@ test("DR03 filters are written to the address and sent to the API; a new filter 
   );
   await page.getByRole("button", { name: "Livrée", exact: true }).click();
   await expect(page).toHaveURL(/status=received&status=delivered$/);
+  await openDates(page);
   await page.getByLabel("Créée à partir du").fill("2026-12-01");
   await page.getByLabel("Numéro de suivi").fill("fg-7k4m-2qxp");
   await page.getByRole("button", { name: "Filtrer", exact: true }).click();
@@ -197,6 +200,7 @@ test("DR03 a filter in the address is read on arrival", async ({ page }) => {
   await page.goto(
     "/fr/commandes?status=delivered&status=canceled&from=2026-12-01&to=2026-12-09&tracking=FG-7K4M-2QXP",
   );
+  await openStates(page);
   await expect(page.getByRole("button", { name: "Livrée", exact: true })).toHaveAttribute(
     "aria-pressed",
     "true",
@@ -457,8 +461,12 @@ test("DR03 the detail shows parties, parcels, price lines and the history, newes
   await expect(history.first()).toContainText("En route");
   await expect(history.last()).toContainText("Reçue");
   // 26c-2: Cancel is the one action on the order (the fixture's cancel_option is withFee, the order is not `received`); no confirm or
-  // assign. ZB7: "Ajouter" adds a note.
-  await expect(main.getByRole("button")).toHaveText(["Annuler la commande", "Ajouter"]);
+  // assign. ZB7: "Ajouter" adds a note. BO10: "Étiquettes" opens the print step.
+  await expect(main.getByRole("button")).toHaveText([
+    "Étiquettes",
+    "Annuler la commande",
+    "Ajouter",
+  ]);
 });
 
 const printLink = (page: Page) => page.locator('main a[href^="/v1/parcel-labels"]');
@@ -470,9 +478,9 @@ for (const locale of LOCALES) {
     await fakeApi(page, { me: me("agent"), order: { status: 200, body: ORDER_A } });
     await page.goto(`/${locale.code}/commandes/${ID_A}`);
     const t = messages[locale.code].backoffice.orders.detail;
-    const link = page.getByRole("link", {
-      name: t.printLabelsOf.replace("{number}", "FG-R9XT-4MLA"),
-    });
+    const name = t.printLabelsOf.replace("{number}", "FG-R9XT-4MLA");
+    await page.getByRole("button", { name }).click();
+    const link = page.getByRole("link", { name });
     await expect(link).toHaveText(t.printLabels);
     await expect(link).toHaveAttribute(
       "href",
@@ -728,6 +736,7 @@ test("BO-03 typed dates and the focus survive a zone and a chip; Réinitialiser 
   const tracking = page.getByLabel("Numéro de suivi");
   const zones = page.getByLabel("Zone", { exact: true });
   const chip = page.getByRole("button", { name: "Sans livreur", exact: true });
+  await openDates(page);
   await from.fill("2026-12-01");
   await zones.focus();
   await zones.selectOption(ZONE_LAC);
@@ -770,7 +779,9 @@ test("DR03 customer service gets the zones of the filter from GET /v1/services",
     handlers: [catalogHandler],
   });
   await page.goto("/fr/commandes");
+  // The closed list reads "Zone"; open, its empty choice says what it gives.
   await expect(page.getByLabel("Zone", { exact: true }).locator("option")).toHaveText([
+    "Zone",
     "Toutes les zones",
     "Bardo, Tunis",
     "Cité El Khadra, Tunis",
@@ -803,7 +814,7 @@ test("BO-03 a zone of the address shows as chosen while the list loads, and when
   const unknown = "7a1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0bff";
   const zones = page.getByLabel("Zone", { exact: true });
   await page.goto(`/fr/commandes?zone=${unknown}`);
-  await expect(zones.locator("option")).toHaveCount(5);
+  await expect(zones.locator("option")).toHaveCount(6);
   await expect(zones).toHaveValue(unknown);
   await expect(zones.locator("option:checked")).toHaveText("Zone choisie, absente de la liste");
   // The answer never comes, and the frozen clock keeps the 10 s limit of the client from ending the wait.
@@ -1285,6 +1296,13 @@ test("ZB7 A03 a note still being sent during a confirm is not sent twice, and is
 const LABELS = messages.fr.backoffice.orders.list.labels;
 const printButton = (page: Page) =>
   page.locator("main").getByRole("button", { name: LABELS.button });
+const printStep = (page: Page) =>
+  page.getByRole("dialog").getByRole("button", { name: LABELS.print, exact: true });
+/** BO10: the button, then "Imprimer" in the step that asks the format. */
+async function printTicked(page: Page) {
+  await printButton(page).click();
+  await printStep(page).click();
+}
 const tick = (page: Page, number: string) =>
   page.getByRole("checkbox", { name: selectName("fr", number), exact: true });
 const tickPage = (page: Page) =>
@@ -1365,7 +1383,8 @@ test("ZB7 BO-08 the PDF holds exactly the ticked orders, across two pages", asyn
   await expect(tick(page, "FG-7K4M-2QXP")).toBeChecked();
   await expect(tick(page, "FG-R9XT-4MLA")).not.toBeChecked();
   const download = page.waitForEvent("download");
-  await printButton(page).evaluate((button: HTMLButtonElement) => {
+  await printButton(page).click();
+  await printStep(page).evaluate((button: HTMLButtonElement) => {
     button.click();
     button.click();
   });
@@ -1412,6 +1431,7 @@ test("ZB7 BO-08 'Tout désélectionner' empties the selection", async ({ page })
 test("ZB7 BO-08 changing a filter drops the selection, even once back", async ({ page }) => {
   await openLabels(page);
   await tick(page, "FG-R9XT-4MLA").check();
+  await openStates(page);
   const received = page.getByRole("button", { name: "Reçue", exact: true });
   await received.click();
   await expect(page).toHaveURL(/status=received/);
@@ -1437,7 +1457,7 @@ test("ZB7 BO-08 no more than 50 orders, and the list says so", async ({ page }) 
   await expect(tick(page, "FG-AAAA-0050")).toBeDisabled();
   await expect(tick(page, "FG-AAAA-0000")).toBeEnabled();
   const download = page.waitForEvent("download");
-  await printButton(page).click();
+  await printTicked(page);
   await download;
   expect(asked[0]!.getAll("order_id")).toHaveLength(50);
 });
@@ -1467,7 +1487,7 @@ for (const [name, reply, message, reread] of [
     const lists = () => api.calls.filter((c) => c.path === "/v1/orders").length;
     await tick(page, "FG-R9XT-4MLA").check();
     const before = lists();
-    await printButton(page).click();
+    await printTicked(page);
     await expect(page.locator("main").getByRole("alert")).toContainText(message);
     await expect(tick(page, "FG-R9XT-4MLA")).toBeChecked();
     if (reread) await expect.poll(lists).toBeGreaterThan(before);
@@ -1491,7 +1511,7 @@ test("ZB7 BO-08 the 409 stays said when the re-read unticks the order", async ({
     },
   });
   await tick(page, "FG-R9XT-4MLA").check();
-  await printButton(page).click();
+  await printTicked(page);
   await expect(tick(page, "FG-R9XT-4MLA")).toBeDisabled();
   await expect(tick(page, "FG-R9XT-4MLA")).not.toBeChecked();
   await expect(page.getByText(LABELS.errors.nothingToPrint)).toBeVisible();
@@ -1511,7 +1531,7 @@ test("ZB7 BO-08 a failure is said even when another order was ticked meanwhile",
     await route.fallback();
   });
   await tick(page, "FG-R9XT-4MLA").check();
-  await printButton(page).click();
+  await printTicked(page);
   await expect(page.getByRole("button", { name: LABELS.busy })).toBeVisible();
   await tick(page, "FG-7K4M-2QXP").check();
   release();
@@ -1526,7 +1546,7 @@ test("ZB7 BO-08 a 401 on the labels reads the session again", async ({ page }) =
     },
   });
   await tick(page, "FG-R9XT-4MLA").check();
-  await printButton(page).click();
+  await printTicked(page);
   await expect(page).toHaveURL(/\/fr\/connexion\?next=%2Fcommandes/);
 });
 

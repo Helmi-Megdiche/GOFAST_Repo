@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@fastgo/i18n";
@@ -9,7 +9,6 @@ import {
   Button,
   Card,
   Chip,
-  Field,
   Input,
   Ltr,
   PageHeader,
@@ -54,6 +53,7 @@ import {
   type InvoiceView,
 } from "@/lib/invoices-filters";
 import { canIssueDrafts } from "@/lib/invoice-drafts";
+import { FilterError, FilterLine, FilterReset } from "../filter-line";
 import { useSession } from "../session";
 import { DraftList } from "./draft-list";
 import { IssueMonth } from "./issue-month";
@@ -147,6 +147,8 @@ function FilterBar({
   onChange: (next: InvoiceFilters) => void;
 }) {
   const t = useTranslations("backoffice.invoices");
+  const hintId = useId();
+  const errorId = useId();
   const [text, setText] = useState(filters.number);
   // The field follows the address (a chip or a reset changes it); what is typed is only sent on Search.
   const [seen, setSeen] = useState(filters.number);
@@ -159,9 +161,10 @@ function FilterBar({
     event.preventDefault();
     if (!invalid) onChange(withNumber(filters, text));
   };
+  const numberForm = filters.view !== "credit" && filters.view !== "draft";
   return (
-    <Card as="section" aria-label={t("filtersLabel")} className="flex flex-col gap-3">
-      <div role="group" aria-label={t("viewsLabel")} className="flex flex-wrap gap-2">
+    <FilterLine label={t("filtersLabel")}>
+      <div role="group" aria-label={t("viewsLabel")} className="contents">
         {INVOICE_VIEWS.filter(
           // "Refused by TTN" only when there is something in it (or it is the view on screen).
           (view) =>
@@ -171,6 +174,7 @@ function FilterBar({
         ).map((view) => (
           <Chip
             key={view}
+            className="px-2!"
             aria-pressed={filters.view === view}
             onClick={() => onChange(withView(filters, view))}
           >
@@ -179,8 +183,10 @@ function FilterBar({
         ))}
       </div>
       {filters.view === "credit" ? (
-        <Field label={t("credit.statusLabel")} className="max-w-xs">
+        <div className="w-44">
           <Select
+            aria-label={t("credit.statusLabel")}
+            className="h-9! text-xs!"
             value={filters.credit ?? ""}
             onChange={(e) =>
               onChange(withCredit(filters, (e.target.value || null) as CreditNoteStatus | null))
@@ -193,35 +199,40 @@ function FilterBar({
               </option>
             ))}
           </Select>
-        </Field>
-      ) : filters.view === "draft" ? null : (
-        <form onSubmit={submit} noValidate className="flex flex-wrap items-end gap-2">
-          <Field
-            label={t("numberLabel")}
-            hint={t("numberHint")}
-            error={invalid ? t("numberInvalid") : undefined}
-            className="w-full max-w-xs"
-          >
+        </div>
+      ) : null}
+      {numberForm ? (
+        <form onSubmit={submit} noValidate className="contents">
+          <div className="w-40">
             <Input
               dir="ltr"
               autoComplete="off"
               spellCheck={false}
               placeholder="FAC-2026-0000001"
+              aria-label={t("numberLabel")}
+              aria-describedby={invalid ? `${hintId} ${errorId}` : hintId}
+              invalid={invalid}
+              title={t("numberHint")}
+              className="h-9! text-xs!"
               value={text}
               onChange={(e) => setText(e.target.value)}
             />
-          </Field>
-          <Button type="submit" variant="secondary" disabled={invalid}>
+          </div>
+          <span id={hintId} className="sr-only">
+            {t("numberHint")}
+          </span>
+          <Button type="submit" size="sm" variant="secondary" disabled={invalid}>
             {t("search")}
           </Button>
           {filters.number ? (
-            <Button type="button" variant="ghost" onClick={() => onChange(withNumber(filters, ""))}>
+            <FilterReset iconOnly onReset={() => onChange(withNumber(filters, ""))}>
               {t("reset")}
-            </Button>
+            </FilterReset>
           ) : null}
+          {invalid ? <FilterError id={errorId}>{t("numberInvalid")}</FilterError> : null}
         </form>
-      )}
-    </Card>
+      ) : null}
+    </FilterLine>
   );
 }
 

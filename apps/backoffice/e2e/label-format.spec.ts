@@ -64,10 +64,31 @@ async function open(page: Page, path: string) {
   return asked;
 }
 
-async function printFromList(page: Page) {
+const openStep = (page: Page, locale: "fr" | "ar" | "en" = "fr") =>
+  page
+    .locator("main")
+    .getByRole("button", {
+      name: messages[locale].backoffice.orders.list.labels.button,
+    })
+    .first()
+    .click();
+const orderStep = (page: Page, locale: "fr" | "ar" | "en" = "fr") =>
+  page
+    .getByRole("button", {
+      name: messages[locale].backoffice.orders.detail.printLabelsOf.replace(
+        "{number}",
+        "FG-R9XT-4MLA",
+      ),
+    })
+    .click();
+
+/** Ticks one order, opens the print step, leaves the format as `choose` sets it, and makes the file. */
+async function printFromList(page: Page, choose?: () => Promise<void>) {
   await page.getByRole("checkbox", { name: /FG-R9XT-4MLA/ }).check();
+  await openStep(page);
+  await choose?.();
   const file = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Imprimer les étiquettes" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Imprimer", exact: true }).click();
   await file;
 }
 
@@ -75,16 +96,16 @@ test("PRO-06 BO-08: the choice made on the list reaches the three label buttons 
   page,
 }) => {
   const asked = await open(page, "/fr/commandes");
-  await expect(format(page)).toHaveValue("a6");
-  await printFromList(page);
+  await printFromList(page, () => expect(format(page)).toHaveValue("a6"));
+  await openStep(page);
   await format(page).selectOption("thermal");
   await expect(page.getByText("choisissez le papier 100 × 150 mm")).toBeVisible();
   await page.reload();
-  await expect(format(page)).toHaveValue("thermal");
-  await printFromList(page);
+  await printFromList(page, () => expect(format(page)).toHaveValue("thermal"));
   expect(asked).toEqual(["a6", "thermal"]);
 
   await page.goto(`/fr/commandes/${ID_A}`);
+  await orderStep(page);
   await expect(format(page)).toHaveValue("thermal");
   await expect(orderLink(page)).toHaveAttribute(
     "href",
@@ -114,6 +135,11 @@ for (const locale of LOCALES)
         ["parcel", `/colis/${P1}`],
       ] as const) {
         await open(page, `/${locale.code}${path}`);
+        if (name === "list") {
+          await page.getByRole("checkbox").nth(1).check();
+          await openStep(page, locale.code);
+        }
+        if (name === "order") await orderStep(page, locale.code);
         const select = page.getByLabel(messages[locale.code].backoffice.orders.list.labels.format, {
           exact: true,
         });
