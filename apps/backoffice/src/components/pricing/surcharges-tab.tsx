@@ -24,6 +24,7 @@ import { RequestDialog, type RequestTarget } from "../settings/request-dialog";
 import { useSettingName } from "../settings/shared";
 import { useStepWith } from "../use-step";
 import { useForbidden } from "./use-forbidden";
+import { useFocusBack } from "../use-focus-back";
 
 /** The technical bounds of a surcharge value (contract `SurchargeSettingName`). */
 const BOUNDS = {
@@ -41,6 +42,7 @@ export function SurchargesTab({ onForbidden }: { onForbidden: () => void }) {
   const [version, setVersion] = useState(0);
   const { answer, reload } = useRead(fetchSurcharges, `surcharges:${version}`);
   useForbidden(answer, onForbidden);
+  const focusBack = useFocusBack(answer?.status === "ok");
   const [switching, setSwitching] = useState<Surcharge | null>(null);
   const [asking, setAsking] = useState<RequestTarget | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -51,11 +53,16 @@ export function SurchargesTab({ onForbidden }: { onForbidden: () => void }) {
     setNotice(message);
     setVersion((n) => n + 1);
   };
+  const backToSwitch = ({ code }: Surcharge) =>
+    focusBack({ opener: `[data-focus="switch:${code}"]`, card: `[data-surcharge="${code}"]` });
   const close = () => {
     const stale = step.error !== null;
     step.setError(null);
+    if (stale) {
+      if (switching) backToSwitch(switching);
+      changed(null);
+    }
     setSwitching(null);
-    if (stale) changed(null);
   };
   async function confirm(to: Surcharge) {
     const active = !to.active;
@@ -63,6 +70,7 @@ export function SurchargesTab({ onForbidden }: { onForbidden: () => void }) {
       switchSurcharge(client, to.code, active),
     );
     if (!done) return;
+    backToSwitch(to);
     setSwitching(null);
     changed(t(active ? "doneOn" : "doneOff"));
   }
@@ -131,6 +139,11 @@ export function SurchargesTab({ onForbidden }: { onForbidden: () => void }) {
       <RequestDialog
         target={asking}
         onClose={(sent, stale) => {
+          if ((sent || stale) && asking)
+            focusBack({
+              opener: `[data-focus="ask:${asking.setting}"]`,
+              card: `[data-surcharge="${asking.setting.split("_")[0]}"]`,
+            });
           setAsking(null);
           if (sent) changed(request("done"));
           else if (stale) changed(null);
@@ -188,6 +201,7 @@ function SurchargeCard({
                 size="sm"
                 variant="ghost"
                 className="self-end"
+                data-focus={`ask:${value.setting}`}
                 aria-label={t("askOf", { name: settingName(value.setting) })}
                 onClick={() => onAsk(value)}
               >
@@ -209,6 +223,7 @@ function SurchargeCard({
             fullWidth
             disabled={blocked}
             aria-describedby={blocked ? `${id}-missing` : undefined}
+            data-focus={`switch:${surcharge.code}`}
             aria-label={t(surcharge.active ? "switchOffOf" : "switchOnOf", { name })}
             onClick={onSwitch}
           >

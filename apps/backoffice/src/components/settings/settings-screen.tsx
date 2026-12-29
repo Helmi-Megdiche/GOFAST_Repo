@@ -7,6 +7,7 @@ import { Alert, PageHeader, Tabs } from "@fastgo/ui";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { canApproveChange, canAskChange, canReadSettings, parseChangeView } from "@/lib/settings";
 import { useRole } from "../merchants/shared";
+import { useFocusBack } from "../use-focus-back";
 import { ForbiddenPage } from "../orders/read-states";
 import { RequestDialog, type RequestTarget } from "./request-dialog";
 import { RequestsTab } from "./requests-tab";
@@ -24,8 +25,9 @@ export function SettingsScreen() {
   const [asking, setAsking] = useState<RequestTarget | null>(null);
   // Bumped after a change, so both tabs read again.
   const [version, setVersion] = useState(0);
-  // The line whose request just closed: its "Modifier" takes the focus back once the values are read again.
-  const [back, setBack] = useState<string | null>(null);
+  // The values tab says whether they are read: the request dialog stands outside it.
+  const [read, setRead] = useState(false);
+  const focusBack = useFocusBack(read);
   if (!role || !canReadSettings(role)) return <ForbiddenPage />;
 
   const view = parseChangeView(params.get("demandes"));
@@ -48,8 +50,7 @@ export function SettingsScreen() {
             content: (
               <ValuesTab
                 version={version}
-                focus={back}
-                onFocused={() => setBack(null)}
+                onRead={setRead}
                 onAsk={
                   canAskChange(role)
                     ? (target) => {
@@ -83,7 +84,14 @@ export function SettingsScreen() {
       <RequestDialog
         target={asking}
         onClose={(sent, stale) => {
-          if ((sent || stale) && asking) setBack(asking.setting);
+          if ((sent || stale) && asking) {
+            const opener = `li[data-setting="${asking.setting}"] button`;
+            const group = document.querySelector(opener)?.closest("[data-group]");
+            focusBack({
+              opener,
+              card: group ? `[data-group="${group.getAttribute("data-group")}"]` : null,
+            });
+          }
           setAsking(null);
           if (sent) changed(t("request.done"));
           else if (stale) changed(null);

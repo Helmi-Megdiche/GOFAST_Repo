@@ -59,6 +59,7 @@ import { useAddressFilters } from "../use-address-filters";
 import { ApproveDialog, ContractTable, NewContract } from "./contracts";
 import { PayoutTable } from "./payout-table";
 import { LINK, SectionCard, useRole } from "./shared";
+import { useFocusBack } from "../use-focus-back";
 
 /**
  * A11 (BO-10, DR12): one customer, merchant or private. The head (call, "Modifier" DR13), the key figures, then by role the tabs, in the
@@ -444,6 +445,7 @@ function Conditions({
   );
   const [approving, setApproving] = useState<Contract | null>(null);
   const [notice, setNotice] = useState<"created" | "approved" | null>(null);
+  const focusBack = useFocusBack(answer?.status === "ok");
   if (!role) return null;
   return (
     <>
@@ -488,6 +490,11 @@ function Conditions({
       <ApproveDialog
         contract={approving}
         onClose={(approved, stale) => {
+          if ((approved || stale) && approving)
+            focusBack({
+              opener: `[data-focus="approve:${approving.id}"]`,
+              card: '[aria-labelledby="conditions-title"]',
+            });
           setApproving(null);
           if (approved) setNotice("approved");
           if (approved || stale) onStep();
