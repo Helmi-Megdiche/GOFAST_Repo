@@ -1,11 +1,14 @@
 import { useRef, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
-import { Alert, Badge, Button, Icon, Ltr } from "@fastgo/ui";
+import { Alert, Badge, Icon, Ltr } from "@fastgo/ui";
+import { BackArrow, TitleBar } from "@/components/title-bar";
+import { BigButton } from "@/components/big-button";
+import { FootLink, STEP_BODY, StepFoot } from "@/components/step-foot";
 import { DeliveryGate } from "@/components/delivery-gate";
 import { useLeft } from "@/components/use-left";
 import { useMissions } from "@/components/missions-provider";
-import { BackLink, RefusalAlert, StepHeading } from "@/components/pickup-parts";
+import { RefusalAlert } from "@/components/pickup-parts";
 import { apart } from "@/lib/apart";
 import type { Mission, MissionRefusal, ProofPosition, ProofRefusal } from "@/lib/data";
 import { checkOfflineProof } from "@/lib/delivery-proof";
@@ -18,7 +21,7 @@ const CODE_LENGTH = 4;
 /** R403: the position of a code proof is best effort: one short try. */
 const BEST_EFFORT_POSITION_MS = 3000;
 const KEY =
-  "flex h-15 cursor-pointer items-center justify-center rounded-lg border border-line bg-surface font-mono text-2xl font-semibold text-ink disabled:cursor-not-allowed disabled:opacity-50";
+  "flex h-15 cursor-pointer items-center justify-center rounded-lg border border-line bg-surface font-mono text-2xl font-semibold text-ink disabled:cursor-not-allowed disabled:opacity-50 [@media(max-height:45rem)]:h-12! [@media(max-height:45rem)]:min-h-12!";
 
 type Message =
   | { kind: "wrong"; left: number | null }
@@ -180,17 +183,20 @@ export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: st
   const name = mission.delivery.name;
   const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
   const off = busy || blocked;
+  // On a short phone (640 px) the boxes and the keys are 48 px high, so the last row stays above the action.
   return (
     <form
       onSubmit={(event) => void submit(event)}
       noValidate
-      className="flex flex-col gap-5 px-4 py-4"
+      className={`${STEP_BODY} [@media(max-height:45rem)]:gap-3!`}
     >
-      <BackLink to={detail}>{td("title")}</BackLink>
-      <div className="flex items-center justify-between gap-2">
-        <StepHeading focusKey="code">{t("title")}</StepHeading>
-        {message?.kind === "cannotCheck" ? <Badge tone="warning">{t("offline")}</Badge> : null}
-      </div>
+      <TitleBar
+        focusKey="code"
+        back={<BackArrow to={detail} label={td("title")} />}
+        end={message?.kind === "cannotCheck" ? <Badge tone="warning">{t("offline")}</Badge> : null}
+      >
+        {t("title")}
+      </TitleBar>
       {item === undefined ? null : (
         <p className="text-sm text-muted">
           {t.rich("parcel", { barcode: item.barcode, ltr: (c) => <Ltr mono>{c}</Ltr> })}
@@ -198,46 +204,34 @@ export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: st
       )}
       <p>{name === null ? t("ask") : t("askNamed", { name: apart(name) })}</p>
 
-      <div dir="ltr" className="flex justify-center gap-2.5">
+      {/* The boxes show what is typed; the field lies over them, for a real keyboard and a screen reader. The keys are below, so the
+          phone's own keyboard stays closed. */}
+      <label
+        dir="ltr"
+        className="relative flex justify-center gap-2.5 self-center rounded-lg has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-orange-dark"
+      >
+        <span className="sr-only">{t("inputLabel")}</span>
+        <input
+          value={code}
+          disabled={off}
+          inputMode="none"
+          pattern="[0-9]*"
+          autoComplete="off"
+          onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, CODE_LENGTH))}
+          className="absolute inset-0 size-full opacity-0"
+        />
         {Array.from({ length: CODE_LENGTH }, (_, index) => (
           <span
             key={index}
             aria-hidden="true"
-            className={`flex h-16 w-14 items-center justify-center rounded-lg border-[1.5px] bg-surface font-mono text-2xl text-ink ${
+            className={`flex h-16 w-14 [@media(max-height:45rem)]:h-12 items-center justify-center rounded-lg border-[1.5px] bg-surface font-mono text-2xl text-ink ${
               index === code.length && !blocked ? "border-2 border-orange" : "border-field-border"
             }`}
           >
             {code[index] ?? ""}
           </span>
         ))}
-      </div>
-      <label className="flex flex-col gap-1 text-sm font-semibold">
-        {t("inputLabel")}
-        <input
-          dir="ltr"
-          value={code}
-          disabled={off}
-          inputMode="numeric"
-          pattern="[0-9]*"
-          autoComplete="off"
-          onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, CODE_LENGTH))}
-          className="h-12 rounded-lg border-[1.5px] border-field-border bg-surface px-3 font-mono text-lg font-normal tracking-widest text-ink"
-        />
       </label>
-
-      {message === null ? null : message.kind === "refusal" ? (
-        <RefusalAlert reason={message.reason} />
-      ) : (
-        <Alert tone="error" className="text-start">
-          {message.kind === "wrong"
-            ? message.left === null
-              ? t("wrongNoCount")
-              : t.rich("wrong", { count: message.left, ltr: (c) => <Ltr>{c}</Ltr> })
-            : message.kind === "held"
-              ? to("proofFirst")
-              : t(message.kind)}
-        </Alert>
-      )}
 
       <div role="group" aria-label={t("keypad")} dir="ltr" className="grid grid-cols-3 gap-2">
         {keys.map((digit) => (
@@ -265,19 +259,26 @@ export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: st
         </button>
       </div>
 
-      <Button type="submit" size="lg" fullWidth disabled={code.length !== CODE_LENGTH || off}>
-        {busy ? t("sending") : t("submit")}
-      </Button>
-      {/* At the cash-on-delivery level, and once locked, the screen behind it asks an agent first (R401). */}
-      <Button
-        as={Link}
-        to={`${detail}/remise/${parcelId}/photo`}
-        size="lg"
-        fullWidth
-        variant="secondary"
-      >
-        {t("noCode")}
-      </Button>
+      <StepFoot>
+        {message === null ? null : message.kind === "refusal" ? (
+          <RefusalAlert reason={message.reason} />
+        ) : (
+          <Alert tone="error" className="text-start">
+            {message.kind === "wrong"
+              ? message.left === null
+                ? t("wrongNoCount")
+                : t.rich("wrong", { count: message.left, ltr: (c) => <Ltr>{c}</Ltr> })
+              : message.kind === "held"
+                ? to("proofFirst")
+                : t(message.kind)}
+          </Alert>
+        )}
+        <BigButton type="submit" disabled={code.length !== CODE_LENGTH || off}>
+          {busy ? t("sending") : t("submit")}
+        </BigButton>
+        {/* At the cash-on-delivery level, and once locked, the screen behind it asks an agent first (R401). */}
+        <FootLink to={`${detail}/remise/${parcelId}/photo`}>{t("noCode")}</FootLink>
+      </StepFoot>
     </form>
   );
 }

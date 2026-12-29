@@ -202,7 +202,7 @@ test.describe("LIV-01 guard", () => {
     await expect(page).toHaveURL(`/fr/connexion?next=${encodeURIComponent("/profil")}`);
     await typePin(page, GOOD_PIN);
     await expect(page).toHaveURL(/\/fr\/profil$/);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(SAMI.firstName);
+    await expect(page.getByRole("heading", { level: 2, name: SAMI.firstName })).toBeVisible();
   });
 
   for (const [name, next] of [

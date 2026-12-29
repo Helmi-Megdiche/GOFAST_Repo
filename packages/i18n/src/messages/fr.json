@@ -9639,7 +9639,7 @@
     "retry": "Réessayer",
     "pickup": {
       "title": "Collecte",
-      "step": "Étape 1 sur 2 : collecte",
+      "step": "Étape 1 sur 2",
       "back": "Retour aux missions",
       "loading": "Chargement de la mission…",
       "notFound": "Cette mission n'existe plus.",
@@ -9723,7 +9723,7 @@
     },
     "delivery": {
       "title": "Livraison",
-      "step": "Étape 2 sur 2 : livraison",
+      "step": "Étape 2 sur 2",
       "stop": "Lieu de livraison",
       "navigate": "Naviguer",
       "cashTitle": "À encaisser en espèces",
@@ -9733,8 +9733,6 @@
       "handedOver": "Remis",
       "pendingCheck": "Contrôle final en attente",
       "failed": "Non remis",
-      "hand": "Remettre",
-      "handFor": "Remettre le colis {barcode}",
       "fail": "Livraison impossible",
       "allSettled": "Tous les colis sont traités.",
       "pendingTitle": "Contrôle final en attente",
@@ -9763,7 +9761,8 @@
       "sharedRouteWaze": "Itinéraire Waze vers la position partagée par le destinataire",
       "pendingFailure": "Échec à envoyer",
       "pendingFailureTitle": "Échec en attente d'envoi",
-      "pendingFailureBody": "Colis déclarés non remis : <ltr>{count}</ltr>. La déclaration partira dès que l'envoi sera possible."
+      "pendingFailureBody": "Colis déclarés non remis : <ltr>{count}</ltr>. La déclaration partira dès que l'envoi sera possible.",
+      "hand": "Remettre"
     },
     "code": {
       "title": "Code de remise",
@@ -9943,7 +9942,8 @@
         "photoRefused": "La photo de la collecte impossible a été refusée : la déclaration n'a pas été enregistrée. Signalez-le à l'exploitation.",
         "photoLost": "La photo de la collecte impossible n'est plus sur le téléphone : la déclaration n'a pas été enregistrée. Signalez-le à l'exploitation."
       },
-      "noData": "Pas de réseau. Vos missions s'affichent dès son retour."
+      "noData": "Pas de réseau. Vos missions s'affichent dès son retour.",
+      "emptyTitle": "Envois"
     },
     "cash": {
       "title": "Ma caisse",
@@ -10149,8 +10149,7 @@
       "sending": "Envoi en cours",
       "closed": "La livraison n'est plus en cours : la conversation est fermée.",
       "stale": "Les messages ne sont peut-être pas à jour. Nouvel essai en cours.",
-      "notice": "Nouveau message du client, commande <code></code>",
-      "read": "Lire",
+      "notice": "Nouveau message du client",
       "error": {
         "required": "Écrivez un message.",
         "failed": "Message non envoyé. Vérifiez votre réseau, puis réessayez.",

@@ -84,7 +84,7 @@ describe("LIV-11 the unavailable days", () => {
 
   it("LIV-11 the arrow waits for the answer; a planning opened by the phone's Back reads after it", async () => {
     await open();
-    const back = () => host.querySelector<HTMLElement>("header a")!;
+    const back = () => host.querySelector<HTMLElement>("a[aria-label]")!;
     const answer = await save();
     expect(back().getAttribute("aria-disabled")).toBe("true");
     await act(async () => back().click());

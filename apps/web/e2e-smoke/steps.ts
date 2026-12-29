@@ -233,7 +233,7 @@ export function daySteps(team: () => Team) {
     await page.goto(`${DRIVER_URL}/fr/missions/${mission.id}`);
     await page.getByRole("button", { name: app.pickup.arrive }).click();
     const barcode = mission.parcels.items[0]!.barcode;
-    await page.getByRole("link", { name: fill(app.delivery.handFor, { barcode }) }).click();
+    await page.getByRole("link", { name: barcode }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(app.code.title);
     return mission;
   }

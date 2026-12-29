@@ -2,16 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { useNavigate } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { Alert, Button, Field, Icon, Input, Ltr } from "@fastgo/ui";
+import { BackArrow, TitleBar } from "@/components/title-bar";
+import { BigButton } from "@/components/big-button";
+import { STEP_BODY, StepFoot } from "@/components/step-foot";
 import { useMissions } from "@/components/missions-provider";
 import { useLeft } from "@/components/use-left";
 import { afterCash } from "./cash-entry";
-import {
-  BackLink,
-  MissionGate,
-  RefusalAlert,
-  StepHeading,
-  useRouteMission,
-} from "@/components/pickup-parts";
+import { MissionGate, RefusalAlert, useRouteMission } from "@/components/pickup-parts";
 import type { Mission, MissionRefusal } from "@/lib/data";
 import { createScanner, type ScannerPort, type ScannerStart } from "@/lib/scanner";
 import { serverClock } from "@/lib/server-clock";
@@ -222,31 +219,18 @@ export function ScanStep({
           : null;
 
   return (
-    <div className="flex flex-col gap-5 px-4 py-4">
-      <BackLink to={`/${locale}/missions/${mission.id}`}>{t("title")}</BackLink>
-      <StepHeading focusKey={confirming ? "confirm" : "scan"}>
+    <div className={STEP_BODY}>
+      <TitleBar
+        focusKey={confirming ? "confirm" : "scan"}
+        back={<BackArrow to={`/${locale}/missions/${mission.id}`} label={t("title")} />}
+      >
         {confirming ? t("partialTitle") : t("heading")}
-      </StepHeading>
+      </TitleBar>
 
       {confirming ? (
-        <div className="flex flex-col gap-4">
-          <Alert tone="warning" className="text-start">
-            {t.rich("partialBody", { count: missing, ltr: (chunks) => <Ltr>{chunks}</Ltr> })}
-          </Alert>
-          {refusal === null ? null : <RefusalAlert reason={refusal} />}
-          <Button size="lg" fullWidth disabled={busy} onClick={() => void send()}>
-            {t("partialConfirm")}
-          </Button>
-          <Button
-            size="lg"
-            fullWidth
-            variant="secondary"
-            disabled={busy}
-            onClick={() => setConfirming(false)}
-          >
-            {t("partialBack")}
-          </Button>
-        </div>
+        <Alert tone="warning" className="text-start">
+          {t.rich("partialBody", { count: missing, ltr: (chunks) => <Ltr>{chunks}</Ltr> })}
+        </Alert>
       ) : (
         <>
           <p role="status" className="font-semibold">
@@ -310,18 +294,29 @@ export function ScanStep({
               {noteText}
             </Alert>
           )}
-          {refusal === null ? null : <RefusalAlert reason={refusal} />}
+        </>
+      )}
 
-          <Button
-            size="lg"
-            fullWidth
+      <StepFoot>
+        {refusal === null ? null : <RefusalAlert reason={refusal} />}
+        {confirming ? (
+          <>
+            <BigButton disabled={busy} onClick={() => void send()}>
+              {t("partialConfirm")}
+            </BigButton>
+            <BigButton variant="secondary" disabled={busy} onClick={() => setConfirming(false)}>
+              {t("partialBack")}
+            </BigButton>
+          </>
+        ) : (
+          <BigButton
             disabled={scanned.length === 0 || busy}
             onClick={() => (missing > 0 ? setConfirming(true) : void send())}
           >
             {t("confirm")}
-          </Button>
-        </>
-      )}
+          </BigButton>
+        )}
+      </StepFoot>
     </div>
   );
 }

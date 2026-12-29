@@ -2,16 +2,13 @@ import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "r
 import { useNavigate } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { FAILURE_REASONS, type FailureReason } from "@fastgo/domain";
-import { Alert, Button, Field, Icon, RadioCard, Textarea } from "@fastgo/ui";
+import { Alert, Field, Icon, RadioCard, Textarea } from "@fastgo/ui";
+import { BackArrow, TitleBar } from "@/components/title-bar";
+import { BigButton } from "@/components/big-button";
+import { STEP_BODY, StepFoot } from "@/components/step-foot";
 import { useMissions } from "@/components/missions-provider";
 import { useLeft } from "@/components/use-left";
-import {
-  BackLink,
-  MissionGate,
-  RefusalAlert,
-  StepHeading,
-  useRouteMission,
-} from "@/components/pickup-parts";
+import { MissionGate, RefusalAlert, useRouteMission } from "@/components/pickup-parts";
 import type { Mission, MissionRefusal } from "@/lib/data";
 import type { Outcome } from "@/lib/delivery-sender";
 import { PHOTO_ACCEPT, preparePhoto } from "@/lib/photo";
@@ -189,13 +186,13 @@ export function FailForm({
 
   const noteError = problem?.kind === "note";
   return (
-    <form
-      onSubmit={(event) => void submit(event)}
-      noValidate
-      className="flex flex-col gap-5 px-4 py-4"
-    >
-      <BackLink to={`/${locale}/missions/${mission.id}`}>{tp("title")}</BackLink>
-      <StepHeading>{t("title")}</StepHeading>
+    <form onSubmit={(event) => void submit(event)} noValidate className={STEP_BODY}>
+      <TitleBar
+        focusKey="fail"
+        back={<BackArrow to={`/${locale}/missions/${mission.id}`} label={tp("title")} />}
+      >
+        {t("title")}
+      </TitleBar>
 
       <fieldset className="flex flex-col gap-2">
         <legend className="pb-2 font-semibold">{t("why")}</legend>
@@ -261,29 +258,31 @@ export function FailForm({
         )}
       </div>
 
-      {problem === null ? null : (
-        <div ref={problemRef} tabIndex={-1} className="outline-none">
-          {problem.kind === "refusal" ? (
-            <RefusalAlert reason={problem.reason} />
-          ) : (
-            <Alert tone="error" className="text-start">
-              {problem.kind === "noRoom"
-                ? to("noRoom")
-                : problem.kind === "photo"
-                  ? t(problem.key)
-                  : problem.kind === "reason"
-                    ? t("reasonMissing")
-                    : problem.kind === "photoMissing"
-                      ? t("photoMissing")
-                      : tp("refusal.reasonNoteRequired")}
-            </Alert>
-          )}
-        </div>
-      )}
+      <StepFoot>
+        {problem === null ? null : (
+          <div ref={problemRef} tabIndex={-1} className="outline-none">
+            {problem.kind === "refusal" ? (
+              <RefusalAlert reason={problem.reason} />
+            ) : (
+              <Alert tone="error" className="text-start">
+                {problem.kind === "noRoom"
+                  ? to("noRoom")
+                  : problem.kind === "photo"
+                    ? t(problem.key)
+                    : problem.kind === "reason"
+                      ? t("reasonMissing")
+                      : problem.kind === "photoMissing"
+                        ? t("photoMissing")
+                        : tp("refusal.reasonNoteRequired")}
+              </Alert>
+            )}
+          </div>
+        )}
 
-      <Button type="submit" size="lg" fullWidth disabled={busy || preparing}>
-        {busy ? t("sending") : locked ? tp("retry") : t("send")}
-      </Button>
+        <BigButton type="submit" disabled={busy || preparing}>
+          {busy ? t("sending") : locked ? tp("retry") : t("send")}
+        </BigButton>
+      </StepFoot>
     </form>
   );
 }

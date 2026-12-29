@@ -264,7 +264,7 @@ for (const locale of LOCALES) {
       page,
     }) => {
       await openCash(page, locale);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText(t.cash.emptyTitle);
+      await expect(page.getByRole("heading", { level: 2 })).toHaveText(t.cash.emptyTitle);
       expect(await devCash(page, { method: "addLine", args: [74_000, "delivery"] })).toBe(true);
       expect(await devCash(page, { method: "addLine", args: [106_000, "pickup"] })).toBe(true);
       await page.reload();

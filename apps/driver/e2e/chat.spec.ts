@@ -3,7 +3,6 @@ import { FIXTURE_MISSIONS } from "../src/lib/data/fixtures/missions";
 import {
   LOCALES,
   checkScreen,
-  fill,
   goOnDuty,
   putMissions,
   signIn,
@@ -48,24 +47,25 @@ async function start(page: Page, locale: LocaleCase) {
 
 for (const locale of LOCALES) {
   const t = text(locale.code).chat;
-  const notice = fill(t.notice, {}).replace(/\s*$/, "");
   const badge = (count: number) => t.unread.replace("<count></count>", String(count));
 
   test.describe(`XC4 chat with the customer (${locale.code})`, () => {
-    test("ESP-07 notice on another screen, the chat, a message sent, unread cleared, text stays text", async ({
+    test("ESP-07 notice on the missions, not on a step, the chat, a message sent, unread cleared, text stays text", async ({
       page,
     }) => {
       await start(page, locale);
-      const toast = page.getByRole("status").filter({ hasText: notice });
-      await expect(toast).toContainText(MIS2!.trackingCode);
+      const toast = page.getByRole("link", { name: t.notice });
+      await expect(toast).toContainText("1");
       await checkScreen(page, locale, "chat-notice");
 
       await page.goto(`/${locale.code}/missions/mis-2`);
       const button = page.getByRole("link", { name: new RegExp(t.open) });
       await expect(button).toContainText(badge(1));
       await checkScreen(page, locale, "chat-button");
+      await expect(toast).toHaveCount(0);
 
-      await toast.getByRole("link", { name: t.read }).click();
+      await page.goto(`/${locale.code}/missions`);
+      await toast.click();
       await expect(page).toHaveURL(new RegExp(`/${locale.code}/missions/mis-2/messages$`));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(t.title);
       await expect(page.getByText(t.who)).toBeVisible();

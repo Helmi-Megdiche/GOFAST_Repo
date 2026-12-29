@@ -23,7 +23,7 @@ async function openProfile(page: Page, locale: LocaleCase) {
   await signIn(page, locale.code);
   await noChat(page);
   await page.getByRole("link", { name: text(locale.code).tabs.profile }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(SAMI.firstName);
+  await expect(page.getByRole("heading", { level: 2, name: SAMI.firstName })).toBeVisible();
 }
 
 /** The profile as tall as the page. The papers load after the screen: measured before them, a row ends under the tab bar. */

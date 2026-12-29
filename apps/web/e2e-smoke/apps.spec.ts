@@ -177,7 +177,8 @@ test.describe("the driver app", () => {
 
     // AL01: signed out, then the PIN alone.
     await tabs.getByRole("link", { name: app.tabs.profile }).click();
-    await expect(heading(page)).toHaveText(DRIVER.firstName);
+    await expect(heading(page)).toHaveText(app.tabs.profile);
+    await expect(page.getByRole("heading", { level: 2, name: DRIVER.firstName })).toBeVisible();
     const signedOut = page.waitForResponse(answered("DELETE", "/v1/sessions"));
     await page.getByRole("button", { name: app.profile.signOut }).click();
     expect((await signedOut).status(), "the API ends the session").toBe(204);

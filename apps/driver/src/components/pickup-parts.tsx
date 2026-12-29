@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Link, useParams } from "react-router";
+import { useState, type ReactNode } from "react";
+import { useParams } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { Alert, Button } from "@fastgo/ui";
+import { BackArrow, TitleBar } from "@/components/title-bar";
 import { useMissions } from "@/components/missions-provider";
 import { useLeft } from "@/components/use-left";
 import type { Mission, MissionRefusal } from "@/lib/data";
@@ -14,23 +15,6 @@ export function useRouteMission(): { id: string; mission: Mission | null | undef
   const { duty, missions, failed } = useMissions();
   if (duty === null) return { id, mission: failed === null ? undefined : null };
   return { id, mission: missions.find((m) => m.id === id) ?? null };
-}
-
-/** The step heading. Focus moves to it on every screen and on `focusKey` changes (after a submit or a step), so a screen reader starts there. */
-export function StepHeading({ children, focusKey }: { children: ReactNode; focusKey?: string }) {
-  const ref = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    ref.current?.focus();
-  }, [focusKey]);
-  return (
-    <h1
-      ref={ref}
-      tabIndex={-1}
-      className="font-display text-xl font-semibold outline-none focus-visible:underline"
-    >
-      {children}
-    </h1>
-  );
 }
 
 /** The refusals the pickup screens explain; the others (a lost answer, a storage problem) are the generic error: send again. */
@@ -163,18 +147,6 @@ export function MoveProblems({ missionId }: { missionId: string }) {
     ));
 }
 
-/** A screen of the pickup: the step line, the heading, and a way back. */
-export function BackLink({ to, children }: { to: string; children: ReactNode }) {
-  return (
-    <Link
-      to={to}
-      className="inline-flex min-h-11 items-center text-sm font-semibold text-ink underline"
-    >
-      {children}
-    </Link>
-  );
-}
-
 export function useBase(): string {
   return `/${useLocale()}/missions`;
 }
@@ -198,11 +170,12 @@ export function MissionGate({
   if (mission === null)
     return (
       <div className="flex flex-col gap-4 px-4 py-6">
-        <StepHeading>{t("pickup.title")}</StepHeading>
+        <TitleBar focusKey="gone" back={<BackArrow to={base} label={t("pickup.back")} />}>
+          {t("pickup.title")}
+        </TitleBar>
         <Alert tone="error" className="text-start">
           {t("pickup.notFound")}
         </Alert>
-        <BackLink to={base}>{t("pickup.back")}</BackLink>
       </div>
     );
   return children(mission);
