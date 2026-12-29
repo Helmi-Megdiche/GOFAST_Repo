@@ -45,7 +45,10 @@ describe("R501 parcels that go back to their sender", () => {
     expect(comingStep("in_transit", ["returning"])).toBe("returned");
     expect(comingStep("in_transit", ["returning", "lost", "canceled"])).toBe("returned");
     expect(comingStep("in_transit", ["handed_over", "returning"])).toBe("partially_delivered");
-    expect(comingStep("in_transit", ["in_transit", "returning"])).toBe("delivered");
+    expect(comingStep("in_transit", ["in_transit", "returning"])).toBe("partially_delivered");
+    expect(comingStep("in_transit", ["delivery_failed", "taken"])).toBe("delivered");
+    expect(comingStep("in_transit", ["at_depot", "lost"])).toBe("partially_delivered");
+    expect(comingStep("confirmed", ["canceled"])).toBe("delivered");
     expect(comingStep("pickup_failed", ["to_collect"])).toBe("delivered");
     expect(comingStep("returned", ["returned"])).toBeNull();
   });

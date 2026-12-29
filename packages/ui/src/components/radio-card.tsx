@@ -21,7 +21,7 @@ export function RadioCard({ title, description, end, tile, className, ...props }
       className={cn(
         "relative flex cursor-pointer rounded-lg border-[1.5px] border-line bg-surface",
         tile
-          ? "min-h-12 items-center justify-center px-1.5 py-2 text-center text-sm"
+          ? "min-h-12 items-center justify-center px-0.5 py-2 text-center text-sm"
           : "items-start gap-3 px-4 py-3.5",
         "has-checked:border-orange has-checked:bg-orange-tint has-checked:ring-1 has-checked:ring-orange",
         "has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-orange-dark",

@@ -46,12 +46,20 @@ export function returningCount(parcels: readonly ParcelStatus[]): number {
   return open.every((status) => status === "returning") ? open.length : 0;
 }
 
-/** The step that ends the history of an open order, in grey: how it will end once the returns arrive. Null once it is over. */
+/**
+ * The step that ends the history of an open order, in grey: the best end it can still have, so a parcel going back is counted as
+ * returned and one still under way as delivered. Null once it is over.
+ */
 export function comingStep(
   status: OrderStatus,
   parcels: readonly ParcelStatus[],
 ): DerivedOutcome | null {
   if (FINAL_ORDER_STATES.includes(status)) return null;
-  if (returningCount(parcels) === 0) return "delivered";
-  return deriveOrderOutcome(parcels.map((state) => (state === "returning" ? "returned" : state)));
+  const end = parcels
+    .filter((state) => state !== "canceled")
+    .map((state) => {
+      if (FINAL_PARCEL_STATES.includes(state)) return state;
+      return state === "returning" ? "returned" : "handed_over";
+    });
+  return end.length === 0 ? "delivered" : deriveOrderOutcome(end);
 }
