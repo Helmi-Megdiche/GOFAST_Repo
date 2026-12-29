@@ -3220,7 +3220,10 @@
         "deliveryAgain": "تسليم يُعاد",
         "heldBy": "الطرود لدى {name}",
         "noSlot": "لم تُختر فترة",
-        "inRound": "ضمن الجولة <name></name>، <time></time>"
+        "inRound": "ضمن الجولة <name></name>، <time></time>",
+        "cash": "الدفع عند التسليم <amount></amount>",
+        "keys": "الأسهم: تغيير الطلب. مفتاح الإدخال: عرض السائقين.",
+        "slotDay": "<day></day>، <from></from> – <to></to>"
       },
       "drivers": {
         "title": "السائقون للطلب <code></code>",
@@ -3251,7 +3254,7 @@
         "offer": "اقتراح",
         "offerAria": "اقتراح على {name}",
         "call": "اتصال",
-        "callAria": "الاتصال بـ {name}",
+        "callAria": "اتصال بـ {name}",
         "phone": "تعيين عبر الهاتف",
         "phoneAria": "تعيين عبر الهاتف: {name}",
         "orderNotInPage": "هذا الطلب ليس في هذه الصفحة من قائمة الانتظار.",
@@ -3399,7 +3402,10 @@
         "cluster": "السائقون هنا ({count, plural, zero {#} one {#} two {#} few {#} many {#} other {#}}): {first}، {second}، {third}، و{more, plural, zero {# غيرهم} one {سائق آخر} two {سائقان آخران} few {# آخرين} many {# آخرًا} other {# آخرين}}",
         "clusterTitle": "السائقون في المكان نفسه: {count, plural, zero {#} one {#} two {#} few {#} many {#} other {#}}",
         "clusterClose": "إغلاق القائمة",
-        "nameVehicle": "<driver></driver> <muted>· {vehicle}</muted>"
+        "nameVehicle": "<driver></driver> <muted>· {vehicle}</muted>",
+        "show": "عرض الخريطة",
+        "hide": "إخفاء الخريطة",
+        "reload": "إذا استمر تعذّر تحميل الخريطة، أعد تحميل الصفحة."
       },
       "offers": {
         "title": "عروض دون رد",
@@ -3450,6 +3456,11 @@
           "gone": "لم يعد هذا الإيقاف ساريًا.",
           "unavailable": "لم يصل الرد: ربما تم تنفيذ الإجراء. تحقق من الحالة المعروضة قبل إعادة المحاولة.",
           "forbidden": "ليس لدورك صلاحية القيام بهذا الإجراء."
+        },
+        "short": {
+          "off": "التوزيع الآلي: غير مفعّل",
+          "atSlot": "التوزيع الآلي: عند بداية الفترة",
+          "before": "التوزيع الآلي: قبل الفترة بـ <n>{minutes}</n> د"
         }
       },
       "choices": {
@@ -3467,6 +3478,20 @@
         "error": "تعذر تحميل الاختيارات.",
         "empty": "لا يوجد اختيار مسجل لهذا الطلب.",
         "close": "إغلاق"
+      },
+      "longWait": "في هذه الصفحة، <n>{count}</n> {count, plural, one {طلب ينتظر} two {طلبان ينتظران} few {طلبات تنتظر} many {طلبًا ينتظر} other {طلب ينتظر}} منذ أكثر من <n>{minutes}</n> دقيقة.",
+      "view": {
+        "try": "تجربة العرض الجديد",
+        "back": "العودة إلى العرض الحالي"
+      },
+      "suggestions": {
+        "title": "الاقتراحات",
+        "for": "للطلب <code></code>",
+        "first": "الأول في الترتيب",
+        "toCall": "للاتصال",
+        "details": "التفاصيل",
+        "detailsAria": "التفاصيل: {name}",
+        "cash": "النقد مع هذه المهمة <total></total>، السقف <ceiling></ceiling>"
       }
     },
     "drivers": {

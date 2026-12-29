@@ -51,6 +51,8 @@ const card = (page: Page, name: string) =>
     .filter({ has: page.getByText(name, { exact: true }) })
     .first();
 const notice = (page: Page) => page.locator('main [aria-live="polite"]');
+/** The confirm step of an offer: a busy or lost answer is said in it, not in the notice. */
+const step = (page: Page) => page.getByRole("region", { name: "Confirmer l'offre" });
 const posts = (api: Awaited<ReturnType<typeof fakeApi>>) =>
   api.calls.filter((c) => c.method === "POST" && c.path === "/v1/dispatch/assignments");
 const gets = (api: Awaited<ReturnType<typeof fakeApi>>, path: string) =>
@@ -423,7 +425,7 @@ test("DR08 409 busy: the same request goes again with the same key and the same 
   const queueReads = gets(api, "/v1/dispatch/queue").length;
   const driverReads = gets(api, "/v1/dispatch/drivers").length;
   await panel.getByRole("button", { name: "Confirmer" }).click();
-  await expect(notice(page)).toContainText(fr.refusals.busy);
+  await expect(panel).toContainText(fr.refusals.busy);
   // The step stays, the reason cannot change, the order is not read again as if it were refused.
   await expect(panel.getByLabel("Motif (facultatif)")).toBeDisabled();
   expect(gets(api, "/v1/dispatch/queue")).toHaveLength(queueReads);
@@ -446,7 +448,7 @@ test("DR08 a lost answer keeps the key: the retry is the same request", async ({
   await open(page);
   await page.getByRole("button", { name: "Proposer à Sami T." }).click();
   await page.getByRole("button", { name: "Confirmer" }).click();
-  await expect(notice(page)).toContainText(fr.refusals.unavailable);
+  await expect(step(page)).toContainText(fr.refusals.unavailable);
   await page.getByRole("button", { name: "Renvoyer la même demande" }).click();
   await expect(notice(page)).toContainText("Offre envoyée à Sami T.");
   const sent = posts(api);
@@ -468,7 +470,7 @@ test("RV-39 DR08 a lost answer then a 403 keeps the key: the next try sends the 
   await open(page);
   await page.getByRole("button", { name: "Proposer à Sami T." }).click();
   await page.getByRole("button", { name: "Confirmer" }).click();
-  await expect(notice(page)).toContainText(fr.refusals.unavailable);
+  await expect(step(page)).toContainText(fr.refusals.unavailable);
   await page.getByRole("button", { name: "Renvoyer la même demande" }).click();
   await expect(notice(page)).toContainText(fr.refusals.forbidden);
   await expect.poll(() => posts(api).length).toBe(2);
@@ -787,7 +789,7 @@ test("T14 R304 D8 a phone approval says so; a lost answer retries the same reque
   const reason = panel.getByRole("textbox", { name: fr.confirm.approvalReason });
   await reason.fill("Vu avec le livreur");
   await panel.getByRole("button", { name: fr.confirm.approve, exact: true }).click();
-  await expect(notice(page)).toContainText(fr.refusals.unavailable);
+  await expect(panel).toContainText(fr.refusals.unavailable);
   await expect(reason).toBeDisabled();
   await panel.getByRole("button", { name: fr.confirm.retry }).click();
   await expect(notice(page)).toContainText(

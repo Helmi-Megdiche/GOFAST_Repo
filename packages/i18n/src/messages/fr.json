@@ -3220,7 +3220,10 @@
         "deliveryAgain": "Livraison à refaire",
         "heldBy": "Colis chez {name}",
         "noSlot": "Aucun créneau choisi",
-        "inRound": "Dans la tournée <name></name>, <time></time>"
+        "inRound": "Dans la tournée <name></name>, <time></time>",
+        "cash": "COD <amount></amount>",
+        "keys": "Flèches : changer de commande. Entrée : voir les livreurs.",
+        "slotDay": "<day></day>, <from></from> – <to></to>"
       },
       "drivers": {
         "title": "Livreurs pour <code></code>",
@@ -3399,7 +3402,10 @@
         "cluster": "{count, plural, one {# livreur} other {# livreurs}} ici : {first}, {second}, {third} et {more, plural, one {# autre} other {# autres}}",
         "clusterTitle": "{count, plural, one {# livreur} other {# livreurs}} au même endroit",
         "clusterClose": "Fermer la liste",
-        "nameVehicle": "<driver></driver> <muted>· {vehicle}</muted>"
+        "nameVehicle": "<driver></driver> <muted>· {vehicle}</muted>",
+        "show": "Afficher la carte",
+        "hide": "Masquer la carte",
+        "reload": "Si la carte ne se charge toujours pas, rechargez la page."
       },
       "offers": {
         "title": "Offres sans réponse",
@@ -3450,6 +3456,11 @@
           "gone": "Cette pause n'est plus en cours.",
           "unavailable": "La réponse n'est pas arrivée : l'action a peut-être été faite. Vérifiez l'état affiché avant de recommencer.",
           "forbidden": "Votre rôle n'a pas le droit d'effectuer cette action."
+        },
+        "short": {
+          "off": "Dispatch auto : désactivé",
+          "atSlot": "Dispatch auto : au début du créneau",
+          "before": "Dispatch auto : <n>{minutes}</n> min avant le créneau"
         }
       },
       "choices": {
@@ -3467,6 +3478,20 @@
         "error": "Impossible de charger les choix.",
         "empty": "Aucun choix enregistré pour cette commande.",
         "close": "Fermer"
+      },
+      "longWait": "Sur cette page, <n>{count}</n> {count, plural, one {commande attend} other {commandes attendent}} depuis plus de <n>{minutes}</n> min.",
+      "view": {
+        "try": "Essayer la nouvelle vue",
+        "back": "Revenir à la vue actuelle"
+      },
+      "suggestions": {
+        "title": "Suggestions",
+        "for": "Pour <code></code>",
+        "first": "1er du classement",
+        "toCall": "À appeler",
+        "details": "Détails",
+        "detailsAria": "Détails : {name}",
+        "cash": "Espèces avec cette mission <total></total>, plafond <ceiling></ceiling>"
       }
     },
     "drivers": {
