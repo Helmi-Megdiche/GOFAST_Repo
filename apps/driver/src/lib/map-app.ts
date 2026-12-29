@@ -7,13 +7,14 @@ export type MapApp = (typeof MAP_APPS)[number];
 
 export const MAP_APP_KEY = "fg.driver.mapApp";
 
-/** The choice while the storage is blocked: it holds until the app closes. */
+/** The choice while the storage is blocked or full: it holds until the app closes, before an older one that was stored. */
 let unsaved: MapApp | null = null;
 const listeners = new Set<() => void>();
 
-function mapApp(): MapApp | null {
+export function readMapApp(): MapApp | null {
+  if (unsaved !== null) return unsaved;
   const value = readItem(MAP_APP_KEY);
-  return value === "google" || value === "waze" ? value : unsaved;
+  return value === "google" || value === "waze" ? value : null;
 }
 
 export function chooseMapApp(app: MapApp): void {
@@ -27,4 +28,4 @@ function subscribe(listener: () => void): () => void {
 }
 
 /** Null until the driver has chosen one. */
-export const useMapApp = (): MapApp | null => useSyncExternalStore(subscribe, mapApp);
+export const useMapApp = (): MapApp | null => useSyncExternalStore(subscribe, readMapApp);

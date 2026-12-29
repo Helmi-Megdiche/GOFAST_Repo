@@ -9604,7 +9604,8 @@
       "beforeTomorrow": "غدًا، قبل <time></time>",
       "beforeDay": "{day}، قبل <time></time>",
       "navigate": "التنقل",
-      "chooseMap": "اختيار Google Maps أو Waze"
+      "chooseMap": "اختيار Google Maps أو Waze",
+      "navigateLabel": "التنقل، {route}"
     },
     "alert": {
       "title": "مهمة جديدة",

@@ -7293,6 +7293,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.missions.itemNoCash` | {name}، بدون تحصيل | {name}, sans encaissement | [ ] |
 | `driverApp.missions.itemPickup` | استلام، {street} | Collecte, {street} | [ ] |
 | `driverApp.missions.navigate` | التنقل | Naviguer | [ ] |
+| `driverApp.missions.navigateLabel` | التنقل، {route} | Naviguer, {route} | [ ] |
 | `driverApp.missions.nextTitle` | التالي (<ltr>{count}</ltr>) | Ensuite (<ltr>{count}</ltr>) | [ ] |
 | `driverApp.missions.noCash` | بدون تحصيل | Sans encaissement | [ ] |
 | `driverApp.missions.noCoords` | لا توجد إحداثيات لهذه المهمة: لا يوجد مسار. | Coordonnées indisponibles pour cette mission : pas d'itinéraire. | [ ] |

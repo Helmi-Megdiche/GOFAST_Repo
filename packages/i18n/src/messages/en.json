@@ -9604,7 +9604,8 @@
       "beforeTomorrow": "Tomorrow, before <time></time>",
       "beforeDay": "{day}, before <time></time>",
       "navigate": "Navigate",
-      "chooseMap": "Choose Google Maps or Waze"
+      "chooseMap": "Choose Google Maps or Waze",
+      "navigateLabel": "Navigate, {route}"
     },
     "alert": {
       "title": "New mission",

@@ -66,12 +66,12 @@ export function PointDirections({
   };
   const outside = { target: "_blank", rel: "noopener noreferrer" };
   const choose = (next: MapApp) =>
-    // After the browser has followed the link, which goes away here.
+    // After the browser has followed the link, which goes away here; late enough that a double tap does not reach what moves up.
     window.setTimeout(() => {
       chosen.current = true;
       chooseMapApp(next);
       setChoosing(false);
-    });
+    }, 400);
   const toggle = {
     type: "button" as const,
     "aria-expanded": choosing,
@@ -90,7 +90,7 @@ export function PointDirections({
             ref={main}
             href={apps[app].href}
             {...outside}
-            aria-label={`${t("navigate")}, ${apps[app].label}`}
+            aria-label={t("navigateLabel", { route: apps[app].label })}
             className={`${ROUTE} flex-1 border-ink`}
           >
             <Icon name="nav" size="sm" />
