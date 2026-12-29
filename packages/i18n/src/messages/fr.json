@@ -3214,7 +3214,7 @@
         "heldBy": "Colis chez {name}",
         "noSlot": "Aucun créneau choisi",
         "inRound": "Dans la tournée <name></name>, <time></time>",
-        "cash": "Contre-remb. <amount></amount>",
+        "cash": "COD <amount></amount>",
         "keys": "Flèches : changer de commande. Entrée : voir les livreurs.",
         "slotDay": "<day></day>, <from></from> – <to></to>"
       },

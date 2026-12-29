@@ -2418,7 +2418,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.queue.alert` | بلغ حدّ الرفض | Seuil de refus atteint | [ ] |
 | `backoffice.dispatch.queue.bulky` | كبير الحجم | Volumineux | [ ] |
 | `backoffice.dispatch.queue.caption` | الطلبات التي تنتظر سائقًا | Commandes en attente d'un livreur | [ ] |
-| `backoffice.dispatch.queue.cash` | الدفع عند التسليم <amount></amount> | Contre-remb. <amount></amount> | [ ] |
+| `backoffice.dispatch.queue.cash` | الدفع عند التسليم <amount></amount> | COD <amount></amount> | [ ] |
 | `backoffice.dispatch.queue.columns.action` | الإجراء | Action | [ ] |
 | `backoffice.dispatch.queue.columns.cod` | الدفع عند التسليم | Contre-remb. | [ ] |
 | `backoffice.dispatch.queue.columns.code` | الرقم | Numéro | [ ] |

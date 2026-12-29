@@ -233,7 +233,7 @@ function Row({
             : t.rich("waitingMinutes", { n: ltrNumber, minutes })}
         </span>
       </span>
-      <span className="flex flex-wrap items-baseline gap-x-3 text-xs">
+      <span className="flex flex-wrap items-baseline gap-x-2 text-xs">
         <span className="text-sm font-semibold">{offers(`${item.service}.name`)}</span>
         <span>{t("parcels", { count: item.parcel_count })}</span>
         {item.cod_total_millimes > 0 ? (
