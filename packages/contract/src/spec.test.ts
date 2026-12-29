@@ -61,6 +61,10 @@ const operations: Operation[] = Object.entries(spec.paths as Record<string, Json
 );
 
 const schemas = components.schemas as Record<string, Json>;
+/** One validator for the whole file: a new one per call compiled the same schemas again, and a CI run passed the 5 s limit (29 Dec 2026). */
+const ajv = new Ajv2020({ strict: false, allErrors: true });
+(addFormatsModule as unknown as (a: Ajv2020) => void)(ajv);
+ajv.addSchema({ $id: "spec", components: { schemas } });
 const cahierErrors = new Set(
   [...technique.matchAll(/^\| (\d{3}) \| ([A-Z_]+) \|/gm)].map((m) => `${m[1]} ${m[2]}`),
 );
@@ -4541,9 +4545,6 @@ describe("GH-221 staff orders: list, detail and phone order (BO-03, BO-04, DR04,
 
 describe("LIVE2: the events of the back office on /v1/live (BO-05, BO-06, R303, R403, R404, R701)", () => {
   // Built once: one per call took this block's 30 kinds and roles past the 5 s limit on a busy CI machine.
-  const ajv = new Ajv2020({ strict: false, allErrors: true });
-  (addFormatsModule as unknown as (a: Ajv2020) => void)(ajv);
-  ajv.addSchema({ $id: "spec", components: { schemas } });
   const check = (name: string, body: unknown) => {
     const validate = ajv.getSchema(`spec#/components/schemas/${name}`);
     if (!validate) throw new Error(`no schema ${name}`);
@@ -4750,9 +4751,6 @@ describe("LIVE2: the events of the back office on /v1/live (BO-05, BO-06, R303, 
 
 describe("INV8 FIN-03 R604: El Fatoora on the invoice detail", () => {
   const check = (name: string, body: unknown) => {
-    const ajv = new Ajv2020({ strict: false, allErrors: true });
-    (addFormatsModule as unknown as (a: Ajv2020) => void)(ajv);
-    ajv.addSchema({ $id: "spec", components: { schemas } });
     const validate = ajv.getSchema(`spec#/components/schemas/${name}`);
     if (!validate) throw new Error(`no schema ${name}`);
     return validate(body)
@@ -4816,9 +4814,6 @@ describe("INV8 FIN-03 R604: El Fatoora on the invoice detail", () => {
 
 describe("MER1 PRO-01 R104 T36: merchant contracts", () => {
   const check = (name: string, body: unknown) => {
-    const ajv = new Ajv2020({ strict: false, allErrors: true });
-    (addFormatsModule as unknown as (a: Ajv2020) => void)(ajv);
-    ajv.addSchema({ $id: "spec", components: { schemas } });
     const validate = ajv.getSchema(`spec#/components/schemas/${name}`);
     if (!validate) throw new Error(`no schema ${name}`);
     return validate(body)
@@ -4881,9 +4876,6 @@ describe("MER1 PRO-01 R104 T36: merchant contracts", () => {
 
 describe("MER2 FIN-02 R601-R603 T22: monthly invoice drafts", () => {
   const check = (name: string, body: unknown) => {
-    const ajv = new Ajv2020({ strict: false, allErrors: true });
-    (addFormatsModule as unknown as (a: Ajv2020) => void)(ajv);
-    ajv.addSchema({ $id: "spec", components: { schemas } });
     const validate = ajv.getSchema(`spec#/components/schemas/${name}`);
     if (!validate) throw new Error(`no schema ${name}`);
     return validate(body)
@@ -5005,9 +4997,6 @@ describe("MER2 FIN-02 R601-R603 T22: monthly invoice drafts", () => {
 
 describe("BOR9 BO-17 DR32: the orders report", () => {
   const check = (name: string, body: unknown) => {
-    const ajv = new Ajv2020({ strict: false, allErrors: true });
-    (addFormatsModule as unknown as (a: Ajv2020) => void)(ajv);
-    ajv.addSchema({ $id: "spec", components: { schemas } });
     return ajv.getSchema(`spec#/components/schemas/${name}`)!(body);
   };
   const states = (schemas.OrderStatus?.enum ?? []) as string[];
@@ -5059,9 +5048,6 @@ describe("BOR9 BO-17 DR32: the orders report", () => {
 
 describe("BO-17 T31: the drivers and delays reports", () => {
   const check = (name: string, body: unknown) => {
-    const ajv = new Ajv2020({ strict: false, allErrors: true });
-    (addFormatsModule as unknown as (a: Ajv2020) => void)(ajv);
-    ajv.addSchema({ $id: "spec", components: { schemas } });
     return ajv.getSchema(`spec#/components/schemas/${name}`)!(body);
   };
   const period = { from: "2026-12-01", to: "2026-12-31", generated_at: "2026-12-22T10:00:00.000Z" };
@@ -5118,9 +5104,6 @@ describe("BO-17 T31: the drivers and delays reports", () => {
 
 describe("XB4 BO-17 DR32 DR02 T31: the customers and satisfaction reports, and the report PDF", () => {
   const check = (name: string, body: unknown) => {
-    const ajv = new Ajv2020({ strict: false, allErrors: true });
-    (addFormatsModule as unknown as (a: Ajv2020) => void)(ajv);
-    ajv.addSchema({ $id: "spec", components: { schemas } });
     return ajv.getSchema(`spec#/components/schemas/${name}`)!(body);
   };
   const id = "0b0e7a52-3f6b-4c1e-9d3e-3f0a6a1f0c11";
@@ -5220,9 +5203,6 @@ describe("XB12 BO-17 T31: the success and failures report", () => {
 
 describe("MER4 PRO-04 FIN-08 R707 R708 EX11 DR30 T28: COD payouts", () => {
   const check = (name: string, body: unknown) => {
-    const ajv = new Ajv2020({ strict: false, allErrors: true });
-    (addFormatsModule as unknown as (a: Ajv2020) => void)(ajv);
-    ajv.addSchema({ $id: "spec", components: { schemas } });
     const validate = ajv.getSchema(`spec#/components/schemas/${name}`);
     if (!validate) throw new Error(`no schema ${name}`);
     return validate(body)
@@ -5433,9 +5413,6 @@ describe("MER4 PRO-04 FIN-08 R707 R708 EX11 DR30 T28: COD payouts", () => {
 
 describe("MER6 PRO-01 PRO-03 EX12: merchant team and pickup points", () => {
   const check = (name: string, body: unknown) => {
-    const ajv = new Ajv2020({ strict: false, allErrors: true });
-    (addFormatsModule as unknown as (a: Ajv2020) => void)(ajv);
-    ajv.addSchema({ $id: "spec", components: { schemas } });
     const validate = ajv.getSchema(`spec#/components/schemas/${name}`);
     if (!validate) throw new Error(`no schema ${name}`);
     return validate(body)
@@ -5590,9 +5567,6 @@ describe("ADM1 R805 DR35 T49: the audit log", () => {
 describe("BOR1 BO-02 DR07: the dispatch map", () => {
   const op = (id: string) => operations.find((o) => o.id === id)!.op;
   const check = (name: string, body: unknown) => {
-    const ajv = new Ajv2020({ strict: false, allErrors: true });
-    (addFormatsModule as unknown as (a: Ajv2020) => void)(ajv);
-    ajv.addSchema({ $id: "spec", components: { schemas } });
     const validate = ajv.getSchema(`spec#/components/schemas/${name}`)!;
     return validate(body) ? [] : (validate.errors ?? []);
   };
@@ -5640,9 +5614,6 @@ describe("BOR1 BO-02 DR07: the dispatch map", () => {
 describe("ADM2: the price grids (GES-01, BO-13, R206)", () => {
   const op = (id: string) => operations.find((o) => o.id === id)!.op;
   const check = (name: string, body: unknown) => {
-    const ajv = new Ajv2020({ strict: false, allErrors: true });
-    (addFormatsModule as unknown as (a: Ajv2020) => void)(ajv);
-    ajv.addSchema({ $id: "spec", components: { schemas } });
     const validate = ajv.getSchema(`spec#/components/schemas/${name}`);
     if (!validate) throw new Error(`no schema ${name}`);
     return validate(body)
@@ -5715,9 +5686,6 @@ describe("XB5 BO-14: the price simulation", () => {
 describe("XA2 CMD-10 R204: promo codes", () => {
   const op = (id: string) => operations.find((o) => o.id === id)!.op;
   const valid = (name: string, body: unknown) => {
-    const ajv = new Ajv2020({ strict: false, allErrors: true });
-    (addFormatsModule as unknown as (a: Ajv2020) => void)(ajv);
-    ajv.addSchema({ $id: "spec", components: { schemas } });
     return ajv.getSchema(`spec#/components/schemas/${name}`)!(body) as boolean;
   };
   const common = {
@@ -5791,9 +5759,6 @@ describe("ADM6 BO-13 R201 DR18: the zones admin", () => {
   const op = (id: string) => operations.find((o) => o.id === id)!;
   const roles = (id: string) => [...(op(id).op["x-roles"] as string[])].sort();
   const check = (name: string, body: unknown) => {
-    const ajv = new Ajv2020({ strict: false, allErrors: true });
-    (addFormatsModule as unknown as (a: Ajv2020) => void)(ajv);
-    ajv.addSchema({ $id: "spec", components: { schemas } });
     return ajv.getSchema(`spec#/components/schemas/${name}`)!(body);
   };
   const points = [
@@ -5844,9 +5809,6 @@ describe("ADM6 BO-13 R201 DR18: the zones admin", () => {
 describe("ADM3: the ceilings, rates and thresholds by request and approval (DR34, CC3)", () => {
   const op = (id: string) => operations.find((o) => o.id === id)!.op;
   const valid = (name: string, body: unknown) => {
-    const ajv = new Ajv2020({ strict: false, allErrors: true });
-    (addFormatsModule as unknown as (a: Ajv2020) => void)(ajv);
-    ajv.addSchema({ $id: "spec", components: { schemas } });
     return ajv.getSchema(`spec#/components/schemas/${name}`)!(body);
   };
 
@@ -6031,9 +5993,6 @@ describe("XA6 BO-15 R303: automatic dispatch", () => {
     candidates: [candidate],
   };
   const valid = (name: string, value: unknown) => {
-    const ajv = new Ajv2020({ strict: false, allErrors: true });
-    (addFormatsModule as unknown as (a: Ajv2020) => void)(ajv);
-    ajv.addSchema({ $id: "spec", components: { schemas } });
     return ajv.getSchema(`spec#/components/schemas/${name}`)!(value) as boolean;
   };
 
@@ -6206,9 +6165,6 @@ describe("BOR2: claims for staff (BO-12, R804)", () => {
 describe("ADM5: the staff accounts, their roles and the invitation (DR33, DR34, CC3)", () => {
   const op = (id: string) => operations.find((o) => o.id === id)!.op;
   const valid = (name: string, body: unknown) => {
-    const ajv = new Ajv2020({ strict: false, allErrors: true });
-    (addFormatsModule as unknown as (a: Ajv2020) => void)(ajv);
-    ajv.addSchema({ $id: "spec", components: { schemas } });
     return ajv.getSchema(`spec#/components/schemas/${name}`)!(body);
   };
 
@@ -6370,9 +6326,6 @@ describe("ADM5: the staff accounts, their roles and the invitation (DR33, DR34, 
 describe("ADM4: the night, rain and high-demand surcharges (CMD-04, R207)", () => {
   const op = (id: string) => operations.find((o) => o.id === id)!.op;
   const valid = (name: string, body: unknown) => {
-    const ajv = new Ajv2020({ strict: false, allErrors: true });
-    (addFormatsModule as unknown as (a: Ajv2020) => void)(ajv);
-    ajv.addSchema({ $id: "spec", components: { schemas } });
     return ajv.getSchema(`spec#/components/schemas/${name}`)!(body);
   };
 
@@ -6419,9 +6372,6 @@ describe("ADM4: the night, rain and high-demand surcharges (CMD-04, R207)", () =
 describe("BOR7 BO-10: the customer records (DR12, DR13)", () => {
   const op = (id: string) => operations.find((o) => o.id === id)!.op;
   const valid = (name: string, body: unknown) => {
-    const ajv = new Ajv2020({ strict: false, allErrors: true });
-    (addFormatsModule as unknown as (a: Ajv2020) => void)(ajv);
-    ajv.addSchema({ $id: "spec", components: { schemas } });
     return ajv.getSchema(`spec#/components/schemas/${name}`)!(body);
   };
   const nullable = (schema: string, field: string) => {
