@@ -97,7 +97,10 @@ export function SiteFooter() {
   );
 }
 
-/** WD5, L3: one line at the end of a signed-in space. The help is in the phone's menu already. */
+/**
+ * WD5, L3: one line at the end of a signed-in space. The help is in the phone's menu already.
+ * No cookie choice: the spaces are not measured (AnalyticsConsent is in the site and the order form).
+ */
 export function SpaceFooter() {
   const t = useTranslations("footer");
   return (
@@ -122,11 +125,6 @@ export function SpaceFooter() {
               </Link>
             </li>
           ))}
-          {ANALYTICS_ON ? (
-            <li>
-              <ManageCookies className={LINE_LINK} />
-            </li>
-          ) : null}
         </ul>
       </Container>
     </footer>

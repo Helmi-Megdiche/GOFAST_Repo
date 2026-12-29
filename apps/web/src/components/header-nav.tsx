@@ -20,7 +20,7 @@ export function HeaderNav({
 
   return (
     <nav aria-label={t("label")} className={className}>
-      <ul className="flex flex-col gap-0.5 min-[1100px]:flex-row min-[1100px]:items-center">
+      <ul className="flex flex-col gap-0.5 min-[68.75rem]:flex-row min-[68.75rem]:items-center">
         {NAV_ITEMS.map((item) => (
           <li key={item.key}>
             <Link
@@ -28,7 +28,7 @@ export function HeaderNav({
               onClick={onNavigate}
               aria-current={isActivePath(pathname, item.href) ? "page" : undefined}
               className={cn(
-                "block rounded-sm px-2 py-2 min-[1100px]:px-1.5 text-sm font-medium whitespace-nowrap text-on-inverse no-underline",
+                "block rounded-sm px-2 py-2 min-[68.75rem]:px-1.5 text-sm font-medium whitespace-nowrap text-on-inverse no-underline",
                 "aria-[current=page]:font-semibold aria-[current=page]:text-accent-on-inverse",
                 linkClassName,
               )}

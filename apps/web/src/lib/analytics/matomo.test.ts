@@ -19,11 +19,7 @@ describe("FE-09 withdrawal before matomo.js has loaded", () => {
     ];
     g.window = { _paq: paq };
     stopMatomo();
-    expect(paq).toEqual([
-      ["disableCookies"],
-      ["setSiteId", "1"],
-      ["setTrackerUrl", "/stats/matomo.php"],
-    ]);
+    expect(paq).toEqual([["disableCookies"], ["setSiteId", "1"], ["setTrackerUrl", "/stats/matomo.php"]]);
   });
 
   it("never queues optUserOut (Matomo writes a cookie for it, even cookieless)", () => {

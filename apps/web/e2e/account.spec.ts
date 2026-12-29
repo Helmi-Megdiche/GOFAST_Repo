@@ -1064,6 +1064,18 @@ test.describe("WD1, WD5 the spaces on a desktop", () => {
     await expect(page).toHaveURL(/\/connexion/);
   });
 
+  test("with a text twice as large there is still one menu and one sign-out", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await signInAs(page, CUSTOMER);
+    // The browser's own setting (a style on the page would not move the breakpoints).
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Page.setFontSizes", { fontSizes: { standard: 32 } });
+    await page.goto("/fr/compte/profil");
+    await expect(page.locator("html")).toHaveCSS("font-size", "32px");
+    await expect(page.getByRole("button", { name: "Se déconnecter" })).toHaveCount(1);
+    await expect(nav(page)).toHaveCount(1);
+  });
+
   test("a short page ends at the bottom of the window with its one line", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 860 });
     await signInAs(page, MERCHANT);

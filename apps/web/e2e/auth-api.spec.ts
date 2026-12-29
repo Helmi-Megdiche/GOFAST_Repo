@@ -1,7 +1,7 @@
 import { type Page, type Route } from "@playwright/test";
 import { expect, offContract, test } from "./contract";
 import { NOTIFICATIONS, apiError, uuid } from "./contract-fixtures";
-import { LOCALES, VIEWPORTS, checkPage, shot } from "./helpers";
+import { axe, LOCALES, VIEWPORTS, checkPage, shot } from "./helpers";
 import ar from "@fastgo/i18n/ar";
 import fr from "@fastgo/i18n/fr";
 
@@ -213,6 +213,27 @@ test("sign-in: sends the identifier and password, keeps only a display copy, ope
   expect(stored.accountId).toBe(ACCOUNT_ID);
   expect(JSON.stringify(stored)).not.toMatch(/Nour|55123456|long-enough/);
   noUnexpected(api);
+});
+
+test("R101 WD1: in the header of the account a failed sign-out is said under its button, until the next page", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const api = await fakeApi(page);
+  api.state.me = me();
+  await page.route("**/v1/sessions", (route) =>
+    route.fulfill({ status: 500, json: serverText(500) }),
+  );
+  await page.goto("/fr/compte/profil");
+  await expect.poll(() => copy(page)).not.toBeNull();
+  const header = page.locator("header").first();
+  await header.getByRole("button", { name: "Se déconnecter" }).click();
+  const alert = header.getByRole("alert");
+  await expect(alert).toBeInViewport({ ratio: 1 });
+  expect(await axe(page)).toEqual([]);
+  await header.getByRole("link", { name: "Commandes" }).click();
+  await expect(page).toHaveURL(/\/compte\/commandes$/);
+  await expect(alert).toHaveCount(0);
 });
 
 test("N8 (GH-159): after an API sign-in the header says Mon compte, on desktop and in the 360 px menu", async ({

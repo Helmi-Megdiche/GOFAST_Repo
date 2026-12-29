@@ -85,10 +85,13 @@ function Route({ draft }: { draft: OrderDraft }) {
     <dl className="flex flex-col gap-1 text-sm">
       {ends.map((end) => (
         <div key={end.key} className="flex items-center gap-2">
-          <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", end.dot)} />
-          <dt className="sr-only">{t(end.key)}</dt>
-          {/* A pin alone has no text. */}
-          <dd className="truncate">{end.text || address("pinText")}</dd>
+          <dt className={cn("size-2 shrink-0 rounded-full", end.dot)}>
+            <span className="sr-only">{t(end.key)}</span>
+          </dt>
+          {/* A pin alone has no text. dir: a long address is cut at its own end, in either script. */}
+          <dd dir="auto" className="truncate">
+            {end.text || address("pinText")}
+          </dd>
         </div>
       ))}
     </dl>

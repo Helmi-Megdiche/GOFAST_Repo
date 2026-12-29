@@ -1358,3 +1358,14 @@ test("WD6 the price card of steps 3 and 4 says from where to where", async ({ pa
   await expect(card).toHaveAttribute("aria-label", "Votre prix");
   await expect(ends).toHaveText(["Avenue Habib Bourguiba", "Rue Ibn Khaldoun"]);
 });
+
+test("WD6 a long French address on the Arabic page is cut at its own end", async ({ page }) => {
+  await start(page);
+  await fillSender(page);
+  await fillRecipient(page);
+  await page.goto("/ar/commander/colis");
+  await expect(page.getByRole("complementary").getByRole("definition").first()).toHaveCSS(
+    "direction",
+    "ltr",
+  );
+});

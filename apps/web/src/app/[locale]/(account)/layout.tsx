@@ -14,13 +14,13 @@ export default async function AccountLayout({ children, params }: Props) {
   await resolveLocale(params);
   return (
     <>
-      {/* The footer is at the bottom of the window, on a phone just below it: it does not jump when the page has its answer (L1, WD5). */}
+      {/* The footer is at the bottom of the window, on a phone just below it, where it does not jump when the page has its answer (L1, WD5). */}
       <div className="flex min-h-dvh flex-col">
         <SiteHeader space="customer" />
         <main id="main" className="flex-1 max-md:min-h-[calc(100dvh-4rem)]">
           <Container className="flex flex-col gap-6 py-8 max-md:py-5">
             {/* Where the header has no room for them: the phone has its bar, from 1100 px the header has them (WD1). */}
-            <div className="flex items-start justify-between gap-4 max-md:hidden min-[1100px]:hidden">
+            <div className="flex items-start justify-between gap-4 max-md:hidden min-[68.75rem]:hidden">
               <SpaceNav kind="customer" look="line" />
               <SignOutButton />
             </div>

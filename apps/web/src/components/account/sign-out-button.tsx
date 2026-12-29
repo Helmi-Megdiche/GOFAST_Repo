@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Alert, Button, Icon } from "@fastgo/ui";
-import { useRouter } from "@/i18n/navigation";
+import { usePathname, useRouter } from "@/i18n/navigation";
 import { sharedAuthPort } from "@/lib/data";
 
 /**
@@ -15,19 +15,21 @@ export function SignOutButton({ inHeader = false }: { inHeader?: boolean }) {
   const t = useTranslations("account");
   const router = useRouter();
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  // The page where it failed: the header stays from page to page, the message does not.
+  const [failedOn, setFailedOn] = useState<string | null>(null);
+  const pathname = usePathname();
   const running = useRef(false);
 
   async function signOut() {
     if (running.current) return;
     running.current = true;
     setBusy(true);
-    setFailed(false);
+    setFailedOn(null);
     const { ok } = await sharedAuthPort().signOut();
     if (ok) return router.push("/connexion");
     running.current = false;
     setBusy(false);
-    setFailed(true);
+    setFailedOn(pathname);
   }
 
   return (
@@ -44,7 +46,7 @@ export function SignOutButton({ inHeader = false }: { inHeader?: boolean }) {
       >
         {inHeader ? <Icon name="logout" /> : t("signOut")}
       </Button>
-      {failed ? (
+      {failedOn === pathname ? (
         <div className={inHeader ? "absolute end-0 top-full z-40 mt-3 w-80" : undefined}>
           <Alert tone="error">{t("signOutFailed")}</Alert>
         </div>

@@ -33,7 +33,7 @@ export function MobileMenu() {
   const close = () => setOpen(false);
 
   return (
-    <div className="ms-auto min-[1100px]:hidden">
+    <div className="ms-auto min-[68.75rem]:hidden">
       <button
         ref={button}
         type="button"

@@ -14,7 +14,7 @@ export default async function ProLayout({ children, params }: Props) {
   await resolveLocale(params);
   return (
     <>
-      {/* The footer is at the bottom of the window, on a phone just below it: it does not jump when the page has its answer (L1, WD5). */}
+      {/* The footer is at the bottom of the window, on a phone just below it, where it does not jump when the page has its answer (L1, WD5). */}
       <div className="flex min-h-dvh flex-col">
         <SiteHeader space="merchant" />
         <main id="main" className="flex-1 max-md:min-h-[calc(100dvh-4rem)]">
