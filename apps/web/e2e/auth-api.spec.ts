@@ -204,7 +204,7 @@ test("sign-in: sends the identifier and password, keeps only a display copy, ope
   };
   await signIn(page);
   await expect(page).toHaveURL(/\/fr\/compte$/);
-  await expect(page.getByRole("heading", { level: 1, name: "Mon compte" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: /^Bonjour/ })).toBeVisible();
   expect(api.calls("POST /v1/sessions")[0]?.body).toEqual({
     identifier: PHONE,
     password: PASSWORD,
@@ -347,7 +347,7 @@ test("sign-out: sends DELETE /v1/sessions, clears the copy, goes to sign-in", as
   const api = await fakeApi(page);
   api.state.me = me();
   await page.goto("/fr/compte");
-  await expect(page.getByRole("heading", { level: 1, name: "Mon compte" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: /^Bonjour/ })).toBeVisible();
   // The heading shows before the page saves the session copy: wait for the copy itself.
   await expect.poll(() => copy(page)).not.toBeNull();
   await page.getByRole("button", { name: "Se déconnecter" }).click();

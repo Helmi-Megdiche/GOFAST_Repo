@@ -50,6 +50,22 @@ test.describe("APP-05 the list of orders", () => {
     await expect(rows(page)).toHaveCount(2);
   });
 
+  test("R501 a parcel going back says so on the home, in the list and on its order", async ({
+    page,
+  }) => {
+    const order = running();
+    order.parcels = order.parcels.map((parcel) => ({ ...parcel, status: "returning" as const }));
+    await ordersApi(page, "fr", [order]);
+    const back = main(page).getByText(t.parcels.status.returning, { exact: true });
+    for (const path of ["/", list, detail(order)]) {
+      await openAt(page, path);
+      await expect(back.first()).toBeVisible();
+      // No time of arrival, and nothing "en route".
+      await expect(main(page)).not.toContainText("14 h 20");
+    }
+    await expect(main(page).getByText(t.orders.status.returned, { exact: true })).toBeVisible();
+  });
+
   test("APP-05 the search field opens from its icon and writes ?q=", async ({ page }) => {
     await ordersApi(page);
     await openAt(page, list);

@@ -261,10 +261,10 @@ function InProgress({ session }: { session: Session }) {
         <p className="text-sm">
           {t.rich("inProgress", { code: () => <Ltr mono>{row.code}</Ltr> })}
         </p>
-        <OrderStatusBadge status={row.status} />
+        <OrderStatusBadge status={row.status} returning={row.returning} />
       </div>
       <div className="flex flex-wrap items-end justify-between gap-3">
-        {row.etaUtc ? (
+        {row.etaUtc && !row.returning ? (
           <p className="font-display text-[32px] leading-tight font-bold">
             <ArrivalTime value={row.etaUtc} />
           </p>
@@ -276,9 +276,11 @@ function InProgress({ session }: { session: Session }) {
           <Icon name="cr" size="sm" />
         </span>
       </div>
-      <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-white/20">
-        <div className={cn("h-full rounded-full bg-orange", PROGRESS[row.status])} />
-      </div>
+      {row.returning ? null : (
+        <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-white/20">
+          <div className={cn("h-full rounded-full bg-orange", PROGRESS[row.status])} />
+        </div>
+      )}
     </Link>
   ));
 }

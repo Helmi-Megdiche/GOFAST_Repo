@@ -41,6 +41,8 @@ export type OrderRow = {
   priceToAnswer?: boolean;
   /** R503: a parcel's delivery failed and waits for a decision; absent otherwise. */
   deliveryFailed?: true;
+  /** R501: how many parcels go back to the sender, once nothing is left to deliver; 0 or absent otherwise. */
+  returning?: number;
   /** APP-05: the estimated arrival, for the Android app's list. */
   etaUtc?: string | null;
 };

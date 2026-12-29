@@ -132,7 +132,7 @@ test("/compte is a noindex page", async ({ page }) => {
   await input(page, "password").fill(PASSWORD);
   await submit(page).click();
   await expect(page).toHaveURL(/\/fr\/compte$/);
-  await expect(page.getByRole("heading", { level: 1, name: "Mon compte" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: /^Bonjour/ })).toBeVisible();
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
 });
 

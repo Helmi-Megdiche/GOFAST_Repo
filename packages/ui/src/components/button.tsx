@@ -1,7 +1,7 @@
 import type { ComponentPropsWithoutRef, ElementType } from "react";
 import { cn } from "../lib/cn";
 
-export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "inverse";
+export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "inverse" | "row";
 export type ButtonSize = "sm" | "md" | "lg";
 
 type ButtonOwnProps = {
@@ -16,7 +16,7 @@ export type ButtonProps<T extends ElementType = "button"> = ButtonOwnProps & {
 } & Omit<ComponentPropsWithoutRef<T>, keyof ButtonOwnProps | "as">;
 
 const BASE =
-  "inline-flex items-center justify-center gap-2 border-[1.5px] font-semibold whitespace-nowrap no-underline cursor-pointer select-none transition-colors " +
+  "inline-flex items-center gap-2 border-[1.5px] font-semibold whitespace-nowrap no-underline cursor-pointer select-none transition-colors " +
   "disabled:cursor-not-allowed disabled:border-transparent disabled:bg-fill disabled:text-muted " +
   "aria-disabled:cursor-not-allowed aria-disabled:border-transparent aria-disabled:bg-fill aria-disabled:text-muted";
 
@@ -27,6 +27,8 @@ const VARIANTS: Record<ButtonVariant, string> = {
   ghost: "bg-surface border-line text-ink",
   danger: "bg-surface border-danger text-danger",
   inverse: "bg-transparent border-white text-white",
+  // One line of a list of actions: the card around it draws the edges.
+  row: "w-full bg-transparent border-transparent text-start -outline-offset-2! hover:bg-fill",
 };
 
 const SIZES: Record<ButtonSize, string> = {
@@ -50,7 +52,14 @@ export function Button<T extends ElementType = "button">({
     <Component
       {...defaults}
       {...rest}
-      className={cn(BASE, VARIANTS[variant], SIZES[size], fullWidth && "w-full", className)}
+      className={cn(
+        BASE,
+        variant !== "row" && "justify-center",
+        VARIANTS[variant],
+        SIZES[size],
+        fullWidth && "w-full",
+        className,
+      )}
     />
   );
 }

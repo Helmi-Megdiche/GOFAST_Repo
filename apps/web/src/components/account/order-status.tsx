@@ -19,9 +19,20 @@ export const ORDER_STATUS_LOOK: Record<
   canceled: { tone: "neutral", icon: "x" },
 };
 
-/** The state of an order as a badge, with the cahier's name for it (`orders.status.*`). */
-export function OrderStatusBadge({ status }: { status: OrderStatus }) {
+/**
+ * The state of an order as a badge, with the cahier's name for it (`orders.status.*`). R501: `returning` is the number of parcels on
+ * their way back when nothing is left to deliver; the order is still `in_transit` then, but not towards the recipient.
+ */
+export function OrderStatusBadge({
+  status,
+  returning = 0,
+}: {
+  status: OrderStatus;
+  returning?: number;
+}) {
   const t = useTranslations("orders.status");
+  const parcels = useTranslations("parcels.status");
+  if (returning > 0) return <Badge>{parcels("returning")}</Badge>;
   return (
     <Badge tone={ORDER_STATUS_LOOK[status].tone} icon={ORDER_STATUS_LOOK[status].icon}>
       {t(status)}

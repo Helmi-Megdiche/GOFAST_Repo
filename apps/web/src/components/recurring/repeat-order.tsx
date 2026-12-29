@@ -13,10 +13,13 @@ export function RepeatOrder({
   order,
   space = "customer",
   inApp = false,
+  row = false,
 }: {
   order: OrderDetail;
   space?: OrderSpace;
   inApp?: boolean;
+  /** One line of the card of actions (C03). */
+  row?: boolean;
 }) {
   const t = useTranslations("recurring");
   const closed = [order.sender.name, order.recipient.name].includes(CLOSED_ACCOUNT_NAME);
@@ -29,7 +32,7 @@ export function RepeatOrder({
         pathname: `${ORDER_SPACES[space].base}/recurrentes/nouvelle`,
         query: { commande: order.code },
       }}
-      variant="secondary"
+      variant={row ? "row" : "secondary"}
       size={inApp ? "lg" : undefined}
       fullWidth={inApp}
     >

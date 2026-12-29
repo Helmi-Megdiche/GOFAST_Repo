@@ -8684,6 +8684,7 @@ native-speaker review before release (CLAUDE.md).
 | `orders.client.canceled` | تم إلغاء طلبك | Votre commande est annulée | [ ] |
 | `orders.client.confirmed` | تم تأكيد طلبك | Votre commande est confirmée | [ ] |
 | `orders.client.delivered` | نتيجة التوصيل: {outcome}. تفاصيل كل طرد أدناه. | Issue de la livraison : {outcome}. Le détail par colis suit. | [ ] |
+| `orders.client.delivery_failed` | {count, plural, one {لم نتمكن من تسليم طردك} two {لم نتمكن من تسليم كل طرودك} few {لم نتمكن من تسليم كل طرودك} many {لم نتمكن من تسليم كل طرودك} other {لم نتمكن من تسليم كل طرودك}} | {count, plural, one {Nous n'avons pas pu livrer votre colis} other {Nous n'avons pas pu livrer tous vos colis}} | [ ] |
 | `orders.client.in_transit` | طلبك قيد التوصيل | Votre livraison est en cours | [ ] |
 | `orders.client.lost` | نتيجة التوصيل: {outcome}. تفاصيل كل طرد أدناه. | Issue de la livraison : {outcome}. Le détail par colis suit. | [ ] |
 | `orders.client.partially_delivered` | نتيجة التوصيل: {outcome}. تفاصيل كل طرد أدناه. | Issue de la livraison : {outcome}. Le détail par colis suit. | [ ] |

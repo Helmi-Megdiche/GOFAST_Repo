@@ -16,7 +16,7 @@ export type StatusHeroProps = Omit<ComponentPropsWithoutRef<"div">, "title"> & {
   /** The line above the title: what the title is ("Your parcel arrives around"), or the badge of the status. */
   label?: ReactNode;
   /** The tracking number, left to right in every language. */
-  code: string;
+  code: ReactNode;
   /** The answer of the page: the time, or the sentence of the status. The page gives the element (h1, h2). */
   title: ReactNode;
 };

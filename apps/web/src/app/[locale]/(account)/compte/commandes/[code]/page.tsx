@@ -23,7 +23,8 @@ function Order({ code }: { code: string }) {
   const t = useTranslations("orders.detail");
   return (
     <>
-      <h1 className="text-d2">{t("title")}</h1>
+      {/* Seen, the title of the page is the number of the order. */}
+      <h1 className="sr-only">{t("title")}</h1>
       <RequireSession kind="customer">
         <OrderDetailView code={decodeURIComponent(code)} space="customer" />
       </RequireSession>
