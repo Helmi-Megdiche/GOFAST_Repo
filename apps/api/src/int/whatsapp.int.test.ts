@@ -366,6 +366,24 @@ describe("SUI-07: WhatsApp first, SMS as the fallback", () => {
     },
   );
 
+  it("SUI-04 SUI-07: the driver left and delivered go by WhatsApp, and have no SMS fallback when it refuses them; a failure has one", async () => {
+    const s = await seed("fr");
+    const ids: Record<string, string> = {};
+    for (const topic of ["sms.departure", "sms.failed", "sms.delivered"])
+      ids[topic] = await queue(topic, { order_id: s.order });
+    const whatsapp = new TestWhatsapp();
+    whatsapp.onSend = async () => {
+      throw new NotSentError("refused");
+    };
+    const sms = new CaptureSms();
+    await turn(whatsapp, sms);
+    expect(whatsapp.sent).toHaveLength(3);
+    expect(sms.sent.map((m) => m.phone)).toEqual([s.recipientPhone]);
+    expect(sms.sent[0]!.text).toContain("/d/");
+    for (const id of Object.values(ids))
+      expect(await row(id)).toMatchObject({ closed: true, payload: {} });
+  });
+
   it("SUI-07: without the web address only the slot notice is taken", async () => {
     const t = await tracking();
     await queue("sms.slot", { order_id: t.order, ...slot });

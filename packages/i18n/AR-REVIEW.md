@@ -7728,7 +7728,7 @@ native-speaker review before release (CLAUDE.md).
 | `install.iphone.shareHint` | في شريط Safari. | Dans la barre de Safari. | [ ] |
 | `install.iphone.title` | آيفون (Safari) | iPhone (Safari) | [ ] |
 | `install.lead` | ستفتحه بعد ذلك مثل أي تطبيق، دون المرور عبر متجر التطبيقات. | Vous l'ouvrez ensuite comme une application, sans passer par un magasin d'applications. | [ ] |
-| `install.smsNote` | حتى دون إشعارات، ستصلك الرسائل المهمة عبر SMS. | Sans notifications, vous recevez quand même les messages importants par SMS. | [ ] |
+| `install.smsNote` | دون إشعارات، تابع طلباتك من حسابك. يصل رابط التتبع إلى المستلم دائمًا عبر SMS. | Sans notifications, suivez vos commandes depuis votre compte. Le destinataire reçoit toujours son lien de suivi par SMS. | [ ] |
 | `install.title` | أضف __BRAND_SHORT__ إلى هاتفك | Ajoutez __BRAND_SHORT__ à votre téléphone | [ ] |
 | `invoices.company.adminOnly` | الفواتير مخصصة لمسؤول في مؤسستكم. | Les factures sont réservées à un administrateur de votre entreprise. | [ ] |
 | `invoices.company.allMonths` | كل الفواتير | Toutes les factures | [ ] |
@@ -8986,7 +8986,7 @@ native-speaker review before release (CLAUDE.md).
 | `push.notInstalled` | تصل الإشعارات في تطبيق __BRAND_SHORT__ المثبّت على هاتفك. | Les notifications arrivent dans l'application __BRAND_SHORT__ installée sur votre téléphone. | [ ] |
 | `push.on` | الإشعارات مفعّلة على هذا الهاتف. | Les notifications sont activées sur ce téléphone. | [ ] |
 | `push.profileLink` | الإشعارات على هذا الهاتف | Notifications sur ce téléphone | [ ] |
-| `push.smsNote` | حتى بدون إشعارات، تصلك الرسائل المهمة عبر SMS. | Sans notifications, vous recevez quand même les messages importants par SMS. | [ ] |
+| `push.smsNote` | دون إشعارات، تابع طلباتك من حسابك. يصل رابط التتبع إلى المستلم دائمًا عبر SMS. | Sans notifications, suivez vos commandes depuis votre compte. Le destinataire reçoit toujours son lien de suivi par SMS. | [ ] |
 | `push.text` | انطلاق السائق، وصوله، التسليم: نُعلمك في الوقت المناسب. | Départ du livreur, arrivée, livraison : vous êtes prévenu au bon moment. | [ ] |
 | `push.titleIphone` | تابع طرودك على جهاز iPhone | Suivez vos colis sur votre iPhone | [ ] |
 | `push.titlePhone` | تابع طرودك على هاتفك | Suivez vos colis sur votre téléphone | [ ] |

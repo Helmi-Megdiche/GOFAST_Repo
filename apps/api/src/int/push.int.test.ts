@@ -296,7 +296,7 @@ describe("FE-13 the routes", () => {
 });
 
 describe("FE-13 T02 the three moments", () => {
-  it("departure, arrival and delivery each reach the browser once, encrypted and signed; the SMS leave as before", async () => {
+  it("departure, arrival and delivery each reach the browser once, encrypted and signed; the recipient's rows are queued as before", async () => {
     const x = await order({ n: 1 });
     const example = JSON.parse(
       readFileSync(
@@ -354,13 +354,14 @@ describe("FE-13 T02 the three moments", () => {
     );
     for (const b of bodies) expect(Object.keys(b)).toEqual(Object.keys(example));
     expect((await queued()).map((r) => r.payload)).toEqual([{}, {}, {}]);
-    // the recipient's SMS are queued and sent exactly as without a subscription
+    // the recipient's SMS are queued exactly as without a subscription
     expect((await queued("sms.%")).map((r) => r.topic).sort()).toEqual([
       "sms.delivered",
       "sms.departure",
     ]);
     await runRecipientSms(workerDb, sms, ORIGIN);
-    expect(sms.sent).toHaveLength(2);
+    // Helmi, 28 Dec 2026: these two moments never leave by SMS
+    expect(sms.sent).toEqual([]);
   });
 
   it("R904 an Arabic account reads Arabic; a partial delivery says so; two moments of one pass arrive in their order", async () => {

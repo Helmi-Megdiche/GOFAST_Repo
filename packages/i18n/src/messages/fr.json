@@ -10243,7 +10243,7 @@
       "confirm": "Touchez Installer",
       "confirmHint": "L'icône __BRAND_SHORT__ apparaît sur votre écran."
     },
-    "smsNote": "Sans notifications, vous recevez quand même les messages importants par SMS.",
+    "smsNote": "Sans notifications, suivez vos commandes depuis votre compte. Le destinataire reçoit toujours son lien de suivi par SMS.",
     "continue": "Continuer sans installer"
   },
   "recipientLink": {
@@ -11151,7 +11151,7 @@
     "titleIphone": "Suivez vos colis sur votre iPhone",
     "titlePhone": "Suivez vos colis sur votre téléphone",
     "text": "Départ du livreur, arrivée, livraison : vous êtes prévenu au bon moment.",
-    "smsNote": "Sans notifications, vous recevez quand même les messages importants par SMS.",
+    "smsNote": "Sans notifications, suivez vos commandes depuis votre compte. Le destinataire reçoit toujours son lien de suivi par SMS.",
     "enable": "Activer les notifications",
     "later": "Plus tard",
     "loading": "Chargement…",

@@ -11,6 +11,7 @@ Ces valeurs remplissent les paramètres que le cahier laisse à GOFAST. Elles ne
 - **Société :** l'équipe travaille comme si GOFAST était déjà immatriculée (TTN, Google Play). Helmi prévient GOFAST lui-même. Les données légales restent des marques visibles (`[MATRICULE]`, `[ADRESSE LÉGALE]`, `[TÉLÉPHONE]`) jusqu'aux documents.
 - **Frais d'annulation (R212) :** GOFAST écrit « après arrivée / déplacement du livreur ». Le cahier dit « après l'arrivée » : les frais s'appliquent à partir de `arrived_at`.
 - **Délai Express annoncé (FE-02) :** « moins de 12 h après l'enlèvement », la réponse de GOFAST, et non « moins de 1 h » du cahier (décision du 26 décembre 2026). La valeur est un paramètre (A33) ; le site affiche le paramètre.
+- **SMS au destinataire (SUI-04) :** le destinataire reçoit par SMS le lien de suivi et les échecs de livraison, rien d'autre. Le départ du livreur et la livraison, que le cahier prévoit, ne partent plus par SMS (décision du 28 décembre 2026, pour le coût). Ils restent des messages WhatsApp si ce canal est activé (SUI-07), sans SMS de remplacement. Les autres SMS ne changent pas.
 
 ## Zones et dépôt
 

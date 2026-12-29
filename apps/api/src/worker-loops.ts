@@ -159,7 +159,7 @@ export function startWorkerLoops(
   db: Db,
   deps: {
     sender: SmsSender;
-    /** SUI-07: given only when WHATSAPP_PROVIDER is not `off`; without it the notices leave by SMS alone. */
+    /** SUI-07: given only when WHATSAPP_PROVIDER is not `off`; without it the notices leave by SMS alone (driver left and delivered not at all). */
     whatsapp?: WhatsappSender;
     mailer: EmailSender;
     publicWebUrl?: string;
@@ -263,7 +263,7 @@ export function startWorkerLoops(
       .then(() => runSlotSms(db, deps.sender, undefined, undefined, after))
       // R208: the sender hears that a parcel weighs more than declared, before the invoice
       .then(() => runWeightSms(db, deps.sender))
-      // SUI-04: the recipient hears the departure, the failure (with a link to pick a window) and the delivery
+      // SUI-04: the recipient hears the failure (with a link to pick a window); the departure and the delivery are closed unsent
       .then(() =>
         deps.publicWebUrl
           ? runRecipientSms(db, deps.sender, deps.publicWebUrl, undefined, undefined, after)

@@ -10243,7 +10243,7 @@
       "confirm": "Tap Install",
       "confirmHint": "The __BRAND_SHORT__ icon appears on your screen."
     },
-    "smsNote": "Without notifications, you still receive important messages by SMS.",
+    "smsNote": "Without notifications, follow your orders from your account. The recipient still gets their tracking link by SMS.",
     "continue": "Continue without installing"
   },
   "recipientLink": {
@@ -11151,7 +11151,7 @@
     "titleIphone": "Follow your parcels on your iPhone",
     "titlePhone": "Follow your parcels on your phone",
     "text": "Driver on the way, arrival, delivery: you are told at the right moment.",
-    "smsNote": "Without notifications, you still get the important messages by SMS.",
+    "smsNote": "Without notifications, follow your orders from your account. The recipient still gets their tracking link by SMS.",
     "enable": "Turn on notifications",
     "later": "Later",
     "loading": "Loading…",

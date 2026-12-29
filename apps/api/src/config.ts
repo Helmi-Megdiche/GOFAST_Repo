@@ -88,7 +88,7 @@ const Env = z.object({
   EMAIL_DAILY_LIMIT: z.coerce.number().int().min(1).optional(),
   /** #733, PROVISIONAL: the most SMS the platform sends in 24 hours, whatever causes them. */
   SMS_DAILY_LIMIT: z.coerce.number().int().min(1).default(500),
-  /** SUI-07: `off` = SMS only; `fake` sends nothing and reports every message delivered (refused in production). No provider yet. */
+  /** SUI-07: `off` = SMS only (none for driver left and delivered); `fake` sends nothing and reports every message delivered (refused in production). No provider yet. */
   WHATSAPP_PROVIDER: z.enum(["off", "fake"]).default("off"),
   // SUI-08: the telephony provider of the masked calls. `off` = no call button anywhere. Only the fake exists.
   CALL_PROVIDER: z.enum(["off", "fake"]).default("off"),
@@ -161,7 +161,7 @@ export type Config = {
   smsProvider: "fake" | "textbee";
   /** `requireSms` gives the worker the complete set. */
   sms: { apiKey?: string; allowedPhones: string[] };
-  /** SUI-07: WhatsApp first for the tracking notices, SMS as the fallback; `off` = SMS only. */
+  /** SUI-07: WhatsApp first for the tracking notices, SMS as the fallback (none for driver left and delivered); `off` = SMS only. */
   whatsappProvider: "off" | "fake";
   /** SUI-08: masked calls between the customer and the driver; `off` = none. */
   callProvider: "off" | "fake";

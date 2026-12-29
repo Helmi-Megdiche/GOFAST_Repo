@@ -195,7 +195,8 @@ const main = (page: Page) => page.locator("main");
 const button = (page: Page, name: string) => main(page).getByRole("button", { name, exact: true });
 const link = (page: Page, name: string) => main(page).getByRole("link", { name, exact: true });
 const ON = "Les notifications sont activées sur ce téléphone.";
-const SMS = "Sans notifications, vous recevez quand même les messages importants par SMS.";
+const SMS =
+  "Sans notifications, suivez vos commandes depuis votre compte. Le destinataire reçoit toujours son lien de suivi par SMS.";
 const ENABLE = "Activer les notifications";
 const DISABLE = "Désactiver sur ce téléphone";
 const SCREEN = "/fr/compte/notifications";
