@@ -15,8 +15,9 @@ import {
   formatKg,
 } from "@fastgo/domain";
 import { Badge, Button, Field, Icon, Ltr, Textarea } from "@fastgo/ui";
-import { Money } from "@/components/format";
+import { BigButton } from "@/components/big-button";
 import { useMissions } from "@/components/missions-provider";
+import { CashTile, STEP_BODY, StepFoot } from "@/components/step-foot";
 import { apart } from "@/lib/apart";
 import { alertSound } from "@/lib/alert-sound";
 import { countdownFraction, formatCountdown, remainingSeconds } from "@/lib/countdown";
@@ -73,11 +74,11 @@ function Stop({
           <bdi>{stop.name}</bdi>
         </span>
       )}
-      <span className="text-muted">
+      <span className="text-lg font-semibold">
         {t("address", { street: apart(stop.street), delegation: apart(stop.delegation) })}
       </span>
       {stop.note === null ? null : (
-        <span className="text-sm text-muted">
+        <span>
           <bdi>{stop.note}</bdi>
         </span>
       )}
@@ -250,182 +251,192 @@ function OfferDialog({
       aria-describedby={message === null ? offerId : bodyId}
       // An alert is answered, not dismissed: Escape does nothing here.
       onCancel={(event) => event.preventDefault()}
-      data-inverse
-      className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-y-auto bg-inverse p-0 text-on-inverse"
+      className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-y-auto bg-page p-0 text-ink"
     >
-      <div className="mx-auto flex min-h-full w-full max-w-xl flex-col gap-4 px-4 pt-[calc(1rem+var(--inset-top))] pb-[calc(1.5rem+var(--inset-bottom))]">
-        <div className="flex items-center justify-between gap-3">
-          <h1 id={titleId} className="font-display text-2xl font-bold">
-            {title}
-          </h1>
-          {answerable && step === "offer" && seconds !== null ? (
-            <p
-              role="timer"
-              aria-label={t("alert.timeLeft", { time: formatCountdown(seconds) })}
-              className="rounded-lg bg-surface px-3 py-2 font-display text-xl font-bold text-ink"
-            >
-              <Ltr>{formatCountdown(seconds)}</Ltr>
-            </p>
-          ) : null}
+      <div className="flex min-h-full flex-col">
+        {/* The bar and the answers stay in place while a long offer scrolls between them (DR4). */}
+        <div
+          data-inverse
+          className="sticky top-0 z-20 flex-none bg-inverse pt-[var(--inset-top)] text-on-inverse"
+        >
+          <div className="mx-auto flex min-h-14 w-full max-w-xl items-center justify-between gap-3 px-4 py-2">
+            <h1 id={titleId} className="font-display text-lg font-semibold">
+              {title}
+            </h1>
+            {answerable && step === "offer" && seconds !== null ? (
+              <p
+                role="timer"
+                aria-label={t("alert.timeLeft", { time: formatCountdown(seconds) })}
+                className="flex-none font-display text-xl font-bold"
+              >
+                <Ltr>{formatCountdown(seconds)}</Ltr>
+              </p>
+            ) : null}
+          </div>
         </div>
-
-        {message !== null ? (
-          <>
-            <p id={bodyId} className="rounded-xl bg-surface p-4 text-ink">
-              {message}
-            </p>
-            <Button data-initial-focus size="lg" fullWidth onClick={() => onClose(true)}>
-              {t("alert.ok")}
-            </Button>
-          </>
-        ) : step === "offer" ? (
-          <>
-            {offer.expiresAt === null ? null : (
-              <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-inverse-deep">
+        <div className={`mx-auto w-full max-w-xl ${STEP_BODY}`}>
+          {message !== null ? (
+            <>
+              <p id={bodyId} className="rounded-xl border border-line bg-surface p-4">
+                {message}
+              </p>
+              <StepFoot>
+                <BigButton data-initial-focus onClick={() => onClose(true)}>
+                  {t("alert.ok")}
+                </BigButton>
+              </StepFoot>
+            </>
+          ) : step === "offer" ? (
+            <>
+              {offer.expiresAt === null ? null : (
                 <div
-                  className="h-full rounded-full bg-orange"
-                  style={{
-                    inlineSize: `${Math.round(countdownFraction(offer.offeredAt, offer.expiresAt, nowMs) * 100)}%`,
-                  }}
-                />
-              </div>
-            )}
-            <section
-              id={offerId}
-              className="flex flex-col gap-5 rounded-2xl bg-surface p-4 text-ink"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <Badge tone="orange">
-                  {offer.offer === "express" ? <Icon name="bolt" size="sm" /> : null}
-                  {offers(`${offer.offer}.name`)}
-                </Badge>
-                <Ltr mono>{offer.trackingCode}</Ltr>
-              </div>
-              <ul className="flex flex-col gap-4">
-                <Stop label={t("alert.pickup")} mission={offer} kind="pickup" />
-                <Stop label={t("alert.delivery")} mission={offer} kind="delivery" />
-              </ul>
-              <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-line pt-4 text-sm">
-                <div>
-                  <dt className="text-muted">{t("alert.parcels")}</dt>
-                  <dd className="font-semibold">
-                    {t("alert.parcelsValue", {
-                      type: offer.parcels.size,
-                      count: offer.parcels.count,
-                      weight: formatKg(offer.parcels.weightGrams, locale),
-                    })}
-                  </dd>
+                  aria-hidden="true"
+                  className="h-2 flex-none overflow-hidden rounded-full bg-line"
+                >
+                  <div
+                    className="h-full origin-left rounded-full bg-orange transition-transform duration-250 ease-linear rtl:origin-right motion-reduce:transition-none"
+                    style={{
+                      // Moved by the graphics chip, with no layout: the page stays free to answer the tap.
+                      transform: `scaleX(${countdownFraction(offer.offeredAt, offer.expiresAt, nowMs).toFixed(3)})`,
+                    }}
+                  />
                 </div>
+              )}
+              <section
+                id={offerId}
+                className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-4"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <Badge tone="orange">
+                    {offer.offer === "express" ? <Icon name="bolt" size="sm" /> : null}
+                    {offers(`${offer.offer}.name`)}
+                  </Badge>
+                  <Ltr mono>{offer.trackingCode}</Ltr>
+                </div>
+                <ul className="flex flex-col gap-4">
+                  <Stop label={t("alert.pickup")} mission={offer} kind="pickup" />
+                  <Stop label={t("alert.delivery")} mission={offer} kind="delivery" />
+                </ul>
                 {offer.cashMillimes === null ? null : (
+                  <CashTile label={t("alert.cash")} millimes={offer.cashMillimes} />
+                )}
+                <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-line pt-4 text-sm">
                   <div>
-                    <dt className="text-muted">{t("alert.cash")}</dt>
+                    <dt className="text-muted">{t("alert.parcels")}</dt>
                     <dd className="font-semibold">
-                      <Money millimes={offer.cashMillimes} />
+                      {t("alert.parcelsValue", {
+                        type: offer.parcels.size,
+                        count: offer.parcels.count,
+                        weight: formatKg(offer.parcels.weightGrams, locale),
+                      })}
                     </dd>
                   </div>
-                )}
-                <div>
-                  <dt className="text-muted">{t("alert.proof")}</dt>
-                  <dd className="font-semibold">{t(`proof.${offer.proofLevel}`)}</dd>
-                </div>
-              </dl>
-            </section>
-            {soundStatus === "blocked" || soundStatus === "unsupported" ? (
-              <p className="flex items-center gap-2 text-sm">
-                <Icon name="bell" size="sm" />
-                {t("alert.soundOff")}
-              </p>
-            ) : null}
-            {failed ? (
-              <p role="alert" className="rounded-lg bg-surface p-3 text-sm font-medium text-danger">
-                {t("genericError")}
-              </p>
-            ) : null}
-            <div className="mt-auto flex flex-col gap-2">
-              <Button
-                data-initial-focus
-                size="lg"
-                fullWidth
-                disabled={busy}
-                onClick={() => void answer("accept")}
-              >
-                {t("alert.accept")}
-              </Button>
-              <Button
-                size="lg"
-                fullWidth
-                variant="inverse"
-                disabled={busy}
-                onClick={() => setStep("refuse")}
-              >
-                {t("alert.refuse")}
-              </Button>
-            </div>
-          </>
-        ) : (
-          <form
-            className="flex flex-1 flex-col gap-4"
-            noValidate
-            onSubmit={(event) => {
-              event.preventDefault();
-              void answer("refuse");
-            }}
-          >
-            <div className="rounded-2xl bg-surface p-4 text-ink">
-              <Field
-                label={t("alert.reasonLabel")}
-                required
-                hint={t.rich("alert.reasonCount", {
-                  count: Array.from(reason).length,
-                  max: REFUSAL_REASON_MAX_LENGTH,
-                  ltr,
-                })}
-                error={
-                  reasonInvalid
-                    ? t.rich("alert.reasonError", {
-                        min: REFUSAL_REASON_MIN_LENGTH,
-                        max: REFUSAL_REASON_MAX_LENGTH,
-                        ltr,
-                      })
-                    : undefined
-                }
-              >
-                <Textarea
+                  <div>
+                    <dt className="text-muted">{t("alert.proof")}</dt>
+                    <dd className="font-semibold">{t(`proof.${offer.proofLevel}`)}</dd>
+                  </div>
+                </dl>
+              </section>
+              {soundStatus === "blocked" || soundStatus === "unsupported" ? (
+                <p className="flex items-center gap-2 text-sm">
+                  <Icon name="bell" size="sm" />
+                  {t("alert.soundOff")}
+                </p>
+              ) : null}
+              <StepFoot>
+                {failed ? (
+                  <p role="alert" className="font-medium text-danger">
+                    {t("genericError")}
+                  </p>
+                ) : null}
+                <Button
                   data-initial-focus
-                  value={reason}
-                  maxLength={REFUSAL_REASON_MAX_LENGTH}
-                  onChange={(event) => {
-                    setReason(event.target.value);
+                  size="lg"
+                  fullWidth
+                  className="h-auto! min-h-16 py-2 text-lg! whitespace-normal!"
+                  disabled={busy}
+                  onClick={() => void answer("accept")}
+                >
+                  {t("alert.accept")}
+                </Button>
+                {/* 20 px apart: a thumb that misses one does not press the other. */}
+                <Button
+                  size="lg"
+                  fullWidth
+                  variant="secondary"
+                  className="mt-3"
+                  disabled={busy}
+                  onClick={() => setStep("refuse")}
+                >
+                  {t("alert.refuse")}
+                </Button>
+              </StepFoot>
+            </>
+          ) : (
+            <form
+              className="flex flex-1 flex-col gap-4"
+              noValidate
+              onSubmit={(event) => {
+                event.preventDefault();
+                void answer("refuse");
+              }}
+            >
+              <div className="rounded-2xl border border-line bg-surface p-4">
+                <Field
+                  label={t("alert.reasonLabel")}
+                  required
+                  hint={t.rich("alert.reasonCount", {
+                    count: Array.from(reason).length,
+                    max: REFUSAL_REASON_MAX_LENGTH,
+                    ltr,
+                  })}
+                  error={
+                    reasonInvalid
+                      ? t.rich("alert.reasonError", {
+                          min: REFUSAL_REASON_MIN_LENGTH,
+                          max: REFUSAL_REASON_MAX_LENGTH,
+                          ltr,
+                        })
+                      : undefined
+                  }
+                >
+                  <Textarea
+                    data-initial-focus
+                    value={reason}
+                    maxLength={REFUSAL_REASON_MAX_LENGTH}
+                    onChange={(event) => {
+                      setReason(event.target.value);
+                      setReasonInvalid(false);
+                    }}
+                  />
+                </Field>
+              </div>
+              <StepFoot>
+                {failed ? (
+                  <p role="alert" className="font-medium text-danger">
+                    {t("genericError")}
+                  </p>
+                ) : null}
+                <BigButton type="submit" disabled={busy}>
+                  {t("alert.send")}
+                </BigButton>
+                <Button
+                  type="button"
+                  size="lg"
+                  fullWidth
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() => {
+                    setStep("offer");
                     setReasonInvalid(false);
                   }}
-                />
-              </Field>
-            </div>
-            {failed ? (
-              <p role="alert" className="rounded-lg bg-surface p-3 text-sm font-medium text-danger">
-                {t("genericError")}
-              </p>
-            ) : null}
-            <div className="mt-auto flex flex-col gap-2">
-              <Button type="submit" size="lg" fullWidth disabled={busy}>
-                {t("alert.send")}
-              </Button>
-              <Button
-                type="button"
-                size="lg"
-                fullWidth
-                variant="inverse"
-                disabled={busy}
-                onClick={() => {
-                  setStep("offer");
-                  setReasonInvalid(false);
-                }}
-              >
-                {t("alert.back")}
-              </Button>
-            </div>
-          </form>
-        )}
+                >
+                  {t("alert.back")}
+                </Button>
+              </StepFoot>
+            </form>
+          )}
+        </div>
       </div>
     </dialog>
   );
@@ -441,6 +452,14 @@ export function OfferAlerts() {
   const [held, setHeld] = useState<Mission | null>(null);
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
 
+  // The second tap of a double tap on "Accepter" would land on the list behind, whose cards open a mission: nothing takes it for a moment.
+  const [shield, setShield] = useState(false);
+  useEffect(() => {
+    if (!shield) return;
+    const timer = window.setTimeout(() => setShield(false), 400);
+    return () => window.clearTimeout(timer);
+  }, [shield]);
+
   const next = offers.find((offer) => !closed.has(offer.id)) ?? null;
   if (held === null && next !== null) setHeld(next);
 
@@ -450,11 +469,13 @@ export function OfferAlerts() {
         remember && held !== null ? new Set(previous).add(held.id) : previous,
       );
       setHeld(null);
+      setShield(true);
     },
     [held],
   );
 
-  if (held === null) return null;
+  if (held === null)
+    return shield ? <div aria-hidden="true" className="fixed inset-0 z-50" /> : null;
   return (
     <OfferDialog
       key={held.id}

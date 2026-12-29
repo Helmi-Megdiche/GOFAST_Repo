@@ -202,6 +202,7 @@ for (const locale of LOCALES) {
       );
       const at = `${shared.latitude.toFixed(6)},${shared.longitude.toFixed(6)}`;
       const route = stop.getByRole("group", { name: t.delivery.sharedRoute });
+      await route.getByRole("button", { name: t.missions.navigate }).click();
       await expect(route.getByRole("link", { name: t.delivery.sharedRouteGoogle })).toHaveAttribute(
         "href",
         `https://www.google.com/maps/dir/?api=1&destination=${at}`,

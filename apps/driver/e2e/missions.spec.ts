@@ -10,22 +10,13 @@ import {
   signIn,
   text,
   noChat,
+  wholePage,
 } from "./helpers";
 
 /** Hrefs written out here on purpose: a test that built them with the app's own helper would agree with any bug in it. */
 const ROUTES = {
-  "FG-7K4M-2QXP": {
-    google: "https://www.google.com/maps/dir/?api=1&destination=36.800800,10.180000",
-    waze: "https://waze.com/ul?ll=36.800800,10.180000&navigate=yes",
-  },
-  "FG-3H9D-8WLN": {
-    google: "https://www.google.com/maps/dir/?api=1&destination=36.806500,10.181500",
-    waze: "https://waze.com/ul?ll=36.806500,10.181500&navigate=yes",
-  },
-  "FG-5R2T-6BVC": {
-    google: "https://www.google.com/maps/dir/?api=1&destination=36.832000,10.240000",
-    waze: "https://waze.com/ul?ll=36.832000,10.240000&navigate=yes",
-  },
+  google: "https://www.google.com/maps/dir/?api=1&destination=36.800800,10.180000",
+  waze: "https://waze.com/ul?ll=36.800800,10.180000&navigate=yes",
 };
 
 for (const locale of LOCALES) {
@@ -82,35 +73,82 @@ for (const locale of LOCALES) {
 
       // no distance (location is D6)
       await expect(page.getByText(/km/)).toHaveCount(0);
+      await wholePage(page);
       await checkScreen(page, locale, "al04");
     });
 
-    test("every mission has the Google Maps and Waze links: exact hrefs, coordinates only, new tab, noopener noreferrer", async ({
+    test("DR3 LIV-04 one Naviguer: the first tap asks Google Maps or Waze, the choice is kept, coordinates only leave the app", async ({
       page,
+      context,
     }) => {
+      // The two map sites, answered here: the test needs no network and sees what was asked.
+      const asked: string[] = [];
+      await context.route(/google\.com|waze\.com/, (route) => {
+        asked.push(route.request().url());
+        return route.fulfill({ contentType: "text/html", body: "map" });
+      });
       await signIn(page, locale.code);
       await goOnDuty(page, locale.code);
-      const google = page.getByRole("link", { name: new RegExp(t.missions.routeGoogle) });
-      const waze = page.getByRole("link", { name: new RegExp(t.missions.routeWaze) });
-      await expect(google).toHaveCount(3);
-      await expect(waze).toHaveCount(3);
-
-      const expected = Object.values(ROUTES);
-      expect(await google.evaluateAll((els) => els.map((e) => e.getAttribute("href")))).toEqual(
-        expected.map((r) => r.google),
-      );
-      expect(await waze.evaluateAll((els) => els.map((e) => e.getAttribute("href")))).toEqual(
-        expected.map((r) => r.waze),
-      );
-      for (const link of [...(await google.all()), ...(await waze.all())]) {
+      const route = page.getByRole("article").getByRole("group", { name: t.missions.route });
+      const ask = route.getByRole("button", { name: t.missions.navigate });
+      const google = route.getByRole("link", { name: new RegExp(t.missions.routeGoogle) });
+      const waze = route.getByRole("link", { name: new RegExp(t.missions.routeWaze) });
+      await expect(google).toHaveCount(0);
+      await ask.click();
+      await expect(google).toHaveAttribute("href", ROUTES.google);
+      await expect(waze).toHaveAttribute("href", ROUTES.waze);
+      await wholePage(page);
+      await checkScreen(page, locale, "al04-map-choice");
+      for (const link of [google, waze]) {
         await expect(link).toHaveAttribute("target", "_blank");
         const rel = (await link.getAttribute("rel")) ?? "";
         expect(rel.split(/\s+/).sort()).toEqual(["noopener", "noreferrer"]);
-        const href = (await link.getAttribute("href")) ?? "";
-        // nothing of the mission but its coordinates leaves the app
-        for (const word of ["Yasmine", "Amel", "Karim", "Habib", "Khaldoun", "Lac", "FG-"])
-          expect(href).not.toContain(word);
       }
+
+      const opened = context.waitForEvent("page");
+      await waze.dblclick();
+      await (await opened).close();
+      // A double tap opens the map once.
+      expect(asked).toEqual([ROUTES.waze]);
+      // One button now, with the focus, and it opens Waze; the choice holds after a reload.
+      await expect(ask).toHaveCount(0);
+      await expect(google).toHaveCount(0);
+      await expect(waze).toHaveText(t.missions.navigate);
+      await expect(waze).toBeFocused();
+      await page.reload();
+      await expect(waze).toHaveAttribute("href", ROUTES.waze);
+      await expect(waze).toHaveText(t.missions.navigate);
+
+      // The small button beside it changes the app.
+      await route.getByRole("button", { name: t.missions.chooseMap }).click();
+      const again = context.waitForEvent("page");
+      await google.click();
+      await (await again).close();
+      await expect(google).toHaveText(t.missions.navigate);
+      await expect(waze).toHaveCount(0);
+    });
+
+    test("DR3 the whole card opens the mission, in the list too, and Naviguer does not", async ({
+      page,
+    }) => {
+      await signIn(page, locale.code);
+      await noChat(page);
+      await goOnDuty(page, locale.code);
+      const card = page.getByRole("article");
+      await card.getByRole("button", { name: t.missions.navigate }).click();
+      await expect(page).toHaveURL(/\/missions$/);
+      // On the words of the step, away from the title.
+      const step = (await card.getByText(t.missions.stepPickup).boundingBox())!;
+      await page.mouse.click(step.x + step.width / 2, step.y + step.height / 2);
+      await expect(page).toHaveURL(new RegExp(`/${locale.code}/missions/mis-1$`));
+      await page.goBack();
+      // The end of the row, where the arrow is.
+      const row = page.getByRole("listitem").first();
+      const box = (await row.boundingBox())!;
+      await row.click({
+        position: { x: locale.code === "ar" ? 20 : box.width - 20, y: box.height / 2 },
+      });
+      await expect(page).toHaveURL(new RegExp(`/${locale.code}/missions/mis-2$`));
     });
 
     test("empty state on duty: a clear message, no card, no named region left behind (RV-42)", async ({
@@ -137,12 +175,7 @@ for (const locale of LOCALES) {
       await goOnDuty(page, locale.code);
       await expect(page.getByRole("article")).toHaveCount(1);
       await expect(page.getByText(t.missions.noCoords)).toBeVisible();
-      await expect(
-        page.getByRole("link", { name: new RegExp(t.missions.routeGoogle) }),
-      ).toHaveCount(0);
-      await expect(page.getByRole("link", { name: new RegExp(t.missions.routeWaze) })).toHaveCount(
-        0,
-      );
+      await expect(page.getByRole("group", { name: t.missions.route })).toHaveCount(0);
     });
 
     test("LIV-10 #622 without network: a calm band over the missions, no red box, gone when it is back", async ({
@@ -158,6 +191,7 @@ for (const locale of LOCALES) {
       await expect(band).toContainText(t.offline.canContinue);
       await expect(page.getByRole("article")).toHaveCount(1);
       await expect(page.getByText(t.genericError)).toHaveCount(0);
+      await wholePage(page);
       await checkScreen(page, locale, "al04-offline");
 
       await page.context().setOffline(false);

@@ -9600,7 +9600,10 @@
       "noCash": "No cash to collect",
       "roundStop": "Stop {position} of {total}, <name></name>",
       "beforeTomorrow": "Tomorrow, before <time></time>",
-      "beforeDay": "{day}, before <time></time>"
+      "beforeDay": "{day}, before <time></time>",
+      "navigate": "Navigate",
+      "chooseMap": "Choose Google Maps or Waze",
+      "navigateLabel": "Navigate, {route}"
     },
     "alert": {
       "title": "New mission",
@@ -9644,7 +9647,6 @@
       "loading": "Loading the mission…",
       "notFound": "This mission no longer exists.",
       "stop": "Pickup address",
-      "navigate": "Navigate",
       "parcelsTitle": "Parcels to collect",
       "cashTitle": "Cash at pickup",
       "noCash": "None",
@@ -9725,7 +9727,6 @@
       "title": "Delivery",
       "step": "Step 2 of 2",
       "stop": "Delivery address",
-      "navigate": "Navigate",
       "cashTitle": "Cash to collect",
       "listTitle": "Parcels to hand over",
       "listLabel": "Parcels of the delivery",
