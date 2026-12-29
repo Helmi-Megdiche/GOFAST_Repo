@@ -4077,9 +4077,6 @@
         "claims": "{count, plural, one {<b>#</b> réclamation critique} other {<b>#</b> réclamations critiques}}",
         "alerts": "{count, plural, one {<n>#</n> alerte} other {<n>#</n> alertes}}",
         "calm": "Rien à traiter pour le moment.",
-        "calmKnown": "Rien à traiter parmi les compteurs disponibles.",
-        "unconfirmedUnknown": "Commandes à confirmer depuis trop longtemps : pas encore disponible.",
-        "claimsUnknown": "Réclamations critiques : pas encore disponible.",
         "since": "depuis {hours, plural, =0 {<n>{minutes}</n> min} other {<n>{hours}</n> h <n>{mm}</n>}}"
       },
       "counts": {

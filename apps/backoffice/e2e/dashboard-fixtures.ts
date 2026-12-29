@@ -76,10 +76,10 @@ export const SPARSE: Dashboard = {
   counts: { ...FULL.counts, on_time_delivery: null, delivery_success: null },
   drivers: { available: null, on_run: 2, offline: null },
   to_handle: {
-    unconfirmed_too_long: null,
+    unconfirmed_too_long: 0,
     unassigned: { count: 0, oldest_waiting_since: null },
     open_incidents: 0,
-    critical_claims: null,
+    critical_claims: 0,
   },
   at_risk: [],
 };

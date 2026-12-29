@@ -29,11 +29,13 @@ import { ToHandle, ToHandleSkeleton } from "./to-handle";
 
 /** The events that make both reads stale. */
 const LIVE = ["order.status", "parcel.status", "mission.status"];
+/** The counters also hold the critical claims: a claim event reads them again, not the money. */
+const COUNTS_LIVE = [...LIVE, "claim.changed"];
 /** The API serves the same money for a minute: figures read this long after an event hold it. */
 const MONEY_KEPT_MS = 61_000;
 
 /**
- * A01 (BO-01, DR01, DR02): the dashboard, read only, as of one moment (refresh button; it reads again on an order, parcel or mission event). The period is in the address.
+ * A01 (BO-01, DR01, DR02): the dashboard, read only, as of one moment (refresh button; it reads again on an order, parcel or mission event, and the counters on a claim event). The period is in the address.
  * The API sends counts; the percentages are worked out here. A value the API cannot compute yet is null and says "not available yet",
  * never 0. The money is a read of its own, for the roles of the Direction screen only (DR02): neither waits for the other, and it does
  * not follow the period. No target is shown (none is in the spec).
@@ -42,7 +44,11 @@ export function DashboardScreen() {
   const t = useTranslations("backoffice.dashboard");
   const nav = useTranslations("backoffice.nav.items");
   const period = parsePeriod(useSearchParams().get("period"));
-  const { answer, reload } = useRead((client) => fetchDashboard(client, period), period, LIVE);
+  const { answer, reload } = useRead(
+    (client) => fetchDashboard(client, period),
+    period,
+    COUNTS_LIVE,
+  );
   const { state } = useSession();
   const role = state.phase === "ready" && state.me ? state.me.role : null;
   const seesMoney = isBackofficeRole(role) && canOpen(role, "direction");
