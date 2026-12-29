@@ -49,6 +49,7 @@ run_guard() {
 GOOD=(GOFAST_ENV=staging "STAGING_DOMAIN=$D" "STAGING_HOST=$H" "FAKE_GETENT=$H")
 without() { local v="$1" x; for x in "${GOOD[@]}"; do [ "${x%%=*}" = "$v" ] || printf '%s\n' "$x"; done; }
 refused() { [ "$RC" = 2 ] && [ "$(printf '%s\n' "$OUT" | wc -l)" = 1 ] && [[ "$OUT" == "staging-only: refused: "* ]] && [[ "$OUT" != *PASSED* ]]; }
+accepted() { [ "$RC" = 0 ] && [ "$OUT" = PASSED ]; }
 no_leak() { [[ "$OUT" != *"$D"* && "$OUT" != *"$H"* && "$OUT" != *"$OTHER"* ]]; }
 
 suite() { # guard script
@@ -89,9 +90,13 @@ suite() { # guard script
   run_guard "$s" "$D" "${GOOD[@]/FAKE_GETENT=*/FAKE_GETENT=}"
   check "refuse: does not resolve" refused
 
-  for v in gofast.com.tn www.gofast.tn gofast.tn GOFAST.TN gofast.tn.; do
+  for v in gofast.com.tn www.gofast.tn gofast.tn GOFAST.TN gofast.tn. staging.tn tn mystaging.gofast.tn staging-x.gofast.tn; do
     run_guard "$s" "$v" GOFAST_ENV=staging "STAGING_DOMAIN=$v" "STAGING_HOST=$H" "FAKE_GETENT=$H"
     check "refuse: .tn name [$v] even when everything else matches" refused
+  done
+  for v in staging.gofast.tn staging.gofast.com.tn driver.staging.gofast.tn STAGING.GOFAST.TN; do
+    run_guard "$s" "$v" GOFAST_ENV=staging "STAGING_DOMAIN=$v" "STAGING_HOST=$H" "FAKE_GETENT=$H"
+    check "accept: staging name under .tn [$v]" accepted
   done
   for v in "a b.example.invalid" 'x;id.example.invalid' '-x.example.invalid' '$(id).invalid'; do
     run_guard "$s" "$v" GOFAST_ENV=staging "STAGING_DOMAIN=$v" "STAGING_HOST=$H" "FAKE_GETENT=$H"
@@ -145,6 +150,7 @@ declare -a TWINS=(
   'unset|  elif false; then why=x'
   'target|  elif false; then why=x'
   'tn|  elif false; then why=x'
+  'tnstaging|  return 0'
   'resolve|      :'
   'noresolve|    :'
   'local|  if false; then'

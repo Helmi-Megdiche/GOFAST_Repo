@@ -3,11 +3,17 @@
 #   . "$(dirname "$0")/../lib/staging-only.sh"; staging_only_guard "$target"
 # Refuses (exit 2, one-line reason on stderr, nothing else done) unless ALL of these hold:
 #   GOFAST_ENV=staging; STAGING_DOMAIN and STAGING_HOST are set; the target equals STAGING_DOMAIN;
-#   STAGING_DOMAIN resolves (getent ahosts) to STAGING_HOST and to nothing else; the name does not end in .tn
-#   (the production domain is .tn, not known yet). There is no default target and no host name in the repo.
+#   STAGING_DOMAIN resolves (getent ahosts) to STAGING_HOST and to nothing else; a name in .tn
+#   has the label "staging" (staging.<name>.tn, driver.staging.<name>.tn): every other .tn name is production (Helmi, 29 Dec 2026). There is no default target and no host name in the repo.
 # The reasons never print a host name or an address.
 # Second argument "local" (scripts that run ON the staging host: backup, restore test): STAGING_HOST must also be an
 # address of this machine (`ip -o addr`). Without it, a copy of restic.env on another machine would pass.
+
+# production_name <lowercase name>: true for every .tn name that is not under staging.<name>.tn.
+production_name() {
+  [[ "$1" == *.tn || "$1" == tn ]] || return 1
+  [[ ! "$1" =~ (^|\.)staging\.([a-z0-9-]+\.)+tn$ ]] # MUT-tnstaging
+}
 
 staging_only_guard() {
   local target="${1:-}" mode="${2:-}" domain host addr n=0 why="" out here=0
@@ -19,7 +25,7 @@ staging_only_guard() {
   elif [[ ! "$domain" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]]; then why="STAGING_DOMAIN is not a plain host name"
   elif [ -z "$target" ]; then why="no target host given"
   elif [ "$target" != "$domain" ]; then why="the target is not STAGING_DOMAIN" # MUT-target
-  elif [[ "$domain" == *.tn || "$domain" == tn ]]; then why="a .tn name is production, refused" # MUT-tn
+  elif production_name "$domain"; then why="a .tn name outside staging.<name>.tn is production, refused" # MUT-tn
   else
     out=$(getent ahosts "$domain" 2>/dev/null) || out=""
     while read -r addr _; do

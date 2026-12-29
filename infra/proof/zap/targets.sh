@@ -86,7 +86,7 @@ zap_staging() {
   zap_placeholder "$driver" && zap_refuse "DRIVER_DOMAIN is not set or is a placeholder" # MUT-driverph
   zap_name "$driver" || zap_refuse "DRIVER_DOMAIN is not a plain host name" # MUT-drivername
   [ "$driver" != "$site" ] || zap_refuse "DRIVER_DOMAIN is the site's name" # MUT-driversite
-  [[ "$driver" != *.tn && "$driver" != tn ]] || zap_refuse "a .tn name is production, refused" # MUT-drivertn
+  ! production_name "$driver" || zap_refuse "a .tn name outside staging.<name>.tn is production, refused" # MUT-drivertn
   zap_only "$driver" "$host" || zap_refuse "DRIVER_DOMAIN does not resolve to STAGING_HOST only" # MUT-driverres
 
   bo=$(printf '%s' "${BACKOFFICE_DOMAIN:-}" | tr '[:upper:]' '[:lower:]')
@@ -94,7 +94,7 @@ zap_staging() {
   [[ "$bo" == *:* ]] || zap_refuse "BACKOFFICE_DOMAIN must be name:port"
   bo_name=${bo%:*}; bo_port=${bo##*:}; bo_name=${bo_name%.}
   if ! zap_name "$bo_name" || ! zap_port "$bo_port"; then zap_refuse "BACKOFFICE_DOMAIN must be name:port"; fi # MUT-boname
-  [[ "$bo_name" != *.tn && "$bo_name" != tn ]] || zap_refuse "a .tn name is production, refused" # MUT-botn
+  ! production_name "$bo_name" || zap_refuse "a .tn name outside staging.<name>.tn is production, refused" # MUT-botn
   [ "$bo_name" != "$site" ] && [ "$bo_name" != "$driver" ] || zap_refuse "BACKOFFICE_DOMAIN must differ from the site and the driver app" # MUT-bodiff
   vpn=${VPN_ADDRESS:-}
   [[ "$vpn" =~ ^10(\.(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])){3}$ ]] || zap_refuse "VPN_ADDRESS is not set or is not a 10.x.y.z address" # MUT-vpn10
