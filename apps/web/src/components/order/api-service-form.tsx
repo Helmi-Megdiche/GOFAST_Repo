@@ -179,10 +179,17 @@ export function ApiServiceForm({ draft, save, goTo, onLowest }: ServiceFormProps
       ? answer.quote
       : null;
   };
-  const lowest = Math.min(
-    ...SERVICES.map((service) => quoteOf(service)?.totalMillimes ?? Number.POSITIVE_INFINITY),
-  );
-  useEffect(() => onLowest(Number.isFinite(lowest) ? lowest : null), [lowest, onLowest]);
+  // Known once every offer has answered: a cheaper one may still be on its way.
+  const totals = SERVICES.filter(
+    (item) => catalog && serviceCard(draft, item, catalog) === "quote",
+  ).map((item) => {
+    const answer = answers[item];
+    if (answer && answer.status !== "ok") return Infinity;
+    return quoteOf(item)?.totalMillimes ?? null;
+  });
+  const cheapest = totals.includes(null) ? Infinity : Math.min(...totals.map(Number));
+  const lowest = Number.isFinite(cheapest) ? cheapest : null;
+  useEffect(() => onLowest(lowest), [lowest, onLowest]);
 
   const stale = Object.values(answers).some(
     (answer) => answer.status === "ok" && !isQuoteValid(answer.quote, current),

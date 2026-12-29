@@ -5,7 +5,7 @@ import { cn } from "../lib/cn";
 import { Icon } from "./icon";
 import { Input, type InputProps } from "./input";
 
-export type PasswordInputProps = Omit<InputProps, "type"> & {
+export type PasswordInputProps = Omit<InputProps, "type" | "dir"> & {
   /** "Afficher le mot de passe". */
   showLabel: string;
   /** "Masquer le mot de passe". */
@@ -13,16 +13,10 @@ export type PasswordInputProps = Omit<InputProps, "type"> & {
 };
 
 /**
- * P1: a password with an eye that shows what is typed. It is hidden at first, and again as soon as the form is sent. Works in a
- * `Field` like any control: the label, the errors and `ref` go to the input.
+ * P1: a password with an eye that shows what is typed. It is hidden at first, and again as soon as the form is sent.
+ * Left to right in Arabic too: "abc1!" would read "!abc1". Works in a `Field` like any control: the label, the errors and `ref` go to the input.
  */
-export function PasswordInput({
-  showLabel,
-  hideLabel,
-  className,
-  dir,
-  ...props
-}: PasswordInputProps) {
+export function PasswordInput({ showLabel, hideLabel, className, ...props }: PasswordInputProps) {
   const [shown, setShown] = useState(false);
   const box = useRef<HTMLSpanElement>(null);
 
@@ -35,8 +29,16 @@ export function PasswordInput({
   }, []);
 
   return (
-    <span ref={box} dir={dir} className="relative flex">
-      <Input {...props} type={shown ? "text" : "password"} className={cn("pe-11", className)} />
+    <span ref={box} dir="ltr" className="relative flex">
+      <Input
+        {...props}
+        type={shown ? "text" : "password"}
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        // Edge draws an eye of its own.
+        className={cn("pe-11 [&::-ms-reveal]:hidden", className)}
+      />
       <button
         type="button"
         disabled={props.disabled}

@@ -115,11 +115,17 @@ test("P1: the eye shows the password and hides it again; sending the form hides 
   await page.getByRole("button", { name: "Masquer le mot de passe" }).click();
   await expect(page.getByLabel("Mot de passe")).toHaveAttribute("type", "password");
   const eye = page.getByRole("button", { name: "Afficher le mot de passe" });
+  await expect(page.getByLabel("Mot de passe")).toHaveAttribute("autocapitalize", "none");
   const box = await eye.boundingBox();
   expect(Math.min(box!.width, box!.height)).toBeGreaterThanOrEqual(43.5);
   await eye.click();
   await page.getByRole("button", { name: "Se connecter", exact: true }).click();
   await expect(page.getByLabel("Mot de passe")).toHaveAttribute("type", "password");
+});
+
+test("P1: in Arabic a shown password reads as it was typed, left to right", async ({ page }) => {
+  await page.goto("/ar/connexion");
+  await expect(input(page, "password")).toHaveCSS("direction", "ltr");
 });
 
 test("sign-in goes to /compte by default, to a path of this site, never to an external URL", async ({
@@ -194,9 +200,10 @@ test("sign-up: the right code creates the account and signs in; nothing personal
   await page.setViewportSize({ width: 320, height: 640 });
   const boxes = codeBox(page).locator("xpath=preceding-sibling::span");
   await expect(boxes).toHaveCount(6);
-  const row = (await codeBox(page).boundingBox())!;
+  // The button is as wide as the content of the card.
+  const button = (await submit(page).boundingBox())!;
   const last = (await boxes.last().boundingBox())!;
-  expect(last.x + last.width).toBeLessThanOrEqual(row.x + row.width + 1);
+  expect(last.x + last.width).toBeLessThanOrEqual(button.x + button.width + 1);
   await codeBox(page).fill(FIRST_CODE);
   await submit(page).click();
   await expect(page).toHaveURL(/\/fr\/compte$/);

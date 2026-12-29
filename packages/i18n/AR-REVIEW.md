@@ -819,7 +819,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.order_phone_created` | إنشاء طلبية بالهاتف | Commande créée par téléphone | [ ] |
 | `backoffice.audit.actions.parcelWeighed` | وزن طرد | Pesée d'un colis | [ ] |
 | `backoffice.audit.actions.parcel_recovered` | استرجاع طرد | Colis récupéré | [ ] |
-| `backoffice.audit.actions.password_reset` | إعادة تعيين كلمة السر | Mot de passe réinitialisé | [ ] |
+| `backoffice.audit.actions.password_reset` | إعادة تعيين كلمة المرور | Mot de passe réinitialisé | [ ] |
 | `backoffice.audit.actions.paymentCanceled` | إلغاء دفعة | Annulation de règlement | [ ] |
 | `backoffice.audit.actions.paymentEntered` | تسجيل دفعة | Saisie d'un règlement | [ ] |
 | `backoffice.audit.actions.paymentProofAttached` | إضافة وثيقة إثبات الدفع | Justificatif de règlement ajouté | [ ] |
@@ -3723,7 +3723,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.invitation.busy` | جارٍ الإرسال… | Envoi… | [ ] |
 | `backoffice.invitation.code` | رمز من 6 أرقام | Code à 6 chiffres | [ ] |
 | `backoffice.invitation.codeHint` | الرمز الذي يظهره التطبيق لهذا الحساب. | Le code affiché par l'application pour ce compte. | [ ] |
-| `backoffice.invitation.confirm` | أكّد كلمة السر | Confirmez le mot de passe | [ ] |
+| `backoffice.invitation.confirm` | أكّد كلمة المرور | Confirmez le mot de passe | [ ] |
 | `backoffice.invitation.copied` | تم نسخ المفتاح. | Clé copiée. | [ ] |
 | `backoffice.invitation.copy` | نسخ المفتاح | Copier la clé | [ ] |
 | `backoffice.invitation.copyFailed` | تعذّر النسخ: أدخل المفتاح يدويًا. | Copie impossible : saisissez la clé à la main. | [ ] |
@@ -3733,7 +3733,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.invitation.errors.codeInvalid` | هذا الرمز غير مقبول. أدخل الرمز المعروض الآن المكوّن من 6 أرقام. | Ce code n'est pas accepté. Saisissez le code à 6 chiffres affiché maintenant. | [ ] |
 | `backoffice.invitation.errors.gone` | لم يعد هذا الرابط يعمل. إن كنت قد أنهيت للتو، سجّل الدخول. وإلا فاطلب رابطًا جديدًا من مسؤول. | Ce lien ne fonctionne plus. Si vous venez de terminer, connectez-vous. Sinon, demandez un nouveau lien à un administrateur. | [ ] |
 | `backoffice.invitation.errors.mismatch` | كلمتا السر مختلفتان. | Les deux mots de passe sont différents. | [ ] |
-| `backoffice.invitation.errors.passwordTooShort` | كلمة السر قصيرة جدًا. | Ce mot de passe est trop court. | [ ] |
+| `backoffice.invitation.errors.passwordTooShort` | كلمة المرور قصيرة جدًا. | Ce mot de passe est trop court. | [ ] |
 | `backoffice.invitation.errors.required` | أدخل كلمة سر. | Saisissez un mot de passe. | [ ] |
 | `backoffice.invitation.errors.retry` | أعد المحاولة | Réessayer | [ ] |
 | `backoffice.invitation.errors.unavailable` | الخدمة لا تستجيب. | Le service ne répond pas. | [ ] |
@@ -3741,7 +3741,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.invitation.hello` | مرحبًا <name></name> | Bonjour <name></name> | [ ] |
 | `backoffice.invitation.helloNoName` | مرحبًا | Bonjour | [ ] |
 | `backoffice.invitation.loading` | جارٍ تحميل الدعوة… | Chargement de l'invitation… | [ ] |
-| `backoffice.invitation.password` | كلمة السر | Mot de passe | [ ] |
+| `backoffice.invitation.password` | كلمة المرور | Mot de passe | [ ] |
 | `backoffice.invitation.qr` | رمز QR لتطبيق المصادقة | Code QR pour l'application d'authentification | [ ] |
 | `backoffice.invitation.role` | الدور | Rôle | [ ] |
 | `backoffice.invitation.scan` | امسح هذا الرمز بتطبيق المصادقة، أو أدخل المفتاح يدويًا. | Scannez ce code avec votre application d'authentification, ou saisissez la clé à la main. | [ ] |

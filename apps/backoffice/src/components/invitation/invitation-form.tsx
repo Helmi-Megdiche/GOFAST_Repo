@@ -110,7 +110,6 @@ export function InvitationForm({
           ref={passwordInput}
           showLabel={c("showPassword")}
           hideLabel={c("hidePassword")}
-          dir="ltr"
           autoComplete="new-password"
           maxLength={200}
           value={password}
@@ -121,7 +120,6 @@ export function InvitationForm({
         <PasswordInput
           showLabel={c("showPassword")}
           hideLabel={c("hidePassword")}
-          dir="ltr"
           autoComplete="new-password"
           maxLength={200}
           value={confirm}
