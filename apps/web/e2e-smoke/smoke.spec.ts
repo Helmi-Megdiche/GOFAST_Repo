@@ -175,8 +175,12 @@ test("SMK-02 R101: sign-in with the seed account, and the session is saved for t
   const person = await me(page);
   expect(person).toMatchObject({ name: seed.name, phone: seed.phone, phone_verified: true });
   await expect(main(page).getByText(greeting(person.name))).toBeVisible();
-  await expect(page.getByRole("banner").getByRole("link", { name: fr.nav.account })).toBeVisible();
   expect(decodeURIComponent(page.url())).not.toMatch(/21000|Smoke|smoke-fake/);
+  // The header knows the session: the sign-out in the space (C01), the way back to it on the site.
+  const header = page.getByRole("banner");
+  await expect(header.getByRole("button", { name: fr.account.signOut })).toBeVisible();
+  await page.goto("/fr");
+  await expect(header.getByRole("link", { name: fr.nav.account })).toBeVisible();
 
   await page.context().storageState({ path: SEED_STATE });
 });
