@@ -4071,14 +4071,16 @@
       },
       "handle": {
         "title": "للمعالجة الآن",
-        "unassigned": "طلبات بلا سائق",
-        "unassignedSince": "أقدمها في الانتظار منذ <date></date>",
-        "incidents": "حوادث مفتوحة",
-        "unconfirmed": "طلبات تنتظر التأكيد طويلًا",
-        "claims": "شكاوى حرجة",
-        "open": "فتح",
-        "openFor": "فتح: {label}",
-        "alerts": "{count, plural, zero {لا تنبيهات} one {تنبيه واحد} two {تنبيهان} few {<n>#</n> تنبيهات} many {<n>#</n> تنبيهًا} other {<n>#</n> تنبيه}}"
+        "unassigned": "{count, plural, one {طلب <b>#</b> دون سائق} two {طلبان <b>#</b> دون سائق} few {<b>#</b> طلبات دون سائق} many {<b>#</b> طلبا دون سائق} other {<b>#</b> طلب دون سائق}}",
+        "incidents": "{count, plural, one {حادثة مفتوحة <b>#</b>} two {حادثتان مفتوحتان <b>#</b>} few {<b>#</b> حوادث مفتوحة} many {<b>#</b> حادثة مفتوحة} other {<b>#</b> حادثة مفتوحة}}",
+        "unconfirmed": "{count, plural, one {<b>#</b> ينتظر التأكيد منذ مدة طويلة} two {<b>#</b> ينتظران التأكيد منذ مدة طويلة} few {<b>#</b> تنتظر التأكيد منذ مدة طويلة} many {<b>#</b> ينتظر التأكيد منذ مدة طويلة} other {<b>#</b> ينتظر التأكيد منذ مدة طويلة}}",
+        "claims": "{count, plural, one {شكوى حرجة <b>#</b>} two {شكويان حرجتان <b>#</b>} few {<b>#</b> شكاوى حرجة} many {<b>#</b> شكوى حرجة} other {<b>#</b> شكوى حرجة}}",
+        "alerts": "{count, plural, zero {لا تنبيهات} one {تنبيه واحد} two {تنبيهان} few {<n>#</n> تنبيهات} many {<n>#</n> تنبيهًا} other {<n>#</n> تنبيه}}",
+        "calm": "لا شيء يحتاج إلى معالجة حاليا.",
+        "calmKnown": "لا شيء يحتاج إلى معالجة ضمن العدادات المتاحة.",
+        "unconfirmedUnknown": "الطلبات المنتظرة للتأكيد منذ مدة طويلة: غير متاح بعد.",
+        "claimsUnknown": "الشكاوى الحرجة: غير متاح بعد.",
+        "since": "منذ {hours, plural, =0 {<n>{minutes}</n> دق} other {<n>{hours}</n> س <n>{mm}</n>}}"
       },
       "counts": {
         "title": "النشاط",
@@ -4102,7 +4104,9 @@
         "chart": "الطلبات المنشأة في كل ساعة، اليوم والأسبوع الماضي",
         "table": "عرض الأرقام ساعة بساعة",
         "hour": "الساعة",
-        "future": "قريبًا"
+        "future": "قريبًا",
+        "now": "الساعة الحالية في تونس: <time></time>",
+        "nowRow": "(الساعة الحالية)"
       },
       "drivers": {
         "title": "السائقون",
@@ -4137,7 +4141,10 @@
         "left": "المتبقي {hours, plural, =0 {<n>{minutes}</n> د} other {<n>{hours}</n> س <n>{mm}</n> د}}",
         "noPromise": "لا أجل محدد بعد",
         "noDriver": "بلا سائق",
-        "assign": "تعيين سائق"
+        "assign": "تعيين سائق",
+        "action": "الإجراء",
+        "open": "فتح",
+        "openOrder": "فتح الطلب {code}"
       }
     },
     "cash": {

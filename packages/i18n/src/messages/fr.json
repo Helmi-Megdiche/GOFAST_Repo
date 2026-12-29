@@ -4071,14 +4071,16 @@
       },
       "handle": {
         "title": "À traiter maintenant",
-        "unassigned": "Commandes sans livreur",
-        "unassignedSince": "La plus ancienne attend depuis <date></date>",
-        "incidents": "Incidents ouverts",
-        "unconfirmed": "Commandes à confirmer depuis trop longtemps",
-        "claims": "Réclamations critiques",
-        "open": "Ouvrir",
-        "openFor": "Ouvrir : {label}",
-        "alerts": "{count, plural, one {<n>#</n> alerte} other {<n>#</n> alertes}}"
+        "unassigned": "{count, plural, one {<b>#</b> commande sans livreur} other {<b>#</b> commandes sans livreur}}",
+        "incidents": "{count, plural, one {<b>#</b> incident ouvert} other {<b>#</b> incidents ouverts}}",
+        "unconfirmed": "{count, plural, one {<b>#</b> à confirmer depuis trop longtemps} other {<b>#</b> à confirmer depuis trop longtemps}}",
+        "claims": "{count, plural, one {<b>#</b> réclamation critique} other {<b>#</b> réclamations critiques}}",
+        "alerts": "{count, plural, one {<n>#</n> alerte} other {<n>#</n> alertes}}",
+        "calm": "Rien à traiter pour le moment.",
+        "calmKnown": "Rien à traiter parmi les compteurs disponibles.",
+        "unconfirmedUnknown": "Commandes à confirmer depuis trop longtemps : pas encore disponible.",
+        "claimsUnknown": "Réclamations critiques : pas encore disponible.",
+        "since": "depuis {hours, plural, =0 {<n>{minutes}</n> min} other {<n>{hours}</n> h <n>{mm}</n>}}"
       },
       "counts": {
         "title": "Activité",
@@ -4102,7 +4104,9 @@
         "chart": "Commandes créées par heure, aujourd'hui et la semaine dernière",
         "table": "Voir les chiffres heure par heure",
         "hour": "Heure",
-        "future": "À venir"
+        "future": "À venir",
+        "now": "Heure en cours à Tunis : <time></time>",
+        "nowRow": "(heure en cours)"
       },
       "drivers": {
         "title": "Livreurs",
@@ -4137,7 +4141,10 @@
         "left": "Reste {hours, plural, =0 {<n>{minutes}</n> min} other {<n>{hours}</n> h <n>{mm}</n>}}",
         "noPromise": "Pas encore d'échéance",
         "noDriver": "Sans livreur",
-        "assign": "Affecter un livreur"
+        "assign": "Affecter un livreur",
+        "action": "Action",
+        "open": "Ouvrir",
+        "openOrder": "Ouvrir la commande {code}"
       }
     },
     "cash": {

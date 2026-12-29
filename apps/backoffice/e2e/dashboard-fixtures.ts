@@ -84,6 +84,24 @@ export const SPARSE: Dashboard = {
   at_risk: [],
 };
 
+/** Nothing waits for anyone. */
+export const QUIET: Dashboard = {
+  ...FULL,
+  counts: { ...FULL.counts, late: 0 },
+  to_handle: {
+    unconfirmed_too_long: 0,
+    unassigned: { count: 0, oldest_waiting_since: null },
+    open_incidents: 0,
+    critical_claims: 0,
+  },
+};
+
+/** One thing waits. */
+export const ONE: Dashboard = {
+  ...QUIET,
+  to_handle: { ...QUIET.to_handle, open_incidents: 1 },
+};
+
 /** GET /v1/dashboard/money, read at 10:19 in Tunis. */
 export const MONEY: DashboardMoney = {
   month: "2026-12",

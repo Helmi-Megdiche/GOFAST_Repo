@@ -10,6 +10,9 @@ import {
   MONEY_ZERO,
   REVENUE_NEGATIVE,
   RISK_ID_A,
+  RISK_ID_B,
+  QUIET,
+  ONE,
   SPARSE,
   WEEK,
 } from "./dashboard-fixtures";
@@ -350,14 +353,15 @@ test("BO-01 to-handle links go to existing screens, at-risk orders to the detail
   await fakeApi(page, { me: me("operations"), dashboard: answer });
   await page.goto("/fr/tableau-de-bord");
   const handle = page.locator("section", { has: page.locator("#handle-title") });
-  await expect(
-    handle.getByRole("link", { name: /Ouvrir.*Commandes sans livreur/ }),
-  ).toHaveAttribute("href", "/fr/dispatch");
-  await expect(handle.getByRole("link", { name: /Ouvrir.*Incidents ouverts/ })).toHaveAttribute(
+  await expect(handle.getByRole("link", { name: /sans livreur/ })).toHaveAttribute(
+    "href",
+    "/fr/dispatch",
+  );
+  await expect(handle.getByRole("link", { name: /incidents ouverts/ })).toHaveAttribute(
     "href",
     "/fr/incidents",
   );
-  await expect(handle.getByRole("link", { name: /Ouvrir.*à confirmer/ })).toHaveAttribute(
+  await expect(handle.getByRole("link", { name: /à confirmer/ })).toHaveAttribute(
     "href",
     "/fr/a-confirmer",
   );
@@ -372,8 +376,8 @@ test("BO-01 to-handle links go to existing screens, at-risk orders to the detail
     page
       .getByRole("row", { name: /FG-7K4M-2QXP/ })
       .getByRole("link", { name: "Affecter un livreur" }),
-  ).toHaveAttribute("href", "/fr/dispatch");
-  await page.getByRole("link", { name: "FG-R9XT-4MLA" }).click();
+  ).toHaveAttribute("href", `/fr/dispatch?order=${RISK_ID_B}`);
+  await page.getByRole("link", { name: "FG-R9XT-4MLA", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/fr/commandes/${RISK_ID_A}$`));
 });
 
@@ -496,4 +500,129 @@ test("BO-01 future hours say so in words, and the chart keeps a fixed height", a
     .first()
     .evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
   expect(size).toBeGreaterThanOrEqual(12);
+});
+
+const handleOf = (page: Page) => page.locator("section", { has: page.locator("#handle-title") });
+const oneOpenAlert = {
+  handlers: [
+    (call: { path: string }) =>
+      call.path === "/v1/alerts"
+        ? { status: 200, body: { items: [], next_cursor: null, open_count: 1 } }
+        : undefined,
+  ],
+};
+
+test("BO-01 A01 the band: every count is one link to its list, and the oldest wait is said", async ({
+  page,
+}) => {
+  await fakeApi(page, { me: me("operations"), dashboard: answer });
+  await page.goto("/fr/tableau-de-bord");
+  const band = handleOf(page);
+  await expect(band.getByRole("link")).toHaveText([
+    "7 commandes sans livreurdepuis 2\u00a0h\u00a015",
+    "5 incidents ouverts",
+    "6 à confirmer depuis trop longtemps",
+    "1 réclamation critique",
+  ]);
+  await expect(band.getByRole("link", { name: /réclamation critique/ })).toHaveAttribute(
+    "href",
+    "/fr/reclamations?priorite=critical",
+  );
+});
+
+test("BO-01 A01 a count at 0 leaves the band, and one is in the singular", async ({ page }) => {
+  await fakeApi(page, { me: me("operations"), dashboard: { status: 200, body: ONE } });
+  await page.goto("/fr/tableau-de-bord");
+  await expect(handleOf(page).getByRole("listitem")).toHaveText(["1 incident ouvert"]);
+});
+
+test("BO-01 A01 nothing to handle: one calm line, no band", async ({ page }) => {
+  await fakeApi(page, { me: me("operations"), dashboard: { status: 200, body: QUIET } });
+  await page.goto("/fr/tableau-de-bord");
+  await expect(handleOf(page)).toContainText("Rien à traiter pour le moment.");
+  await expect(handleOf(page).getByRole("listitem")).toHaveCount(0);
+});
+
+test("BO-01 A01 an open alert of the bell is a count of the band", async ({ page }) => {
+  await fakeApi(page, {
+    me: me("operations"),
+    dashboard: { status: 200, body: QUIET },
+    ...oneOpenAlert,
+  });
+  await page.goto("/fr/tableau-de-bord");
+  await expect(handleOf(page).getByRole("link", { name: "1 alerte" })).toHaveAttribute(
+    "href",
+    "/fr/alertes",
+  );
+});
+
+test("BO-01 A01 DR01 a role reads every count but is only offered the lists it may open", async ({
+  page,
+}) => {
+  await fakeApi(page, { me: me("management"), dashboard: answer });
+  await page.goto("/fr/tableau-de-bord");
+  await expect(handleOf(page).getByRole("listitem")).toHaveCount(4);
+  await expect(handleOf(page).getByRole("link", { name: /sans livreur/ })).toHaveCount(0);
+  await expect(handleOf(page).getByRole("link", { name: /à confirmer/ })).toHaveCount(0);
+});
+
+test("BO-01 A01 while the counters are read, a skeleton holds the place of the band", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await fakeApi(page, { me: me("operations"), dashboard: answer });
+  const release = await hold(page, (url) => url.pathname === "/v1/dashboard");
+  await page.goto("/fr/tableau-de-bord");
+  const skeleton = await page.getByTestId("handle-skeleton").boundingBox();
+  release();
+  await expect(handleOf(page).getByRole("listitem")).toHaveCount(4);
+  const band = await handleOf(page).boundingBox();
+  expect(band).toEqual(skeleton);
+});
+
+test("BO-01 A01 the late figure is red only above 0", async ({ page }) => {
+  const api = await fakeApi(page, { me: me("agent"), dashboard: answer });
+  await page.goto("/fr/tableau-de-bord");
+  const late = page.locator("section[aria-label='Activité'] > div", { hasText: "En retard" });
+  await expect(late).toHaveClass(/danger/);
+  api.dashboard = { status: 200, body: QUIET };
+  await page.getByRole("button", { name: "Actualiser" }).click();
+  await expect(late).not.toHaveClass(/danger/);
+});
+
+test("BO-01 A01 the chart marks the present Tunis hour, in words too", async ({ page }) => {
+  await fakeApi(page, { me: me("agent"), dashboard: answer });
+  await page.goto("/fr/tableau-de-bord");
+  await expect(page.locator("main")).toContainText("Heure en cours à Tunis : 10:00");
+  await expect(page.locator("[data-now]")).toHaveCount(1);
+  await page.getByText("Voir les chiffres heure par heure").click();
+  await expect(page.getByRole("row", { name: /^10:00/ })).toContainText("(heure en cours)");
+});
+
+test("BO-01 A01 no objective is known, so no rate has a bar or names one", async ({ page }) => {
+  await fakeApi(page, { me: me("management"), dashboard: answer });
+  await page.goto("/fr/tableau-de-bord");
+  const tiles = page.locator("section[aria-label='Activité']");
+  await expect(tiles).toContainText("75 %");
+  await expect(tiles).not.toContainText("Objectif");
+  await expect(tiles.getByRole("meter").or(tiles.getByRole("progressbar"))).toHaveCount(0);
+});
+
+test("BO-01 A01 risky orders: one filled action, on the first that waits for a driver", async ({
+  page,
+}) => {
+  await fakeApi(page, { me: me("operations"), dashboard: answer });
+  await page.goto("/fr/tableau-de-bord");
+  const risk = page.locator("section", { has: page.locator("#risk-title") });
+  await expect(risk.locator("a[class*=bg-orange]")).toHaveCount(1);
+  await expect(
+    page
+      .getByRole("row", { name: /FG-7K4M-2QXP/ })
+      .getByRole("link", { name: "Affecter un livreur" }),
+  ).toHaveClass(/bg-orange/);
+  await expect(
+    page
+      .getByRole("row", { name: /FG-R9XT-4MLA/ })
+      .getByRole("link", { name: "Ouvrir la commande FG-R9XT-4MLA" }),
+  ).toHaveAttribute("href", `/fr/commandes/${RISK_ID_A}`);
 });

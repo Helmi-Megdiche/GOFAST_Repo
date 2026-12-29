@@ -2229,6 +2229,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.customers.views.suspended` | الموقوفون | Suspendus | [ ] |
 | `backoffice.customers.views.to_approve` | بانتظار الموافقة | À valider | [ ] |
 | `backoffice.customers.viewsLabel` | تصفية العملاء | Filtrer les clients | [ ] |
+| `backoffice.dashboard.atRisk.action` | الإجراء | Action | [ ] |
 | `backoffice.dashboard.atRisk.assign` | تعيين سائق | Affecter un livreur | [ ] |
 | `backoffice.dashboard.atRisk.caption` | الطلبات المتأخرة أو بلا سائق | Commandes en retard ou sans livreur | [ ] |
 | `backoffice.dashboard.atRisk.code` | الرقم | Numéro | [ ] |
@@ -2240,6 +2241,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dashboard.atRisk.noDriver` | بلا سائق | Sans livreur | [ ] |
 | `backoffice.dashboard.atRisk.noPromise` | لا أجل محدد بعد | Pas encore d'échéance | [ ] |
 | `backoffice.dashboard.atRisk.offer` | العرض | Offre | [ ] |
+| `backoffice.dashboard.atRisk.open` | فتح | Ouvrir | [ ] |
+| `backoffice.dashboard.atRisk.openOrder` | فتح الطلب {code} | Ouvrir la commande {code} | [ ] |
 | `backoffice.dashboard.atRisk.status` | الحالة | Statut | [ ] |
 | `backoffice.dashboard.atRisk.title` | طلبات في خطر | Commandes à risque | [ ] |
 | `backoffice.dashboard.counts.compareNone` | لا توجد مقارنة: لا طلبات في الفترة السابقة | Pas de comparaison : aucune commande sur la période précédente | [ ] |
@@ -2261,18 +2264,22 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dashboard.drivers.title` | السائقون | Livreurs | [ ] |
 | `backoffice.dashboard.error` | لوحة المتابعة لا تستجيب. أعد المحاولة بعد قليل. | Le tableau de bord ne répond pas. Réessayez dans un instant. | [ ] |
 | `backoffice.dashboard.handle.alerts` | {count, plural, zero {لا تنبيهات} one {تنبيه واحد} two {تنبيهان} few {<n>#</n> تنبيهات} many {<n>#</n> تنبيهًا} other {<n>#</n> تنبيه}} | {count, plural, one {<n>#</n> alerte} other {<n>#</n> alertes}} | [ ] |
-| `backoffice.dashboard.handle.claims` | شكاوى حرجة | Réclamations critiques | [ ] |
-| `backoffice.dashboard.handle.incidents` | حوادث مفتوحة | Incidents ouverts | [ ] |
-| `backoffice.dashboard.handle.open` | فتح | Ouvrir | [ ] |
-| `backoffice.dashboard.handle.openFor` | فتح: {label} | Ouvrir : {label} | [ ] |
+| `backoffice.dashboard.handle.calm` | لا شيء يحتاج إلى معالجة حاليا. | Rien à traiter pour le moment. | [ ] |
+| `backoffice.dashboard.handle.calmKnown` | لا شيء يحتاج إلى معالجة ضمن العدادات المتاحة. | Rien à traiter parmi les compteurs disponibles. | [ ] |
+| `backoffice.dashboard.handle.claims` | {count, plural, one {شكوى حرجة <b>#</b>} two {شكويان حرجتان <b>#</b>} few {<b>#</b> شكاوى حرجة} many {<b>#</b> شكوى حرجة} other {<b>#</b> شكوى حرجة}} | {count, plural, one {<b>#</b> réclamation critique} other {<b>#</b> réclamations critiques}} | [ ] |
+| `backoffice.dashboard.handle.claimsUnknown` | الشكاوى الحرجة: غير متاح بعد. | Réclamations critiques : pas encore disponible. | [ ] |
+| `backoffice.dashboard.handle.incidents` | {count, plural, one {حادثة مفتوحة <b>#</b>} two {حادثتان مفتوحتان <b>#</b>} few {<b>#</b> حوادث مفتوحة} many {<b>#</b> حادثة مفتوحة} other {<b>#</b> حادثة مفتوحة}} | {count, plural, one {<b>#</b> incident ouvert} other {<b>#</b> incidents ouverts}} | [ ] |
+| `backoffice.dashboard.handle.since` | منذ {hours, plural, =0 {<n>{minutes}</n> دق} other {<n>{hours}</n> س <n>{mm}</n>}} | depuis {hours, plural, =0 {<n>{minutes}</n> min} other {<n>{hours}</n> h <n>{mm}</n>}} | [ ] |
 | `backoffice.dashboard.handle.title` | للمعالجة الآن | À traiter maintenant | [ ] |
-| `backoffice.dashboard.handle.unassigned` | طلبات بلا سائق | Commandes sans livreur | [ ] |
-| `backoffice.dashboard.handle.unassignedSince` | أقدمها في الانتظار منذ <date></date> | La plus ancienne attend depuis <date></date> | [ ] |
-| `backoffice.dashboard.handle.unconfirmed` | طلبات تنتظر التأكيد طويلًا | Commandes à confirmer depuis trop longtemps | [ ] |
+| `backoffice.dashboard.handle.unassigned` | {count, plural, one {طلب <b>#</b> دون سائق} two {طلبان <b>#</b> دون سائق} few {<b>#</b> طلبات دون سائق} many {<b>#</b> طلبا دون سائق} other {<b>#</b> طلب دون سائق}} | {count, plural, one {<b>#</b> commande sans livreur} other {<b>#</b> commandes sans livreur}} | [ ] |
+| `backoffice.dashboard.handle.unconfirmed` | {count, plural, one {<b>#</b> ينتظر التأكيد منذ مدة طويلة} two {<b>#</b> ينتظران التأكيد منذ مدة طويلة} few {<b>#</b> تنتظر التأكيد منذ مدة طويلة} many {<b>#</b> ينتظر التأكيد منذ مدة طويلة} other {<b>#</b> ينتظر التأكيد منذ مدة طويلة}} | {count, plural, one {<b>#</b> à confirmer depuis trop longtemps} other {<b>#</b> à confirmer depuis trop longtemps}} | [ ] |
+| `backoffice.dashboard.handle.unconfirmedUnknown` | الطلبات المنتظرة للتأكيد منذ مدة طويلة: غير متاح بعد. | Commandes à confirmer depuis trop longtemps : pas encore disponible. | [ ] |
 | `backoffice.dashboard.hours.chart` | الطلبات المنشأة في كل ساعة، اليوم والأسبوع الماضي | Commandes créées par heure, aujourd'hui et la semaine dernière | [ ] |
 | `backoffice.dashboard.hours.future` | قريبًا | À venir | [ ] |
 | `backoffice.dashboard.hours.hour` | الساعة | Heure | [ ] |
 | `backoffice.dashboard.hours.lastWeek` | نفس اليوم من الأسبوع الماضي | Même jour la semaine dernière | [ ] |
+| `backoffice.dashboard.hours.now` | الساعة الحالية في تونس: <time></time> | Heure en cours à Tunis : <time></time> | [ ] |
+| `backoffice.dashboard.hours.nowRow` | (الساعة الحالية) | (heure en cours) | [ ] |
 | `backoffice.dashboard.hours.table` | عرض الأرقام ساعة بساعة | Voir les chiffres heure par heure | [ ] |
 | `backoffice.dashboard.hours.title` | الطلبات حسب الساعة | Commandes par heure | [ ] |
 | `backoffice.dashboard.hours.today` | اليوم | Aujourd'hui | [ ] |

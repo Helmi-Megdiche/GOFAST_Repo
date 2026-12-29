@@ -8,6 +8,8 @@ import {
   parsePeriod,
   percentOf,
   splitMinutes,
+  minutesSince,
+  tunisHour,
 } from "./dashboard";
 
 // 26d BO-01 DR01 DR02: the read of GET /v1/dashboard and the arithmetic of the screen (RV-13: no percentage comes from the API).
@@ -110,4 +112,14 @@ describe("chartMax", () => {
     expect(chartMax(hours)).toBe(7);
     expect(chartMax([{ hour: 0, current: 0, last_week: 0 }])).toBe(1);
   });
+});
+
+it("BO-01 A01 the wait is whole minutes up to the read, never below 0", () => {
+  expect(minutesSince("2026-12-15T07:05:00Z", "2026-12-15T09:20:30Z")).toBe(135);
+  expect(minutesSince("2026-12-15T09:21:00Z", "2026-12-15T09:20:00Z")).toBe(0);
+});
+
+it("BO-01 A01 the present hour is the Tunis one, not the UTC one", () => {
+  expect(tunisHour("2026-12-15T09:20:00Z")).toBe(10);
+  expect(tunisHour("2026-12-14T23:00:00Z")).toBe(0);
 });
