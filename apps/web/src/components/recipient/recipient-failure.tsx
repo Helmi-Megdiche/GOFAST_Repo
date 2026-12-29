@@ -32,8 +32,22 @@ function useDayLabel() {
         : formatDate(iso, locale, "date");
 }
 
+/** D4: the reason from the R502 list and when, under the title of the page. */
+export function FailureReason({
+  failure,
+}: {
+  failure: NonNullable<RecipientLinkView["lastFailure"]>;
+}) {
+  const t = useTranslations("recipientLink.failure");
+  const reasons = useTranslations("parcels.failure");
+  return t.rich("reason", {
+    reason: reasons(failure.reason),
+    time: () => <DateTime value={failure.atUtc} style={whenStyle(failure.atUtc)} />,
+  });
+}
+
 /**
- * SUI-03 (D4, D3, R503): after a failed delivery, the reason from the R502 list and when, then the windows the API offers
+ * SUI-03 (D4, D3, R503): after a failed delivery, the windows the API offers
  * (grouped by day, "Aujourd'hui", "Demain", then the date) and the time to answer by. Shows the window already chosen; while the
  * offer is open another one can be picked. Without an offer and without a choice, the time to answer has passed.
  */
@@ -47,13 +61,11 @@ export function RecipientFailure({
   onLink: (link: RecipientLinkView) => void;
 }) {
   const t = useTranslations("recipientLink");
-  const reasons = useTranslations("parcels.failure");
   const dayLabel = useDayLabel();
   const [picked, setPicked] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<Message>(null);
   const [now] = useState(() => Date.now());
-  const failure = link.lastFailure!;
   const offer = link.slotOffer;
   const chosen = link.chosenSlot;
 
@@ -88,51 +100,42 @@ export function RecipientFailure({
   }
 
   return (
-    <>
-      <Alert tone="warning">
-        <b>{t("failure.title")}</b>
-        <br />
-        {t.rich("failure.reason", {
-          reason: reasons(failure.reason),
-          time: () => <DateTime value={failure.atUtc} style={whenStyle(failure.atUtc)} />,
-        })}
-      </Alert>
-      <Card className="flex flex-col gap-3" data-testid="slot-offer">
-        <h2 className="font-semibold">{t("failure.question")}</h2>
-        {chosen ? (
-          <p role="status" className="font-semibold" data-testid="chosen-slot">
-            {t.rich("slot.chosen", {
-              when: () => (
-                <>
-                  {dayLabel(chosen.startUtc, now)}, <Range window={chosen} />
-                </>
-              ),
-            })}
-          </p>
-        ) : null}
-        {offer ? (
-          <p className="text-sm text-muted">
-            {t.rich(chosen ? "slot.changeNote" : "failure.answerBy", {
-              time: () => (
-                <DateTime value={offer.answerByUtc} style={whenStyle(offer.answerByUtc)} />
-              ),
-            })}
-          </p>
-        ) : chosen ? null : (
-          <p className="text-sm text-muted">{t("failure.closed")}</p>
-        )}
-        {message === "notOffered" ? <Alert tone="warning">{t("slot.notOffered")}</Alert> : null}
-        {message === "ended" ? <Alert tone="warning">{t("slot.ended")}</Alert> : null}
-        {message === "error" ? <Alert tone="error">{t("slot.error")}</Alert> : null}
-        {offer ? (
-          <fieldset className="flex flex-col gap-3">
-            <legend className="mb-1 font-semibold">{t("slot.legend")}</legend>
-            {days.map((day) => (
-              <div key={day.key} className="flex flex-col gap-2">
-                <h3 className="text-sm font-semibold text-muted">{day.label}</h3>
+    <Card className="flex flex-col gap-3" data-testid="slot-offer">
+      <h2 className="font-semibold">{t("failure.question")}</h2>
+      {chosen ? (
+        <p role="status" className="font-semibold" data-testid="chosen-slot">
+          {t.rich("slot.chosen", {
+            when: () => (
+              <>
+                {dayLabel(chosen.startUtc, now)}, <Range window={chosen} />
+              </>
+            ),
+          })}
+        </p>
+      ) : null}
+      {offer ? (
+        <p className="text-sm text-muted">
+          {t.rich(chosen ? "slot.changeNote" : "failure.answerBy", {
+            time: () => <DateTime value={offer.answerByUtc} style={whenStyle(offer.answerByUtc)} />,
+          })}
+        </p>
+      ) : chosen ? null : (
+        <p className="text-sm text-muted">{t("failure.closed")}</p>
+      )}
+      {message === "notOffered" ? <Alert tone="warning">{t("slot.notOffered")}</Alert> : null}
+      {message === "ended" ? <Alert tone="warning">{t("slot.ended")}</Alert> : null}
+      {message === "error" ? <Alert tone="error">{t("slot.error")}</Alert> : null}
+      {offer ? (
+        <fieldset className="flex flex-col gap-3">
+          <legend className="mb-1 font-semibold">{t("slot.legend")}</legend>
+          {days.map((day) => (
+            <div key={day.key} className="flex flex-col gap-2">
+              <h3 className="text-sm font-semibold text-muted">{day.label}</h3>
+              <div className="grid grid-cols-2 gap-2">
                 {day.windows.map((w) => (
                   <RadioCard
                     key={w.startUtc}
+                    tile
                     name="slot"
                     value={w.startUtc}
                     checked={picked === w.startUtc}
@@ -141,18 +144,18 @@ export function RecipientFailure({
                   />
                 ))}
               </div>
-            ))}
-            <Button
-              type="button"
-              fullWidth
-              disabled={busy || !selected}
-              onClick={() => void confirm()}
-            >
-              {t("slot.confirm")}
-            </Button>
-          </fieldset>
-        ) : null}
-      </Card>
-    </>
+            </div>
+          ))}
+          <Button
+            type="button"
+            fullWidth
+            disabled={busy || !selected}
+            onClick={() => void confirm()}
+          >
+            {t("slot.confirm")}
+          </Button>
+        </fieldset>
+      ) : null}
+    </Card>
   );
 }

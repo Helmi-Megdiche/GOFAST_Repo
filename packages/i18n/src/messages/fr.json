@@ -1580,7 +1580,8 @@
       "partially_delivered": "Issue de la livraison : {outcome}. Le détail par colis suit.",
       "returned": "Issue de la livraison : {outcome}. Le détail par colis suit.",
       "lost": "Issue de la livraison : {outcome}. Le détail par colis suit.",
-      "canceled": "Votre commande est annulée"
+      "canceled": "Votre commande est annulée",
+      "returning": "{count, plural, one {Le colis repart chez l'expéditeur} other {Les colis repartent chez l'expéditeur}}"
     },
     "list": {
       "title": "Mes commandes",
@@ -10300,7 +10301,8 @@
       "error": "Nous n'avons pas pu enregistrer votre choix. Réessayez dans un instant."
     },
     "keepCopy": "Gardez une capture d'écran : ce lien s'arrête {hours} h après la fin de la livraison.",
-    "report": "Signaler un problème"
+    "report": "Signaler un problème",
+    "noscript": "Cette page a besoin de JavaScript pour afficher votre livraison."
   },
   "cookies": {
     "label": "Mesure d'audience",

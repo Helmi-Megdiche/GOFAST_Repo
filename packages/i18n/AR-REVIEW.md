@@ -8691,6 +8691,7 @@ native-speaker review before release (CLAUDE.md).
 | `orders.client.pickup_failed` | تعذّر الاستلام | La collecte n'a pas pu se faire | [ ] |
 | `orders.client.received` | لقد استلمنا طلبك | Nous avons reçu votre commande | [ ] |
 | `orders.client.returned` | نتيجة التوصيل: {outcome}. تفاصيل كل طرد أدناه. | Issue de la livraison : {outcome}. Le détail par colis suit. | [ ] |
+| `orders.client.returning` | {count, plural, one {الطرد في طريق العودة إلى المرسل} two {الطردان في طريق العودة إلى المرسل} few {الطرود في طريق العودة إلى المرسل} many {الطرود في طريق العودة إلى المرسل} other {الطرود في طريق العودة إلى المرسل}} | {count, plural, one {Le colis repart chez l'expéditeur} other {Les colis repartent chez l'expéditeur}} | [ ] |
 | `orders.detail.attempts` | محاولات التسليم | Tentatives de livraison | [ ] |
 | `orders.detail.back` | طلباتي | Mes commandes | [ ] |
 | `orders.detail.barcode` | رقم الطرد | Numéro du colis | [ ] |
@@ -9028,6 +9029,7 @@ native-speaker review before release (CLAUDE.md).
 | `recipientLink.instructions` | تعليمات التسليم | Consignes de livraison | [ ] |
 | `recipientLink.keepCopy` | يُنصح بأخذ لقطة شاشة: يتوقف هذا الرابط بعد {hours} ساعة من انتهاء التسليم. | Gardez une capture d'écran : ce lien s'arrête {hours} h après la fin de la livraison. | [ ] |
 | `recipientLink.metaTitle` | توصيلتك \| __BRAND__ | Votre livraison \| __BRAND__ | [ ] |
+| `recipientLink.noscript` | تحتاج هذه الصفحة إلى JavaScript لعرض توصيلتك. | Cette page a besoin de JavaScript pour afficher votre livraison. | [ ] |
 | `recipientLink.nothingToPay` | لا شيء للدفع | Rien à payer | [ ] |
 | `recipientLink.report` | الإبلاغ عن مشكلة | Signaler un problème | [ ] |
 | `recipientLink.sender` | مرسل من {name}. | Envoi de {name}. | [ ] |
