@@ -2643,8 +2643,25 @@
             "notFound": "أحد الطلبات المحددة لم يعد موجودًا. ألغِ التحديد ثم حدّد من جديد.",
             "forbidden": "لا يحق لك طباعة هذه الملصقات.",
             "unavailable": "تعذّرت طباعة الملصقات. أعد المحاولة."
-          }
-        }
+          },
+          "short": "الملصقات",
+          "print": "طباعة",
+          "close": "رجوع"
+        },
+        "views": {
+          "inProgress": "قيد التنفيذ",
+          "toConfirm": "للتأكيد",
+          "delivered": "المسلَّمة",
+          "failed": "المتعثّرة"
+        },
+        "viewsLabel": "العروض",
+        "dates": "التواريخ",
+        "datesRange": "<from></from> – <to></to>",
+        "datesFrom": "منذ <date></date>",
+        "datesTo": "إلى <date></date>",
+        "applyDates": "تطبيق",
+        "statusOne": "الحالة: {state}",
+        "statusSeveral": "الحالة ({count})"
       },
       "detail": {
         "back": "الطلبات",
@@ -2767,6 +2784,35 @@
         "recurring": {
           "mark": "طلب متكرر",
           "open": "طلب متكرر: عرض الطلبات المتكررة للعميل"
+        },
+        "labels": "الملصقات",
+        "slip": "الوصل",
+        "slipOf": "الوصل الخاص بالطلب {number}",
+        "callCustomer": "الاتصال بالحريف",
+        "callCustomerOf": "الاتصال بالحريف {name}، {phone}",
+        "steps": {
+          "label": "تقدّم الطلب",
+          "created": "الإنشاء",
+          "confirmed": "التأكيد",
+          "collected": "الاستلام",
+          "delivering": "قيد التوصيل",
+          "delivered": "التسليم",
+          "state": {
+            "done": "، تمّ",
+            "current": "، جارٍ",
+            "failed": "، متعثّر",
+            "todo": "، لاحقًا",
+            "late": "، متأخر",
+            "skipped": "، لم يُبلغ"
+          },
+          "promised": "موعود قبل <date></date>",
+          "late": "تجاوز الأجل بـ {hours, plural, =0 {<n>{minutes}</n> دق} other {<n>{hours}</n> س <n>{mm}</n>}}",
+          "pickupFailed": "تعذّر الاستلام",
+          "deliveryFailed": "تعذّر التوصيل",
+          "canceled": "أُلغي",
+          "returned": "أُرجع",
+          "lost": "ضاع",
+          "partial": "سُلّم جزئيًا"
         }
       },
       "actions": {
@@ -2823,7 +2869,9 @@
           "submit": "تحديد هذه النافذة",
           "busy": "جارٍ الإرسال…",
           "keep": "رجوع"
-        }
+        },
+        "assign": "تعيين",
+        "decide": "معالجة التعذّر"
       },
       "toConfirm": {
         "caption": "الطلبات بانتظار التأكيد",
@@ -3262,7 +3310,7 @@
         "callAria": "اتصال بـ {name}",
         "phone": "تعيين عبر الهاتف",
         "phoneAria": "تعيين عبر الهاتف: {name}",
-        "orderNotInPage": "هذا الطلب ليس في هذه الصفحة من قائمة الانتظار.",
+        "orderNotInPage": "هذا الطلب ليس في هذه الصفحة من قائمة الانتظار: انتقل إلى الصفحة التالية أو صفِّ حسب المنطقة والعرض. ولا يظهر فيها إن لم يعد ينتظر سائقًا.",
         "clearSelection": "إلغاء الاختيار",
         "forbidden": "دورك لا يسمح برؤية السائقين.",
         "cash": {
@@ -7866,7 +7914,8 @@
         "label": "وثائق شخص واحد.",
         "open": "فتح الملف",
         "clear": "عرض كل الوثائق"
-      }
+      },
+      "filtersLabel": "تصفية الوثائق"
     },
     "rounds": {
       "create": "إنشاء جولة",

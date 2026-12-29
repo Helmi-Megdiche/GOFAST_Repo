@@ -2643,8 +2643,25 @@
             "notFound": "A ticked order no longer exists. Clear the selection and tick again.",
             "forbidden": "You may not print these labels.",
             "unavailable": "Could not print the labels. Try again."
-          }
-        }
+          },
+          "short": "Labels",
+          "print": "Print",
+          "close": "Back"
+        },
+        "views": {
+          "inProgress": "In progress",
+          "toConfirm": "To confirm",
+          "delivered": "Delivered",
+          "failed": "Failures"
+        },
+        "viewsLabel": "Views",
+        "dates": "Dates",
+        "datesRange": "<from></from> – <to></to>",
+        "datesFrom": "From <date></date>",
+        "datesTo": "Until <date></date>",
+        "applyDates": "Apply",
+        "statusOne": "Status: {state}",
+        "statusSeveral": "Status ({count})"
       },
       "detail": {
         "back": "Orders",
@@ -2767,6 +2784,35 @@
         "recurring": {
           "mark": "Recurring order",
           "open": "Recurring order: see the customer's recurring orders"
+        },
+        "labels": "Labels",
+        "slip": "Slip",
+        "slipOf": "Slip of order {number}",
+        "callCustomer": "Call the customer",
+        "callCustomerOf": "Call the customer {name}, {phone}",
+        "steps": {
+          "label": "Progress of the order",
+          "created": "Created",
+          "confirmed": "Confirmed",
+          "collected": "Collected",
+          "delivering": "Out for delivery",
+          "delivered": "Delivered",
+          "state": {
+            "done": ", done",
+            "current": ", current",
+            "failed": ", failed",
+            "todo": ", to come",
+            "late": ", late",
+            "skipped": ", not reached"
+          },
+          "promised": "Promised by <date></date>",
+          "late": "Past the promised time by {hours, plural, =0 {<n>{minutes}</n> min} other {<n>{hours}</n> h <n>{mm}</n>}}",
+          "pickupFailed": "Pickup failed",
+          "deliveryFailed": "Delivery failed",
+          "canceled": "Canceled",
+          "returned": "Returned",
+          "lost": "Lost",
+          "partial": "Partly delivered"
         }
       },
       "actions": {
@@ -2823,7 +2869,9 @@
           "submit": "Give this window",
           "busy": "Sending…",
           "keep": "Back"
-        }
+        },
+        "assign": "Assign",
+        "decide": "Handle the failure"
       },
       "toConfirm": {
         "caption": "Orders to confirm",
@@ -3262,7 +3310,7 @@
         "callAria": "Call {name}",
         "phone": "Assigned by phone",
         "phoneAria": "Assigned by phone: {name}",
-        "orderNotInPage": "This order is not in this page of the queue.",
+        "orderNotInPage": "This order is not on this page of the queue: go to the next page, or filter by area and offer. It is no longer there if it no longer waits for a driver.",
         "clearSelection": "Clear the choice",
         "forbidden": "Your role cannot see the drivers.",
         "cash": {
@@ -7866,7 +7914,8 @@
         "label": "Documents of one person.",
         "open": "Open the file",
         "clear": "Show all documents"
-      }
+      },
+      "filtersLabel": "Document filters"
     },
     "rounds": {
       "create": "Create a round",
