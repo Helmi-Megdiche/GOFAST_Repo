@@ -928,3 +928,35 @@ test("ADM8 A33 after a request is sent, the focus is back on the line's Modifier
   await expect(row(page, B2B)).toContainText("Demande en attente");
   await expect(link).toBeFocused();
 });
+
+// The values read after the request no longer hold the line (or its whole card): the focus goes up to what is left.
+for (const [gone, what, lost] of [
+  ["line", "its card's title", (name: string) => name === B2B],
+  ["card", "the page's title", (name: string) => name.startsWith("cash_")],
+] as const) {
+  test(`ADM8 A33 when the ${gone} is gone after a request, the focus is on ${what}`, async ({
+    page,
+  }) => {
+    const f = fakes();
+    await signIn(page, f, "admin");
+    let asked = false;
+    await page.route("**/v1/setting*", (route) => {
+      if (route.request().method() === "POST") asked = true;
+      else if (asked && new URL(route.request().url()).pathname === "/v1/settings")
+        return route.fulfill({
+          json: { items: f.api.state.settings.filter((s) => !lost(s.setting)) },
+        });
+      return route.fallback();
+    });
+    await page.goto("/fr/parametres");
+    const cash = page.locator('main [data-group="cash"] h2');
+    const title = await cash.textContent();
+    await page.getByRole("button", { name: "Modifier : Plafond de caisse commerçants" }).click();
+    const dialog = page.getByRole("dialog", { name: "Demander un changement" });
+    await dialog.getByRole("textbox", { name: "Nouvelle valeur (TND)" }).fill("2 000");
+    await dialog.getByRole("button", { name: "Envoyer la demande" }).click();
+    await expect(row(page, B2B)).toHaveCount(0);
+    if (gone === "line") await expect(cash).toHaveText(title!);
+    await expect(gone === "line" ? cash : page.locator("main h1")).toBeFocused();
+  });
+}

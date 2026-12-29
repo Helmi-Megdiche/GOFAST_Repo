@@ -302,3 +302,43 @@ test("R211 A25 after a new ceiling is asked, the focus is back on the contract's
   await expect(page.getByText("Demande envoyée.")).toBeVisible();
   await expect(button).toBeFocused();
 });
+
+test('DR16 A11 an approval refused then "Annuler": the focus is back on "Valider"', async ({
+  page,
+}) => {
+  const api = merchantApi();
+  api.state.contracts[0]!.status = "draft";
+  api.state.actor = "acc-operations";
+  await onToday(page);
+  await fakeApi(page, {
+    me: me("operations"),
+    handlers: [
+      (call) =>
+        call.path.endsWith("/approve")
+          ? { status: 409, body: { error: { code: "STATE_CONFLICT", fields: [] } } }
+          : api.handler(call),
+      pricingApi().handler,
+    ],
+  });
+  await page.goto(`/fr/clients/${YASMINE}?onglet=conditions`);
+  const approve = page.getByRole("button", { name: /^Valider le contrat de/ });
+  await approve.click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Valider le contrat" }).click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await dialog.getByRole("button", { name: "Annuler" }).click();
+  await expect(approve).toBeFocused();
+});
+
+test("DR16 A11 after an approval the button is gone: the focus is on the card's title", async ({
+  page,
+}) => {
+  const api = merchantApi();
+  api.state.contracts[0]!.status = "draft";
+  await signIn(page, api, "operations");
+  await page.goto(`/fr/clients/${YASMINE}?onglet=conditions`);
+  await page.getByRole("button", { name: /^Valider le contrat de/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Valider le contrat" }).click();
+  await expect(page.getByRole("button", { name: /^Valider le contrat/ })).toHaveCount(0);
+  await expect(page.locator("#conditions-title")).toBeFocused();
+});
