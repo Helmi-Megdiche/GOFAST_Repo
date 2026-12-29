@@ -35,7 +35,7 @@ const logger = new Logger("worker");
 /**
  * One pass over the notifications of the outbox (FE-13), at most 20. Unlike `runOutboxPass` no transaction is open while it sends: the rows are
  * claimed first (`processed_at` set, payload emptied, a try counted) and committed, then sent; a failed one is reopened with its payload
- * while it has a try left. A crash in between loses one notification at most and never sends it twice: it is best effort, the SMS is the channel.
+ * while it has a try left. A crash in between loses one notification at most and never sends it twice: it is best effort, and no SMS depends on it.
  * The rows of one browser go one after the other, oldest first, so a later moment is not shown before an earlier one; after a failure the ones
  * behind it are reopened untried. Returns how many rows were closed. The log holds counts and HTTP statuses only.
  */

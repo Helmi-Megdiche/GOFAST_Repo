@@ -21,8 +21,8 @@ post:
   operationId: createMyPushDevice
   summary: Send this phone the notifications of the account's orders
   description: >-
-    Addition to the cahier (APP-04). `token` is the app's Firebase installation ID. The same three moments as web push, and the SMS
-    leave as before. Sending it again refreshes it; one another account held moves to this account (a shared phone). Browsers and
+    Addition to the cahier (APP-04). `token` is the app's Firebase installation ID. The same three moments as web push, and a
+    notification never replaces an SMS (SUI-04). Sending it again refreshes it; one another account held moves to this account (a shared phone). Browsers and
     phones share the account's ten places. 503 when the app's notifications are off on this server.
   tags: [account]
   security: [{ sessionCookie: [] }, { customerBearer: [] }]
