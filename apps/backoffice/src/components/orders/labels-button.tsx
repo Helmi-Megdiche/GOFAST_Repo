@@ -7,9 +7,9 @@ import type { Locale } from "@fastgo/i18n";
 import { createFileClient } from "@/lib/claim-files";
 import type { LabelFormat } from "@/lib/label-format";
 import { fetchOrderLabels, labelsFileName, type LabelsAnswer } from "@/lib/order-labels";
-import { LabelPrint } from "../label-print";
 import { saveFile } from "../save-file";
 import { useSession } from "../session";
+import { LabelsStep } from "./order-labels-step";
 
 type Problem = "none" | Exclude<LabelsAnswer["status"], "ok" | "unauthorized">;
 
@@ -34,6 +34,7 @@ export function LabelsButton({
   // A PDF of up to 50 orders takes longer than a read: the file client.
   const [client] = useState(() => createFileClient());
   const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false);
   const [said, setSaid] = useState<{ choice: string; problem: Problem } | null>(null);
   // A ref, not the state: two clicks in the same tick must send one request.
   const running = useRef(false);
@@ -48,6 +49,7 @@ export function LabelsButton({
 
   const run = async (format: LabelFormat) => {
     if (running.current) return;
+    // The list can change under the open step (live).
     if (ids.length === 0) {
       setSaid({ choice, problem: "none" });
       return;
@@ -68,20 +70,36 @@ export function LabelsButton({
 
   return (
     <div className="flex flex-col items-start gap-2">
-      <LabelPrint disabled={busy}>
+      <Button
+        size="sm"
+        variant="secondary"
+        aria-haspopup="dialog"
+        aria-label={busy ? undefined : t("button")}
+        aria-busy={busy}
+        aria-disabled={busy}
+        onClick={() => {
+          if (running.current) return;
+          // Nothing ticked: said at once, no step to go through.
+          if (ids.length === 0) setSaid({ choice, problem: "none" });
+          else setAsking(true);
+        }}
+      >
+        <Icon name="print" size="sm" />
+        {busy ? t("busy") : t("short")}
+      </Button>
+      <LabelsStep open={asking} onClose={() => setAsking(false)}>
         {(format) => (
           <Button
             size="sm"
-            variant="secondary"
-            aria-busy={busy}
-            aria-disabled={busy}
-            onClick={() => void run(format)}
+            onClick={() => {
+              setAsking(false);
+              void run(format);
+            }}
           >
-            <Icon name="print" size="sm" />
-            {busy ? t("busy") : t("button")}
+            {t("print")}
           </Button>
         )}
-      </LabelPrint>
+      </LabelsStep>
       {problem === "none" ? (
         <Alert tone="warning" role="alert">
           {t("none")}
