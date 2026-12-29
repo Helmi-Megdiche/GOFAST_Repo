@@ -7,7 +7,7 @@ import { localizedMetadata, resolveLocale, type PageParams } from "@/lib/page";
 export const generateMetadata = ({ params }: PageParams) =>
   localizedMetadata(params, "/pro/menu", "proMenu", { noindex: true });
 
-/** L3: the last tab of the merchant's phone bar. The money first, then the parcels, then the company. */
+/** L3: the last tab of the merchant's phone bar, the pages the bar has no room for. */
 export default async function Page({ params }: PageParams) {
   await resolveLocale(params);
   return <Content />;
@@ -19,14 +19,7 @@ function Content() {
     <>
       <h1 className="text-d2">{t("menu")}</h1>
       <RequireSession kind="merchant">
-        <SpaceRows
-          kind="merchant"
-          groups={[
-            ["cod", "invoices", "statements"],
-            ["returns", "import", "labels", "points"],
-            ["claims", "team", "api", "company"],
-          ]}
-        />
+        <SpaceRows kind="merchant" />
         <div className="md:hidden">
           <SignOutButton />
         </div>

@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { SPACE_NAV, isCurrent, visibleNav } from "./space-nav-items";
+import { SPACE_NAV, SPACE_ROWS, SPACE_TABS, isCurrent, visibleNav } from "./space-nav-items";
 
 describe("space nav", () => {
+  it.each(["customer", "merchant"] as const)(
+    "L3: every page of the menu is in the phone's bar or in its rows, once (%s)",
+    (kind) => {
+      const tabs = SPACE_TABS[kind].map((tab) => tab.href);
+      const others = SPACE_NAV[kind].filter((entry) => !tabs.includes(entry.href));
+      expect(SPACE_ROWS[kind].flat().sort()).toEqual(others.map((entry) => entry.key).sort());
+    },
+  );
+
   it("shows only the entries whose page exists (home, orders, invoices, claims, addresses, profile for a customer): no dead link", () => {
     expect(visibleNav("customer", null).map((e) => e.href)).toEqual([
       "/compte",

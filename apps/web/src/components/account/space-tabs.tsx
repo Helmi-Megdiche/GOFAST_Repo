@@ -1,39 +1,17 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { cn, Icon, type IconName } from "@fastgo/ui";
+import { cn, Icon } from "@fastgo/ui";
 import { Link, usePathname } from "@/i18n/navigation";
 import { profilePort } from "@/lib/data";
 import { featureAvailable } from "./feature-available";
-import { isCurrent } from "./space-nav-items";
-
-type Tab = {
-  key: "home" | "orders" | "invoices" | "account" | "new" | "menu";
-  href: string;
-  icon: IconName;
-};
-
-/** The merchant's four are the same for every role; the pages of the role are behind "Menu". */
-const TABS: Record<"customer" | "merchant", Tab[]> = {
-  customer: [
-    { key: "home", href: "/compte", icon: "home" },
-    { key: "orders", href: "/compte/commandes", icon: "list" },
-    { key: "invoices", href: "/compte/factures", icon: "rcpt" },
-    { key: "account", href: "/compte/profil", icon: "user" },
-  ],
-  merchant: [
-    { key: "home", href: "/pro", icon: "home" },
-    { key: "orders", href: "/pro/commandes", icon: "list" },
-    { key: "new", href: "/commander", icon: "plus" },
-    { key: "menu", href: "/pro/menu", icon: "menu" },
-  ],
-};
+import { isCurrent, SPACE_TABS } from "./space-nav-items";
 
 /** L3 (AC05): a space's main pages at the bottom of a phone, in place of the menu above the page. */
 export function SpaceTabs({ kind }: { kind: "customer" | "merchant" }) {
   const t = useTranslations("account.nav");
   const pathname = usePathname();
-  const tabs = TABS[kind].filter(
+  const tabs = SPACE_TABS[kind].filter(
     (tab) => tab.key !== "invoices" || featureAvailable(profilePort(), "invoices"),
   );
   // An order's or an invoice's page is under its list; any other page is behind the last tab.

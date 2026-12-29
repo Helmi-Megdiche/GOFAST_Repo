@@ -971,7 +971,8 @@ test.describe("L3 the phone's bar", () => {
     await expect(page).toHaveURL(/\/compte\/reclamations$/);
     await expect(current).toHaveText("Compte");
     await bar(page).getByRole("link", { name: "Compte" }).click();
-    // The end of the page is above the bar.
+    // The end of the page, once the page is there, is above the bar.
+    await expect(main.getByRole("button", { name: "Fermer mon compte" })).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     const footer = (await page.getByRole("contentinfo").boundingBox())!;
     expect(footer.y + footer.height).toBeLessThanOrEqual((await bar(page).boundingBox())!.y + 1);
@@ -979,7 +980,7 @@ test.describe("L3 the phone's bar", () => {
     await expect(page).toHaveURL(/\/connexion/);
   });
 
-  test("merchant: the same bar for every role; 'Menu' has the other pages; none in the order form", async ({
+  test("merchant: 'Menu' has the other pages, the money first; no bar in the order form", async ({
     page,
   }) => {
     await page.setViewportSize(PHONE);
@@ -997,6 +998,24 @@ test.describe("L3 the phone's bar", () => {
     await bar(page).getByRole("link", { name: "Nouvelle" }).click();
     await expect(page).toHaveURL(/\/commander/);
     await expect(bar(page)).toHaveCount(0);
+  });
+
+  test("a simple user of the company has the same bar, and 'Menu' without the admins' pages", async ({
+    page,
+  }) => {
+    await page.setViewportSize(PHONE);
+    await signInAs(page, TEAM_USER);
+    expect(await tabs(page)).toEqual(["Accueil", "Commandes", "Nouvelle", "Menu"]);
+    await bar(page).getByRole("link", { name: "Menu" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Menu" })).toBeVisible();
+    await expect(page.getByRole("main").getByRole("link")).toHaveText([
+      "Retours",
+      "Import",
+      "Étiquettes",
+      "Points d'enlèvement",
+      "Réclamations",
+      "API",
+    ]);
   });
 
   test("from 900 px the menu is beside the page and there is no bar", async ({ page }) => {

@@ -21,7 +21,7 @@ function Profile() {
       <h1 className="text-d2">{t("title")}</h1>
       <RequireSession kind="customer">
         <div className="md:hidden">
-          <SpaceRows kind="customer" groups={[["addresses", "claims"]]} />
+          <SpaceRows kind="customer" />
         </div>
         <ProfileView />
         <div className="md:hidden">

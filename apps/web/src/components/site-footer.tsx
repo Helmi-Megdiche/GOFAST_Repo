@@ -38,7 +38,7 @@ function Column({
 
 /**
  * Logo and tagline, three link columns, then the contact line (placeholders until GOFAST sends them).
- * `slim`: in a signed-in space, a phone shows the legal links alone, on their line (L3).
+ * `slim`: in a signed-in space, a phone shows the legal links and the motion control alone (L3).
  */
 export function SiteFooter({ slim = false }: { slim?: boolean }) {
   const t = useTranslations("footer");

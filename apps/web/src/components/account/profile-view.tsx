@@ -75,6 +75,12 @@ function Sections({
   const [profile, setProfile] = useState(initial);
   // What the last change said, announced politely: "Enregistré." or the failure.
   const [notice, setNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  // The notice lies over the end of the page: a success leaves by itself, a failure stays.
+  useEffect(() => {
+    if (notice?.tone !== "success") return;
+    const timer = setTimeout(() => setNotice(null), 6000);
+    return () => clearTimeout(timer);
+  }, [notice]);
   const saved = () => setNotice({ tone: "success", text: t("saved") });
   const failed = () => setNotice({ tone: "error", text: t("saveFailed") });
 

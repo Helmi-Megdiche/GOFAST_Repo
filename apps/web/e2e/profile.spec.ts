@@ -227,6 +227,8 @@ test.describe("R902: the language", () => {
     await expect(page.getByRole("checkbox", { name: "Offres Apex Delivery" })).toBeChecked();
     // Said where the person is looking, not under the last card (L1).
     await expect(main(page).getByText("Enregistré.")).toBeInViewport({ ratio: 1 });
+    // A success leaves by itself: it lies over the end of the page.
+    await expect(main(page).getByText("Enregistré.")).toBeHidden({ timeout: 10_000 });
     const prefs = async () => (await table(page, "fg.mock.accounts"))["acc-customer"].notifications;
     const chosen = await prefs();
     expect(chosen).toEqual({ sms: true, email: true, offers: true });
