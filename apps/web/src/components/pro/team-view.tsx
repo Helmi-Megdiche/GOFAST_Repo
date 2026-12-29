@@ -16,6 +16,7 @@ import {
   THead,
   Tr,
 } from "@fastgo/ui";
+import { formatPhone } from "@fastgo/domain";
 import { useLoader } from "@/components/account/use-loader";
 import { useRouter } from "@/i18n/navigation";
 import { merchantPort, sharedAuthPort } from "@/lib/data";
@@ -193,7 +194,7 @@ function Team({
                 </span>
               </Td>
               <Td label={t("columns.phone")}>
-                <Ltr className="whitespace-nowrap">{member.phone}</Ltr>
+                <Ltr className="whitespace-nowrap">{formatPhone(member.phone)}</Ltr>
               </Td>
               <Td label={t("columns.email")}>
                 {member.email ? (

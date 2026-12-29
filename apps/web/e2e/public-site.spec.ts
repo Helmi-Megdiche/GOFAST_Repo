@@ -482,7 +482,7 @@ test("merchants: Demander un devis scrolls to the section and its form sends a q
     "href",
     "/fr/inscription",
   );
-  await expect(page.getByText("Bientôt disponibles")).toBeVisible();
+  await expect(page.getByText("API et module WooCommerce.")).toBeVisible();
 
   const form = page.locator("#devis");
   await form.getByRole("textbox", { name: "Nom de la boutique" }).fill("Boutique Essai");

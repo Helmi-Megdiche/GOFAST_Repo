@@ -193,12 +193,7 @@ function SenderForm({
           </Field>
         </div>
         {app ? null : (
-          <Field
-            label={t("slot")}
-            hint={t("slotExample")}
-            error={message(errors.slotId?.message)}
-            required
-          >
+          <Field label={t("slot")} error={message(errors.slotId?.message)} required>
             <Select {...register("slotId")}>
               <option value="">{t("slotPlaceholder")}</option>
               {slots.map((slot) => (

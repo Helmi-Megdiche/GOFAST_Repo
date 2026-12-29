@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { Link } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { Badge, Icon, Ltr } from "@fastgo/ui";
@@ -65,13 +65,16 @@ export function PointDirections({
     waze: { href: waze, name: t("routeWaze"), label: wazeLabel },
   };
   const outside = { target: "_blank", rel: "noopener noreferrer" };
-  const choose = (next: MapApp) =>
+  const choose = (event: MouseEvent, next: MapApp) => {
+    // The second tap of a double tap would open the map twice.
+    if (chosen.current) return event.preventDefault();
+    chosen.current = true;
     // After the browser has followed the link, which goes away here; late enough that a double tap does not reach what moves up.
     window.setTimeout(() => {
-      chosen.current = true;
       chooseMapApp(next);
       setChoosing(false);
     }, 400);
+  };
   const toggle = {
     type: "button" as const,
     "aria-expanded": choosing,
@@ -109,7 +112,7 @@ export function PointDirections({
               href={apps[key].href}
               {...outside}
               aria-label={apps[key].label}
-              onClick={() => choose(key)}
+              onClick={(event) => choose(event, key)}
               className={`${ROUTE} border-line`}
             >
               {apps[key].name}

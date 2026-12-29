@@ -121,13 +121,13 @@ test("C09: the profile reads GET /v1/me and shows what the API says, nothing def
   expect(api.state.unexpected).toEqual([]);
 });
 
-test("C09: no Google card on the API; the page says only Google is missing", async ({ page }) => {
+test("C09: no Google card on the API; and no line about what is missing", async ({ page }) => {
   await fakeApi(page);
   await openProfile(page);
   await expect(main(page).getByRole("link", { name: "Ajouter un e-mail" })).toBeVisible();
   await expect(main(page).getByText("Compte Google")).toHaveCount(0);
-  await expect(main(page).getByText("Google n'est pas encore disponible.")).toBeVisible();
-  // GH-160: DELETE /v1/me exists, so the notice no longer claims the closing is missing.
+  await expect(main(page).getByText("Google n'est pas encore disponible.")).toHaveCount(0);
+  // GH-160: DELETE /v1/me exists, so no notice claims the closing is missing.
   await expect(main(page).getByText("fermeture du compte")).toHaveCount(0);
   await expect(main(page).getByRole("button", { name: "Fermer mon compte" })).toBeVisible();
 });

@@ -43,11 +43,11 @@ function lowestExample(zone: string): number {
 }
 
 /** The app's one row (APP-03): the lowest price, or nothing. Never an invented amount. */
-function FromRow() {
+function FromRow({ of }: { of?: number }) {
   const t = useTranslations("order.price");
   const { api, catalog } = useCatalog();
   // The mock's example prices do not depend on the zone.
-  const from = api ? (catalog ? lowestFromPrice(catalog) : null) : lowestExample("A");
+  const from = of ?? (api ? (catalog ? lowestFromPrice(catalog) : null) : lowestExample("A"));
   if (from == null) return null;
   return (
     <p className="flex items-baseline justify-between gap-3">
@@ -89,6 +89,20 @@ export function PriceProvisional({ zone }: { zone: string }) {
         </p>
       ) : null}
       <p className="text-2xs text-muted">{t(api ? "provisionalNoteApi" : "provisionalNote")}</p>
+    </Card>
+  );
+}
+
+/** W14 before an offer is chosen: the lowest of the prices on its cards (O1). */
+export function PriceFrom({ millimes }: { millimes: number }) {
+  const t = useTranslations("order.price");
+  if (useAppChrome()) return <FromRow of={millimes} />;
+  return (
+    <Card as="aside" aria-label={t("title")} className="flex flex-col gap-2 md:sticky md:top-4">
+      <h2 className="text-h4">{t("title")}</h2>
+      <p className="font-display text-[30px] leading-tight font-bold">
+        {t.rich("from", { amount: () => <Money millimes={millimes} /> })}
+      </p>
     </Card>
   );
 }

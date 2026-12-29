@@ -106,9 +106,10 @@ for (const locale of LOCALES) {
       }
 
       const opened = context.waitForEvent("page");
-      await waze.click();
+      await waze.dblclick();
       await (await opened).close();
-      expect(asked[0]).toBe(ROUTES.waze);
+      // A double tap opens the map once.
+      expect(asked).toEqual([ROUTES.waze]);
       // One button now, with the focus, and it opens Waze; the choice holds after a reload.
       await expect(ask).toHaveCount(0);
       await expect(google).toHaveCount(0);

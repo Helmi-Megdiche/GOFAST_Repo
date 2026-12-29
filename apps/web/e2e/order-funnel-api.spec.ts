@@ -693,8 +693,26 @@ test("a quote that fails shows no amount and can be asked again", async ({ page 
   await expect(radio(page, /Standard/)).toBeDisabled();
   await expect(main(page).getByText(/\d,\d{3}/)).toHaveCount(0);
   await alert.getByRole("button", { name: "Réessayer" }).click();
+  // O1: before an offer is chosen, the lowest price of the cards.
+  await expect(main(page).getByRole("complementary", { name: "Votre prix" })).toContainText(/Dès/);
   await chooseStandard(page);
   await expect(radio(page, /Standard/)).toHaveAccessibleName(/12,750/);
+});
+
+test("O1: no lowest price while an offer is still being priced", async ({ page }) => {
+  await fakeApi(page);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/v1/quotes", async (route) => {
+    if (route.request().postData()?.includes('"standard"')) await held;
+    await route.fallback();
+  });
+  await toService(page);
+  await expect(radio(page, /Express/)).toBeEnabled();
+  await expect(main(page).getByText(/^Dès/)).toHaveCount(0);
+  release();
+  const price = main(page).getByRole("complementary", { name: "Votre prix" });
+  await expect(price).toContainText(/Dès 12,750/);
 });
 
 test("the délégations cannot be read: a message, then a retry", async ({ page }) => {

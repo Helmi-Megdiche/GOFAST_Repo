@@ -44,12 +44,14 @@ function taken(draft: OrderDraft, service: ServiceCode, quote: DraftQuote): Orde
   };
 }
 
+export type ServiceFormProps = {
+  draft: OrderDraft;
+  /** The lowest price on the cards, or null while none is known. */
+  onLowest: (millimes: number | null) => void;
+} & Pick<ReturnType<typeof useOrderStep>, "save" | "goTo">;
+
 /** W14 on the API (GH-158): one quote per offer that can be priced, and no amount without one. */
-export function ApiServiceForm({
-  draft,
-  save,
-  goTo,
-}: { draft: OrderDraft } & Pick<ReturnType<typeof useOrderStep>, "save" | "goTo">) {
+export function ApiServiceForm({ draft, save, goTo, onLowest }: ServiceFormProps) {
   const t = useTranslations("order.service");
   const o = useTranslations("offers");
   const p = useTranslations("placeholders");
@@ -177,6 +179,18 @@ export function ApiServiceForm({
       ? answer.quote
       : null;
   };
+  // Known once every offer has answered: a cheaper one may still be on its way.
+  const totals = SERVICES.filter(
+    (item) => catalog && serviceCard(draft, item, catalog) === "quote",
+  ).map((item) => {
+    const answer = answers[item];
+    if (answer && answer.status !== "ok") return Infinity;
+    return quoteOf(item)?.totalMillimes ?? null;
+  });
+  const cheapest = totals.includes(null) ? Infinity : Math.min(...totals.map(Number));
+  const lowest = Number.isFinite(cheapest) ? cheapest : null;
+  useEffect(() => onLowest(lowest), [lowest, onLowest]);
+
   const stale = Object.values(answers).some(
     (answer) => answer.status === "ok" && !isQuoteValid(answer.quote, current),
   );

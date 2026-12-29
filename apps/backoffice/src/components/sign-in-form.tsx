@@ -5,7 +5,7 @@ import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Alert, Button, CodeInput, Field, Input } from "@fastgo/ui";
+import { Alert, Button, CodeInput, Field, Input, PasswordInput } from "@fastgo/ui";
 import { useRouter } from "@/i18n/navigation";
 import { signInStaff } from "@/lib/api";
 import { staffSignInSchema, type FormErrorCode, type StaffSignInValues } from "@/lib/forms";
@@ -28,6 +28,7 @@ type Notice =
  */
 export function SignInForm() {
   const t = useTranslations("backoffice.signIn");
+  const c = useTranslations("common");
   const router = useRouter();
   const params = useSearchParams();
   const next = params.get("next");
@@ -151,7 +152,12 @@ export function SignInForm() {
         />
       </Field>
       <Field label={t("password")} error={message(errors.password?.message)}>
-        <Input type="password" autoComplete="current-password" {...register("password")} />
+        <PasswordInput
+          autoComplete="current-password"
+          {...register("password")}
+          showLabel={c("showPassword")}
+          hideLabel={c("hidePassword")}
+        />
       </Field>
       <Controller
         control={control}

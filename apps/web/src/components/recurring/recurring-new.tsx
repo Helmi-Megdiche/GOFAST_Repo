@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { Alert, Button, Card, Checkbox, cn, Icon, Ltr, RadioCard } from "@fastgo/ui";
-import { isQuoteValid, type PaymentCode } from "@fastgo/domain";
+import { formatPhone, isQuoteValid, type PaymentCode } from "@fastgo/domain";
 import { useLoader } from "@/components/account/use-loader";
 import { useSignInRedirect } from "@/components/account/use-sign-in-redirect";
 import { Money } from "@/components/money";
@@ -460,7 +460,7 @@ function Summary({ copy, code }: { copy: OrderCopyView; code: string }) {
         {row(
           t("recipient"),
           <>
-            <bdi>{recipient.name}</bdi> · <Ltr>{recipient.phone}</Ltr>
+            <bdi>{recipient.name}</bdi> · <Ltr>{formatPhone(recipient.phone)}</Ltr>
           </>,
         )}
         {row(t("offer"), offers(`${copy.service}.name`))}

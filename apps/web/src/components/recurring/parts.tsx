@@ -2,7 +2,7 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { Alert, Button, Ltr } from "@fastgo/ui";
-import { tunisTimeToUtc } from "@fastgo/domain";
+import { formatPhone, tunisTimeToUtc } from "@fastgo/domain";
 import { useLoader } from "@/components/account/use-loader";
 import { DateTime, Money } from "@/components/money";
 import { FeeList, FeeText, type AnnouncedFees } from "@/components/order/fee-list";
@@ -26,7 +26,7 @@ export function DriverCalls() {
   if (!phone) return null;
   return (
     <p className="text-sm" data-testid="driver-calls">
-      {t.rich("driverCalls", { phone: () => <Ltr>{phone}</Ltr> })}
+      {t.rich("driverCalls", { phone: () => <Ltr>{formatPhone(phone)}</Ltr> })}
     </p>
   );
 }

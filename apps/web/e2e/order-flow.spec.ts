@@ -248,6 +248,9 @@ test("W14 shows a price on every card, and the chosen card is the quote (R207 su
   await fillSender(page);
   await fillRecipient(page);
   await fillParcel(page);
+  // O1: no offer yet, so the lowest price of the cards.
+  await expect(page).toHaveURL(/\/commander\/service$/);
+  await expect(page.getByRole("complementary", { name: "Votre prix" })).toContainText("Dès 11,305");
   await chooseStandard(page);
   await expect(page.getByRole("radio", { name: /Express.*16,660/ })).toBeVisible();
   await expect(page.getByRole("radio", { name: /Standard.*11,305/ })).toBeVisible();

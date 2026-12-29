@@ -275,7 +275,9 @@
       "body": "Votre première demande nous est bien parvenue, mais la réponse s'est perdue. Rechargez la page et vérifiez qu'elle est enregistrée avant de recommencer.",
       "reload": "Recharger la page",
       "close": "Fermer"
-    }
+    },
+    "showPassword": "Afficher le mot de passe",
+    "hidePassword": "Masquer le mot de passe"
   },
   "languageSwitcher": {
     "label": "Langue"
@@ -607,7 +609,7 @@
       },
       "connect": {
         "title": "Connectez votre site",
-        "text": "API, Shopify et WooCommerce. Bientôt disponibles."
+        "text": "API et module WooCommerce."
       }
     },
     "talk": {
@@ -1153,8 +1155,7 @@
       "name": "Votre nom",
       "phone": "Téléphone",
       "slot": "Créneau de collecte",
-      "slotPlaceholder": "Choisissez un créneau",
-      "slotExample": "Créneaux d'exemple."
+      "slotPlaceholder": "Choisissez un créneau"
     },
     "slot": {
       "today": "Aujourd'hui, de {start} à {end}",
@@ -2275,8 +2276,7 @@
         "companyAmountDue": "Votre entreprise a encore une facture à payer. Payez les factures avant de fermer votre compte."
       },
       "unknown": "Nous ne savons pas si votre compte a été fermé. Connectez-vous pour le vérifier."
-    },
-    "unavailable": "La connexion avec Google n'est pas encore disponible."
+    }
   },
   "emailScreen": {
     "title": "Adresse e-mail",
@@ -5986,8 +5986,6 @@
       "copyFailed": "Copie impossible : saisissez la clé à la main.",
       "password": "Mot de passe",
       "confirm": "Confirmez le mot de passe",
-      "show": "Afficher",
-      "hide": "Masquer",
       "code": "Code à 6 chiffres",
       "codeHint": "Le code affiché par l'application pour ce compte.",
       "submit": "Activer mon compte",

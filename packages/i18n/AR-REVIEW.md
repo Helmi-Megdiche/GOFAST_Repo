@@ -819,7 +819,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.order_phone_created` | إنشاء طلبية بالهاتف | Commande créée par téléphone | [ ] |
 | `backoffice.audit.actions.parcelWeighed` | وزن طرد | Pesée d'un colis | [ ] |
 | `backoffice.audit.actions.parcel_recovered` | استرجاع طرد | Colis récupéré | [ ] |
-| `backoffice.audit.actions.password_reset` | إعادة تعيين كلمة السر | Mot de passe réinitialisé | [ ] |
+| `backoffice.audit.actions.password_reset` | إعادة تعيين كلمة المرور | Mot de passe réinitialisé | [ ] |
 | `backoffice.audit.actions.paymentCanceled` | إلغاء دفعة | Annulation de règlement | [ ] |
 | `backoffice.audit.actions.paymentEntered` | تسجيل دفعة | Saisie d'un règlement | [ ] |
 | `backoffice.audit.actions.paymentProofAttached` | إضافة وثيقة إثبات الدفع | Justificatif de règlement ajouté | [ ] |
@@ -3723,7 +3723,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.invitation.busy` | جارٍ الإرسال… | Envoi… | [ ] |
 | `backoffice.invitation.code` | رمز من 6 أرقام | Code à 6 chiffres | [ ] |
 | `backoffice.invitation.codeHint` | الرمز الذي يظهره التطبيق لهذا الحساب. | Le code affiché par l'application pour ce compte. | [ ] |
-| `backoffice.invitation.confirm` | أكّد كلمة السر | Confirmez le mot de passe | [ ] |
+| `backoffice.invitation.confirm` | أكّد كلمة المرور | Confirmez le mot de passe | [ ] |
 | `backoffice.invitation.copied` | تم نسخ المفتاح. | Clé copiée. | [ ] |
 | `backoffice.invitation.copy` | نسخ المفتاح | Copier la clé | [ ] |
 | `backoffice.invitation.copyFailed` | تعذّر النسخ: أدخل المفتاح يدويًا. | Copie impossible : saisissez la clé à la main. | [ ] |
@@ -3733,21 +3733,19 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.invitation.errors.codeInvalid` | هذا الرمز غير مقبول. أدخل الرمز المعروض الآن المكوّن من 6 أرقام. | Ce code n'est pas accepté. Saisissez le code à 6 chiffres affiché maintenant. | [ ] |
 | `backoffice.invitation.errors.gone` | لم يعد هذا الرابط يعمل. إن كنت قد أنهيت للتو، سجّل الدخول. وإلا فاطلب رابطًا جديدًا من مسؤول. | Ce lien ne fonctionne plus. Si vous venez de terminer, connectez-vous. Sinon, demandez un nouveau lien à un administrateur. | [ ] |
 | `backoffice.invitation.errors.mismatch` | كلمتا السر مختلفتان. | Les deux mots de passe sont différents. | [ ] |
-| `backoffice.invitation.errors.passwordTooShort` | كلمة السر قصيرة جدًا. | Ce mot de passe est trop court. | [ ] |
+| `backoffice.invitation.errors.passwordTooShort` | كلمة المرور قصيرة جدًا. | Ce mot de passe est trop court. | [ ] |
 | `backoffice.invitation.errors.required` | أدخل كلمة سر. | Saisissez un mot de passe. | [ ] |
 | `backoffice.invitation.errors.retry` | أعد المحاولة | Réessayer | [ ] |
 | `backoffice.invitation.errors.unavailable` | الخدمة لا تستجيب. | Le service ne répond pas. | [ ] |
 | `backoffice.invitation.errors.wait` | محاولات كثيرة. أعد المحاولة بعد {seconds} ث. | Trop d'essais. Réessayez dans {seconds} s. | [ ] |
 | `backoffice.invitation.hello` | مرحبًا <name></name> | Bonjour <name></name> | [ ] |
 | `backoffice.invitation.helloNoName` | مرحبًا | Bonjour | [ ] |
-| `backoffice.invitation.hide` | إخفاء | Masquer | [ ] |
 | `backoffice.invitation.loading` | جارٍ تحميل الدعوة… | Chargement de l'invitation… | [ ] |
-| `backoffice.invitation.password` | كلمة السر | Mot de passe | [ ] |
+| `backoffice.invitation.password` | كلمة المرور | Mot de passe | [ ] |
 | `backoffice.invitation.qr` | رمز QR لتطبيق المصادقة | Code QR pour l'application d'authentification | [ ] |
 | `backoffice.invitation.role` | الدور | Rôle | [ ] |
 | `backoffice.invitation.scan` | امسح هذا الرمز بتطبيق المصادقة، أو أدخل المفتاح يدويًا. | Scannez ce code avec votre application d'authentification, ou saisissez la clé à la main. | [ ] |
 | `backoffice.invitation.secret` | المفتاح | Clé à saisir | [ ] |
-| `backoffice.invitation.show` | إظهار | Afficher | [ ] |
 | `backoffice.invitation.signIn` | الذهاب إلى تسجيل الدخول | Aller à la connexion | [ ] |
 | `backoffice.invitation.submit` | تفعيل حسابي | Activer mon compte | [ ] |
 | `backoffice.invitation.title` | تفعيل حسابك | Activer votre compte | [ ] |
@@ -6631,11 +6629,13 @@ native-speaker review before release (CLAUDE.md).
 | `common.answerLost.title` | سبق أن استلمنا طلبك | Demande déjà reçue | [ ] |
 | `common.breadcrumb` | مسار التنقل | Fil d'Ariane | [ ] |
 | `common.from` | ابتداءً من | À partir de | [ ] |
+| `common.hidePassword` | إخفاء كلمة المرور | Masquer le mot de passe | [ ] |
 | `common.home` | الرئيسية | Accueil | [ ] |
 | `common.loading` | جارٍ التحميل… | Chargement… | [ ] |
 | `common.noViewer` | لا يوجد تطبيق على هذا الهاتف يمكنه فتح هذا الملف. | Aucune application de ce téléphone ne peut ouvrir ce fichier. | [ ] |
 | `common.notAvailableYet` | هذا القسم غير متاح بعد. | Cette section n’est pas encore disponible. | [ ] |
 | `common.pricesUnavailable` | لا يمكن عرض الأسعار حاليًا. | Les prix ne peuvent pas être affichés pour le moment. | [ ] |
+| `common.showPassword` | إظهار كلمة المرور | Afficher le mot de passe | [ ] |
 | `common.skipToContent` | انتقل إلى المحتوى | Aller au contenu | [ ] |
 | `contact.captcha.error` | فشل التحقق. حاول مرة أخرى. | La vérification a échoué. Réessayez. | [ ] |
 | `contact.captcha.expired` | انتهت صلاحية التحقق. حدّد المربع مرة أخرى. | La vérification a expiré. Cochez la case à nouveau. | [ ] |
@@ -8193,7 +8193,7 @@ native-speaker review before release (CLAUDE.md).
 | `merchantStatements.used` | المستعمل | Utilisé | [ ] |
 | `merchants.benefits.cod.text` | المبالغ المحصّلة والرسوم والتحويلات، طردًا بطرد. | Montants collectés, frais et reversements, colis par colis. | [ ] |
 | `merchants.benefits.cod.title` | تتبع الدفع عند الاستلام | Suivez le contre-remboursement | [ ] |
-| `merchants.benefits.connect.text` | واجهة API وShopify وWooCommerce. قريبًا. | API, Shopify et WooCommerce. Bientôt disponibles. | [ ] |
+| `merchants.benefits.connect.text` | واجهة API وإضافة WooCommerce. | API et module WooCommerce. | [ ] |
 | `merchants.benefits.connect.title` | اربط موقعك | Connectez votre site | [ ] |
 | `merchants.benefits.import.text` | CSV أو Excel. تُحدَّد الأسطر التي تحتاج إلى تصحيح ويمكن تصحيحها في مكانها. | CSV ou Excel. Les lignes à corriger sont signalées et se corrigent sur place. | [ ] |
 | `merchants.benefits.import.title` | استورد دفعة واحدة | Importez en une fois | [ ] |
@@ -8622,7 +8622,6 @@ native-speaker review before release (CLAUDE.md).
 | `order.sender.name` | اسمك | Votre nom | [ ] |
 | `order.sender.phone` | الهاتف | Téléphone | [ ] |
 | `order.sender.slot` | موعد الاستلام | Créneau de collecte | [ ] |
-| `order.sender.slotExample` | مواعيد على سبيل المثال. | Créneaux d'exemple. | [ ] |
 | `order.sender.slotPlaceholder` | اختر موعدًا | Choisissez un créneau | [ ] |
 | `order.sender.title` | من أين ينطلق الطرد؟ | D'où part le colis ? | [ ] |
 | `order.service.changeParcels` | تعديل الطرود | Modifier les colis | [ ] |
@@ -8972,7 +8971,6 @@ native-speaker review before release (CLAUDE.md).
 | `profile.saveFailed` | فشل الحفظ. أعد المحاولة. | L'enregistrement a échoué. Réessayez. | [ ] |
 | `profile.saved` | تم الحفظ. | Enregistré. | [ ] |
 | `profile.title` | الملف الشخصي والتفضيلات | Profil et préférences | [ ] |
-| `profile.unavailable` | تسجيل الدخول عبر Google غير متاح بعد. | La connexion avec Google n'est pas encore disponible. | [ ] |
 | `push.back` | العودة إلى حسابي | Retour à mon compte | [ ] |
 | `push.blocked` | إشعارات __BRAND_SHORT__ محظورة. اسمح بها في إعدادات هاتفك، ثم عُد إلى هنا. | Les notifications d'__BRAND_SHORT__ sont bloquées. Autorisez-les dans les réglages de votre téléphone, puis revenez ici. | [ ] |
 | `push.disable` | إيقافها على هذا الهاتف | Désactiver sur ce téléphone | [ ] |

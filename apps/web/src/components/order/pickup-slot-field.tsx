@@ -25,7 +25,7 @@ export function PickupSlotField({
   const slots = useMemo(() => exampleAvailableSlots(now()), []);
   const value = slots.find((item) => item.id === slot?.id)?.id ?? "";
   return (
-    <Field label={t("slot")} hint={t("slotExample")} error={message(error)} required>
+    <Field label={t("slot")} error={message(error)} required>
       <Select
         name="pickup-slot"
         value={value}

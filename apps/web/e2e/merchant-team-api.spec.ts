@@ -247,7 +247,7 @@ test("PRO-01: the team comes from the API, with the phone, the role and the pend
   await expect(row(page, "Malek Romdhani")).toContainText("Utilisateur");
   await expect(row(page, "Malek Romdhani")).toContainText("Invitation en attente");
   await expect(row(page, "Nour Hamdi")).not.toContainText("Invitation en attente");
-  await expect(main(page).locator('[dir="ltr"]', { hasText: "+21620000012" })).toBeVisible();
+  await expect(main(page).locator('[dir="ltr"]', { hasText: "+216 20 000 012" })).toBeVisible();
   await expect(main(page).getByText("Mock Fixture Member")).toHaveCount(0);
   for (const name of ["Points d'enlèvement", "Équipe"]) {
     await expect(page.getByRole("link", { name, exact: true }).first()).toBeVisible();

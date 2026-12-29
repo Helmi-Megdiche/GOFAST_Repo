@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
-import { Alert, Button, Field, Input } from "@fastgo/ui";
+import { Alert, Button, Field, PasswordInput } from "@fastgo/ui";
 import { Link, useRouter } from "@/i18n/navigation";
 import { sharedAuthPort } from "@/lib/data";
 import { useNow } from "@/components/order/use-now";
@@ -20,6 +20,7 @@ export function NewPasswordForm({ next }: { next: string | null }) {
   const t = useTranslations("auth.newPassword");
   const s = useTranslations("auth.signUp");
   const n = useTranslations("auth.notices");
+  const c = useTranslations("common");
   const [notice, setNotice] = useState<"unavailable" | "maybeChanged" | null>(null);
   const [waitUntil, setWaitUntil] = useState<number | null>(null);
   const now = useNow();
@@ -95,7 +96,12 @@ export function NewPasswordForm({ next }: { next: string | null }) {
             error={message(formState.errors.password?.message)}
             required
           >
-            <Input {...register("password")} type="password" autoComplete="new-password" />
+            <PasswordInput
+              {...register("password")}
+              autoComplete="new-password"
+              showLabel={c("showPassword")}
+              hideLabel={c("hidePassword")}
+            />
           </Field>
           <div aria-live="polite">
             {waitUntil != null && waitUntil > now ? (

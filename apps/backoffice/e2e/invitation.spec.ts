@@ -53,7 +53,7 @@ test("T60: the invitation shows the person, a QR code and the key, and activates
   await expect(page.getByRole("img", { name: /^Code QR/ })).toBeVisible();
   await expect(page.getByText("JBSW Y3DP EHPK 3PXP")).toBeVisible();
   await expect(password(page)).toHaveAttribute("autocomplete", "new-password");
-  await page.getByRole("button", { name: "Afficher" }).click();
+  await page.getByRole("button", { name: "Afficher le mot de passe" }).first().click();
   await expect(password(page)).toHaveAttribute("type", "text");
   await fill(page);
   await submit(page).dblclick();

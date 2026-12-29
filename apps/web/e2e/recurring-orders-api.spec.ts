@@ -377,7 +377,7 @@ test("CMD-11 R205: a waiting day shows old and new price, and a yes orders at th
     "Frais de retour : 4,800 TND avant, 5,300 TND maintenant.",
   );
   await expect(main(page).getByTestId("changed-fees").locator("p")).toHaveCount(1);
-  await expect(waiting(page).getByTestId("driver-calls")).toContainText("+21620000000");
+  await expect(waiting(page).getByTestId("driver-calls")).toContainText("+216 20 000 000");
   await button(page, "Commander à ce prix").dblclick();
   await expect(main(page).getByText("Commande passée. Ce prix sera utilisé")).toBeVisible();
   await expect(waiting(page)).toHaveCount(0);
@@ -424,7 +424,7 @@ for (const [name, field, words] of [
     await openNew(page);
     await fill(page);
     await expect(total(page)).toContainText("12,750 TND");
-    await expect(main(page).getByTestId("driver-calls")).toContainText("+21620000000");
+    await expect(main(page).getByTestId("driver-calls")).toContainText("+216 20 000 000");
     api.state.next.set(CREATE, [
       { status: 422, body: apiError(422, [{ name: field, reason: name }]) },
     ]);

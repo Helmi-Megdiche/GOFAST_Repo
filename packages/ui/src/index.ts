@@ -13,6 +13,7 @@ export {
   type SelectProps,
   type TextareaProps,
 } from "./components/input";
+export { PasswordInput, type PasswordInputProps } from "./components/password-input";
 export { Field, type FieldProps } from "./components/field";
 export { Card, CardBody, CardHeader, type CardProps, type CardTone } from "./components/card";
 export { Badge, type BadgeTone } from "./components/badge";
