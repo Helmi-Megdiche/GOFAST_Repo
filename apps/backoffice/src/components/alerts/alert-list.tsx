@@ -274,7 +274,12 @@ function Loaded({
       </KeepFocus>
       <MarkAllDialog
         target={marking}
-        onClose={() => setMarking(null)}
+        onClose={() => {
+          setMarking(null);
+          // The dialog gives the focus back to its button: not when a live read removed the group meanwhile.
+          if (marking && !groups.some((g) => g.key === marking.key && g.items.length > 1))
+            plan([...stopsFromGroup(days, marking.key), ...marking.after]);
+        }}
         onDone={(result) => void marked(result)}
       />
     </div>

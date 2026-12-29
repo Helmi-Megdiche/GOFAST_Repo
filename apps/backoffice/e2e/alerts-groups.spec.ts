@@ -264,6 +264,20 @@ test("BO8 a group that leaves during the run hands the focus to what followed it
   await expect(rowButton(page, later)).toBeFocused();
 });
 
+test("BO8 cancelling after the group left gives the focus to what followed it", async ({
+  page,
+}) => {
+  const changed = await liveList(page);
+  const later = anAlert({ kind: "proofFar", rule: "R403" });
+  const { store } = await open(page, [...many(3), later]);
+  await markAll(page).click();
+  for (const a of store.alerts) if (a.id !== later.id) settle(a);
+  await changed();
+  await expect(groups(page)).toHaveCount(0);
+  await dialog(page).getByRole("button", { name: "Annuler" }).click();
+  await expect(rowButton(page, later)).toBeFocused();
+});
+
 test("BO8 on a phone the two buttons of a group share a line, and texts start on one line", async ({
   page,
 }) => {
