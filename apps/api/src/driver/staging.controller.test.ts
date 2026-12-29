@@ -4,11 +4,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { createApp } from "../app.ts";
 import { loadOperations } from "../http/spec.ts";
 import type { Db } from "../db/index.ts";
-import {
-  refuseStagingSwitch,
-  StagingController,
-  StagingService,
-} from "./staging.controller.ts";
+import { refuseStagingSwitch, StagingController, StagingService } from "./staging.controller.ts";
 
 // GH-205 T-sim S1 (Helmi, 15 Dec): the API tells its own staging switch, so the test driver can refuse a non-staging API before it
 // sends a PIN. The switch itself is read in SQL (the catalog read of the enrolment definers); the database test is
@@ -70,8 +66,7 @@ describe("GH-736: production does not start on a database with the switch on", (
   it("outside production the database is not read", async () => {
     let read = 0;
     const spy = { enrolOn: async () => ++read > 0 };
-    for (const nodeEnv of ["development", "test"] as const)
-      await refuseStagingSwitch(nodeEnv, spy);
+    for (const nodeEnv of ["development", "test"] as const) await refuseStagingSwitch(nodeEnv, spy);
     expect(read).toBe(0);
   });
 });
