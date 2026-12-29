@@ -111,11 +111,6 @@ function Sections({
         <AppearanceCard />
         <LanguageCard port={port} session={session} onSaved={saved} onFailed={failed} />
         {port.closeAvailable ? <AccountCard session={session} /> : null}
-        {!port.googleAvailable ? (
-          // Hide and say so (20-d): no mock card is shown as a fact while the API has no route.
-          // Since GH-160 only Google is missing: the close card is on the api.
-          <p className="text-sm text-muted">{t("unavailable")}</p>
-        ) : null}
       </div>
       <div role="status" aria-live="polite" className="lg:col-span-2">
         {notice ? <Alert tone={notice.tone}>{notice.text}</Alert> : null}

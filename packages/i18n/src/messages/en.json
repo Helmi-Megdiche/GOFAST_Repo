@@ -275,7 +275,9 @@
       "body": "Your first try reached us, but the answer was lost. Reload the page and check whether it was saved before you try again.",
       "reload": "Reload the page",
       "close": "Close"
-    }
+    },
+    "showPassword": "Show the password",
+    "hidePassword": "Hide the password"
   },
   "languageSwitcher": {
     "label": "Language"
@@ -607,7 +609,7 @@
       },
       "connect": {
         "title": "Connect your website",
-        "text": "API, Shopify and WooCommerce. Coming soon."
+        "text": "API and WooCommerce plugin."
       }
     },
     "talk": {
@@ -1153,8 +1155,7 @@
       "name": "Your name",
       "phone": "Phone",
       "slot": "Pickup time slot",
-      "slotPlaceholder": "Choose a time slot",
-      "slotExample": "Example time slots."
+      "slotPlaceholder": "Choose a time slot"
     },
     "slot": {
       "today": "Today, from {start} to {end}",
@@ -2275,8 +2276,7 @@
         "companyAmountDue": "Your company still has an invoice to pay. Pay the invoices before closing your account."
       },
       "unknown": "We do not know whether your account was closed. Sign in to check."
-    },
-    "unavailable": "Google sign-in is not available yet."
+    }
   },
   "emailScreen": {
     "title": "E-mail address",
@@ -5986,8 +5986,6 @@
       "copyFailed": "Could not copy: type the key by hand.",
       "password": "Password",
       "confirm": "Confirm the password",
-      "show": "Show",
-      "hide": "Hide",
       "code": "6-digit code",
       "codeHint": "The code the app shows for this account.",
       "submit": "Activate my account",

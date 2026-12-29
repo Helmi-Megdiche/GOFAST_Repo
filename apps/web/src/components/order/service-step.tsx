@@ -11,16 +11,15 @@ import { examplePriceLines, exampleAvailableSlots } from "@/lib/order/example-da
 import { EXAMPLE_SURCHARGES } from "@/lib/data/fixtures/pricing";
 import { useErrorMessage } from "@/lib/forms/use-error-message";
 import { now } from "@/lib/order/clock";
-import type { OrderDraft } from "@/lib/order/draft";
 import {
   lacksPackagingPrice,
   offeredServices,
   priceInputOf,
   quoteMatches,
 } from "@/lib/order/steps";
-import { ApiServiceForm } from "./api-service-form";
+import { ApiServiceForm, type ServiceFormProps } from "./api-service-form";
 import { StepBusy } from "./busy";
-import { PricePending, PriceTotal } from "./price-aside";
+import { PriceFrom, PricePending, PriceTotal } from "./price-aside";
 import { PickupSlotField } from "./pickup-slot-field";
 import { useSlotLabel } from "./slot-label";
 import { formClass, StepActions, StepBody, useAppChrome } from "./step-chrome";
@@ -38,15 +37,24 @@ export function ServiceStep({ heading }: { heading: ReactNode }) {
   const matching = step.draft && quoteMatches(step.draft) ? step.draft.quote : null;
   // An API price past its validity is not shown: the cards ask again.
   const quote = matching?.api && !isQuoteValid(matching, current) ? null : matching;
+  // The lowest price on the cards. Null while none is known: never an amount that no card shows.
+  const [lowest, setLowest] = useState<number | null>(null);
+  const before =
+    lowest != null && !step.draft?.service.code ? (
+      <PriceFrom millimes={lowest} />
+    ) : (
+      <PricePending />
+    );
   const Form = usesApi("pricing") ? ApiServiceForm : ServiceForm;
   return (
-    <StepBody heading={heading} price={quote ? <PriceTotal quote={quote} /> : <PricePending />}>
+    <StepBody heading={heading} price={quote ? <PriceTotal quote={quote} /> : before}>
       {step.draft ? (
         <Form
           key={step.draft.idempotencyKey}
           draft={step.draft}
           save={step.save}
           goTo={step.goTo}
+          onLowest={setLowest}
         />
       ) : (
         <StepBusy />
@@ -55,11 +63,7 @@ export function ServiceStep({ heading }: { heading: ReactNode }) {
   );
 }
 
-function ServiceForm({
-  draft,
-  save,
-  goTo,
-}: { draft: OrderDraft } & Pick<ReturnType<typeof useOrderStep>, "save" | "goTo">) {
+function ServiceForm({ draft, save, goTo, onLowest }: ServiceFormProps) {
   const t = useTranslations("order.service");
   const o = useTranslations("offers");
   const p = useTranslations("placeholders");
@@ -84,6 +88,9 @@ function ServiceForm({
     const input = inputFor(service);
     return input ? sumLines(examplePriceLines(input)) : 0;
   };
+
+  const lowest = Math.min(...[...available].map(totalFor));
+  useEffect(() => onLowest(Number.isFinite(lowest) ? lowest : null), [lowest, onLowest]);
 
   // The mock's terms are always known; with none, the sentence without a number.
   function delayOf(service: ServiceCode) {

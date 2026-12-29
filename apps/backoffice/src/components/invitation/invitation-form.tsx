@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
-import { Alert, Button, CodeInput, Field, Input, Ltr } from "@fastgo/ui";
+import { Alert, Button, CodeInput, Field, Ltr, PasswordInput } from "@fastgo/ui";
 import {
   acceptInvitation,
   acceptOutcome,
@@ -30,12 +30,12 @@ export function InvitationForm({
   onGone: () => void;
 }) {
   const t = useTranslations("backoffice.invitation");
+  const c = useTranslations("common");
   const roles = useTranslations("backoffice.roles");
   const { client } = useSession();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [code, setCode] = useState("");
-  const [shown, setShown] = useState(false);
   const [problems, setProblems] = useState<FormProblems & { short?: boolean }>({});
   const [notice, setNotice] = useState<Notice>(null);
   const [busy, setBusy] = useState(false);
@@ -77,7 +77,6 @@ export function InvitationForm({
     refused(outcome);
   }
 
-  const type = shown ? "text" : "password";
   return (
     <form noValidate onSubmit={(e) => void submit(e)} className="flex min-w-0 flex-col gap-4">
       <h1 className="text-d3">{t("title")}</h1>
@@ -107,9 +106,10 @@ export function InvitationForm({
               : undefined
         }
       >
-        <Input
+        <PasswordInput
           ref={passwordInput}
-          type={type}
+          showLabel={c("showPassword")}
+          hideLabel={c("hidePassword")}
           dir="ltr"
           autoComplete="new-password"
           maxLength={200}
@@ -118,8 +118,9 @@ export function InvitationForm({
         />
       </Field>
       <Field label={t("confirm")} error={problems.confirm ? t("errors.mismatch") : undefined}>
-        <Input
-          type={type}
+        <PasswordInput
+          showLabel={c("showPassword")}
+          hideLabel={c("hidePassword")}
           dir="ltr"
           autoComplete="new-password"
           maxLength={200}
@@ -127,15 +128,6 @@ export function InvitationForm({
           onChange={(e) => setConfirm(e.target.value)}
         />
       </Field>
-      <Button
-        size="sm"
-        variant="ghost"
-        className="self-start"
-        aria-pressed={shown}
-        onClick={() => setShown((s) => !s)}
-      >
-        {t(shown ? "hide" : "show")}
-      </Button>
       <Field
         label={t("code")}
         hint={t("codeHint")}

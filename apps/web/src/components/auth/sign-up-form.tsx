@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { useController, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
-import { Button, Checkbox, Field, Input, RadioCard } from "@fastgo/ui";
+import { Button, Checkbox, Field, Input, PasswordInput, RadioCard } from "@fastgo/ui";
 import { Link, useRouter } from "@/i18n/navigation";
 import { sharedAuthPort } from "@/lib/data";
 import { useErrorMessage } from "@/lib/forms/use-error-message";
@@ -35,6 +35,7 @@ type Values = {
  */
 export function SignUpForm({ next }: { next: string | null }) {
   const t = useTranslations("auth.signUp");
+  const c = useTranslations("common");
   const message = useErrorMessage();
   const router = useRouter();
   const { register, handleSubmit, control, formState } = useForm<Values>({
@@ -176,7 +177,12 @@ export function SignUpForm({ next }: { next: string | null }) {
           error={message(errors.password?.message)}
           required
         >
-          <Input {...register("password")} type="password" autoComplete="new-password" />
+          <PasswordInput
+            {...register("password")}
+            autoComplete="new-password"
+            showLabel={c("showPassword")}
+            hideLabel={c("hidePassword")}
+          />
         </Field>
         <Checkbox
           id="sign-up-terms"

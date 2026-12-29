@@ -43,13 +43,14 @@ export function CodeInput({
   const current = Math.min(value.length, length - 1);
 
   return (
-    <span dir="ltr" className={cn("relative mx-auto flex w-fit gap-1.5", className)}>
+    <span dir="ltr" className={cn("relative mx-auto flex w-full justify-center gap-2", className)}>
       {Array.from({ length }, (_, index) => (
         <span
           key={index}
           aria-hidden="true"
           className={cn(
-            "flex h-14 w-11 items-center justify-center rounded-xl border-[1.5px] border-field-border bg-surface font-mono text-2xl font-medium text-ink sm:w-12",
+            // The boxes share the width there is: fixed ones went past their card at 360 px.
+            "flex h-14 max-w-12 min-w-0 flex-1 items-center justify-center rounded-xl border-[1.5px] border-field-border bg-surface font-mono text-2xl font-medium text-ink",
             invalid && "border-danger bg-danger-light",
             focused &&
               index === current &&

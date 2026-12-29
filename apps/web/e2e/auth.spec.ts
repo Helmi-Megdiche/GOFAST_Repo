@@ -101,6 +101,27 @@ test("sign-in: a wrong password and an unknown account get the same message (dec
   expect(messages[0]).toContain("Identifiant ou mot de passe incorrect.");
 });
 
+test("P1: the eye shows the password and hides it again; sending the form hides it", async ({
+  page,
+}) => {
+  await page.goto("/fr/connexion");
+  await page.waitForLoadState("networkidle");
+  const password = page.getByRole("textbox", { name: "Mot de passe" });
+  await page.getByLabel("Mot de passe").fill("fauxmot1");
+  await expect(page.getByLabel("Mot de passe")).toHaveAttribute("type", "password");
+  await page.getByRole("button", { name: "Afficher le mot de passe" }).click();
+  await expect(password).toHaveValue("fauxmot1");
+  await expect(page.getByLabel("Mot de passe")).toBeFocused();
+  await page.getByRole("button", { name: "Masquer le mot de passe" }).click();
+  await expect(page.getByLabel("Mot de passe")).toHaveAttribute("type", "password");
+  const eye = page.getByRole("button", { name: "Afficher le mot de passe" });
+  const box = await eye.boundingBox();
+  expect(Math.min(box!.width, box!.height)).toBeGreaterThanOrEqual(43.5);
+  await eye.click();
+  await page.getByRole("button", { name: "Se connecter", exact: true }).click();
+  await expect(page.getByLabel("Mot de passe")).toHaveAttribute("type", "password");
+});
+
 test("sign-in goes to /compte by default, to a path of this site, never to an external URL", async ({
   page,
   baseURL,
@@ -169,6 +190,13 @@ test("sign-up: the right code creates the account and signs in; nothing personal
   await expect(page.getByText("+216 55 ••• 456")).toBeVisible();
   await expect(codeBox(page)).toHaveAttribute("inputmode", "numeric");
   await expect(codeBox(page)).toHaveAttribute("dir", "ltr");
+  // O1: the six boxes stay in their card on a narrow phone.
+  await page.setViewportSize({ width: 320, height: 640 });
+  const boxes = codeBox(page).locator("xpath=preceding-sibling::span");
+  await expect(boxes).toHaveCount(6);
+  const row = (await codeBox(page).boundingBox())!;
+  const last = (await boxes.last().boundingBox())!;
+  expect(last.x + last.width).toBeLessThanOrEqual(row.x + row.width + 1);
   await codeBox(page).fill(FIRST_CODE);
   await submit(page).click();
   await expect(page).toHaveURL(/\/fr\/compte$/);

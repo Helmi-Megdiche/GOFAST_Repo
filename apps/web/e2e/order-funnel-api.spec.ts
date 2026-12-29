@@ -693,6 +693,8 @@ test("a quote that fails shows no amount and can be asked again", async ({ page 
   await expect(radio(page, /Standard/)).toBeDisabled();
   await expect(main(page).getByText(/\d,\d{3}/)).toHaveCount(0);
   await alert.getByRole("button", { name: "Réessayer" }).click();
+  // O1: before an offer is chosen, the lowest price of the cards.
+  await expect(main(page).getByRole("complementary", { name: "Votre prix" })).toContainText(/Dès/);
   await chooseStandard(page);
   await expect(radio(page, /Standard/)).toHaveAccessibleName(/12,750/);
 });

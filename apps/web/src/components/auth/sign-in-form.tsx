@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
-import { Alert, Button, Checkbox, Field, Input } from "@fastgo/ui";
+import { Alert, Button, Checkbox, Field, Input, PasswordInput } from "@fastgo/ui";
 import { Link, useRouter } from "@/i18n/navigation";
 import { sharedAuthPort } from "@/lib/data";
 import { useErrorMessage } from "@/lib/forms/use-error-message";
@@ -19,6 +19,7 @@ type Values = { identifier: string; password: string; remember: boolean };
 export function SignInForm({ next }: { next: string | null }) {
   const t = useTranslations("auth.signIn");
   const n = useTranslations("auth.notices");
+  const c = useTranslations("common");
   const auth = sharedAuthPort();
   const message = useErrorMessage();
   const router = useRouter();
@@ -109,7 +110,12 @@ export function SignInForm({ next }: { next: string | null }) {
           />
         </Field>
         <Field label={t("password")} error={message(errors.password?.message)} required>
-          <Input {...register("password")} type="password" autoComplete="current-password" />
+          <PasswordInput
+            {...register("password")}
+            autoComplete="current-password"
+            showLabel={c("showPassword")}
+            hideLabel={c("hidePassword")}
+          />
         </Field>
         <div className="flex flex-wrap items-center justify-between gap-3">
           {auth.rememberMe ? (
