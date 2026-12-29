@@ -150,6 +150,9 @@ suite_staging() {
   staging_refused "GOFAST_ENV unset" GOFAST_ENV=
   staging_refused "no STAGING_DOMAIN" STAGING_DOMAIN=
   staging_refused "placeholder STAGING_DOMAIN" STAGING_DOMAIN=staging.example.invalid FAKE_DNS="staging.example.invalid=$H $DNS"
+  run s "${STG[@]}" STAGING_DOMAIN=staging.gofast.tn DRIVER_DOMAIN=driver.staging.gofast.tn BACKOFFICE_DOMAIN=bo.staging.gofast.tn:8443 \
+    FAKE_DNS="staging.gofast.tn=$H driver.staging.gofast.tn=$H bo.staging.gofast.tn=$VPN" -- staging --out "$TMP/run/s/out"
+  check "the three names under staging.<name>.tn pass" test "$RC" = 0
   staging_refused ".tn site" STAGING_DOMAIN=gofast.tn FAKE_DNS="gofast.tn=$H $DNS"
   staging_refused "site resolves elsewhere" FAKE_DNS="$SITE=100.64.0.99 $DRV=$H $BO=$VPN"
   for r in 192.0.2.10 198.51.100.4 203.0.113.9 0.0.0.0 127.0.0.1; do

@@ -202,6 +202,20 @@ for t in 'skip|:' 'return|:'; do
   else echo "  FAIL twin $name: the suite still passes"; team_fail=$((team_fail+1)); fi
 done
 
+# ---- The final check list of setup.sh: a long output cut short by `grep -q` is not a failure.
+check_line() { # file with the check() of setup.sh, condition: prints ok or FAIL
+  CHECK_FN="$1" bash -c 'set -euo pipefail; fail=0; . "$CHECK_FN"; check x "$1"' _ "$2" | awk '{ print $1 }'; }
+LONG='{ echo yes; seq 200000; }'
+sed -n '/^check() {/p' "$SETUP" > "$TMP/check.sh"
+sed 's/(set +o pipefail; eval "$2")/eval "$2"/' "$TMP/check.sh" > "$TMP/check-twin.sh"
+echo "== check list of setup.sh"
+pass=0; fail=0
+check "a match on the first line of a long output is ok" test "$(check_line "$TMP/check.sh" "$LONG | grep -qx yes")" = ok
+check "no match is a FAIL" test "$(check_line "$TMP/check.sh" "$LONG | grep -qx no")" = FAIL
+check "a command that does not exist is a FAIL" test "$(check_line "$TMP/check.sh" "no-such-command | grep -qx yes")" = FAIL
+check "twin: with pipefail left on, the match reads as a FAIL" test "$(check_line "$TMP/check-twin.sh" "$LONG | grep -qx yes")" = FAIL
+team_fail=$((team_fail+fail)); echo "   $pass ok, $fail failed"
+
 pass=0; fail=0
 prepare_sshd || { echo "FAIL: could not prepare sshd in the test container (needs apt and network)"; exit 1; }
 extract "$SETUP" "$TMP/real.sh" || { echo "FAIL: no deploy user block (markers) in setup.sh"; exit 1; }
@@ -218,5 +232,5 @@ for t in 'keycheck|:' 'forced|printf "%s\n" "$DEPLOY_PUBKEY" > "$DEPLOY_AK"' 'lo
   if [ "$fail" -gt 0 ]; then echo "  ok   twin $name fails the suite as it must ($fail checks failed)"
   else echo "  FAIL twin $name: the suite still passes"; twin_fail=$((twin_fail+1)); fi
 done
-echo "== result: suite failures $real_fail, twins that did not fail $twin_fail, team list failures $team_fail"
+echo "== result: suite failures $real_fail, twins that did not fail $twin_fail, team list and check list failures $team_fail"
 [ "$real_fail" -eq 0 ] && [ "$twin_fail" -eq 0 ] && [ "$team_fail" -eq 0 ]
