@@ -4144,7 +4144,9 @@
         "assign": "Affecter un livreur",
         "action": "Action",
         "open": "Ouvrir",
-        "openOrder": "Ouvrir la commande {code}"
+        "openOrder": "Ouvrir la commande {code}",
+        "confirm": "Confirmer",
+        "confirmOrder": "Confirmer la commande {code}"
       }
     },
     "cash": {

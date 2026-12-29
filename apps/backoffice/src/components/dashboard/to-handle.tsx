@@ -7,19 +7,28 @@ import { pathOf } from "@/lib/nav";
 import { useAlertCount } from "../alerts/alert-count";
 import { n, useMayOpen } from "./parts";
 
-/** The height of the band with one row of counts, which the calm line and the skeleton keep too. */
-const HEIGHT = "min-h-24";
+/** The calm line's height, which the skeleton keeps: the page only moves, downwards, when there is something to do. */
+const CALM = "flex min-h-6 flex-wrap items-center gap-x-4 gap-y-1";
+const CALM_LINE = "flex items-center gap-2 text-sm";
 const b = (chunks: ReactNode) => <b className="font-display text-md">{n(chunks)}</b>;
 
 type Item = { key: string; text: ReactNode; href: string | null };
 
+/** The calm line not yet written: the same words, unseen, so it wraps the same on a phone. The API never counts the claims yet. */
 export function ToHandleSkeleton() {
+  const t = useTranslations("backoffice.dashboard.handle");
   return (
     <div
       aria-hidden
       data-testid="handle-skeleton"
-      className={`${HEIGHT} animate-pulse rounded-xl border border-line bg-fill motion-reduce:animate-none`}
-    />
+      className={`${CALM} animate-pulse rounded-md bg-fill motion-reduce:animate-none`}
+    >
+      <p className={`${CALM_LINE} invisible`}>
+        <Icon name="check" size="sm" />
+        {t("calmKnown")}
+      </p>
+      <p className="invisible text-xs">{t("claimsUnknown")}</p>
+    </div>
   );
 }
 
@@ -82,42 +91,47 @@ export function ToHandle({ data }: { data: Dashboard }) {
   ].filter((key) => key !== null);
   const box =
     "flex min-h-11 items-center gap-2 rounded-lg border border-line bg-surface px-3 text-sm";
-  return (
-    <section aria-labelledby="handle-title" className="flex flex-col gap-1">
-      <div
-        className={`${HEIGHT} flex flex-col justify-center gap-2 rounded-xl border px-4 py-2 ${
-          items.length ? "border-warning bg-warning-light" : "border-line bg-surface"
-        }`}
-      >
-        <h2
-          id="handle-title"
-          className={
-            items.length
-              ? "flex items-center gap-2 text-base font-semibold text-warning"
-              : "sr-only"
-          }
-        >
-          {items.length ? <Icon name="warn" size="sm" /> : null}
+  if (!items.length)
+    return (
+      <section aria-labelledby="handle-title" className={CALM}>
+        <h2 id="handle-title" className="sr-only">
           {t("title")}
         </h2>
-        {items.length ? (
-          <ul className="flex flex-wrap gap-2">
-            {items.map((item) => (
-              <li key={item.key} className="flex max-sm:w-full">
-                {item.href ? (
-                  <Link href={item.href} className={`${box} w-full text-ink hover:bg-fill`}>
-                    <span className="flex flex-wrap items-center gap-x-2">{item.text}</span>
-                    <Icon name="cr" size="sm" className="ms-auto" />
-                  </Link>
-                ) : (
-                  <span className={`${box} w-full flex-wrap`}>{item.text}</span>
-                )}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-muted">{t(unknown.length ? "calmKnown" : "calm")}</p>
-        )}
+        <p className={`${CALM_LINE} text-muted`}>
+          <Icon name="check" size="sm" />
+          {t(unknown.length ? "calmKnown" : "calm")}
+        </p>
+        {unknown.map((key) => (
+          <p key={key} className="text-xs text-muted">
+            {t(key)}
+          </p>
+        ))}
+      </section>
+    );
+  return (
+    <section aria-labelledby="handle-title" className="flex flex-col gap-1">
+      <div className="flex flex-col gap-2 rounded-xl border border-warning bg-warning-light px-4 py-2">
+        <h2
+          id="handle-title"
+          className="flex items-center gap-2 text-base font-semibold text-warning"
+        >
+          <Icon name="warn" size="sm" />
+          {t("title")}
+        </h2>
+        <ul className="flex flex-wrap gap-2">
+          {items.map((item) => (
+            <li key={item.key} className="flex max-sm:w-full">
+              {item.href ? (
+                <Link href={item.href} className={`${box} w-full text-ink hover:bg-fill`}>
+                  <span className="flex flex-wrap items-center gap-x-2">{item.text}</span>
+                  <Icon name="cr" size="sm" className="ms-auto" />
+                </Link>
+              ) : (
+                <span className={`${box} w-full flex-wrap`}>{item.text}</span>
+              )}
+            </li>
+          ))}
+        </ul>
       </div>
       {unknown.map((key) => (
         <p key={key} className="text-xs text-muted">

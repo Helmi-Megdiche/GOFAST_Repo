@@ -2232,6 +2232,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dashboard.atRisk.assign` | تعيين سائق | Affecter un livreur | [ ] |
 | `backoffice.dashboard.atRisk.caption` | الطلبات المتأخرة أو بلا سائق | Commandes en retard ou sans livreur | [ ] |
 | `backoffice.dashboard.atRisk.code` | الرقم | Numéro | [ ] |
+| `backoffice.dashboard.atRisk.confirm` | تأكيد | Confirmer | [ ] |
+| `backoffice.dashboard.atRisk.confirmOrder` | تأكيد الطلب {code} | Confirmer la commande {code} | [ ] |
 | `backoffice.dashboard.atRisk.delay` | المهلة | Délai | [ ] |
 | `backoffice.dashboard.atRisk.driver` | السائق | Livreur | [ ] |
 | `backoffice.dashboard.atRisk.empty` | لا توجد طلبات في خطر. | Aucune commande à risque. | [ ] |

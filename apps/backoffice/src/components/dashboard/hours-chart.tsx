@@ -1,6 +1,7 @@
 import { useFormatter, useTranslations } from "next-intl";
 import { Card, Ltr, Table, TBody, Td, Th, THead, Tr } from "@fastgo/ui";
-import { chartMax, type Dashboard } from "@/lib/dashboard";
+import { chartMax, tunisHour, type Dashboard } from "@/lib/dashboard";
+import { DateTime } from "../format";
 
 type Hours = NonNullable<Dashboard["by_hour"]>;
 
@@ -10,9 +11,12 @@ const hh = (hour: number) => `${String(hour).padStart(2, "0")}:00`;
  * Orders per Tunis hour, today against the same weekday last week. Bars use the tokens; future hours (null) have no bar.
  * The plot has a fixed height and real text, so neither changes with the width. It is hidden from assistive technology: the table
  * under "Voir les chiffres" carries the same numbers. Time runs left to right in every language (a time axis), so it is `dir="ltr"`.
- * `now` is the Tunis hour of the read: its column is marked, and said in words above the plot.
+ * The Tunis hour of the read (`at`) has its column marked, and is said in words above the plot, in each language's time format.
  */
-export function HoursChart({ hours, now }: { hours: Hours; now: number }) {
+export function HoursChart({ hours, at }: { hours: Hours; at: string }) {
+  const now = tunisHour(at);
+  // Tunis is a whole number of hours from UTC, so the start of the UTC hour is the start of its hour.
+  const start = new Date(Math.floor(Date.parse(at) / 3_600_000) * 3_600_000).toISOString();
   const t = useTranslations("backoffice.dashboard.hours");
   const format = useFormatter();
   const max = chartMax(hours);
@@ -34,7 +38,9 @@ export function HoursChart({ hours, now }: { hours: Hours; now: number }) {
           </span>
         </p>
       </div>
-      <p className="text-sm font-medium">{t.rich("now", { time: () => <Ltr>{hh(now)}</Ltr> })}</p>
+      <p className="text-sm font-medium">
+        {t.rich("now", { time: () => <DateTime value={start} style="time" /> })}
+      </p>
       <div dir="ltr" aria-hidden="true" data-testid="hours-plot" className="flex flex-col gap-1">
         <div className="flex h-40 items-end gap-px">
           {hours.map((h) => (

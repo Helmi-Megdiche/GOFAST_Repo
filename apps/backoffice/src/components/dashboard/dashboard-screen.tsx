@@ -11,7 +11,6 @@ import {
   fetchDashboard,
   fetchDashboardMoney,
   parsePeriod,
-  tunisHour,
   type DashboardMoneyAnswer,
   type Period,
 } from "@/lib/dashboard";
@@ -107,7 +106,7 @@ export function DashboardScreen() {
         <div className="flex flex-col gap-4 xl:flex-row">
           {data.by_hour ? (
             <div className="flex min-w-0 flex-col xl:flex-[3]">
-              <HoursChart hours={data.by_hour} now={tunisHour(data.generated_at)} />
+              <HoursChart hours={data.by_hour} at={data.generated_at} />
             </div>
           ) : null}
           <div className="flex min-w-0 flex-col xl:flex-1">

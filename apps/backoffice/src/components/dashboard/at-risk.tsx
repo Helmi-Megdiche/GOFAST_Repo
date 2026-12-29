@@ -1,49 +1,61 @@
 import { useTranslations } from "next-intl";
 import { Button, Card, Ltr, Table, TBody, Td, Th, THead, Tr } from "@fastgo/ui";
+import { hasAccess, isBackofficeRole } from "@fastgo/domain";
 import { Link } from "@/i18n/navigation";
 import { duration, type Dashboard } from "@/lib/dashboard";
 import { pathOf } from "@/lib/nav";
+import { filtersToSearch } from "@/lib/dispatch-filters";
+import { canConfirm } from "@/lib/order-actions";
+import { useRole } from "../merchants/shared";
 import { OrderStatusBadge } from "../orders/order-status";
 import { n, useMayOpen } from "./parts";
 
 type AtRiskOrder = Dashboard["at_risk"][number];
 
 /**
- * A01: the orders late or with no driver, each with its next step in the row, only for a role that may do it: assign a driver when there is
- * none (dispatch, on that order when it waits in the queue), else open the order. One action of the page is filled: the first order in the
- * API's order (the most urgent) that waits for a driver.
+ * A01: the orders late or with no driver, each with its next step in the row, only for a role that may do it: confirm a new order (DR05,
+ * on its page), assign a driver to a confirmed one that has none (DR08, what the API's assign accepts; the queue is filtered as BO4's
+ * offer does), else open the order. One action of the page is filled: the first row, in the API's order (the most urgent), that waits
+ * for a person.
  */
 export function AtRisk({ orders }: { orders: AtRiskOrder[] }) {
   const t = useTranslations("backoffice.dashboard.atRisk");
   const offers = useTranslations("offers");
-  const may = useMayOpen();
-  const mayOpenOrder = may("commandes");
-  const mayDispatch = may("dispatch");
-  const assigns = (o: AtRiskOrder) => mayDispatch && o.driver_name === null;
-  const next = orders.find(assigns)?.order_id;
+  const role = useRole();
+  const mayOpenOrder = useMayOpen()("commandes");
+  const mayAssign = isBackofficeRole(role) && hasAccess(role, ["DR08"]);
+  const assigns = (o: AtRiskOrder) => mayAssign && o.status === "confirmed" && !o.driver_name;
+  const confirms = (o: AtRiskOrder) =>
+    mayOpenOrder && isBackofficeRole(role) && canConfirm(role, o.status);
+  const next = orders.find((o) => assigns(o) || confirms(o))?.order_id;
   const acts = orders.some((o) => mayOpenOrder || assigns(o));
   const action = (o: AtRiskOrder) => {
-    if (assigns(o))
+    const variant = o.order_id === next ? "primary" : "secondary";
+    const page = `/commandes/${o.order_id}`;
+    if (assigns(o)) {
+      const search = filtersToSearch({
+        zone: null,
+        service: o.service,
+        cursors: [],
+        order: o.order_id,
+      });
       return (
-        <Button
-          as={Link}
-          size="sm"
-          variant={o.order_id === next ? "primary" : "secondary"}
-          href={`${pathOf("dispatch")}${o.status === "confirmed" ? `?order=${o.order_id}` : ""}`}
-        >
+        <Button as={Link} size="sm" variant={variant} href={`${pathOf("dispatch")}?${search}`}>
           {t("assign")}
         </Button>
       );
+    }
     if (!mayOpenOrder) return null;
+    const confirm = confirms(o);
     return (
       <Button
         as={Link}
         size="sm"
-        variant="secondary"
-        href={`/commandes/${o.order_id}`}
-        aria-label={t("openOrder", { code: o.tracking_number })}
+        variant={confirm ? variant : "secondary"}
+        href={page}
+        aria-label={t(confirm ? "confirmOrder" : "openOrder", { code: o.tracking_number })}
       >
-        {t("open")}
+        {t(confirm ? "confirm" : "open")}
       </Button>
     );
   };

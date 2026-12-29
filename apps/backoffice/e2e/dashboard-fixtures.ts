@@ -102,6 +102,16 @@ export const ONE: Dashboard = {
   to_handle: { ...QUIET.to_handle, open_incidents: 1 },
 };
 
+/** Three orders with no driver, the two that cannot be assigned first: only the confirmed one can. */
+export const MIXED: Dashboard = {
+  ...FULL,
+  at_risk: [
+    { ...FULL.at_risk[0]!, status: "received", driver_name: null },
+    { ...FULL.at_risk[2]!, status: "pickup_failed", minutes_left: -10 },
+    { ...FULL.at_risk[1]!, status: "confirmed" },
+  ],
+};
+
 /** GET /v1/dashboard/money, read at 10:19 in Tunis. */
 export const MONEY: DashboardMoney = {
   month: "2026-12",

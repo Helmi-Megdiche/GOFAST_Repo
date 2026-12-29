@@ -4144,7 +4144,9 @@
         "assign": "Assign a driver",
         "action": "Action",
         "open": "Open",
-        "openOrder": "Open order {code}"
+        "openOrder": "Open order {code}",
+        "confirm": "Confirm",
+        "confirmOrder": "Confirm order {code}"
       }
     },
     "cash": {

@@ -4144,7 +4144,9 @@
         "assign": "تعيين سائق",
         "action": "الإجراء",
         "open": "فتح",
-        "openOrder": "فتح الطلب {code}"
+        "openOrder": "فتح الطلب {code}",
+        "confirm": "تأكيد",
+        "confirmOrder": "تأكيد الطلب {code}"
       }
     },
     "cash": {
