@@ -3554,7 +3554,7 @@
         "error": "Impossible de charger les livreurs.",
         "retry": "Réessayer",
         "empty": "Aucun livreur pour le moment.",
-        "notice": "Un livreur dont l'assurance ou la visite technique est expirée ou manquante ne peut pas recevoir de mission (R302).",
+        "notice": "Un livreur dont l'assurance ou la visite technique est expirée ou manquante ne peut pas recevoir de mission.",
         "columns": {
           "name": "Livreur",
           "phone": "Téléphone",
@@ -3633,7 +3633,7 @@
         "insurance": "Assurance",
         "inspection": "Visite technique",
         "until": "Valable jusqu'au <date></date>",
-        "blocked": "Assurance ou visite technique expirée ou manquante : ce livreur ne peut pas être assigné (R302).",
+        "blocked": "Assurance ou visite technique expirée ou manquante : ce livreur ne peut pas être assigné.",
         "saved": "Fiche enregistrée.",
         "edit": {
           "title": "Modifier la fiche",
@@ -6677,7 +6677,8 @@
           "forbidden": "Votre rôle n'a pas le droit d'effectuer cette action.",
           "invalid": "Les informations envoyées ne sont pas valides.",
           "unavailable": "Le service ne répond pas. Réessayez."
-        }
+        },
+        "ask": "Demander un changement"
       },
       "promos": {
         "title": "Codes promo",
@@ -6849,8 +6850,8 @@
       "lastChange": "Modifié le <date></date>",
       "initial": "Valeur de départ",
       "waiting": "Demande en attente : <value></value>",
-      "ask": "Demander un changement",
-      "askOf": "Demander un changement : {name}",
+      "ask": "Modifier",
+      "askOf": "Modifier : {name}",
       "off": "Désactivé",
       "loading": "Chargement des paramètres…",
       "error": "Impossible de charger les paramètres.",
@@ -7732,8 +7733,7 @@
       "allKinds": "Tous les types",
       "today": "Aujourd'hui",
       "yesterday": "Hier",
-      "meta": "<time></time> · <rule></rule>",
-      "metaDriver": "<time></time> · <driver></driver> · <rule></rule>",
+      "metaDriver": "<time></time> · <driver></driver>",
       "handledBy": "Traitée par <name></name>, <time></time>",
       "settledItself": "Réglée d'elle-même, <time></time>",
       "handle": "Marquer comme traitée",

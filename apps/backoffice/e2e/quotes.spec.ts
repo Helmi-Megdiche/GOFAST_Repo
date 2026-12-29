@@ -216,6 +216,9 @@ test("GES-10 an expired quote can only be withdrawn or refused; a new one starts
   await expect(button(page, "Noter « refusé »")).toBeVisible();
   await button(page, "Retirer le devis").click();
   await expect(dialog(page)).toContainText("C'est définitif.");
+  await expect(dialog(page).getByRole("button", { name: "Retirer", exact: true })).toHaveClass(
+    /border-danger/,
+  );
   await dialog(page).getByRole("button", { name: "Retirer", exact: true }).click();
   await expect(main(page)).toContainText("Devis retiré.");
   expect(posts(fake)[0]!.body).toEqual({ outcome: "withdrawn" });

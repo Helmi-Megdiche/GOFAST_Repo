@@ -144,7 +144,7 @@ function FileRow({ statement, onRemoved }: { statement: BankStatement; onRemoved
         {statement.removable ? (
           <Button
             size="sm"
-            variant="ghost"
+            variant="danger"
             aria-label={t("removeOf", { name: statement.file_name })}
             onClick={() => setAsking(true)}
           >
@@ -152,6 +152,7 @@ function FileRow({ statement, onRemoved }: { statement: BankStatement; onRemoved
           </Button>
         ) : null}
         <ConfirmDialog
+          destructive
           open={asking}
           title={t("removeTitle")}
           confirm={t("removeSubmit")}

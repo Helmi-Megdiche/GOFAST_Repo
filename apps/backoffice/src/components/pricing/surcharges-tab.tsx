@@ -109,6 +109,7 @@ export function SurchargesTab({ onForbidden }: { onForbidden: () => void }) {
         </p>
       ) : null}
       <ConfirmDialog
+        destructive={switching?.active === true}
         open={switching !== null}
         title={switching ? t(switching.active ? "offTitle" : "onTitle", { name }) : ""}
         confirm={t(switching?.active ? "switchOff" : "switchOn")}
@@ -151,7 +152,6 @@ function SurchargeCard({
   const t = useTranslations("backoffice.pricing.surcharges");
   const names = useTranslations("backoffice.audit.settings");
   const settingName = useSettingName();
-  const ask = useTranslations("backoffice.settings")("ask");
   const name = names(surcharge.code);
   const id = `surcharge-${surcharge.code}`;
   const blocked = !surcharge.active && !isComplete(surcharge);
@@ -191,7 +191,7 @@ function SurchargeCard({
                 aria-label={t("askOf", { name: settingName(value.setting) })}
                 onClick={() => onAsk(value)}
               >
-                {ask}
+                {t("ask")}
               </Button>
             ) : null}
           </li>
@@ -205,7 +205,7 @@ function SurchargeCard({
             </p>
           ) : null}
           <Button
-            variant="secondary"
+            variant={surcharge.active ? "danger" : "secondary"}
             fullWidth
             disabled={blocked}
             aria-describedby={blocked ? `${id}-missing` : undefined}

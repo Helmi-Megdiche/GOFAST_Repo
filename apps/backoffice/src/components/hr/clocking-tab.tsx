@@ -367,7 +367,7 @@ function ShiftList({
                       ) : null}
                       <Button
                         size="sm"
-                        variant="ghost"
+                        variant="danger"
                         aria-label={t("removeOf", { name: shift.staff.name })}
                         onClick={() => setRemoving(shift)}
                       >
@@ -433,6 +433,7 @@ function RemoveShift({
   const person: Person = shift.staff;
   return (
     <ConfirmDialog
+      destructive
       open
       title={t("removeTitle")}
       confirm={t("removeConfirm")}

@@ -266,7 +266,7 @@ function Row({
             ) : line.state === "matched" ? (
               <Button
                 size="sm"
-                variant="ghost"
+                variant="danger"
                 disabled={busy}
                 aria-label={t("lines.unmatchOf", { line: name })}
                 onClick={() => setOpen("unmatch")}
@@ -304,6 +304,7 @@ function Row({
             />
           ) : null}
           <ConfirmDialog
+            destructive
             open={open === "unmatch"}
             title={t("unmatch.title")}
             confirm={t("unmatch.submit")}

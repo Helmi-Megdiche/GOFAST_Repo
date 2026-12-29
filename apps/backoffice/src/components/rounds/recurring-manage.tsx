@@ -106,7 +106,7 @@ export function RecurringList({
                       {t("edit")}
                     </Button>
                     <Button
-                      variant="ghost"
+                      variant="danger"
                       aria-label={t("stopAria", { name: item.name })}
                       onClick={() => {
                         setError(null);
@@ -123,6 +123,7 @@ export function RecurringList({
         </ul>
       )}
       <ConfirmDialog
+        destructive
         open={stopping !== null}
         title={d("title", { name: `\u2068${stopping?.name ?? ""}\u2069` })}
         confirm={d("confirm")}

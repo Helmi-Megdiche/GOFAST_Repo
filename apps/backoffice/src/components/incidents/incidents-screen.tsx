@@ -20,6 +20,7 @@ import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { DeliveriesTab } from "./deliveries-tab";
 import { PickupFeesCard, PickupFeeNotice, type FeeOutcome } from "./pickup-fees-card";
+import { LinkTabs } from "../link-tabs";
 
 /**
  * A09 (BO-08, BO-09, DR09 to DR11): two tabs, in the address (`?tab=`): the failed pickups (the travel fees to decide, R505, then a new
@@ -36,22 +37,15 @@ export function IncidentsScreen() {
 function IncidentTabs({ tab }: { tab: IncidentTab }) {
   const t = useTranslations("backoffice.incidents.tabs");
   return (
-    <nav aria-label={t("label")} className="mb-3 flex gap-2">
-      {(["pickups", "deliveries"] as const).map((name) => (
-        <Link
-          key={name}
-          href={{ pathname: "/incidents", query: { tab: name } }}
-          aria-current={tab === name ? "page" : undefined}
-          className={`inline-flex h-9 items-center rounded-lg border px-3 text-sm font-semibold ${
-            tab === name
-              ? "border-orange-dark bg-orange-light text-orange-dark"
-              : "border-line text-ink"
-          }`}
-        >
-          {t(name)}
-        </Link>
-      ))}
-    </nav>
+    <LinkTabs
+      label={t("label")}
+      items={(["pickups", "deliveries"] as const).map((name) => ({
+        key: name,
+        href: { pathname: "/incidents", query: { tab: name } },
+        current: tab === name,
+        children: t(name),
+      }))}
+    />
   );
 }
 
@@ -163,7 +157,7 @@ function PickupsTab({ tabs }: { tabs: ReactNode }) {
                         {role && canCancel(role, order.status, order.cancel_option.option) ? (
                           <Button
                             size="sm"
-                            variant="secondary"
+                            variant="danger"
                             onClick={() => setCancel(order)}
                             aria-label={t("cancelLabel", { code: order.tracking_number })}
                           >

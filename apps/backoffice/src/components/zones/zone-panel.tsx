@@ -94,7 +94,7 @@ export function ZonePanel({
             {t(zone.points ? "panel.editShape" : "panel.redraw")}
           </Button>
           <Button
-            variant="ghost"
+            variant={zone.active ? "danger" : "secondary"}
             disabled={busy}
             onClick={() => (zone.active ? setConfirming(true) : void onActive(true))}
           >
@@ -113,6 +113,7 @@ export function ZonePanel({
               {t("switchOff.cancel")}
             </Button>
             <Button
+              variant="danger"
               disabled={busy}
               aria-busy={busy}
               onClick={() =>

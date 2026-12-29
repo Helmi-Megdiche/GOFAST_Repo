@@ -3,20 +3,7 @@
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import {
-  Badge,
-  Button,
-  Card,
-  Ltr,
-  PageHeader,
-  Table,
-  Tabs,
-  TBody,
-  Td,
-  Th,
-  THead,
-  Tr,
-} from "@fastgo/ui";
+import { Badge, Button, Card, Ltr, PageHeader, Table, TBody, Td, Th, THead, Tr } from "@fastgo/ui";
 import { maskPhone } from "@fastgo/domain";
 import { Link, useRouter } from "@/i18n/navigation";
 import {
@@ -31,6 +18,7 @@ import { DateTime, Name } from "../format";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { StatusBadge } from "./status-badge";
+import { ViewChips } from "../merchants/shared";
 
 /**
  * A14 (BO-11, DR19): the driver applications, newest first, filtered by state. The tab is in the address (`?etat=`), so Back from an
@@ -52,8 +40,8 @@ export function ApplicationsScreen() {
   );
   // A refused page (stale cursor) retries from the first page; any other failure retries as it is.
   const retry = () => (answer?.status === "rejected" && cursor ? setCursors([]) : reload());
-  const choose = (value: string) => {
-    const etat = etatOf(value as Tab);
+  const choose = (value: Tab) => {
+    const etat = etatOf(value);
     router.replace(
       { pathname: "/livreurs/candidatures", ...(etat ? { query: { etat } } : {}) },
       { scroll: false },
@@ -120,17 +108,14 @@ export function ApplicationsScreen() {
         {t("back")}
       </Link>
       <PageHeader title={t("title")} />
-      <Tabs
+      <ViewChips
         label={t("tabsLabel")}
-        value={tab}
-        onChange={choose}
-        className="min-w-0"
-        items={TABS.map((value) => ({
-          value,
-          label: t(`tabs.${value}`),
-          content: value === tab ? list : null,
-        }))}
+        views={TABS}
+        current={tab}
+        text={(value) => t(`tabs.${value}`)}
+        onPick={choose}
       />
+      {list}
     </>
   );
 }

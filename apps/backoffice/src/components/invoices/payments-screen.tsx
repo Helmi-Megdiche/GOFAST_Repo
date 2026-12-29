@@ -309,7 +309,7 @@ function PaymentRow({
               <>
                 <Button
                   size="sm"
-                  variant="secondary"
+                  variant="danger"
                   aria-label={t("cancel.actionOf", { reference: label })}
                   onClick={() => setCanceling(true)}
                 >

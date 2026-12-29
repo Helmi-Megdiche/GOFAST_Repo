@@ -206,7 +206,7 @@ function PromoTable({
                       {stop ? (
                         <Button
                           size="sm"
-                          variant="secondary"
+                          variant="danger"
                           aria-label={t("stopOf", { code: code.code })}
                           onClick={() => onAsk({ step: "stop", code })}
                         >
@@ -260,6 +260,7 @@ function StepDialog({
   const cost = code ? costOf(code) : null;
   return (
     <ConfirmDialog
+      destructive={!approving}
       open={asked !== null}
       title={code ? t(approving ? "approveTitle" : "stopTitle", { code: code.code }) : ""}
       confirm={t(approving ? "approveConfirm" : "stopConfirm")}

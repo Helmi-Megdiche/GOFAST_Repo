@@ -495,12 +495,16 @@ test("BO-13 DR18 switch off asks first, switch on does not, and the overlaps are
     },
   });
   await page.goto(`/fr/zones?zone=${Z_CENTRE}`);
+  await expect(button(page, fr.panel.switchOff)).toHaveClass(/border-danger/);
   await button(page, fr.panel.switchOff).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText(fr.switchOff.text);
   await dialog.getByRole("button", { name: fr.switchOff.cancel }).click();
   expect(writes).toEqual([]);
   await button(page, fr.panel.switchOff).click();
+  await expect(dialog.getByRole("button", { name: fr.switchOff.confirm })).toHaveClass(
+    /border-danger/,
+  );
   await dialog.getByRole("button", { name: fr.switchOff.confirm }).click();
   await expect(page.getByText(fr.done.switchedOff)).toBeVisible();
   await expect(card(page, Z_CENTRE)).toContainText(fr.state.inactive);

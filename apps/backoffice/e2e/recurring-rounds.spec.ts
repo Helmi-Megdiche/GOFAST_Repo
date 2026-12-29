@@ -367,6 +367,9 @@ test("GES-09 A07 DR08 stops one after a confirm step that says the rounds made s
   await button(page, "Arrêter la tournée récurrente Lac matin").click();
   await expect(page.getByRole("dialog")).toContainText(rec.stopDialog.text);
   expect(writes(api)).toEqual([]);
+  await expect(
+    page.getByRole("dialog").getByRole("button", { name: rec.stopDialog.confirm }),
+  ).toHaveClass(/border-danger/);
   await page.getByRole("dialog").getByRole("button", { name: rec.stopDialog.confirm }).click();
   await expect(notice(page)).toContainText(rec.result.stopped);
   expect(writes(api).map((c) => `${c.method} ${c.path}`)).toEqual([

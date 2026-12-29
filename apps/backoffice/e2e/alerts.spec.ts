@@ -101,7 +101,8 @@ test("R407 an alert raised while the person was signed out waits for them at the
   await expect(rows(page)).toContainText(
     "Commande FG-7K4M-2QXP : livreur arrivé depuis longtemps, toujours sans preuve de remise",
   );
-  await expect(rows(page)).toContainText("14 h 05 · Sami T. · R407");
+  await expect(rows(page)).toContainText("14 h 05 · Sami T.");
+  await expect(rows(page)).not.toContainText("R407");
   await expect(rows(page).getByRole("link", { name: /^Voir la commande/ })).toHaveAttribute(
     "href",
     `/fr/commandes/${ORD_1}`,
@@ -120,8 +121,8 @@ test("RA7 handling moves an alert to Traitées with the name and the count falls
   });
   const { api } = await open(page, [first, second]);
   await page.goto("/fr/alertes");
-  await expect(page.getByRole("tab", { name: "À traiter (2)" })).toHaveAttribute(
-    "aria-selected",
+  await expect(page.getByRole("button", { name: "À traiter (2)" })).toHaveAttribute(
+    "aria-pressed",
     "true",
   );
   await expect(page.getByRole("heading", { level: 2 })).toHaveText(["Aujourd'hui", "Hier"]);
@@ -131,7 +132,7 @@ test("RA7 handling moves an alert to Traitées with the name and the count falls
   await expect(announce(page)).toHaveText("Alerte marquée comme traitée.");
   await expect(page.getByRole("button", { name: /^Marquer comme traitée : .*CD34/ })).toBeFocused();
   await expect(bell(page)).toHaveAccessibleName("Alertes, 1 à traiter");
-  await expect(page.getByRole("tab", { name: "À traiter (1)" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "À traiter (1)" })).toBeVisible();
 
   // The last one: the focus goes to the heading.
   await page.getByRole("button", { name: /^Marquer comme traitée/ }).click();
@@ -140,7 +141,7 @@ test("RA7 handling moves an alert to Traitées with the name and the count falls
   await expect(bell(page)).toHaveAccessibleName("Alertes");
   await expect(page.locator("[data-bell-count]")).toHaveCount(0);
 
-  await page.getByRole("tab", { name: "Traitées" }).click();
+  await page.getByRole("button", { name: "Traitées" }).click();
   await expect(rows(page)).toHaveCount(2);
   await expect(rows(page).first()).toContainText("Traitée par Nadia B., 15 h 30");
   await page.getByRole("button", { name: /^Rouvrir : .*2QXP/ }).click();
@@ -195,14 +196,17 @@ test("RA7 the tab and the kind are in the address and survive a reload", async (
   });
   await open(page, [gap, anAlert()]);
   await page.goto("/fr/alertes");
-  await page.getByRole("tab", { name: "Toutes" }).click();
+  await page.getByRole("button", { name: "Toutes" }).click();
   await expect(rows(page)).toHaveCount(2);
   await page.getByLabel("Type d'alerte").selectOption("cashGap");
   await expect(page).toHaveURL(/\?etat=toutes&type=cashGap$/);
   await page.reload();
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page)).toContainText("Écart de caisse à vérifier");
-  await expect(page.getByRole("tab", { name: "Toutes" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("button", { name: "Toutes" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await expect(page.getByLabel("Type d'alerte")).toHaveValue("cashGap");
 });
 
@@ -403,9 +407,9 @@ test("RA7 each tab says when it is empty, and a failed read is an error, not an 
   await open(page, []);
   await page.goto("/fr/alertes");
   await expect(page.getByText("Aucune alerte à traiter.")).toBeVisible();
-  await page.getByRole("tab", { name: "Traitées" }).click();
+  await page.getByRole("button", { name: "Traitées" }).click();
   await expect(page.getByText("Aucune alerte traitée.")).toBeVisible();
-  await page.getByRole("tab", { name: "Toutes" }).click();
+  await page.getByRole("button", { name: "Toutes" }).click();
   await expect(page.getByText("Aucune alerte.", { exact: true })).toBeVisible();
 });
 
@@ -457,3 +461,17 @@ for (const locale of LOCALES) {
     });
   }
 }
+
+test("BO-01 an alert says its time and driver, never the rule number it comes with", async ({
+  page,
+}) => {
+  const alerts = [
+    anAlert({ kind: "proofMissing", rule: "R407", driver: DRIVER }),
+    anAlert({ kind: "cashGap", rule: "R703", driver: DRIVER, order_id: null }),
+    anAlert(),
+  ];
+  await open(page, alerts);
+  await page.goto("/fr/alertes");
+  await expect(rows(page)).toHaveCount(3);
+  await expect(page.locator("body")).not.toContainText(/\bR[1-9]\d{2}\b/, { useInnerText: true });
+});

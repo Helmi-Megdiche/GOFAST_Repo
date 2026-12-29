@@ -397,6 +397,7 @@ test("GES-06 A26 a leave already decided says so, and the list is read again on 
         : undefined,
   });
   await page.getByRole("button", { name: "Refuser le congé de Nadia Exemple" }).click();
+  await expect(button(page, "Refuser le congé")).toHaveClass(/border-danger/);
   await button(page, "Refuser le congé").click();
   await expect(dialog(page)).toContainText("Ce congé a déjà été décidé.");
   const reads = () => fake.state.calls.filter((c) => c.path === "/v1/staff-leaves").length;
@@ -526,6 +527,7 @@ test("GES-06 A26 the end of day of an open clocking, and a removal that says the
   await page.getByRole("button", { name: "Retirer le pointage de Nadia Exemple" }).click();
   await expect(dialog(page)).toContainText("La ligne reste dans l'historique.");
   await expect(dialog(page)).toContainText("retirez-le, puis ajoutez le bon pointage");
+  await expect(button(page, "Retirer le pointage")).toHaveClass(/border-danger/);
   await button(page, "Retirer le pointage").click();
   await expect(page.getByRole("status").filter({ hasText: "Pointage retiré." })).toBeFocused();
   await expect(listTable(page).locator("tbody tr")).toHaveCount(2);

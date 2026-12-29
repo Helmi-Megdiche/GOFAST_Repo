@@ -279,7 +279,7 @@ function MaintenanceTable({
                       </Button>
                       <Button
                         size="sm"
-                        variant="ghost"
+                        variant="danger"
                         aria-label={t("removeOf", { work: item.work })}
                         onClick={() => onRemove(item)}
                       >
@@ -491,6 +491,7 @@ function RemoveMaintenance({
   }
   return (
     <ConfirmDialog
+      destructive
       open
       title={t("removeTitle")}
       confirm={actions("remove")}

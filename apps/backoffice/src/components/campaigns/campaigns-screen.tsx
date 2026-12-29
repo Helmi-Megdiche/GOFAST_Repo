@@ -191,7 +191,7 @@ function CampaignTable({
                       {stop ? (
                         <Button
                           size="sm"
-                          variant="secondary"
+                          variant="danger"
                           aria-label={t("stopOf", { name })}
                           onClick={() => onAsk({ step: "stop", campaign })}
                         >

@@ -400,6 +400,9 @@ test("GES-03 R302 A27 take out of service after a confirmation, then put it back
   await dialog(page).getByRole("button", { name: "Annuler" }).click();
   expect(fake.state.patches).toEqual([]);
   await retire.click();
+  await expect(dialog(page).getByRole("button", { name: "Retirer", exact: true })).toHaveClass(
+    /border-danger/,
+  );
   await dialog(page).getByRole("button", { name: "Retirer", exact: true }).click();
   await expect(page.getByText("Véhicule retiré du service.")).toBeVisible();
   await expect(page.getByText("Retiré", { exact: true })).toBeVisible();

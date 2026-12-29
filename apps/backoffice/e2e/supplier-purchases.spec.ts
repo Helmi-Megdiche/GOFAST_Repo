@@ -145,6 +145,7 @@ test("GES-10 the accountant corrects a purchase, then removes it after confirmat
   await row(page, "Papeterie")
     .getByRole("button", { name: /^Retirer/ })
     .click();
+  await expect(inDialog(page, "Retirer")).toHaveClass(/border-danger/);
   await inDialog(page, "Retirer").click();
   await expect(said(page, "Achat retiré.")).toBeFocused();
   await expect(rows(page)).toHaveCount(1);

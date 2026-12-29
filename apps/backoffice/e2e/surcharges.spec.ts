@@ -37,6 +37,7 @@ test("R207: a missing value blocks switching on; rain switches on and off", asyn
   await expect(card(page, "rain")).toContainText("Activée");
   await page.getByRole("button", { name: "Désactiver : Pluie" }).click();
   const off = page.getByRole("dialog", { name: "Désactiver : Pluie" });
+  await expect(off.getByRole("button", { name: "Désactiver" })).toHaveClass(/border-danger/);
   await off.getByRole("button", { name: "Désactiver" }).click();
   await expect(card(page, "rain")).toContainText("Désactivée");
   expect(fake.calls.filter((c) => c.method === "PATCH").map((c) => [c.path, c.body])).toEqual([

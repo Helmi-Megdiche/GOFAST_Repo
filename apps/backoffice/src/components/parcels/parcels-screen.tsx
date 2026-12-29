@@ -40,6 +40,7 @@ import { useRead } from "../orders/use-read";
 import { useSession } from "../session";
 import { ScanDialog } from "./scan-dialog";
 import { Notice, type ParcelOutcome } from "./shared";
+import { LinkTabs } from "../link-tabs";
 
 /**
  * A08 (BO-08, BO-09, DR09, DR10): the queues of parcels, in the address (`?file=`), and the scan of one parcel. The list is read again on
@@ -113,23 +114,20 @@ function Queue({
           </Button>
         }
       />
-      <nav aria-label={t("tabs.label")} className="flex flex-wrap gap-x-1 border-b border-line">
-        {QUEUES.map((name) => (
-          <Link
-            key={name}
-            href={{ pathname: "/colis", query: { file: name } }}
-            aria-current={tab === name ? "page" : undefined}
-            className={`-mb-px border-b-2 px-3.5 py-2.5 text-sm whitespace-nowrap ${
-              tab === name
-                ? "border-orange font-semibold text-ink"
-                : "border-transparent font-medium text-muted"
-            }`}
-          >
-            {t(`tabs.${name}`)}
-            {counts ? <> {t.rich("tabs.count", { count: counts[name], n: ltrNumber })}</> : null}
-          </Link>
-        ))}
-      </nav>
+      <LinkTabs
+        label={t("tabs.label")}
+        items={QUEUES.map((name) => ({
+          key: name,
+          href: { pathname: "/colis", query: { file: name } },
+          current: tab === name,
+          children: (
+            <>
+              {t(`tabs.${name}`)}
+              {counts ? <> {t.rich("tabs.count", { count: counts[name], n: ltrNumber })}</> : null}
+            </>
+          ),
+        }))}
+      />
       {notice ? <Notice notice={notice} /> : null}
       {answer === null ? (
         <Loading>{t("list.loading")}</Loading>

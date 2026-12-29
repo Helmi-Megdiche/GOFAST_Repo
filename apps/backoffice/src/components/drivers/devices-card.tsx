@@ -186,7 +186,7 @@ function DeviceRow({
           </p>
         </div>
         {confirming ? null : (
-          <Button id={`revoke-${device.id}`} size="sm" variant="secondary" onClick={onAsk}>
+          <Button id={`revoke-${device.id}`} size="sm" variant="danger" onClick={onAsk}>
             {t("revoke")}
           </Button>
         )}
@@ -208,7 +208,7 @@ function DeviceRow({
             <Button size="sm" autoFocus variant="secondary" disabled={busy} onClick={cancel}>
               {t("cancel")}
             </Button>
-            <Button size="sm" disabled={busy} onClick={onConfirm}>
+            <Button size="sm" variant="danger" disabled={busy} onClick={onConfirm}>
               {busy ? t("revoking") : t("confirm")}
             </Button>
           </div>

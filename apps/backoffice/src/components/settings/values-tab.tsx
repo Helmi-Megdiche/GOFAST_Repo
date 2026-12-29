@@ -2,7 +2,7 @@
 
 import { useId } from "react";
 import { useTranslations } from "next-intl";
-import { Alert, Badge, Button, Card, Ltr } from "@fastgo/ui";
+import { Alert, Badge, Card, Ltr } from "@fastgo/ui";
 import {
   fetchAllPending,
   fetchSettings,
@@ -165,15 +165,16 @@ function Row({
               })
             : t("initial")}
         </span>
+        {/* A text link per line, so the values read as one list; the target is 44 px high for a finger. */}
         {onAsk ? (
-          <Button
-            size="sm"
-            variant="ghost"
+          <button
+            type="button"
             aria-label={t("askOf", { name: label })}
             onClick={() => onAsk(setting)}
+            className="cursor-pointer rounded-sm text-sm font-semibold text-orange-dark underline pointer-coarse:min-h-11 pointer-coarse:min-w-11"
           >
             {t("ask")}
-          </Button>
+          </button>
         ) : null}
       </div>
     </li>

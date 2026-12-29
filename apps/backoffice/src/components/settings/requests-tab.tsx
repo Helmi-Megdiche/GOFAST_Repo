@@ -153,6 +153,7 @@ export function RequestsTab({
         )}
       </Card>
       <ConfirmDialog
+        destructive={open !== null && open.decision !== "approve"}
         open={open !== null}
         title={r(words.title)}
         confirm={r(words.confirm)}
@@ -393,7 +394,7 @@ function RequestsTable({
                         {refusable ? (
                           <Button
                             size="sm"
-                            variant="ghost"
+                            variant="danger"
                             aria-label={t("refuseOf", { name: label })}
                             onClick={() => onDecide(change, "refuse")}
                           >
@@ -403,7 +404,7 @@ function RequestsTable({
                         {withdrawable ? (
                           <Button
                             size="sm"
-                            variant="ghost"
+                            variant="danger"
                             aria-label={t("withdrawOf", { name: label })}
                             onClick={() => onDecide(change, "withdraw")}
                           >

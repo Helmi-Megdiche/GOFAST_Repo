@@ -668,4 +668,3 @@ for (const [what, second] of [
     await expect(assign).toHaveCount(0);
   });
 }
-
