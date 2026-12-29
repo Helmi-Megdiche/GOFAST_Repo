@@ -13,6 +13,7 @@ import { dashboardOptions } from "../dashboard/wiring.ts";
 import { Db } from "../db/index.ts";
 import { DbIdempotencyStore } from "../http/idempotency-db.ts";
 import { bundledSpecPath } from "../http/spec.ts";
+import { runConfirmationAlerts } from "../orders/confirmation-alerts.ts";
 import { mergeOptions } from "../pricing/wiring.ts";
 import { expectDbError, seedMerchants, startRedis, startTestDb, type TestDb } from "./harness.ts";
 
@@ -220,10 +221,10 @@ describe("BO-01 DR01: the dashboard of an empty platform", () => {
       },
       drivers: { available: null, on_run: 0, offline: null },
       to_handle: {
-        unconfirmed_too_long: null,
+        unconfirmed_too_long: 0,
         unassigned: { count: 0, oldest_waiting_since: null },
         open_incidents: 0,
-        critical_claims: null,
+        critical_claims: 0,
       },
       at_risk: [],
     });
@@ -342,13 +343,13 @@ describe("BO-01: one scenario, block by block", () => {
     expect(drivers).toEqual({ available: null, on_run: 1, offline: null });
   });
 
-  it("DR01 to_handle: unassigned with its oldest wait, incidents now (an order and a parcel), R210 and claims null", async () => {
+  it("DR01 to_handle: unassigned with its oldest wait, incidents now (an order and a parcel), nothing received and no claim", async () => {
     const { to_handle } = (await get("/v1/dashboard", cookies.operations)).json();
     expect(to_handle).toEqual({
-      unconfirmed_too_long: null,
+      unconfirmed_too_long: 0,
       unassigned: { count: 1, oldest_waiting_since: "2026-12-15T10:30:00.000Z" },
       open_incidents: 2,
-      critical_claims: null,
+      critical_claims: 0,
     });
   });
 
@@ -602,4 +603,139 @@ describe("BO-01: the definer core.dashboard", () => {
       );
     }
   });
+});
+
+// ---- to_handle: what waits too long, and the critical claims ----------------------------------------------------------------------
+const toHandle = async (cookie = cookies.operations) =>
+  (await get("/v1/dashboard", cookie)).json().to_handle as Json;
+/** `seconds` before the API's clock. */
+const ago = (seconds: number) => new Date(NOW.getTime() - seconds * 1000).toISOString();
+
+describe("BO-01 R210: to_handle.unconfirmed_too_long", () => {
+  let worker: Db;
+  beforeAll(() => {
+    worker = new Db(testDb.url("fastgo_worker"), 2);
+  });
+  afterAll(async () => {
+    await worker?.close();
+  });
+  const quiet = () => q("update core.orders set status = 'confirmed' where status = 'received'");
+  const received = (service: "express" | "standard" | "scheduled", seconds: number) =>
+    order(service, "received", ago(seconds));
+  /** One pass of the worker at the dashboard's clock: the ids of `among` it raises an alert for. */
+  const alerted = async (among: string[]) => {
+    const result = await runConfirmationAlerts(worker, () => NOW);
+    const rows = (
+      await q(
+        `select entity_id from gestion.staff_alerts where kind = 'confirmationWaiting' and entity_id = any ($1)`,
+        [among],
+      )
+    ).rows;
+    expect(result).toEqual({ alerts: rows.length });
+    return rows.map((r) => r.entity_id as string).sort();
+  };
+
+  it("R210 DR01: each service counts from the exact minute of its delay, as the alert pass does; other states never", async () => {
+    await quiet();
+    const due = [
+      await received("express", 15 * 60),
+      await received("express", 3 * 3600),
+      await received("standard", 60 * 60),
+      await received("scheduled", 60 * 60),
+    ];
+    const early = [
+      await received("express", 15 * 60 - 1),
+      await received("standard", 60 * 60 - 1),
+      await received("scheduled", 60 * 60 - 1),
+      // past the delay of Express, not the delay of the other services
+      await received("standard", 15 * 60),
+    ];
+    for (const status of [
+      "confirmed",
+      "assigned",
+      "picked_up",
+      "in_transit",
+      "pickup_failed",
+      "delivered",
+      "partially_delivered",
+      "returned",
+      "lost",
+      "canceled",
+    ])
+      early.push(await order("express", status, ago(24 * 3600)));
+    expect((await toHandle()).unconfirmed_too_long).toBe(due.length);
+    expect(await alerted([...due, ...early])).toEqual([...due].sort());
+  });
+
+  it("R210 DR01: the delays in force are the ones used, and agree with the alert pass", async () => {
+    await quiet();
+    await q(
+      "update core.pricing_settings set confirm_alert_express_minutes = 5, confirm_alert_standard_minutes = 120",
+    );
+    try {
+      const due = [await received("express", 5 * 60), await received("standard", 120 * 60)];
+      const early = [
+        await received("express", 5 * 60 - 1),
+        await received("standard", 120 * 60 - 1),
+        await received("scheduled", 60 * 60),
+      ];
+      expect((await toHandle()).unconfirmed_too_long).toBe(2);
+      expect(await alerted([...due, ...early])).toEqual([...due].sort());
+    } finally {
+      await q(
+        "update core.pricing_settings set confirm_alert_express_minutes = 15, confirm_alert_standard_minutes = 60",
+      );
+      await quiet();
+    }
+  });
+});
+
+describe("BO-01 DR01 DR21: to_handle.critical_claims", () => {
+  async function claim(category: string, priority: string, status = "open"): Promise<void> {
+    const contact = category === "contact";
+    const orderId = contact ? null : await order("express", "delivered", "2026-12-01T08:00:00Z");
+    const ref = (
+      await q(
+        `insert into core.tickets (order_id, opened_by, category, created_at, updated_at) values ($1, $2, $3, $4, $4) returning ref`,
+        [orderId, contact ? null : ids.userA, category, "2026-12-01T09:00:00Z"],
+      )
+    ).rows[0].ref as string;
+    await q(
+      `update core.tickets set priority = $2, status = $3::text, closed_at = case when $3::text = 'resolved' then $4::timestamptz end
+        where ref = $1`,
+      [ref, priority, status, "2026-12-14T09:00:00Z"],
+    );
+  }
+  beforeAll(async () => {
+    await claim("delay", "critical");
+    await claim("damage", "critical", "to_complete");
+    await claim("contact", "critical");
+    await claim("contact", "critical");
+    await claim("delay", "high");
+    await claim("delay", "normal");
+    await claim("contact", "normal");
+    await claim("delay", "critical", "resolved");
+    await claim("contact", "critical", "resolved");
+  });
+
+  it.each(ALL_STAFF)(
+    "DR01 DR21: %s gets as many as the claim list of critical priority shows that role",
+    async (role) => {
+      const who = await person(role);
+      const listed = await appDb.withActor(
+        { userId: who.id, accountId: who.id, role: role as "agent" },
+        async (tx) => {
+          const r = await tx.execute(
+            sql`select jsonb_array_length(core.claim_queue('open', null, 'critical', ${NOW.toISOString()}::timestamptz, null, 100,
+                                                           ${NOW.toISOString()}::timestamptz) -> 'items') as n`,
+          );
+          return (r.rows[0] as { n: number }).n;
+        },
+      );
+      // PROVISIONAL (cahier silent): management and logistics do not see the contact requests in that list, so not in the count.
+      const expected = ["management", "logistics"].includes(role) ? 2 : 4;
+      expect(listed).toBe(expected);
+      expect((await toHandle(who.cookie)).critical_claims).toBe(expected);
+    },
+  );
 });

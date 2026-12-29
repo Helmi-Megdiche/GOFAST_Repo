@@ -7901,8 +7901,8 @@ export interface components {
             whole: components["schemas"]["DashboardCount"];
         };
         DashboardToHandle: {
-            /** @description Open claims of critical priority. Null until claims have a priority (no such field exists yet). */
-            critical_claims: components["schemas"]["DashboardCount"] | null;
+            /** @description Snapshot at `generated_at` of the claims not `resolved` whose priority is `critical`: what listTicketQueue (view `open`, priority `critical`) lists for the caller. PROVISIONAL (cahier silent): the category `contact` is counted only for operations, agent, customer_service and admin, who see it in that list; management and logistics get the count without it. */
+            critical_claims: components["schemas"]["DashboardCount"];
             /** @description Snapshot at `generated_at`: orders currently `pickup_failed` plus parcels currently `delivery_failed`. */
             open_incidents: components["schemas"]["DashboardCount"];
             /** @description Orders in `confirmed` with no pickup mission in `proposed`, `accepted` or `arrived` (the active set of `missions_one_active_pickup`, 0028_dispatch_a.sql:322). All of them are counted, with no threshold. */
@@ -7911,8 +7911,8 @@ export interface components {
                 /** @description Time of the latest `confirmed` status event (`to_status` `confirmed`) of the order that has waited longest. Null when `count` is 0. */
                 oldest_waiting_since: components["schemas"]["UtcTimestamp"] | null;
             };
-            /** @description R210. Orders in `received` waiting for confirmation for longer than the threshold, shorter for Express. The threshold is an admin setting [À FIXER] (GOFAST gave none, none is invented): null while it does not exist. */
-            unconfirmed_too_long: components["schemas"]["DashboardCount"] | null;
+            /** @description R210. Snapshot at `generated_at` of the orders in `received` created at least their service's delay before: the setting `confirm_alert_express_minutes` for Express, `confirm_alert_standard_minutes` for every other service (ADM3, the values in force). The same rule as the `confirmationWaiting` alert, so an order is counted from the minute its alert is due. */
+            unconfirmed_too_long: components["schemas"]["DashboardCount"];
         };
         DelaysReport: {
             /** @description Every offer, in the order of `ServiceCode`, zero included. Each count sums to that of `total`. */

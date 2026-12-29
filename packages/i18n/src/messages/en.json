@@ -4077,9 +4077,6 @@
         "claims": "{count, plural, one {<b>#</b> critical claim} other {<b>#</b> critical claims}}",
         "alerts": "{count, plural, one {<n>#</n> alert} other {<n>#</n> alerts}}",
         "calm": "Nothing needs handling right now.",
-        "calmKnown": "Nothing to handle among the available counts.",
-        "unconfirmedUnknown": "Orders waiting too long for confirmation: not available yet.",
-        "claimsUnknown": "Critical claims: not available yet.",
         "since": "waiting {hours, plural, =0 {<n>{minutes}</n> min} other {<n>{hours}</n> h <n>{mm}</n>}}"
       },
       "counts": {

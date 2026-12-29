@@ -14,7 +14,7 @@ const b = (chunks: ReactNode) => <b className="font-display text-md">{n(chunks)}
 
 type Item = { key: string; text: ReactNode; href: string | null };
 
-/** The calm line not yet written: the same words, unseen, so it wraps the same on a phone. The API never counts the claims yet. */
+/** The calm line not yet written: the same words, unseen, so it wraps the same on a phone. */
 export function ToHandleSkeleton() {
   const t = useTranslations("backoffice.dashboard.handle");
   return (
@@ -25,16 +25,15 @@ export function ToHandleSkeleton() {
     >
       <p className={`${CALM_LINE} invisible`}>
         <Icon name="check" size="sm" />
-        {t("calmKnown")}
+        {t("calm")}
       </p>
-      <p className="invisible text-xs">{t("claimsUnknown")}</p>
     </div>
   );
 }
 
 /**
  * A01: what waits for someone, one amber band of counts, each a link to its list (only for a role that may open it; the text stays for the
- * others). A count at 0 is not shown. A count the API cannot compute yet is said so below, never counted as 0.
+ * others). A count at 0 is not shown.
  */
 export function ToHandle({ data }: { data: Dashboard }) {
   const t = useTranslations("backoffice.dashboard.handle");
@@ -71,13 +70,13 @@ export function ToHandle({ data }: { data: Dashboard }) {
     "unconfirmed",
     h.unconfirmed_too_long,
     to("a-confirmer"),
-    <span>{t.rich("unconfirmed", { count: h.unconfirmed_too_long ?? 0, b })}</span>,
+    <span>{t.rich("unconfirmed", { count: h.unconfirmed_too_long, b })}</span>,
   );
   add(
     "claims",
     h.critical_claims,
     to("reclamations", "?priorite=critical"),
-    <span>{t.rich("claims", { count: h.critical_claims ?? 0, b })}</span>,
+    <span>{t.rich("claims", { count: h.critical_claims, b })}</span>,
   );
   add(
     "alerts",
@@ -85,10 +84,6 @@ export function ToHandle({ data }: { data: Dashboard }) {
     "/alertes",
     <span>{t.rich("alerts", { count: openAlerts ?? 0, n: b })}</span>,
   );
-  const unknown = [
-    h.unconfirmed_too_long === null ? ("unconfirmedUnknown" as const) : null,
-    h.critical_claims === null ? ("claimsUnknown" as const) : null,
-  ].filter((key) => key !== null);
   const box =
     "flex min-h-11 items-center gap-2 rounded-lg border border-line bg-surface px-3 text-sm";
   if (!items.length)
@@ -99,13 +94,8 @@ export function ToHandle({ data }: { data: Dashboard }) {
         </h2>
         <p className={`${CALM_LINE} text-muted`}>
           <Icon name="check" size="sm" />
-          {t(unknown.length ? "calmKnown" : "calm")}
+          {t("calm")}
         </p>
-        {unknown.map((key) => (
-          <p key={key} className="text-xs text-muted">
-            {t(key)}
-          </p>
-        ))}
       </section>
     );
   return (
@@ -133,11 +123,6 @@ export function ToHandle({ data }: { data: Dashboard }) {
           ))}
         </ul>
       </div>
-      {unknown.map((key) => (
-        <p key={key} className="text-xs text-muted">
-          {t(key)}
-        </p>
-      ))}
     </section>
   );
 }

@@ -4126,13 +4126,17 @@ describe("BO-01 dashboard (26d)", () => {
     expect(nullable(props("AtRiskOrder").eta_at)).toBe(true);
     expect(props("AtRiskOrder").minutes_left?.type).toEqual(["integer", "null"]);
     const handle = props("DashboardToHandle");
-    expect(nullable(handle.unconfirmed_too_long)).toBe(true);
-    expect(String(handle.unconfirmed_too_long?.description)).toContain("[À FIXER]");
+    expect(nullable(handle.unconfirmed_too_long)).toBe(false);
     expect(String(handle.unconfirmed_too_long?.description)).toContain("R210");
+    expect(String(handle.unconfirmed_too_long?.description)).toMatch(
+      /confirm_alert_express_minutes[^]*confirm_alert_standard_minutes/,
+    );
     expect(String(handle.unassigned?.description)).not.toContain("R210");
     expect(JSON.stringify(handle.unassigned)).not.toContain("[À FIXER]");
-    expect(nullable(handle.critical_claims)).toBe(true);
-    expect(String(handle.critical_claims?.description)).toMatch(/priority/);
+    expect(nullable(handle.critical_claims)).toBe(false);
+    expect(String(handle.critical_claims?.description)).toMatch(
+      /priority[^]*PROVISIONAL[^]*contact/,
+    );
     expect(required("DashboardToHandle")).toContain("open_incidents");
     expect(nullable(handle.open_incidents)).toBe(false);
     expect(String(handle.open_incidents?.description)).toMatch(/pickup_failed[^.]*delivery_failed/);

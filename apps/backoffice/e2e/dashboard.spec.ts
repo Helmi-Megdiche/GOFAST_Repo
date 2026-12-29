@@ -247,6 +247,32 @@ test("BO-01 GES-04 after the last event, the money is read once more when the AP
   expect(reads(api, "/v1/dashboard")).toBe(2);
 });
 
+test("BO-01 DR21 a claim event reads the counters again, not the money", async ({ page }) => {
+  const sockets: WebSocketRoute[] = [];
+  await page.routeWebSocket("**/v1/live", (ws) => {
+    sockets.push(ws);
+  });
+  const at = "2026-12-15T09:20:00Z";
+  const api = await fakeApi(page, {
+    ...withMoney(),
+    dashboard: { status: 200, body: QUIET },
+  });
+  await page.goto("/fr/tableau-de-bord");
+  await expect(tilesOf(page)).toHaveCount(3);
+  await expect(handleOf(page).getByRole("listitem")).toHaveCount(0);
+  await expect.poll(() => sockets.length).toBe(1);
+  sockets[0]!.send(JSON.stringify({ type: "ready", at, heartbeat_seconds: 3600 }));
+  api.dashboard = {
+    status: 200,
+    body: { ...QUIET, to_handle: { ...QUIET.to_handle, critical_claims: 1 } },
+  };
+  const data = { ticket_ref: "T-1001" };
+  const event = { type: "event", id: RISK_ID_A, name: "claim.changed", at, data };
+  sockets[0]!.send(JSON.stringify(event));
+  await expect(handleOf(page).getByRole("listitem")).toHaveText(["1 réclamation critique"]);
+  expect(reads(api, MONEY_PATH)).toBe(1);
+});
+
 test("BO-01 the money starts with the page, and the counters' failure does not hide it", async ({
   page,
 }) => {
@@ -341,8 +367,6 @@ test("BO-01 nulls are labelled 'not available yet', never 0", async ({ page }) =
   const drivers = page.locator("section", { has: page.locator("#drivers-title") });
   await expect(drivers.getByText("Pas encore disponible")).toHaveCount(2);
   await expect(drivers).toContainText("2");
-  const handle = page.locator("section", { has: page.locator("#handle-title") });
-  await expect(handle.getByText("Pas encore disponible")).toHaveCount(2);
   const tiles = page.locator("section[aria-label='Activité']");
   await expect(tiles.getByText("Pas encore disponible")).toHaveCount(2);
   await expect(page.getByText("Aucune commande à risque.")).toBeVisible();
@@ -658,16 +682,15 @@ for (const width of [1440, 360]) {
     page,
   }) => {
     await page.setViewportSize({ width, height: 900 });
-    const body = { ...QUIET, to_handle: { ...QUIET.to_handle, critical_claims: null } };
-    await fakeApi(page, { me: me("operations"), dashboard: { status: 200, body } });
+    await fakeApi(page, { me: me("operations"), dashboard: { status: 200, body: QUIET } });
     const release = await hold(page, (url) => url.pathname === "/v1/dashboard");
     await page.goto("/fr/tableau-de-bord");
     const skeleton = (await page.getByTestId("handle-skeleton").boundingBox())!;
     release();
-    await expect(handleOf(page)).toContainText("Réclamations critiques : pas encore disponible.");
+    await expect(handleOf(page)).toContainText("Rien à traiter pour le moment.");
     const calm = (await handleOf(page).boundingBox())!;
     expect(calm).toEqual(skeleton);
-    expect(calm.height).toBeLessThanOrEqual(width === 360 ? 80 : 32);
+    expect(calm.height).toBeLessThanOrEqual(width === 360 ? 48 : 32);
   });
 }
 
