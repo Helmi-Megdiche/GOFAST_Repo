@@ -84,10 +84,13 @@ export function PauseBand({
   pause,
   running,
   onResume,
+  compact,
 }: {
   pause: AutoPause;
   running: boolean;
   onResume: (() => void) | null;
+  /** The three columns: a few lines, to leave them the height, and an outlined button (the one filled button is the offer). */
+  compact?: boolean;
 }) {
   const t = useTranslations("backoffice.dispatch.auto.pause");
   const title = useId();
@@ -105,8 +108,14 @@ export function PauseBand({
   return (
     <section aria-labelledby={title}>
       <Alert tone="warning">
-        <div className="flex flex-col items-start gap-2">
-          <h2 id={title} className="text-h4">
+        <div
+          className={
+            compact
+              ? "flex flex-wrap items-center gap-x-4 gap-y-1"
+              : "flex flex-col items-start gap-2"
+          }
+        >
+          <h2 id={title} className={compact ? "text-sm font-semibold" : "text-h4"}>
             {t("title")}
           </h2>
           <p className="font-medium">
@@ -114,7 +123,12 @@ export function PauseBand({
           </p>
           <p>{t("effect")}</p>
           {onResume ? (
-            <Button disabled={running} onClick={onResume}>
+            <Button
+              size={compact ? "sm" : "md"}
+              variant={compact ? "secondary" : "primary"}
+              disabled={running}
+              onClick={onResume}
+            >
               {t("resume")}
             </Button>
           ) : null}
@@ -129,19 +143,23 @@ export function AutoDispatchLine({
   minutes,
   running,
   onPause,
+  short,
 }: {
   minutes: number | null | undefined;
   running: boolean;
   onPause: (() => void) | null;
+  /** The head of the three columns says it in fewer words. */
+  short?: boolean;
 }) {
   const t = useTranslations("backoffice.dispatch.auto");
   const line = autoLine(minutes);
+  const key = short ? (`short.${line.key}` as const) : line.key;
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
       <p className="text-sm text-muted">
         {line.key === "before"
-          ? t.rich("before", { n: ltrNumber, minutes: line.minutes })
-          : t(line.key)}
+          ? t.rich(short ? "short.before" : "before", { n: ltrNumber, minutes: line.minutes })
+          : t(key)}
       </p>
       {onPause && line.key !== "off" ? (
         <Button size="sm" variant="secondary" disabled={running} onClick={onPause}>
