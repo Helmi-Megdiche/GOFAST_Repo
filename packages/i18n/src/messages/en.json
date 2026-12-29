@@ -3213,7 +3213,10 @@
         "deliveryAgain": "Delivery to redo",
         "heldBy": "Parcels with {name}",
         "noSlot": "No window chosen",
-        "inRound": "In round <name></name>, <time></time>"
+        "inRound": "In round <name></name>, <time></time>",
+        "cash": "COD <amount></amount>",
+        "keys": "Arrows: change order. Enter: see the drivers.",
+        "slotDay": "<day></day>, <from></from> – <to></to>"
       },
       "drivers": {
         "title": "Drivers for <code></code>",
@@ -3392,7 +3395,9 @@
         "cluster": "{count, plural, one {# driver} other {# drivers}} here: {first}, {second}, {third} and {more, plural, one {# other} other {# others}}",
         "clusterTitle": "{count, plural, one {# driver} other {# drivers}} at the same place",
         "clusterClose": "Close the list",
-        "nameVehicle": "<driver></driver> <muted>· {vehicle}</muted>"
+        "nameVehicle": "<driver></driver> <muted>· {vehicle}</muted>",
+        "show": "Show the map",
+        "hide": "Hide the map"
       },
       "offers": {
         "title": "Unanswered offers",
@@ -3443,6 +3448,11 @@
           "gone": "This pause is no longer running.",
           "unavailable": "The answer did not arrive: the action may have been done. Check the state shown before trying again.",
           "forbidden": "Your role is not allowed to do this."
+        },
+        "short": {
+          "off": "Auto dispatch: off",
+          "atSlot": "Auto dispatch: at the start of the slot",
+          "before": "Auto dispatch: <n>{minutes}</n> min before the slot"
         }
       },
       "choices": {
@@ -3460,6 +3470,20 @@
         "error": "The choices could not be loaded.",
         "empty": "No choice recorded for this order.",
         "close": "Close"
+      },
+      "longWait": "On this page, <n>{count}</n> {count, plural, one {order has} other {orders have}} waited more than <n>{minutes}</n> min.",
+      "view": {
+        "try": "Try the new view",
+        "back": "Back to the present view"
+      },
+      "suggestions": {
+        "title": "Suggestions",
+        "for": "For <code></code>",
+        "first": "Top of the ranking",
+        "toCall": "To call",
+        "details": "Details",
+        "detailsAria": "Details: {name}",
+        "cash": "Cash in hand <held></held>, ceiling <ceiling></ceiling>"
       }
     },
     "drivers": {

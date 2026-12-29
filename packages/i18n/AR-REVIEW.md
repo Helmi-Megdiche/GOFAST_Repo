@@ -2251,6 +2251,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.auto.pause.sinceBy` | أوقفه <name></name> مؤقتًا، منذ <time></time>. | Mis en pause par <name></name>, depuis <time></time>. | [ ] |
 | `backoffice.dispatch.auto.pause.title` | التوزيع الآلي متوقف مؤقتًا | Dispatch automatique en pause | [ ] |
 | `backoffice.dispatch.auto.pause.unavailable` | لم يصل الرد: ربما تم تنفيذ الإجراء. تحقق من الحالة المعروضة قبل إعادة المحاولة. | La réponse n'est pas arrivée : l'action a peut-être été faite. Vérifiez l'état affiché avant de recommencer. | [ ] |
+| `backoffice.dispatch.auto.short.atSlot` | التوزيع الآلي: عند بداية الفترة | Dispatch auto : au début du créneau | [ ] |
+| `backoffice.dispatch.auto.short.before` | التوزيع الآلي: قبل الفترة بـ <n>{minutes}</n> د | Dispatch auto : <n>{minutes}</n> min avant le créneau | [ ] |
+| `backoffice.dispatch.auto.short.off` | التوزيع الآلي: غير مفعّل | Dispatch auto : désactivé | [ ] |
 | `backoffice.dispatch.auto.state.later` | البحث قبل الفترة | Recherche avant le créneau | [ ] |
 | `backoffice.dispatch.auto.state.manual` | للاقتراح يدويًا | À proposer à la main | [ ] |
 | `backoffice.dispatch.auto.state.nobody` | لا يوجد سائق ممكن | Aucun livreur possible | [ ] |
@@ -2297,7 +2300,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.drivers.approvePhone` | الموافقة، إسناد بالهاتف | Approuver, affecté par téléphone | [ ] |
 | `backoffice.dispatch.drivers.approvePhoneAria` | الموافقة، إسناد بالهاتف: {name} | Approuver, affecté par téléphone : {name} | [ ] |
 | `backoffice.dispatch.drivers.call` | اتصال | Appeler | [ ] |
-| `backoffice.dispatch.drivers.callAria` | الاتصال بـ {name} | Appeler {name} | [ ] |
+| `backoffice.dispatch.drivers.callAria` | اتصال بـ {name} | Appeler {name} | [ ] |
 | `backoffice.dispatch.drivers.cash.ceilingB2b` | سقف طلبات التجار | Plafond commerçants | [ ] |
 | `backoffice.dispatch.drivers.cash.ceilingB2c` | سقف طلبات الأفراد | Plafond particuliers | [ ] |
 | `backoffice.dispatch.drivers.cash.committed` | مهام أُسندت إليه من قبل | Missions déjà confiées | [ ] |
@@ -2347,6 +2350,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.filters.zoneAll` | كل المناطق | Toutes les zones | [ ] |
 | `backoffice.dispatch.filters.zoneOther` | المنطقة المحددة | Zone du filtre | [ ] |
 | `backoffice.dispatch.loading` | جارٍ تحميل التوزيع… | Chargement du dispatch… | [ ] |
+| `backoffice.dispatch.longWait` | في هذه الصفحة، <n>{count}</n> {count, plural, one {طلب ينتظر} two {طلبان ينتظران} few {طلبات تنتظر} many {طلبًا ينتظر} other {طلب ينتظر}} منذ أكثر من <n>{minutes}</n> دقيقة. | Sur cette page, <n>{count}</n> {count, plural, one {commande attend} other {commandes attendent}} depuis plus de <n>{minutes}</n> min. | [ ] |
 | `backoffice.dispatch.map.age.hours` | الموقع منذ <n>{hours}</n> س <n>{minutes}</n> د | Position il y a <n>{hours}</n> h <n>{minutes}</n> min | [ ] |
 | `backoffice.dispatch.map.age.lostHours` | فُقد الموقع، آخر ظهور منذ <n>{hours}</n> س <n>{minutes}</n> د | Position perdue, vue il y a <n>{hours}</n> h <n>{minutes}</n> min | [ ] |
 | `backoffice.dispatch.map.age.lostMinutes` | فُقد الموقع، آخر ظهور منذ <n>{minutes}</n> د | Position perdue, vue il y a <n>{minutes}</n> min | [ ] |
@@ -2370,6 +2374,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.map.error` | تعذّر تحميل الخريطة. قائمة الانتظار ما زالت تعمل. | Impossible de charger la carte. La file reste utilisable. | [ ] |
 | `backoffice.dispatch.map.fit` | عرض الكل | Tout voir | [ ] |
 | `backoffice.dispatch.map.help` | استعمل الأسهم لتحريك الخريطة، وزائد وناقص للتكبير والتصغير. | Flèches pour déplacer la carte, plus et moins pour zoomer. | [ ] |
+| `backoffice.dispatch.map.hide` | إخفاء الخريطة | Masquer la carte | [ ] |
 | `backoffice.dispatch.map.label` | خريطة السائقين والمهام | Carte des livreurs et des courses | [ ] |
 | `backoffice.dispatch.map.legend` | مفتاح الخريطة | Légende | [ ] |
 | `backoffice.dispatch.map.loading` | جارٍ تحميل الخريطة… | Chargement de la carte… | [ ] |
@@ -2381,6 +2386,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.map.onDutyTitle` | السائقون في الخدمة | Livreurs en service | [ ] |
 | `backoffice.dispatch.map.pickup` | نقطة الاستلام | Point de collecte | [ ] |
 | `backoffice.dispatch.map.retry` | إعادة تحميل الخريطة | Recharger la carte | [ ] |
+| `backoffice.dispatch.map.show` | عرض الخريطة | Afficher la carte | [ ] |
 | `backoffice.dispatch.map.states.free` | متاح | Libre | [ ] |
 | `backoffice.dispatch.map.states.lost` | فُقد الموقع | Position perdue | [ ] |
 | `backoffice.dispatch.map.states.offered` | عرض في الانتظار | Offre en attente | [ ] |
@@ -2412,6 +2418,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.queue.alert` | بلغ حدّ الرفض | Seuil de refus atteint | [ ] |
 | `backoffice.dispatch.queue.bulky` | كبير الحجم | Volumineux | [ ] |
 | `backoffice.dispatch.queue.caption` | الطلبات التي تنتظر سائقًا | Commandes en attente d'un livreur | [ ] |
+| `backoffice.dispatch.queue.cash` | الدفع عند التسليم <amount></amount> | Contre-remb. <amount></amount> | [ ] |
 | `backoffice.dispatch.queue.columns.action` | الإجراء | Action | [ ] |
 | `backoffice.dispatch.queue.columns.cod` | الدفع عند التسليم | Contre-remb. | [ ] |
 | `backoffice.dispatch.queue.columns.code` | الرقم | Numéro | [ ] |
@@ -2428,6 +2435,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.queue.fragile` | قابل للكسر | Fragile | [ ] |
 | `backoffice.dispatch.queue.heldBy` | الطرود لدى {name} | Colis chez {name} | [ ] |
 | `backoffice.dispatch.queue.inRound` | ضمن الجولة <name></name>، <time></time> | Dans la tournée <name></name>, <time></time> | [ ] |
+| `backoffice.dispatch.queue.keys` | الأسهم: تغيير الطلب. مفتاح الإدخال: عرض السائقين. | Flèches : changer de commande. Entrée : voir les livreurs. | [ ] |
 | `backoffice.dispatch.queue.next` | التالي | Suivant | [ ] |
 | `backoffice.dispatch.queue.noSlot` | لم تُختر فترة | Aucun créneau choisi | [ ] |
 | `backoffice.dispatch.queue.pagination` | صفحات قائمة الانتظار | Pages de la file | [ ] |
@@ -2438,6 +2446,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.queue.select` | عرض السائقين | Voir les livreurs | [ ] |
 | `backoffice.dispatch.queue.selectAria` | عرض السائقين، الطلب {code} | Voir les livreurs, commande {code} | [ ] |
 | `backoffice.dispatch.queue.slot` | <from></from> – <to></to> | <from></from> – <to></to> | [ ] |
+| `backoffice.dispatch.queue.slotDay` | <day></day>، <from></from> – <to></to> | <day></day>, <from></from> – <to></to> | [ ] |
 | `backoffice.dispatch.queue.summary` | {count, plural, zero {لا طلبات في هذه الصفحة} one {طلب واحد في هذه الصفحة} two {طلبان في هذه الصفحة} few {<n>#</n> طلبات في هذه الصفحة} many {<n>#</n> طلبًا في هذه الصفحة} other {<n>#</n> طلب في هذه الصفحة}} · الصفحة <n>{page}</n> | {count, plural, one {<n>#</n> commande sur cette page} other {<n>#</n> commandes sur cette page}} · Page <n>{page}</n> | [ ] |
 | `backoffice.dispatch.queue.title` | قائمة الانتظار | File d'attente | [ ] |
 | `backoffice.dispatch.queue.waitingHours` | <n>{hours}</n> س <n>{minutes}</n> د | <n>{hours}</n> h <n>{minutes}</n> min | [ ] |
@@ -2490,6 +2499,15 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.result.assignedDelivery` | أُسند التسليم إلى {name} عبر الهاتف. | Livraison confiée à {name} par téléphone. | [ ] |
 | `backoffice.dispatch.result.offered` | أُرسل العرض إلى {name}، وينتظر ردّه. | Offre envoyée à {name}, en attente de sa réponse. | [ ] |
 | `backoffice.dispatch.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.dispatch.suggestions.cash` | النقد بحوزته <held></held>، السقف <ceiling></ceiling> | Espèces en main <held></held>, plafond <ceiling></ceiling> | [ ] |
+| `backoffice.dispatch.suggestions.details` | التفاصيل | Détails | [ ] |
+| `backoffice.dispatch.suggestions.detailsAria` | التفاصيل: {name} | Détails : {name} | [ ] |
+| `backoffice.dispatch.suggestions.first` | الأول في الترتيب | 1er du classement | [ ] |
+| `backoffice.dispatch.suggestions.for` | للطلب <code></code> | Pour <code></code> | [ ] |
+| `backoffice.dispatch.suggestions.title` | الاقتراحات | Suggestions | [ ] |
+| `backoffice.dispatch.suggestions.toCall` | للاتصال | À appeler | [ ] |
+| `backoffice.dispatch.view.back` | العودة إلى العرض الحالي | Revenir à la vue actuelle | [ ] |
+| `backoffice.dispatch.view.try` | تجربة العرض الجديد | Essayer la nouvelle vue | [ ] |
 | `backoffice.documents.add` | إضافة | Ajouter | [ ] |
 | `backoffice.documents.caption` | الوثائق | Documents | [ ] |
 | `backoffice.documents.columns.action` | إجراءات | Actions | [ ] |
