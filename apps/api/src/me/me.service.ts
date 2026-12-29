@@ -15,8 +15,8 @@ export type SavedRecipientIn = Omit<
   "landmark" | "locale"
 > & { landmark?: string; locale?: Locale };
 
-/** The same pattern as the database CHECK of core.recipients (0001) and the contract's PhoneE164. */
-const PHONE = /^\+216[0-9]{8}$/;
+/** The contract's PhoneE164 (R102). The database CHECK of core.recipients (0001) is wider: it also takes a first digit 0 or 1. */
+const PHONE = /^\+216[2-9][0-9]{7}$/;
 
 /** In millimes. The return fees are part of the amount due. */
 export type Balance = { returnBalanceMillimes: number; amountDueMillimes: number };

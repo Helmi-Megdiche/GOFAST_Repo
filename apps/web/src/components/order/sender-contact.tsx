@@ -64,7 +64,7 @@ function OwnContact({ name, phone, invalid, prefilled, mayPrefill, onFill, child
     <div className="flex min-h-15 items-center gap-3 rounded-lg border border-line ps-3 pe-1.5">
       <Icon name="user" className="flex-none text-muted" />
       <p className="flex min-w-0 flex-1 flex-col py-2 text-sm">
-        <bdi className="font-semibold wrap-anywhere">{name}</bdi>
+        <bdi className="self-start font-semibold wrap-anywhere">{name}</bdi>
         <Ltr className="self-start text-muted">{phone}</Ltr>
       </p>
       <Button

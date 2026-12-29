@@ -158,6 +158,8 @@ describe("GH-122 RV-22: recipients are checked before the database", () => {
       "+21620 000001",
       "+216abcdefgh",
       "+21620000001\n",
+      "+21600000000", // R102: no Tunisian number starts with 0 or 1
+      "+21612345678",
     ]) {
       expect(await fieldsOf(service.createRecipient(actor, { ...input, phone })), phone).toEqual([
         "VALIDATION_FAILED",

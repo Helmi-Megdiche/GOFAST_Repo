@@ -2,11 +2,12 @@ import { toLatinDigits } from "./digits";
 
 /**
  * Tunisian numbers: 8 digits, with or without +216 or 00216 (spaces and dashes ignored, Arabic-Indic
- * digits accepted). Returns the canonical "+216XXXXXXXX", or null if it is not a valid number.
+ * digits accepted). No Tunisian number starts with 0 or 1, so 00 000 000 is refused: its SMS would go nowhere.
+ * Returns the canonical "+216XXXXXXXX", or null if it is not a valid number.
  */
 export function normalizePhone(input: string): string | null {
   const compact = toLatinDigits(input).replace(/[\s\u00a0-]/g, "");
-  const match = /^(?:\+216|00216)?(\d{8})$/.exec(compact);
+  const match = /^(?:\+216|00216)?([2-9]\d{7})$/.exec(compact);
   return match ? `+216${match[1]}` : null;
 }
 

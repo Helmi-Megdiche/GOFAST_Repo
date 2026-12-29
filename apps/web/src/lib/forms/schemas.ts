@@ -27,8 +27,8 @@ export type FormErrorCode =
 
 const code = (value: FormErrorCode) => value;
 
-// Tunisian numbers have 8 digits, with or without +216 / 00216 (spaces and dashes ignored).
-const PHONE = /^(?:\+216|00216)?\d{8}$/;
+// Tunisian numbers have 8 digits, with or without +216 / 00216 (spaces and dashes ignored), and never start with 0 or 1.
+const PHONE = /^(?:\+216|00216)?[2-9]\d{7}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const requiredText = z.string().refine((value) => value.trim() !== "", code("required"));

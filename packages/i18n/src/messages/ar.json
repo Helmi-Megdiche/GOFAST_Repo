@@ -2661,7 +2661,8 @@
         "datesTo": "إلى <date></date>",
         "applyDates": "تطبيق",
         "statusOne": "الحالة: {state}",
-        "statusSeveral": "الحالة ({count})"
+        "statusSeveral": "الحالة ({count})",
+        "none": "لا توجد طلبات حتى الآن."
       },
       "detail": {
         "back": "الطلبات",

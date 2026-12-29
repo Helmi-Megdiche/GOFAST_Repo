@@ -112,6 +112,9 @@ export function OrdersScreen() {
   const header = pageTick(ticked, onPage);
   const full = ticked.length >= MAX_LABEL_ORDERS;
 
+  // A cursor counts too: an empty later page does not mean there is no order at all.
+  const filtered = filtersToSearch(filters) !== "" || filters.errors.tracking;
+
   // The API's 403 is the no-access page alone: no title, no filters.
   if (answer?.status === "forbidden") return <ForbiddenPage />;
   return (
@@ -154,7 +157,7 @@ export function OrdersScreen() {
       ) : (
         <Card flush className="flex flex-col">
           {answer.items.length === 0 ? (
-            <p className="p-5 text-muted">{t("empty")}</p>
+            <p className="p-5 text-muted">{t(filtered ? "empty" : "none")}</p>
           ) : (
             <Table label={t("caption")} caption={t("caption")} stacked stickyHead>
               <THead>

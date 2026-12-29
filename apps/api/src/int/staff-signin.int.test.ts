@@ -297,6 +297,15 @@ describe("GH-25 T60: audit, with no code and no secret", () => {
       ["staff.signin", null],
       ["staff.signin.refused", "replay"],
     ]);
+    // R805: the sign-in names its author; a refusal proves nobody.
+    const actors = await q(
+      "select distinct action, actor_id, actor_role from gestion.audit_events where entity_id = $1 and action like 'staff.signin%' order by action",
+      [who.id],
+    );
+    expect(actors.rows).toEqual([
+      { action: "staff.signin", actor_id: who.id, actor_role: "accountant" },
+      { action: "staff.signin.refused", actor_id: null, actor_role: null },
+    ]);
     const text = JSON.stringify(rows);
     for (const secret of [
       code,

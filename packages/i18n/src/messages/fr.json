@@ -2661,7 +2661,8 @@
         "datesTo": "Jusqu'au <date></date>",
         "applyDates": "Appliquer",
         "statusOne": "Statut : {state}",
-        "statusSeveral": "Statut ({count})"
+        "statusSeveral": "Statut ({count})",
+        "none": "Aucune commande pour le moment."
       },
       "detail": {
         "back": "Commandes",

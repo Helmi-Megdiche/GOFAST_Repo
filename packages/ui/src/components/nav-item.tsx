@@ -32,7 +32,7 @@ export function NavItem({ as, icon, count, current, className, children, ...rest
         )}
       >
         {icon ? <Icon name={icon} size="md" /> : null}
-        <span className="min-w-0 flex-1 truncate">{children}</span>
+        <span className="min-w-0 flex-1 leading-tight wrap-anywhere">{children}</span>
         {count === undefined ? null : (
           <span className="rounded-full bg-white/15 px-2 py-0.5 text-xs tabular-nums">{count}</span>
         )}

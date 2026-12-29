@@ -2661,7 +2661,8 @@
         "datesTo": "Until <date></date>",
         "applyDates": "Apply",
         "statusOne": "Status: {state}",
-        "statusSeveral": "Status ({count})"
+        "statusSeveral": "Status ({count})",
+        "none": "No order yet."
       },
       "detail": {
         "back": "Orders",

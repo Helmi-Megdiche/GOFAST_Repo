@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
 import { Field, Input, Select } from "@fastgo/ui";
 import { useErrorMessage } from "@/lib/forms/use-error-message";
+import { pricingPort } from "@/lib/data";
 import { now } from "@/lib/order/clock";
 import {
   contactMark,
@@ -19,7 +20,7 @@ import { senderFormSchema } from "@/lib/order/schemas";
 import { exampleAvailableSlots } from "@/lib/order/example-data";
 import { StepBusy } from "./busy";
 import { CancelOrder } from "./cancel-order";
-import { PricePending } from "./price-aside";
+import { PricePending, PriceProvisional } from "./price-aside";
 import { addressDraftFromSaved } from "@/lib/order/saved";
 import { AddressField } from "./address-field";
 import { PickupPointPicker } from "./pickup-point-picker";
@@ -38,11 +39,47 @@ type Values = {
   slotId: string;
 };
 
+/**
+ * FE-01: the délégation the price shown on W11 is for, or null while none may be shown (R201: an address that is not served is
+ * said before the price). "Voir le prix" on the home page leads here with the delivery typed and W12, which checks it, not
+ * opened yet: it is asked here, and the answer stays here.
+ */
+function useDeliveryZone(to: AddressDraft | undefined): string | null {
+  // The home form has no map: an address with a pin waits for W12.
+  const wanted = to && !to.zone && !to.pin ? to.zoneId : undefined;
+  const [checked, setChecked] = useState<{ asked: string; zone: string | null } | null>(null);
+  useEffect(() => {
+    if (!wanted) return;
+    let active = true;
+    void pricingPort()
+      .checkZone({ text: "", pin: null, zoneId: wanted })
+      .then((answer) => {
+        if (active)
+          setChecked({
+            asked: wanted,
+            zone: answer.status === "in-zone" ? answer.zone : null,
+          });
+      });
+    return () => {
+      active = false;
+    };
+  }, [wanted]);
+  if (to?.zone) return to.zone.status === "in-zone" ? to.zone.zone : null;
+  return wanted && checked?.asked === wanted ? checked.zone : null;
+}
+
 /** W11: where the parcel leaves from (CMD-01, CMD-02). */
 export function SenderStep({ heading }: { heading: ReactNode }) {
   const { draft, save, goTo } = useOrderStep("sender");
+  const from = draft?.sender.address;
+  const to = draft?.recipient.address;
+  const served = from?.confirmed === true && from.zone?.status === "in-zone";
+  const zone = useDeliveryZone(served && to?.confirmed ? to : undefined);
   return (
-    <StepBody heading={heading} price={<PricePending />}>
+    <StepBody
+      heading={heading}
+      price={draft && zone ? <PriceProvisional zone={zone} draft={draft} /> : <PricePending />}
+    >
       {draft ? (
         <SenderForm key={draft.idempotencyKey} draft={draft} save={save} goTo={goTo} />
       ) : (
@@ -185,7 +222,7 @@ function SenderForm({
           />
         </div>
         <Field label={t("landmark")}>
-          <Input {...register("landmark")} />
+          <Input {...register("landmark")} autoComplete="off" />
         </Field>
         <SenderContact
           name={name}

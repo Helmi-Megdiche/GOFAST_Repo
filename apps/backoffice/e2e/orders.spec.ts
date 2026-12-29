@@ -297,6 +297,8 @@ test("DR03 an empty page says so", async ({ page }) => {
     orders: { status: 200, body: { items: [], next_cursor: null } },
   });
   await page.goto("/fr/commandes");
+  await expect(page.getByText("Aucune commande pour le moment.")).toBeVisible();
+  await page.goto("/fr/commandes?late=1");
   await expect(page.getByText("Aucune commande ne correspond à ces filtres.")).toBeVisible();
 });
 
