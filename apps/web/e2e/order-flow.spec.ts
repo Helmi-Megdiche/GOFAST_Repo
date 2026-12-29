@@ -757,6 +757,20 @@ test("O2 at 360 px: the price and the button stay in view, the step is said in w
   await expect(page).toHaveURL(/\/en\/commander\/expediteur$/);
 });
 
+test("O2 at 768 px: the bar goes from edge to edge and stays; at 900 px there is none", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 768, height: 640 });
+  await start(page);
+  const bar = page.locator(".step-bar");
+  await expect(bar.getByText(/TND/)).toBeInViewport({ ratio: 1 });
+  expect(await bar.boundingBox()).toMatchObject({ x: 0, width: 768 });
+  await page.setViewportSize({ width: 900, height: 640 });
+  await expect(bar).toHaveCSS("position", "static");
+  await expect(bar.getByText(/TND/)).toBeHidden();
+  await expect(page.getByRole("complementary", { name: "Votre prix" })).toBeVisible();
+});
+
 test.describe("O2 on a touch screen", () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 360, height: 640 } });
   test("the bar leaves the room to the keyboard while somebody types", async ({ page }) => {

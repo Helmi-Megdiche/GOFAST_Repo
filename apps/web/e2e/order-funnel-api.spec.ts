@@ -1262,7 +1262,7 @@ for (const locale of ["fr", "ar"] as const) {
       await input.press("Enter");
       await expect(page.getByRole("button", { name: words.remove })).toBeVisible();
       // The card of the desktop, the bar of the phone (O2).
-      const price = width < 768 ? page.locator(".step-bar") : main(page).getByRole("complementary");
+      const price = width < 900 ? page.locator(".step-bar") : main(page).getByRole("complementary");
       await expect(price).toContainText(/11[.,]500/);
       await check("applied");
       await page.goto(`/${locale}/commander/verification`);
