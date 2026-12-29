@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { useEffect, useId } from "react";
 import { useTranslations } from "next-intl";
 import { Alert, Badge, Card, Ltr } from "@fastgo/ui";
 import {
@@ -28,14 +28,30 @@ async function load(client: Parameters<typeof fetchSettings>[0]) {
 /** A33 "Valeurs en vigueur" (DR34): the settings by subject. There is no Save: a value changes by request and approval. */
 export function ValuesTab({
   version,
+  focus,
+  onFocused,
   onAsk,
 }: {
   version: number;
+  /** The setting whose line takes the focus when the values are there (the reading removes every line). */
+  focus: string | null;
+  onFocused: () => void;
   /** Given to admin: each row offers the request. */
   onAsk?: (target: RequestTarget) => void;
 }) {
   const t = useTranslations("backoffice.settings");
   const { answer, reload } = useRead(load, `settings:${version}`);
+  const ready = answer?.status === "ok";
+  useEffect(() => {
+    if (!focus || !ready) return;
+    let target = document.querySelector<HTMLElement>(`li[data-setting="${focus}"] button`);
+    if (!target) {
+      target = document.querySelector<HTMLElement>("main h1");
+      target?.setAttribute("tabindex", "-1");
+    }
+    target?.focus();
+    onFocused();
+  }, [focus, ready, onFocused]);
   if (answer === null) return <Loading>{t("loading")}</Loading>;
   if (answer.status !== "ok")
     return <ReadError message={t("error")} retry={t("retry")} onRetry={reload} />;

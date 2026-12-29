@@ -24,6 +24,8 @@ export function SettingsScreen() {
   const [asking, setAsking] = useState<RequestTarget | null>(null);
   // Bumped after a change, so both tabs read again.
   const [version, setVersion] = useState(0);
+  // The line whose request just closed: its "Modifier" takes the focus back once the values are read again.
+  const [back, setBack] = useState<string | null>(null);
   if (!role || !canReadSettings(role)) return <ForbiddenPage />;
 
   const view = parseChangeView(params.get("demandes"));
@@ -46,6 +48,8 @@ export function SettingsScreen() {
             content: (
               <ValuesTab
                 version={version}
+                focus={back}
+                onFocused={() => setBack(null)}
                 onAsk={
                   canAskChange(role)
                     ? (target) => {
@@ -79,6 +83,7 @@ export function SettingsScreen() {
       <RequestDialog
         target={asking}
         onClose={(sent, stale) => {
+          if ((sent || stale) && asking) setBack(asking.setting);
           setAsking(null);
           if (sent) changed(t("request.done"));
           else if (stale) changed(null);

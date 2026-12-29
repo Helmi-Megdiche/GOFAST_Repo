@@ -914,3 +914,17 @@ test.describe("on a touch screen", () => {
     expect(box.width).toBeGreaterThanOrEqual(44);
   });
 });
+
+test("ADM8 A33 after a request is sent, the focus is back on the line's Modifier", async ({
+  page,
+}) => {
+  await signIn(page, fakes(), "admin");
+  await page.goto("/fr/parametres");
+  const link = page.getByRole("button", { name: "Modifier : Plafond de caisse commerçants" });
+  await link.click();
+  const dialog = page.getByRole("dialog", { name: "Demander un changement" });
+  await dialog.getByRole("textbox", { name: "Nouvelle valeur (TND)" }).fill("2 000");
+  await dialog.getByRole("button", { name: "Envoyer la demande" }).click();
+  await expect(row(page, B2B)).toContainText("Demande en attente");
+  await expect(link).toBeFocused();
+});
