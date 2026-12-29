@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useTranslations } from "use-intl";
 import type { Pin } from "@fastgo/domain";
 import { Button } from "../components/button";
 import type { Outline } from "./outline";
+import { PinMapFrame } from "./pin-map-frame";
 import { Icon } from "../components/icon";
 
 /** A délégation's shape: what the map outlines and opens on. */
@@ -28,6 +29,20 @@ export type PinMapProps = {
   staff?: boolean;
 };
 
+/** Whether something is being pressed: moved away now, a button would lose its click. */
+function usePressed() {
+  const [pressed, setPressed] = useState(() => document.querySelector(":active") !== null);
+  useEffect(() => {
+    if (!pressed) return;
+    // After the click that follows.
+    const release = () => window.setTimeout(() => setPressed(false));
+    const events = ["pointerup", "pointercancel", "keyup"];
+    events.forEach((name) => window.addEventListener(name, release));
+    return () => events.forEach((name) => window.removeEventListener(name, release));
+  }, [pressed]);
+  return pressed;
+}
+
 /** One line in place of the map, not its empty room (O3): a pin placed before is still sent, so it is said and can be taken off. */
 export function PinMapUnavailable({
   toCheck,
@@ -37,7 +52,8 @@ export function PinMapUnavailable({
 }: Pick<PinMapProps, "toCheck" | "pin" | "onPin" | "staff">) {
   const t = useTranslations("order.address.map");
   const address = useTranslations("order.address");
-  return (
+  const pressed = usePressed();
+  const line = (
     <div
       data-testid="pin-map-none"
       className="flex min-h-14 items-center gap-3 rounded-lg border border-line px-3 py-1.5"
@@ -56,6 +72,12 @@ export function PinMapUnavailable({
         </Button>
       ) : null}
     </div>
+  );
+  if (!pressed) return line;
+  return (
+    <PinMapFrame staff={staff}>
+      <div className="absolute inset-x-0 top-0">{line}</div>
+    </PinMapFrame>
   );
 }
 

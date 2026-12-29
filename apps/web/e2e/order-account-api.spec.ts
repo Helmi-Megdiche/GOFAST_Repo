@@ -350,7 +350,7 @@ test("CMD-03 R102: a guest verifies the phone by code, the order is placed and t
   ]);
   expect(api.calls("POST /v1/orders").map((c) => c.body?.phone_check_id)).toEqual([CHECK_IDS[0]]);
   // The session of the 201 is used: W16 reads the order, no sign-in.
-  await expect(page.locator("main").getByText(API_RECIPIENT)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Annuler la commande" })).toBeVisible();
   await expect(page).toHaveURL(/\/commander\/confirmation\?n=FG-/);
 });
 
@@ -752,7 +752,9 @@ async function place(page: Page) {
   await validate(page).click();
 }
 
-test("GH-137 CMD-06: W16 on api shows the API's number, slip and pickup window", async ({ page }) => {
+test("GH-137 CMD-06: W16 on api shows the API's number, slip and pickup window", async ({
+  page,
+}) => {
   const api = await fakeApi(page);
   await place(page);
   await created(page, api);

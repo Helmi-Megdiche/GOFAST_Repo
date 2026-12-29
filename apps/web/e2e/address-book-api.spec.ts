@@ -4,6 +4,7 @@ import { NOTIFICATIONS, apiError, uuid } from "./contract-fixtures";
 import type { components } from "@fastgo/contract";
 import { axe, FIRST_CODE, MORNING, noOverflow } from "./helpers";
 import {
+  openContact,
   fillParcel,
   chooseStandard,
   payAndAccept,
@@ -534,6 +535,7 @@ test("RV-24: picking a saved address and recipient fills the form; the order car
   await expect(page.getByLabel("Délégation")).toHaveValue("");
   await page.getByLabel("Délégation").selectOption(ZONES.tunis);
   await expect(addressBox(page, "Adresse de collecte")).toHaveValue("Avenue Habib Bourguiba");
+  await openContact(page);
   await textbox(page, "Votre nom").fill("Yasmine K.");
   await textbox(page, "Téléphone").fill("+216 20 000 000");
   await page.getByLabel("Créneau de collecte").selectOption({ index: 1 });

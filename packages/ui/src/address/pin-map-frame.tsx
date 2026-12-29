@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useTranslations } from "use-intl";
 import { OsmCredit } from "./osm-credit";
 
@@ -11,8 +12,11 @@ export const PIN_STATUS_ROOM = "min-h-[2lh] text-xs lg:min-h-lh";
  * moves when it comes. Apart from `pin-map.tsx`, which loads MapLibre.
  */
 export function PinMapFrame({
+  children,
   staff = false,
 }: {
+  /** In place of the grey shape. */
+  children?: ReactNode;
   /** A back-office screen: its own help line. */
   staff?: boolean;
 }) {
@@ -29,7 +33,7 @@ export function PinMapFrame({
         <div className="h-9" />
         <p className={PIN_STATUS_ROOM} />
       </div>
-      <div className="absolute inset-0 animate-pulse rounded-lg bg-fill" />
+      {children ?? <div className="absolute inset-0 animate-pulse rounded-lg bg-fill" />}
     </div>
   );
 }

@@ -3732,9 +3732,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.invitation.email` | البريد الإلكتروني | E-mail | [ ] |
 | `backoffice.invitation.errors.codeInvalid` | هذا الرمز غير مقبول. أدخل الرمز المعروض الآن المكوّن من 6 أرقام. | Ce code n'est pas accepté. Saisissez le code à 6 chiffres affiché maintenant. | [ ] |
 | `backoffice.invitation.errors.gone` | لم يعد هذا الرابط يعمل. إن كنت قد أنهيت للتو، سجّل الدخول. وإلا فاطلب رابطًا جديدًا من مسؤول. | Ce lien ne fonctionne plus. Si vous venez de terminer, connectez-vous. Sinon, demandez un nouveau lien à un administrateur. | [ ] |
-| `backoffice.invitation.errors.mismatch` | كلمتا السر مختلفتان. | Les deux mots de passe sont différents. | [ ] |
+| `backoffice.invitation.errors.mismatch` | كلمتا المرور مختلفتان. | Les deux mots de passe sont différents. | [ ] |
 | `backoffice.invitation.errors.passwordTooShort` | كلمة المرور قصيرة جدًا. | Ce mot de passe est trop court. | [ ] |
-| `backoffice.invitation.errors.required` | أدخل كلمة سر. | Saisissez un mot de passe. | [ ] |
+| `backoffice.invitation.errors.required` | أدخل كلمة المرور. | Saisissez un mot de passe. | [ ] |
 | `backoffice.invitation.errors.retry` | أعد المحاولة | Réessayer | [ ] |
 | `backoffice.invitation.errors.unavailable` | الخدمة لا تستجيب. | Le service ne répond pas. | [ ] |
 | `backoffice.invitation.errors.wait` | محاولات كثيرة. أعد المحاولة بعد {seconds} ث. | Trop d'essais. Réessayez dans {seconds} s. | [ ] |
