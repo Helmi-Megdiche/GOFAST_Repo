@@ -73,8 +73,15 @@ export function groupAlerts(
 
 /** How many rows a group opens with; one more than this is not worth a button. */
 export const ROWS_FIRST = 3;
-export const rowsShown = <T>(rows: readonly T[], all: boolean): readonly T[] =>
-  all || rows.length <= ROWS_FIRST + 1 ? rows : rows.slice(0, ROWS_FIRST);
+/** The first rows, plus those `seen` before: what a person has had in sight does not leave because a newer alert arrived. */
+export const rowsShown = <T extends { id: string }>(
+  rows: readonly T[],
+  all: boolean,
+  seen?: ReadonlySet<string>,
+): readonly T[] =>
+  all || rows.length <= ROWS_FIRST + 1
+    ? rows
+    : rows.filter((row, i) => i < ROWS_FIRST || seen?.has(row.id));
 
 /** A place the focus can go: the button of a row, or the header of a group. */
 export type FocusStop = { alert: string } | { group: string };
@@ -108,7 +115,6 @@ export function stopsFromGroup(days: readonly GroupedDay[], key: string): FocusS
  */
 const LISTS: Partial<Record<StaffAlertKind, { slug: string; path: string }>> = {
   confirmationWaiting: { slug: "a-confirmer", path: "/a-confirmer" },
-  noDriverFound: { slug: "dispatch", path: "/dispatch" },
   agentValidationRequested: { slug: "colis", path: "/colis?file=agent_validation" },
   weightPriceWaiting: { slug: "colis", path: "/colis?file=price_answer" },
   parcelsToRecover: { slug: "colis", path: "/colis?file=to_recover" },
@@ -117,7 +123,6 @@ const LISTS: Partial<Record<StaffAlertKind, { slug: string; path: string }>> = {
   cashEscalated: { slug: "caisses", path: "/caisses?status=escalated" },
   ttnDown: { slug: "factures", path: "/factures?vue=ttn" },
   ttnRejected: { slug: "factures", path: "/factures?vue=ttnRefused" },
-  claimAnswerLate: { slug: "reclamations", path: "/reclamations?vue=due_soon" },
 };
 
 export function alertList(kind: StaffAlertKind, role: BackofficeRole): string | null {
@@ -153,4 +158,28 @@ export async function sendEach<A extends { status: string }>(
   };
   await Promise.all(Array.from({ length: Math.min(atOnce, ids.length) }, worker));
   return { done, failure };
+}
+
+/**
+ * How many of `ids` are handled, after a run that stopped: the ones whose PATCH succeeded, and for the others what a fresh read says.
+ * An id that is not in a whole list of open alerts is no longer open. Null when one cannot be told: a lost answer and a list that
+ * was not read, or not read to its end.
+ */
+export function handledCount(
+  ids: readonly string[],
+  done: readonly string[],
+  fresh: { items: readonly { id: string; state: string }[]; nextCursor: string | null } | null,
+  openOnly: boolean,
+): number | null {
+  const answered = new Set(done);
+  const states = new Map(fresh?.items.map((a) => [a.id, a.state]));
+  let handled = 0;
+  for (const id of ids) {
+    if (answered.has(id)) handled++;
+    else if (!fresh) return null;
+    else if (states.has(id)) handled += states.get(id) === "handled" ? 1 : 0;
+    else if (openOnly && fresh.nextCursor === null) handled++;
+    else return null;
+  }
+  return handled;
 }

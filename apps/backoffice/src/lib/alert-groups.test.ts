@@ -6,6 +6,7 @@ import {
   sendEach,
   stopsAfterAlert,
   stopsFromGroup,
+  handledCount,
 } from "./alert-groups";
 import type { StaffAlert } from "./alerts";
 import { ALERT_KINDS } from "./live";
@@ -78,10 +79,13 @@ describe("RA7 the groups", () => {
   });
 
   it("shows three rows of a long group, or all of four", () => {
-    const rows = [1, 2, 3, 4, 5, 6];
-    expect(rowsShown(rows, false)).toEqual([1, 2, 3]);
-    expect(rowsShown(rows, true)).toEqual(rows);
-    expect(rowsShown([1, 2, 3, 4], false)).toEqual([1, 2, 3, 4]);
+    const rows = ["a", "b", "c", "d", "e", "f"].map((id) => ({ id }));
+    const ids = (shown: readonly { id: string }[]) => shown.map((r) => r.id).join("");
+    expect(ids(rowsShown(rows, false))).toBe("abc");
+    expect(ids(rowsShown(rows, true))).toBe("abcdef");
+    expect(ids(rowsShown(rows.slice(0, 4), false))).toBe("abcd");
+    // Seen before a newer one arrived: it stays.
+    expect(ids(rowsShown(rows, false, new Set(["e"])))).toBe("abce");
   });
 });
 
@@ -123,7 +127,14 @@ describe("RA7 the list of a kind", () => {
     expect(alertList("ttnRejected", "accountant")).toBe("/factures?vue=ttnRefused");
     expect(alertList("cashGap", "accountant")).toBe("/caisses?status=counted&status=gapPending");
     expect(alertList("confirmationWaiting", "accountant")).toBeNull();
-    for (const kind of ["proofFar", "ttnCreditNoteRejected", "vehiclePaperEnding"] as const)
+    // No list is filtered to these: dispatch has no filter, and the claims "due soon" also holds claims not yet late.
+    for (const kind of [
+      "noDriverFound",
+      "claimAnswerLate",
+      "proofFar",
+      "ttnCreditNoteRejected",
+      "vehiclePaperEnding",
+    ] as const)
       expect(alertList(kind, "admin")).toBeNull();
     expect(ALERT_KINDS.filter((k) => alertList(k, "admin")).length).toBeGreaterThan(5);
   });
@@ -165,5 +176,33 @@ describe("RA7 marking a whole group", () => {
     expect(result.failure).toEqual({ status: "unavailable" });
     expect(sent.length).toBeLessThan(ids.length);
     expect(result.done).toEqual(sent.filter((id) => id !== "id2"));
+  });
+});
+
+describe("RA7 how many were marked after a run that stopped", () => {
+  const page = (items: [string, string][], nextCursor: string | null = null) => ({
+    items: items.map(([id, state]) => ({ id, state })),
+    nextCursor,
+  });
+  it("counts the answers and what a fresh read says of the others", () => {
+    expect(handledCount(["a", "b", "c"], ["a"], page([["c", "open"]]), true)).toBe(2);
+    expect(
+      handledCount(
+        ["a", "b"],
+        [],
+        page([
+          ["a", "handled"],
+          ["b", "open"],
+        ]),
+        false,
+      ),
+    ).toBe(1);
+  });
+  it("claims no number when one cannot be told", () => {
+    expect(handledCount(["a", "b"], ["a"], null, true)).toBeNull();
+    expect(handledCount(["a", "b"], ["a"], page([], "next"), true)).toBeNull();
+    expect(handledCount(["a", "b"], ["a"], page([]), false)).toBeNull();
+    // All answered: no read needed.
+    expect(handledCount(["a"], ["a"], null, true)).toBe(1);
   });
 });
