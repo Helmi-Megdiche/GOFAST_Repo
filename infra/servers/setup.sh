@@ -151,7 +151,8 @@ chmod 640 /opt/gofast/deploy.env
 
 log "Check"
 fail=0
-check() { if eval "$2" >/dev/null 2>&1; then echo "  ok   $1"; else echo "  FAIL $1"; fail=1; fi; }
+# pipefail off inside: `grep -q` stops at the first match, the command before it then dies of SIGPIPE, and a good setting would read as FAIL.
+check() { if (set +o pipefail; eval "$2") >/dev/null 2>&1; then echo "  ok   $1"; else echo "  FAIL $1"; fail=1; fi; }
 check "password login off"        "sshd -T | grep -qx 'passwordauthentication no'"
 check "root login off"            "sshd -T | grep -qx 'permitrootlogin no'"
 check "firewall active"           "ufw status | grep -q 'Status: active'"
