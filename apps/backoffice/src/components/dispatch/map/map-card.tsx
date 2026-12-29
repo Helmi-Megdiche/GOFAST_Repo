@@ -44,12 +44,15 @@ export function MapCard({
   selection,
   order,
   onSelect,
+  fill,
 }: {
   map: MapData;
   selection: Selection;
   /** The selected waiting order: its two délégations are linked when no driver is chosen. */
   order: QueueItem | null;
   onSelect: (driverId: string | null) => void;
+  /** The card takes the height of its container (the three columns), and the drawing what the panels under it leave. */
+  fill?: boolean;
 }) {
   const t = useTranslations("backoffice.dispatch.map");
   const { data, zones, now } = map;
@@ -214,7 +217,13 @@ export function MapCard({
   const onRun = data?.map.drivers.filter((d) => d.state === "onRun").length ?? 0;
 
   return (
-    <Card as="section" flush aria-labelledby="dispatch-map" className="min-w-0">
+    <Card
+      as="section"
+      flush
+      aria-labelledby="dispatch-map"
+      // `overflow-y-auto!`: a flush card clips, and a driver's rides under the drawing must stay reachable in a short column.
+      className={cn("min-w-0", fill && "flex h-full min-h-0 flex-col overflow-y-auto!")}
+    >
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-line px-4 py-3">
         <h2 id="dispatch-map" className="text-h4">
           {t("title")}
@@ -241,12 +250,22 @@ export function MapCard({
           </Alert>
         </div>
       ) : !data ? (
-        <div className="flex h-[340px] items-center justify-center bg-map sm:h-[420px]">
+        <div
+          className={cn(
+            "flex items-center justify-center bg-map",
+            fill ? "min-h-60 flex-1" : "h-[340px] sm:h-[420px]",
+          )}
+        >
           <Loading>{t("loading")}</Loading>
         </div>
       ) : (
         <>
-          <div ref={card} dir="ltr" className="relative" {...cardProps}>
+          <div
+            ref={card}
+            dir="ltr"
+            className={cn("relative", fill && "flex min-h-60 flex-1 flex-col")}
+            {...cardProps}
+          >
             {/* The drawing takes the keyboard (arrows, plus, minus); the buttons over it do the same by pointer. */}
             <div
               ref={box}
@@ -261,7 +280,8 @@ export function MapCard({
                   : undefined
               }
               className={cn(
-                "relative h-[340px] cursor-grab overflow-hidden bg-map select-none focus-visible:-outline-offset-2 active:cursor-grabbing sm:h-[420px] lg:h-[460px]",
+                "relative cursor-grab overflow-hidden bg-map select-none focus-visible:-outline-offset-2 active:cursor-grabbing",
+                fill ? "min-h-60 flex-1" : "h-[340px] sm:h-[420px] lg:h-[460px]",
                 touchClass,
               )}
               {...boxProps}

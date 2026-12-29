@@ -10,3 +10,21 @@
   --spacing-cell: 0.25rem;
   --spacing-cell-x: 0.75rem;
 }
+
+/* A06 in three columns (dispatch/columns): from 1200 px the page is as high as the window and each column scrolls alone. */
+@media (min-width: 75rem) {
+  main:has([data-dispatch-columns]) {
+    height: 100dvh;
+    overflow-y: auto;
+    gap: 1rem;
+    padding-bottom: 1rem;
+  }
+
+  /* With no live alert, the first line of the head sits beside the bell. */
+  main > [role="status"]:empty + [data-dispatch-columns] {
+    margin-top: -3.25rem;
+  }
+  main > [role="status"]:empty + [data-dispatch-columns] [data-dispatch-head] > :first-child {
+    padding-inline-end: 3.5rem;
+  }
+}

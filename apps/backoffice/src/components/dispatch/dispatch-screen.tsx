@@ -1,7 +1,5 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import {
   Alert,
@@ -16,66 +14,35 @@ import {
   Table,
   TBody,
   Td,
-  Textarea,
   Th,
   THead,
   Tr,
 } from "@fastgo/ui";
-import { hasAccess, isBackofficeRole } from "@fastgo/domain";
-import { Link } from "@/i18n/navigation";
-import { roundsSearch } from "@/lib/rounds";
-import { todayTunis } from "@/lib/dates";
 import {
   SERVICES,
-  filtersToQueueQuery,
-  filtersToSearch,
   goNext,
   goPrevious,
-  parseDispatchFilters,
   select,
   withFilters,
   type DispatchFilters,
 } from "@/lib/dispatch-filters";
-import {
-  assign,
-  assignBody,
-  REASON_MAX,
-  atRefusalAlert,
-  AUTO_STATE_TONE,
-  dropsKey,
-  fetchQueue,
-  isFinal,
-  refusalKeyOf,
-  refusalMessageKey,
-  zoneOf,
-  type AssignmentCreate,
-  type DispatchDriver,
-  type DriverCash,
-  type QueueItem,
-  type Via,
-} from "@/lib/dispatch";
-import { DateTime, Money } from "../format";
+import { atRefusalAlert, AUTO_STATE_TONE, type QueueItem } from "@/lib/dispatch";
+import { Money } from "../format";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
-import { useRead } from "../orders/use-read";
-import { useSession } from "../session";
-import { isDone } from "../parcels/shared";
 import { AutoChoicesSection } from "./auto-choices";
-import { AutoDispatchLine, PauseBand, useAutoPause } from "./auto-pause";
+import { AutoDispatchLine, PauseBand } from "./auto-pause";
+import { ColumnsView } from "./columns/columns-view";
+import { ConfirmPanel } from "./confirm-panel";
 import { DriversPanel } from "./drivers-panel";
-import { MapCard, type Selection } from "./map/map-card";
+import { LazyMapCard } from "./map/lazy-map-card";
 import { OnDutyList } from "./map/on-duty-list";
 import { OffersCard } from "./offers-card";
-import { CashFigures } from "./cash-figures";
-import { useMapData } from "./map/use-map-data";
-import { useAddressFilters } from "../use-address-filters";
+import { RoundLine, SlotWindow } from "./queue-facts";
+import { useDispatch, type Dispatch } from "./use-dispatch";
+import { useDispatchView, ViewSwitch } from "./view-switch";
 
 /** Numbers stay left-to-right inside Arabic text: the catalogs wrap them in `<n>`. */
 const ltr = (chunks: React.ReactNode) => <Ltr>{chunks}</Ltr>;
-
-type Notice = { tone: "success" | "error"; text: string };
-/** `cash`: an approval over the ceiling (R304 D8), with the figures it is given on. */
-type Confirm = { driver: DispatchDriver; via: Via; cash?: DriverCash };
-type Attempt = { key: string; body: AssignmentCreate; cash?: DriverCash };
 
 /**
  * A06 (BO-06, BO-07, DR07, DR08): the orders waiting for a driver (a pickup, or a delivery to make again, R501 R503), oldest slot first,
@@ -86,194 +53,62 @@ type Attempt = { key: string; body: AssignmentCreate; cash?: DriverCash };
  * the drivers on duty and the rides (BOR1, BO-02, DR07: every role of the queue), which fails alone and never blocks the queue (BO-07).
  */
 export function DispatchScreen() {
+  const dispatch = useDispatch();
+  // Null until the stored choice is read, so the other layout never shows first.
+  const view = useDispatchView();
+  if (dispatch.answer?.status === "forbidden") return <ForbiddenPage />;
+  if (view === null) return null;
+  return view === "columns" ? <ColumnsView d={dispatch} /> : <PresentView d={dispatch} />;
+}
+
+/** The layout the screen opens with. */
+function PresentView({ d }: { d: Dispatch }) {
   const t = useTranslations("backoffice.dispatch");
   const nav = useTranslations("backoffice.nav.items");
-  const outcomes = useTranslations("backoffice.parcels.outcome");
-  const { state } = useSession();
-  const role =
-    state.phase === "ready" && state.me && isBackofficeRole(state.me.role) ? state.me.role : null;
-  const canAssign = role !== null && hasAccess(role, ["DR08"]);
-
-  const params = useSearchParams();
-  const [filters, move, current] = useAddressFilters(
-    parseDispatchFilters(new URLSearchParams(params.toString())),
-    filtersToSearch,
-  );
-  const go = (next: DispatchFilters, replace = false) => move(next, replace ? "replace" : "push");
-
-  const queueKey = filtersToSearch({ ...filters, order: null });
-  // The zones seen so far: the contract has no list of zones, so the filter offers the ones the queue showed.
-  const [zones, setZones] = useState<Record<string, string>>({});
-  // Which came first, the start of a queue read or the answer of a pause (useAutoPause).
-  const lastOrder = useRef(0);
-  const nextOrder = () => ++lastOrder.current;
-  const { answer, reload, refresh } = useRead(
-    async (client) => {
-      const started = nextOrder();
-      const read = await fetchQueue(client, filtersToQueueQuery(filters));
-      if (read.status === "ok")
-        setZones((known) => {
-          const next = { ...known };
-          for (const item of read.queue.items) next[zoneOf(item).zone_id] = zoneOf(item).zone_name;
-          return Object.keys(next).length === Object.keys(known).length ? known : next;
-        });
-      // `at` is when the queue was read: the waiting times are counted from here, not from each render.
-      return { ...read, at: Date.now(), started };
-    },
-    queueKey,
-    ["order.status", "mission.status", "dispatch.pause"],
-  );
-  const now = answer?.at ?? 0;
-  const { client, reload: reloadSession } = useSession();
-
-  // The drivers panel is read again by changing its key after an action.
-  const [round, setRound] = useState(0);
-  const [confirm, setConfirm] = useState<Confirm | null>(null);
-  const map = useMapData(round);
-  // The driver chosen on the map or in the list, under the order selected at that moment. Any change of the order (a row, the browser's
-  // Back) drops him, so the map shows that order.
-  const [chosen, setDriver] = useState<{ selection: Selection; order: string | null }>({
-    selection: null,
-    order: filters.order,
-  });
-  if (chosen.order !== filters.order) setDriver({ selection: null, order: filters.order });
-  const driver = chosen.order === filters.order ? chosen.selection : null;
-  const chooseDriver = (id: string | null) =>
-    setDriver({ selection: id === null ? null : { id }, order: filters.order });
-  const [reason, setReason] = useState("");
-  const [running, setRunning] = useState(false);
-  // An approval was confirmed with no reason: the field says so and takes the focus.
-  const [reasonMissing, setReasonMissing] = useState(false);
-  const reasonRef = useRef<HTMLTextAreaElement>(null);
-  const [notice, setNotice] = useState<Notice | null>(null);
-  const noticeRef = useRef<HTMLDivElement>(null);
-  // The attempts that have no final answer yet, by order, driver and way: the key and the body are kept for the retry (R202).
-  const [attempts, setAttempts] = useState<Record<string, Attempt>>({});
-
-  // Focus goes to the status notice after an action, unless the confirm step stays open (busy, lost answer): then it stays inside the card.
-  useEffect(() => {
-    if (notice && !confirm) noticeRef.current?.focus();
-  }, [notice, confirm]);
-
-  const autoPause = useAutoPause(answer, {
-    nextOrder,
-    refresh,
-    announce: (next) => {
-      if (!running) setConfirm(null);
-      setNotice(next);
-    },
-  });
-
-  const selected: QueueItem | null =
-    answer?.status === "ok"
-      ? (answer.queue.items.find((i) => i.order_id === filters.order) ?? null)
-      : null;
-  // The leg is part of the choice: the delivery of an order is not a retry of its pickup.
-  const attemptId = (c: Confirm) =>
-    `${filters.order}|${selected?.leg}|${c.driver.driver_id}|${c.via}|${c.cash ? "approval" : ""}`;
-  const pending = confirm ? attempts[attemptId(confirm)] : undefined;
-
-  const choose = (driver: DispatchDriver, via: Via, cash?: DriverCash) => {
-    setNotice(null);
-    setReason("");
-    setReasonMissing(false);
-    setConfirm({ driver, via, cash });
-  };
-  const cancel = () => {
-    if (running) return;
-    setConfirm(null);
-  };
-
-  const send = async () => {
-    if (!confirm || !filters.order || !selected || running) return;
-    const { leg } = selected;
-    const id = attemptId(confirm);
-    let attempt = attempts[id];
-    if (!attempt) {
-      if (confirm.cash && !reason.trim()) {
-        setReasonMissing(true);
-        reasonRef.current?.focus();
-        return;
-      }
-      attempt = {
-        key: crypto.randomUUID(),
-        body: assignBody({
-          orderId: filters.order,
-          driverId: confirm.driver.driver_id,
-          via: confirm.via,
-          reason,
-          approval: confirm.cash ? { reason, cash: confirm.cash } : undefined,
-        }),
-        cash: confirm.cash,
-      };
-      const made = attempt;
-      setAttempts((all) => ({ ...all, [id]: made }));
-    }
-    setRunning(true);
-    const result = await assign(client, attempt.key, attempt.body);
-    setRunning(false);
-    if (result.status === "unauthorized") {
-      reloadSession();
-      return;
-    }
-    // RV-39: the key goes only on an answer that proves what the server did; a 400, 403, 404 or KEY_REUSED keeps it.
-    if (dropsKey(result))
-      setAttempts((all) => Object.fromEntries(Object.entries(all).filter(([k]) => k !== id)));
-    if (result.status === "created") {
-      const approved = result.assignment.cash_approved === true;
-      const done =
-        confirm.via !== "phone"
-          ? approved
-            ? "approvedOffered"
-            : "offered"
-          : leg === "delivery"
-            ? approved
-              ? "approvedAssignedDelivery"
-              : "assignedDelivery"
-            : approved
-              ? "approvedAssigned"
-              : "assigned";
-      setNotice({ tone: "success", text: t(`result.${done}`, { name: confirm.driver.name }) });
-    } else {
-      setNotice({
-        tone: "error",
-        text: t(`refusals.${refusalMessageKey(refusalKeyOf(result), leg)}`),
-      });
-    }
-    if (isFinal(result)) {
-      // The order may have moved: read the queue and the drivers again, whatever the answer.
-      setConfirm(null);
-      if (result.status === "created") go(select(current(), null), true);
-      setRound((n) => n + 1);
-      reload();
-    }
-  };
-
-  if (answer?.status === "forbidden") return <ForbiddenPage />;
-  const alertAfter = answer?.status === "ok" ? answer.queue.refusals_alert_after : null;
-  const zoneOptions = { ...zones };
-  if (filters.zone && !(filters.zone in zoneOptions))
-    zoneOptions[filters.zone] = t("filters.zoneOther");
-  const retry = () =>
-    answer?.status === "rejected" && filters.cursors.length > 0
-      ? go({ ...filters, cursors: [] })
-      : reload();
+  const {
+    role,
+    canAssign,
+    filters,
+    go,
+    answer,
+    now,
+    alertAfter,
+    zoneOptions,
+    retry,
+    refreshAll,
+    selected,
+    selectOrder,
+    round,
+    map,
+    driver,
+    chooseDriver,
+    autoPause,
+    confirm,
+    pending,
+    reason,
+    changeReason,
+    reasonRef,
+    reasonMissing,
+    running,
+    choose,
+    cancel,
+    send,
+    notice,
+    noticeRef,
+    offerOutcome,
+  } = d;
 
   return (
     <>
       <PageHeader
         title={nav("dispatch")}
         actions={
-          <Button
-            variant="secondary"
-            onClick={() => {
-              setNotice(null);
-              reload();
-              setRound((n) => n + 1);
-            }}
-          >
-            {t("refresh")}
-          </Button>
+          <>
+            <ViewSwitch view="present" />
+            <Button variant="secondary" onClick={refreshAll}>
+              {t("refresh")}
+            </Button>
+          </>
         }
       />
       {autoPause.pause ? (
@@ -324,16 +159,7 @@ export function DispatchScreen() {
         </Field>
         <ServiceField filters={filters} onChange={go} />
       </Card>
-      <OffersCard
-        round={round}
-        canRemove={canAssign}
-        onOutcome={(outcome) => {
-          setConfirm(null);
-          setNotice({ tone: isDone(outcome) ? "success" : "error", text: outcomes(outcome) });
-          setRound((n) => n + 1);
-          reload();
-        }}
-      />
+      <OffersCard round={round} canRemove={canAssign} onOutcome={offerOutcome} />
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,4fr)]">
         <section aria-labelledby="dispatch-queue" className="flex min-w-0 flex-col gap-3">
           <h2 id="dispatch-queue" className="text-h4">
@@ -385,11 +211,7 @@ export function DispatchScreen() {
                         alertAfter={alertAfter}
                         canAssign={canAssign}
                         selected={item.order_id === filters.order}
-                        onSelect={() => {
-                          setConfirm(null);
-                          chooseDriver(null);
-                          go(select(filters, item.order_id));
-                        }}
+                        onSelect={() => selectOrder(item.order_id)}
                       />
                     ))}
                   </TBody>
@@ -428,7 +250,7 @@ export function DispatchScreen() {
           )}
         </section>
         <div className="flex min-w-0 flex-col gap-3">
-          <MapCard map={map} selection={driver} order={selected} onSelect={chooseDriver} />
+          <LazyMapCard map={map} selection={driver} order={selected} onSelect={chooseDriver} />
           {!canAssign || !filters.order ? (
             <>
               {canAssign ? (
@@ -479,10 +301,7 @@ export function DispatchScreen() {
                   locked={pending !== undefined}
                   running={running}
                   retry={pending !== undefined}
-                  onReason={(value) => {
-                    setReason(value);
-                    setReasonMissing(false);
-                  }}
+                  onReason={changeReason}
                   onConfirm={() => void send()}
                   onCancel={cancel}
                 />
@@ -537,9 +356,6 @@ function ServiceField({
   );
 }
 
-const tunisDay = (value: string): string =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" }).format(new Date(value));
-
 function Waiting({ since, now }: { since: string; now: number }) {
   const t = useTranslations("backoffice.dispatch.queue");
   const total = Math.max(0, Math.floor((now - new Date(since).getTime()) / 60_000));
@@ -550,20 +366,6 @@ function Waiting({ since, now }: { since: string; now: number }) {
         : t.rich("waitingMinutes", { n: ltr, minutes: total })}
     </span>
   );
-}
-
-function SlotWindow({ slot }: { slot: NonNullable<QueueItem["delivery_slot"]> }) {
-  const t = useTranslations("backoffice.dispatch.queue");
-  return t.rich("slot", {
-    from: () => <DateTime value={slot.start_at} />,
-    // A slot that ends on another day (Africa/Tunis) shows the date of its end too.
-    to: () => (
-      <DateTime
-        value={slot.end_at}
-        style={tunisDay(slot.start_at) === tunisDay(slot.end_at) ? "time" : "dateTime"}
-      />
-    ),
-  });
 }
 
 // Above 480 px of region (the table, not the cards): tighter cells, and headers that may wrap.
@@ -698,133 +500,5 @@ function QueueRow({
         </Td>
       ) : null}
     </Tr>
-  );
-}
-
-/** BO-15, A07: the round this order waits in. */
-function RoundLine({ round }: { round: NonNullable<QueueItem["round"]> }) {
-  const t = useTranslations("backoffice.dispatch.queue");
-  const search = roundsSearch({ day: tunisDay(round.start_at), round: round.id });
-  return (
-    <span className="text-xs">
-      <Link href={`/tournees?${search}`} className="underline">
-        {t.rich("inRound", {
-          name: () => <bdi>{round.name}</bdi>,
-          // the date too when the round is not today
-          time: () => (
-            <DateTime
-              value={round.start_at}
-              style={tunisDay(round.start_at) === todayTunis() ? "time" : "dateTime"}
-            />
-          ),
-        })}
-      </Link>
-    </span>
-  );
-}
-
-function ConfirmPanel({
-  confirm,
-  leg,
-  code,
-  cash,
-  reason,
-  reasonRef,
-  reasonMissing,
-  locked,
-  running,
-  retry,
-  onReason,
-  onConfirm,
-  onCancel,
-}: {
-  confirm: Confirm;
-  leg: QueueItem["leg"];
-  code: string;
-  /** Set for an approval over the ceiling: its figures, and a reason that is required. */
-  cash: DriverCash | undefined;
-  reason: string;
-  reasonRef: React.Ref<HTMLTextAreaElement>;
-  reasonMissing: boolean;
-  /** The request of a first try is kept for the retry: its reason cannot change. */
-  locked: boolean;
-  running: boolean;
-  retry: boolean;
-  onReason: (value: string) => void;
-  onConfirm: () => void;
-  onCancel: () => void;
-}) {
-  const t = useTranslations("backoffice.dispatch.confirm");
-  const phone = confirm.via === "phone";
-  const title = t(cash ? "titleApproval" : phone ? "titlePhone" : "titleOffer");
-  const actions = useRef<HTMLDivElement>(null);
-  // The buttons are disabled while the request runs, which drops the focus: it comes back to the card for a retry (and Escape works).
-  const wasRunning = useRef(false);
-  useEffect(() => {
-    if (wasRunning.current && !running) actions.current?.querySelector("button")?.focus();
-    wasRunning.current = running;
-  }, [running]);
-  return (
-    <Card
-      as="section"
-      aria-label={title}
-      className="flex flex-col gap-3 border-orange"
-      onKeyDown={(e: React.KeyboardEvent) => {
-        // Escape cancels the step, except while a request runs: the answer must be read first.
-        if (e.key === "Escape") {
-          e.preventDefault();
-          if (!running) onCancel();
-        }
-      }}
-    >
-      <h3 className="text-h4">{title}</h3>
-      <p className="text-sm">
-        {t.rich(`${phone ? "textPhone" : "textOffer"}${leg === "delivery" ? "Delivery" : ""}`, {
-          // isolated (FSI, PDI): the dot of "Sami T." stays with the name in Arabic
-          name: `\u2068${confirm.driver.name}\u2069`,
-          code: () => <Ltr mono>{code}</Ltr>,
-        })}
-      </p>
-      {confirm.driver.reasons.includes("onLeave") ? (
-        <Alert tone="warning">{t("onLeave")}</Alert>
-      ) : null}
-      {cash ? (
-        <>
-          <CashFigures cash={cash} confirm />
-          <Field
-            label={t("approvalReason")}
-            hint={t("approvalHint", { max: REASON_MAX })}
-            error={reasonMissing ? t("approvalRequired") : undefined}
-            required
-          >
-            <Textarea
-              ref={reasonRef}
-              value={reason}
-              maxLength={REASON_MAX}
-              disabled={locked || running}
-              onChange={(e) => onReason(e.target.value)}
-            />
-          </Field>
-          <p className="text-sm font-medium">{t("approvalScope")}</p>
-        </>
-      ) : phone ? (
-        <Field label={t("reason")} hint={t("reasonHint", { max: REASON_MAX })}>
-          <Textarea
-            value={reason}
-            maxLength={REASON_MAX}
-            disabled={locked || running}
-            onChange={(e) => onReason(e.target.value)}
-          />
-        </Field>
-      ) : null}
-      <div ref={actions} className="flex flex-wrap gap-2">
-        <Button disabled={running} onClick={onConfirm}>
-          {running ? t("sending") : retry ? t("retry") : t(cash ? "approve" : "confirm")}
-        </Button>
-        <Button variant="ghost" disabled={running} autoFocus onClick={onCancel}>
-          {t("cancel")}
-        </Button>
-      </div>
-    </Card>
   );
 }
