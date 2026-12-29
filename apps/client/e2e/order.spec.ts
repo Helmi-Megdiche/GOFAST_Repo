@@ -31,6 +31,7 @@ import {
   toReview,
   toService,
   ZONES,
+  openContact,
 } from "./order-api";
 
 const t = text("fr");
@@ -205,6 +206,7 @@ test("APP-02 AC05: the departure line opens step 1 with the sender filled", asyn
   await page.getByRole("button", { name: from("Bureau", "12 rue de Rome") }).click();
   await onStep(page, "expediteur", 1);
   await expect(addressBox(page, "sender")).toHaveValue("12 rue de Rome");
+  await openContact(page);
   await expect(field(page, "name")).toHaveValue("Amel B.");
 });
 

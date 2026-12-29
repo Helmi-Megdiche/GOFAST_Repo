@@ -390,7 +390,7 @@ describe("after the order", () => {
     await verifyPhone();
     const created = await createOrder(request(), "w16");
     if (created.status !== "created") throw new Error();
-    expect(await getOrderConfirmation(created.code)).toMatchObject({ recipientName: "Amel B." });
+    expect(await getOrderConfirmation(created.code)).toMatchObject({ code: created.code });
     expect(await getOrderSlip(created.code)).toEqual({
       href: "/examples/bon-de-commande-exemple.pdf",
     });
@@ -399,7 +399,7 @@ describe("after the order", () => {
     expect(await getOrderSlip("FG-0000-0000")).toBeNull();
   });
 
-  it("GH-137 mock: a guest gets the name, the window and the example slip", async () => {
+  it("GH-137 mock: a guest gets the window and the example slip", async () => {
     await verifyPhone();
     const created = await createOrder(request(), "w16-port");
     if (created.status !== "created") throw new Error();
@@ -409,7 +409,6 @@ describe("after the order", () => {
     expect(confirmation?.slipHref?.("ar")).toBe("/examples/bon-de-commande-exemple.pdf");
     expect(confirmation).toEqual({
       code: created.code,
-      recipientName: "Amel B.",
       pickup: stored?.pickup,
       slipHref: expect.any(Function),
       status: "received",

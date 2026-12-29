@@ -160,7 +160,12 @@ export async function fillOrder(page: Page, senderPhone: string) {
   // W11, W12, W13: the délégations came from the home form; the rest is typed.
   await expect(page).toHaveURL(/\/fr\/commander\/expediteur$/);
   await expect(page.getByRole("status").filter({ hasText: fr.order.address.inZone })).toBeVisible();
-  await page.getByRole("textbox", { name: fr.order.sender.name, exact: true }).fill("Yasmine K.");
+  // A signed-in customer sees both on one line, which opens (O3).
+  const name = page.getByRole("textbox", { name: fr.order.sender.name, exact: true });
+  const edit = page.getByRole("button", { name: fr.order.sender.editContact });
+  await expect(edit.or(name)).toBeVisible();
+  if (await edit.isVisible()) await edit.click();
+  await name.fill("Yasmine K.");
   await page
     .getByRole("textbox", { name: fr.order.sender.phone, exact: true })
     .fill(typed(senderPhone));
