@@ -100,7 +100,7 @@ suite_on() {
   check "on: exit 0, 21 cookies, the certificate, senders and the orders count" bash -c '[ "$1" = 0 ] && [ "$(wc -l < "$2")" = 24 ] && [ "$(grep -cP "^(customer(0[1-9]|1[0-9]|20)|agent)\tcookie\tsession=[A-Za-z0-9_-]{43}$" "$2")" = 21 ] && grep -qP "^senders\tfake\tyes$" "$2" && grep -qP "^orders\tcount\t42$" "$2" && [ "$(sed -n "s/^caddy\tca\t//p" "$2" | base64 -d | head -1)" = "-----BEGIN CERTIFICATE-----" ]' _ "$RC" "$STATE/stdout"
   for n in 1 20; do
     name=$(printf 'customer%02d' "$n"); id=$(awk -F'\t' -v r="$name" '$1 == r { sub(/^[^=]*=/, "", $3); print $3 }' "$STATE/stdout")
-    check "on: $name: a verified individual, fake name and phone" grep -qF "('$(acc $((400 + n)))', 'customer', 'individual', 'K6 charge $(printf %02d $n)', '+216000007$(printf %02d $n)', now(), null, now())" "$STATE/sql"
+    check "on: $name: a verified individual, fake name and phone" grep -qF "('$(acc $((400 + n)))', 'customer', 'individual', 'K6 charge $(printf %02d $n)', '+216200007$(printf %02d $n)', now(), null, now())" "$STATE/sql"
     check "on: $name: redis holds the hash of the id, fixed, 4 h" bash -c 'grep -q "^SET $2 .{\"accountId\":\"$3\",.*\"fixed\":true,\"validFrom\":\"0.000000\"}. PX 14400000$" "$1" && grep -qx "SADD sess-by:$3 $2" "$1" && grep -qx "PEXPIRE sess-by:$3 14400000" "$1"' _ "$STATE/redis" "$(session_key "$id")" "$(acc $((400 + n)))"
     check "on: $name: the session id is in no argument, env, SQL, redis command or stderr" bash -c '[ -n "$2" ] && ! grep -aqF -- "$2" "$1/calls" "$1/env" "$1/sql" "$1/redis" "$1/stderr"' _ "$STATE" "$id"
   done

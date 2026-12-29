@@ -99,8 +99,8 @@ rows=""; n=0
 for r in "${ROLES[@]}"; do
   n=$((n + 1)); kind=staff; phone=null; email="'zap.$r@fastgo.example'"; verified=null
   case "$r" in
-    individual | merchant) kind=customer; [ "$r" = individual ] || kind=merchant; phone=$(printf "'+216000009%02d'" "$n"); email=null; verified='now()' ;;
-    driver) phone=$(printf "'+216000009%02d'" "$n"); email=null ;;
+    individual | merchant) kind=customer; [ "$r" = individual ] || kind=merchant; phone=$(printf "'+216200009%02d'" "$n"); email=null; verified='now()' ;;
+    driver) phone=$(printf "'+216200009%02d'" "$n"); email=null ;;
   esac
   rows="$rows${rows:+,
 }('${ID[$r]}', '$kind', '$r', 'ZAP $r', $phone, $verified, $email)"
