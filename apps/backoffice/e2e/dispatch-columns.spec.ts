@@ -487,6 +487,12 @@ for (const view of ["columns", null] as const) {
     await page.getByRole("button", { name: fr.confirm.confirm }).click();
     await expect(page.locator('main [aria-live="polite"]')).toContainText("Sami T.");
     expect(posts(api)).toHaveLength(1);
+    // One failure offers the retry alone; a retry that fails too also says to reload the page.
+    await expect(map).not.toContainText(fr.map.reload);
+    const first = chunk.asked();
+    await map.getByRole("button", { name: fr.map.retry }).click();
+    await expect.poll(chunk.asked).toBeGreaterThan(first);
+    await expect(map.getByRole("alert")).toContainText(fr.map.reload);
     const before = chunk.asked();
     chunk.back();
     await map.getByRole("button", { name: fr.map.retry }).click();
@@ -559,7 +565,8 @@ test("BO-06 DR08 A06 a lost answer, a change of view, then the retry: the same k
   await page.goto(`/fr/dispatch?order=${ORD_1}`);
   await page.getByRole("button", { name: "Proposer à Sami T." }).click();
   await page.getByRole("button", { name: fr.confirm.confirm }).click();
-  await expect(page.locator('main [aria-live="polite"]')).toContainText(fr.refusals.unavailable);
+  const step = page.getByRole("region", { name: fr.confirm.titleOffer });
+  await expect(step).toContainText(fr.refusals.unavailable);
   await toOld(page).click();
   await page.getByRole("button", { name: fr.confirm.retry }).click();
   await expect(page.locator('main [aria-live="polite"]')).toContainText("Sami T.");
@@ -583,4 +590,69 @@ test("BO-06 A06 columns in en at 1280px: axe, no sideways scroll", async ({ page
   await expect(page.getByTestId("dispatch-map")).toBeVisible();
   await checkPage(page, en);
   expect(api.unexpected).toEqual([]);
+});
+
+for (const view of ["columns", null] as const) {
+  for (const [width, height] of [
+    [1280, 800],
+    [360, 800],
+  ] as const) {
+    test(`BO-07 DR08 A06 ${view ?? "present"} view at ${width}px: a lost answer is said once, in the step, above its buttons`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      const api = await setup(
+        page,
+        { assign: (n) => (n === 0 ? "abort" : { status: 201, body: assignment(DRV_OK, "app") }) },
+        view,
+      );
+      await page.goto(`/fr/dispatch?order=${ORD_1}`);
+      await page.getByRole("button", { name: "Proposer à Sami T." }).click();
+      const step = page.getByRole("region", { name: fr.confirm.titleOffer });
+      await step.getByRole("button", { name: fr.confirm.confirm }).click();
+      const error = step.getByRole("alert");
+      await expect(error).toHaveText(fr.refusals.unavailable);
+      await expect(error).toBeInViewport({ ratio: 1 });
+      // Once in the page: the notice stays empty, so a screen reader hears it once.
+      await expect(page.locator("main").getByText(fr.refusals.unavailable)).toHaveCount(1);
+      await expect(page.locator('main [aria-live="polite"]')).toBeEmpty();
+      const retry = step.getByRole("button", { name: fr.confirm.retry });
+      await expect(retry).toBeFocused();
+      const box = (await error.boundingBox())!;
+      expect(box.y + box.height).toBeLessThanOrEqual((await retry.boundingBox())!.y);
+      await retry.click();
+      await expect(page.locator('main [aria-live="polite"]')).toContainText("Sami T.");
+      await expect(step).toHaveCount(0);
+      expect(posts(api)).toHaveLength(2);
+    });
+  }
+}
+
+test("BO-07 A06 the order leaves the queue under a lost answer: the error moves to the notice", async ({
+  page,
+}) => {
+  const sockets: WebSocketRoute[] = [];
+  await page.routeWebSocket("**/v1/live", (ws) => void sockets.push(ws));
+  let items = [ITEM_1, ITEM_2];
+  await setup(page, { queue: () => ok(queue(items)), assign: () => "abort" });
+  await page.goto(`/fr/dispatch?order=${ORD_1}`);
+  await expect.poll(() => sockets.length).toBeGreaterThan(0);
+  const at = "2026-12-18T10:00:00Z";
+  sockets.at(-1)!.send(JSON.stringify({ type: "ready", at, heartbeat_seconds: 25 }));
+  await page.getByRole("button", { name: "Proposer à Sami T." }).click();
+  await page.getByRole("button", { name: fr.confirm.confirm }).click();
+  const step = page.getByRole("region", { name: fr.confirm.titleOffer });
+  await expect(step).toContainText(fr.refusals.unavailable);
+  items = [ITEM_2];
+  sockets.at(-1)!.send(
+    JSON.stringify({
+      type: "event",
+      id: "00000000-0000-4000-8000-000000000001",
+      name: "order.status",
+      at,
+      data: {},
+    }),
+  );
+  await expect(step).toHaveCount(0);
+  await expect(page.locator('main [aria-live="polite"]')).toContainText(fr.refusals.unavailable);
 });

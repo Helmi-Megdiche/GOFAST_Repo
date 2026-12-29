@@ -95,6 +95,7 @@ function PresentView({ d }: { d: Dispatch }) {
     send,
     notice,
     noticeRef,
+    failure,
     offerOutcome,
   } = d;
 
@@ -304,6 +305,7 @@ function PresentView({ d }: { d: Dispatch }) {
                   onReason={changeReason}
                   onConfirm={() => void send()}
                   onCancel={cancel}
+                  error={failure}
                 />
               ) : null}
               <DriversPanel

@@ -46,6 +46,7 @@ export function SuggestionsColumn({
     choose,
     noticeRef,
     notice,
+    failure,
     pending,
     reason,
     reasonRef,
@@ -141,6 +142,7 @@ export function SuggestionsColumn({
             locked={pending !== undefined}
             running={running}
             retry={pending !== undefined}
+            error={failure}
             onReason={changeReason}
             onConfirm={() => void send()}
             onCancel={() => {

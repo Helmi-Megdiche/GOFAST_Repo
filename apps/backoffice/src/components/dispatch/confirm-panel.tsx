@@ -22,6 +22,7 @@ export function ConfirmPanel({
   onReason,
   onConfirm,
   onCancel,
+  error,
 }: {
   confirm: Confirm;
   leg: QueueItem["leg"];
@@ -38,6 +39,8 @@ export function ConfirmPanel({
   onReason: (value: string) => void;
   onConfirm: () => void;
   onCancel: () => void;
+  /** Why the request is still to be sent (busy, lost answer). */
+  error: string | null;
 }) {
   const t = useTranslations("backoffice.dispatch.confirm");
   const phone = confirm.via === "phone";
@@ -102,6 +105,7 @@ export function ConfirmPanel({
           />
         </Field>
       ) : null}
+      {error ? <Alert tone="error">{error}</Alert> : null}
       <div ref={actions} className="flex flex-wrap gap-2">
         <Button disabled={running} onClick={onConfirm}>
           {running ? t("sending") : retry ? t("retry") : t(cash ? "approve" : "confirm")}

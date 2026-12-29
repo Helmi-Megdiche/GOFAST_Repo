@@ -104,6 +104,8 @@ export function useDispatch() {
   const reasonRef = useRef<HTMLTextAreaElement>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const noticeRef = useRef<HTMLDivElement>(null);
+  // The error that leaves the confirm step open (busy, lost answer): said inside the step, and in the notice if the step goes.
+  const [failure, setFailure] = useState<string | null>(null);
   // The attempts that have no final answer yet, by order, driver and way: the key and the body are kept for the retry (R202).
   const [attempts, setAttempts] = useState<Record<string, Attempt>>({});
 
@@ -116,7 +118,10 @@ export function useDispatch() {
     nextOrder,
     refresh,
     announce: (next) => {
-      if (!running) setConfirm(null);
+      if (!running) {
+        setConfirm(null);
+        setFailure(null);
+      }
       setNotice(next);
     },
   });
@@ -132,6 +137,7 @@ export function useDispatch() {
 
   const choose = (driver: DispatchDriver, via: Via, cash?: DriverCash) => {
     setNotice(null);
+    setFailure(null);
     setReason("");
     setReasonMissing(false);
     setConfirm({ driver, via, cash });
@@ -139,6 +145,7 @@ export function useDispatch() {
   const cancel = () => {
     if (running) return;
     setConfirm(null);
+    setFailure(null);
   };
 
   const send = async () => {
@@ -167,6 +174,7 @@ export function useDispatch() {
       setAttempts((all) => ({ ...all, [id]: made }));
     }
     setRunning(true);
+    setFailure(null);
     const result = await assign(client, attempt.key, attempt.body);
     setRunning(false);
     if (result.status === "unauthorized") {
@@ -192,10 +200,12 @@ export function useDispatch() {
               : "assigned";
       setNotice({ tone: "success", text: t(`result.${done}`, { name: confirm.driver.name }) });
     } else {
-      setNotice({
-        tone: "error",
-        text: t(`refusals.${refusalMessageKey(refusalKeyOf(result), leg)}`),
-      });
+      const text = t(`refusals.${refusalMessageKey(refusalKeyOf(result), leg)}`);
+      if (isFinal(result)) setNotice({ tone: "error", text });
+      else {
+        setNotice(null);
+        setFailure(text);
+      }
     }
     if (isFinal(result)) {
       // The order may have moved: read the queue and the drivers again, whatever the answer.
@@ -216,17 +226,20 @@ export function useDispatch() {
       : reload();
   const refreshAll = () => {
     setNotice(null);
+    setFailure(null);
     reload();
     setRound((n) => n + 1);
   };
   const selectOrder = (orderId: string) => {
     setConfirm(null);
+    setFailure(null);
     chooseDriver(null);
     go(select(filters, orderId));
   };
   /** An offer taken back, from the card of the unanswered offers. */
   const offerOutcome = (outcome: ParcelOutcome) => {
     setConfirm(null);
+    setFailure(null);
     setNotice({ tone: isDone(outcome) ? "success" : "error", text: outcomes(outcome) });
     setRound((n) => n + 1);
     reload();
@@ -264,7 +277,11 @@ export function useDispatch() {
     choose,
     cancel,
     send,
-    notice,
+    // The step is drawn for an open confirm on an order of the queue; without it the error has only the notice.
+    notice:
+      notice ??
+      (failure && !(confirm && selected) ? { tone: "error" as const, text: failure } : null),
+    failure,
     noticeRef,
     offerOutcome,
   };
