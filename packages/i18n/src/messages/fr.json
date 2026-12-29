@@ -2638,8 +2638,25 @@
             "notFound": "Une commande cochée n'existe plus. Désélectionnez tout et recommencez.",
             "forbidden": "Vous n'avez pas le droit d'imprimer ces étiquettes.",
             "unavailable": "Impossible d'imprimer les étiquettes. Réessayez."
-          }
-        }
+          },
+          "short": "Étiquettes",
+          "print": "Imprimer",
+          "close": "Retour"
+        },
+        "views": {
+          "inProgress": "En cours",
+          "toConfirm": "À confirmer",
+          "delivered": "Livrées",
+          "failed": "Échecs"
+        },
+        "viewsLabel": "Vues",
+        "dates": "Dates",
+        "datesRange": "<from></from> – <to></to>",
+        "datesFrom": "Depuis le <date></date>",
+        "datesTo": "Jusqu'au <date></date>",
+        "applyDates": "Appliquer",
+        "statusOne": "Statut : {state}",
+        "statusSeveral": "Statut ({count})"
       },
       "detail": {
         "back": "Commandes",
@@ -2762,6 +2779,35 @@
         "recurring": {
           "mark": "Commande récurrente",
           "open": "Commande récurrente : voir celles du client"
+        },
+        "labels": "Étiquettes",
+        "slip": "Bon",
+        "slipOf": "Bon de la commande {number}",
+        "callCustomer": "Appeler le client",
+        "callCustomerOf": "Appeler le client {name}, {phone}",
+        "steps": {
+          "label": "Avancement de la commande",
+          "created": "Créée",
+          "confirmed": "Confirmée",
+          "collected": "Collectée",
+          "delivering": "En livraison",
+          "delivered": "Livrée",
+          "state": {
+            "done": ", fait",
+            "current": ", en cours",
+            "failed": ", en échec",
+            "todo": ", à venir",
+            "late": ", en retard",
+            "skipped": ", non atteinte"
+          },
+          "promised": "Promise avant le <date></date>",
+          "late": "Délai dépassé de {hours, plural, =0 {<n>{minutes}</n> min} other {<n>{hours}</n> h <n>{mm}</n>}}",
+          "pickupFailed": "Échec de collecte",
+          "deliveryFailed": "Échec de livraison",
+          "canceled": "Annulée",
+          "returned": "Retournée",
+          "lost": "Perdue",
+          "partial": "Livrée en partie"
         }
       },
       "actions": {
@@ -2818,7 +2864,9 @@
           "submit": "Donner cette fenêtre",
           "busy": "Envoi…",
           "keep": "Retour"
-        }
+        },
+        "assign": "Affecter",
+        "decide": "Traiter l'échec"
       },
       "toConfirm": {
         "caption": "Commandes à confirmer",
@@ -3257,7 +3305,7 @@
         "callAria": "Appeler {name}",
         "phone": "Affecté par téléphone",
         "phoneAria": "Affecté par téléphone : {name}",
-        "orderNotInPage": "Cette commande n'est pas dans cette page de la file.",
+        "orderNotInPage": "Cette commande n'est pas sur cette page de la file : passez à la page suivante, ou filtrez par zone et offre. Elle n'y est plus si elle n'attend plus de livreur.",
         "clearSelection": "Effacer le choix",
         "forbidden": "Votre rôle ne peut pas voir les livreurs.",
         "cash": {
@@ -7861,7 +7909,8 @@
         "label": "Documents d'une seule personne.",
         "open": "Voir le dossier",
         "clear": "Voir tous les documents"
-      }
+      },
+      "filtersLabel": "Filtres des documents"
     },
     "rounds": {
       "create": "Créer une tournée",

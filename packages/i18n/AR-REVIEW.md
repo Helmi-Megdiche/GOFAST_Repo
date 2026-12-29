@@ -2331,7 +2331,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.drivers.notFound` | هذا الطلب لم يعد موجودًا. | Cette commande n'existe plus. | [ ] |
 | `backoffice.dispatch.drivers.offer` | اقتراح | Proposer | [ ] |
 | `backoffice.dispatch.drivers.offerAria` | اقتراح على {name} | Proposer à {name} | [ ] |
-| `backoffice.dispatch.drivers.orderNotInPage` | هذا الطلب ليس في هذه الصفحة من قائمة الانتظار. | Cette commande n'est pas dans cette page de la file. | [ ] |
+| `backoffice.dispatch.drivers.orderNotInPage` | هذا الطلب ليس في هذه الصفحة من قائمة الانتظار: انتقل إلى الصفحة التالية أو صفِّ حسب المنطقة والعرض. ولا يظهر فيها إن لم يعد ينتظر سائقًا. | Cette commande n'est pas sur cette page de la file : passez à la page suivante, ou filtrez par zone et offre. Elle n'y est plus si elle n'attend plus de livreur. | [ ] |
 | `backoffice.dispatch.drivers.phone` | تعيين عبر الهاتف | Affecté par téléphone | [ ] |
 | `backoffice.dispatch.drivers.phoneAria` | تعيين عبر الهاتف: {name} | Affecté par téléphone : {name} | [ ] |
 | `backoffice.dispatch.drivers.position` | آخر موقع: <date></date> | Dernière position : <date></date> | [ ] |
@@ -2525,6 +2525,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.documents.failure.forbidden` | ليست لديك صلاحية فتح هذه الوثيقة. | Vous n'avez pas le droit d'ouvrir ce document. | [ ] |
 | `backoffice.documents.failure.gone` | هذه الوثيقة لم تعد متاحة: سُحبت أو مُحيت. | Ce document n'est plus disponible : il a été retiré ou effacé. | [ ] |
 | `backoffice.documents.failure.unavailable` | خدمة الملفات لا تستجيب. أعد المحاولة بعد قليل. | Le service des fichiers ne répond pas. Réessayez dans un instant. | [ ] |
+| `backoffice.documents.filtersLabel` | تصفية الوثائق | Filtres des documents | [ ] |
 | `backoffice.documents.form.added` | أُضيفت الوثيقة. | Document ajouté. | [ ] |
 | `backoffice.documents.form.cancel` | إلغاء | Annuler | [ ] |
 | `backoffice.documents.form.change` | تغيير الملف | Changer de fichier | [ ] |
@@ -4099,6 +4100,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.notFound.body` | هذه الصفحة غير موجودة أو تم نقلها. | Cette page n'existe pas ou a été déplacée. | [ ] |
 | `backoffice.notFound.home` | العودة إلى الشاشة الرئيسية | Retour à l'accueil | [ ] |
 | `backoffice.notFound.title` | الصفحة غير موجودة | Page introuvable | [ ] |
+| `backoffice.orders.actions.assign` | تعيين | Affecter | [ ] |
 | `backoffice.orders.actions.cancel` | إلغاء الطلب | Annuler la commande | [ ] |
 | `backoffice.orders.actions.cancelDialog.applies` | مع رسوم الإلغاء | Avec frais d'annulation | [ ] |
 | `backoffice.orders.actions.cancelDialog.appliesText` | الرسوم المطبَّقة على هذا الطلب الآن. | Les frais qui s'appliquent maintenant à cette commande. | [ ] |
@@ -4120,6 +4122,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.actions.confirmDialog.submit` | تأكيد الطلب | Confirmer la commande | [ ] |
 | `backoffice.orders.actions.confirmDialog.text` | سيصبح الطلب «مؤكَّدًا» ويمكن إسناده إلى سائق. | La commande passera à « Confirmée » et pourra être affectée à un livreur. | [ ] |
 | `backoffice.orders.actions.confirmDialog.title` | تأكيد الطلب <code></code>؟ | Confirmer la commande <code></code> ? | [ ] |
+| `backoffice.orders.actions.decide` | معالجة التعذّر | Traiter l'échec | [ ] |
 | `backoffice.orders.actions.outcome.canceled` | تم إلغاء الطلب. | Commande annulée. | [ ] |
 | `backoffice.orders.actions.outcome.claimOnly` | تم استلام الطرد بالفعل: لم يعد الإلغاء ممكنًا، يلزم تقديم مطالبة. | Le colis est déjà collecté : l'annulation n'est plus possible, une réclamation est nécessaire. | [ ] |
 | `backoffice.orders.actions.outcome.confirmed` | تم تأكيد الطلب. | Commande confirmée. | [ ] |
@@ -4155,6 +4158,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.detail.byNoName.customer` | <date></date>، العميل | <date></date>, client | [ ] |
 | `backoffice.orders.detail.byNoName.driver` | <date></date>، السائق | <date></date>, livreur | [ ] |
 | `backoffice.orders.detail.byNoName.staff` | <date></date>، الفريق | <date></date>, équipe | [ ] |
+| `backoffice.orders.detail.callCustomer` | الاتصال بالحريف | Appeler le client | [ ] |
+| `backoffice.orders.detail.callCustomerOf` | الاتصال بالحريف {name}، {phone} | Appeler le client {name}, {phone} | [ ] |
 | `backoffice.orders.detail.cancelFee.applies` | رسوم الإلغاء: <amount></amount>. | Frais d'annulation : <amount></amount>. | [ ] |
 | `backoffice.orders.detail.cancelFee.backOfficeDecides` | الرسوم يقرّرها المكتب الإداري. | Frais à décider par le back-office. | [ ] |
 | `backoffice.orders.detail.cancelFee.none` | بلا رسوم. | Sans frais. | [ ] |
@@ -4183,6 +4188,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.detail.history` | السجل | Historique | [ ] |
 | `backoffice.orders.detail.holdReasons.latePayment` | على هذا العميل دفعة متأخرة: تحقّق قبل التأكيد. | Ce client a un paiement en retard : vérifiez avant de confirmer. | [ ] |
 | `backoffice.orders.detail.holdReasons.repeatedRefusals` | رُفضت مؤخرًا طلبات لهذا العميل عند التسليم: تحقّق قبل التأكيد. | Des commandes de ce client ont été refusées à la livraison récemment : vérifiez avant de confirmer. | [ ] |
+| `backoffice.orders.detail.labels` | الملصقات | Étiquettes | [ ] |
 | `backoffice.orders.detail.lineNotConfirmed` | قيد التأكيد | À confirmer | [ ] |
 | `backoffice.orders.detail.loading` | جارٍ تحميل الطلب… | Chargement de la commande… | [ ] |
 | `backoffice.orders.detail.notFound.text` | هذا الطلب غير موجود أو تمت إزالته. | Cette commande n'existe pas ou a été supprimée. | [ ] |
@@ -4228,7 +4234,29 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.detail.recurring.open` | طلب متكرر: عرض الطلبات المتكررة للعميل | Commande récurrente : voir celles du client | [ ] |
 | `backoffice.orders.detail.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `backoffice.orders.detail.service` | العرض | Offre | [ ] |
+| `backoffice.orders.detail.slip` | الوصل | Bon | [ ] |
+| `backoffice.orders.detail.slipOf` | الوصل الخاص بالطلب {number} | Bon de la commande {number} | [ ] |
 | `backoffice.orders.detail.slot` | الفترة: من <start></start> إلى <end></end> | Créneau : <start></start> à <end></end> | [ ] |
+| `backoffice.orders.detail.steps.canceled` | أُلغي | Annulée | [ ] |
+| `backoffice.orders.detail.steps.collected` | الاستلام | Collectée | [ ] |
+| `backoffice.orders.detail.steps.confirmed` | التأكيد | Confirmée | [ ] |
+| `backoffice.orders.detail.steps.created` | الإنشاء | Créée | [ ] |
+| `backoffice.orders.detail.steps.delivered` | التسليم | Livrée | [ ] |
+| `backoffice.orders.detail.steps.delivering` | قيد التوصيل | En livraison | [ ] |
+| `backoffice.orders.detail.steps.deliveryFailed` | تعذّر التوصيل | Échec de livraison | [ ] |
+| `backoffice.orders.detail.steps.label` | تقدّم الطلب | Avancement de la commande | [ ] |
+| `backoffice.orders.detail.steps.late` | تجاوز الأجل بـ {hours, plural, =0 {<n>{minutes}</n> دق} other {<n>{hours}</n> س <n>{mm}</n>}} | Délai dépassé de {hours, plural, =0 {<n>{minutes}</n> min} other {<n>{hours}</n> h <n>{mm}</n>}} | [ ] |
+| `backoffice.orders.detail.steps.lost` | ضاع | Perdue | [ ] |
+| `backoffice.orders.detail.steps.partial` | سُلّم جزئيًا | Livrée en partie | [ ] |
+| `backoffice.orders.detail.steps.pickupFailed` | تعذّر الاستلام | Échec de collecte | [ ] |
+| `backoffice.orders.detail.steps.promised` | موعود قبل <date></date> | Promise avant le <date></date> | [ ] |
+| `backoffice.orders.detail.steps.returned` | أُرجع | Retournée | [ ] |
+| `backoffice.orders.detail.steps.state.current` | ، جارٍ | , en cours | [ ] |
+| `backoffice.orders.detail.steps.state.done` | ، تمّ | , fait | [ ] |
+| `backoffice.orders.detail.steps.state.failed` | ، متعثّر | , en échec | [ ] |
+| `backoffice.orders.detail.steps.state.late` | ، متأخر | , en retard | [ ] |
+| `backoffice.orders.detail.steps.state.skipped` | ، لم يُبلغ | , non atteinte | [ ] |
+| `backoffice.orders.detail.steps.state.todo` | ، لاحقًا | , à venir | [ ] |
 | `backoffice.orders.detail.total` | المجموع بعد الضريبة | Total TTC | [ ] |
 | `backoffice.orders.detail.weightDeclared` | المصرّح: <weight></weight> | Déclaré : <weight></weight> | [ ] |
 | `backoffice.orders.detail.weightMeasured` | المقاس: <weight></weight> | Mesuré : <weight></weight> | [ ] |
@@ -4301,6 +4329,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.edit.unchangedOption` | بدون تغيير | Inchangé | [ ] |
 | `backoffice.orders.edit.yes` | نعم | Oui | [ ] |
 | `backoffice.orders.list.apply` | تصفية | Filtrer | [ ] |
+| `backoffice.orders.list.applyDates` | تطبيق | Appliquer | [ ] |
 | `backoffice.orders.list.caption` | قائمة الطلبات | Liste des commandes | [ ] |
 | `backoffice.orders.list.columns.cod` | عند الاستلام | Contre-remb. | [ ] |
 | `backoffice.orders.list.columns.code` | الرقم | Numéro | [ ] |
@@ -4311,6 +4340,10 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.list.columns.sender` | المرسل | Expéditeur | [ ] |
 | `backoffice.orders.list.columns.status` | الحالة | Statut | [ ] |
 | `backoffice.orders.list.columns.total` | المجموع بعد الضريبة | Total TTC | [ ] |
+| `backoffice.orders.list.dates` | التواريخ | Dates | [ ] |
+| `backoffice.orders.list.datesFrom` | منذ <date></date> | Depuis le <date></date> | [ ] |
+| `backoffice.orders.list.datesRange` | <from></from> – <to></to> | <from></from> – <to></to> | [ ] |
+| `backoffice.orders.list.datesTo` | إلى <date></date> | Jusqu'au <date></date> | [ ] |
 | `backoffice.orders.list.empty` | لا يوجد أي طلب يطابق هذه المعايير. | Aucune commande ne correspond à ces filtres. | [ ] |
 | `backoffice.orders.list.error` | تعذّر تحميل الطلبات. | Impossible de charger les commandes. | [ ] |
 | `backoffice.orders.list.export.busy` | جارٍ التصدير… | Export en cours… | [ ] |
@@ -4334,6 +4367,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.list.labels.busy` | جارٍ التحضير… | Préparation… | [ ] |
 | `backoffice.orders.list.labels.button` | طباعة الملصقات | Imprimer les étiquettes | [ ] |
 | `backoffice.orders.list.labels.clear` | إلغاء التحديد | Tout désélectionner | [ ] |
+| `backoffice.orders.list.labels.close` | رجوع | Retour | [ ] |
 | `backoffice.orders.list.labels.column` | التحديد | Sélection | [ ] |
 | `backoffice.orders.list.labels.errors.forbidden` | لا يحق لك طباعة هذه الملصقات. | Vous n'avez pas le droit d'imprimer ces étiquettes. | [ ] |
 | `backoffice.orders.list.labels.errors.notFound` | أحد الطلبات المحددة لم يعد موجودًا. ألغِ التحديد ثم حدّد من جديد. | Une commande cochée n'existe plus. Désélectionnez tout et recommencez. | [ ] |
@@ -4342,9 +4376,11 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.list.labels.format` | مقاس الملصقات | Format des étiquettes | [ ] |
 | `backoffice.orders.list.labels.limit` | بلغت الحد الأقصى: {max} طلبًا في كل طباعة. | Maximum atteint : {max} commandes par impression. | [ ] |
 | `backoffice.orders.list.labels.none` | حدّد أولًا الطلبات المراد طباعتها. | Cochez d'abord les commandes à imprimer. | [ ] |
+| `backoffice.orders.list.labels.print` | طباعة | Imprimer | [ ] |
 | `backoffice.orders.list.labels.selectOrder` | تحديد الطلب {number} | Sélectionner la commande {number} | [ ] |
 | `backoffice.orders.list.labels.selectPage` | تحديد طلبات هذه الصفحة | Sélectionner les commandes de cette page | [ ] |
 | `backoffice.orders.list.labels.selected` | {count, plural, zero {لا طلبات محددة} one {طلب واحد محدد} two {طلبان محددان} few {# طلبات محددة} many {# طلبًا محددًا} other {# طلب محدد}} | {count, plural, one {# commande sélectionnée} other {# commandes sélectionnées}} | [ ] |
+| `backoffice.orders.list.labels.short` | الملصقات | Étiquettes | [ ] |
 | `backoffice.orders.list.late` | متأخرة | En retard | [ ] |
 | `backoffice.orders.list.lateBy` | متأخرة {hours, plural, =0 {<n>−{minutes}</n> د} other {<n>−{hours}</n> س <n>{mm}</n> د}} | En retard −{hours, plural, =0 {<n>{minutes}</n> min} other {<n>{hours}</n> h <n>{mm}</n>}} | [ ] |
 | `backoffice.orders.list.loading` | جارٍ تحميل الطلبات… | Chargement des commandes… | [ ] |
@@ -4358,11 +4394,18 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.list.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `backoffice.orders.list.route` | {from} ← {to} | {from} → {to} | [ ] |
 | `backoffice.orders.list.statusLabel` | الحالة | Statut | [ ] |
+| `backoffice.orders.list.statusOne` | الحالة: {state} | Statut : {state} | [ ] |
+| `backoffice.orders.list.statusSeveral` | الحالة ({count}) | Statut ({count}) | [ ] |
 | `backoffice.orders.list.summary` | {count, plural, zero {لا طلبات في هذه الصفحة} one {طلب واحد في هذه الصفحة} two {طلبان في هذه الصفحة} few {# طلبات في هذه الصفحة} many {# طلبًا في هذه الصفحة} other {# طلب في هذه الصفحة}} · الصفحة {page} | {count, plural, one {# commande sur cette page} other {# commandes sur cette page}} · Page {page} | [ ] |
 | `backoffice.orders.list.to` | أُنشئت حتى | Créée jusqu'au | [ ] |
 | `backoffice.orders.list.tracking` | رقم التتبع | Numéro de suivi | [ ] |
 | `backoffice.orders.list.trackingInvalid` | الصيغة المطلوبة: FG-XXXX-XXXX. | Format attendu : FG-XXXX-XXXX. | [ ] |
 | `backoffice.orders.list.unassigned` | بلا سائق | Sans livreur | [ ] |
+| `backoffice.orders.list.views.delivered` | المسلَّمة | Livrées | [ ] |
+| `backoffice.orders.list.views.failed` | المتعثّرة | Échecs | [ ] |
+| `backoffice.orders.list.views.inProgress` | قيد التنفيذ | En cours | [ ] |
+| `backoffice.orders.list.views.toConfirm` | للتأكيد | À confirmer | [ ] |
+| `backoffice.orders.list.viewsLabel` | العروض | Vues | [ ] |
 | `backoffice.orders.list.zone` | المنطقة | Zone | [ ] |
 | `backoffice.orders.list.zoneAll` | كل المناطق | Toutes les zones | [ ] |
 | `backoffice.orders.list.zoneLoading` | جارٍ التحميل… | Chargement… | [ ] |

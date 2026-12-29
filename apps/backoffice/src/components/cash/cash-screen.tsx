@@ -47,6 +47,7 @@ import { useSession } from "../session";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { useNow } from "../claims/shared";
+import { FilterLine, FilterReset } from "../filter-line";
 import { CashPanel } from "./cash-panel";
 import { CashExportButton } from "./export-button";
 import { CashStatusBadge, CeilingMark } from "./cash-status";
@@ -335,29 +336,31 @@ function FilterBar({
   const t = useTranslations("backoffice.cash");
   const status = useTranslations("backoffice.cash.status");
   return (
-    <Card as="section" aria-label={t("filtersLabel")} className="flex flex-wrap items-center gap-2">
-      <div role="group" aria-label={t("statusLabel")} className="flex flex-wrap gap-2">
+    <FilterLine label={t("filtersLabel")}>
+      <div role="group" aria-label={t("statusLabel")} className="contents">
         {CASH_STATUSES.map((s) => (
           <Chip
             key={s}
+            className="px-2!"
             aria-pressed={filters.status.includes(s)}
             onClick={() => onChange(toggleStatus(filters, s))}
           >
             {status(s)}
           </Chip>
         ))}
-        <Chip aria-pressed={filters.late} onClick={() => onChange(toggleLate(filters))}>
+        <Chip
+          className="px-2!"
+          aria-pressed={filters.late}
+          onClick={() => onChange(toggleLate(filters))}
+        >
           {t("late")}
         </Chip>
       </div>
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        onClick={() => onChange(clearFilters(filters))}
-      >
-        {t("reset")}
-      </Button>
-    </Card>
+      {filters.status.length > 0 || filters.late ? (
+        <FilterReset iconOnly onReset={() => onChange(clearFilters(filters))}>
+          {t("reset")}
+        </FilterReset>
+      ) : null}
+    </FilterLine>
   );
 }

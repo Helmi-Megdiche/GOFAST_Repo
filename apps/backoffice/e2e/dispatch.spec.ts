@@ -530,6 +530,41 @@ test("DR08 Escape cancels the confirm step, but not while a request runs", async
   expect(api.unexpected).toEqual([]);
 });
 
+test("BO-06 A06 a refusal that arrives on another order names the order it is about", async ({
+  page,
+}) => {
+  await setup(page);
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/v1/dispatch/assignments", async (route) => {
+    await gate;
+    const reply = refused("offDuty");
+    await route.fulfill({
+      status: reply.status,
+      contentType: "application/json",
+      body: JSON.stringify(reply.body),
+    });
+  });
+  await open(page);
+  await page.getByRole("button", { name: "Proposer à Sami T." }).click();
+  await step(page).getByRole("button", { name: "Confirmer" }).click();
+  await page.getByRole("button", { name: "Voir les livreurs, commande FG-3WNA-9TZD" }).click();
+  await expect(page).toHaveURL(new RegExp(ORD_2));
+  release();
+  await expect(notice(page)).toContainText(fr.refusals.offDuty);
+  await expect(notice(page)).toContainText("FG-7K4M-2QXP");
+});
+
+test("BO-06 A06 an order that is not on this page of the queue: what to do", async ({ page }) => {
+  await setup(page);
+  await open(page, "/fr/dispatch?order=6f1d7c1e-0a52-4c0e-9b6a-1c1a1f5b9999");
+  await expect(
+    page.getByText(
+      "Cette commande n'est pas sur cette page de la file : passez à la page suivante, ou filtrez par zone et offre. Elle n'y est plus si elle n'attend plus de livreur.",
+    ),
+  ).toBeVisible();
+});
+
 test("BO-06 the drivers panel says when the order no longer waits (409) and when the read fails", async ({
   page,
 }) => {

@@ -6,7 +6,6 @@ import {
   Alert,
   Avatar,
   Badge,
-  Button,
   Card,
   KeyValue,
   Ltr,
@@ -23,20 +22,26 @@ import {
 import { FINAL_ORDER_STATES, formatKg, formatPhone, type ProofLevel } from "@fastgo/domain";
 import type { Locale } from "@fastgo/i18n";
 import { Link } from "@/i18n/navigation";
-import { canEdit } from "@/lib/edit-order";
 import { sameId } from "@/lib/live";
 import { canReadCustomerOrders } from "@/lib/customers";
 import { canReadCompany } from "@/lib/merchants";
 import { canOpen } from "@/lib/nav";
-import { canCancel, canConfirm, canceledFeeKey } from "@/lib/order-actions";
+import { canceledFeeKey } from "@/lib/order-actions";
 import { fetchOrder, type OrderDetail } from "@/lib/orders";
-import { canPrintLabels, isLabelPrintable, labelsHref } from "@/lib/parcels";
-import { LabelPrint } from "../label-print";
 import { DateTime, Money } from "../format";
-import { CancelDialog, ConfirmDialog, OutcomeNotice, useRole, type Outcome } from "./order-actions";
+import {
+  CancelDialog,
+  ConfirmDialog,
+  OutcomeNotice,
+  RescheduleDialog,
+  useRole,
+  type Outcome,
+} from "./order-actions";
+import { OrderHeaderActions, type OrderDialog } from "./order-header-actions";
+import { OrderStepLine } from "./order-step-line";
 import { DiscountTerm } from "./discount-term";
 import { OrderNotes, useNoteDraft, type NoteDraft } from "./order-notes";
-import { OrderStatusBadge } from "./order-status";
+import { LateMarker, OrderStatusBadge } from "./order-status";
 import { ForbiddenPage, Loading, ReadError } from "./read-states";
 import { useRead } from "./use-read";
 
@@ -54,8 +59,9 @@ const PROOF_TEXT = {
 /**
  * A03 (BO-03, DR03): one order. Both parties, the parcels with their states, the price lines, the driver of the active mission
  * (`staff`) and the history from `events`, with who made each step (`actor`). Not drawn, because the order does not carry them: the
- * driver's vehicle and cash. ZB7: the internal notes are their own read (order-notes.tsx). Lateness and assign are not on this page
- * either. 26c-2 adds Confirm (DR05) and Cancel (DR06), each with a dialog and one request.
+ * driver's vehicle and cash, and the small map (the order carries no point). ZB7: the internal notes are their own read
+ * (order-notes.tsx). 26c-2 adds Confirm (DR05) and Cancel (DR06), each with a dialog and one request. BO10: the step line
+ * (order-step-line.tsx) and the header buttons with one filled one (order-header-actions.tsx).
  */
 export function OrderDetailScreen({ id }: { id: string }) {
   // Nothing said or typed about one order is carried to another.
@@ -116,12 +122,8 @@ function Found({
   note: NoteDraft;
 }) {
   const t = useTranslations("backoffice.orders.detail");
-  const actions = useTranslations("backoffice.orders.actions");
-  const edit = useTranslations("backoffice.orders.edit");
-  const role = useRole();
-  const locale = useLocale() as Locale;
-  const printable = order.parcels.some(isLabelPrintable);
-  const [dialog, setDialog] = useState<"confirm" | "cancel" | null>(null);
+  const [dialog, setDialog] = useState<OrderDialog | null>(null);
+  const now = new Date();
   const offers = useTranslations("offers");
   const payments = useTranslations("order.review.payments");
   const lines = useTranslations("orders.detail.priceLines");
@@ -138,54 +140,18 @@ function Found({
       <PageHeader
         title={order.tracking_number}
         subtitle={t.rich("created", { date: () => <DateTime value={order.created_at} /> })}
-        actions={
-          // Aligned at the top: the hint under the label format must not move the other buttons.
-          <div className="flex flex-wrap items-start gap-2">
-            <span className="flex min-h-9 items-center">
-              <OrderStatusBadge status={order.status} />
-            </span>
+        titleAside={
+          <>
+            <OrderStatusBadge status={order.status} />
+            <LateMarker order={order} now={now} />
             {staff?.recurring_order ? (
               <RecurringMark customerId={staff.recurring_order.customer_record_id} />
             ) : null}
-            {role && canConfirm(role, order.status) ? (
-              <Button size="sm" onClick={() => setDialog("confirm")}>
-                {actions("confirm")}
-              </Button>
-            ) : null}
-            {role && canEdit(role, order.status) ? (
-              <Button
-                as={Link}
-                href={`/commandes/${order.id}/modifier`}
-                size="sm"
-                variant="secondary"
-              >
-                {edit("open")}
-              </Button>
-            ) : null}
-            {role && canPrintLabels(role) && printable ? (
-              <LabelPrint>
-                {(format) => (
-                  <Button
-                    as="a"
-                    size="sm"
-                    variant="secondary"
-                    href={labelsHref(order.id, locale, format)}
-                    download
-                    aria-label={t("printLabelsOf", { number: order.tracking_number })}
-                  >
-                    {t("printLabels")}
-                  </Button>
-                )}
-              </LabelPrint>
-            ) : null}
-            {role && canCancel(role, order.status, order.cancel_option.option) ? (
-              <Button size="sm" variant="danger" onClick={() => setDialog("cancel")}>
-                {actions("cancel")}
-              </Button>
-            ) : null}
-          </div>
+          </>
         }
+        actions={<OrderHeaderActions order={order} onOpen={setDialog} />}
       />
+      <OrderStepLine order={order} now={now} />
       <ConfirmDialog
         order={order}
         open={dialog === "confirm"}
@@ -198,6 +164,14 @@ function Found({
         onClose={() => setDialog(null)}
         onOutcome={onOutcome}
       />
+      {dialog === "reschedule" ? (
+        <RescheduleDialog
+          order={order}
+          open
+          onClose={() => setDialog(null)}
+          onOutcome={onOutcome}
+        />
+      ) : null}
       {order.address_unconfirmed ? <Alert tone="warning">{t("addressUnconfirmed")}</Alert> : null}
       {order.status === "received" && order.staff?.hold_reasons.length ? (
         <Alert tone="warning">

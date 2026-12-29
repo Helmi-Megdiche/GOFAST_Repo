@@ -43,6 +43,7 @@ import {
 } from "@/lib/documents";
 import { isShellRole, type ShellRole } from "@/lib/nav";
 import { ConfirmDialog } from "../confirm-dialog";
+import { FilterLine } from "../filter-line";
 import { FileTile } from "../file-tile";
 import { DateOnly, DateTime, Name } from "../format";
 import { MoreFooter, usePagedList } from "../list";
@@ -131,8 +132,8 @@ function Documents({ role }: { role: ShellRole }) {
       {done ? (
         <Alert tone="success">{t(done === "added" ? "form.added" : "removal.done")}</Alert>
       ) : null}
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="relative w-full max-w-md">
+      <FilterLine label={t("filtersLabel")}>
+        <div className="relative w-full sm:w-56">
           <Icon
             name="search"
             size="sm"
@@ -145,11 +146,12 @@ function Documents({ role }: { role: ShellRole }) {
             value={field.text}
             maxLength={DOCUMENT_SEARCH_MAX}
             autoComplete="off"
-            className="ps-10"
+            className="h-9! ps-10 text-xs!"
             onChange={(e) => field.type(e.target.value)}
           />
         </div>
         <ViewChips
+          inLine
           label={t("viewsLabel")}
           views={chipsFor(role)}
           current={filters.view}
@@ -158,7 +160,7 @@ function Documents({ role }: { role: ShellRole }) {
             go({ ...filters, q: field.settle(), view });
           }}
         />
-      </div>
+      </FilterLine>
       {filters.vehicle ? (
         <Alert tone="info">
           <span className="flex flex-wrap gap-x-4 gap-y-1">

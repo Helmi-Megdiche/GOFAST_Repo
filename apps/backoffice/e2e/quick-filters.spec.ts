@@ -16,6 +16,7 @@ import { ITEMS as ORDERS, ZONE_BARDO, catalogHandler } from "./orders-fixtures";
 import { pricingApi } from "./pricing-fixtures";
 import { DAY, summary, LAC, MARSA } from "./rounds-fixtures";
 import { onToday } from "./today";
+import { openDates, openStates } from "./filter-menus";
 
 // #554: a filter picked before the page change of the one before it has ended. Both must be kept, on every screen that holds more than
 // one filter in its address, and a click made right after typing in a search must win over the search.
@@ -73,12 +74,14 @@ const CASES: Case[] = [
         orders: { status: 200, body: { items: ORDERS, next_cursor: null } },
       }),
     pick: async (page) => {
+      await openStates(page);
       await button(page, "Reçue").click();
       await button(page, "Livrée").click();
       await button(page, "En retard").click();
     },
     search: "?status=received&status=delivered&late=1",
     shows: async (page) => {
+      await openStates(page);
       await pressed(page, "Reçue");
       await pressed(page, "Livrée");
       await pressed(page, "En retard");
@@ -387,6 +390,7 @@ test("#554 the same filters asked twice are one page to go back through", async 
     orders: { status: 200, body: { items: ORDERS, next_cursor: null } },
   });
   await page.goto("/fr/commandes");
+  await openDates(page);
   await field(page, "Créée à partir du").fill("2026-12-01");
   await button(page, "Filtrer").click();
   await expect(page).toHaveURL(/\?from=2026-12-01$/);
