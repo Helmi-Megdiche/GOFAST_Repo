@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useTranslations } from "next-intl";
-import { Alert, Button, Ltr } from "@fastgo/ui";
+import { Button, Ltr } from "@fastgo/ui";
 import { select } from "@/lib/dispatch-filters";
 import { Loading } from "../../orders/read-states";
 import { AutoChoicesSection } from "../auto-choices";
@@ -10,6 +10,7 @@ import { ConfirmPanel } from "../confirm-panel";
 import { OnDutyList } from "../map/on-duty-list";
 import { OffersCard } from "../offers-card";
 import type { Dispatch } from "../use-dispatch";
+import { NoticeSlot } from "./notice-slot";
 import { Suggestions } from "./suggestions";
 
 /**
@@ -19,15 +20,19 @@ import { Suggestions } from "./suggestions";
 export function SuggestionsColumn({
   d,
   opened,
+  wide,
   onChooseDriver,
 }: {
   d: Dispatch;
+  /** Three columns: the notice stands here. Below, it stands under the head (`ColumnsView`). */
+  wide: boolean;
   /** Changes when the column must take the focus (an order opened from the queue). */
   opened: number;
   onChooseDriver: (driverId: string | null) => void;
 }) {
   const t = useTranslations("backoffice.dispatch");
   const panel = useRef<HTMLElement>(null);
+  const step = useRef<HTMLDivElement>(null);
   const {
     filters,
     selected,
@@ -60,6 +65,12 @@ export function SuggestionsColumn({
   useEffect(() => {
     if (panel.current) panel.current.scrollTop = 0;
   }, [filters.order]);
+
+  // The step focuses its Cancel button, at its end: a tall one (an approval) is then brought back to its start.
+  useEffect(() => {
+    step.current?.querySelector("h3")?.scrollIntoView({ block: "nearest" });
+    // A new step only: typing a reason does not move the column.
+  }, [confirm]);
 
   const content = () => {
     if (!canAssign || !filters.order)
@@ -114,16 +125,9 @@ export function SuggestionsColumn({
           </p>
         ) : null}
       </div>
-      <div
-        ref={noticeRef}
-        tabIndex={-1}
-        aria-live="polite"
-        className="outline-offset-2 empty:-mt-3 focus-visible:outline-2"
-      >
-        {notice ? <Alert tone={notice.tone}>{notice.text}</Alert> : null}
-      </div>
+      {wide ? <NoticeSlot noticeRef={noticeRef} notice={notice} /> : null}
       {confirm && selected ? (
-        <div className="shrink-0">
+        <div ref={step} className="shrink-0">
           <ConfirmPanel
             confirm={confirm}
             leg={selected.leg}

@@ -7,6 +7,7 @@ import { PauseBand } from "../auto-pause";
 import { LazyMapCard, MapPlaceholder } from "../map/lazy-map-card";
 import type { Dispatch } from "../use-dispatch";
 import { Head } from "./head";
+import { NoticeSlot } from "./notice-slot";
 import { QueueColumn } from "./queue-column";
 import { SuggestionsColumn } from "./suggestions-column";
 
@@ -36,6 +37,7 @@ export function ColumnsView({ d }: { d: Dispatch }) {
   const [mapOpen, setMapOpen] = useState(false);
   // Bumped when the dispatcher opens an order and the suggestions have to take the focus.
   const [opened, setOpened] = useState(0);
+  const { noticeRef, notice } = d;
 
   const chooseDriver = (id: string | null) => {
     d.chooseDriver(id);
@@ -67,6 +69,7 @@ export function ColumnsView({ d }: { d: Dispatch }) {
   return (
     <div data-dispatch-columns className="flex min-w-0 flex-col gap-3 lg:min-h-0 lg:flex-1">
       <Head d={d} />
+      {wide ? null : <NoticeSlot noticeRef={noticeRef} notice={notice} />}
       {d.autoPause.pause ? (
         <PauseBand
           compact
@@ -91,7 +94,7 @@ export function ColumnsView({ d }: { d: Dispatch }) {
       <div className="grid items-start gap-4 sm:grid-cols-[20rem_minmax(0,1fr)] lg:min-h-96 lg:flex-1 lg:grid-cols-[20rem_minmax(0,1fr)_20rem] lg:grid-rows-[minmax(0,1fr)] lg:items-stretch">
         <QueueColumn d={d} onOpen={open} />
         {wide ? <div className="min-h-0 min-w-0">{map}</div> : null}
-        <SuggestionsColumn d={d} opened={opened} onChooseDriver={chooseDriver} />
+        <SuggestionsColumn d={d} wide={wide} opened={opened} onChooseDriver={chooseDriver} />
       </div>
     </div>
   );
