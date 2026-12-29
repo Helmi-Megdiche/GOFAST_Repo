@@ -3,13 +3,20 @@
 import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Icon } from "@fastgo/ui";
-import { Link } from "@/i18n/navigation";
+import { Link, usePathname } from "@/i18n/navigation";
 import { searchTarget, type SearchScope } from "@/lib/top-search";
 
 /** The search of the top bar (A01): Enter opens the list that answers. */
 export function TopSearch({ scope }: { scope: NonNullable<SearchScope> }) {
   const t = useTranslations("backoffice.shell.search");
+  const pathname = usePathname();
   const [text, setText] = useState("");
+  // Another page: the search is done. The field itself stays, and the focus with it.
+  const [page, setPage] = useState(pathname);
+  if (page !== pathname) {
+    setPage(pathname);
+    setText("");
+  }
   const link = useRef<HTMLAnchorElement>(null);
   const target = searchTarget(text, scope);
   return (

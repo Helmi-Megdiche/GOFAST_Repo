@@ -97,7 +97,7 @@ export function AppShell({
             !scope && !alerted && "max-md:hidden",
           )}
         >
-          {scope ? <TopSearch key={pathname} scope={scope} /> : null}
+          {scope ? <TopSearch scope={scope} /> : null}
           <div className="ms-auto flex flex-none items-center gap-2">
             {role !== "hr" && canCreateOrder(role) ? (
               <Button

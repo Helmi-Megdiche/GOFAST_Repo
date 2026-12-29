@@ -15,6 +15,7 @@ test("BO2 a tracking number opens the orders, a name opens the customers", async
   await search(page).press("Enter");
   await expect(page).toHaveURL(/\/fr\/commandes\?tracking=FG-7K4M-2QXP$/);
   await expect(search(page)).toHaveValue("");
+  await expect(search(page)).toBeFocused();
   await search(page).fill("Amel");
   await search(page).press("Enter");
   await expect(page).toHaveURL(/\/fr\/clients\?q=Amel$/);
