@@ -47,8 +47,8 @@ const Env = z.object({
   DB_WORKER_STATEMENT_TIMEOUT_MS: z.coerce.number().int().min(0).default(60000),
   AUTH_SECRET: z.string().min(32).optional(),
   /** T60: `backoffice` = the api and ws let staff in by the VPN and the SSH tunnel only (the door Caddy names, http/door.ts).
-   * `any` for a laptop and the tests. */
-  STAFF_ACCESS: z.enum(["any", "backoffice"]).default("any"),
+   * `any` for a laptop and the tests, refused in production. Unset: `staffDoor`. */
+  STAFF_ACCESS: z.enum(["any", "backoffice"]).optional(),
   /** Origins that may write with a session cookie (CSRF). Comma separated, e.g. https://gofast.tn. */
   ALLOWED_ORIGINS: z.string().default(""),
   /** The key of the second-factor secrets (T60): 32 bytes in base64. Required in production; a fake one lives in `.env.example`. */
@@ -129,6 +129,16 @@ export const EXAMPLE_ALTCHA_HMAC_KEY = "fake-altcha-hmac-key-change-me-012345678
 export const EXAMPLE_S3_SECRET_KEY = "fakesecretkey-change-me";
 /** XA4: the bytes 32 to 63, the example WEBHOOK_SECRET_KEY, refused by production like the others. */
 export const EXAMPLE_WEBHOOK_SECRET_KEY = "ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8=";
+/** GH-736: the example AUTH_SECRETs, of apps/api/.env.example and of the env examples of infra/compose. */
+export const EXAMPLE_AUTH_SECRETS = [
+  "fake-local-secret-change-me-0123456789",
+  "fake-auth-secret-at-least-32-characters-long",
+];
+
+/** GH-736 (T60): an unset STAFF_ACCESS closes the public doors to staff in production and nowhere else. */
+export function staffDoor(set: StaffAccess | undefined, nodeEnv: Config["nodeEnv"]): StaffAccess {
+  return set ?? (nodeEnv === "production" ? "backoffice" : "any");
+}
 
 export type Config = {
   /** INV8 (FIN-03): TTN. `off` starts no loop; `fake` is an in-memory TTN. `sendFrom` and `sellerTaxId` are set when the mode is not `off`. */
@@ -302,6 +312,16 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       "Invalid environment: S3_SECRET_KEY is the example key of .env.example: set a real one (GH-27)",
     );
   }
+  if (e.NODE_ENV === "production" && EXAMPLE_AUTH_SECRETS.includes(e.AUTH_SECRET ?? "")) {
+    throw new Error(
+      "Invalid environment: AUTH_SECRET is the example value of the env files: set a real one (GH-736)",
+    );
+  }
+  if (e.NODE_ENV === "production" && e.STAFF_ACCESS === "any") {
+    throw new Error(
+      "Invalid environment: STAFF_ACCESS=any lets staff in from the public sites and is refused in production (T60): remove it or set backoffice",
+    );
+  }
   for (const name of ["PUBLIC_WEB_URL", "PUBLIC_BACKOFFICE_URL"] as const) {
     const value = e[name];
     // compose passes an unset variable as an empty string: the same as unset.
@@ -427,7 +447,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     redisUrl: e.REDIS_URL,
     authSecret: e.AUTH_SECRET,
     allowedOrigins,
-    staffAccess: e.STAFF_ACCESS,
+    staffAccess: staffDoor(e.STAFF_ACCESS, e.NODE_ENV),
     totpKey,
     webhookSecretKey,
     publicWebUrl: e.PUBLIC_WEB_URL,

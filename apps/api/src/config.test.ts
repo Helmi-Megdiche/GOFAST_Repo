@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   EXAMPLE_ALTCHA_HMAC_KEY,
+  EXAMPLE_AUTH_SECRETS,
   EXAMPLE_S3_SECRET_KEY,
   loadConfig,
   requireEmail,
@@ -9,6 +10,7 @@ import {
   requireContact,
   requireScanner,
   requireBackofficeUrl,
+  staffDoor,
 } from "./config.ts";
 
 describe("loadConfig", () => {
@@ -520,5 +522,39 @@ describe("R904: the SMS settings", () => {
         ALLOWED_ORIGINS: "https://gofast.example",
       }),
     ).toThrow(/SMS_PROVIDER=textbee is for tests only/);
+  });
+});
+
+describe("GH-736: production and a missing or example setting", () => {
+  // every refusal above this one passes; the next one is the fake SMS sender
+  const prod = {
+    NODE_ENV: "production",
+    ALLOWED_ORIGINS: "https://gofast.example",
+    TOTP_KEY: Buffer.alloc(32, 5).toString("base64"),
+  } as const;
+
+  it("T60: unset STAFF_ACCESS is backoffice in production and any elsewhere", () => {
+    // no production start succeeds today (no SMS provider), so the value is read from the refusals: unset passes to the next one
+    expect(() => loadConfig(prod)).toThrow(/SMS_PROVIDER/);
+    expect(staffDoor(undefined, "production")).toBe("backoffice");
+    expect(staffDoor("backoffice", "production")).toBe("backoffice");
+    expect(staffDoor(undefined, "development")).toBe("any");
+    expect(staffDoor(undefined, "test")).toBe("any");
+    expect(staffDoor("any", "development")).toBe("any");
+    expect(loadConfig({ NODE_ENV: "test" }).staffAccess).toBe("any");
+  });
+
+  it("T60: production refuses STAFF_ACCESS=any", () => {
+    expect(() => loadConfig({ ...prod, STAFF_ACCESS: "any" })).toThrow(
+      "Invalid environment: STAFF_ACCESS=any lets staff in from the public sites and is refused in production",
+    );
+    expect(() => loadConfig({ ...prod, STAFF_ACCESS: "backoffice" })).toThrow(/SMS_PROVIDER/);
+  });
+
+  it.each(EXAMPLE_AUTH_SECRETS)("production refuses the example AUTH_SECRET %s", (secret) => {
+    expect(() => loadConfig({ ...prod, AUTH_SECRET: secret })).toThrow(/AUTH_SECRET.*example/);
+    // CONTROL: another secret passes, and development takes the example
+    expect(() => loadConfig({ ...prod, AUTH_SECRET: "s".repeat(40) })).toThrow(/SMS_PROVIDER/);
+    expect(loadConfig({ AUTH_SECRET: secret }).authSecret).toBe(secret);
   });
 });

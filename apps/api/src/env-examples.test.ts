@@ -4,6 +4,7 @@ import { basename, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   EXAMPLE_ALTCHA_HMAC_KEY,
+  EXAMPLE_AUTH_SECRETS,
   EXAMPLE_S3_SECRET_KEY,
   EXAMPLE_WEBHOOK_SECRET_KEY,
 } from "./config.ts";
@@ -65,5 +66,13 @@ describe("GH-27 (RV-27): the contact form's secrets in every tracked .env*.examp
     const found = settings(name);
     expect(found).toHaveLength(files);
     expect(found.filter((f) => !f.endsWith(`: ${fake}`))).toEqual([]);
+  });
+
+  it("GH-736: AUTH_SECRET is, wherever it is set, one of the example values production refuses", () => {
+    const found = settings("AUTH_SECRET");
+    // .env.example of the api and of compose, the staging example
+    expect(found).toHaveLength(3);
+    const refused = (f: string) => EXAMPLE_AUTH_SECRETS.some((s) => f.endsWith(`: ${s}`));
+    expect(found.filter((f) => !refused(f))).toEqual([]);
   });
 });
