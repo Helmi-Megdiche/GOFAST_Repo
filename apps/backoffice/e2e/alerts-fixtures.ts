@@ -33,10 +33,12 @@ export type AlertStore = {
   pageSize: number;
   /** PATCH answers this instead of doing it. */
   refuse: { status: number; body: unknown } | null;
+  /** PATCH of this id answers this instead: a refusal, or a cut connection. */
+  answers: Record<string, { status: number; body: unknown } | "abort">;
 };
 
 export function alertStore(alerts: StaffAlert[] = [], pageSize = 50) {
-  const store: AlertStore = { alerts, pageSize, refuse: null };
+  const store: AlertStore = { alerts, pageSize, refuse: null, answers: {} };
   const handler = (call: Call) => {
     if (call.method === "GET" && call.path === "/v1/alerts") {
       const query = new URLSearchParams(call.search);
@@ -59,6 +61,7 @@ export function alertStore(alerts: StaffAlert[] = [], pageSize = 50) {
     const id = /^\/v1\/alerts\/([^/]+)$/.exec(call.path)?.[1];
     if (call.method === "PATCH" && id) {
       if (store.refuse) return store.refuse;
+      if (store.answers[id]) return store.answers[id];
       const alert = store.alerts.find((a) => a.id === id);
       if (!alert) return { status: 404, body: {} };
       const handled = (call.body as { handled: boolean }).handled;
