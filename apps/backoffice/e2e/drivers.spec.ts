@@ -107,7 +107,7 @@ for (const role of READ_ROLES) {
     const { api } = await open(page, role, D_SAMI);
     await expect(page.locator("main h1")).toHaveText("Sami T.");
     await expect(page.getByText("Les Berges du Lac, Tunis")).toBeVisible();
-    await expect(page.locator("main")).toContainText("ne peut pas être assigné (R302)");
+    await expect(page.locator("main")).toContainText("ne peut pas être assigné.");
     await expect(page.locator("main form")).toHaveCount(0);
     await expect(page.getByRole("button", { name: /Enregistrer|Révoquer/ })).toHaveCount(0);
     await expect(page.getByText("Samsung A15")).toHaveCount(0);
@@ -270,7 +270,7 @@ test("BO-11 DR19 R302 a driver never set up shows missing papers, no zone and an
 test("BO-11 DR19 a driver whose papers are up to date has no blocking notice", async ({ page }) => {
   await open(page, "management", READY.driver_id);
   await expect(page.locator("main h1")).toHaveText("Youssef K.");
-  await expect(page.locator("main")).not.toContainText("R302");
+  await expect(page.locator("main")).not.toContainText("ne peut pas être assigné");
 });
 
 for (const role of WRITE_ROLES) {
@@ -525,6 +525,7 @@ for (const role of WRITE_ROLES) {
     await expect(page.getByText(/le livreur passera hors service/)).toBeVisible();
     // Nothing is sent until the confirmation.
     expect(api.calls.filter((c) => c.method === "DELETE")).toEqual([]);
+    await expect(page.getByRole("button", { name: "Oui, révoquer" })).toHaveClass(/border-danger/);
     await page.getByRole("button", { name: "Oui, révoquer" }).click();
     await expect(page.getByText("Téléphone révoqué. Le livreur est hors service.")).toBeVisible();
     await expect(
@@ -1720,7 +1721,7 @@ test("ZB3 BO-11 DR19 the closed list is in the address, from page one, without t
   const { api } = await open(page, "logistics", null, { drivers: [...DRIVERS, GONE] });
   await expect(page.getByRole("link", { name: "Sami T." })).toBeVisible();
   await expect(page.getByRole("link", { name: "Karim R." })).toHaveCount(0);
-  await page.getByRole("tab", { name: "Accès fermés" }).click();
+  await page.getByRole("button", { name: "Accès fermés" }).click();
   await expect(page).toHaveURL(/\/fr\/livreurs\?acces=fermes$/);
   await expect(page.getByRole("link", { name: "Karim R." })).toBeVisible();
   await expect(page.getByRole("link", { name: "Sami T." })).toHaveCount(0);
@@ -1730,14 +1731,14 @@ test("ZB3 BO-11 DR19 the closed list is in the address, from page one, without t
   expect(last.search).toBe("?limit=20&closed=true");
   await page.reload();
   await expect(page.getByRole("link", { name: "Karim R." })).toBeVisible();
-  await page.getByRole("tab", { name: "Actifs" }).click();
+  await page.getByRole("button", { name: "Actifs" }).click();
   await expect(page).toHaveURL(/\/fr\/livreurs$/);
   await expect(page.getByRole("link", { name: "Sami T." })).toBeVisible();
 });
 
 test("ZB3 BO-11 DR19 an empty closed list says so", async ({ page }) => {
   await open(page, "logistics", null);
-  await page.getByRole("tab", { name: "Accès fermés" }).click();
+  await page.getByRole("button", { name: "Accès fermés" }).click();
   await expect(page.getByText("Aucun accès fermé.")).toBeVisible();
 });
 
@@ -1801,6 +1802,9 @@ test("WA5 DR19 the second way is offered only after a refusal; Escape and Annule
   await page.keyboard.press("Escape");
   await expect(giveUpButton(page)).toBeFocused();
   await giveUpButton(page).click();
+  await expect(confirm.getByRole("button", { name: "Oui, fermer l'accès" })).toHaveClass(
+    /border-danger/,
+  );
   await confirm.getByRole("button", { name: "Oui, fermer l'accès" }).click();
   await expect(confirm).toContainText("Indiquez le motif.");
   await confirm.getByRole("button", { name: "Annuler" }).click();

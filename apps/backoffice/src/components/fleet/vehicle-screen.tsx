@@ -355,7 +355,7 @@ function ServiceCard({
       </h2>
       {vehicle.in_service ? (
         <Button
-          variant="secondary"
+          variant="danger"
           onClick={() => {
             onActivity();
             setConfirming(true);
@@ -373,6 +373,7 @@ function ServiceCard({
         </>
       )}
       <ConfirmDialog
+        destructive
         open={confirming}
         title={t("retire.title")}
         confirm={t("retire.confirm")}

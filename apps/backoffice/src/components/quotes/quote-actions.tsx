@@ -49,7 +49,7 @@ export function QuoteActions({
   const prepares = canPrepareQuote(role);
   const approves = may.approve && canApproveQuote(role);
   const own = state.phase === "ready" && state.me?.account_id === quote.created_by;
-  const ask = (next: Ask, label: string, variant?: "secondary" | "ghost") => (
+  const ask = (next: Ask, label: string, variant?: "secondary" | "danger") => (
     <Button variant={variant} onClick={() => setAsked(next)}>
       {label}
     </Button>
@@ -87,7 +87,7 @@ export function QuoteActions({
       {prepares ? (
         <>
           {may.accept ? ask("accept", t("accept")) : null}
-          {may.refuse ? ask("refuse", t("refuse"), "secondary") : null}
+          {may.refuse ? ask("refuse", t("refuse"), "danger") : null}
           {may.contract ? ask("contract", t("contract")) : null}
         </>
       ) : null}
@@ -107,7 +107,7 @@ export function QuoteActions({
       ) : null}
       {prepares ? (
         <>
-          {may.withdraw ? ask("withdraw", t("withdraw"), "ghost") : null}
+          {may.withdraw ? ask("withdraw", t("withdraw"), "danger") : null}
           <Button as={Link} variant="secondary" href={`/contrats/devis/nouveau?modele=${quote.id}`}>
             {t("again")}
           </Button>
@@ -179,6 +179,7 @@ function StepDialog({
   }
   return (
     <ConfirmDialog
+      destructive={step === "refuse" || step === "withdraw"}
       open
       title={t(`${step}.title`)}
       confirm={t(`${step}.confirm`)}

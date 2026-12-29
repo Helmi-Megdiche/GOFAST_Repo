@@ -3554,7 +3554,7 @@
         "error": "Impossible de charger les livreurs.",
         "retry": "Réessayer",
         "empty": "Aucun livreur pour le moment.",
-        "notice": "Un livreur dont l'assurance ou la visite technique est expirée ou manquante ne peut pas recevoir de mission (R302).",
+        "notice": "Un livreur dont l'assurance ou la visite technique est expirée ou manquante ne peut pas recevoir de mission.",
         "columns": {
           "name": "Livreur",
           "phone": "Téléphone",
@@ -3633,7 +3633,7 @@
         "insurance": "Assurance",
         "inspection": "Visite technique",
         "until": "Valable jusqu'au <date></date>",
-        "blocked": "Assurance ou visite technique expirée ou manquante : ce livreur ne peut pas être assigné (R302).",
+        "blocked": "Assurance ou visite technique expirée ou manquante : ce livreur ne peut pas être assigné.",
         "saved": "Fiche enregistrée.",
         "edit": {
           "title": "Modifier la fiche",
@@ -4071,14 +4071,16 @@
       },
       "handle": {
         "title": "À traiter maintenant",
-        "unassigned": "Commandes sans livreur",
-        "unassignedSince": "La plus ancienne attend depuis <date></date>",
-        "incidents": "Incidents ouverts",
-        "unconfirmed": "Commandes à confirmer depuis trop longtemps",
-        "claims": "Réclamations critiques",
-        "open": "Ouvrir",
-        "openFor": "Ouvrir : {label}",
-        "alerts": "{count, plural, one {<n>#</n> alerte} other {<n>#</n> alertes}}"
+        "unassigned": "{count, plural, one {<b>#</b> commande sans livreur} other {<b>#</b> commandes sans livreur}}",
+        "incidents": "{count, plural, one {<b>#</b> incident ouvert} other {<b>#</b> incidents ouverts}}",
+        "unconfirmed": "{count, plural, one {<b>#</b> à confirmer depuis trop longtemps} other {<b>#</b> à confirmer depuis trop longtemps}}",
+        "claims": "{count, plural, one {<b>#</b> réclamation critique} other {<b>#</b> réclamations critiques}}",
+        "alerts": "{count, plural, one {<n>#</n> alerte} other {<n>#</n> alertes}}",
+        "calm": "Rien à traiter pour le moment.",
+        "calmKnown": "Rien à traiter parmi les compteurs disponibles.",
+        "unconfirmedUnknown": "Commandes à confirmer depuis trop longtemps : pas encore disponible.",
+        "claimsUnknown": "Réclamations critiques : pas encore disponible.",
+        "since": "depuis {hours, plural, =0 {<n>{minutes}</n> min} other {<n>{hours}</n> h <n>{mm}</n>}}"
       },
       "counts": {
         "title": "Activité",
@@ -4102,7 +4104,9 @@
         "chart": "Commandes créées par heure, aujourd'hui et la semaine dernière",
         "table": "Voir les chiffres heure par heure",
         "hour": "Heure",
-        "future": "À venir"
+        "future": "À venir",
+        "now": "Heure en cours à Tunis : <time></time>",
+        "nowRow": "(heure en cours)"
       },
       "drivers": {
         "title": "Livreurs",
@@ -4137,7 +4141,12 @@
         "left": "Reste {hours, plural, =0 {<n>{minutes}</n> min} other {<n>{hours}</n> h <n>{mm}</n>}}",
         "noPromise": "Pas encore d'échéance",
         "noDriver": "Sans livreur",
-        "assign": "Affecter un livreur"
+        "assign": "Affecter un livreur",
+        "action": "Action",
+        "open": "Ouvrir",
+        "openOrder": "Ouvrir la commande {code}",
+        "confirm": "Confirmer",
+        "confirmOrder": "Confirmer la commande {code}"
       }
     },
     "cash": {
@@ -6670,7 +6679,8 @@
           "forbidden": "Votre rôle n'a pas le droit d'effectuer cette action.",
           "invalid": "Les informations envoyées ne sont pas valides.",
           "unavailable": "Le service ne répond pas. Réessayez."
-        }
+        },
+        "ask": "Demander un changement"
       },
       "promos": {
         "title": "Codes promo",
@@ -6842,8 +6852,8 @@
       "lastChange": "Modifié le <date></date>",
       "initial": "Valeur de départ",
       "waiting": "Demande en attente : <value></value>",
-      "ask": "Demander un changement",
-      "askOf": "Demander un changement : {name}",
+      "ask": "Modifier",
+      "askOf": "Modifier : {name}",
       "off": "Désactivé",
       "loading": "Chargement des paramètres…",
       "error": "Impossible de charger les paramètres.",
@@ -7725,8 +7735,7 @@
       "allKinds": "Tous les types",
       "today": "Aujourd'hui",
       "yesterday": "Hier",
-      "meta": "<time></time> · <rule></rule>",
-      "metaDriver": "<time></time> · <driver></driver> · <rule></rule>",
+      "metaDriver": "<time></time> · <driver></driver>",
       "handledBy": "Traitée par <name></name>, <time></time>",
       "settledItself": "Réglée d'elle-même, <time></time>",
       "handle": "Marquer comme traitée",

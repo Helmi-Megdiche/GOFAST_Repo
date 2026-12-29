@@ -59,7 +59,6 @@ export function AlertRow({
   const family = FAMILY[alertFamily(alert.kind)];
   const target = role ? alertTarget({ ...alert, driver_id: alert.driver?.id ?? null }, role) : null;
   const time = () => <DateTime value={alert.created_at} style="time" />;
-  const rule = () => <Ltr mono>{alert.rule}</Ltr>;
   // The day is the group's; the time of the handling alone would mislead on another day.
   const handledTime = () => (
     <DateTime
@@ -95,10 +94,9 @@ export function AlertRow({
             {alert.driver
               ? t.rich("metaDriver", {
                   time,
-                  rule,
                   driver: () => <Name>{alert.driver!.name}</Name>,
                 })
-              : t.rich("meta", { time, rule })}
+              : time()}
           </p>
           {!open && alert.handled_at ? (
             <p className="text-xs text-muted">

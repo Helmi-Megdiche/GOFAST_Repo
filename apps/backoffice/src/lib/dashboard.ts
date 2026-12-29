@@ -65,3 +65,23 @@ export function splitMinutes(minutes: number): { hours: number; minutes: number 
 export function chartMax(hours: NonNullable<Dashboard["by_hour"]>): number {
   return Math.max(1, ...hours.flatMap((h) => [h.current ?? 0, h.last_week ?? 0]));
 }
+
+/** Whole minutes from `since` to the moment of the read, never below 0. */
+export function minutesSince(since: string, at: string): number {
+  return Math.max(0, Math.floor((Date.parse(at) - Date.parse(since)) / 60_000));
+}
+
+const TUNIS_HOUR = new Intl.DateTimeFormat("en", {
+  hour: "numeric",
+  hourCycle: "h23",
+  timeZone: "Africa/Tunis",
+});
+
+/** The hour (0 to 23) in Tunis of an instant: the bar that is not over yet in the chart of today. */
+export const tunisHour = (at: string): number => Number(TUNIS_HOUR.format(new Date(at)));
+
+/** Hours and minutes of a delay, for the messages; the minutes are two digits once there are hours ("2 h 05"). */
+export function duration(minutes: number) {
+  const parts = splitMinutes(minutes);
+  return { ...parts, mm: String(parts.minutes).padStart(2, "0") };
+}

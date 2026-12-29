@@ -84,6 +84,34 @@ export const SPARSE: Dashboard = {
   at_risk: [],
 };
 
+/** Nothing waits for anyone. */
+export const QUIET: Dashboard = {
+  ...FULL,
+  counts: { ...FULL.counts, late: 0 },
+  to_handle: {
+    unconfirmed_too_long: 0,
+    unassigned: { count: 0, oldest_waiting_since: null },
+    open_incidents: 0,
+    critical_claims: 0,
+  },
+};
+
+/** One thing waits. */
+export const ONE: Dashboard = {
+  ...QUIET,
+  to_handle: { ...QUIET.to_handle, open_incidents: 1 },
+};
+
+/** Three orders with no driver, the two that cannot be assigned first: only the confirmed one can. */
+export const MIXED: Dashboard = {
+  ...FULL,
+  at_risk: [
+    { ...FULL.at_risk[0]!, status: "received", driver_name: null },
+    { ...FULL.at_risk[2]!, status: "pickup_failed", minutes_left: -10 },
+    { ...FULL.at_risk[1]!, status: "confirmed" },
+  ],
+};
+
 /** GET /v1/dashboard/money, read at 10:19 in Tunis. */
 export const MONEY: DashboardMoney = {
   month: "2026-12",

@@ -13,7 +13,6 @@ import {
   Ltr,
   PageHeader,
   Table,
-  Tabs,
   TBody,
   Td,
   Th,
@@ -30,6 +29,7 @@ import { useRead } from "../orders/use-read";
 import { useSession } from "../session";
 import { CreateDriver } from "./create-dialog";
 import { PaperBadge } from "./paper-badge";
+import { ViewChips } from "../merchants/shared";
 
 /**
  * A12 (BO-11, DR19): the drivers, by name, read by Direction, Opérations, Logistique and Admin. The papers (licence, insurance, inspection) come
@@ -64,7 +64,7 @@ export function DriversScreen() {
   // A refused page (stale cursor) retries from the first page; any other failure retries as it is.
   const retry = () => (answer?.status === "rejected" && cursor ? setCursors([]) : reload());
 
-  const choose = (value: string) =>
+  const choose = (value: "active" | "closed") =>
     router.replace(
       { pathname: "/livreurs", ...(value === "closed" ? { query: { acces: "fermes" } } : {}) },
       { scroll: false },
@@ -147,17 +147,14 @@ export function DriversScreen() {
           </>
         }
       />
-      <Tabs
+      <ViewChips
         label={t("filterLabel")}
-        value={closed ? "closed" : "active"}
-        onChange={choose}
-        className="min-w-0"
-        items={(["active", "closed"] as const).map((value) => ({
-          value,
-          label: t(`filters.${value}`),
-          content: (value === "closed") === closed ? list : null,
-        }))}
+        views={["active", "closed"] as const}
+        current={closed ? "closed" : "active"}
+        text={(value) => t(`filters.${value}`)}
+        onPick={choose}
       />
+      {list}
     </>
   );
 }

@@ -175,6 +175,7 @@ test("GES-07 A27 maintenance: done view, mark as done with the day and km, then 
   await inDialog(page, "Annuler").click();
   expect(writesTo(costs.writes, `/v1/vehicle-maintenance/a1aa`, "DELETE")).toEqual([]);
   await button(page, "Retirer : Chaîne").click();
+  await expect(inDialog(page, "Retirer")).toHaveClass(/border-danger/);
   await inDialog(page, "Retirer").click();
   await expect(row(page, "Chaîne")).toHaveCount(0);
   expect(api.unexpected).toEqual([]);

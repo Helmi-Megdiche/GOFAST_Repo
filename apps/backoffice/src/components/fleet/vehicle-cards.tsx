@@ -245,7 +245,7 @@ function ReadingList({
             {reading.can_remove && writes ? (
               <Button
                 size="sm"
-                variant="ghost"
+                variant="danger"
                 aria-label={t("removeOf", { km: formatKm(reading.km, locale) })}
                 onClick={() => onRemove(reading)}
               >
@@ -413,6 +413,7 @@ function RemoveReading({
   }
   return (
     <ConfirmDialog
+      destructive
       open
       title={t("removeTitle")}
       confirm={actions("remove")}

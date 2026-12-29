@@ -13,7 +13,9 @@ async function readAll(client: ApiClient, ids: string[]) {
   const answers = await Promise.all(ids.map((id) => fetchParcel(client, id)));
   const parcels: ParcelDetail[] = [];
   for (const answer of answers) {
-    if (answer.status !== "ok") return { status: answer.status };
+    // A 401 sends to sign-in. Any other failure is an answer too, "not known": `useRead` would keep the last good one on a live re-read.
+    if (answer.status === "unauthorized") return { status: answer.status };
+    if (answer.status !== "ok") return { status: "ok" as const, parcels: null };
     parcels.push(answer.parcel);
   }
   return { status: "ok" as const, parcels };
@@ -21,7 +23,7 @@ async function readAll(client: ApiClient, ids: string[]) {
 
 /**
  * BO10, R501, R503: "Affecter" for a delivery, once the parcel reads say one can leave. The page does not wait for them: the button's place
- * is held from the start, so nothing moves when it comes. A read that fails offers nothing.
+ * is held until they answer, so nothing moves when it comes. A read that fails offers nothing.
  */
 export function AssignByParcels({
   order,
@@ -41,7 +43,7 @@ export function AssignByParcels({
     (_name, data) => sameId(data.order_id, order.id),
   );
   const action = answer?.status === "ok" ? primaryAction(order, role, answer.parcels) : null;
-  if (action?.kind !== "assign")
+  if (answer === null)
     return (
       <span aria-hidden="true" className="invisible">
         <Button size="sm" disabled>
@@ -49,6 +51,7 @@ export function AssignByParcels({
         </Button>
       </span>
     );
+  if (action?.kind !== "assign") return null;
   return (
     <Button as={Link} size="sm" href={dispatchHref(order, action.leg)}>
       {t("assign")}

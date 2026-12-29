@@ -3554,7 +3554,7 @@
         "error": "Drivers could not be loaded.",
         "retry": "Try again",
         "empty": "No drivers yet.",
-        "notice": "A driver whose insurance or technical inspection is expired or missing cannot be given a mission (R302).",
+        "notice": "A driver whose insurance or technical inspection is expired or missing cannot be given a mission.",
         "columns": {
           "name": "Driver",
           "phone": "Phone",
@@ -3633,7 +3633,7 @@
         "insurance": "Insurance",
         "inspection": "Technical inspection",
         "until": "Valid until <date></date>",
-        "blocked": "Insurance or technical inspection expired or missing: this driver cannot be assigned (R302).",
+        "blocked": "Insurance or technical inspection expired or missing: this driver cannot be assigned.",
         "saved": "Profile saved.",
         "edit": {
           "title": "Edit the profile",
@@ -4071,14 +4071,16 @@
       },
       "handle": {
         "title": "To handle now",
-        "unassigned": "Orders without a driver",
-        "unassignedSince": "The oldest has waited since <date></date>",
-        "incidents": "Open incidents",
-        "unconfirmed": "Orders waiting too long for confirmation",
-        "claims": "Critical claims",
-        "open": "Open",
-        "openFor": "Open: {label}",
-        "alerts": "{count, plural, one {<n>#</n> alert} other {<n>#</n> alerts}}"
+        "unassigned": "{count, plural, one {<b>#</b> order with no driver} other {<b>#</b> orders with no driver}}",
+        "incidents": "{count, plural, one {<b>#</b> open incident} other {<b>#</b> open incidents}}",
+        "unconfirmed": "{count, plural, one {<b>#</b> unconfirmed for too long} other {<b>#</b> unconfirmed for too long}}",
+        "claims": "{count, plural, one {<b>#</b> critical claim} other {<b>#</b> critical claims}}",
+        "alerts": "{count, plural, one {<n>#</n> alert} other {<n>#</n> alerts}}",
+        "calm": "Nothing needs handling right now.",
+        "calmKnown": "Nothing to handle among the available counts.",
+        "unconfirmedUnknown": "Orders waiting too long for confirmation: not available yet.",
+        "claimsUnknown": "Critical claims: not available yet.",
+        "since": "waiting {hours, plural, =0 {<n>{minutes}</n> min} other {<n>{hours}</n> h <n>{mm}</n>}}"
       },
       "counts": {
         "title": "Activity",
@@ -4102,7 +4104,9 @@
         "chart": "Orders created per hour, today and last week",
         "table": "Show the figures hour by hour",
         "hour": "Hour",
-        "future": "Not yet"
+        "future": "Not yet",
+        "now": "Present hour in Tunis: <time></time>",
+        "nowRow": "(present hour)"
       },
       "drivers": {
         "title": "Drivers",
@@ -4137,7 +4141,12 @@
         "left": "{hours, plural, =0 {<n>{minutes}</n> min} other {<n>{hours}</n> h <n>{mm}</n>}} left",
         "noPromise": "No deadline yet",
         "noDriver": "No driver",
-        "assign": "Assign a driver"
+        "assign": "Assign a driver",
+        "action": "Action",
+        "open": "Open",
+        "openOrder": "Open order {code}",
+        "confirm": "Confirm",
+        "confirmOrder": "Confirm order {code}"
       }
     },
     "cash": {
@@ -6670,7 +6679,8 @@
           "forbidden": "Your role is not allowed to do this.",
           "invalid": "The information sent is not valid.",
           "unavailable": "The service is not responding. Try again."
-        }
+        },
+        "ask": "Ask for a change"
       },
       "promos": {
         "title": "Promo codes",
@@ -6842,8 +6852,8 @@
       "lastChange": "Changed on <date></date>",
       "initial": "Starting value",
       "waiting": "Request waiting: <value></value>",
-      "ask": "Ask for a change",
-      "askOf": "Ask for a change: {name}",
+      "ask": "Edit",
+      "askOf": "Edit: {name}",
       "off": "Off",
       "loading": "Loading the settings…",
       "error": "The settings could not be loaded.",
@@ -7725,8 +7735,7 @@
       "allKinds": "All types",
       "today": "Today",
       "yesterday": "Yesterday",
-      "meta": "<time></time> · <rule></rule>",
-      "metaDriver": "<time></time> · <driver></driver> · <rule></rule>",
+      "metaDriver": "<time></time> · <driver></driver>",
       "handledBy": "Handled by <name></name>, <time></time>",
       "settledItself": "Settled by itself, <time></time>",
       "handle": "Mark as handled",

@@ -397,7 +397,7 @@ function Result({
         <Alert tone="warning">
           <span className="flex flex-col items-start gap-2">
             <span>{r.rich("lookAlike", { count: result.look_alike_count, n: ltrNumber })}</span>
-            <Button size="sm" variant="secondary" onClick={() => setAsking(true)}>
+            <Button size="sm" variant="danger" onClick={() => setAsking(true)}>
               {r("remove")}
             </Button>
           </span>
@@ -415,6 +415,7 @@ function Result({
         </Button>
       </div>
       <ConfirmDialog
+        destructive
         open={asking}
         title={t("files.removeTitle")}
         confirm={t("files.removeSubmit")}

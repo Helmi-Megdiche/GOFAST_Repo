@@ -676,6 +676,9 @@ test("add: stored but the answer lost, then removed, then added again: it is sto
   await dialog(page).getByRole("button", { name: "Annuler" }).click();
   await expect(rows(page)).toHaveCount(5);
   await page.getByRole("button", { name: "Retirer scan.png" }).click();
+  await expect(dialog(page).getByRole("button", { name: "Retirer", exact: true })).toHaveClass(
+    /border-danger/,
+  );
   await dialog(page).getByRole("button", { name: "Retirer", exact: true }).click();
   await expect(rows(page)).toHaveCount(4);
   await addButton(page).click();
@@ -899,7 +902,7 @@ test("A33: the document periods, in months, 'À fixer' while not decided, and th
   );
   await card
     .getByRole("button", {
-      name: "Demander un changement : Conservation des documents de commande, en mois",
+      name: "Modifier : Conservation des documents de commande, en mois",
     })
     .click();
   await expect(dialog(page)).toContainText("efface définitivement les fichiers plus anciens");

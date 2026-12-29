@@ -12,6 +12,7 @@ export function ConfirmDialog({
   sending,
   busy,
   disabled = false,
+  destructive = false,
   error,
   onConfirm,
   onClose,
@@ -25,6 +26,8 @@ export function ConfirmDialog({
   busy: boolean;
   /** True while what the person must read before confirming is not on screen yet. */
   disabled?: boolean;
+  /** The confirm removes or ends something: its button is outlined red, not the filled next action. */
+  destructive?: boolean;
   error: string | null;
   onConfirm: () => void;
   onClose: () => void;
@@ -43,7 +46,12 @@ export function ConfirmDialog({
           <Button type="submit" variant="ghost" autoFocus disabled={busy}>
             {cancel}
           </Button>
-          <Button onClick={onConfirm} disabled={busy || disabled} aria-busy={busy}>
+          <Button
+            variant={destructive ? "danger" : "primary"}
+            onClick={onConfirm}
+            disabled={busy || disabled}
+            aria-busy={busy}
+          >
             {busy ? sending : confirm}
           </Button>
         </>

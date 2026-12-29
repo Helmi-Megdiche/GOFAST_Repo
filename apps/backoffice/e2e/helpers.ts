@@ -474,6 +474,9 @@ export async function checkPage(page: Page, locale: (typeof LOCALES)[number]) {
   await expect(html).toHaveAttribute("dir", locale.dir);
   expect(await overflow(page), "horizontal overflow in px").toBeLessThanOrEqual(0);
   expect(await cutLists(page), "lists whose chosen line is cut").toEqual([]);
+  // BO-01: a rule number means nothing to the person reading. Only the audit log (/journal) prints them.
+  if (!page.url().includes("/journal"))
+    await expect(page.locator("body")).not.toContainText(/\bR[1-9]\d{2}\b/, { useInnerText: true });
   let violations = await axe(page);
   // Next takes the <title> away for a few ms when the address changes (a card that sets `?zone=`).
   // axe can land in that gap: wait for the title, then read the page again. A page with no title still fails.

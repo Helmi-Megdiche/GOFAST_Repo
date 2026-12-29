@@ -399,7 +399,7 @@ function PurchaseTable({
                       {edits ? (
                         <Button
                           size="sm"
-                          variant="ghost"
+                          variant="danger"
                           aria-label={t("removeOf", words)}
                           onClick={() => onRemove(item)}
                         >
@@ -444,6 +444,7 @@ function RemovePurchase({
   }
   return (
     <ConfirmDialog
+      destructive
       open
       title={t("removeTitle")}
       confirm={actions("remove")}

@@ -101,7 +101,7 @@ export function OffersCard({
                     <span className="flex flex-wrap items-center gap-1.5 group-data-stacked/table:@max-cards:justify-end">
                       <Button
                         size="sm"
-                        variant="secondary"
+                        variant="danger"
                         onClick={() => setRemove(offer)}
                         aria-label={t("removeLabel", { code: offer.tracking_number })}
                       >

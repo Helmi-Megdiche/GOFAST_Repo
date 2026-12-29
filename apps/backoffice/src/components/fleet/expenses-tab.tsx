@@ -449,7 +449,7 @@ function ExpenseTable({
                           </Button>
                           <Button
                             size="sm"
-                            variant="ghost"
+                            variant="danger"
                             aria-label={t("removeOf", words)}
                             onClick={() => onRemove(item)}
                           >
@@ -538,6 +538,7 @@ function RemoveExpense({
   }
   return (
     <ConfirmDialog
+      destructive
       open
       title={t("removeTitle")}
       confirm={actions("remove")}

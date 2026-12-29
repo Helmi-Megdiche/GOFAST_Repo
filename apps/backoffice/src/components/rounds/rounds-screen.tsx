@@ -460,6 +460,7 @@ function Detail({
         }}
       />
       <ConfirmDialog
+        destructive
         open={removing}
         title={t("remove.title")}
         confirm={t("remove.confirm")}

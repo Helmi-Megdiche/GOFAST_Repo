@@ -778,8 +778,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.alerts.kinds.vehiclePaperEnding` | وثيقة مركبة على وشك الانتهاء | Document de véhicule à échéance | [ ] |
 | `backoffice.alerts.kinds.weightPriceWaiting` | السعر بعد الوزن | Prix après pesée | [ ] |
 | `backoffice.alerts.loading` | جارٍ تحميل التنبيهات… | Chargement des alertes… | [ ] |
-| `backoffice.alerts.meta` | <time></time> · <rule></rule> | <time></time> · <rule></rule> | [ ] |
-| `backoffice.alerts.metaDriver` | <time></time> · <driver></driver> · <rule></rule> | <time></time> · <driver></driver> · <rule></rule> | [ ] |
+| `backoffice.alerts.metaDriver` | <time></time> · <driver></driver> | <time></time> · <driver></driver> | [ ] |
 | `backoffice.alerts.problem.denied` | دورك لا يسمح بتعديل هذا التنبيه. | Votre rôle ne permet pas de modifier cette alerte. | [ ] |
 | `backoffice.alerts.problem.gone` | لم يعد هذا التنبيه موجودا. | Cette alerte n'existe plus. | [ ] |
 | `backoffice.alerts.problem.settled` | تمت تسوية هذا التنبيه تلقائيا: لا يمكن إعادة فتحه. | Cette alerte s'est réglée d'elle-même : elle ne peut pas être rouverte. | [ ] |
@@ -2229,9 +2228,12 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.customers.views.suspended` | الموقوفون | Suspendus | [ ] |
 | `backoffice.customers.views.to_approve` | بانتظار الموافقة | À valider | [ ] |
 | `backoffice.customers.viewsLabel` | تصفية العملاء | Filtrer les clients | [ ] |
+| `backoffice.dashboard.atRisk.action` | الإجراء | Action | [ ] |
 | `backoffice.dashboard.atRisk.assign` | تعيين سائق | Affecter un livreur | [ ] |
 | `backoffice.dashboard.atRisk.caption` | الطلبات المتأخرة أو بلا سائق | Commandes en retard ou sans livreur | [ ] |
 | `backoffice.dashboard.atRisk.code` | الرقم | Numéro | [ ] |
+| `backoffice.dashboard.atRisk.confirm` | تأكيد | Confirmer | [ ] |
+| `backoffice.dashboard.atRisk.confirmOrder` | تأكيد الطلب {code} | Confirmer la commande {code} | [ ] |
 | `backoffice.dashboard.atRisk.delay` | المهلة | Délai | [ ] |
 | `backoffice.dashboard.atRisk.driver` | السائق | Livreur | [ ] |
 | `backoffice.dashboard.atRisk.empty` | لا توجد طلبات في خطر. | Aucune commande à risque. | [ ] |
@@ -2240,6 +2242,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dashboard.atRisk.noDriver` | بلا سائق | Sans livreur | [ ] |
 | `backoffice.dashboard.atRisk.noPromise` | لا أجل محدد بعد | Pas encore d'échéance | [ ] |
 | `backoffice.dashboard.atRisk.offer` | العرض | Offre | [ ] |
+| `backoffice.dashboard.atRisk.open` | فتح | Ouvrir | [ ] |
+| `backoffice.dashboard.atRisk.openOrder` | فتح الطلب {code} | Ouvrir la commande {code} | [ ] |
 | `backoffice.dashboard.atRisk.status` | الحالة | Statut | [ ] |
 | `backoffice.dashboard.atRisk.title` | طلبات في خطر | Commandes à risque | [ ] |
 | `backoffice.dashboard.counts.compareNone` | لا توجد مقارنة: لا طلبات في الفترة السابقة | Pas de comparaison : aucune commande sur la période précédente | [ ] |
@@ -2261,18 +2265,22 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dashboard.drivers.title` | السائقون | Livreurs | [ ] |
 | `backoffice.dashboard.error` | لوحة المتابعة لا تستجيب. أعد المحاولة بعد قليل. | Le tableau de bord ne répond pas. Réessayez dans un instant. | [ ] |
 | `backoffice.dashboard.handle.alerts` | {count, plural, zero {لا تنبيهات} one {تنبيه واحد} two {تنبيهان} few {<n>#</n> تنبيهات} many {<n>#</n> تنبيهًا} other {<n>#</n> تنبيه}} | {count, plural, one {<n>#</n> alerte} other {<n>#</n> alertes}} | [ ] |
-| `backoffice.dashboard.handle.claims` | شكاوى حرجة | Réclamations critiques | [ ] |
-| `backoffice.dashboard.handle.incidents` | حوادث مفتوحة | Incidents ouverts | [ ] |
-| `backoffice.dashboard.handle.open` | فتح | Ouvrir | [ ] |
-| `backoffice.dashboard.handle.openFor` | فتح: {label} | Ouvrir : {label} | [ ] |
+| `backoffice.dashboard.handle.calm` | لا شيء يحتاج إلى معالجة حاليا. | Rien à traiter pour le moment. | [ ] |
+| `backoffice.dashboard.handle.calmKnown` | لا شيء يحتاج إلى معالجة ضمن العدادات المتاحة. | Rien à traiter parmi les compteurs disponibles. | [ ] |
+| `backoffice.dashboard.handle.claims` | {count, plural, one {شكوى حرجة <b>#</b>} two {شكويان حرجتان <b>#</b>} few {<b>#</b> شكاوى حرجة} many {<b>#</b> شكوى حرجة} other {<b>#</b> شكوى حرجة}} | {count, plural, one {<b>#</b> réclamation critique} other {<b>#</b> réclamations critiques}} | [ ] |
+| `backoffice.dashboard.handle.claimsUnknown` | الشكاوى الحرجة: غير متاح بعد. | Réclamations critiques : pas encore disponible. | [ ] |
+| `backoffice.dashboard.handle.incidents` | {count, plural, one {حادثة مفتوحة <b>#</b>} two {حادثتان مفتوحتان <b>#</b>} few {<b>#</b> حوادث مفتوحة} many {<b>#</b> حادثة مفتوحة} other {<b>#</b> حادثة مفتوحة}} | {count, plural, one {<b>#</b> incident ouvert} other {<b>#</b> incidents ouverts}} | [ ] |
+| `backoffice.dashboard.handle.since` | منذ {hours, plural, =0 {<n>{minutes}</n> دق} other {<n>{hours}</n> س <n>{mm}</n>}} | depuis {hours, plural, =0 {<n>{minutes}</n> min} other {<n>{hours}</n> h <n>{mm}</n>}} | [ ] |
 | `backoffice.dashboard.handle.title` | للمعالجة الآن | À traiter maintenant | [ ] |
-| `backoffice.dashboard.handle.unassigned` | طلبات بلا سائق | Commandes sans livreur | [ ] |
-| `backoffice.dashboard.handle.unassignedSince` | أقدمها في الانتظار منذ <date></date> | La plus ancienne attend depuis <date></date> | [ ] |
-| `backoffice.dashboard.handle.unconfirmed` | طلبات تنتظر التأكيد طويلًا | Commandes à confirmer depuis trop longtemps | [ ] |
+| `backoffice.dashboard.handle.unassigned` | {count, plural, one {طلب <b>#</b> دون سائق} two {طلبان <b>#</b> دون سائق} few {<b>#</b> طلبات دون سائق} many {<b>#</b> طلبا دون سائق} other {<b>#</b> طلب دون سائق}} | {count, plural, one {<b>#</b> commande sans livreur} other {<b>#</b> commandes sans livreur}} | [ ] |
+| `backoffice.dashboard.handle.unconfirmed` | {count, plural, one {<b>#</b> ينتظر التأكيد منذ مدة طويلة} two {<b>#</b> ينتظران التأكيد منذ مدة طويلة} few {<b>#</b> تنتظر التأكيد منذ مدة طويلة} many {<b>#</b> ينتظر التأكيد منذ مدة طويلة} other {<b>#</b> ينتظر التأكيد منذ مدة طويلة}} | {count, plural, one {<b>#</b> à confirmer depuis trop longtemps} other {<b>#</b> à confirmer depuis trop longtemps}} | [ ] |
+| `backoffice.dashboard.handle.unconfirmedUnknown` | الطلبات المنتظرة للتأكيد منذ مدة طويلة: غير متاح بعد. | Commandes à confirmer depuis trop longtemps : pas encore disponible. | [ ] |
 | `backoffice.dashboard.hours.chart` | الطلبات المنشأة في كل ساعة، اليوم والأسبوع الماضي | Commandes créées par heure, aujourd'hui et la semaine dernière | [ ] |
 | `backoffice.dashboard.hours.future` | قريبًا | À venir | [ ] |
 | `backoffice.dashboard.hours.hour` | الساعة | Heure | [ ] |
 | `backoffice.dashboard.hours.lastWeek` | نفس اليوم من الأسبوع الماضي | Même jour la semaine dernière | [ ] |
+| `backoffice.dashboard.hours.now` | الساعة الحالية في تونس: <time></time> | Heure en cours à Tunis : <time></time> | [ ] |
+| `backoffice.dashboard.hours.nowRow` | (الساعة الحالية) | (heure en cours) | [ ] |
 | `backoffice.dashboard.hours.table` | عرض الأرقام ساعة بساعة | Voir les chiffres heure par heure | [ ] |
 | `backoffice.dashboard.hours.title` | الطلبات حسب الساعة | Commandes par heure | [ ] |
 | `backoffice.dashboard.hours.today` | اليوم | Aujourd'hui | [ ] |
@@ -2851,7 +2859,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.drivers.detail.activity.success` | نسبة النجاح | Réussite | [ ] |
 | `backoffice.drivers.detail.activity.successDetail` | المهام الناجحة: <succeeded></succeeded> من <total></total> | {count, plural, one {<succeeded></succeeded> réussie sur <total></total>} other {<succeeded></succeeded> réussies sur <total></total>}} | [ ] |
 | `backoffice.drivers.detail.back` | السائقون | Livreurs | [ ] |
-| `backoffice.drivers.detail.blocked` | التأمين أو الفحص الفني منتهٍ أو غير مسجَّل: لا يمكن إسناد مهام إلى هذا السائق (R302). | Assurance ou visite technique expirée ou manquante : ce livreur ne peut pas être assigné (R302). | [ ] |
+| `backoffice.drivers.detail.blocked` | التأمين أو الفحص الفني منتهٍ أو غير مسجَّل: لا يمكن إسناد مهام إلى هذا السائق. | Assurance ou visite technique expirée ou manquante : ce livreur ne peut pas être assigné. | [ ] |
 | `backoffice.drivers.detail.cash.committed` | مهام أُسندت إليه من قبل: <amount></amount> | Missions déjà confiées : <amount></amount> | [ ] |
 | `backoffice.drivers.detail.cash.due` | يجب التسليم قبل <date></date> | À remettre avant le <date></date> | [ ] |
 | `backoffice.drivers.detail.cash.error` | تعذّر تحميل صندوق هذا السائق. | Impossible de charger la caisse de ce livreur. | [ ] |
@@ -3045,7 +3053,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.drivers.list.neverSeen` | لم يتصل أبدًا | Jamais connecté | [ ] |
 | `backoffice.drivers.list.next` | التالي | Suivant | [ ] |
 | `backoffice.drivers.list.notSet` | غير مسجَّل | Non renseigné | [ ] |
-| `backoffice.drivers.list.notice` | لا يمكن إسناد مهمة إلى سائق انتهت صلاحية تأمينه أو فحصه الفني أو لم يُسجَّل (R302). | Un livreur dont l'assurance ou la visite technique est expirée ou manquante ne peut pas recevoir de mission (R302). | [ ] |
+| `backoffice.drivers.list.notice` | لا يمكن إسناد مهمة إلى سائق انتهت صلاحية تأمينه أو فحصه الفني أو لم يُسجَّل. | Un livreur dont l'assurance ou la visite technique est expirée ou manquante ne peut pas recevoir de mission. | [ ] |
 | `backoffice.drivers.list.offDuty` | خارج الخدمة | Hors service | [ ] |
 | `backoffice.drivers.list.onDuty` | في الخدمة | En service | [ ] |
 | `backoffice.drivers.list.open` | فتح | Ouvrir | [ ] |
@@ -5209,6 +5217,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.pricing.state.upcoming` | قادم | À venir | [ ] |
 | `backoffice.pricing.state.waitingContract` | في انتظار العقد | Attend le contrat | [ ] |
 | `backoffice.pricing.surcharges.amount` | المبلغ | Montant | [ ] |
+| `backoffice.pricing.surcharges.ask` | طلب تغيير | Demander un changement | [ ] |
 | `backoffice.pricing.surcharges.askOf` | طلب تغيير: {name} | Demander un changement : {name} | [ ] |
 | `backoffice.pricing.surcharges.cancel` | إلغاء | Annuler | [ ] |
 | `backoffice.pricing.surcharges.ceiling` | السقف | Plafond | [ ] |
@@ -5890,8 +5899,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.rounds.status.unassigned` | بدون سائق | Sans livreur | [ ] |
 | `backoffice.rounds.stopRefusal` | المحطة {position}، <code></code>: <reason></reason> | Arrêt {position}, <code></code> : <reason></reason> | [ ] |
 | `backoffice.settings.answerKeepNote` | لا يمكن أن تتجاوز مهلة رد المرسل إليه مدة الحفظ في المستودع. | Le délai de réponse du destinataire ne peut pas dépasser la garde au dépôt. | [ ] |
-| `backoffice.settings.ask` | طلب تغيير | Demander un changement | [ ] |
-| `backoffice.settings.askOf` | طلب تغيير: {name} | Demander un changement : {name} | [ ] |
+| `backoffice.settings.ask` | تعديل | Modifier | [ ] |
+| `backoffice.settings.askOf` | تعديل: {name} | Modifier : {name} | [ ] |
 | `backoffice.settings.autoDispatchNote` | القيمة الفارغة توقف التوزيع الآلي: أنت تقترح كل طلب. | Une valeur vide désactive le dispatch automatique : vous proposez chaque commande. | [ ] |
 | `backoffice.settings.claimsNote` | تحتفظ الطلبات والشكاوى المسجّلة سابقًا بقيمها. | Les commandes et les réclamations déjà enregistrées gardent leurs valeurs. | [ ] |
 | `backoffice.settings.cutoffsNote` | آخر ساعة للطلب، تظهر على الموقع. بالنسبة إلى العرض المجدول، في اليوم السابق للتسليم. يبقى الطلب المتأخر مقبولاً. | Dernière heure pour commander, affichée sur le site. Pour l'offre Programmée, la veille de la livraison. Une commande plus tardive reste acceptée. | [ ] |

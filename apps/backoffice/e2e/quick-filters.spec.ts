@@ -246,12 +246,12 @@ const CASES: Case[] = [
     setup: (page, role) =>
       fakeApi(page, { me: me(role), handlers: [alertStore([anAlert()], 50).handler] }),
     pick: async (page) => {
-      await page.getByRole("tab", { name: "Toutes" }).click();
+      await page.getByRole("button", { name: "Toutes" }).click();
       await field(page, "Type d'alerte").selectOption("cashGap");
     },
     search: "?etat=toutes&type=cashGap",
     shows: (page) =>
-      expect(page.getByRole("tab", { name: "Toutes" })).toHaveAttribute("aria-selected", "true"),
+      expect(page.getByRole("button", { name: "Toutes" })).toHaveAttribute("aria-pressed", "true"),
   },
   {
     screen: "price grids (GES-01)",

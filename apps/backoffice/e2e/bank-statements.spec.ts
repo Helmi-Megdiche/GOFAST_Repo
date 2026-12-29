@@ -269,6 +269,9 @@ test("FIN-11 a debit and credit file under a title block; a look-alike import ca
   await expect(page.locator("main")).toContainText("ressemble à une ligne déjà importée");
   await page.getByRole("button", { name: "Retirer cet import" }).click();
   const dialog = page.getByRole("dialog", { name: "Retirer ce relevé ?" });
+  await expect(dialog.getByRole("button", { name: "Retirer le relevé" })).toHaveClass(
+    /border-danger/,
+  );
   await dialog.getByRole("button", { name: "Retirer le relevé" }).click();
   await expect(page.getByText("Le relevé est retiré.")).toBeVisible();
   await expect(page.locator("main")).toContainText("releve-b.txt");
@@ -507,6 +510,9 @@ test("FIN-11 confirm the suggestion, choose two payments, set aside and reopen",
   await auto.getByRole("button", { name: /^Annuler le rapprochement/ }).click();
   const undo = page.getByRole("dialog", { name: "Annuler ce rapprochement ?" });
   await expect(undo).toContainText("restent enregistrés");
+  await expect(undo.getByRole("button", { name: "Annuler le rapprochement" })).toHaveClass(
+    /border-danger/,
+  );
   await undo.getByRole("button", { name: "Annuler le rapprochement" }).click();
   await expect(auto).toHaveCount(0);
   expect(fake.unexpected).toEqual([]);

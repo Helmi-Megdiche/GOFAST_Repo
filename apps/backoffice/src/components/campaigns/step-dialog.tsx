@@ -52,6 +52,7 @@ export function StepDialog({
   const name = () => <bdi>{campaign?.name}</bdi>;
   return (
     <ConfirmDialog
+      destructive={!approving}
       open={asked !== null}
       title={t(approving ? "approveTitle" : "stopTitle")}
       confirm={t(approving ? "approveConfirm" : "stopConfirm")}

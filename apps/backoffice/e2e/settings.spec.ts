@@ -33,9 +33,7 @@ test("T54 CC3 DR34: admin asks, the value waits, management approves", async ({
   const admin = await signIn(page, f, "admin");
   await page.goto("/fr/parametres");
   await expect(row(page, B2B)).toContainText("1 500,000 TND");
-  await page
-    .getByRole("button", { name: "Demander un changement : Plafond de caisse commerçants" })
-    .click();
+  await page.getByRole("button", { name: "Modifier : Plafond de caisse commerçants" }).click();
   const dialog = page.getByRole("dialog", { name: "Demander un changement" });
   const value = dialog.getByRole("textbox", { name: "Nouvelle valeur (TND)" });
   await expect(dialog).toContainText("Rien ne change avant la validation par la Direction");
@@ -52,9 +50,7 @@ test("T54 CC3 DR34: admin asks, the value waits, management approves", async ({
   expect(sent.body).toEqual({ setting: B2B, value: 2_000_500 });
   expect(sent.headers["idempotency-key"]).toBeTruthy();
   // The dialog says that a request already waits.
-  await page
-    .getByRole("button", { name: "Demander un changement : Plafond de caisse commerçants" })
-    .click();
+  await page.getByRole("button", { name: "Modifier : Plafond de caisse commerçants" }).click();
   await expect(dialog).toContainText("Une demande attend déjà la validation");
   await dialog.getByRole("button", { name: "Annuler" }).click();
   await page.getByRole("tab", { name: "Demandes" }).click();
@@ -78,7 +74,7 @@ test("T54 CC3 DR34: admin asks, the value waits, management approves", async ({
   await boss.getByRole("tab", { name: "Valeurs en vigueur" }).click();
   await expect(row(boss, B2B)).toContainText("2 000,500 TND");
   await expect(row(boss, B2B)).not.toContainText("Demande en attente");
-  await expect(boss.getByRole("button", { name: /Demander un changement/ })).toHaveCount(0);
+  await expect(boss.getByRole("button", { name: /^Modifier : / })).toHaveCount(0);
   expect(fake.unexpected).toEqual([]);
   await context.close();
 });
@@ -111,7 +107,7 @@ test("DR34 CC3 BO-13: admin asks 7 DT for the cancel fee of 5, management approv
   await expect(row(page, "travel_fee_millimes")).toContainText(
     "Frais de déplacement, collecte impossible",
   );
-  await page.getByRole("button", { name: `Demander un changement : ${CANCEL_LABEL}` }).click();
+  await page.getByRole("button", { name: `Modifier : ${CANCEL_LABEL}` }).click();
   const dialog = page.getByRole("dialog", { name: "Demander un changement" });
   await dialog.getByRole("textbox", { name: "Nouvelle valeur (TND)" }).fill("7");
   await dialog.getByRole("button", { name: "Envoyer la demande" }).click();
@@ -190,7 +186,7 @@ test("DR34 A33: units, a rule that is off, and a setting the screen does not kno
   await expect(other).toContainText("7");
   await expect(page.getByRole("button", { name: "Enregistrer" })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Demander un changement : Refus avant alerte" }).click();
+  await page.getByRole("button", { name: "Modifier : Refus avant alerte" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText("Entre 1 et 100.");
   await dialog.getByRole("textbox", { name: "Nouvelle valeur (nombre)" }).fill("101");
@@ -741,6 +737,9 @@ for (const locale of LOCALES) {
       await expect(dialog).toContainText(r.keeps);
       path = shot("A33-retirer");
       if (path) await admin.page.screenshot({ path });
+      await expect(dialog.getByRole("button", { name: r.withdrawConfirm })).toHaveClass(
+        /border-danger/,
+      );
       await dialog.getByRole("button", { name: r.withdrawConfirm }).click();
       await expect(admin.page.getByText(r.withdrawn)).toBeVisible();
       await expect(admin.page.getByText(r.empty)).toBeVisible();
@@ -772,6 +771,9 @@ test("ZA4 CC3: a request decided meanwhile is said, and the list is read again",
   await page.goto("/fr/parametres?onglet=demandes");
   await page.getByRole("button", { name: /^Refuser :/ }).click();
   change.status = "withdrawn";
+  await expect(
+    page.getByRole("dialog").getByRole("button", { name: "Refuser la demande" }),
+  ).toHaveClass(/border-danger/);
   await page.getByRole("dialog").getByRole("button", { name: "Refuser la demande" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(page.getByText("Cette demande n'est plus en attente.")).toBeVisible();
@@ -896,3 +898,33 @@ for (const locale of LOCALES) {
     });
   }
 }
+
+test.describe("on a touch screen", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 360, height: 800 } });
+
+  test("ADM8 A33 each line's Modifier link is a 44 px target that says which value", async ({
+    page,
+  }) => {
+    await signIn(page, fakes(), "admin");
+    await page.goto("/fr/parametres");
+    const link = page.getByRole("button", { name: "Modifier : Plafond de caisse commerçants" });
+    await expect(link).toHaveText("Modifier");
+    const box = (await link.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.width).toBeGreaterThanOrEqual(44);
+  });
+});
+
+test("ADM8 A33 after a request is sent, the focus is back on the line's Modifier", async ({
+  page,
+}) => {
+  await signIn(page, fakes(), "admin");
+  await page.goto("/fr/parametres");
+  const link = page.getByRole("button", { name: "Modifier : Plafond de caisse commerçants" });
+  await link.click();
+  const dialog = page.getByRole("dialog", { name: "Demander un changement" });
+  await dialog.getByRole("textbox", { name: "Nouvelle valeur (TND)" }).fill("2 000");
+  await dialog.getByRole("button", { name: "Envoyer la demande" }).click();
+  await expect(row(page, B2B)).toContainText("Demande en attente");
+  await expect(link).toBeFocused();
+});

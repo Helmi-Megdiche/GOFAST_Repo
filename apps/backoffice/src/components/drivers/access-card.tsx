@@ -114,7 +114,7 @@ export function AccessCard({
             <Button size="sm" autoFocus variant="secondary" disabled={busy} onClick={cancel}>
               {t("cancel")}
             </Button>
-            <Button size="sm" disabled={busy} onClick={() => void send()}>
+            <Button size="sm" variant="danger" disabled={busy} onClick={() => void send()}>
               {busy ? t("closing") : t("confirm")}
             </Button>
           </div>
@@ -123,7 +123,7 @@ export function AccessCard({
         <Button
           id={opener}
           size="sm"
-          variant="secondary"
+          variant="danger"
           className="self-start"
           onClick={() => {
             setOutcome(null);
@@ -226,7 +226,7 @@ function GiveUp({
       <div className="flex flex-col items-start gap-2 border-t border-line pt-3">
         <h3 className="text-sm font-semibold">{t("unreachableTitle")}</h3>
         <p className="text-sm text-muted">{t("unreachableText")}</p>
-        <Button id={opener} size="sm" variant="secondary" onClick={onOpen}>
+        <Button id={opener} size="sm" variant="danger" onClick={onOpen}>
           {t("unreachableOpen")}
         </Button>
       </div>
@@ -267,7 +267,13 @@ function GiveUp({
         <Button size="sm" autoFocus variant="secondary" disabled={busy} onClick={cancel}>
           {t("cancel")}
         </Button>
-        <Button size="sm" disabled={busy} aria-busy={busy} onClick={() => void send()}>
+        <Button
+          size="sm"
+          variant="danger"
+          disabled={busy}
+          aria-busy={busy}
+          onClick={() => void send()}
+        >
           {busy ? t("closing") : t("confirm")}
         </Button>
       </div>

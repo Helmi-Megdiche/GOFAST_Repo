@@ -309,6 +309,9 @@ test("BO-18 stop is confirmed; refusals are said in clear words", async ({ page 
     reason: "alreadyStopped",
   };
   await page.getByRole("button", { name: stopName }).click();
+  await expect(dialog.getByRole("button", { name: "Arrêter la campagne" })).toHaveClass(
+    /border-danger/,
+  );
   await dialog.getByRole("button", { name: "Arrêter la campagne" }).click();
   await expect(dialog.getByRole("alert")).toContainText("déjà arrêtée");
   await dialog.getByRole("button", { name: "Arrêter la campagne" }).click();

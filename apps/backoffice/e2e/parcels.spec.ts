@@ -673,6 +673,7 @@ test("DR08 the unanswered delivery offer is taken back; after a cut the same key
     }),
     act: (_, n) => (n === 0 ? "abort" : ok()),
   });
+  await expect(button(page, "Retirer l'offre")).toHaveClass(/border-danger/);
   await button(page, "Retirer l'offre").click();
   const send = dialog(page).getByRole("button", { name: "Retirer l'offre" });
   await send.click();

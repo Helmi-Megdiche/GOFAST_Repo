@@ -707,6 +707,9 @@ test("DR07 DR08 #443 an unanswered offer is listed and taken back after a confir
   await expect(card).toContainText("Sami T.");
   await expect(card).toContainText("Sans limite");
   await card.getByRole("button", { name: "Retirer l'offre de la commande FG-5QHD-8VNB" }).click();
+  await expect(
+    page.getByRole("dialog").getByRole("button", { name: "Retirer l'offre" }),
+  ).toHaveClass(/border-danger/);
   await page.getByRole("dialog").getByRole("button", { name: "Retirer l'offre" }).click();
   await expect(notice(page)).toContainText("Offre retirée.");
   await expect(page.getByRole("heading", { name: fr.offers.title })).toHaveCount(0);

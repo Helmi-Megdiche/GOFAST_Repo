@@ -380,7 +380,7 @@ function DocumentRow({
           {doc.can_remove ? (
             <Button
               size="sm"
-              variant="ghost"
+              variant="danger"
               aria-label={t("removeOf", { name: doc.name })}
               onClick={onRemove}
             >
@@ -471,6 +471,7 @@ function RemoveDialog({
   }
   return (
     <ConfirmDialog
+      destructive
       open={doc !== null}
       title={t("title")}
       confirm={t("confirm")}

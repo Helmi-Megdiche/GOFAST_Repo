@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Button, Card, Field, Input, PageHeader } from "@fastgo/ui";
-import { Link, usePathname, useRouter } from "@/i18n/navigation";
+import { usePathname, useRouter } from "@/i18n/navigation";
 import type { ApiClient } from "@/lib/api";
 import { todayTunis } from "@/lib/dates";
 import { fetchCustomersReport } from "@/lib/customers-report";
@@ -23,6 +23,7 @@ import { DriversView } from "./drivers-view";
 import { ReportView } from "./report-view";
 import { ResultsView } from "./results-view";
 import { SatisfactionView } from "./satisfaction-view";
+import { LinkTabs } from "../link-tabs";
 
 const REPORTS = [
   { kind: "orders", pathname: "/rapports" },
@@ -175,22 +176,17 @@ function ReportScreen<T>({
   return (
     <>
       <PageHeader title={nav("rapports")} />
-      <nav aria-label={t("links")} className="mb-4 flex flex-wrap gap-2">
-        {REPORTS.map((r) => (
-          <Link
-            key={r.kind}
-            href={{ pathname: r.pathname, query }}
-            aria-current={r.kind === kind ? "page" : undefined}
-            className={`inline-flex h-9 items-center rounded-lg border px-3 text-sm font-semibold ${
-              r.kind === kind
-                ? "border-orange-dark bg-orange-light text-orange-dark"
-                : "border-line text-ink"
-            }`}
-          >
-            {t(`${r.kind}.title`)}
-          </Link>
-        ))}
-      </nav>
+      <div className="mb-4">
+        <LinkTabs
+          label={t("links")}
+          items={REPORTS.map((r) => ({
+            key: r.kind,
+            href: { pathname: r.pathname, query },
+            current: r.kind === kind,
+            children: t(`${r.kind}.title`),
+          }))}
+        />
+      </div>
       <section aria-labelledby="report-title" className="flex min-w-0 flex-col gap-4">
         <div className="flex flex-col gap-1">
           <h2 id="report-title" className="text-h4">

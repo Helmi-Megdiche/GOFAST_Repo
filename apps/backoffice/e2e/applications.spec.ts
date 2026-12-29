@@ -38,7 +38,7 @@ const reads = (api: Awaited<ReturnType<typeof fakeApi>>) =>
 const revoked = (page: Page) =>
   page.evaluate(() => (window as unknown as { revoked: string[] }).revoked);
 const h1 = (page: Page) => page.locator("main h1");
-const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true });
+const tab = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const rows = (page: Page) => page.locator("main tbody tr");
 const piece = (page: Page, name: string) =>
   page.getByRole("list", { name: "Pièces" }).getByRole("button", { name: new RegExp(`^${name}`) });
@@ -65,7 +65,7 @@ test("BO-11 DR19 A14 the list reads one tab at a time, keeps it in the address, 
 }) => {
   const { api } = await open(page, "logistics");
   await expect(rows(page)).toHaveCount(2);
-  await expect(tab(page, "À étudier")).toHaveAttribute("aria-selected", "true");
+  await expect(tab(page, "À étudier")).toHaveAttribute("aria-pressed", "true");
   const amine = page.getByRole("row", { name: /Amine Ben Test/ });
   await expect(amine).toContainText("CL-0001");
   await expect(amine).toContainText("+216 22 ••• 456");
@@ -96,7 +96,7 @@ test("BO-11 DR19 A14 the list reads one tab at a time, keeps it in the address, 
   await page.getByRole("link", { name: "Walid Démo" }).click();
   await expect(h1(page)).toHaveText("Walid Démo");
   await page.goBack();
-  await expect(tab(page, "Acceptées")).toHaveAttribute("aria-selected", "true");
+  await expect(tab(page, "Acceptées")).toHaveAttribute("aria-pressed", "true");
   await expect(rows(page)).toContainText("Walid Démo");
 });
 
@@ -104,7 +104,7 @@ test("BO-11 DR19 A14 an unknown state in the address is À étudier, and each ta
   page,
 }) => {
   const { api } = await open(page, "logistics", "?etat=zzz", { applications: [] });
-  await expect(tab(page, "À étudier")).toHaveAttribute("aria-selected", "true");
+  await expect(tab(page, "À étudier")).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("Aucune candidature à étudier.")).toBeVisible();
   await tab(page, "Refusées").click();
   await expect(page.getByText("Aucune candidature refusée.")).toBeVisible();

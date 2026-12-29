@@ -480,6 +480,9 @@ test("BO-15 A07 DR08 deletes a round nothing was given from, after a confirm ste
   await open(page, `jour=${DAY}&tournee=${R_MARSA}`);
   await page.getByRole("button", { name: fr.detail.remove }).click();
   expect(writes(api)).toEqual([]);
+  await expect(page.getByRole("button", { name: fr.remove.confirm, exact: true })).toHaveClass(
+    /border-danger/,
+  );
   await page.getByRole("button", { name: fr.remove.confirm, exact: true }).click();
   await expect(notice(page)).toContainText(fr.result.removed);
   expect(writes(api).map((c) => `${c.method} ${c.path}`)).toEqual([`DELETE /v1/rounds/${R_MARSA}`]);

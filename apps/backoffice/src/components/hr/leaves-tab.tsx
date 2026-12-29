@@ -225,7 +225,7 @@ function LeaveList({
                             <Button
                               key={to}
                               size="sm"
-                              variant={to === "approved" ? "secondary" : "ghost"}
+                              variant={to === "approved" ? "secondary" : "danger"}
                               aria-label={t(`${verb}Of`, { name: leave.staff.name })}
                               onClick={() => setDeciding({ leave, to })}
                             >
@@ -286,6 +286,7 @@ function Decide({
   const error = say(write.errors.status) ?? (write.problem ? failures(write.problem) : null);
   return (
     <ConfirmDialog
+      destructive={to !== "approved"}
       open
       title={t(`confirm.${to}.title`)}
       confirm={t(`confirm.${to}.button`)}

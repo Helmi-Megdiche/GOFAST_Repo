@@ -3,19 +3,14 @@
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Field, PageHeader, Select, Tabs } from "@fastgo/ui";
-import {
-  ALERT_STATES,
-  alertsQuery,
-  alertsSearch,
-  parseAlertFilters,
-  type AlertFilters,
-} from "@/lib/alerts";
+import { Field, PageHeader, Select } from "@fastgo/ui";
+import { ALERT_STATES, alertsQuery, alertsSearch, parseAlertFilters } from "@/lib/alerts";
 import { ALERT_KINDS, type StaffAlertKind } from "@/lib/live";
 import { ltrNumber } from "../format";
 import { useAlertCount } from "./alert-count";
 import { AlertList } from "./alert-list";
 import { useAddressFilters } from "../use-address-filters";
+import { ViewChips } from "../merchants/shared";
 
 /** RA7 (BO-01, R407): the alerts of the person's role, kept until somebody handles them. The filters are in the address. */
 export function AlertsScreen() {
@@ -56,26 +51,25 @@ export function AlertsScreen() {
           </Field>
         }
       />
-      <Tabs
+      <ViewChips
         label={t("tabs.label")}
-        value={filters.state}
-        onChange={(state) => go({ ...filters, state: state as AlertFilters["state"] })}
-        items={ALERT_STATES.map((state) => ({
-          value: state,
-          label:
-            state === "open" && count !== null
+        views={ALERT_STATES}
+        current={filters.state}
+        // One element: a chip spaces its children apart, and the count is inside a sentence.
+        text={(state) => (
+          <span>
+            {state === "open" && count !== null
               ? t.rich("tabs.openCount", { n: () => ltrNumber(count) })
-              : t(`tabs.${state}`),
-          content:
-            state === filters.state ? (
-              <AlertList
-                key={JSON.stringify(query)}
-                state={state}
-                query={query}
-                onGroups={setGroups}
-              />
-            ) : null,
-        }))}
+              : t(`tabs.${state}`)}
+          </span>
+        )}
+        onPick={(state) => go({ ...filters, state })}
+      />
+      <AlertList
+        key={JSON.stringify(query)}
+        state={filters.state}
+        query={query}
+        onGroups={setGroups}
       />
     </>
   );

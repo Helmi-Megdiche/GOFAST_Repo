@@ -143,6 +143,7 @@ test("CMD-10 management approves, not its own code, and stops", async ({ page })
   const stop = page.getByRole("dialog", { name: "Arrêter le code BIENVENUE" });
   await expect(stop).toContainText("C'est définitif");
   await expect(stop).toContainText("gardent leur remise");
+  await expect(stop.getByRole("button", { name: "Arrêter le code" })).toHaveClass(/border-danger/);
   await stop.getByRole("button", { name: "Arrêter le code" }).click();
   await expect(stop).toBeHidden();
   await expect(page.getByText("Code arrêté.")).toBeVisible();

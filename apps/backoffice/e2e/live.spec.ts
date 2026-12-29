@@ -7,6 +7,7 @@ import {
   ID_A,
   ID_B,
   ITEMS as ORDERS,
+  ORDER_A,
   ORDER_RECEIVED,
   ORDER_CONFIRMED,
   ORDER_WITH_FEE,
@@ -625,3 +626,45 @@ test("LIV-11 R302 A13 reads its planning again when this driver reports being un
     "Un livreur signale une indisponibilité",
   );
 });
+
+// BO10: "Affecter" for a delivery comes from the parcel reads, which the order's own read does not replace.
+for (const [what, second] of [
+  [
+    "a parcel now to recover from its driver",
+    { status: 200, body: { status: "taken", attempts: 0, attempts_max: 2, recover_from: {} } },
+  ],
+  ["a parcel read that now fails", { status: 500, body: {} }],
+] as const) {
+  test(`BO10 R503 live: ${what} takes Affecter away`, async ({ page }) => {
+    const live = await fakeLive(page);
+    let changed = false;
+    const order = {
+      ...ORDER_A,
+      staff: { channel: "web" as const, driver: null, active_mission: null, hold_reasons: [] },
+      parcels: ORDER_A.parcels.map((p, i) => (i === 0 ? { ...p, status: "taken" as const } : p)),
+    };
+    await fakeApi(page, {
+      me: me("logistics"),
+      order: { status: 200, body: order },
+      handlers: [
+        ({ method, path }) =>
+          method === "GET" && path.startsWith("/v1/parcels/")
+            ? changed
+              ? second
+              : {
+                  status: 200,
+                  body: { status: "taken", attempts: 0, attempts_max: 2, recover_from: null },
+                }
+            : undefined,
+      ],
+    });
+    await page.goto(`/fr/commandes/${ID_A}`);
+    const assign = page.getByRole("link", { name: "Affecter", exact: true });
+    await expect(assign).toBeVisible();
+    await expect.poll(() => live.sockets.length).toBe(1);
+    live.send(ready);
+    changed = true;
+    live.send({ ...missionStatus(), data: { ...missionStatus().data, order_id: ID_A } });
+    await expect(assign).toHaveCount(0);
+  });
+}

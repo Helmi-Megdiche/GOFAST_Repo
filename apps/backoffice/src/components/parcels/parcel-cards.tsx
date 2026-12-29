@@ -147,7 +147,7 @@ export function NextActionCard({
           <Button onClick={() => start("handBack")}>{t("action.handBack")}</Button>
         ) : null}
         {actions.removeOffer ? (
-          <Button variant="secondary" onClick={() => start("removeOffer")}>
+          <Button variant="danger" onClick={() => start("removeOffer")}>
             {t("action.removeOffer")}
           </Button>
         ) : null}
@@ -435,7 +435,7 @@ export function LossCard({
       ) : null}
       {actions.declareLoss ? (
         <Button
-          variant="secondary"
+          variant="danger"
           className="self-start"
           onClick={() => {
             setReason("");
