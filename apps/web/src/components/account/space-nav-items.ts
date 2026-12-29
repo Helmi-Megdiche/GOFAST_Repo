@@ -1,3 +1,5 @@
+import type { IconName } from "@fastgo/ui";
+
 export type NavKey =
   | "home"
   | "orders"
@@ -56,6 +58,38 @@ export const SPACE_NAV: Record<"customer" | "merchant", NavEntry[]> = {
     { key: "api", href: "/pro/api", ready: true },
     { key: "claims", href: "/pro/reclamations", ready: true, feature: "claims" },
     { key: "company", href: "/pro/entreprise", ready: true, roles: ["admin"] },
+  ],
+};
+
+type SpaceTab = {
+  key: "home" | "orders" | "invoices" | "account" | "new" | "menu";
+  href: string;
+  icon: IconName;
+};
+
+/** L3, the phone's bar. The merchant's four are the same for every role; the pages of the role are behind "Menu". */
+export const SPACE_TABS: Record<"customer" | "merchant", SpaceTab[]> = {
+  customer: [
+    { key: "home", href: "/compte", icon: "home" },
+    { key: "orders", href: "/compte/commandes", icon: "list" },
+    { key: "invoices", href: "/compte/factures", icon: "rcpt" },
+    { key: "account", href: "/compte/profil", icon: "user" },
+  ],
+  merchant: [
+    { key: "home", href: "/pro", icon: "home" },
+    { key: "orders", href: "/pro/commandes", icon: "list" },
+    { key: "new", href: "/commander", icon: "plus" },
+    { key: "menu", href: "/pro/menu", icon: "menu" },
+  ],
+};
+
+/** L3: the entries the bar has no room for, in their groups: under "Compte", and the merchant's "Menu", the money first. */
+export const SPACE_ROWS: Record<"customer" | "merchant", NavKey[][]> = {
+  customer: [["addresses", "claims"]],
+  merchant: [
+    ["cod", "invoices", "statements"],
+    ["returns", "import", "labels", "points"],
+    ["claims", "team", "api", "company"],
   ],
 };
 

@@ -210,6 +210,36 @@ test.describe("C01 dashboard", () => {
 });
 
 test.describe("C02 my orders", () => {
+  test("L2 at 360 px: one row per order, the whole row opens it; from 720 px the table", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await signInAs(page, CUSTOMER);
+    await page.goto("/fr/compte/commandes");
+    const list = page.getByRole("list", { name: "Mes commandes" });
+    await expect(list.getByRole("listitem")).toHaveCount(10);
+    await expect(page.getByRole("table")).toHaveCount(0);
+    for (const row of await list.getByRole("link").all()) {
+      const box = (await row.boundingBox())!;
+      expect(box.width).toBe(360);
+      expect(box.height).toBeGreaterThanOrEqual(72);
+      expect(box.height).toBeLessThanOrEqual(76);
+    }
+    const first = list.getByRole("link").first();
+    const code = (await first.innerText()).match(/FG-\w{4}-\w{4}/)![0];
+    // The chips are one line, which scrolls.
+    const chips = page.getByRole("navigation", { name: "Filtrer les commandes" });
+    expect((await chips.boundingBox())!.height).toBeLessThanOrEqual(48);
+    await first.click();
+    await expect(page).toHaveURL(new RegExp(`/compte/commandes/${code}$`));
+
+    await page.goBack();
+    await expect(list.getByRole("listitem")).toHaveCount(10);
+    await page.setViewportSize({ width: 720, height: 740 });
+    await expect(rows(page)).toHaveCount(10);
+    await expect(list).toHaveCount(0);
+  });
+
   test("lists the orders, 10 per page, and the chips filter through the URL", async ({ page }) => {
     await signInAs(page, CUSTOMER);
     await page.goto("/fr/compte/commandes");
@@ -889,3 +919,116 @@ for (const locale of LOCALES) {
     });
   }
 }
+
+for (const width of [360, 1280]) {
+  test(`L1 at ${width} px: the account's pages do not jump while they load`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 740 });
+    await signInAs(page, CUSTOMER);
+    await page.addInitScript(() => {
+      const seen = window as unknown as { shift: number };
+      seen.shift = 0;
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries())
+          seen.shift += (entry as unknown as { value: number }).value;
+      }).observe({ type: "layout-shift", buffered: true });
+    });
+    for (const path of ["/fr/compte", "/fr/compte/commandes", "/fr/compte/factures"]) {
+      await page.goto(path);
+      await expect(page.locator("main [aria-busy=true]")).toHaveCount(0);
+      await expect(page.locator("main").getByText(/TND/).first()).toBeVisible();
+      const shift = await page.evaluate(() => (window as unknown as { shift: number }).shift);
+      expect(shift, path).toBeLessThan(0.1);
+    }
+  });
+}
+
+test.describe("L3 the phone's bar", () => {
+  const PHONE = { width: 360, height: 740 };
+  const bar = (page: Page) => page.getByRole("navigation", { name: "Mon espace" });
+  const tabs = (page: Page) => bar(page).getByRole("link").allInnerTexts();
+
+  test("customer: four pages, the title at the top, the rest and the sign-out under 'Compte'", async ({
+    page,
+  }) => {
+    await page.setViewportSize(PHONE);
+    await signInAs(page, CUSTOMER);
+    expect(await tabs(page)).toEqual(["Accueil", "Commandes", "Factures", "Compte"]);
+    const title = page.getByRole("heading", { level: 1 });
+    expect((await title.boundingBox())!.y).toBeLessThan(100);
+    await bar(page).getByRole("link", { name: "Commandes" }).click();
+    await expect(page).toHaveURL(/\/compte\/commandes$/);
+    const current = bar(page).locator("[aria-current]");
+    await expect(current).toHaveText("Commandes");
+    // A page of the list keeps its tab, which is not that page itself.
+    await page.getByRole("list", { name: "Mes commandes" }).getByRole("link").first().click();
+    await expect(page).toHaveURL(/\/compte\/commandes\/FG-/);
+    await expect(current).toHaveText("Commandes");
+    await expect(current).toHaveAttribute("aria-current", "true");
+
+    await bar(page).getByRole("link", { name: "Compte" }).click();
+    const main = page.getByRole("main");
+    await main.getByRole("link", { name: "Réclamations" }).click();
+    await expect(page).toHaveURL(/\/compte\/reclamations$/);
+    await expect(current).toHaveText("Compte");
+    await bar(page).getByRole("link", { name: "Compte" }).click();
+    // The end of the page, once the page is there, is above the bar.
+    await expect(main.getByRole("button", { name: "Fermer mon compte" })).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    const footer = (await page.getByRole("contentinfo").boundingBox())!;
+    expect(footer.y + footer.height).toBeLessThanOrEqual((await bar(page).boundingBox())!.y + 1);
+    await main.getByRole("button", { name: "Se déconnecter" }).click();
+    await expect(page).toHaveURL(/\/connexion/);
+  });
+
+  test("merchant: 'Menu' has the other pages, the money first; no bar in the order form", async ({
+    page,
+  }) => {
+    await page.setViewportSize(PHONE);
+    await signInAs(page, MERCHANT);
+    expect(await tabs(page)).toEqual(["Accueil", "Commandes", "Nouvelle", "Menu"]);
+    await bar(page).getByRole("link", { name: "Menu" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Menu" })).toBeVisible();
+    const main = page.getByRole("main");
+    await expect(main.getByRole("link").first()).toHaveText("Paiements à la livraison");
+    await expect(main.getByRole("link")).toHaveCount(11);
+    expect(await axe(page)).toEqual([]);
+    await main.getByRole("link", { name: "Étiquettes" }).click();
+    await expect(page).toHaveURL(/\/pro\/etiquettes$/);
+    await expect(bar(page).locator("[aria-current]")).toHaveText("Menu");
+    await bar(page).getByRole("link", { name: "Nouvelle" }).click();
+    await expect(page).toHaveURL(/\/commander/);
+    await expect(bar(page)).toHaveCount(0);
+  });
+
+  test("a simple user of the company has the same bar, and 'Menu' without the admins' pages", async ({
+    page,
+  }) => {
+    await page.setViewportSize(PHONE);
+    await signInAs(page, TEAM_USER);
+    expect(await tabs(page)).toEqual(["Accueil", "Commandes", "Nouvelle", "Menu"]);
+    await bar(page).getByRole("link", { name: "Menu" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Menu" })).toBeVisible();
+    await expect(page.getByRole("main").getByRole("link")).toHaveText([
+      "Retours",
+      "Import",
+      "Étiquettes",
+      "Points d'enlèvement",
+      "Réclamations",
+      "API",
+    ]);
+  });
+
+  test("from 900 px the menu is beside the page and there is no bar", async ({ page }) => {
+    await page.setViewportSize({ width: 900, height: 740 });
+    await signInAs(page, CUSTOMER);
+    expect(await tabs(page)).toEqual([
+      "Accueil",
+      "Commandes",
+      "Factures",
+      "Réclamations",
+      "Adresses",
+      "Profil",
+    ]);
+    await expect(page.getByRole("button", { name: "Se déconnecter" })).toBeVisible();
+  });
+});

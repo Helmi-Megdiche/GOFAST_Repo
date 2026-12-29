@@ -44,6 +44,7 @@ import { DriverBlock } from "@/components/map/driver-block";
 import { useDeliveryDriver } from "@/components/map/use-delivery-driver";
 import { NO_DRIVER, type DeliveryDriverView } from "@/lib/data/delivery-driver";
 import { getSession } from "@/lib/data/session";
+import { LoadingHero } from "./loading-shapes";
 
 /** C03 (ESP-04, SUI-05, CMD-08): one order of the account, from the event log. */
 export function OrderDetailView({ code, space }: { code: string; space: OrderSpace }) {
@@ -112,11 +113,7 @@ export function OrderUnavailable({
 }) {
   const t = useTranslations("orders.detail");
   if (state.status === "loading") {
-    return (
-      <p aria-busy="true" className="text-muted">
-        {t("loading")}
-      </p>
-    );
+    return <LoadingHero>{t("loading")}</LoadingHero>;
   }
   if (state.status === "error") {
     return (

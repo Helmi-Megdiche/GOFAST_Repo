@@ -14,11 +14,20 @@ const INTL_LOCALE: Record<Locale, string> = {
 const NBSP = "\u00a0";
 
 export type DateStyle =
-  "date" | "mediumDate" | "weekdayDate" | "time" | "dateTime" | "month" | "mediumMonth";
+  | "date"
+  | "mediumDate"
+  | "shortDate"
+  | "weekdayDate"
+  | "time"
+  | "dateTime"
+  | "month"
+  | "mediumMonth";
 
 const OPTIONS: Record<DateStyle, Intl.DateTimeFormatOptions> = {
   date: { day: "numeric", month: "long", year: "numeric" },
   mediumDate: { day: "numeric", month: "short", year: "numeric" },
+  /** "4 nov.": a day of this year, in a narrow row. */
+  shortDate: { day: "numeric", month: "short" },
   /** "mercredi 4 novembre": a day of the coming weeks. */
   weekdayDate: { weekday: "long", day: "numeric", month: "long" },
   month: { month: "long", year: "numeric" },

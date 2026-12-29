@@ -75,44 +75,53 @@ function Sections({
   const [profile, setProfile] = useState(initial);
   // What the last change said, announced politely: "Enregistré." or the failure.
   const [notice, setNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  // The notice lies over the end of the page: a success leaves by itself, a failure stays.
+  useEffect(() => {
+    if (notice?.tone !== "success") return;
+    const timer = setTimeout(() => setNotice(null), 6000);
+    return () => clearTimeout(timer);
+  }, [notice]);
   const saved = () => setNotice({ tone: "success", text: t("saved") });
   const failed = () => setNotice({ tone: "error", text: t("saveFailed") });
 
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-2">
-      <div className="flex flex-col gap-6">
-        <InfoCard
-          port={port}
-          session={session}
-          profile={profile}
-          onChange={setProfile}
-          onSaved={saved}
-          onFailed={failed}
-        />
-      </div>
-      <div className="flex flex-col gap-6">
-        <NotificationsCard
-          port={port}
-          session={session}
-          profile={profile}
-          onChange={setProfile}
-          onSaved={saved}
-          onFailed={failed}
-        />
-        {port.googleAvailable ? (
-          <GoogleCard
+    <div className="flex flex-col gap-6">
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <div className="flex flex-col gap-6">
+          <InfoCard
+            port={port}
             session={session}
             profile={profile}
             onChange={setProfile}
-            onUnlinked={() => setNotice({ tone: "success", text: t("google.unlinked") })}
+            onSaved={saved}
             onFailed={failed}
           />
-        ) : null}
-        <AppearanceCard />
-        <LanguageCard port={port} session={session} onSaved={saved} onFailed={failed} />
-        {port.closeAvailable ? <AccountCard session={session} /> : null}
+        </div>
+        <div className="flex flex-col gap-6">
+          <NotificationsCard
+            port={port}
+            session={session}
+            profile={profile}
+            onChange={setProfile}
+            onSaved={saved}
+            onFailed={failed}
+          />
+          {port.googleAvailable ? (
+            <GoogleCard
+              session={session}
+              profile={profile}
+              onChange={setProfile}
+              onUnlinked={() => setNotice({ tone: "success", text: t("google.unlinked") })}
+              onFailed={failed}
+            />
+          ) : null}
+          <AppearanceCard />
+          <LanguageCard port={port} session={session} onSaved={saved} onFailed={failed} />
+          {port.closeAvailable ? <AccountCard session={session} /> : null}
+        </div>
       </div>
-      <div role="status" aria-live="polite" className="lg:col-span-2">
+      {/* In view from every card's button (L1). */}
+      <div role="status" aria-live="polite" className="sticky bottom-20 z-10 md:bottom-4">
         {notice ? <Alert tone={notice.tone}>{notice.text}</Alert> : null}
       </div>
     </div>

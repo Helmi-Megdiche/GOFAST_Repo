@@ -374,7 +374,8 @@ for (const locale of LOCALES) {
       await held;
       await route.fulfill({ status: 500, json: serverText(500) });
     });
-    await page.goto(`/${locale.code}/compte`);
+    // On a phone, "Se déconnecter" is under the bar's "Compte" tab (L3).
+    await page.goto(`/${locale.code}/compte/profil`);
     await expect.poll(() => copy(page)).not.toBeNull();
     const button = page.getByRole("button", { name: text.signOut });
     await button.click();
@@ -384,7 +385,7 @@ for (const locale of LOCALES) {
     const alert = page.locator("main").getByRole("alert");
     await expect(alert).toHaveText(text.signOutFailed);
     await expect(button).toBeFocused();
-    await expect(page).toHaveURL(new RegExp(`/${locale.code}/compte$`));
+    await expect(page).toHaveURL(new RegExp(`/${locale.code}/compte/profil$`));
     expect(await copy(page)).not.toBeNull();
     expect(tries).toBe(1);
     await checkPage(page, locale, `sign-out-failed-${locale.code}-360`);

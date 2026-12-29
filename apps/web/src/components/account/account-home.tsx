@@ -31,6 +31,7 @@ import { OrderStatusBadge } from "./order-status";
 import { RequireSession } from "./require-session";
 import { useLoader } from "./use-loader";
 import { WaitingNotice } from "@/components/recurring/waiting-notice";
+import { LoadingHero } from "./loading-shapes";
 
 /**
  * C01 (ESP-03): the greeting, the most urgent order, the other orders in progress, the last deliveries and the amount to settle.
@@ -67,9 +68,7 @@ function AccountHomeView({ onName }: { onName: (firstName: string) => void }) {
   return (
     <div className="flex flex-col gap-6">
       {state.status === "loading" ? (
-        <p aria-busy="true" className="text-muted">
-          {t("loading")}
-        </p>
+        <LoadingHero>{t("loading")}</LoadingHero>
       ) : state.status === "error" ? (
         <Alert tone="error">
           <span className="flex flex-col items-start gap-2">

@@ -40,6 +40,7 @@ native-speaker review before release (CLAUDE.md).
 | `account.home.slots.lastDeliveries` | آخر عمليات التسليم | Dernières livraisons | [ ] |
 | `account.home.slots.toSettle` | المبالغ المستحقة | À régler | [ ] |
 | `account.home.title` | حسابي | Mon compte | [ ] |
+| `account.nav.account` | الحساب | Compte | [ ] |
 | `account.nav.addresses` | العناوين | Adresses | [ ] |
 | `account.nav.api` | API | API | [ ] |
 | `account.nav.claims` | الشكاوى | Réclamations | [ ] |
@@ -50,6 +51,8 @@ native-speaker review before release (CLAUDE.md).
 | `account.nav.invoices` | الفواتير | Factures | [ ] |
 | `account.nav.label` | مساحتي | Mon espace | [ ] |
 | `account.nav.labels` | الملصقات | Étiquettes | [ ] |
+| `account.nav.menu` | القائمة | Menu | [ ] |
+| `account.nav.new` | طلب جديد | Nouvelle | [ ] |
 | `account.nav.orders` | الطلبات | Commandes | [ ] |
 | `account.nav.points` | نقاط الاستلام | Points d'enlèvement | [ ] |
 | `account.nav.profile` | الملف الشخصي | Profil | [ ] |
@@ -8330,6 +8333,8 @@ native-speaker review before release (CLAUDE.md).
 | `meta.pages.proInvoices.title` | الفواتير \| __BRAND__ | Factures \| __BRAND__ | [ ] |
 | `meta.pages.proLabels.description` | اطبع ملصقات طرودك التي تنتظر الاستلام. | Imprimez les étiquettes de vos colis à enlever. | [ ] |
 | `meta.pages.proLabels.title` | الملصقات \| __BRAND__ | Étiquettes \| __BRAND__ | [ ] |
+| `meta.pages.proMenu.description` | كل صفحات فضاء التاجر. | Toutes les pages de votre espace commerçant. | [ ] |
+| `meta.pages.proMenu.title` | القائمة \| __BRAND__ | Menu \| __BRAND__ | [ ] |
 | `meta.pages.proOrder.description` | تفاصيل طلب __BRAND__: التتبع والطرود ومبلغ الدفع عند الاستلام وإثبات التسليم. | Le détail d'une commande __BRAND__ : suivi, colis, COD et preuve de remise. | [ ] |
 | `meta.pages.proOrder.title` | الطلب \| __BRAND__ | Commande \| __BRAND__ | [ ] |
 | `meta.pages.proOrders.description` | طلبات مؤسستك لدى __BRAND__: البحث والتصفية والتفاصيل. | Les commandes de votre entreprise chez __BRAND__ : recherche, filtres et détail. | [ ] |

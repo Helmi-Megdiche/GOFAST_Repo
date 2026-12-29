@@ -32,7 +32,10 @@ import type { ListOptions } from "@/lib/data/orders-page";
 import { FINAL_ORDER_STATES } from "@/lib/data/states";
 import { inSpace, ordersQueryToParams, parseOrdersQuery } from "@/lib/account/orders-query";
 import { ORDER_SPACES, type OrderSpace } from "@/lib/account/order-space";
-import { recentMonths } from "@/lib/data/orders-page";
+import { monthOf, recentMonths } from "@/lib/data/orders-page";
+import { useMedia } from "@/lib/use-media";
+import { LoadingRows } from "./loading-shapes";
+import { OrderRow } from "./order-row";
 import { OrderStatusBadge } from "./order-status";
 import { useLoader } from "./use-loader";
 
@@ -161,7 +164,11 @@ export function OrdersList({ space }: { space: OrderSpace }) {
       </div>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <ChipNav label={t("filtersLabel")} className="flex-row flex-wrap items-center gap-2">
+        {/* On a phone one line, which scrolls to the edge of the screen (L2). */}
+        <ChipNav
+          label={t("filtersLabel")}
+          className="flex-row items-center gap-2 max-sm:-mx-4 max-sm:w-screen max-sm:overflow-x-auto max-sm:px-4 max-sm:py-1 max-sm:*:flex-none sm:flex-wrap"
+        >
           {(merchant ? MERCHANT_FILTERS : FILTERS).map((filter) => (
             <Chip
               key={filter}
@@ -195,9 +202,7 @@ export function OrdersList({ space }: { space: OrderSpace }) {
       </p>
 
       {state.status === "loading" ? (
-        <p aria-busy="true" className="text-muted">
-          {t("loading")}
-        </p>
+        <LoadingRows>{t("loading")}</LoadingRows>
       ) : state.status === "error" ? (
         <Alert tone="error">
           <span className="flex flex-col items-start gap-2">
@@ -299,6 +304,8 @@ function Results({
   const folded = merchant ? FOLDED : undefined;
   const dateFolded = merchant ? DATE_FOLDED : undefined;
 
+  const phone = useMedia("(width < 45rem)");
+
   if (page.total === 0 && noneWaiting) return <Alert tone="info">{t("noFailedDelivery")}</Alert>;
   // A merchant who searched is told about the search, not to search.
   if (page.accountTotal === 0 && page.total === 0 && !(merchant && searched) && !filtered) {
@@ -330,6 +337,13 @@ function Results({
   }
   if (page.total === 0) return <Alert tone="info">{t("noResults")}</Alert>;
 
+  if (phone)
+    return (
+      <>
+        <PhoneRows rows={page.rows} space={space} />
+        <OrdersPagination page={page} href={href} />
+      </>
+    );
   return (
     <>
       <Frame>
@@ -439,6 +453,60 @@ function Results({
       </Frame>
       <OrdersPagination page={page} href={href} />
     </>
+  );
+}
+
+/** L2: the whole row is the link. What asks the merchant for an answer stays with the state. */
+function PhoneRows({ rows, space }: { rows: OrdersPage["rows"]; space: OrderSpace }) {
+  const { base, merchant } = ORDER_SPACES[space];
+  const t = useTranslations("orders.list");
+  const m = useTranslations("merchantOrders");
+  const parcel = useTranslations("parcels.status");
+  const thisYear = monthOf(new Date().toISOString()).slice(0, 4);
+  return (
+    <ul
+      aria-label={t("title")}
+      className="-mx-4 divide-y divide-line border-y border-line bg-surface"
+    >
+      {rows.map((row) => (
+        <OrderRow
+          key={row.code}
+          row={row}
+          href={`${base}/${row.code}`}
+          end={
+            <span className="flex max-w-[46%] flex-none flex-col items-end gap-1 text-end">
+              <OrderStatusBadge status={row.status} returning={row.returning} />
+              <span className="text-sm font-semibold">
+                <Money millimes={row.totalMillimes} />
+              </span>
+            </span>
+          }
+        >
+          <span className="flex flex-wrap gap-x-2 text-xs text-muted">
+            <Ltr mono>{row.code}</Ltr>
+            <DateTime
+              value={row.createdAt}
+              style={monthOf(row.createdAt).startsWith(thisYear) ? "shortDate" : "mediumDate"}
+            />
+          </span>
+          {merchant && row.codTotalMillimes > 0 ? (
+            <span className="text-xs text-muted">
+              {m("cod")} <Money millimes={row.codTotalMillimes} />
+            </span>
+          ) : null}
+          {merchant && row.deliveryFailed ? (
+            <Badge tone="warning" icon="warn" className="self-start">
+              {parcel("delivery_failed")}
+            </Badge>
+          ) : null}
+          {merchant && row.priceToAnswer ? (
+            <Badge tone="warning" icon="warn" className="self-start">
+              {m("priceToAnswer")}
+            </Badge>
+          ) : null}
+        </OrderRow>
+      ))}
+    </ul>
   );
 }
 

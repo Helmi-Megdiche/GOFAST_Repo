@@ -70,6 +70,9 @@
     }
   }
 
+  /* Shown after a moment, for what a fast answer should not flash. */
+  --animate-late: fade 160ms 150ms ease-out backwards;
+
   --animate-fade: fade 160ms ease-out;
   @keyframes fade {
     from {

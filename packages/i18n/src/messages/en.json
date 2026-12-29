@@ -250,6 +250,10 @@
       "closeAccount": {
         "title": "Close your account | __BRAND__",
         "description": "How to delete your __BRAND__ account in the app or on the website, what is erased and what is kept."
+      },
+      "proMenu": {
+        "title": "Menu | __BRAND__",
+        "description": "Every page of your merchant space."
       }
     },
     "cityPage": {
@@ -1803,7 +1807,10 @@
       "team": "Team",
       "labels": "Labels",
       "api": "API",
-      "returns": "Returns"
+      "returns": "Returns",
+      "account": "Account",
+      "new": "New",
+      "menu": "Menu"
     },
     "home": {
       "title": "My account",

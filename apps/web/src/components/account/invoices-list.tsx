@@ -25,6 +25,7 @@ import type { InvoiceRow } from "@/lib/data/invoices";
 import type { InvoiceStatus } from "@/lib/data/invoice-model";
 import { ORDER_SPACES, type OrderSpace } from "@/lib/account/order-space";
 import { useLoader } from "./use-loader";
+import { LoadingRows } from "./loading-shapes";
 
 const STATUS_LOOK: Record<InvoiceStatus, { tone: "success" | "warning"; icon: "check" | "clock" }> =
   {
@@ -60,11 +61,7 @@ export function InvoicesList() {
   const { state, reload } = useLoader((session) => port.list(session), `invoices|${locale}`);
 
   if (state.status === "loading") {
-    return (
-      <p aria-busy="true" className="text-muted">
-        {t("loading")}
-      </p>
-    );
+    return <LoadingRows>{t("loading")}</LoadingRows>;
   }
   if (state.status === "error") {
     return (

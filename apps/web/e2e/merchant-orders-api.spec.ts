@@ -369,7 +369,9 @@ const main = (page: Page) => page.getByRole("main");
 /** The one after the entry of the same name in the space nav. */
 const backLink = (page: Page) =>
   main(page).getByRole("link", { name: "Commandes", exact: true }).last();
-const rows = (page: Page) => main(page).locator("tbody tr");
+/** The table's rows, or the phone's list (L2). */
+const rows = (page: Page) =>
+  main(page).locator('tbody tr, li:has(> a[href*="/pro/commandes/FG-"])');
 const rowOfCode = (page: Page, code: string) => rows(page).filter({ hasText: code });
 const search = async (page: Page, text: string) => {
   await page.getByRole("searchbox").fill(text);

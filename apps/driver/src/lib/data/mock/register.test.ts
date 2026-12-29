@@ -19,7 +19,7 @@ const dump = () => JSON.stringify(Object.fromEntries(Object.entries(localStorage
 
 // A whole run of characters: four digits also turn up by chance inside a random id, salt or hash.
 const whole = (secret: string) =>
-  new RegExp(`(?<![0-9a-f])${secret.replace("+", "\\+")}(?![0-9a-f])`);
+  new RegExp(`(?<![0-9a-f]-?)${secret.replace("+", "\\+")}(?!-?[0-9a-f])`);
 
 beforeEach(() => {
   localStorage.clear();

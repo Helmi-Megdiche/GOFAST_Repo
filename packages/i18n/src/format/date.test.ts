@@ -48,6 +48,8 @@ describe("formatDate", () => {
     // 23:30 UTC on 30 November is 1 December in Tunis.
     expect(formatDate("2026-11-30T23:30:00Z", "fr", "mediumDate")).toBe("1er déc. 2026");
     expect(formatDate("2026-10-28T10:00:00Z", "en", "mediumDate")).toBe("28 Oct 2026");
+    expect(formatDate("2026-10-28T10:00:00Z", "en", "shortDate")).toBe("28 Oct");
+    expect(formatDate("2026-11-30T23:30:00Z", "fr", "shortDate")).toBe("1er déc.");
     expect(formatDate("2026-10-28T10:00:00Z", "ar", "mediumDate")).toContain("2026");
   });
 
