@@ -229,7 +229,8 @@ function NextItem({ mission }: { mission: Mission }) {
                 })}
         </p>
       </div>
-      <Icon name="cr" className="flex-none text-muted" />
+      {/* Flipped in Arabic, it stands above the link of the row: the tap goes through it. */}
+      <Icon name="cr" className="pointer-events-none flex-none text-muted" />
     </li>
   );
 }

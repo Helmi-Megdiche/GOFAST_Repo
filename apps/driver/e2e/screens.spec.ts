@@ -131,6 +131,7 @@ for (const locale of LOCALES) {
     await noChat(page);
     await page.getByRole("button", { name: t.home.goOn }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(t.missions.header);
+    await wholePage(page);
     await checkScreen(page, locale, "al03-on-duty");
   });
 }
