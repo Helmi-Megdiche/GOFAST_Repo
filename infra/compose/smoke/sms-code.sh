@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Prints the latest SMS code waiting in core.outbox for one phone (GH-183, the full-stack smoke job). Fake data only:
-# it refuses to run when the env file or the running api says NODE_ENV=production. The worker must not run (start the
+# it refuses to run when the env file says APP_ENV=production or the running api has NODE_ENV=production. The worker must not run (start the
 # stack with `--scale worker=0`), or it closes and empties the row within 2 s (see ../README.md, "Reading the SMS code").
 # Never run it with the worker or a real SMS provider: +21621 is a real Tunisian mobile range.
 # Usage: smoke/sms-code.sh +216XXXXXXXX [purpose] [env-file]   (prints the digits only, exit 1 if no code waits)

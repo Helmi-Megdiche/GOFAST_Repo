@@ -3,7 +3,7 @@
 # SMS that carries the link is sent by the worker, the database keeps the token's sha256 only and the fake SMS sender
 # logs no text, so a test cannot read it anywhere: this does what the worker does (prepareTrackingSms, apps/api/src/
 # orders/tracking-sms.ts), as the fastgo_worker login. Fake data only, with the guards of sms-code.sh: it refuses to
-# run when the env file or the running api says NODE_ENV=production.
+# run when the env file says APP_ENV=production or the running api has NODE_ENV=production.
 # Usage: smoke/recipient-link.sh <order uuid> [env-file]   (prints the token only, exit 1 if the order gave no link)
 set -euo pipefail
 cd "$(dirname "$0")/.."

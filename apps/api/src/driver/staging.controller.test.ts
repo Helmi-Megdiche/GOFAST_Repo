@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import "reflect-metadata";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import { afterAll, describe, expect, it } from "vitest";
@@ -68,6 +69,16 @@ describe("GH-736: production does not start on a database with the switch on", (
     const spy = { enrolOn: async () => ++read > 0 };
     for (const nodeEnv of ["development", "test"] as const) await refuseStagingSwitch(nodeEnv, spy);
     expect(read).toBe(0);
+  });
+
+  // main.ts starts a server when it is imported, so its text is read: the call is there, awaited, before the app is made.
+  it("main.ts asks before it serves anything", () => {
+    const main = readFileSync(new URL("../main.ts", import.meta.url), "utf8");
+    const check = main.indexOf(
+      "\nawait refuseStagingSwitch(config.nodeEnv, new StagingService(db));",
+    );
+    expect(check).toBeGreaterThan(0);
+    expect(main.indexOf("await createApp(")).toBeGreaterThan(check);
   });
 });
 

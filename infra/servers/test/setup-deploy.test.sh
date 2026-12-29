@@ -167,7 +167,7 @@ team_suite() { # block file
   team "$b" "Test-Person Other-One" ""
   check "team: no record, every login" test "$RC:$OUT" = "0:Test-Person Other-One"
 
-  useradd --create-home test-person
+  useradd --uid 4242 --create-home test-person # a uid of its own: 1001 may own the mounted checkout
   OUT=$(DRY_RUN=1 bash "$OFFBOARD" Test-Person 2>&1); RC=$?
   check "offboard DRY_RUN: exit 0, no record" test "$RC" = 0 -a ! -e "$REC"
   offboard Test-Person

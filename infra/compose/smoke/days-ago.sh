@@ -3,7 +3,7 @@
 # and the archive of a claim cannot be waited for, so the test moves the dates as the API's integration tests do. Fake
 # data only. It rewrites history, so it runs on the local smoke stack alone, with the guards of seed.mjs: SITE_URL is a
 # localhost origin and COMPOSE_PROFILES has `setup` (staging, whose APP_ENV is development, has neither), and neither the
-# env file nor the running api says NODE_ENV=production. One transaction as the database superuser, with the triggers that freeze history off for it alone
+# env file says APP_ENV=production nor the running api has NODE_ENV=production. One transaction as the database superuser, with the triggers that freeze history off for it alone
 # (session_replication_role = replica; checks and unique constraints still hold). It fails when no row changed.
 #   cash-session <uuid>    that session and its cash entries, 7 days back (always before the latest Tuesday, 00:00 Tunis)
 #   invoice-draft <uuid>   the draft's month, and ended_at of its orders, one month back
