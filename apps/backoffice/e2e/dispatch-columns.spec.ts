@@ -455,3 +455,132 @@ test("DR07 BO-15 A06 columns: the unanswered offers and the automatic choices ar
   );
   await expect(column.getByRole("heading", { name: fr.choices.title })).toBeVisible();
 });
+
+/** Cuts the chunk that holds the map's drawing until `back` is called; `asked` counts the requests for it. */
+const cutMapChunk = async (page: Page) => {
+  let down = true;
+  let asked = 0;
+  await page.route("**/_next/static/chunks/*.js", async (route) => {
+    const response = await route.fetch();
+    if (!(await response.text()).includes("dispatch-map-help")) return route.fulfill({ response });
+    asked += 1;
+    return down ? route.abort("connectionfailed") : route.fulfill({ response });
+  });
+  return { asked: () => asked, back: () => void (down = false) };
+};
+
+for (const view of ["columns", null] as const) {
+  test(`BO-07 A06 ${view ?? "present"} view: the map's code does not arrive, the map fails alone and loads again`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const api = await setup(
+      page,
+      { assign: { status: 201, body: assignment(DRV_OK, "app") } },
+      view,
+    );
+    const chunk = await cutMapChunk(page);
+    await page.goto(`/fr/dispatch?order=${ORD_1}`);
+    const map = page.getByRole("region", { name: fr.map.title });
+    await expect(map.getByRole("alert")).toContainText(fr.map.error);
+    await page.getByRole("button", { name: "Proposer à Sami T." }).click();
+    await page.getByRole("button", { name: fr.confirm.confirm }).click();
+    await expect(page.locator('main [aria-live="polite"]')).toContainText("Sami T.");
+    expect(posts(api)).toHaveLength(1);
+    const before = chunk.asked();
+    chunk.back();
+    await map.getByRole("button", { name: fr.map.retry }).click();
+    await expect(page.getByTestId("dispatch-map")).toBeVisible();
+    expect(chunk.asked()).toBeGreaterThan(before);
+  });
+}
+
+test("BO-06 R304 A06 at 1280 x 800 the approval step is read from its start", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await setup(page, { drivers: ok(CASH_DRIVERS) });
+  await page.goto(`/fr/dispatch?order=${ORD_1}`);
+  await page
+    .getByRole("button", { name: fr.drivers.approveOfferAria.replace("{name}", "Sami T.") })
+    .click();
+  const step = page.getByRole("region", { name: fr.confirm.titleApproval });
+  await expect(step.getByRole("button", { name: fr.confirm.cancel })).toBeFocused();
+  await expect(step.getByRole("heading", { name: fr.confirm.titleApproval })).toBeInViewport({
+    ratio: 1,
+  });
+});
+
+test("BO-06 R304 A06 the first driver's cash is the total with this mission, against the ceiling", async ({
+  page,
+}) => {
+  const cash = { ...OVER_CASH, held_millimes: 100_000, committed_millimes: 250_000 };
+  await setup(page, { drivers: ok({ items: [{ ...DRIVERS.items[0]!, cash }] }) });
+  await page.goto(`/fr/dispatch?order=${ORD_1}`);
+  await expect(driver(page, "Sami T.")).toContainText(
+    /avec cette mission 398,500\s*TND, plafond 400,000\s*TND/,
+  );
+});
+
+for (const [width, height] of [
+  [360, 800],
+  [768, 1024],
+] as const) {
+  test(`BO-06 A06 at ${width}px the notice stands under the head, the page stays at the top`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await setup(page, {
+      queue: ok(MANY),
+      assign: { status: 201, body: assignment(DRV_OK, "app") },
+    });
+    await page.goto(`/fr/dispatch?order=${MANY.items[0]!.order_id}`);
+    await page.getByRole("button", { name: "Proposer à Sami T." }).click();
+    await page.getByRole("button", { name: fr.confirm.confirm }).click();
+    const notice = page.locator('main [aria-live="polite"]');
+    await expect(notice).toContainText("Sami T.");
+    await expect(notice).toBeFocused();
+    await expect(notice).toBeInViewport({ ratio: 1 });
+    const bottom = async (selector: string) => {
+      const box = (await page.locator(selector).boundingBox())!;
+      return box.y + box.height;
+    };
+    const top = (await notice.boundingBox())!.y;
+    const head = await bottom("[data-dispatch-head]");
+    expect(top).toBeGreaterThanOrEqual(head);
+    expect(top - head).toBeLessThan(24);
+  });
+}
+
+test("BO-06 DR08 A06 a lost answer, a change of view, then the retry: the same key and body", async ({
+  page,
+}) => {
+  const api = await setup(page, {
+    assign: (n) => (n === 0 ? "abort" : { status: 201, body: assignment(DRV_OK, "app") }),
+  });
+  await page.goto(`/fr/dispatch?order=${ORD_1}`);
+  await page.getByRole("button", { name: "Proposer à Sami T." }).click();
+  await page.getByRole("button", { name: fr.confirm.confirm }).click();
+  await expect(page.locator('main [aria-live="polite"]')).toContainText(fr.refusals.unavailable);
+  await toOld(page).click();
+  await page.getByRole("button", { name: fr.confirm.retry }).click();
+  await expect(page.locator('main [aria-live="polite"]')).toContainText("Sami T.");
+  const sent = posts(api);
+  expect(sent).toHaveLength(2);
+  expect(sent[0]?.headers["idempotency-key"]).toBeDefined();
+  expect(sent[1]?.headers["idempotency-key"]).toBe(sent[0]?.headers["idempotency-key"]);
+  expect(sent[1]?.body).toEqual(sent[0]?.body);
+});
+
+test("BO-06 A06 columns in en at 1280px: axe, no sideways scroll", async ({ page }) => {
+  const en = LOCALES.find((l) => l.code === "en")!;
+  const m = messages.en.backoffice.dispatch;
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const api = await setup(page, {
+    queue: ok(queue([ITEM_1, ITEM_2, ITEM_AGAIN, ITEM_HELD])),
+    drivers: ok(CASH_DRIVERS),
+  });
+  await page.goto(`/en/dispatch?order=${ORD_1}`);
+  await expect(page.getByRole("list", { name: m.drivers.list })).toContainText("Sami T.");
+  await expect(page.getByTestId("dispatch-map")).toBeVisible();
+  await checkPage(page, en);
+  expect(api.unexpected).toEqual([]);
+});
