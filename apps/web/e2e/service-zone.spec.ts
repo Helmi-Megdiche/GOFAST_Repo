@@ -73,9 +73,8 @@ async function expectServiceCleared(page: Page) {
   const scheduled = page.getByRole("radio", { name: /Programmée/ });
   await expect(scheduled).toBeDisabled();
   await expect(scheduled).not.toBeChecked();
-  await expect(page.getByRole("complementary", { name: "Votre prix" })).toContainText(
-    "Il s'affichera",
-  );
+  // O1: the lowest price of the offers left, not the price of the one that went.
+  await expect(page.getByRole("complementary", { name: "Votre prix" })).toContainText("Dès");
   await expect.poll(async () => (await draft(page))?.service).toEqual({ code: null, slot: null });
   const saved = await draft(page);
   expect(saved.quote).toBeNull();
