@@ -28,6 +28,7 @@ import { documentsOptions } from "./documents/wiring.ts";
 import { fleetOptions } from "./fleet/wiring.ts";
 import { customersOptions } from "./customers/wiring.ts";
 import { driverApplicationsOptions } from "./driver-applications/wiring.ts";
+import { refuseStagingSwitch, StagingService } from "./driver/staging.controller.ts";
 import { driverOptions } from "./driver/wiring.ts";
 import { meOptions } from "./me/wiring.ts";
 import { FakeCallBridge } from "./orders/call-bridge.ts";
@@ -53,6 +54,8 @@ const { databaseUrl, redisUrl, authSecret, totpKey } = requireBackends(config);
 const { altchaHmacKey, s3 } = requireContact(config);
 const clamd = requireScanner(config);
 const db = new Db(databaseUrl, undefined, undefined, undefined, config.dbTimeouts);
+// GH-736: before anything is served.
+await refuseStagingSwitch(config.nodeEnv, new StagingService(db));
 const redis = createRedis(redisUrl);
 // GH-212: the Google sign-in is on only when GOOGLE_CLIENT_ID is set (else its route answers 503).
 const google =
