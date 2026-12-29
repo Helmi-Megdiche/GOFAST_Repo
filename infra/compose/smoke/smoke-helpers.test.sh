@@ -13,11 +13,13 @@ mkdir -p "$tmp/bin" "$tmp/compose/smoke"
 cp sms-code.sh "$tmp/compose/smoke/"
 printf 'APP_ENV=development\nFASTGO_WORKER_PASSWORD=fake-worker\nPOSTGRES_PASSWORD=fake-postgres\nSITE_URL=https://localhost:18443\nCOMPOSE_PROFILES=setup\n' > "$tmp/compose/dev.env"
 printf 'APP_ENV=production\n' > "$tmp/compose/prod.env"
-# stub docker: `exec ... printenv APP_ENV` answers $STUB_ENV; `run ... psql` logs its SQL and answers $STUB_CODE
+# stub docker: the api container holds NODE_ENV only (compose passes APP_ENV under that name), so `exec ... printenv NODE_ENV`
+# answers $STUB_ENV and any other name gets nothing; `run ... psql` logs its SQL and answers $STUB_CODE
 cat > "$tmp/bin/docker" <<'STUB'
 #!/usr/bin/env bash
 case "$*" in
-  *printenv*) printf '%s\n' "${STUB_ENV:-development}" ;;
+  *"printenv NODE_ENV") printf '%s\n' "${STUB_ENV:-development}" ;;
+  *printenv*) exit 1 ;;
   *psql*) printf '%s\n' "${@: -1}" >> "$STUB_LOG"; printf '%s\n' "${STUB_CODE:-}"; exit "${STUB_PSQL_EXIT:-0}" ;;
 esac
 STUB

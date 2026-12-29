@@ -58,7 +58,7 @@ done < "$ROOT/deploy.env"
 [ "$IMAGE_PREFIX" != gofast ] || die "the gofast-* images are public: IMAGE_PREFIX must name the private ones (infra/servers/README.md)" # MUT-publicimages
 
 DOMAIN=""; DRIVER=""; BO_DOMAIN=""; BASIC_USER=""; PORT=443; BO_PORT=18444
-VPN_ADDR=""; VPN_SUBNET=""; STAFF=""; STAFF_SET=""; BO_HOST=""; DRIVER_APP=""; DRIVER_APP_SET=""; CLIENT_PASS=""
+VPN_ADDR=""; VPN_SUBNET=""; STAFF=""; STAFF_SET=""; BO_HOST=""; DRIVER_APP=""; DRIVER_APP_SET=""; CLIENT_PASS=""; APP_MODE=""
 # FE-09: one flag per Matomo setting, set when it has a value. The values are never kept: nothing here can print them.
 port_ok() { [[ "$1" =~ ^[0-9]{2,5}$ ]] && [ "$((10#$1))" -ge 10 ] && [ "$((10#$1))" -le 65535 ]; } # compose refuses the whole file otherwise # MUT-portrange
 given() { case "$1" in "" | '""' | "''") ;; *) echo 1 ;; esac; } # compose reads "" and '' as empty # MUT-matomoquotes
@@ -68,7 +68,7 @@ G_PASS=""; G_PORT=13001; LOGS_PORT=15140; A_TO=""; A_FROM=""; A_HOST=""; A_USER=
 kept() { [ -z "$(given "$1")" ] || printf '%s\n' "$1"; }
 [ -r "$SEC/staging.env" ] || die "missing $SEC/staging.env"
 # compose also takes `export KEY=`, ` KEY=`, `KEY =` and `KEY: `. This script would not see such a line, and what it checks would not be what runs.
-odd=$(grep -Ev '^[A-Z_]+=' "$SEC/staging.env" | grep -Eom 1 '^[[:space:]]*(export[[:space:]]+)?(STAGING_DOMAIN|DRIVER_DOMAIN|STAGING_USER|HTTPS_PORT|BACKOFFICE_DOMAIN|BACKOFFICE_PORT|VPN_ADDRESS|VPN_SUBNET|STAFF_ACCESS|STAGING_DRIVER_APP|STAGING_CLIENT_PASS|MATOMO_DB_ROOT_PASSWORD|MATOMO_DATABASE_USERNAME|MATOMO_DATABASE_PASSWORD|MATOMO_DATABASE_DBNAME|MATOMO_DATABASE_HOST|MATOMO_PORT|GRAFANA_ADMIN_PASSWORD|GRAFANA_PORT|LOGS_PORT|ALERT_EMAIL_TO|ALERT_EMAIL_FROM|ALERT_SMTP_HOST|ALERT_SMTP_USER|ALERT_SMTP_PASSWORD|ALERT_WATCHDOG_URL)[[:space:]]*[=:]') # MUT-oddnames
+odd=$(grep -Ev '^[A-Z_]+=' "$SEC/staging.env" | grep -Eom 1 '^[[:space:]]*(export[[:space:]]+)?(STAGING_DOMAIN|DRIVER_DOMAIN|STAGING_USER|HTTPS_PORT|BACKOFFICE_DOMAIN|BACKOFFICE_PORT|VPN_ADDRESS|VPN_SUBNET|STAFF_ACCESS|STAGING_DRIVER_APP|STAGING_CLIENT_PASS|APP_ENV|MATOMO_DB_ROOT_PASSWORD|MATOMO_DATABASE_USERNAME|MATOMO_DATABASE_PASSWORD|MATOMO_DATABASE_DBNAME|MATOMO_DATABASE_HOST|MATOMO_PORT|GRAFANA_ADMIN_PASSWORD|GRAFANA_PORT|LOGS_PORT|ALERT_EMAIL_TO|ALERT_EMAIL_FROM|ALERT_SMTP_HOST|ALERT_SMTP_USER|ALERT_SMTP_PASSWORD|ALERT_WATCHDOG_URL)[[:space:]]*[=:]') # MUT-oddnames
 [ -z "$odd" ] || die "write this line of staging.env as KEY=value, with nothing before it: $odd" # MUT-oddline
 # compose replaces $NAME in a value that is not in single quotes: a password would be cut, and the part after the $ printed in the public deploy log.
 # This reads every form compose takes (see above), for any name.
@@ -77,7 +77,7 @@ dollar=$(grep -Em 1 "${name_re}[[:space:]]*([^'[:space:]].*)?[\$]" "$SEC/staging
 [ -z "$dollar" ] || die "staging.env: write single quotes around the value of $dollar, it holds a dollar sign" # MUT-dollar
 while IFS='=' read -r k v || [ -n "$k" ]; do # also a last line without a newline: compose reads it too
   case "$k" in STAGING_DOMAIN) DOMAIN=$v ;; DRIVER_DOMAIN) DRIVER=$v ;; STAGING_USER) BASIC_USER=$v ;; HTTPS_PORT) PORT=$v ;; BACKOFFICE_DOMAIN) BO_DOMAIN=$v ;; BACKOFFICE_PORT) BO_PORT=$v ;;
-    VPN_ADDRESS) VPN_ADDR=$v ;; VPN_SUBNET) VPN_SUBNET=$v ;; STAFF_ACCESS) STAFF=$v; STAFF_SET=1 ;; STAGING_DRIVER_APP) DRIVER_APP=$v; DRIVER_APP_SET=1 ;; STAGING_CLIENT_PASS) CLIENT_PASS=$v ;;
+    VPN_ADDRESS) VPN_ADDR=$v ;; VPN_SUBNET) VPN_SUBNET=$v ;; STAFF_ACCESS) STAFF=$v; STAFF_SET=1 ;; STAGING_DRIVER_APP) DRIVER_APP=$v; DRIVER_APP_SET=1 ;; STAGING_CLIENT_PASS) CLIENT_PASS=$v ;; APP_ENV) APP_MODE=$v ;;
     MATOMO_DB_ROOT_PASSWORD) M_ROOT=$(given "$v") ;; MATOMO_DATABASE_USERNAME) M_USER=$(given "$v") ;; MATOMO_DATABASE_PASSWORD) M_PASS=$(given "$v") ;;
     MATOMO_DATABASE_DBNAME) M_DB=$(given "$v") ;; MATOMO_PORT) M_PORT=$v ;;
     GRAFANA_ADMIN_PASSWORD) G_PASS=$(given "$v") ;; GRAFANA_PORT) G_PORT=$v ;; LOGS_PORT) LOGS_PORT=$v ;;
@@ -90,6 +90,8 @@ done < "$SEC/staging.env"
 [[ "$BASIC_USER" =~ ^[A-Za-z0-9_.-]+$ ]] || die "STAGING_USER in staging.env is missing or invalid"
 port_ok "$PORT" || die "HTTPS_PORT in staging.env is invalid"
 port_ok "$BO_PORT" || die "BACKOFFICE_PORT in staging.env is invalid" # MUT-boport
+# compose turns a missing APP_ENV into development, which lets the fake senders and every staff door through: it must be written.
+[ "$APP_MODE" = development ] || [ "$APP_MODE" = production ] || die "APP_ENV in staging.env must be development or production" # MUT-appenv
 [ -z "$STAFF_SET" ] || [ "$STAFF" = any ] || [ "$STAFF" = backoffice ] || die "STAFF_ACCESS in staging.env must be any or backoffice" # MUT-staffaccess
 [ -z "$DRIVER_APP_SET" ] || [ "$DRIVER_APP" = closed ] || [ "$DRIVER_APP" = open ] || die "STAGING_DRIVER_APP in staging.env must be closed or open" # MUT-driverapp
 # APP-01: a secret, and this log is public: the message never holds the value. No quotes: the value is read as it is written.

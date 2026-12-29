@@ -25,6 +25,22 @@ export class StagingService {
   }
 }
 
+/**
+ * GH-736: the switch belongs to staging only, so a production API does not start on a database that has it on. A database that cannot
+ * be read stops the start too (compose starts the api again).
+ */
+export async function refuseStagingSwitch(
+  nodeEnv: "development" | "test" | "production",
+  staging: Pick<StagingService, "enrolOn">,
+): Promise<void> {
+  if (nodeEnv !== "production") return;
+  if (await staging.enrolOn()) {
+    throw new Error(
+      "Refused to start: the database setting fastgo.staging_enrol is on, which belongs to staging only (GH-205)",
+    );
+  }
+}
+
 @Controller("v1")
 export class StagingController {
   constructor(@Inject(StagingService) private readonly staging: StagingService) {}

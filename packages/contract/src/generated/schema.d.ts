@@ -2924,7 +2924,7 @@ export interface paths {
         put?: never;
         /**
          * Send this phone the notifications of the account's orders
-         * @description Addition to the cahier (APP-04). `token` is the app's Firebase installation ID. The same three moments as web push, and the SMS leave as before. Sending it again refreshes it; one another account held moves to this account (a shared phone). Browsers and phones share the account's ten places. 503 when the app's notifications are off on this server.
+         * @description Addition to the cahier (APP-04). `token` is the app's Firebase installation ID. The same three moments as web push, and a notification never replaces an SMS (SUI-04). Sending it again refreshes it; one another account held moves to this account (a shared phone). Browsers and phones share the account's ten places. 503 when the app's notifications are off on this server.
          */
         post: operations["createMyPushDevice"];
         /**
@@ -2952,7 +2952,7 @@ export interface paths {
         put?: never;
         /**
          * Send this browser the notifications of the account's orders
-         * @description Addition to the cahier (FE-13, screen IP02, #177). Stores the subscription the browser got from its push service. Three moments are notified, those of IP02: the driver leaves with the order, the driver arrives, the order is delivered. The SMS leave as before: a notification never replaces one. Sending the same `endpoint` again refreshes it; an endpoint another account held moves to this account (a shared phone). An `endpoint` that is not at a known push service gives 400 with the field `endpoint`, reason `unknownPushService`. An account keeps its ten latest browsers. 503 when notifications are off on this server.
+         * @description Addition to the cahier (FE-13, screen IP02, #177). Stores the subscription the browser got from its push service. Three moments are notified, those of IP02: the driver leaves with the order, the driver arrives, the order is delivered. A notification never replaces an SMS, and by SMS the recipient gets only the tracking link and the failed deliveries (SUI-04). Sending the same `endpoint` again refreshes it; an endpoint another account held moves to this account (a shared phone). An `endpoint` that is not at a known push service gives 400 with the field `endpoint`, reason `unknownPushService`. An account keeps its ten latest browsers. 503 when notifications are off on this server.
          */
         post: operations["createMyPushSubscription"];
         /**
