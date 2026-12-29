@@ -69,9 +69,8 @@ export function PickupDetail({ mission }: { mission: Mission }) {
           </p>
         )}
         <p className="text-lg font-semibold">{`${apart(stop.street)}, ${apart(stop.delegation)}`}</p>
-        <CallButton mission={mission} />
-        <p className="pt-1 text-sm font-semibold">{t("navigate")}</p>
         <Directions mission={mission} />
+        <CallButton mission={mission} />
       </section>
 
       {mission.cashMillimes === null ? null : (

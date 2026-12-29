@@ -9602,7 +9602,9 @@
       "noCash": "Sans encaissement",
       "roundStop": "Arrêt {position} sur {total}, <name></name>",
       "beforeTomorrow": "Demain, avant <time></time>",
-      "beforeDay": "{day}, avant <time></time>"
+      "beforeDay": "{day}, avant <time></time>",
+      "navigate": "Naviguer",
+      "chooseMap": "Choisir Google Maps ou Waze"
     },
     "alert": {
       "title": "Nouvelle mission",
@@ -9646,7 +9648,6 @@
       "loading": "Chargement de la mission…",
       "notFound": "Cette mission n'existe plus.",
       "stop": "Lieu de collecte",
-      "navigate": "Naviguer",
       "parcelsTitle": "Colis à récupérer",
       "cashTitle": "Espèces à la collecte",
       "noCash": "Aucune",
@@ -9727,7 +9728,6 @@
       "title": "Livraison",
       "step": "Étape 2 sur 2",
       "stop": "Lieu de livraison",
-      "navigate": "Naviguer",
       "cashTitle": "À encaisser en espèces",
       "listTitle": "Colis à remettre",
       "listLabel": "Colis de la livraison",

@@ -7025,7 +7025,6 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.delivery.instructionLine` | تعليمات: {note} | Instruction : {note} | [ ] |
 | `driverApp.delivery.listLabel` | طرود التسليم | Colis de la livraison | [ ] |
 | `driverApp.delivery.listTitle` | الطرود المطلوب تسليمها | Colis à remettre | [ ] |
-| `driverApp.delivery.navigate` | التنقل | Naviguer | [ ] |
 | `driverApp.delivery.pendingBody` | طرود في انتظار التحقق النهائي: <ltr>{count}</ltr>. سيتم التحقق منها فور إمكانية الإرسال. | Colis en attente du contrôle final : <ltr>{count}</ltr>. Ils seront vérifiés dès que l'envoi sera possible. | [ ] |
 | `driverApp.delivery.pendingCheck` | في انتظار التحقق النهائي | Contrôle final en attente | [ ] |
 | `driverApp.delivery.pendingFailure` | تعذّر التسليم: في انتظار الإرسال | Échec à envoyer | [ ] |
@@ -7284,6 +7283,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.missions.beforeDay` | {day}، قبل <time></time> | {day}, avant <time></time> | [ ] |
 | `driverApp.missions.beforeTomorrow` | غدًا، قبل <time></time> | Demain, avant <time></time> | [ ] |
 | `driverApp.missions.cash` | المبلغ المطلوب تحصيله <amount></amount> | À encaisser <amount></amount> | [ ] |
+| `driverApp.missions.chooseMap` | اختيار Google Maps أو Waze | Choisir Google Maps ou Waze | [ ] |
 | `driverApp.missions.current` | قيد التنفيذ | En cours | [ ] |
 | `driverApp.missions.emptyBody` | تظهر المهام الجديدة هنا بمجرد عرضها عليك. | Les nouvelles missions apparaissent ici dès qu'elles vous sont proposées. | [ ] |
 | `driverApp.missions.emptyTitle` | لا توجد مهام حالياً | Aucune mission pour le moment | [ ] |
@@ -7292,6 +7292,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.missions.itemDelivery` | تسليم، {street} | Livraison, {street} | [ ] |
 | `driverApp.missions.itemNoCash` | {name}، بدون تحصيل | {name}, sans encaissement | [ ] |
 | `driverApp.missions.itemPickup` | استلام، {street} | Collecte, {street} | [ ] |
+| `driverApp.missions.navigate` | التنقل | Naviguer | [ ] |
 | `driverApp.missions.nextTitle` | التالي (<ltr>{count}</ltr>) | Ensuite (<ltr>{count}</ltr>) | [ ] |
 | `driverApp.missions.noCash` | بدون تحصيل | Sans encaissement | [ ] |
 | `driverApp.missions.noCoords` | لا توجد إحداثيات لهذه المهمة: لا يوجد مسار. | Coordonnées indisponibles pour cette mission : pas d'itinéraire. | [ ] |
@@ -7394,7 +7395,6 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.pickup.keepNotice` | تم تسجيل الاستلام. التسليم ليس لك في الوقت الحالي بسبب سقف النقد أو تسليم الصندوق. احتفظ بالطرود، وسيخبرك المنسق بما تفعله بها. لا تنسَ تسليم صندوقك. | Collecte enregistrée. La livraison n'est pas pour vous pour l'instant : le plafond d'espèces ou la remise de caisse l'empêche. Gardez les colis, le dispatch vous dira quoi en faire. Pensez à remettre votre caisse. | [ ] |
 | `driverApp.pickup.keptNotice` | تم حفظ الاستلام في الهاتف، وسيُرسل عند عودة الشبكة. | Collecte enregistrée sur le téléphone. Elle sera envoyée dès le retour du réseau. | [ ] |
 | `driverApp.pickup.loading` | جارٍ تحميل المهمة… | Chargement de la mission… | [ ] |
-| `driverApp.pickup.navigate` | التنقل | Naviguer | [ ] |
 | `driverApp.pickup.noCash` | لا يوجد | Aucune | [ ] |
 | `driverApp.pickup.notFound` | هذه المهمة لم تعد موجودة. | Cette mission n'existe plus. | [ ] |
 | `driverApp.pickup.parcelsTitle` | الطرود المطلوب استلامها | Colis à récupérer | [ ] |
