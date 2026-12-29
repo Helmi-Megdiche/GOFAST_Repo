@@ -456,6 +456,8 @@ test("GES-03 R302 the alert of an ending paper names it and opens the vehicle", 
   const fake = fleetFake();
   const api = await fakeApi(page, { me: me("logistics"), handlers: [handler, fake.handler] });
   await page.goto("/fr/alertes");
+  // Two alerts of one kind and day are one group (BO8): its lines show once it is open.
+  await page.locator("main [data-group] button[aria-expanded]").click();
   const lines = page.locator("main li[data-alert]");
   await expect(lines.first()).toContainText(
     "Assurance du véhicule 118 TU 9921 valable jusqu'au 3 janv. 2027",

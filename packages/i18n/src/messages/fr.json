@@ -7783,7 +7783,75 @@
         "ttnLookupRefused": "Vérification refusée par TTN",
         "parcelsToRecover": "Colis à récupérer",
         "pickupToCheck": "Collecte à vérifier"
-      }
+      },
+      "group": {
+        "reason": {
+          "missionRefusals": "{count, plural, one {Commande refusée plusieurs fois, à réaffecter} other {Commandes refusées plusieurs fois, à réaffecter}}",
+          "ceilingWarn": "{count, plural, one {Livreur proche de son plafond d'espèces} other {Livreurs proches de leur plafond d'espèces}}",
+          "cashCeiling": "{count, plural, one {Plafond d'espèces atteint} other {Plafonds d'espèces atteints}}",
+          "cashNotRemitted": "{count, plural, one {Espèces non reversées} other {Retards de reversement d'espèces}}",
+          "cashGap": "{count, plural, one {Écart de caisse à vérifier} other {Écarts de caisse à vérifier}}",
+          "cashCollectionGap": "{count, plural, one {Écart d'encaissement à vérifier} other {Écarts d'encaissement à vérifier}}",
+          "cashEscalated": "{count, plural, one {Écart de caisse remonté à la direction} other {Écarts de caisse remontés à la direction}}",
+          "proofFar": "{count, plural, one {Remise loin de l'adresse de livraison} other {Remises loin de l'adresse de livraison}}",
+          "proofCodeRepeated": "{count, plural, one {Code de remise saisi plusieurs fois} other {Codes de remise saisis plusieurs fois}}",
+          "proofRejected": "{count, plural, one {Preuve de remise refusée} other {Preuves de remise refusées}}",
+          "proofTampered": "{count, plural, one {Preuve de remise qui semble modifiée} other {Preuves de remise qui semblent modifiées}}",
+          "proofStateChanged": "{count, plural, one {État changé après la preuve de remise} other {États changés après la preuve de remise}}",
+          "proofMissing": "{count, plural, one {Livreur arrivé depuis longtemps, sans preuve de remise} other {Livreurs arrivés depuis longtemps, sans preuve de remise}}",
+          "driverAlertsRepeated": "{count, plural, one {Livreur avec des alertes à répétition} other {Livreurs avec des alertes à répétition}}",
+          "ttnDown": "{count, plural, one {TTN ne répond pas, les factures attendent} other {Signalements : TTN ne répond pas, les factures attendent}}",
+          "ttnRejected": "{count, plural, one {Facture refusée par TTN, à corriger par un avoir} other {Factures refusées par TTN, à corriger par un avoir}}",
+          "ttnCreditNoteRejected": "{count, plural, one {Avoir refusé par TTN, à vérifier} other {Avoirs refusés par TTN, à vérifier}}",
+          "ttnDuplicate": "{count, plural, one {Document que TTN dit avoir reçu mais ne retrouve pas} other {Documents que TTN dit avoir reçus mais ne retrouve pas}}",
+          "ttnLookupRefused": "{count, plural, one {Document dont TTN refuse de confirmer la réception} other {Documents dont TTN refuse de confirmer la réception}}",
+          "confirmationWaiting": "{count, plural, one {Commande en attente de confirmation depuis trop longtemps} other {Commandes en attente de confirmation depuis trop longtemps}}",
+          "attemptsExhausted": "{count, plural, one {Dernier essai de livraison échoué, retour à décider} other {Derniers essais de livraison échoués, retours à décider}}",
+          "agentValidationRequested": "{count, plural, one {Livreur en attente de votre validation} other {Livraisons en attente de votre validation}}",
+          "weightPriceWaiting": "{count, plural, one {Prix après pesée non accepté, la livraison attend} other {Prix après pesée non acceptés, les livraisons attendent}}",
+          "noDriverFound": "{count, plural, one {Commande sans livreur trouvé} other {Commandes sans livreur trouvé}}",
+          "claimAnswerLate": "{count, plural, one {Réclamation dont le délai de réponse est dépassé} other {Réclamations dont le délai de réponse est dépassé}}",
+          "vehiclePaperEnding": "{count, plural, one {Document de véhicule à échéance} other {Documents de véhicule à échéance}}",
+          "driverUnavailable": "{count, plural, one {Indisponibilité signalée par un livreur} other {Indisponibilités signalées par des livreurs}}",
+          "emailsHeld": "{count, plural, one {E-mails en attente d'envoi} other {Signalements : e-mails en attente d'envoi}}",
+          "smsHeld": "{count, plural, one {SMS en attente d'envoi} other {Signalements : SMS en attente d'envoi}}",
+          "parcelsToRecover": "{count, plural, one {Colis restés chez un livreur injoignable} other {Signalements de colis restés chez des livreurs injoignables}}",
+          "pickupToCheck": "{count, plural, one {Collecte à vérifier auprès de l'expéditeur} other {Collectes à vérifier auprès des expéditeurs}}"
+        },
+        "named": "{reason}, {day}",
+        "oldest": "La plus ancienne à <time></time>",
+        "oldestPartial": "{count} ou plus, la plus ancienne affichée à <time></time>",
+        "openOf": "{open} à traiter sur {count}",
+        "countMore": "{count}+",
+        "openList": "Ouvrir la liste",
+        "openListFor": "Ouvrir la liste : {text}",
+        "markAll": "Tout marquer comme traité",
+        "markAllFor": "Tout marquer comme traité : {text}",
+        "showOthers": "{count, plural, one {Voir l'autre} other {Voir les # autres}}",
+        "confirm": {
+          "title": "{count, plural, one {Marquer # alerte comme traitée ?} other {Marquer # alertes comme traitées ?}}",
+          "note": "Elles disparaissent de la liste de toute l'équipe. Chacune peut ensuite être rouverte.",
+          "partial": "Ce groupe a peut-être d'autres alertes pas encore chargées : elles resteraient à traiter.",
+          "action": "{count, plural, one {Marquer # alerte} other {Marquer # alertes}}",
+          "cancel": "Annuler",
+          "sending": "En cours…",
+          "progress": "{done} sur {total} marquées"
+        },
+        "done": "{count, plural, one {# alerte marquée comme traitée.} other {# alertes marquées comme traitées.}}",
+        "stopped": {
+          "denied": "Arrêté : votre rôle ne permet pas de modifier cette alerte. {done} sur {total} marquées comme traitées, le reste est à traiter.",
+          "gone": "Arrêté : une alerte n'existe plus. {done} sur {total} marquées comme traitées, le reste est à traiter.",
+          "unavailable": "Arrêté : la connexion a été coupée ou le serveur a refusé. {done} sur {total} marquées comme traitées, le reste est à traiter."
+        },
+        "markAllShort": "Tout marquer",
+        "unsure": {
+          "denied": "Arrêté : votre rôle ne permet pas de modifier cette alerte. Certaines des {total} alertes ont peut-être été marquées comme traitées.",
+          "gone": "Arrêté : une alerte n'existe plus. Certaines des {total} alertes ont peut-être été marquées comme traitées.",
+          "unavailable": "Arrêté : la connexion a été coupée ou le serveur a refusé. Certaines des {total} alertes ont peut-être été marquées comme traitées."
+        }
+      },
+      "summary": "{count, plural, one {# alerte à traiter} other {# alertes à traiter}}",
+      "summaryGroups": "{count, plural, one {# alerte à traiter} other {# alertes à traiter}}, {groups, plural, one {dans # groupe} other {rangées en # groupes}}"
     },
     "documents": {
       "title": "Documents",

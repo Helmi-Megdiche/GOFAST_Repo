@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Field, PageHeader, Select, Tabs } from "@fastgo/ui";
@@ -26,11 +27,19 @@ export function AlertsScreen() {
     alertsSearch,
   );
   const query = alertsQuery(filters);
+  // Said by the list once it has read everything.
+  const [groups, setGroups] = useState<number | null>(null);
+  const summary =
+    count === null || count === 0
+      ? t("subtitle")
+      : filters.state === "open" && !filters.kind && groups !== null
+        ? t("summaryGroups", { count, groups })
+        : t("summary", { count });
   return (
     <>
       <PageHeader
         title={t("title")}
-        subtitle={t("subtitle")}
+        subtitle={summary}
         actions={
           <Field label={t("kindLabel")} className="w-full sm:w-72">
             <Select
@@ -59,7 +68,12 @@ export function AlertsScreen() {
               : t(`tabs.${state}`),
           content:
             state === filters.state ? (
-              <AlertList key={JSON.stringify(query)} state={state} query={query} />
+              <AlertList
+                key={JSON.stringify(query)}
+                state={state}
+                query={query}
+                onGroups={setGroups}
+              />
             ) : null,
         }))}
       />

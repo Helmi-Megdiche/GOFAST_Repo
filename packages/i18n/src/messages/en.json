@@ -7783,7 +7783,75 @@
         "ttnLookupRefused": "Check refused by TTN",
         "parcelsToRecover": "Parcels to recover",
         "pickupToCheck": "Pickup to check"
-      }
+      },
+      "group": {
+        "reason": {
+          "missionRefusals": "{count, plural, one {Order refused several times, to reassign} other {Orders refused several times, to reassign}}",
+          "ceilingWarn": "{count, plural, one {Driver near their cash ceiling} other {Drivers near their cash ceiling}}",
+          "cashCeiling": "{count, plural, one {Cash ceiling reached} other {Cash ceilings reached}}",
+          "cashNotRemitted": "{count, plural, one {Cash not handed over} other {Late cash handovers}}",
+          "cashGap": "{count, plural, one {Cash gap to check} other {Cash gaps to check}}",
+          "cashCollectionGap": "{count, plural, one {Collection gap to check} other {Collection gaps to check}}",
+          "cashEscalated": "{count, plural, one {Cash gap escalated to management} other {Cash gaps escalated to management}}",
+          "proofFar": "{count, plural, one {Handover far from the delivery address} other {Handovers far from the delivery address}}",
+          "proofCodeRepeated": "{count, plural, one {Handover code entered several times} other {Handover codes entered several times}}",
+          "proofRejected": "{count, plural, one {Delivery proof refused} other {Delivery proofs refused}}",
+          "proofTampered": "{count, plural, one {Delivery proof that looks altered} other {Delivery proofs that look altered}}",
+          "proofStateChanged": "{count, plural, one {State changed after the delivery proof} other {States changed after the delivery proof}}",
+          "proofMissing": "{count, plural, one {Driver arrived long ago, no delivery proof} other {Drivers arrived long ago, no delivery proof}}",
+          "driverAlertsRepeated": "{count, plural, one {Driver with repeated alerts} other {Drivers with repeated alerts}}",
+          "ttnDown": "{count, plural, one {TTN is not answering, invoices are waiting} other {Reports that TTN is not answering, invoices are waiting}}",
+          "ttnRejected": "{count, plural, one {Invoice refused by TTN, to correct with a credit note} other {Invoices refused by TTN, to correct with a credit note}}",
+          "ttnCreditNoteRejected": "{count, plural, one {Credit note refused by TTN, to check} other {Credit notes refused by TTN, to check}}",
+          "ttnDuplicate": "{count, plural, one {Document TTN says it received but cannot find} other {Documents TTN says it received but cannot find}}",
+          "ttnLookupRefused": "{count, plural, one {Document TTN refuses to confirm it received} other {Documents TTN refuses to confirm it received}}",
+          "confirmationWaiting": "{count, plural, one {Order waiting too long for confirmation} other {Orders waiting too long for confirmation}}",
+          "attemptsExhausted": "{count, plural, one {Last delivery attempt failed, return to decide} other {Last delivery attempts failed, returns to decide}}",
+          "agentValidationRequested": "{count, plural, one {Driver waiting for your validation} other {Deliveries waiting for your validation}}",
+          "weightPriceWaiting": "{count, plural, one {Price after weighing not accepted, delivery waiting} other {Prices after weighing not accepted, deliveries waiting}}",
+          "noDriverFound": "{count, plural, one {Order with no driver found} other {Orders with no driver found}}",
+          "claimAnswerLate": "{count, plural, one {Claim past its answer time} other {Claims past their answer time}}",
+          "vehiclePaperEnding": "{count, plural, one {Vehicle paper about to end} other {Vehicle papers about to end}}",
+          "driverUnavailable": "{count, plural, one {Unavailability reported by a driver} other {Unavailabilities reported by drivers}}",
+          "emailsHeld": "{count, plural, one {E-mails waiting to be sent} other {Reports of e-mails waiting to be sent}}",
+          "smsHeld": "{count, plural, one {SMS waiting to be sent} other {Reports of SMS waiting to be sent}}",
+          "parcelsToRecover": "{count, plural, one {Parcels left with an unreachable driver} other {Reports of parcels left with unreachable drivers}}",
+          "pickupToCheck": "{count, plural, one {Pickup to check with the sender} other {Pickups to check with the senders}}"
+        },
+        "named": "{reason}, {day}",
+        "oldest": "The oldest at <time></time>",
+        "oldestPartial": "{count} or more, the oldest shown at <time></time>",
+        "openOf": "{open} to handle out of {count}",
+        "countMore": "{count}+",
+        "openList": "Open the list",
+        "openListFor": "Open the list: {text}",
+        "markAll": "Mark all as handled",
+        "markAllFor": "Mark all as handled: {text}",
+        "showOthers": "{count, plural, one {Show the other one} other {Show the # others}}",
+        "confirm": {
+          "title": "{count, plural, one {Mark # alert as handled?} other {Mark # alerts as handled?}}",
+          "note": "They leave the list for the whole team. Each one can be reopened afterwards.",
+          "partial": "This group may have other alerts that are not loaded yet: they would stay to handle.",
+          "action": "{count, plural, one {Mark # alert} other {Mark # alerts}}",
+          "cancel": "Cancel",
+          "sending": "Working…",
+          "progress": "{done} of {total} marked"
+        },
+        "done": "{count, plural, one {# alert marked as handled.} other {# alerts marked as handled.}}",
+        "stopped": {
+          "denied": "Stopped: your role cannot change this alert. {done} of {total} marked as handled, the rest is still open.",
+          "gone": "Stopped: an alert no longer exists. {done} of {total} marked as handled, the rest is still open.",
+          "unavailable": "Stopped: the connection was cut or the server refused. {done} of {total} marked as handled, the rest is still open."
+        },
+        "markAllShort": "Mark all",
+        "unsure": {
+          "denied": "Stopped: your role cannot change this alert. Some of the {total} alerts may have been marked as handled.",
+          "gone": "Stopped: an alert no longer exists. Some of the {total} alerts may have been marked as handled.",
+          "unavailable": "Stopped: the connection was cut or the server refused. Some of the {total} alerts may have been marked as handled."
+        }
+      },
+      "summary": "{count, plural, one {# alert to handle} other {# alerts to handle}}",
+      "summaryGroups": "{count, plural, one {# alert to handle} other {# alerts to handle}}, {groups, plural, one {in # group} other {in # groups}}"
     },
     "documents": {
       "title": "Documents",

@@ -17,6 +17,8 @@ const bell = (page: Page) =>
     .first();
 const rows = (page: Page) => page.locator("main li[data-alert]");
 const announce = (page: Page) => page.locator("main p[role=status].sr-only");
+/** The disclosure of a group of several alerts of one kind and day (BO8). */
+const group = (page: Page) => page.locator("main [data-group] button[aria-expanded]");
 
 async function open(page: Page, alerts: StaffAlert[], role = "agent", pageSize = 50) {
   const { store, handler } = alertStore(alerts, pageSize);
@@ -165,6 +167,7 @@ test("RA7 an alert the server closed itself says so and cannot be reopened; a st
   });
   const { store } = await open(page, [settled, byColleague]);
   await page.goto("/fr/alertes?etat=traitees");
+  await group(page).click();
   await expect(rows(page).filter({ hasText: "2QXP" })).toContainText("Réglée d'elle-même, 15 h 00");
   await expect(page.getByRole("button", { name: /^Rouvrir/ })).toHaveCount(1);
 
@@ -215,6 +218,7 @@ test("RA7 a live alert joins the list and the bell; one handled by a colleague l
   const fresh = anAlert({ created_at: "2026-12-18T14:20:00Z" });
   store.alerts.push(fresh);
   live.event("alert.created", created(fresh));
+  await group(page).click();
   await expect(rows(page)).toHaveCount(2);
   await expect(bell(page)).toHaveAccessibleName("Alertes, 2 à traiter");
   const tray = page.getByRole("list", { name: "Alertes" });
@@ -380,6 +384,7 @@ test("RA7 load more adds the next page, and a live event keeps both", async ({ p
   );
   const { store } = await open(page, list, "agent", 2);
   await page.goto("/fr/alertes");
+  await group(page).click();
   await expect(rows(page)).toHaveCount(2);
   await live.ready();
   await page.getByRole("button", { name: "Afficher plus" }).click();

@@ -12,7 +12,7 @@ import { OPEN_ALERT } from "../alert-tray";
 import { DateTime, Name } from "../format";
 import { useAlertSentence } from "./alert-sentence";
 
-const FAMILY: Record<AlertFamily, { icon: IconName; tint: string }> = {
+export const FAMILY: Record<AlertFamily, { icon: IconName; tint: string }> = {
   delivery: { icon: "truck", tint: "bg-warning-light text-alert-warning" },
   cash: { icon: "cash", tint: "bg-success-light text-alert-success" },
   invoice: { icon: "rcpt", tint: "bg-info-light text-info-dark" },
@@ -119,7 +119,7 @@ export function AlertRow({
           <Link
             href={target.path as never}
             aria-label={tray(`${OPEN_ALERT[target.kind]}For`, { text: name })}
-            className="rounded-sm text-sm font-semibold text-orange-dark underline focus-visible:outline-2 focus-visible:outline-offset-2 lg:justify-self-end"
+            className="inline-flex min-h-11 items-center rounded-sm text-sm font-semibold text-orange-dark underline focus-visible:outline-2 focus-visible:outline-offset-2 lg:justify-self-end"
           >
             {tray(OPEN_ALERT[target.kind])}
           </Link>
@@ -136,7 +136,7 @@ export function AlertRow({
             onClick={() => {
               if (!busy) onStep();
             }}
-            className="lg:justify-self-end"
+            className="h-11 lg:justify-self-end"
           >
             {t(open ? "handle" : "reopen")}
           </Button>

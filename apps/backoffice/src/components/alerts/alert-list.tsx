@@ -3,9 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Alert, Card } from "@fastgo/ui";
+import { groupAlerts, stopsAfterAlert, stopsFromGroup } from "@/lib/alert-groups";
 import {
   fetchAlerts,
-  groupByDay,
   updateAlert,
   type AlertRefusal,
   type AlertStateFilter,
@@ -15,20 +15,37 @@ import {
 } from "@/lib/alerts";
 import type { ApiClient } from "@/lib/api";
 import { isBackofficeRole } from "@fastgo/domain";
-import { DateOnly } from "../format";
 import { MoreFooter, usePagedList } from "../list";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { useLiveAlerts } from "../live";
 import { useSession } from "../session";
 import { useAlertCount } from "./alert-count";
+import { AlertDays } from "./alert-days";
 import { AlertRow, useAlertNames } from "./alert-row";
+import { KeepFocus, usePlannedFocus } from "./keep-focus";
+import {
+  MarkAllDialog,
+  StoppedNotice,
+  useStoppedSentence,
+  type MarkAllResult,
+  type MarkAllTarget,
+} from "./mark-all";
 
 type Ok = Extract<AlertsAnswer, { status: "ok" }>;
 type Problem = AlertRefusal | "unavailable";
 
 /** One tab and kind. The parent gives it a key per query, so another filter starts from the first page. */
-export function AlertList({ state, query }: { state: AlertStateFilter; query: AlertsQuery }) {
+export function AlertList({
+  state,
+  query,
+  onGroups,
+}: {
+  state: AlertStateFilter;
+  query: AlertsQuery;
+  /** How many groups and single rows the whole list makes; null while more pages exist. */
+  onGroups: (count: number | null) => void;
+}) {
   const t = useTranslations("backoffice.alerts");
   // How many pages are on screen: a quiet read (a live event) reads as many again, so "load more" is not undone.
   const pages = useRef(1);
@@ -55,6 +72,7 @@ export function AlertList({ state, query }: { state: AlertStateFilter; query: Al
       query={query}
       answer={answer}
       refresh={refresh}
+      onGroups={onGroups}
       onPage={() => {
         pages.current += 1;
       }}
@@ -68,12 +86,14 @@ function Loaded({
   answer,
   refresh,
   onPage,
+  onGroups,
 }: {
   state: AlertStateFilter;
   query: AlertsQuery;
   answer: Ok;
-  refresh: () => void;
+  refresh: () => Promise<AlertsAnswer | null>;
   onPage: () => void;
+  onGroups: (count: number | null) => void;
 }) {
   const t = useTranslations("backoffice.alerts");
   const session = useSession();
@@ -82,6 +102,7 @@ function Loaded({
   const role = me && isBackofficeRole(me.role) ? me.role : null;
   const count = useAlertCount();
   const tray = useLiveAlerts();
+  const sentence = useStoppedSentence();
   const paged = usePagedList(answer, async (api, cursor) => {
     const page = await fetchAlerts(api, query, cursor);
     if (page.status === "ok") onPage();
@@ -102,39 +123,42 @@ function Loaded({
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   const [problems, setProblems] = useState<Record<string, Problem>>({});
   const [said, setSaid] = useState("");
-  // Where the focus goes once the list has changed: the first of these rows that has a button, else the heading.
-  const focus = useRef<string[] | null>(null);
-  const root = useRef<HTMLDivElement>(null);
-  const latest = useRef({ answer, items });
+  const [marking, setMarking] = useState<MarkAllTarget | null>(null);
+  // Why "mark all" stopped, beside what is left of the group.
+  const [stopped, setStopped] = useState<{ key: string; text: string } | null>(null);
+  // More pages: what was read reaches back to the last alert, so only its day can miss some.
+  const days = groupAlerts(items, paged.hasMore ? (paged.items.at(-1)?.created_at ?? null) : null);
+  const groups = days.flatMap((d) => d.groups);
+  const total = paged.hasMore ? null : groups.length;
   useEffect(() => {
-    latest.current = { answer, items };
-  });
+    onGroups(total);
+    return () => onGroups(null);
+  }, [total, onGroups]);
 
+  const root = useRef<HTMLDivElement>(null);
+  const { planned, plan } = usePlannedFocus(root);
+  const latest = useRef({ answer, items, days });
+  // Counts the actions: a stopped run says nothing if another has started since.
+  const acted = useRef(0);
   useEffect(() => {
-    if (!focus.current) return;
-    const button = focus.current
-      .map((id) => root.current?.querySelector<HTMLElement>(`[data-alert="${id}"] button`))
-      .find((b) => b);
-    const heading = document.querySelector<HTMLElement>("main h1");
-    heading?.setAttribute("tabindex", "-1");
-    (button ?? heading)?.focus();
-    focus.current = null;
-  }, [changed, problems]);
+    latest.current = { answer, items, days };
+  });
 
   const step = async (alert: StaffAlert) => {
     const handled = alert.state === "open";
+    acted.current++;
     setBusy((set) => new Set(set).add(alert.id));
     setProblems(({ [alert.id]: _, ...rest }) => rest);
     setSaid("");
+    setStopped(null);
     const done = await updateAlert(client, alert.id, handled);
     setBusy((set) => new Set([...set].filter((id) => id !== alert.id)));
     if (done.status === "unauthorized") return session.reload();
-    // The row as it now is (null: it no longer exists), shown at once; the focus moves on if the row leaves the list.
+    // The row as it now is (null: gone) shows at once; the focus moves on if the row leaves.
     const show = (next: StaffAlert | null) => {
       const now = latest.current;
-      const at = now.items.findIndex((a) => a.id === alert.id);
       const stays = next !== null && state === "all";
-      focus.current = now.items.slice(stays ? at : at + 1).map((a) => a.id);
+      plan([...(stays ? [{ alert: alert.id }] : []), ...stopsAfterAlert(now.days, alert.id)]);
       setChanged((c) => ({
         base: now.answer,
         alerts: { ...(c.base === now.answer ? c.alerts : {}), [alert.id]: next },
@@ -155,6 +179,47 @@ function Loaded({
     count.refresh();
   };
 
+  const marked = async ({ target, changed: done, done: ids, failure }: MarkAllResult) => {
+    setMarking(null);
+    if (failure?.status === "unauthorized") return session.reload();
+    const now = latest.current;
+    plan([...stopsFromGroup(now.days, target.key), ...target.after]);
+    setChanged((c) => ({
+      base: now.answer,
+      alerts: { ...(c.base === now.answer ? c.alerts : {}), ...done },
+    }));
+    ids.forEach((id) => tray.dismiss(id));
+    count.refresh();
+    if (!failure) {
+      setSaid(t("group.done", { count: ids.length }));
+      void refresh();
+      return;
+    }
+    // A lost answer may still have been saved: no number before the list is read again.
+    const mine = ++acted.current;
+    const fresh = await refresh();
+    if (mine !== acted.current) return;
+    const { stopped: why, text } = sentence(
+      { target, done: ids, failure },
+      fresh?.status === "ok" ? fresh : null,
+      query.state === "open",
+    );
+    if (why) setStopped({ key: target.key, text });
+    setSaid(text);
+  };
+
+  const row = (alert: StaffAlert) => (
+    <AlertRow
+      key={alert.id}
+      alert={alert}
+      name={names.get(alert.id) ?? ""}
+      role={role}
+      busy={busy.has(alert.id)}
+      problem={problems[alert.id]}
+      onStep={() => void step(alert)}
+    />
+  );
+
   // A refusal whose row left with the new read is still said on screen.
   const lost = [
     ...new Set(
@@ -173,49 +238,50 @@ function Loaded({
           {t(`problem.${problem}`)}
         </Alert>
       ))}
-      {items.length === 0 ? (
-        <Card>
-          <p className="text-muted">{t(`empty.${state}`)}</p>
-        </Card>
-      ) : (
-        groupByDay(items).map((group) => (
-          <section
-            key={group.day}
-            aria-labelledby={`day-${group.day}`}
-            className="flex flex-col gap-2"
-          >
-            <h2 id={`day-${group.day}`} className="text-sm font-semibold text-muted">
-              {group.label === "date" ? <DateOnly value={group.day} /> : t(group.label)}
-            </h2>
-            <Card flush>
-              <ul className="divide-y divide-line">
-                {group.items.map((alert) => (
-                  <AlertRow
-                    key={alert.id}
-                    alert={alert}
-                    name={names.get(alert.id) ?? ""}
-                    role={role}
-                    busy={busy.has(alert.id)}
-                    problem={problems[alert.id]}
-                    onStep={() => void step(alert)}
-                  />
-                ))}
-              </ul>
-            </Card>
-          </section>
-        ))
-      )}
-      {paged.hasMore ? (
-        <Card flush className="[&>div]:border-t-0">
-          <MoreFooter
-            count={items.length}
-            hasMore={paged.hasMore}
-            busy={paged.busy}
-            failed={paged.failed}
-            onMore={() => void paged.more()}
-          />
-        </Card>
+      {stopped && !groups.some((g) => g.key === stopped.key) ? (
+        <StoppedNotice text={stopped.text} />
       ) : null}
+      <KeepFocus planned={planned}>
+        {items.length === 0 ? (
+          <Card>
+            <p className="text-muted">{t(`empty.${state}`)}</p>
+          </Card>
+        ) : (
+          <AlertDays
+            days={days}
+            role={role}
+            row={row}
+            notice={(key) => (stopped?.key === key ? <StoppedNotice text={stopped.text} /> : null)}
+            onMarkAll={(target) => {
+              acted.current++;
+              setStopped(null);
+              setSaid("");
+              setMarking({ ...target, after: stopsFromGroup(days, target.key) });
+            }}
+          />
+        )}
+        {paged.hasMore ? (
+          <Card flush className="[&>div]:border-t-0">
+            <MoreFooter
+              count={items.length}
+              hasMore={paged.hasMore}
+              busy={paged.busy}
+              failed={paged.failed}
+              onMore={() => void paged.more()}
+            />
+          </Card>
+        ) : null}
+      </KeepFocus>
+      <MarkAllDialog
+        target={marking}
+        onClose={() => {
+          setMarking(null);
+          // The dialog gives the focus back to its button: not when a live read removed the group meanwhile.
+          if (marking && !groups.some((g) => g.key === marking.key && g.items.length > 1))
+            plan([...stopsFromGroup(days, marking.key), ...marking.after]);
+        }}
+        onDone={(result) => void marked(result)}
+      />
     </div>
   );
 }
