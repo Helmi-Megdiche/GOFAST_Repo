@@ -36,3 +36,7 @@ html:has(#main + nav):has(:focus-visible) {
 #main + nav a {
   scroll-margin-bottom: calc(-1 * var(--tab-bar-room));
 }
+/* The same for the fixed action of a step (`StepFoot`), which has no tab bar under it. */
+html:has([data-step-foot]):has(:focus-visible) {
+  scroll-padding-block: calc(3.5rem + var(--inset-top)) calc(10rem + var(--inset-bottom));
+}

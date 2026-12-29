@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
-import { Link, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 import { useTranslations } from "use-intl";
-import { Alert, Button, Icon } from "@fastgo/ui";
+import { Alert, Button } from "@fastgo/ui";
+import { BackArrow, TitleBar } from "@/components/title-bar";
 import type { ActivityLoad } from "@/lib/use-activity";
 
 export const CARD = "rounded-2xl border border-line bg-surface";
@@ -20,27 +21,27 @@ export function BackHeader({
   const t = useTranslations("driverApp.activity");
   const navigate = useNavigate();
   return (
-    <header className="flex min-h-16 items-center gap-2 bg-surface px-2">
-      <Link
-        to={to}
-        aria-label={t("back")}
-        aria-disabled={busy || undefined}
-        className="inline-flex size-12 flex-none items-center justify-center rounded-full text-ink aria-disabled:opacity-50"
-        onClick={(event) => {
-          if (busy) {
+    <TitleBar
+      back={
+        <BackArrow
+          to={to}
+          label={t("back")}
+          aria-disabled={busy || undefined}
+          onClick={(event) => {
+            if (busy) {
+              event.preventDefault();
+              return;
+            }
+            const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
+            if (idx === 0) return;
             event.preventDefault();
-            return;
-          }
-          const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
-          if (idx === 0) return;
-          event.preventDefault();
-          void navigate(-1);
-        }}
-      >
-        <Icon name="al" />
-      </Link>
-      <h1 className="text-xl font-semibold">{children}</h1>
-    </header>
+            void navigate(-1);
+          }}
+        />
+      }
+    >
+      {children}
+    </TitleBar>
   );
 }
 

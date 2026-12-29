@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from "use-intl";
 import { millimesInputText } from "@fastgo/domain";
 import { formatDate } from "@fastgo/i18n";
 import { Alert, Badge, Button, Icon, Ltr, cn } from "@fastgo/ui";
+import { TitleBar } from "@/components/title-bar";
 import { BigAmount } from "@/components/big-amount";
 import { BigButton } from "@/components/big-button";
 import { DateTime, Money } from "@/components/format";
@@ -50,6 +51,7 @@ export function CashScreen() {
   if (load.status !== "ok")
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-4 px-4 py-8 text-center">
+        <TitleBar>{t("title")}</TitleBar>
         {load.status === "error" ? (
           <>
             <Alert tone="error" className="w-full text-start">
@@ -70,12 +72,13 @@ export function CashScreen() {
   const { open, pending } = load;
   return (
     <div className="flex flex-1 flex-col">
+      <TitleBar>{t("title")}</TitleBar>
       {open === null ? (
         <div className="flex flex-col items-center gap-3 px-6 py-10 text-center">
           <span className="flex size-24 items-center justify-center rounded-full bg-fill">
             <Icon name="cash" size="xl" />
           </span>
-          <h1 className="font-display text-xl font-semibold">{t("emptyTitle")}</h1>
+          <h2 className="font-display text-xl font-semibold">{t("emptyTitle")}</h2>
           <p className="text-muted">{t("emptyBody")}</p>
         </div>
       ) : (
@@ -125,8 +128,8 @@ function OpenSession({ session, queued }: { session: CashSession; queued: boolea
   const ceilings = session.ceilings;
   return (
     <>
-      <header className="flex flex-col gap-2 bg-inverse px-4 py-5 text-on-inverse">
-        <h1 className="text-sm text-on-inverse-muted">{t("title")}</h1>
+      <header className="mx-4 mt-4 flex flex-col gap-2 rounded-2xl border border-hero-edge bg-hero px-4 py-5 text-on-inverse">
+        <p className="text-sm text-on-inverse-muted">{t("title")}</p>
         <BigAmount
           millimes={session.expected.total}
           className="font-display text-3xl font-bold"

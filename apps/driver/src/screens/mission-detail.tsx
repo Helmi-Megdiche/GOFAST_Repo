@@ -1,21 +1,21 @@
 import { Link, Navigate } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
-import { Button, Icon, Ltr } from "@fastgo/ui";
+import { Icon, Ltr } from "@fastgo/ui";
+import { BackArrow, TitleBar, TitleNote } from "@/components/title-bar";
+import { BigButton } from "@/components/big-button";
 import { CallButton } from "@/components/call-button";
-import { Money } from "@/components/format";
 import { Directions } from "@/components/missions-list";
 import { useMissions } from "@/components/missions-provider";
 import {
-  BackLink,
   MissionGate,
   MissionWaiting,
   MoveProblems,
   RefusalAlert,
-  StepHeading,
   useArrive,
   useBase,
   useRouteMission,
 } from "@/components/pickup-parts";
+import { CashTile, FootLink, STEP_BODY, StepFoot } from "@/components/step-foot";
 import { apart } from "@/lib/apart";
 import type { Mission } from "@/lib/data";
 import { DeliveryDetail } from "@/screens/delivery-detail";
@@ -42,31 +42,41 @@ export function PickupDetail({ mission }: { mission: Mission }) {
   ];
 
   return (
-    <div className="flex flex-col gap-5 px-4 py-4">
-      <BackLink to={base}>{t("back")}</BackLink>
-      <div className="flex flex-col gap-1">
-        <p className="text-sm text-muted">{t("step")}</p>
-        <StepHeading>{t("title")}</StepHeading>
-        <Ltr mono>{mission.trackingCode}</Ltr>
-      </div>
+    <div className={STEP_BODY}>
+      <TitleBar
+        focusKey="step"
+        back={<BackArrow to={base} label={t("back")} />}
+        end={<TitleNote>{t("step")}</TitleNote>}
+      >
+        {t("title")}
+      </TitleBar>
 
       <section
         aria-labelledby="pickup-stop"
         className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-4"
       >
-        <h2 id="pickup-stop" className="text-sm font-semibold text-muted">
-          {t("stop")}
-        </h2>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+          <h2 id="pickup-stop" className="text-sm font-semibold text-muted">
+            {t("stop")}
+          </h2>
+          <Ltr mono className="text-sm">
+            {mission.trackingCode}
+          </Ltr>
+        </div>
         {stop.name === null ? null : (
           <p className="font-display text-lg font-semibold">
             <bdi>{stop.name}</bdi>
           </p>
         )}
-        <p>{`${apart(stop.street)}, ${apart(stop.delegation)}`}</p>
+        <p className="text-lg font-semibold">{`${apart(stop.street)}, ${apart(stop.delegation)}`}</p>
         <CallButton mission={mission} />
         <p className="pt-1 text-sm font-semibold">{t("navigate")}</p>
         <Directions mission={mission} />
       </section>
+
+      {mission.cashMillimes === null ? null : (
+        <CashTile label={t("cashTitle")} millimes={mission.cashMillimes} />
+      )}
 
       <dl className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
         <div className="flex items-center justify-between gap-3">
@@ -75,16 +85,12 @@ export function PickupDetail({ mission }: { mission: Mission }) {
             <Ltr>{mission.parcels.count}</Ltr>
           </dd>
         </div>
-        <div className="flex items-center justify-between gap-3">
-          <dt className="text-sm text-muted">{t("cashTitle")}</dt>
-          <dd className="font-semibold">
-            {mission.cashMillimes === null ? (
-              t("noCash")
-            ) : (
-              <Money millimes={mission.cashMillimes} />
-            )}
-          </dd>
-        </div>
+        {mission.cashMillimes !== null ? null : (
+          <div className="flex items-center justify-between gap-3">
+            <dt className="text-sm text-muted">{t("cashTitle")}</dt>
+            <dd className="font-semibold">{t("noCash")}</dd>
+          </div>
+        )}
         {stop.note === null ? null : (
           <div className="flex items-center justify-between gap-3">
             <dt className="text-sm text-muted">{t("instruction")}</dt>
@@ -95,7 +101,6 @@ export function PickupDetail({ mission }: { mission: Mission }) {
         )}
       </dl>
 
-      {refusal === null ? null : <RefusalAlert reason={refusal} />}
       <MoveProblems missionId={mission.id} />
       {waiting.length === 0 ? null : (
         <MissionWaiting>
@@ -105,46 +110,36 @@ export function PickupDetail({ mission }: { mission: Mission }) {
         </MissionWaiting>
       )}
 
-      <div className="flex flex-col gap-3">
+      <StepFoot>
+        {refusal === null ? null : <RefusalAlert reason={refusal} />}
         {over ? (
           <>
             {cashDue ? (
-              <Button
-                as={Link}
-                to={`/${locale}/missions/${mission.id}/especes`}
-                size="lg"
-                fullWidth
-              >
+              <BigButton as={Link} to={`/${locale}/missions/${mission.id}/especes`}>
                 <Icon name="cash" />
                 {to("cashDueOpen")}
-              </Button>
+              </BigButton>
             ) : null}
-            <Button as={Link} to={base} size="lg" fullWidth variant="secondary">
+            <BigButton as={Link} to={base} variant="secondary">
               {t("back")}
-            </Button>
+            </BigButton>
           </>
         ) : arrived ? (
           <>
-            <Button as={Link} to={`/${locale}/missions/${mission.id}/scan`} size="lg" fullWidth>
+            <BigButton as={Link} to={`/${locale}/missions/${mission.id}/scan`}>
               <Icon name="scan" />
               {t("scan")}
-            </Button>
-            <Button
-              as={Link}
-              to={`/${locale}/missions/${mission.id}/collecte-impossible`}
-              size="lg"
-              fullWidth
-              variant="danger"
-            >
+            </BigButton>
+            <FootLink danger to={`/${locale}/missions/${mission.id}/collecte-impossible`}>
               {t("fail")}
-            </Button>
+            </FootLink>
           </>
         ) : (
-          <Button size="lg" fullWidth disabled={busy} onClick={arrive}>
+          <BigButton disabled={busy} onClick={arrive}>
             {t("arrive")}
-          </Button>
+          </BigButton>
         )}
-      </div>
+      </StepFoot>
     </div>
   );
 }

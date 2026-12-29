@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from "use-intl";
 import { floorPercent, floorStarsAverage } from "@fastgo/domain";
 import type { Locale } from "@fastgo/i18n";
 import { Button, Icon, Ltr, Select } from "@fastgo/ui";
+import { TitleBar } from "@/components/title-bar";
 import { CARD, Loaded } from "@/components/activity-parts";
 import {
   addDays,
@@ -47,27 +48,30 @@ export function HistoryScreen() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <header className="flex min-h-16 flex-wrap items-center justify-between gap-2 bg-surface px-4 py-2">
-        <h1 className="text-xl font-semibold">{t("title")}</h1>
-        {range === null ? null : (
-          <div className="w-36 flex-none [&_select]:rounded-full [&_select]:text-sm">
-            <Select
-              aria-label={t("monthLabel")}
-              value={month ?? range.last}
-              onChange={(event) => {
-                const value = event.target.value;
-                setParams(value === range.last ? {} : { mois: value }, { replace: true });
-              }}
-            >
-              {monthsBetween(range.first, range.last).map((value) => (
-                <option key={value} value={value}>
-                  {formatMonth(value, locale, "short")}
-                </option>
-              ))}
-            </Select>
-          </div>
-        )}
-      </header>
+      <TitleBar
+        end={
+          range === null ? null : (
+            <div className="w-36 flex-none [&_select]:rounded-full [&_select]:text-sm">
+              <Select
+                aria-label={t("monthLabel")}
+                value={month ?? range.last}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setParams(value === range.last ? {} : { mois: value }, { replace: true });
+                }}
+              >
+                {monthsBetween(range.first, range.last).map((value) => (
+                  <option key={value} value={value}>
+                    {formatMonth(value, locale, "short")}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          )
+        }
+      >
+        {t("title")}
+      </TitleBar>
       <Loaded load={load} reload={reload}>
         {(history) => <Month history={history} />}
       </Loaded>

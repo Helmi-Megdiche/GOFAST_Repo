@@ -9641,7 +9641,7 @@
     "retry": "Try again",
     "pickup": {
       "title": "Pickup",
-      "step": "Step 1 of 2: pickup",
+      "step": "Step 1 of 2",
       "back": "Back to missions",
       "loading": "Loading the mission…",
       "notFound": "This mission no longer exists.",
@@ -9725,7 +9725,7 @@
     },
     "delivery": {
       "title": "Delivery",
-      "step": "Step 2 of 2: delivery",
+      "step": "Step 2 of 2",
       "stop": "Delivery address",
       "navigate": "Navigate",
       "cashTitle": "Cash to collect",
@@ -9735,8 +9735,6 @@
       "handedOver": "Handed over",
       "pendingCheck": "Final check pending",
       "failed": "Not delivered",
-      "hand": "Hand over",
-      "handFor": "Hand over parcel {barcode}",
       "fail": "Delivery not possible",
       "allSettled": "Every parcel is dealt with.",
       "pendingTitle": "Final check pending",
@@ -9765,7 +9763,8 @@
       "sharedRouteWaze": "Waze route to the position shared by the recipient",
       "pendingFailure": "Failure to send",
       "pendingFailureTitle": "Failed delivery waiting to be sent",
-      "pendingFailureBody": "Parcels declared not handed over: <ltr>{count}</ltr>. The declaration will be sent as soon as sending is possible."
+      "pendingFailureBody": "Parcels declared not handed over: <ltr>{count}</ltr>. The declaration will be sent as soon as sending is possible.",
+      "hand": "Hand over"
     },
     "code": {
       "title": "Delivery code",
@@ -9945,7 +9944,8 @@
         "photoRefused": "The photo of the failed pickup was refused: the report was not recorded. Report it to operations.",
         "photoLost": "The photo of the failed pickup is no longer on the phone: the report was not recorded. Report it to operations."
       },
-      "noData": "No network. Your missions will show as soon as it is back."
+      "noData": "No network. Your missions will show as soon as it is back.",
+      "emptyTitle": "Sending"
     },
     "cash": {
       "title": "My cash",
@@ -10151,8 +10151,7 @@
       "sending": "Sending",
       "closed": "The delivery is no longer under way: the conversation is closed.",
       "stale": "The messages may be out of date. Trying again.",
-      "notice": "New message from the customer, order <code></code>",
-      "read": "Read",
+      "notice": "New message from the customer",
       "error": {
         "required": "Write a message.",
         "failed": "Message not sent. Check your network, then try again.",

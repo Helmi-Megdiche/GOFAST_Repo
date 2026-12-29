@@ -2,9 +2,11 @@ import { useEffect } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { formatDate } from "@fastgo/i18n";
-import { Button, Icon, Ltr } from "@fastgo/ui";
+import { Icon, Ltr } from "@fastgo/ui";
+import { TitleBar } from "@/components/title-bar";
+import { BigButton } from "@/components/big-button";
+import { StepFoot } from "@/components/step-foot";
 import { useMissions } from "@/components/missions-provider";
-import { StepHeading } from "@/components/pickup-parts";
 
 /** AL13 (LIV-06): the delivery is over (the server said `finished`). Tracking code and the time in Africa/Tunis. No earnings, no cash (LIV-08/09, LIV-11). */
 export function DeliveryDoneScreen() {
@@ -20,11 +22,11 @@ export function DeliveryDoneScreen() {
   }, [done, duty, navigate, locale]);
   if (done === null) return null;
   return (
-    <div className="flex flex-col items-center gap-5 px-4 py-8 text-center">
-      <span className="flex size-16 items-center justify-center rounded-full bg-success-light text-success">
+    <div className="flex flex-1 flex-col gap-5 px-4 pt-8 text-center">
+      <span className="flex size-16 self-center items-center justify-center rounded-full bg-success-light text-success">
         <Icon name="check" size="xl" />
       </span>
-      <StepHeading>{t("title")}</StepHeading>
+      <TitleBar focusKey="done">{t("title")}</TitleBar>
       <p>
         {t.rich("body", {
           code: done.trackingCode,
@@ -32,9 +34,11 @@ export function DeliveryDoneScreen() {
           ltr: (c) => <Ltr>{c}</Ltr>,
         })}
       </p>
-      <Button as={Link} to={`/${locale}/missions`} size="lg" fullWidth>
-        {t("next")}
-      </Button>
+      <StepFoot>
+        <BigButton as={Link} to={`/${locale}/missions`}>
+          {t("next")}
+        </BigButton>
+      </StepFoot>
     </div>
   );
 }

@@ -1,16 +1,11 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useLocale, useTranslations } from "use-intl";
 import { Alert, Button, Icon, Ltr, Textarea, cn } from "@fastgo/ui";
+import { BackArrow, TitleBar } from "@/components/title-bar";
 import { hasChat, useChats } from "@/components/chat-provider";
 import { Time } from "@/components/format";
 import { useMissions } from "@/components/missions-provider";
-import {
-  BackLink,
-  MissionGate,
-  StepHeading,
-  useBase,
-  useRouteMission,
-} from "@/components/pickup-parts";
+import { MissionGate, useBase, useRouteMission } from "@/components/pickup-parts";
 import type { ChatMessage, Mission } from "@/lib/data";
 
 const MAX_TEXT = 500;
@@ -206,12 +201,18 @@ export function ChatScreen() {
   return (
     <div className="flex flex-1 flex-col gap-3 pt-4">
       <div className="flex flex-col gap-1 px-4">
-        {under === null ? (
-          <BackLink to={base}>{tp("back")}</BackLink>
-        ) : (
-          <BackLink to={`/${locale}/missions/${id}`}>{t("back")}</BackLink>
-        )}
-        <StepHeading>{t("title")}</StepHeading>
+        <TitleBar
+          focusKey="chat"
+          back={
+            under === null ? (
+              <BackArrow to={base} label={tp("back")} />
+            ) : (
+              <BackArrow to={`/${locale}/missions/${id}`} label={t("back")} />
+            )
+          }
+        >
+          {t("title")}
+        </TitleBar>
         {under === null ? null : <Ltr mono>{under.trackingCode}</Ltr>}
       </div>
       {under === null ? <Closed missionId={id} /> : <Thread mission={under} />}

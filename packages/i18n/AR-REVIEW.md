@@ -6990,9 +6990,8 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.chat.hint` | توقّف قبل الكتابة. لا تطلب أبدًا رمز التسليم عبر الرسائل. | Arrêtez-vous avant d'écrire. Ne demandez jamais le code de remise par message. | [ ] |
 | `driverApp.chat.label` | رسالتك | Votre message | [ ] |
 | `driverApp.chat.loading` | جارٍ تحميل الرسائل | Chargement des messages | [ ] |
-| `driverApp.chat.notice` | رسالة جديدة من العميل، الطلب <code></code> | Nouveau message du client, commande <code></code> | [ ] |
+| `driverApp.chat.notice` | رسالة جديدة من العميل | Nouveau message du client | [ ] |
 | `driverApp.chat.open` | مراسلة العميل | Écrire au client | [ ] |
-| `driverApp.chat.read` | قراءة | Lire | [ ] |
 | `driverApp.chat.send` | إرسال | Envoyer | [ ] |
 | `driverApp.chat.sending` | جارٍ الإرسال | Envoi en cours | [ ] |
 | `driverApp.chat.stale` | قد لا تكون الرسائل محدّثة. تجري إعادة المحاولة. | Les messages ne sont peut-être pas à jour. Nouvel essai en cours. | [ ] |
@@ -7021,7 +7020,6 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.delivery.fail` | التسليم غير ممكن | Livraison impossible | [ ] |
 | `driverApp.delivery.failed` | لم يُسلَّم | Non remis | [ ] |
 | `driverApp.delivery.hand` | تسليم | Remettre | [ ] |
-| `driverApp.delivery.handFor` | تسليم الطرد {barcode} | Remettre le colis {barcode} | [ ] |
 | `driverApp.delivery.handedOver` | تم التسليم | Remis | [ ] |
 | `driverApp.delivery.inTransit` | للتسليم | À remettre | [ ] |
 | `driverApp.delivery.instructionLine` | تعليمات: {note} | Instruction : {note} | [ ] |
@@ -7053,7 +7051,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.delivery.sharedRoute` | المسار نحو الموقع المشارك | Itinéraire vers la position partagée | [ ] |
 | `driverApp.delivery.sharedRouteGoogle` | مسار Google Maps نحو الموقع الذي شاركه المستلم | Itinéraire Google Maps vers la position partagée par le destinataire | [ ] |
 | `driverApp.delivery.sharedRouteWaze` | مسار Waze نحو الموقع الذي شاركه المستلم | Itinéraire Waze vers la position partagée par le destinataire | [ ] |
-| `driverApp.delivery.step` | الخطوة 2 من 2: التسليم | Étape 2 sur 2 : livraison | [ ] |
+| `driverApp.delivery.step` | الخطوة 2 من 2 | Étape 2 sur 2 | [ ] |
 | `driverApp.delivery.stop` | عنوان التسليم | Lieu de livraison | [ ] |
 | `driverApp.delivery.title` | التسليم | Livraison | [ ] |
 | `driverApp.deliveryDone.body` | <ltr>{code}</ltr>، تم التسليم في <ltr>{time}</ltr> | <ltr>{code}</ltr>, remis à <ltr>{time}</ltr> | [ ] |
@@ -7326,6 +7324,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.offline.cashSub` | <ltr>{code}</ltr>، {time} | <ltr>{code}</ltr>, {time} | [ ] |
 | `driverApp.offline.cashTitle` | تسجيل مبلغ <amount></amount> | Encaissement <amount></amount> | [ ] |
 | `driverApp.offline.empty` | لا شيء في انتظار الإرسال. | Rien n'est en attente d'envoi. | [ ] |
+| `driverApp.offline.emptyTitle` | عمليات الإرسال | Envois | [ ] |
 | `driverApp.offline.failureTitle` | تعذّر التسليم <ltr>{code}</ltr> | Livraison impossible <ltr>{code}</ltr> | [ ] |
 | `driverApp.offline.keepOpen` | على iPhone، لا يتم الإرسال إلا عندما يكون __BRAND_DRIVER__ مفتوحًا. ابقَ في هذه الشاشة حتى نهاية الإرسال. | Sur iPhone, l'envoi se fait seulement quand __BRAND_DRIVER__ est ouvert. Restez sur cet écran jusqu'à la fin de l'envoi. | [ ] |
 | `driverApp.offline.listLabel` | الإجراءات المعلّقة | Actions en attente | [ ] |
@@ -7413,7 +7412,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.pickup.refusal.unknownParcel` | أحد الطرود لا يخص هذه المهمة. | Un colis n'appartient pas à cette mission. | [ ] |
 | `driverApp.pickup.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `driverApp.pickup.scan` | مسح الطرود | Scanner les colis | [ ] |
-| `driverApp.pickup.step` | الخطوة 1 من 2: الاستلام | Étape 1 sur 2 : collecte | [ ] |
+| `driverApp.pickup.step` | الخطوة 1 من 2 | Étape 1 sur 2 | [ ] |
 | `driverApp.pickup.stop` | عنوان الاستلام | Lieu de collecte | [ ] |
 | `driverApp.pickup.title` | الاستلام | Collecte | [ ] |
 | `driverApp.pickupFail.note` | تعليق | Commentaire | [ ] |

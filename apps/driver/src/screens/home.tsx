@@ -1,6 +1,8 @@
 import { Link, Navigate, useLocation } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { Alert, Button, Icon } from "@fastgo/ui";
+import { BigButton } from "@/components/big-button";
+import { TitleBar } from "@/components/title-bar";
 import { CashDueBanner } from "@/components/cash-due-banner";
 import { EnableSound } from "@/components/enable-sound";
 import { PendingBanner } from "@/components/pending-banner";
@@ -43,9 +45,22 @@ export function HomeScreen() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <h1 className="bg-surface px-4 py-4 text-xl font-semibold">
+      <TitleBar
+        end={
+          onDuty ? (
+            <Button
+              variant="inverse"
+              className="h-auto! min-h-12 max-w-[60%] flex-none px-3! py-1 text-sm! whitespace-normal!"
+              disabled={busy}
+              onClick={() => void setOnDuty(false)}
+            >
+              {t("home.goOff")}
+            </Button>
+          ) : null
+        }
+      >
         {onDuty ? t("missions.header") : t("home.greeting", { name: firstName })}
-      </h1>
+      </TitleBar>
       <section
         aria-busy={duty === null && failed === null}
         className="flex flex-1 flex-col justify-start"
@@ -159,17 +174,13 @@ export function HomeScreen() {
           </div>
         )}
       </section>
-      <div className="flex flex-none flex-col gap-2 border-t border-line bg-surface px-4 pt-3 pb-4">
+      <div className="flex flex-none flex-col gap-2 border-t border-line bg-surface px-4 pt-3 pb-4 empty:hidden">
         <EnableSound />
-        <Button
-          size="lg"
-          fullWidth
-          variant={onDuty ? "secondary" : "primary"}
-          disabled={duty === null || busy}
-          onClick={() => void setOnDuty(!onDuty)}
-        >
-          {onDuty ? t("home.goOff") : t("home.goOn")}
-        </Button>
+        {onDuty ? null : (
+          <BigButton disabled={duty === null || busy} onClick={() => void setOnDuty(true)}>
+            {t("home.goOn")}
+          </BigButton>
+        )}
       </div>
     </div>
   );
