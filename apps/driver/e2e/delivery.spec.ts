@@ -76,7 +76,8 @@ async function open(page: Page, locale: LocaleCase, rows: Record<string, object>
 for (const locale of LOCALES) {
   const t = text(locale.code);
   const hand = (page: Page, barcode: string) =>
-    page.getByRole("link", { name: fill(t.delivery.handFor, { barcode }) });
+    // The next parcel is the action at the bottom, the others are their own line.
+    page.getByRole("link", { name: barcode });
   const codeUrl = (parcelId: string, id = "mis-2") => `/missions/${id}/remise/${parcelId}`;
 
   test.describe(`LIV-06 LIV-07 delivery with proof (${locale.code})`, () => {
@@ -112,6 +113,29 @@ for (const locale of LOCALES) {
       await expect(page.getByLabel(t.code.inputLabel)).toBeDisabled();
       await page.goto(`/${locale.code}/missions/mis-2`);
       await expect(hand(page, BARCODE_A)).toBeVisible();
+    });
+
+    test("DR1 DR2 LIV-07 at rest, the action of the step is on the screen, and the code keys are all above it", async ({
+      page,
+    }) => {
+      await open(page, locale, { "mis-2": arrivedRow() }, "/missions/mis-2");
+      await expect(hand(page, BARCODE_A)).toBeInViewport({ ratio: 1 });
+      // The way back is in the bar, where the screen's title is.
+      await expect(
+        page.locator("header").getByRole("link", { name: t.pickup.back }),
+      ).toBeInViewport({ ratio: 1 });
+      await hand(page, BARCODE_A).click();
+      const action = page.getByRole("button", { name: t.code.submit });
+      await expect(action).toBeInViewport({ ratio: 1 });
+      expect(await page.evaluate(() => window.scrollY)).toBe(0);
+      const foot = (await page.locator("[data-step-foot]").boundingBox())!;
+      const last = (await page.getByRole("button", { name: "0", exact: true }).boundingBox())!;
+      expect(last.y + last.height).toBeLessThanOrEqual(foot.y);
+      // A real keyboard writes in the boxes too.
+      const field = page.getByLabel(t.code.inputLabel);
+      await field.pressSequentially("48a29");
+      await expect(field).toHaveValue("4829");
+      await expect(action).toBeEnabled();
     });
 
     test("T15 the right code hands the parcel over; the last one ends the mission on AL13", async ({
@@ -426,12 +450,7 @@ for (const locale of LOCALES) {
       await page.locator("#delivery-photo").setInputFiles(PHOTO);
       await expect(page.getByRole("img", { name: t.deliveryProof.photoPreview })).toBeVisible();
     }
-    // The shell's chat notice (XC4) is a status too: not that one.
-    const panel = (page: Page) =>
-      page
-        .getByRole("status")
-        .filter({ hasNot: page.getByRole("link", { name: t.chat.read }) })
-        .first();
+    const panel = (page: Page) => page.getByRole("status").first();
     const ask = (page: Page) => page.getByRole("button", { name: t.deliveryProof.agent.ask });
     const waitingSend = (page: Page) =>
       page.getByRole("button", { name: t.deliveryProof.agent.waiting });
@@ -712,7 +731,7 @@ for (const locale of LOCALES) {
 
     test("LIV-06 'Je suis arrivé' comes first on an accepted delivery", async ({ page }) => {
       await open(page, locale, { "mis-2": MIS2 }, "/missions/mis-2");
-      await expect(page.getByRole("link", { name: t.delivery.hand })).toHaveCount(0);
+      await expect(hand(page, BARCODE_A)).toHaveCount(0);
       await page.getByRole("button", { name: t.pickup.arrive }).click();
       await expect(hand(page, BARCODE_A)).toBeVisible();
     });

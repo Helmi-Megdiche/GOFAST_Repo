@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
-import { Alert, Button, Icon } from "@fastgo/ui";
+import { Alert, Icon } from "@fastgo/ui";
+import { BackArrow, TitleBar } from "@/components/title-bar";
+import { BigButton } from "@/components/big-button";
+import { STEP_BODY, StepFoot } from "@/components/step-foot";
 import { AgentPanel } from "@/components/agent-panel";
 import { useLeft } from "@/components/use-left";
 import { DeliveryGate } from "@/components/delivery-gate";
 import { useMissions } from "@/components/missions-provider";
-import { BackLink, RefusalAlert, StepHeading } from "@/components/pickup-parts";
+import { RefusalAlert } from "@/components/pickup-parts";
 import { SignaturePad } from "@/components/signature-pad";
 import type {
   AgentValidation,
@@ -329,17 +332,18 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
   }
 
   return (
-    <form
-      onSubmit={(event) => void submit(event)}
-      noValidate
-      className="flex flex-col gap-5 px-4 py-4"
-    >
-      <BackLink to={over ? detail : `${detail}/remise/${parcelId}`}>
-        {over ? td("title") : t("backToCode")}
-      </BackLink>
-      <StepHeading>
+    <form onSubmit={(event) => void submit(event)} noValidate className={STEP_BODY}>
+      <TitleBar
+        focusKey="photo"
+        back={
+          <BackArrow
+            to={over ? detail : `${detail}/remise/${parcelId}`}
+            label={over ? td("title") : t("backToCode")}
+          />
+        }
+      >
         {agentPath ? t("noCode") : photoOnly ? t("titlePhoto") : t("title")}
-      </StepHeading>
+      </TitleBar>
 
       {agentPath && !over ? (
         <div ref={agentRef} tabIndex={-1} className="outline-none">
@@ -419,53 +423,53 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
         )}
       </div>
 
-      {problem === null ? null : (
-        <div ref={problemRef} tabIndex={-1} className="outline-none">
-          {problem.kind === "refusal" ? (
-            <RefusalAlert reason={problem.reason} />
-          ) : problem.kind === "rejected" ? (
-            <Alert tone="error" className="text-start">
-              {td(`problem.${problem.key}`)}
-            </Alert>
-          ) : problem.kind === "agentTime" ? (
-            <Alert tone="error" className="text-start">
-              {t(`agent.${problem.key}`)}
-            </Alert>
-          ) : (
-            <Alert tone="error" className="text-start">
-              {problem.kind === "noRoom"
-                ? to("noRoom")
-                : problem.kind === "photo"
-                  ? t(problem.key)
-                  : problem.kind === "sig"
-                    ? t("sigMissing")
-                    : t("photoMissing")}
-            </Alert>
-          )}
-        </div>
-      )}
+      <StepFoot>
+        {problem === null ? null : (
+          <div ref={problemRef} tabIndex={-1} className="outline-none">
+            {problem.kind === "refusal" ? (
+              <RefusalAlert reason={problem.reason} />
+            ) : problem.kind === "rejected" ? (
+              <Alert tone="error" className="text-start">
+                {td(`problem.${problem.key}`)}
+              </Alert>
+            ) : problem.kind === "agentTime" ? (
+              <Alert tone="error" className="text-start">
+                {t(`agent.${problem.key}`)}
+              </Alert>
+            ) : (
+              <Alert tone="error" className="text-start">
+                {problem.kind === "noRoom"
+                  ? to("noRoom")
+                  : problem.kind === "photo"
+                    ? t(problem.key)
+                    : problem.kind === "sig"
+                      ? t("sigMissing")
+                      : t("photoMissing")}
+              </Alert>
+            )}
+          </div>
+        )}
 
-      {over ? null : (
-        <Button
-          type="submit"
-          size="lg"
-          fullWidth
-          disabled={
-            busy ||
-            preparing ||
-            (canPhotoOnly && position === "waiting") ||
-            (waitingAgent && !locked)
-          }
-        >
-          {busy
-            ? t("sending")
-            : locked
-              ? tp("retry")
-              : waitingAgent
-                ? t("agent.waiting")
-                : t("send")}
-        </Button>
-      )}
+        {over ? null : (
+          <BigButton
+            type="submit"
+            disabled={
+              busy ||
+              preparing ||
+              (canPhotoOnly && position === "waiting") ||
+              (waitingAgent && !locked)
+            }
+          >
+            {busy
+              ? t("sending")
+              : locked
+                ? tp("retry")
+                : waitingAgent
+                  ? t("agent.waiting")
+                  : t("send")}
+          </BigButton>
+        )}
+      </StepFoot>
     </form>
   );
 }

@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { Alert, Avatar, Button, Icon, Ltr, useTheme } from "@fastgo/ui";
 import { formatPhone } from "@fastgo/domain";
+import { TitleBar } from "@/components/title-bar";
 import { useSession } from "@/components/require-session";
 import { VehicleDetails, VehicleSummary, useOwnVehicle } from "@/components/vehicle-papers";
 import { driverAuthPort } from "@/lib/data";
@@ -53,10 +54,13 @@ export function ProfileScreen() {
 
   return (
     <div className="flex flex-1 flex-col">
+      <TitleBar>{t("tabs.profile")}</TitleBar>
       <header className="flex min-h-24 items-center gap-4 bg-surface px-4">
         <Avatar name={firstName} tone="navy" size="lg" />
         <div className="min-w-0">
-          <h1 className="text-xl font-semibold">{firstName}</h1>
+          <h2 className="text-xl font-semibold">
+            <bdi>{firstName}</bdi>
+          </h2>
           <VehicleSummary load={vehicle.load} />
         </div>
       </header>

@@ -4,10 +4,10 @@ import { useLocale, useTranslations } from "use-intl";
 import { parseMillimes } from "@fastgo/domain";
 import { formatMillimes } from "@fastgo/i18n";
 import { Alert, Field, Input, Ltr, Select, Textarea } from "@fastgo/ui";
+import { TitleBar } from "@/components/title-bar";
 import { BigAmount } from "@/components/big-amount";
 import { BigButton } from "@/components/big-button";
 import { useMissions } from "@/components/missions-provider";
-import { StepHeading } from "@/components/pickup-parts";
 import { MISSION_CASH_REASONS, cashPort, type MissionCashReason } from "@/lib/data";
 
 /** The longest note the contract takes (`MissionCashRequest.reason_note`). */
@@ -133,7 +133,7 @@ export function CashEntryScreen() {
     const loading = !waiting && recorded === null;
     return (
       <div className="flex flex-1 flex-col gap-4 bg-surface px-4 py-6">
-        <StepHeading>{t("title")}</StepHeading>
+        <TitleBar focusKey="cash">{t("title")}</TitleBar>
         {loading ? (
           <p role="status" className="text-center text-sm text-muted">
             {tApp("loading")}
@@ -199,7 +199,7 @@ export function CashEntryScreen() {
 
   return (
     <div className="flex flex-1 flex-col gap-4 bg-surface px-4 py-6">
-      <StepHeading>{t("title")}</StepHeading>
+      <TitleBar focusKey="cash">{t("title")}</TitleBar>
       <div className="flex flex-col items-center gap-1 rounded-2xl border border-line bg-orange-light p-4 text-center">
         <p className="text-sm">{t("toCollect")}</p>
         <BigAmount

@@ -27,7 +27,7 @@ apps/driver/
 └─ src/
    ├─ main.tsx, app.tsx       router and the route table (French slugs in every language)
    ├─ globals.css             Tailwind + the @fastgo/ui theme; the four font variables are system stacks (see Fonts)
-   ├─ components/             pin-pad (AL01 keypad, shared with the first launch), locale-layout (lang, dir, IntlProvider), shell (top bar + tabs), require-session (guard), skip-link
+   ├─ components/             pin-pad (AL01 keypad, shared with the first launch), locale-layout (lang, dir, IntlProvider), shell (top bar + tabs), title-bar (`TitleBar`: each screen puts its title, way back and end text in the top bar; its h1 is there), step-foot (`StepFoot`: the action of a step, fixed at the bottom), require-session (guard), skip-link
    ├─ screens/                sign-in (AL01 + unknown device), first-launch (+ first-launch-steps), home (AL03 and AL04), profile (AL20), language (AL22), cash-entry (AL12), pending (AL15), cash (AL16), handover (AL17), not-found, dev
    └─ lib/
       ├─ data/                ports.ts (DriverAuthPort, DutyPort, MissionPort), index.ts (picks the adapter), mock/*, fixtures/drivers.ts
@@ -374,7 +374,7 @@ D2 pickup and scan, D3 proof and location, D4 cash (the offline queue is done, L
 
 - `ChatPort` (`lib/data/api/chat.ts`, `mock/chat.ts`, on the `missions` domain). `components/chat-provider.tsx` (under `MissionsProvider`) is the one reader: accepted and arrived delivery missions only, at start, when one appears, after the channel's `ready`/`resync` and on `driver.message`; the 5 s poll only while the channel is down or after a failed read. One socket: `useLiveMissions` hands other events on (`subscribeLive`).
 - No offline queue: an unsent text stays in the field (memory) and is never sent later by itself; a retry of the same text reuses its Idempotency-Key.
-- `/:locale/missions/:id/messages` (`screens/chat.tsx`), the button on AL09, and the notice in the shell (`components/chat-notice.tsx`, hidden while an offer waits; no sound, no vibration). No mockup of a chat screen exists (AL09's style).
+- `/:locale/missions/:id/messages` (`screens/chat.tsx`), the button on AL09, and the notice on the missions list (`components/chat-notice.tsx`, one line, hidden while an offer waits; no sound, no vibration). No mockup of a chat screen exists (AL09's style).
 - The live event is tested with a fake in `chat-provider.test.tsx` (no e2e runs the app against a faked server). Not tried on a phone: the composer above the keyboard in particular.
 
 ## Masked call (SUI-08)

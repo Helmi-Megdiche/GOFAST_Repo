@@ -104,7 +104,7 @@ for (const locale of LOCALES) {
       );
 
       await tabs.getByRole("link", { name: t.tabs.cash }).click();
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText(t.cash.emptyTitle);
+      await expect(page.getByRole("heading", { level: 2 })).toHaveText(t.cash.emptyTitle);
       await expect(tabs.getByRole("link", { name: t.tabs.cash })).toHaveAttribute(
         "aria-current",
         "page",
@@ -112,7 +112,8 @@ for (const locale of LOCALES) {
       await checkScreen(page, locale, "caisse");
 
       await tabs.getByRole("link", { name: t.tabs.profile }).click();
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText(SAMI.firstName);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(t.tabs.profile);
+      await expect(page.getByRole("heading", { level: 2, name: SAMI.firstName })).toBeVisible();
       // ZC8 made the profile longer than the phone.
       await expect(page.getByRole("list", { name: t.vehicle.listLabel })).toBeVisible();
       await wholePage(page);
@@ -188,7 +189,7 @@ test.describe("system bars: safe-area insets", () => {
     expect(await top(page, page.getByRole("heading", { level: 1 }))).toBeGreaterThanOrEqual(TOP);
   });
 
-  test("the shell: the top bar grows by the inset, the tab bar clears the gesture bar", async ({
+  test("the shell: the top bar and its title clear the status bar, the tab bar clears the gesture bar", async ({
     page,
   }) => {
     await signIn(page, "fr");
@@ -201,7 +202,7 @@ test.describe("system bars: safe-area insets", () => {
     await expect.poll(async () => (await header.boundingBox())?.height).toBe(h0 + TOP);
     await expect.poll(async () => (await nav.boundingBox())?.height).toBe(n0 + BOTTOM);
     await expect
-      .poll(() => top(page, page.getByRole("img", { name: text("fr").logoAlt })))
+      .poll(() => top(page, page.getByRole("heading", { level: 1 })))
       .toBeGreaterThanOrEqual(TOP);
   });
 

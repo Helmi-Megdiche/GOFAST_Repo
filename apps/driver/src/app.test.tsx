@@ -230,7 +230,7 @@ describe("profile screen: the way to the dev tools once signed in (the test-offe
     vi.stubEnv("VITE_FG_DEV", "1");
     await signedIn();
     await renderAt("/fr/profil");
-    expect(host.querySelector("h1")?.textContent).toBe(SAMI.firstName);
+    expect(host.querySelector("h1")?.textContent).toBe(messages.fr.driverApp.tabs.profile);
     expect(link()?.textContent).toBe(messages.fr.driverApp.dev.title);
   });
 
@@ -239,7 +239,7 @@ describe("profile screen: the way to the dev tools once signed in (the test-offe
     vi.stubEnv("VITE_FG_DEV", "");
     await signedIn();
     await renderAt("/fr/profil");
-    expect(host.querySelector("h1")?.textContent).toBe(SAMI.firstName);
+    expect(host.querySelector("h1")?.textContent).toBe(messages.fr.driverApp.tabs.profile);
     expect(link()).toBeNull();
   });
 });

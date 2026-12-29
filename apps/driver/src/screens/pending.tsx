@@ -3,11 +3,12 @@ import { Link } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { formatDate } from "@fastgo/i18n";
 import { Alert, Badge, Button, Icon, Ltr } from "@fastgo/ui";
+import { TitleBar } from "@/components/title-bar";
 import { CashDueBanner } from "@/components/cash-due-banner";
 import { Money } from "@/components/format";
 import { useMissions } from "@/components/missions-provider";
 import { OfflineBand } from "@/components/offline-band";
-import { MoveProblem, StepHeading } from "@/components/pickup-parts";
+import { MoveProblem } from "@/components/pickup-parts";
 import { problemKey } from "@/lib/delivery-proof";
 import {
   itemId,
@@ -136,7 +137,7 @@ export function PendingScreen() {
           </p>
         ) : (
           <>
-            <StepHeading>{t("bannerTitle", { count: items.length })}</StepHeading>
+            <TitleBar focusKey="pending">{t("bannerTitle", { count: items.length })}</TitleBar>
             <p className="text-sm text-muted">{t("body", { count: items.length })}</p>
             {phonePlatform() === "ios" ? (
               <p className="text-sm font-semibold">{t("keepOpen")}</p>

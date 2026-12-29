@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Link, Navigate, useParams } from "react-router";
+import { Navigate, useParams } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { millimesInputText, parseMillimes } from "@fastgo/domain";
 import { formatDate } from "@fastgo/i18n";
 import { Alert, Field, Icon, Input, Ltr, Textarea } from "@fastgo/ui";
+import { BackArrow, TitleBar } from "@/components/title-bar";
 import { BigAmount } from "@/components/big-amount";
 import { BigButton } from "@/components/big-button";
 import { DateTime, Money } from "@/components/format";
 import { useMissions } from "@/components/missions-provider";
-import { StepHeading } from "@/components/pickup-parts";
 import { apart } from "@/lib/apart";
 import { cashPort, type CashRefusal, type CashSession } from "@/lib/data";
 import { now } from "@/lib/clock";
@@ -76,7 +76,12 @@ export function HandoverScreen() {
   if (read.status !== "ok")
     return (
       <div className="flex flex-1 flex-col gap-4 px-4 py-6">
-        <StepHeading>{t("title")}</StepHeading>
+        <TitleBar
+          focusKey="handover"
+          back={<BackArrow to={`/${locale}/caisse`} label={t("back")} />}
+        >
+          {t("title")}
+        </TitleBar>
         {read.status === "error" ? (
           <Alert tone="error" className="text-start">
             {t("refusal.offline")}
@@ -89,9 +94,12 @@ export function HandoverScreen() {
   const update = (next: CashSession) => setRead({ status: "ok", session: next, at: now() });
   return (
     <div className="flex flex-1 flex-col gap-4 px-4 py-6">
-      <StepHeading focusKey={`${session.status} ${session.driverConfirmedAt ?? ""}`}>
+      <TitleBar
+        focusKey={`${session.status} ${session.driverConfirmedAt ?? ""}`}
+        back={<BackArrow to={`/${locale}/caisse`} label={t("back")} />}
+      >
         {t("title")}
-      </StepHeading>
+      </TitleBar>
       {session.status === "open" ? (
         <Declare session={session} onDone={update} onStale={() => void reload()} />
       ) : session.status === "declared" ? (
@@ -101,12 +109,6 @@ export function HandoverScreen() {
       ) : (
         <Done session={session} />
       )}
-      <Link
-        to={`/${locale}/caisse`}
-        className="mt-auto text-center text-sm font-semibold text-orange-dark underline"
-      >
-        {t("back")}
-      </Link>
     </div>
   );
 }
