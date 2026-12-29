@@ -230,10 +230,12 @@ export function DeliveryDetail({ mission }: { mission: Mission }) {
         ) : (
           <>
             <BigButton as={Link} to={hand(next.parcelId)}>
-              {t("hand")}
-              <Ltr mono className="whitespace-nowrap">
-                {next.barcode}
-              </Ltr>
+              <span>
+                {t("hand")}{" "}
+                <Ltr mono className="whitespace-nowrap">
+                  {next.barcode}
+                </Ltr>
+              </span>
             </BigButton>
             <FootLink danger to={`/${locale}/missions/${mission.id}/echec`}>
               {t("fail")}

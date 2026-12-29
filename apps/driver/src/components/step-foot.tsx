@@ -6,7 +6,7 @@ import { BigAmount } from "@/components/big-amount";
 /**
  * DR1: the action of a step, always at the bottom of the screen where the thumb is. What stops the action (a refusal) goes in it too,
  * above the button, so it is read without scrolling. It sticks at the end of a `StepBody`, and only on a screen tall enough: with the
- * keyboard open or the phone on its side it stays at the end of the page. The height is in rem, so a large text counts.
+ * keyboard open or the phone on its side it stays at the end of the page.
  */
 export function StepFoot({ children }: { children: ReactNode }) {
   return (

@@ -21,7 +21,7 @@ const CODE_LENGTH = 4;
 /** R403: the position of a code proof is best effort: one short try. */
 const BEST_EFFORT_POSITION_MS = 3000;
 const KEY =
-  "flex h-15 cursor-pointer items-center justify-center rounded-lg border border-line bg-surface font-mono text-2xl font-semibold text-ink disabled:cursor-not-allowed disabled:opacity-50";
+  "flex h-15 cursor-pointer items-center justify-center rounded-lg border border-line bg-surface font-mono text-2xl font-semibold text-ink disabled:cursor-not-allowed disabled:opacity-50 [@media(max-height:44rem)]:h-12! [@media(max-height:44rem)]:min-h-12!";
 
 type Message =
   | { kind: "wrong"; left: number | null }
@@ -183,8 +183,13 @@ export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: st
   const name = mission.delivery.name;
   const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
   const off = busy || blocked;
+  // On a short phone (640 px) the boxes and the keys are 48 px high, so the last row stays above the action.
   return (
-    <form onSubmit={(event) => void submit(event)} noValidate className={STEP_BODY}>
+    <form
+      onSubmit={(event) => void submit(event)}
+      noValidate
+      className={`${STEP_BODY} [@media(max-height:44rem)]:gap-3!`}
+    >
       <TitleBar
         focusKey="code"
         back={<BackArrow to={detail} label={td("title")} />}
@@ -219,7 +224,7 @@ export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: st
           <span
             key={index}
             aria-hidden="true"
-            className={`flex h-16 w-14 items-center justify-center rounded-lg border-[1.5px] bg-surface font-mono text-2xl text-ink ${
+            className={`flex h-16 w-14 [@media(max-height:44rem)]:h-12 items-center justify-center rounded-lg border-[1.5px] bg-surface font-mono text-2xl text-ink ${
               index === code.length && !blocked ? "border-2 border-orange" : "border-field-border"
             }`}
           >

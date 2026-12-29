@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { NavLink, Outlet, useMatch } from "react-router";
+import { useLayoutEffect, useState } from "react";
+import { NavLink, Outlet, useLocation, useMatch, useNavigationType } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { Icon, Logo, cn, type IconName } from "@fastgo/ui";
 import { ChatNotice } from "@/components/chat-notice";
@@ -34,6 +34,13 @@ export function Shell() {
 function ShellFrame() {
   const t = useTranslations("driverApp");
   const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const { pathname } = useLocation();
+  const back = useNavigationType() === "POP";
+  // A screen opens at its top; the phone's Back finds the list where it was.
+  useLayoutEffect(() => {
+    if (!back) window.scrollTo(0, 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname]);
   const locale = useLocale();
   const inMission = useMatch("/:locale/missions/:id/*") !== null;
   const inHandover = useMatch("/:locale/caisse/remise/:id") !== null;

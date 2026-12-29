@@ -46,6 +46,9 @@ export function PendingScreen() {
 
   return (
     <div className="flex flex-1 flex-col">
+      <TitleBar focusKey="pending">
+        {items.length === 0 ? t("waitingTitle") : t("bannerTitle", { count: items.length })}
+      </TitleBar>
       {items.length === 0 && online ? null : (
         <OfflineBand title={online ? t("waitingTitle") : t("offlineTitle")} />
       )}
@@ -137,7 +140,6 @@ export function PendingScreen() {
           </p>
         ) : (
           <>
-            <TitleBar focusKey="pending">{t("bannerTitle", { count: items.length })}</TitleBar>
             <p className="text-sm text-muted">{t("body", { count: items.length })}</p>
             {phonePlatform() === "ios" ? (
               <p className="text-sm font-semibold">{t("keepOpen")}</p>

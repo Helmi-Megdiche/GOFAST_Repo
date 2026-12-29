@@ -21,7 +21,7 @@ export function TitleBar({
 }: {
   back?: ReactNode;
   end?: ReactNode;
-  /** A step screen: the title takes the focus when the screen opens and when this changes, so that a screen reader says it. */
+  /** A step screen: when it opens and when this changes, it starts at its top and the title takes the focus, so that a screen reader says it. */
   focusKey?: string;
   children: ReactNode;
 }) {
@@ -40,7 +40,10 @@ export function TitleBar({
 function Title({ focusKey, children }: { focusKey?: string; children: ReactNode }) {
   const ref = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (focusKey !== undefined) ref.current?.focus();
+    if (focusKey === undefined) return;
+    ref.current?.focus();
+    // The bar is always in view, so the focus moves nothing: without this, a mission opened from the end of a long list starts scrolled.
+    window.scrollTo(0, 0);
   }, [focusKey]);
   return (
     <h1

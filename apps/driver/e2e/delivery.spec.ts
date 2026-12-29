@@ -129,13 +129,36 @@ for (const locale of LOCALES) {
       await expect(action).toBeInViewport({ ratio: 1 });
       expect(await page.evaluate(() => window.scrollY)).toBe(0);
       const foot = (await page.locator("[data-step-foot]").boundingBox())!;
-      const last = (await page.getByRole("button", { name: "0", exact: true }).boundingBox())!;
+      const zero = page.getByRole("button", { name: "0", exact: true });
+      const last = (await zero.boundingBox())!;
       expect(last.y + last.height).toBeLessThanOrEqual(foot.y);
+      // The same on a phone 640 px high, also with the message of a wrong code.
+      await page.setViewportSize({ ...page.viewportSize()!, height: 640 });
+      await typeCode(page, "9999");
+      await action.click();
+      await expect(page.getByRole("alert")).toBeVisible();
+      const short = (await page.locator("[data-step-foot]").boundingBox())!;
+      const key = (await zero.boundingBox())!;
+      expect(key.y + key.height).toBeLessThanOrEqual(short.y);
       // A real keyboard writes in the boxes too.
       const field = page.getByLabel(t.code.inputLabel);
       await field.pressSequentially("48a29");
       await expect(field).toHaveValue("4829");
       await expect(action).toBeEnabled();
+    });
+
+    test("DR2 a mission opened from the end of a scrolled list starts at its top", async ({
+      page,
+    }) => {
+      await open(page, locale, { "mis-2": arrivedRow() }, "/missions");
+      const link = page.locator('a[href$="/missions/mis-2"]').first();
+      await expect(link).toBeVisible();
+      await page.addStyleTag({ content: "#main { padding-block: 600px }" });
+      await page.evaluate(() => window.scrollTo(0, 400));
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(400);
+      await link.click();
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(t.delivery.title);
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
     });
 
     test("T15 the right code hands the parcel over; the last one ends the mission on AL13", async ({
