@@ -4,6 +4,20 @@ import { c, contractUrl, ORIGIN, schemathesis, startContractApi } from "./contra
 
 startContractApi();
 
+/** A run with a merchant's key, which must be good: after twenty calls with a wrong one the answers are 429, which the harness does not refuse. */
+async function asPartner(ids: string[], key: string, pathId?: string): Promise<void> {
+  const res = await fetch(contractUrl("/v1/partner/orders"), {
+    headers: { authorization: `Bearer ${key}` },
+  });
+  expect(res.status).toBe(200);
+  await schemathesis(
+    ids,
+    ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+    [`Authorization: Bearer ${key}`],
+    pathId,
+  );
+}
+
 // Only the operations that have a handler are included; each PR adds its own as it lands.
 const IMPLEMENTED = [
   "getHealth",
@@ -244,6 +258,17 @@ describe("Schemathesis against the contract: the public site and the customer", 
     );
   });
 
+  // The guard of the harness: with a session that is over every answer is a documented 401, which Schemathesis passes.
+  it("a run whose session is over fails, it does not pass on 401 alone", async () => {
+    await expect(
+      schemathesis(
+        ["getMyBalance"],
+        ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+        ["Cookie: session=ended", `Origin: ${ORIGIN}`],
+      ),
+    ).rejects.toThrow("only answered 401 or 403");
+  });
+
   // GH-23 B3: closeMe. A customer with an active order of their own: every answer is the documented 409. The second run closes an
   // account that has none: 204, then 401 (the session is gone), both in the contract.
   it("finds no difference on closeMe, signed in with an active order (409)", async () => {
@@ -266,7 +291,16 @@ describe("Schemathesis against the contract: the public site and the customer", 
       ["closeMe"],
       ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
       [`Cookie: session=${c.closerCookie}`, `Origin: ${ORIGIN}`],
+      undefined,
+      ["DELETE /v1/me"], // Schemathesis does not count the 204 of the first call
     );
+    expect(
+      (
+        await c.testDb.superClient.query("select status from core.accounts where id = $1", [
+          c.closerAccount,
+        ])
+      ).rows[0].status,
+    ).toBe("closed");
   });
 
   // GH-212: the Google sign-in. A schema-valid body with a token no key signed is 401 (documented), which Schemathesis reads as
@@ -276,6 +310,8 @@ describe("Schemathesis against the contract: the public site and the customer", 
       ["createGoogleSession"],
       ["unsupported_method", "positive_data_acceptance"],
       [`Origin: ${ORIGIN}`],
+      undefined,
+      ["POST /v1/sessions/google"],
     );
   });
 
@@ -311,10 +347,9 @@ describe("Schemathesis against the contract: the public site and the customer", 
   });
 
   it("finds no difference on the webhooks of the partner API", async () => {
-    await schemathesis(
+    await asPartner(
       ["listPartnerWebhooks", "createPartnerWebhook", "deletePartnerWebhook"],
-      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
-      [`Authorization: Bearer ${c.partnerKey}`],
+      c.partnerKey,
     );
   });
 
@@ -336,22 +371,12 @@ describe("Schemathesis against the contract: the public site and the customer", 
       "status",
       "total_millimes",
     ]);
-    await schemathesis(
-      ["answerPartnerWeightPrice"],
-      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
-      [`Authorization: Bearer ${key}`],
-      order,
-    );
+    await asPartner(["answerPartnerWeightPrice"], key, order);
   });
 
   // QA5: `reference`, `tracking_url` and `weight_price` of an order, read by id and in the list, with the `reference` filter.
   it("finds no difference on the partner reads of an order", async () => {
     const { key, order } = await weighedOrder("c2");
-    await schemathesis(
-      ["getPartnerOrder", "listPartnerOrders"],
-      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
-      [`Authorization: Bearer ${key}`],
-      order,
-    );
+    await asPartner(["getPartnerOrder", "listPartnerOrders"], key, order);
   });
 });

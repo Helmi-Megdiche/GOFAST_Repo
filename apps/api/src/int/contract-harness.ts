@@ -1,12 +1,13 @@
 import { execFile } from "node:child_process";
 import type { AddressInfo } from "node:net";
 import { promisify } from "node:util";
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import { createLocalJWKSet, exportJWK, generateKeyPair } from "jose";
 import { afterAll, beforeAll, expect } from "vitest";
+import { parse } from "yaml";
 import { JoseGoogleVerifier } from "../auth/google.ts";
 import { createApp } from "../app.ts";
 import { createRedis, type Redis } from "../auth/redis.ts";
@@ -68,6 +69,7 @@ const EXAMPLE_TRACKING = "FG-7K4M-2QXP";
 export const c = {
   holderAccount: "",
   holderCookie: "",
+  closerAccount: "",
   closerCookie: "",
   appBearer: "",
   sessionCookie: "",
@@ -85,7 +87,6 @@ export const c = {
   partnerKey: "",
   accountantCookie: "",
   adminCookie: "",
-  managementCookie: "",
   testDb: undefined as unknown as TestDb,
   // ESP-07: a new delivery under way with a message of each side, of the customer of `sessionCookie` and of a new driver. Made just before
   // its run: the earlier runs of a file cancel or move the orders and missions they list. Also forgets
@@ -97,6 +98,23 @@ export const c = {
   }),
   resetChatLimits: async () => {},
 };
+
+/** A staff session that the API accepts: it carries the account's own `sessions_valid_from`, any other value is refused from the first call. */
+async function staffSession(accountId: string): Promise<string> {
+  const { rows } = await testDb.superClient.query<{ v: string }>(
+    "select extract(epoch from sessions_valid_from)::text as v from core.accounts where id = $1",
+    [accountId],
+  );
+  return new SessionStore(redis).create(accountId, true, rows[0]!.v);
+}
+
+/** A session of a new management account: the admin's run on the staff accounts closes or changes the ones it finds. */
+export async function managementSession(): Promise<string> {
+  const { rows } = await testDb.superClient.query<{ id: string }>(
+    "insert into core.accounts (kind, role, full_name) values ('staff', 'management', 'Direction Contrat') returning id",
+  );
+  return staffSession(rows[0]!.id);
+}
 
 /** Starts and seeds the API of this test file, and stops it after the last test. */
 export function startContractApi(): void {
@@ -281,7 +299,7 @@ export function startContractApi(): void {
     ).rows[0].v as string;
     c.staffCookie = await new SessionStore(redis).create(agent, true, agentFrom);
     // GH-23: a customer with no order, whose account the closeMe run closes (204, then 401 for every later call: all documented).
-    const closer = (
+    c.closerAccount = (
       await q(
         `insert into core.accounts (kind, role, full_name, phone_e164, phone_verified_at) values ('customer', 'individual', 'Client Fermeture', '+21620777003', now()) returning id`,
       )
@@ -289,10 +307,10 @@ export function startContractApi(): void {
     const closerFrom = (
       await q(
         "select extract(epoch from sessions_valid_from)::text as v from core.accounts where id = $1",
-        [closer],
+        [c.closerAccount],
       )
     ).rows[0].v as string;
-    c.closerCookie = await new SessionStore(redis).create(closer, false, closerFrom);
+    c.closerCookie = await new SessionStore(redis).create(c.closerAccount, false, closerFrom);
     // B1 minor 2: a customer who keeps an ACTIVE order of their own, that no other route of this file reaches (the seed order is cancelled by the
     // cancelOrder run, so it cannot be the account that must stay refused by closeMe: the first version of the assertion found it closed).
     c.holderAccount = (
@@ -338,19 +356,13 @@ export function startContractApi(): void {
           )
         ).rows[0].id as string;
       const admin = await staff("admin", "Admin Contrat", "admin.contrat@fastgo.example");
-      const boss = await staff(
-        "management",
-        "Direction Contrat",
-        "direction.contrat@fastgo.example",
-      );
       const recruit = await staff("agent", "Recrue Contrat", "recrue.contrat@fastgo.example");
       await q(
         `insert into gestion.role_changes (account_id, role_before, role_after, opens_account, requested_by, requested_at)
          values ($1, 'agent', 'accountant', false, $2, now())`,
         [recruit, admin],
       );
-      c.adminCookie = await new SessionStore(redis).create(admin, true, "0");
-      c.managementCookie = await new SessionStore(redis).create(boss, true, "0");
+      c.adminCookie = await staffSession(admin);
     }
     {
       const company = (
@@ -514,8 +526,8 @@ export function startContractApi(): void {
       const drv = { user: enrolled.driverId, role: "driver" };
       const cashier = { user: await cashAccount(testDb, "cashier"), role: "cashier" };
       const accountant = { user: await cashAccount(testDb, "accountant"), role: "accountant" };
-      c.cashierCookie = await new SessionStore(redis).create(cashier.user, true, "0");
-      c.accountantCookie = await new SessionStore(redis).create(accountant.user, true, "0");
+      c.cashierCookie = await staffSession(cashier.user);
+      c.accountantCookie = await staffSession(accountant.user);
       const T = "2026-12-01T09:00:00Z";
       const fn = (who: typeof drv, name: string, args: unknown[], types: string) =>
         asApp(testDb, who, `select gestion.${name}(${types}) as r`, args);
@@ -585,14 +597,41 @@ export async function driverSessionStatus(bearer: string): Promise<number> {
 }
 
 /**
+ * The contract with the one way of signing in that a run uses. Where a route takes the cookie OR a bearer, Schemathesis makes up the one the run
+ * does not send, and a made-up bearer wins over a valid cookie: every answer is then 401 and nothing behind the sign-in is checked.
+ */
+async function specFor(headers: string[]): Promise<string> {
+  const sends = (name: string) => headers.some((h) => h.startsWith(`${name}: `));
+  if (!sends("Cookie") && !sends("Authorization")) return bundledSpecPath();
+  const spec = parse(await readFile(bundledSpecPath(), "utf8")) as {
+    paths: Record<string, Record<string, { security?: Record<string, unknown>[] }>>;
+  };
+  for (const operation of Object.values(spec.paths).flatMap((path) => Object.values(path))) {
+    const used = operation.security?.filter((s) => "sessionCookie" in s === sends("Cookie"));
+    if (used?.length) operation.security = used;
+  }
+  const file = join(await mkdtemp(join(tmpdir(), "contract-")), "spec.json");
+  await writeFile(file, JSON.stringify(spec), { mode: 0o644 });
+  return file;
+}
+
+/** The operations that Schemathesis warns about because (nearly) every answer was 401 or 403. It passes them: both are in the contract. */
+function refusedOnly(output: string): string[] {
+  const warning = /returned only 401\/403 responses\n([\s\S]*?)💡/.exec(output)?.[1] ?? "";
+  return [...warning.matchAll(/^ +- (.+)$/gm)].map((m) => m[1]!.trim());
+}
+
+/**
  * One Schemathesis run over `ids`. A non-zero exit code makes `run` throw, so the check can fail. `pathId` puts that value in every `{id}` of the
  * run (a config file), so a run can reach the success answers of one seeded resource instead of the 404 of a made-up id.
+ * An operation that only answered 401 or 403 fails the run, because nothing of it was checked; `refused` names those that rightly do.
  */
 export async function schemathesis(
   ids: string[],
   excludeChecks: string[],
   headers: string[] = [],
   pathId?: string,
+  refused: string[] = [],
 ): Promise<void> {
   let config: string[] = [];
   if (pathId) {
@@ -607,7 +646,7 @@ export async function schemathesis(
     "--add-host",
     "host.docker.internal:host-gateway",
     "-v",
-    `${bundledSpecPath()}:/spec.yaml:ro`,
+    `${await specFor(headers)}:/spec.yaml:ro`,
     "schemathesis/schemathesis:4.33.4",
     ...(pathId ? ["--config-file", "/st.toml"] : []),
     "run",
@@ -627,4 +666,5 @@ export async function schemathesis(
     `${result.stdout ?? ""}
 ${result.stderr ?? ""}`,
   ).toBeUndefined();
+  expect(refusedOnly(result.stdout), "operations that only answered 401 or 403").toEqual(refused);
 }
