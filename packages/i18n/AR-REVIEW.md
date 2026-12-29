@@ -8456,7 +8456,6 @@ native-speaker review before release (CLAUDE.md).
 | `order.confirmation.slipExample` | وصل الطلب (مثال) | Bon de commande (exemple) | [ ] |
 | `order.confirmation.steps.checking` | نراجع طلبك | Nous vérifions votre commande | [ ] |
 | `order.confirmation.steps.pickup` | يأتي سائق إلى عنوانك يوم <date></date>، بين <start></start> و<end></end> | Un livreur vient à votre adresse le <date></date>, entre <start></start> et <end></end> | [ ] |
-| `order.confirmation.steps.recipientSms` | تلقى {name} رابط التتبع برسالة نصية | {name} a reçu son lien de suivi par SMS | [ ] |
 | `order.confirmation.title` | تم تسجيل طلبك. | Votre commande est enregistrée. | [ ] |
 | `order.confirmation.track` | تتبع توصيلي | Suivre ma livraison | [ ] |
 | `order.outOfZone.change` | تغيير العنوان | Changer l'adresse | [ ] |
@@ -8617,6 +8616,7 @@ native-speaker review before release (CLAUDE.md).
 | `order.saved.placeholder` | اختيار من دفتر عناويني | Choisir dans mon carnet | [ ] |
 | `order.saved.recipientLabel` | مستلم محفوظ | Destinataire enregistré | [ ] |
 | `order.sender.address` | عنوان الاستلام | Adresse de collecte | [ ] |
+| `order.sender.editContact` | تغيير الاسم ورقم الهاتف | Modifier le nom et le téléphone | [ ] |
 | `order.sender.landmark` | معلم قريب (اختياري) | Point de repère (facultatif) | [ ] |
 | `order.sender.name` | اسمك | Votre nom | [ ] |
 | `order.sender.phone` | الهاتف | Téléphone | [ ] |

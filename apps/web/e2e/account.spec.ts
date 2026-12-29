@@ -663,6 +663,28 @@ test.describe("CMD-08 cancel (R212, T06)", () => {
     await expect(page.getByText("Commande annulée")).toBeVisible();
   });
 
+  test("O3 W11: a signed-in customer reads name and phone on one line, and can send for somebody else", async ({
+    page,
+  }) => {
+    await start(page);
+    // A guest types them.
+    await expect(page.getByRole("textbox", { name: "Votre nom" })).toBeVisible();
+    await signInAs(page, CUSTOMER);
+    await page.goto("/fr/commander");
+    const edit = page.getByRole("button", { name: "Modifier le nom et le téléphone" });
+    await expect(edit).toBeVisible();
+    await expect(page.locator("form").getByText(/^\+216 \d\d \d{3} \d{3}$/)).toBeVisible();
+    const name = page.getByRole("textbox", { name: "Votre nom" });
+    await expect(name).toHaveCount(0);
+    await edit.click();
+    await expect(name).toBeFocused();
+    await expect(name).not.toHaveValue("");
+    await name.fill("Salma K.");
+    await expect(name).toBeVisible();
+    await page.reload();
+    await expect(page.locator("form").getByText("Salma K.")).toBeVisible();
+  });
+
   test("W16 has the same cancel for a signed-in sender", async ({ page }) => {
     await start(page);
     await signInAs(page, CUSTOMER);

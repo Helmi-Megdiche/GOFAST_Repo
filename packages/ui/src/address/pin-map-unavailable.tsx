@@ -5,7 +5,7 @@ import { useTranslations } from "use-intl";
 import type { Pin } from "@fastgo/domain";
 import { Button } from "../components/button";
 import type { Outline } from "./outline";
-import { PinMapFrame } from "./pin-map-frame";
+import { Icon } from "../components/icon";
 
 /** A délégation's shape: what the map outlines and opens on. */
 export type ZoneShape = { id: string; outline: Outline | null };
@@ -28,7 +28,7 @@ export type PinMapProps = {
   staff?: boolean;
 };
 
-/** In place of the map: a pin placed before is still sent, so it is said and can be taken off. */
+/** One line in place of the map, not its empty room (O3): a pin placed before is still sent, so it is said and can be taken off. */
 export function PinMapUnavailable({
   toCheck,
   pin,
@@ -38,8 +38,12 @@ export function PinMapUnavailable({
   const t = useTranslations("order.address.map");
   const address = useTranslations("order.address");
   return (
-    <PinMapFrame staff={staff}>
-      <p className="text-xs text-ink">
+    <div
+      data-testid="pin-map-none"
+      className="flex min-h-14 items-center gap-3 rounded-lg border border-line px-3 py-1.5"
+    >
+      <Icon name="pin" className="flex-none text-muted" />
+      <p className="min-w-0 flex-1 text-xs text-ink">
         {pin
           ? toCheck
             ? t("checkPin")
@@ -51,7 +55,7 @@ export function PinMapUnavailable({
           {t("remove")}
         </Button>
       ) : null}
-    </PinMapFrame>
+    </div>
   );
 }
 

@@ -1155,7 +1155,8 @@
       "name": "Your name",
       "phone": "Phone",
       "slot": "Pickup time slot",
-      "slotPlaceholder": "Choose a time slot"
+      "slotPlaceholder": "Choose a time slot",
+      "editContact": "Change the name and the phone"
     },
     "slot": {
       "today": "Today, from {start} to {end}",
@@ -1376,7 +1377,6 @@
       "number": "Tracking number: <code></code>",
       "steps": {
         "checking": "We are checking your order",
-        "recipientSms": "{name} has received their tracking link by SMS",
         "pickup": "A driver comes to your address on <date></date>, between <start></start> and <end></end>"
       },
       "track": "Track my delivery",

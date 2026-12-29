@@ -39,14 +39,14 @@ export function CancelPlacedOrder({
   code,
   offer,
   guarded = false,
-  row = false,
+  look = "button",
   onChanged,
 }: {
   code: string;
   offer: CancelOffer;
   guarded?: boolean;
-  /** One line of the card of actions (C03). */
-  row?: boolean;
+  /** `row`: one line of the card of actions (C03). `link`: a quiet text (W16). */
+  look?: "button" | "row" | "link";
   onChanged: () => void;
 }) {
   const t = useTranslations("orders.cancel");
@@ -80,7 +80,7 @@ export function CancelPlacedOrder({
 
   if (offer.option === "claimOnly" || problem === "claimOnly") {
     // A line of the card, and not a coloured box: nothing went wrong here.
-    if (row)
+    if (look === "row")
       return (
         <p className="flex flex-col gap-1 px-[18px] py-3 text-sm text-muted">
           {t("claimOnly")}
@@ -164,10 +164,21 @@ export function CancelPlacedOrder({
 
   return (
     <div className="min-w-0">
-      <div className={cn("flex flex-col gap-2", !row && "items-start")}>
+      <div
+        className={cn(
+          "flex flex-col gap-2",
+          look === "link" ? "items-center" : look === "button" && "items-start",
+        )}
+      >
         <Button
-          variant={row ? "row" : "secondary"}
-          className={row ? "text-danger" : undefined}
+          variant={look === "row" ? "row" : look === "link" ? "ghost" : "secondary"}
+          className={
+            look === "row"
+              ? "text-danger"
+              : look === "link"
+                ? "border-transparent text-danger underline"
+                : undefined
+          }
           aria-disabled={busy || undefined}
           onClick={() => {
             if (busy) return;

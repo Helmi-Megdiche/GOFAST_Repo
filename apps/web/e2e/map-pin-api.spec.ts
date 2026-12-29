@@ -332,7 +332,14 @@ for (const present of [true, false]) {
     const before = await top();
     answer();
     if (present) await expect(map(page)).toHaveAttribute("data-ready", "");
-    else await expect(main(page).getByTestId("pin-map-frame").locator("svg")).toBeVisible();
+    else {
+      // O3: no map, no empty box: one line says it, and the form comes up.
+      const line = main(page).getByTestId("pin-map-none");
+      await expect(line).toBeVisible();
+      expect((await line.boundingBox())!.height).toBeLessThanOrEqual(80);
+      expect(await top()).toBeLessThan(before - 100);
+      return;
+    }
     expect(await top()).toBeCloseTo(before, 0);
   });
 }

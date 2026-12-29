@@ -731,7 +731,9 @@ test("W16: tracking link, sample slip, /suivi finds the order without personal d
   request,
 }) => {
   const code = await placeGuestOrder(page);
-  await expect(page.getByText("Amel B. a reçu son lien de suivi par SMS")).toBeVisible();
+  // O3: the page cannot know whether the SMS has left, so it does not say it.
+  await expect(page.getByText("Nous vérifions votre commande")).toBeVisible();
+  await expect(page.locator("main")).not.toContainText("SMS");
   // CMD-08: the cancel button shows once the order has loaded.
   await expect(page.getByRole("button", { name: /Annuler la commande/ })).toBeVisible();
   const slip = page.getByRole("link", { name: "Bon de commande (exemple)" });
@@ -1261,18 +1263,21 @@ test.describe("languages, focus and mockup", () => {
     await expect(summary).toContainText("1 petit colis, 2 kg, fragile");
   });
 
-  test("W16 at 1440 px: stepper, full-column card, buttons on one row (item 24)", async ({
+  test("W16 at 1440 px: no step line, full-column card, buttons on one row (item 24)", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await placeGuestOrder(page);
-    await expect(page.getByRole("list", { name: "Étapes de la commande" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Votre commande est enregistrée." }),
+    ).toBeVisible();
+    await expect(page.getByRole("list", { name: "Étapes de la commande" })).toHaveCount(0);
     const card = await page
       .locator("main h1")
       .locator("xpath=ancestor::*[contains(@class,'rounded')][1]")
       .boundingBox();
-    const stepper = await page.getByRole("list", { name: "Étapes de la commande" }).boundingBox();
-    expect(Math.round(card?.width ?? 0)).toBe(Math.round(stepper?.width ?? -1));
+    // The order column of the mockup.
+    expect(Math.round(card?.width ?? 0)).toBe(1080);
     const tops = await Promise.all(
       [/Suivre ma livraison/, /Bon de commande/, /Nouvelle commande/].map(async (name) =>
         Math.round((await page.getByRole("link", { name }).boundingBox())?.y ?? -1),

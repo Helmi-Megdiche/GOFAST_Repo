@@ -36,6 +36,13 @@ export async function typeAddress(page: Page, label: string, address: string, zo
   }
 }
 
+/** O3: a signed-in customer's name and phone are one line; its button opens the fields. */
+export async function openContact(page: Page) {
+  const edit = page.getByRole("button", { name: "Modifier le nom et le téléphone" });
+  await expect(edit.or(textbox(page, "Votre nom"))).toBeVisible();
+  if (await edit.isVisible()) await edit.click();
+}
+
 export async function fillSender(
   page: Page,
   phone = SENDER_PHONE,
@@ -43,6 +50,7 @@ export async function fillSender(
 ) {
   await typeAddress(page, "Adresse de collecte", address);
   await expect(page.getByRole("status").filter({ hasText: /desservie/ })).toBeVisible();
+  await openContact(page);
   await textbox(page, "Votre nom").fill("Yasmine K.");
   await textbox(page, "Téléphone").fill(phone);
   await page.getByLabel("Créneau de collecte").selectOption({ index: 1 });

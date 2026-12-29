@@ -635,7 +635,10 @@ describe("createOrder: account order, parcels, codes, link, outbox (ESP-00)", ()
       },
     });
     const found = await getOrderConfirmation("FG-2345-6789");
-    expect(found?.recipientName).toBe("Amel B.");
+    expect(found).toEqual({
+      code: "FG-2345-6789",
+      pickup: { startUtc: "2026-11-04T09:00:00Z", endUtc: "2026-11-04T10:00:00Z" },
+    });
   });
 });
 

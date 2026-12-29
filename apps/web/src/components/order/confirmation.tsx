@@ -13,7 +13,6 @@ import { trackOrderCreated } from "@/lib/analytics/matomo";
 import { AuthRequiredError } from "@/lib/api/errors";
 import { signInUrl } from "@/lib/api/unauthorized";
 import { ordersPort } from "@/lib/data";
-import { CLOSED_ACCOUNT_NAME } from "@/lib/data/order-model";
 import type { OrderConfirmation } from "@/lib/data/ports";
 import { useSession } from "@/lib/data/use-session";
 import { checkingStep } from "@/lib/order/confirmation-step";
@@ -135,12 +134,6 @@ export function Confirmation({ heading }: { heading: ReactNode }) {
       {checking ? (
         <Timeline className="text-start">
           <TimelineItem state={checking}>{t("steps.checking")}</TimelineItem>
-          {/* A closed account gets no SMS (R105), and its name is a marker, not a name. */}
-          {order.recipientName === CLOSED_ACCOUNT_NAME ? null : (
-            <TimelineItem state="todo">
-              {t("steps.recipientSms", { name: order.recipientName })}
-            </TimelineItem>
-          )}
           {pickup ? (
             <TimelineItem state="todo">
               {t.rich("steps.pickup", {
@@ -181,6 +174,7 @@ export function Confirmation({ heading }: { heading: ReactNode }) {
         <CancelPlacedOrder
           code={order.code}
           offer={cancelOffer}
+          look="link"
           onChanged={() => setAttempt((n) => n + 1)}
         />
       )}
@@ -229,7 +223,7 @@ function Placed({ heading, code }: { heading: ReactNode; code: string }) {
   const t = useTranslations("order.confirmation");
   return (
     <>
-      <span className="flex size-16 items-center justify-center rounded-full bg-success-light text-success">
+      <span className="flex size-16 motion-safe:animate-pop items-center justify-center rounded-full bg-success-light text-success">
         <Icon name="check" size="lg" />
       </span>
       <div className="flex flex-col gap-2">

@@ -464,14 +464,13 @@ export async function findOrderByKey(idempotencyKey: string): Promise<string | n
 /** W16 details for an order created on this device, or null (unknown or invalid ?n=). */
 export async function getOrderConfirmation(code: string): Promise<{
   code: string;
-  recipientName: string;
   pickup: { startUtc: string; endUtc: string };
 } | null> {
   await mockDelay(0);
   if (!isValidTrackingCode(code)) return null;
   const order = readTable<StoredOrder>(ORDERS)[normalizeTrackingCode(code)];
   return order
-    ? { code: order.code, recipientName: order.recipientName, pickup: order.pickup }
+    ? { code: order.code, pickup: order.pickup }
     : null;
 }
 

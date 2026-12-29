@@ -752,12 +752,11 @@ async function place(page: Page) {
   await validate(page).click();
 }
 
-test("GH-137 CMD-06: W16 on api shows the API's number and recipient name", async ({ page }) => {
+test("GH-137 CMD-06: W16 on api shows the API's number, slip and pickup window", async ({ page }) => {
   const api = await fakeApi(page);
   await place(page);
   await created(page, api);
   await expect(card(page).getByText(NUMBER)).toBeVisible();
-  await expect(card(page).getByText(`${API_RECIPIENT} a reçu son lien de suivi`)).toBeVisible();
   // CMD-06: the slip and the pickup window come from the API (08:30Z to 10:30Z, shown in Tunis time).
   const slip = card(page).getByRole("link", { name: "Bon de commande", exact: true });
   await expect(slip).toHaveAttribute("href", `/v1/orders/${ORDER_ID}/slip?lang=fr`);

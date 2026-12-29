@@ -1155,7 +1155,8 @@
       "name": "اسمك",
       "phone": "الهاتف",
       "slot": "موعد الاستلام",
-      "slotPlaceholder": "اختر موعدًا"
+      "slotPlaceholder": "اختر موعدًا",
+      "editContact": "تغيير الاسم ورقم الهاتف"
     },
     "slot": {
       "today": "اليوم، من {start} إلى {end}",
@@ -1376,7 +1377,6 @@
       "number": "رقم التتبع: <code></code>",
       "steps": {
         "checking": "نراجع طلبك",
-        "recipientSms": "تلقى {name} رابط التتبع برسالة نصية",
         "pickup": "يأتي سائق إلى عنوانك يوم <date></date>، بين <start></start> و<end></end>"
       },
       "track": "تتبع توصيلي",

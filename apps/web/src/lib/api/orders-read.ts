@@ -569,7 +569,6 @@ export function createApiOrdersRead(client: Client): OrdersRead {
       if (!order) return null;
       return {
         code: order.tracking_number,
-        recipientName: order.recipient.name ?? CLOSED_ACCOUNT_NAME,
         // Required by the contract; an answer without it hides the line rather than failing.
         pickup: order.pickup_slot
           ? { startUtc: order.pickup_slot.start_at, endUtc: order.pickup_slot.end_at }
