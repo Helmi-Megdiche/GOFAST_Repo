@@ -1,4 +1,6 @@
 import { useTranslations } from "next-intl";
+import { SignOutButton } from "@/components/account/sign-out-button";
+import { SpaceRows } from "@/components/account/space-rows";
 import { ProfileView } from "@/components/account/profile-view";
 import { RequireSession } from "@/components/account/require-session";
 import { localizedMetadata, resolveLocale, type PageParams } from "@/lib/page";
@@ -18,7 +20,13 @@ function Profile() {
     <>
       <h1 className="text-d2">{t("title")}</h1>
       <RequireSession kind="customer">
+        <div className="md:hidden">
+          <SpaceRows kind="customer" groups={[["addresses", "claims"]]} />
+        </div>
         <ProfileView />
+        <div className="md:hidden">
+          <SignOutButton />
+        </div>
       </RequireSession>
     </>
   );

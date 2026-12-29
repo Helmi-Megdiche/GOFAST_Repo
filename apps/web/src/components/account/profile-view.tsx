@@ -115,7 +115,7 @@ function Sections({
         </div>
       </div>
       {/* In view from every card's button (L1). */}
-      <div role="status" aria-live="polite" className="sticky bottom-4 z-10">
+      <div role="status" aria-live="polite" className="sticky bottom-20 z-10 md:bottom-4">
         {notice ? <Alert tone={notice.tone}>{notice.text}</Alert> : null}
       </div>
     </div>

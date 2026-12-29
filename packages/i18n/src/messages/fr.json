@@ -250,6 +250,10 @@
       "closeAccount": {
         "title": "Fermer votre compte | __BRAND__",
         "description": "Comment supprimer votre compte __BRAND__ dans l'application ou sur le site, ce qui est effacé et ce qui est conservé."
+      },
+      "proMenu": {
+        "title": "Menu | __BRAND__",
+        "description": "Toutes les pages de votre espace commerçant."
       }
     },
     "cityPage": {
@@ -1803,7 +1807,10 @@
       "team": "Équipe",
       "labels": "Étiquettes",
       "api": "API",
-      "returns": "Retours"
+      "returns": "Retours",
+      "account": "Compte",
+      "new": "Nouvelle",
+      "menu": "Menu"
     },
     "home": {
       "title": "Mon compte",

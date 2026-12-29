@@ -77,3 +77,13 @@ html:has(.step-bar) {
     scroll-padding-block-end: 6rem;
   }
 }
+
+/* L3: the end of the page, and what the keyboard focuses, stay above the bar of a signed-in space (space-tabs.tsx). */
+html:has(.space-tabs) {
+  @variant max-md {
+    scroll-padding-block-end: 5rem;
+    & body {
+      padding-block-end: calc(3.5rem + 1px + env(safe-area-inset-bottom));
+    }
+  }
+}
