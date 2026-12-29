@@ -1,15 +1,18 @@
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { Badge, Icon, Ltr } from "@fastgo/ui";
 import { Money, Time } from "@/components/format";
 import { useMissions } from "@/components/missions-provider";
+import { CashTile } from "@/components/step-foot";
 import { apart } from "@/lib/apart";
 import type { Mission } from "@/lib/data";
 import { groupMissions, stepStop } from "@/lib/missions";
 import { addDays, formatDay, tunisDay } from "@/lib/calendar";
+import { MAP_APPS, chooseMapApp, useMapApp, type MapApp } from "@/lib/map-app";
 import { googleMapsUrl, wazeUrl } from "@/lib/navigation";
 
-/** The two navigation actions of a mission. Only coordinates go in the URLs. No coordinates, no button, and a line says so. */
+/** "Naviguer" to the stop of a mission. Only coordinates go in the URLs. No coordinates, no button, and a line says so. */
 export function Directions({ mission }: { mission: Mission }) {
   const t = useTranslations("driverApp.missions");
   const stop = stepStop(mission);
@@ -23,7 +26,13 @@ export function Directions({ mission }: { mission: Mission }) {
   );
 }
 
-/** Google Maps and Waze to one point (LIV-04): the stop's pin, or the position the recipient shared (SUI-03). */
+const ROUTE =
+  "inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-solid bg-surface px-4 font-semibold text-ink";
+
+/**
+ * DR3 (LIV-04): one "Naviguer" to a point, the stop's pin or the position the recipient shared (SUI-03). The first tap asks for Google
+ * Maps or Waze; the choice is kept (`map-app.ts`), so the next tap opens that app. The small button beside it changes the choice.
+ */
 export function PointDirections({
   point,
   label,
@@ -36,34 +45,78 @@ export function PointDirections({
   wazeLabel: string;
 }) {
   const t = useTranslations("driverApp.missions");
+  const app = useMapApp();
+  const [choosing, setChoosing] = useState(false);
+  const main = useRef<HTMLAnchorElement>(null);
+  const chosen = useRef(false);
+  // The link that was tapped goes away with the choice: the focus goes to the button that now opens the same app.
+  useEffect(() => {
+    if (choosing || !chosen.current) return;
+    chosen.current = false;
+    main.current?.focus({ preventScroll: true });
+  }, [choosing]);
+
   const google = googleMapsUrl(point);
   const waze = wazeUrl(point);
-  if (google === null || waze === null)
-    return <p className="text-sm text-muted">{t("noCoords")}</p>;
-  const link =
-    "inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-4 text-sm font-semibold text-ink";
+  if (google === null || waze === null) return <p className="text-muted">{t("noCoords")}</p>;
+
+  const apps = {
+    google: { href: google, name: t("routeGoogle"), label: googleLabel },
+    waze: { href: waze, name: t("routeWaze"), label: wazeLabel },
+  };
+  const outside = { target: "_blank", rel: "noopener noreferrer" };
+  const choose = (next: MapApp) =>
+    // After the browser has followed the link, which goes away here; late enough that a double tap does not reach what moves up.
+    window.setTimeout(() => {
+      chosen.current = true;
+      chooseMapApp(next);
+      setChoosing(false);
+    }, 400);
+  const toggle = {
+    type: "button" as const,
+    "aria-expanded": choosing,
+    onClick: () => setChoosing(!choosing),
+  };
   return (
-    <div role="group" aria-label={label} className="flex flex-wrap gap-2">
-      <a
-        href={google}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label={googleLabel}
-        className={link}
-      >
-        <Icon name="nav" size="sm" />
-        {t("routeGoogle")}
-      </a>
-      <a
-        href={waze}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label={wazeLabel}
-        className={link}
-      >
-        <Icon name="nav" size="sm" />
-        {t("routeWaze")}
-      </a>
+    <div role="group" aria-label={label} className="flex flex-col gap-2">
+      {app === null ? (
+        <button {...toggle} className={`${ROUTE} border-ink`}>
+          <Icon name="nav" size="sm" />
+          {t("navigate")}
+        </button>
+      ) : (
+        <div className="flex gap-2">
+          <a
+            ref={main}
+            href={apps[app].href}
+            {...outside}
+            aria-label={t("navigateLabel", { route: apps[app].label })}
+            className={`${ROUTE} flex-1 border-ink`}
+          >
+            <Icon name="nav" size="sm" />
+            {t("navigate")}
+          </a>
+          <button {...toggle} aria-label={t("chooseMap")} className={`${ROUTE} w-12 border-line`}>
+            <Icon name="cd" size="sm" className={choosing ? "rotate-180" : undefined} />
+          </button>
+        </div>
+      )}
+      {choosing ? (
+        <div className="grid grid-cols-2 gap-2">
+          {MAP_APPS.map((key) => (
+            <a
+              key={key}
+              href={apps[key].href}
+              {...outside}
+              aria-label={apps[key].label}
+              onClick={() => choose(key)}
+              className={`${ROUTE} border-line`}
+            >
+              {apps[key].name}
+            </a>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -93,85 +146,91 @@ function Before({ end }: { end: string }) {
   return t.rich("beforeDay", { day: formatDay(day, locale), time });
 }
 
+/** The link of a card: it covers the whole card, so a tap anywhere opens the mission. What else can be tapped goes above it (`z-10`). */
+const CARD_LINK = "after:absolute after:inset-0 after:rounded-xl";
+
 function CurrentCard({ mission }: { mission: Mission }) {
   const t = useTranslations("driverApp.missions");
+  const ta = useTranslations("driverApp.alert");
   const locale = useLocale();
   const stop = stepStop(mission);
+  const address = t("address", { street: apart(stop.street), delegation: apart(stop.delegation) });
   return (
     <article
-      aria-labelledby={stop.name === null ? undefined : "current-mission"}
-      aria-label={stop.name === null ? mission.trackingCode : undefined}
-      className="flex flex-col gap-3 rounded-xl border-2 border-orange bg-surface p-4"
+      aria-labelledby="current-mission"
+      className="relative flex flex-col gap-3 rounded-xl border-2 border-orange bg-surface p-4"
     >
       <div className="flex items-center justify-between gap-2">
         <Badge tone="orange">{t("current")}</Badge>
         <Ltr mono>{mission.trackingCode}</Ltr>
       </div>
       <RoundPlace mission={mission} />
-      <p className="text-sm text-muted">
-        {mission.kind === "pickup" ? t("stepPickup") : t("stepDelivery")}
-      </p>
-      {stop.name === null ? null : (
+      <div className="flex flex-col gap-1">
+        <p className="text-muted">
+          {mission.kind === "pickup" ? t("stepPickup") : t("stepDelivery")}
+        </p>
+        {/* No name on the order: the address is the title, so the card still opens. */}
         <h2 id="current-mission" className="font-display text-xl font-semibold">
-          <Link to={`/${locale}/missions/${mission.id}`} className="underline">
-            <bdi>{stop.name}</bdi>
+          <Link to={`/${locale}/missions/${mission.id}`} className={CARD_LINK}>
+            {stop.name === null ? address : <bdi>{stop.name}</bdi>}
           </Link>
         </h2>
-      )}
-      <p className="text-muted">
-        {t("address", { street: apart(stop.street), delegation: apart(stop.delegation) })}
-      </p>
-      {stop.note === null ? null : (
-        <p className="text-sm text-muted">
-          <bdi>{stop.note}</bdi>
-        </p>
-      )}
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm font-medium">
-        {mission.cashMillimes === null ? null : (
-          <span className="inline-flex items-center gap-2">
-            <Icon name="cash" size="sm" />
-            {t.rich("cash", { amount: () => <Money millimes={mission.cashMillimes ?? 0} /> })}
-          </span>
+        {stop.name === null ? null : <p className="text-lg font-semibold">{address}</p>}
+        {stop.note === null ? null : (
+          <p>
+            <bdi>{stop.note}</bdi>
+          </p>
         )}
         {stop.window === null ? null : (
-          <span className="inline-flex items-center gap-2">
+          <p className="flex items-center gap-2 font-medium">
             <Icon name="clock" size="sm" />
-            <Before end={stop.window} />
-          </span>
+            <span>
+              <Before end={stop.window} />
+            </span>
+          </p>
         )}
       </div>
-      <Directions mission={mission} />
+      {mission.cashMillimes === null ? null : (
+        <CashTile label={ta("cash")} millimes={mission.cashMillimes} />
+      )}
+      <div className="relative z-10">
+        <Directions mission={mission} />
+      </div>
     </article>
   );
 }
 
+/** A mission after the current one: one row that opens it. The way there is on its own screen. */
 function NextItem({ mission }: { mission: Mission }) {
   const t = useTranslations("driverApp.missions");
   const locale = useLocale();
   const stop = stepStop(mission);
   return (
-    <li className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-4">
-      <RoundPlace mission={mission} />
-      <p className="font-semibold">
-        <Link to={`/${locale}/missions/${mission.id}`} className="underline">
-          {mission.kind === "pickup"
-            ? t("itemPickup", { street: apart(stop.street) })
-            : t("itemDelivery", { street: apart(stop.street) })}
-        </Link>
-      </p>
-      <p className="text-sm text-muted">
-        {mission.cashMillimes === null
-          ? stop.name === null
-            ? t("noCash")
-            : t("itemNoCash", { name: apart(stop.name) })
-          : stop.name === null
-            ? t.rich("cash", { amount: () => <Money millimes={mission.cashMillimes ?? 0} /> })
-            : t.rich("itemCash", {
-                name: apart(stop.name),
-                amount: () => <Money millimes={mission.cashMillimes ?? 0} />,
-              })}
-      </p>
-      <Directions mission={mission} />
+    <li className="relative flex min-h-16 items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3">
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <RoundPlace mission={mission} />
+        <p className="font-semibold">
+          <Link to={`/${locale}/missions/${mission.id}`} className={CARD_LINK}>
+            {mission.kind === "pickup"
+              ? t("itemPickup", { street: apart(stop.street) })
+              : t("itemDelivery", { street: apart(stop.street) })}
+          </Link>
+        </p>
+        <p className="text-sm text-muted">
+          {mission.cashMillimes === null
+            ? stop.name === null
+              ? t("noCash")
+              : t("itemNoCash", { name: apart(stop.name) })
+            : stop.name === null
+              ? t.rich("cash", { amount: () => <Money millimes={mission.cashMillimes ?? 0} /> })
+              : t.rich("itemCash", {
+                  name: apart(stop.name),
+                  amount: () => <Money millimes={mission.cashMillimes ?? 0} />,
+                })}
+        </p>
+      </div>
+      {/* Flipped in Arabic, it stands above the link of the row: the tap goes through it. */}
+      <Icon name="cr" className="pointer-events-none flex-none text-muted" />
     </li>
   );
 }
