@@ -39,7 +39,7 @@ export function RecipientStep({ heading }: { heading: ReactNode }) {
       heading={heading}
       price={
         zone?.status === "in-zone" && step.draft?.recipient.address.confirmed ? (
-          <PriceProvisional zone={zone.zone} />
+          <PriceProvisional zone={zone.zone} draft={step.draft} />
         ) : (
           <PricePending />
         )

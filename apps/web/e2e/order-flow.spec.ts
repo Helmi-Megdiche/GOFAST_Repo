@@ -1345,3 +1345,16 @@ test.describe("languages, focus and mockup", () => {
     expect(new Set(tops).size).toBe(1);
   });
 });
+
+test("WD6 the price card of steps 3 and 4 says from where to where", async ({ page }) => {
+  await start(page);
+  await fillSender(page);
+  await fillRecipient(page);
+  const card = page.getByRole("complementary");
+  const ends = card.getByRole("definition");
+  await expect(card).toHaveAttribute("aria-label", "Prix provisoire");
+  await expect(ends).toHaveText(["Avenue Habib Bourguiba", "Rue Ibn Khaldoun"]);
+  await fillParcel(page);
+  await expect(card).toHaveAttribute("aria-label", "Votre prix");
+  await expect(ends).toHaveText(["Avenue Habib Bourguiba", "Rue Ibn Khaldoun"]);
+});

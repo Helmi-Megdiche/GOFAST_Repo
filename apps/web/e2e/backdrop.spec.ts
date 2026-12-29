@@ -111,7 +111,7 @@ test("BG1 the shared check finds a text on the background in a colour that has n
   await page.evaluate(() => {
     const text = Object.assign(document.createElement("p"), { textContent: "Sans limite" });
     text.style.color = "var(--fg-info-dark)";
-    document.querySelector("footer")!.before(text);
+    document.body.append(text);
   });
   expect((await axe(page)).map((finding) => finding.id)).toContain("text-on-the-background");
 });

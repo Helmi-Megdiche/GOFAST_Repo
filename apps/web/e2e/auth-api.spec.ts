@@ -226,6 +226,8 @@ test("N8 (GH-159): after an API sign-in the header says Mon compte, on desktop a
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
   await expect(page).toHaveURL(/\/fr\/compte$/);
+  // In the account itself the header has the account's pages instead (WD1).
+  await page.goto("/fr/aide");
   const header = page.locator("header").first();
   const account = header.getByRole("link", { name: "Mon compte" });
   await expect(account).toBeVisible();

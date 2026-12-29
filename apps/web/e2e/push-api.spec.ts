@@ -301,7 +301,7 @@ test("IP02: signing out unsubscribes this browser", async ({ context, page }) =>
   // A registration exists once it was activated here.
   await page.evaluate(() => navigator.serviceWorker.register("/sw.js").then(() => undefined));
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
-  await button(page, "Se déconnecter").click();
+  await page.getByRole("button", { name: "Se déconnecter" }).click();
   await expect(page).toHaveURL(/\/connexion/);
   await expect.poll(() => log(page)).toContain("unsubscribe");
 });

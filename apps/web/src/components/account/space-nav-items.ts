@@ -19,6 +19,7 @@ export type NavKey =
 
 export type NavEntry = {
   key: NavKey;
+  icon: IconName;
   href: string;
   /** Only ready entries render: no dead link. Each later PR flips the flag of its own route. */
   ready: boolean;
@@ -31,33 +32,40 @@ export type NavEntry = {
 /** Every route of the client and merchant spaces (umbrella parts A to F); PR 0 builds the two homes. */
 export const SPACE_NAV: Record<"customer" | "merchant", NavEntry[]> = {
   customer: [
-    { key: "home", href: "/compte", ready: true },
-    { key: "orders", href: "/compte/commandes", ready: true },
-    { key: "invoices", href: "/compte/factures", ready: true, feature: "invoices" },
-    { key: "claims", href: "/compte/reclamations", ready: true, feature: "claims" },
-    { key: "addresses", href: "/compte/adresses", ready: true, feature: "addressBook" },
-    { key: "profile", href: "/compte/profil", ready: true },
+    { key: "home", icon: "home", href: "/compte", ready: true },
+    { key: "orders", icon: "list", href: "/compte/commandes", ready: true },
+    { key: "invoices", icon: "rcpt", href: "/compte/factures", ready: true, feature: "invoices" },
+    { key: "claims", icon: "msg", href: "/compte/reclamations", ready: true, feature: "claims" },
+    {
+      key: "addresses",
+      icon: "pin",
+      href: "/compte/adresses",
+      ready: true,
+      feature: "addressBook",
+    },
+    { key: "profile", icon: "user", href: "/compte/profil", ready: true },
   ],
   merchant: [
-    { key: "home", href: "/pro", ready: true },
-    { key: "orders", href: "/pro/commandes", ready: true },
-    { key: "returns", href: "/pro/retours", ready: true },
-    { key: "import", href: "/pro/import", ready: true },
-    { key: "labels", href: "/pro/etiquettes", ready: true },
-    { key: "cod", href: "/pro/cod", ready: true, roles: ["admin"] },
+    { key: "home", icon: "home", href: "/pro", ready: true },
+    { key: "orders", icon: "list", href: "/pro/commandes", ready: true },
+    { key: "returns", icon: "ref", href: "/pro/retours", ready: true },
+    { key: "import", icon: "ul", href: "/pro/import", ready: true },
+    { key: "labels", icon: "print", href: "/pro/etiquettes", ready: true },
+    { key: "cod", icon: "cash", href: "/pro/cod", ready: true, roles: ["admin"] },
     {
       key: "invoices",
+      icon: "rcpt",
       href: "/pro/factures",
       ready: true,
       roles: ["admin"],
       feature: "invoices",
     },
-    { key: "statements", href: "/pro/releves", ready: true, roles: ["admin"] },
-    { key: "points", href: "/pro/points", ready: true },
-    { key: "team", href: "/pro/equipe", ready: true, roles: ["admin"] },
-    { key: "api", href: "/pro/api", ready: true },
-    { key: "claims", href: "/pro/reclamations", ready: true, feature: "claims" },
-    { key: "company", href: "/pro/entreprise", ready: true, roles: ["admin"] },
+    { key: "statements", icon: "doc", href: "/pro/releves", ready: true, roles: ["admin"] },
+    { key: "points", icon: "pin", href: "/pro/points", ready: true },
+    { key: "team", icon: "users", href: "/pro/equipe", ready: true, roles: ["admin"] },
+    { key: "api", icon: "bolt", href: "/pro/api", ready: true },
+    { key: "claims", icon: "msg", href: "/pro/reclamations", ready: true, feature: "claims" },
+    { key: "company", icon: "bldg", href: "/pro/entreprise", ready: true, roles: ["admin"] },
   ],
 };
 

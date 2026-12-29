@@ -40,14 +40,17 @@ export function ServiceStep({ heading }: { heading: ReactNode }) {
   // The lowest price on the cards. Null while none is known: never an amount that no card shows.
   const [lowest, setLowest] = useState<number | null>(null);
   const before =
-    lowest != null && !step.draft?.service.code ? (
-      <PriceFrom millimes={lowest} />
+    lowest != null && step.draft && !step.draft.service.code ? (
+      <PriceFrom millimes={lowest} draft={step.draft} />
     ) : (
       <PricePending quoting />
     );
   const Form = usesApi("pricing") ? ApiServiceForm : ServiceForm;
   return (
-    <StepBody heading={heading} price={quote ? <PriceTotal quote={quote} /> : before}>
+    <StepBody
+      heading={heading}
+      price={quote && step.draft ? <PriceTotal quote={quote} draft={step.draft} /> : before}
+    >
       {step.draft ? (
         <Form
           key={step.draft.idempotencyKey}

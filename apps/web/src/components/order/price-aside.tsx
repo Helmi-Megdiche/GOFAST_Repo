@@ -7,7 +7,7 @@ import { Money } from "@/components/money";
 import { EXAMPLE_PRICE_ROWS } from "@/lib/data/fixtures/pricing";
 import { type LineAmount, type PriceLine } from "@fastgo/domain";
 import { exampleMakeQuote } from "@/lib/order/example-data";
-import type { DraftQuote } from "@/lib/order/draft";
+import type { DraftQuote, OrderDraft } from "@/lib/order/draft";
 import { priceRows, totalLabel, zoneName } from "@/lib/order/funnel";
 import { lowestFromPrice } from "@/lib/order/quotes";
 import { PromoCodeText } from "./promo-code";
@@ -73,6 +73,28 @@ function FromRow({ of }: { of?: number }) {
   );
 }
 
+/** WD6: from where to where, under the price of steps 2 to 4 (the fifth has them in its own card). */
+function Route({ draft }: { draft: OrderDraft }) {
+  const t = useTranslations("order.review");
+  const address = useTranslations("order.address");
+  const ends = [
+    { key: "pickup", text: draft.sender.address.text, dot: "bg-ink" },
+    { key: "dropoff", text: draft.recipient.address.text, dot: "bg-orange" },
+  ] as const;
+  return (
+    <dl className="flex flex-col gap-1 text-sm">
+      {ends.map((end) => (
+        <div key={end.key} className="flex items-center gap-2">
+          <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", end.dot)} />
+          <dt className="sr-only">{t(end.key)}</dt>
+          {/* A pin alone has no text. */}
+          <dd className="truncate">{end.text || address("pinText")}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 /** `quoting`: the step asks its own prices, so the bar shows none until they are there. */
 export function PricePending({ quoting = false }: { quoting?: boolean }) {
   const t = useTranslations("order.price");
@@ -88,7 +110,7 @@ export function PricePending({ quoting = false }: { quoting?: boolean }) {
   );
 }
 
-export function PriceProvisional({ zone }: { zone: string }) {
+export function PriceProvisional({ zone, draft }: { zone: string; draft: OrderDraft }) {
   const t = useTranslations("order.price");
   const { api, catalog } = useCatalog();
   // Api: the catalog's lowest "from" price, and no amount at all when it names none.
@@ -104,13 +126,14 @@ export function PriceProvisional({ zone }: { zone: string }) {
           {t.rich("from", { amount: () => <Money millimes={from} /> })}
         </p>
       ) : null}
+      <Route draft={draft} />
       <p className="text-2xs text-muted">{t(api ? "provisionalNoteApi" : "provisionalNote")}</p>
     </Card>
   );
 }
 
 /** W14 before an offer is chosen: the lowest of the prices on its cards (O1). */
-export function PriceFrom({ millimes }: { millimes: number }) {
+export function PriceFrom({ millimes, draft }: { millimes: number; draft: OrderDraft }) {
   const t = useTranslations("order.price");
   const app = useAppChrome();
   const bar = useInBar();
@@ -121,6 +144,7 @@ export function PriceFrom({ millimes }: { millimes: number }) {
       <p className="font-display text-[30px] leading-tight font-bold">
         {t.rich("from", { amount: () => <Money millimes={millimes} /> })}
       </p>
+      <Route draft={draft} />
     </Card>
   );
 }
@@ -139,7 +163,7 @@ export function TotalAmount({ millimes, app }: { millimes: number; app: boolean 
   );
 }
 
-export function PriceTotal({ quote }: { quote: DraftQuote }) {
+export function PriceTotal({ quote, draft }: { quote: DraftQuote; draft: OrderDraft }) {
   const t = useTranslations("order.price");
   const bar = useInBar();
   if (useAppChrome())
@@ -158,6 +182,7 @@ export function PriceTotal({ quote }: { quote: DraftQuote }) {
       <p className="font-display text-[30px] leading-tight font-bold">
         <Money millimes={quote.totalMillimes} />
       </p>
+      <Route draft={draft} />
       {quote.api?.promoCode && quote.lines.discount ? (
         <p className="flex flex-wrap justify-between gap-x-3 text-sm">
           <span className="text-muted">
