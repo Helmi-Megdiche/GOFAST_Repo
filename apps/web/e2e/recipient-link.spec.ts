@@ -439,6 +439,8 @@ test("D5 SUI-02: a delivery under way has no report button", async ({ page }) =>
 test("H1 H2: under way the title is the time; after a failure it is the failure, and no arrival is promised", async ({
   page,
 }) => {
+  // A fixed hour with several windows left today: later in the day the first day has one tile, and the second tile is under tomorrow.
+  await page.clock.setFixedTime(NOW);
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto(`/fr/d/${TOKEN}`);
   const hero = page.locator("main [data-tone]");
