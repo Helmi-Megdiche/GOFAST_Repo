@@ -155,8 +155,7 @@ test("SMK-01 R101 R102: sign-up with a new phone, the code from the outbox, the 
   await expect(page).toHaveURL(/\/fr\/compte$/);
   const person = await me(page);
   expect(person).toMatchObject({ name: SIGNUP_NAME, phone, phone_verified: true });
-  await expect(page.getByRole("heading", { level: 1, name: fr.account.home.title })).toBeVisible();
-  await expect(main(page).getByText(greeting(person.name))).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: greeting(person.name) })).toBeVisible();
   // No phone, name or password in the address bar.
   expect(decodeURIComponent(page.url())).not.toMatch(/21000|Nour|smoke-fake/);
 
