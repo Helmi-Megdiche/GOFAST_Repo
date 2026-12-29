@@ -1032,3 +1032,59 @@ test.describe("L3 the phone's bar", () => {
     await expect(page.getByRole("button", { name: "Se déconnecter" })).toBeVisible();
   });
 });
+
+test.describe("WD1, WD5 the spaces on a desktop", () => {
+  const nav = (page: Page) => page.getByRole("navigation", { name: "Mon espace" });
+
+  test("customer: the account's pages and the sign-out are in the header, which keeps its room", async ({
+    page,
+  }) => {
+    // The narrowest width where the header has them, in the language with the longest words.
+    await page.setViewportSize({ width: 1100, height: 740 });
+    await signInAs(page, CUSTOMER);
+    const header = page.locator("header").first();
+    await expect(header.getByRole("navigation")).toHaveCount(1);
+    await expect(header.getByRole("link", { name: "Services et tarifs" })).toHaveCount(0);
+    for (const locale of ["fr", "ar", "en"]) {
+      await page.goto(`/${locale}/compte/factures`);
+      const list = header.getByRole("navigation").getByRole("list");
+      await expect(list.getByRole("link")).toHaveCount(6);
+      const [room, needed] = await list.evaluate((ul) => [
+        ul.parentElement!.clientWidth,
+        [...ul.children].reduce((sum, li) => sum + li.getBoundingClientRect().width, 0),
+      ]);
+      expect(needed).toBeLessThanOrEqual(room);
+    }
+    await page.goto("/fr/compte");
+    await nav(page).getByRole("link", { name: "Commandes" }).click();
+    await expect(page).toHaveURL(/\/compte\/commandes$/);
+    await expect(nav(page).locator("[aria-current]")).toHaveText("Commandes");
+    expect(await axe(page)).toEqual([]);
+    await header.getByRole("button", { name: "Se déconnecter" }).click();
+    await expect(page).toHaveURL(/\/connexion/);
+  });
+
+  test("with a text twice as large there is still one menu and one sign-out", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await signInAs(page, CUSTOMER);
+    // The browser's own setting (a style on the page would not move the breakpoints).
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Page.setFontSizes", { fontSizes: { standard: 32 } });
+    await page.goto("/fr/compte/profil");
+    await expect(page.locator("html")).toHaveCSS("font-size", "32px");
+    await expect(page.getByRole("button", { name: "Se déconnecter" })).toHaveCount(1);
+    await expect(nav(page)).toHaveCount(1);
+  });
+
+  test("a short page ends at the bottom of the window with its one line", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await signInAs(page, MERCHANT);
+    await page.goto("/fr/pro/reclamations");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    const footer = page.getByRole("contentinfo");
+    const box = (await footer.boundingBox())!;
+    expect(box.height).toBeLessThan(60);
+    expect(box.y + box.height).toBeGreaterThanOrEqual(859);
+    await expect(footer.getByRole("link", { name: "Contact" })).toBeVisible();
+  });
+});

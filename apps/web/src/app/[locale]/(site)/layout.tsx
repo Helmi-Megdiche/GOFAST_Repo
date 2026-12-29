@@ -17,9 +17,14 @@ export default async function SiteLayout({ children, params }: Props) {
 
   return (
     <>
-      <SiteHeader />
-      <main id="main">{children}</main>
-      <SiteFooter />
+      {/* The footer is at the bottom of the window on a short page (WD5). */}
+      <div className="flex min-h-dvh flex-col">
+        <SiteHeader />
+        <main id="main" className="flex-1">
+          {children}
+        </main>
+        <SiteFooter />
+      </div>
       <AnalyticsConsent />
     </>
   );

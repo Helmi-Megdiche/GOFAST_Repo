@@ -55,7 +55,13 @@ export function ParcelStep({ heading }: { heading: ReactNode }) {
   return (
     <StepBody
       heading={heading}
-      price={zone?.status === "in-zone" ? <PriceProvisional zone={zone.zone} /> : <PricePending />}
+      price={
+        step.draft && zone?.status === "in-zone" ? (
+          <PriceProvisional zone={zone.zone} draft={step.draft} />
+        ) : (
+          <PricePending />
+        )
+      }
     >
       {step.draft ? (
         <ParcelForm

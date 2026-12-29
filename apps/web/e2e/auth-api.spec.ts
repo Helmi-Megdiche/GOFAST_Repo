@@ -1,7 +1,7 @@
 import { type Page, type Route } from "@playwright/test";
 import { expect, offContract, test } from "./contract";
 import { NOTIFICATIONS, apiError, uuid } from "./contract-fixtures";
-import { LOCALES, VIEWPORTS, checkPage, shot } from "./helpers";
+import { axe, LOCALES, VIEWPORTS, checkPage, shot } from "./helpers";
 import ar from "@fastgo/i18n/ar";
 import fr from "@fastgo/i18n/fr";
 
@@ -215,6 +215,37 @@ test("sign-in: sends the identifier and password, keeps only a display copy, ope
   noUnexpected(api);
 });
 
+test("R101 WD1: in the header of the account a failed sign-out is said under its button, until the next page", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const api = await fakeApi(page);
+  api.state.me = me();
+  let answered = Promise.resolve();
+  await page.route("**/v1/sessions", async (route) => {
+    await answered;
+    await route.fulfill({ status: 500, json: serverText(500) });
+  });
+  await page.goto("/fr/compte/profil");
+  await expect.poll(() => copy(page)).not.toBeNull();
+  const header = page.locator("header").first();
+  await header.getByRole("button", { name: "Se déconnecter" }).click();
+  const alert = header.getByRole("alert");
+  await expect(alert).toBeInViewport({ ratio: 1 });
+  expect(await axe(page)).toEqual([]);
+  await header.getByRole("link", { name: "Commandes" }).click();
+  await expect(page).toHaveURL(/\/compte\/commandes$/);
+  await expect(alert).toHaveCount(0);
+  // The answer comes when the person is already on another page: it is said there.
+  let answer!: () => void;
+  answered = new Promise<void>((resolve) => (answer = resolve));
+  await header.getByRole("button", { name: "Se déconnecter" }).click();
+  await header.getByRole("link", { name: "Factures" }).click();
+  await expect(page).toHaveURL(/\/compte\/factures$/);
+  answer();
+  await expect(alert).toBeVisible();
+});
+
 test("N8 (GH-159): after an API sign-in the header says Mon compte, on desktop and in the 360 px menu", async ({
   page,
 }) => {
@@ -226,6 +257,8 @@ test("N8 (GH-159): after an API sign-in the header says Mon compte, on desktop a
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
   await expect(page).toHaveURL(/\/fr\/compte$/);
+  // In the account itself the header has the account's pages instead (WD1).
+  await page.goto("/fr/aide");
   const header = page.locator("header").first();
   const account = header.getByRole("link", { name: "Mon compte" });
   await expect(account).toBeVisible();
