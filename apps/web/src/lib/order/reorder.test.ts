@@ -3,7 +3,15 @@ import type { OrderCopyView } from "../data/ports";
 import { setSession, signOut, type Session } from "../data/session";
 import { readJson, useMemoryStorage } from "../storage";
 import { setClock } from "./clock";
-import { addressMark, emptyDraft, loadDraft, lockDraft, saveDraft, updateDraft } from "./draft";
+import {
+  addressMark,
+  contactMark,
+  emptyDraft,
+  loadDraft,
+  lockDraft,
+  saveDraft,
+  updateDraft,
+} from "./draft";
 import { draftHasInput, seedFromOrder } from "./reorder";
 import { parcelSchema, parcelWeightsG } from "./schemas";
 
@@ -195,6 +203,15 @@ describe("CMD-11: a new order from a past one", () => {
         recipient: { ...draft.recipient, address: { ...draft.recipient.address, text: "r" } },
       }),
     ).toBe(true);
+  });
+
+  it("O3: a name and phone the form filled in are nothing to lose; changed or typed ones are", () => {
+    const draft = emptyDraft(T0);
+    const own = { name: "Amel Test", phone: "+216 98 000 001" };
+    const sender = { ...draft.sender, ...own, prefilledContact: contactMark(own) };
+    expect(draftHasInput({ ...draft, sender })).toBe(false);
+    expect(draftHasInput({ ...draft, sender: { ...sender, name: "Salma" } })).toBe(true);
+    expect(draftHasInput({ ...draft, sender: { ...draft.sender, ...own } })).toBe(true);
   });
 
   it("in the app, a sender filled in from the account is nothing to lose; a recipient is", () => {

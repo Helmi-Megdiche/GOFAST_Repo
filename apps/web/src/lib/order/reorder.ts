@@ -6,6 +6,7 @@ import { checkZone } from "../data/zones";
 import type { Slot } from "@fastgo/domain";
 import {
   addressMark,
+  contactMark,
   emptyDraft,
   isDraftLocked,
   loadDraft,
@@ -21,7 +22,8 @@ import { confirmedText } from "./saved";
 export const draftUntouchable = () => isDraftLocked() || loadDraft()?.pendingSubmit != null;
 
 /**
- * Something the customer would lose. The dates, the key and a pickup slot alone do not count.
+ * Something the customer would lose. The dates, the key and a pickup slot alone do not count, nor do
+ * the name and phone the form filled in from the account and nobody changed (O3).
  * `inApp`: nor does what the Android app fills in from the account (APP-02): the sender's name and phone, and an address left as it was.
  */
 export function draftHasInput(draft: OrderDraft | null, inApp = false): boolean {
@@ -35,7 +37,9 @@ export function draftHasInput(draft: OrderDraft | null, inApp = false): boolean 
   return (
     (located(sender.address) &&
       !(inApp && sender.address.prefilledMark === addressMark(sender.address))) ||
-    (!inApp && (sender.name !== "" || sender.phone !== "")) ||
+    (!inApp &&
+      (sender.name !== "" || sender.phone !== "") &&
+      sender.prefilledContact !== contactMark(sender)) ||
     located(recipient.address) ||
     recipient.name !== "" ||
     recipient.phone !== "" ||

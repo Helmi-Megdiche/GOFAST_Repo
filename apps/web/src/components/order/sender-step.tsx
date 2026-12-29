@@ -7,7 +7,13 @@ import { useTranslations } from "next-intl";
 import { Field, Input, Select } from "@fastgo/ui";
 import { useErrorMessage } from "@/lib/forms/use-error-message";
 import { now } from "@/lib/order/clock";
-import { emptyDraft, loadDraft, withSenderPhone, type AddressDraft } from "@/lib/order/draft";
+import {
+  contactMark,
+  emptyDraft,
+  loadDraft,
+  withSenderPhone,
+  type AddressDraft,
+} from "@/lib/order/draft";
 import { clearUnconfirmed, peekUnconfirmed } from "@/lib/order/funnel";
 import { senderFormSchema } from "@/lib/order/schemas";
 import { exampleAvailableSlots } from "@/lib/order/example-data";
@@ -185,10 +191,15 @@ function SenderForm({
           name={name}
           phone={phone}
           invalid={Boolean(errors.name || errors.phone)}
+          prefilled={draft.sender.prefilledContact === contactMark({ name, phone })}
           mayPrefill={mayPrefill}
           onFill={(own, number) => {
-            setValue("name", own);
-            setValue("phone", number);
+            // After "Continuer" pressed too early, the errors go with the values.
+            const options = { shouldValidate: formState.isSubmitted };
+            setValue("name", own, options);
+            setValue("phone", number, options);
+            const prefilledContact = contactMark({ name: own, phone: number });
+            save((current) => ({ ...current, sender: { ...current.sender, prefilledContact } }));
           }}
         >
           {(focus) => (

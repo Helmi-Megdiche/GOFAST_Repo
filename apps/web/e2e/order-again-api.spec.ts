@@ -389,3 +389,77 @@ for (const [locale, name] of [
     expect(await axe(page), "axe violations").toEqual([]);
   });
 }
+
+const EDIT = "Modifier le nom et le téléphone";
+const senderField = (page: Page, name: "Votre nom" | "Téléphone") =>
+  page.getByRole("textbox", { name, exact: true });
+
+test("CMD-11 O3: a form only opened, with the account's name in it, is replaced without a question", async ({
+  page,
+}) => {
+  await fakeApi(page);
+  await page.goto("/fr/commander/expediteur");
+  await expect(page.getByRole("button", { name: EDIT })).toBeVisible();
+  await page.goto(detailPath("fr"));
+  await again(page).click();
+  await expect(page).toHaveURL(/\/commander\/expediteur$/);
+});
+
+test("O3: the line follows the account until the customer changes it", async ({ page }) => {
+  const api = await fakeApi(page);
+  const accountPhone = (phone: string) =>
+    api.state.next.set(
+      "GET /v1/me",
+      Array.from({ length: 9 }, () => ({ status: 200, body: { ...meFor(), phone } })),
+    );
+  const form = page.locator("form");
+  await page.goto("/fr/commander/expediteur");
+  await expect(page.getByRole("button", { name: EDIT })).toBeVisible();
+  accountPhone("+21655111222");
+  await page.reload();
+  await expect(form.getByText("+216 55 111 222")).toBeVisible();
+  await openContact(page);
+  await senderField(page, "Téléphone").fill("+216 50 000 000");
+  await expect.poll(async () => (await readDraft(page))?.sender.phone).toBe("+216 50 000 000");
+  accountPhone("+21655333444");
+  await page.reload();
+  await expect(form.getByText("+216 50 000 000")).toBeVisible();
+});
+
+test("O3: a phone corrected after its error keeps the field and the focus", async ({ page }) => {
+  await fakeApi(page);
+  await page.goto("/fr/commander/expediteur");
+  await openContact(page);
+  const phone = senderField(page, "Téléphone");
+  await phone.fill("+216 20 000");
+  await expect.poll(async () => (await readDraft(page))?.sender.phone).toBe("+216 20 000");
+  await page.reload();
+  await expect(page.getByRole("button", { name: EDIT })).toBeVisible();
+  await next(page, "Continuer");
+  await expect(phone).toHaveAttribute("aria-invalid", "true");
+  await phone.press("End");
+  await phone.pressSequentially(" 000");
+  await expect(phone).not.toHaveAttribute("aria-invalid", "true");
+  await expect(phone).toBeFocused();
+});
+
+test("O3: 'Continuer' before the account has answered: its name and phone take the errors away", async ({
+  page,
+}) => {
+  await fakeApi(page);
+  let answer!: () => void;
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/v1/me", async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await page.goto("/fr/commander/expediteur");
+  await expect(page.getByRole("combobox", { name: "Adresse de collecte" })).toBeVisible();
+  await next(page, "Continuer");
+  const name = senderField(page, "Votre nom");
+  await expect(name).toHaveAttribute("aria-invalid", "true");
+  answer();
+  await expect(name).not.toHaveValue("");
+  await expect(name).not.toHaveAttribute("aria-invalid", "true");
+  await expect(senderField(page, "Téléphone")).not.toHaveAttribute("aria-invalid", "true");
+});

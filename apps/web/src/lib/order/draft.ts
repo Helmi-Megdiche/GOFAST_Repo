@@ -112,7 +112,14 @@ export type OrderDraft = {
     cause?: "server" | "limited";
     owner?: string | null;
   } | null;
-  sender: { address: AddressDraft; name: string; phone: string; slot: Slot | null };
+  sender: {
+    address: AddressDraft;
+    name: string;
+    phone: string;
+    slot: Slot | null;
+    /** O3: `contactMark` of the name and phone the page filled in from the account. Another mark now: the customer changed them. */
+    prefilledContact?: string;
+  };
   recipient: {
     address: AddressDraft;
     name: string;
@@ -168,6 +175,9 @@ export type OrderDraft = {
 /** What the customer can change of an address, as one text. */
 export const addressMark = ({ text, landmark, pin, zoneId }: AddressDraft): string =>
   JSON.stringify([text, landmark, pin?.x ?? null, pin?.y ?? null, zoneId || null]);
+
+export const contactMark = ({ name, phone }: { name: string; phone: string }): string =>
+  JSON.stringify([name, phone]);
 
 const emptyAddress = (): AddressDraft => ({
   text: "",
@@ -318,6 +328,7 @@ const draftShape = z.object({
     name: z.string(),
     phone: z.string(),
     slot: slotShape,
+    prefilledContact: z.string().optional(),
   }),
   recipient: z.object({
     address: addressShape,

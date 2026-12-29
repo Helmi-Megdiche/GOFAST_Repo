@@ -6,7 +6,7 @@ import { Button, Card, Icon } from "@fastgo/ui";
 
 export type PickedContact = { name: string; phone: string };
 
-/** Set by the Android app around the order steps; the website has none and looks as it always did. */
+/** Set by the Android app around the order steps; the website has none. */
 export type AppChrome = { pickContact: (() => Promise<PickedContact | null>) | null };
 
 const Chrome = createContext<AppChrome | null>(null);
@@ -19,7 +19,7 @@ const InBar = createContext(false);
 /** True for a price drawn in the website's bar. */
 export const useInBar = () => useContext(InBar);
 
-/** A step's form. In the app it fills the screen, so the bar reaches the bottom. */
+/** A step's form. In the app, and on a phone on the website, it fills the screen: the bar is at the bottom. */
 export const formClass = (app: AppChrome | null) =>
   app ? "flex flex-1 flex-col gap-4" : "flex flex-col gap-4 max-md:flex-1";
 

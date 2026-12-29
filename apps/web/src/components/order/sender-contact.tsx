@@ -14,6 +14,8 @@ type Props = {
   phone: string;
   /** One of the two fields is in error: they are shown. */
   invalid: boolean;
+  /** Both came from the account and nobody changed them: they follow it. */
+  prefilled: boolean;
   /** False when the saved draft is not what this tab shows: another tab wrote it, nothing fills itself. */
   mayPrefill: () => boolean;
   onFill: (name: string, phone: string) => void;
@@ -22,8 +24,8 @@ type Props = {
 };
 
 /**
- * Who sends, on W11 (O3). A signed-in customer reads their name and phone on one line, taken from the account the first time, and a
- * button opens the fields: the sender can be somebody else. Anybody else has the fields.
+ * Who sends, on W11 (O3). A signed-in customer reads their name and phone on one line, taken from the account until they
+ * change them: a button opens the fields, as the sender can be somebody else. Anybody else has the fields.
  */
 export function SenderContact(props: Props) {
   const session = useSession();
@@ -32,13 +34,14 @@ export function SenderContact(props: Props) {
   return <OwnContact key={session.accountId} {...props} />;
 }
 
-function OwnContact({ name, phone, invalid, mayPrefill, onFill, children }: Props) {
+function OwnContact({ name, phone, invalid, prefilled, mayPrefill, onFill, children }: Props) {
   const t = useTranslations("order.sender");
   const { state } = useLoader((session) => profilePort().get(session), "order-sender");
   // Once open, the fields stay: a line in their place would take away what is being typed.
   const [fields, setFields] = useState<"line" | "open" | "focus">(
     (name || phone) && !(name && phone) ? "open" : "line",
   );
+  if (invalid && fields === "line") setFields("open");
   const asked = useRef(false);
 
   useEffect(() => {
@@ -46,13 +49,15 @@ function OwnContact({ name, phone, invalid, mayPrefill, onFill, children }: Prop
     asked.current = true;
     const known = state.status === "ready" ? state.data : null;
     const own = known?.phone ? formatPhone(known.phone) : "";
-    if (!name && !phone && known?.name && own && mayPrefill()) onFill(known.name, own);
+    if ((prefilled || (!name && !phone)) && known?.name && own && mayPrefill()) {
+      if (known.name !== name || own !== phone) onFill(known.name, own);
+    }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- once, when the account has answered with nothing to show
     else if (!name || !phone) setFields("open");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.status]);
 
-  if (fields !== "line" || invalid) return children(fields === "focus");
+  if (fields !== "line") return children(fields === "focus");
   // The room of the line while the account is read.
   if (!name || !phone) return <div className="h-15 animate-pulse rounded-lg bg-fill" />;
   return (
