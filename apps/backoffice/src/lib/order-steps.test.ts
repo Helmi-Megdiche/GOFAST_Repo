@@ -51,7 +51,7 @@ describe("BO10 the step line of an order", () => {
 
   it("marks a late order on the current step and keeps the promised time", () => {
     const o = order("in_transit", ["confirmed", "picked_up", "in_transit"], { eta_at: at(9) });
-    expect(line(o)).toEqual(["done 0", "done 1", "done 2", "failed 3 late", "todo - promised"]);
+    expect(line(o)).toEqual(["done 0", "done 1", "done 2", "late 3 late", "todo - promised"]);
     expect(orderSteps(o, NOW)[3]!.notes[0]).toEqual({ kind: "late", minutes: 180 });
   });
 
@@ -59,7 +59,8 @@ describe("BO10 the step line of an order", () => {
     const o = order("in_transit", ["confirmed", "picked_up", "in_transit"], {
       parcel: "delivery_failed",
     });
-    expect(line(o)[3]).toBe("failed 3 deliveryFailed");
+    // The history has no time for the failure: the departure time is not shown beside it.
+    expect(line(o)[3]).toBe("failed - deliveryFailed");
   });
 
   it("marks where an order stopped", () => {
@@ -71,5 +72,15 @@ describe("BO10 the step line of an order", () => {
     expect(
       line(order("partially_delivered", ["picked_up", "in_transit", "partially_delivered"]))[4],
     ).toBe("failed 3 partial");
+  });
+
+  it("says of the steps a finished order never reached that they are not to come", () => {
+    expect(line(order("canceled", ["received", "canceled"])).slice(2)).toEqual([
+      "skipped -",
+      "skipped -",
+      "skipped -",
+    ]);
+    expect(line(order("lost", ["confirmed", "picked_up", "lost"]))[4]).toBe("skipped -");
+    expect(line(order("returned", ["confirmed", "picked_up", "returned"]))[3]).toBe("skipped -");
   });
 });

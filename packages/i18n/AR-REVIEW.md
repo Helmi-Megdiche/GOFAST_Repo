@@ -2331,7 +2331,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.drivers.notFound` | هذا الطلب لم يعد موجودًا. | Cette commande n'existe plus. | [ ] |
 | `backoffice.dispatch.drivers.offer` | اقتراح | Proposer | [ ] |
 | `backoffice.dispatch.drivers.offerAria` | اقتراح على {name} | Proposer à {name} | [ ] |
-| `backoffice.dispatch.drivers.orderNotInPage` | هذا الطلب ليس في هذه الصفحة من قائمة الانتظار. | Cette commande n'est pas dans cette page de la file. | [ ] |
+| `backoffice.dispatch.drivers.orderNotInPage` | هذا الطلب ليس في هذه الصفحة من قائمة الانتظار: انتقل إلى الصفحة التالية أو صفِّ حسب المنطقة والعرض. ولا يظهر فيها إن لم يعد ينتظر سائقًا. | Cette commande n'est pas sur cette page de la file : passez à la page suivante, ou filtrez par zone et offre. Elle n'y est plus si elle n'attend plus de livreur. | [ ] |
 | `backoffice.dispatch.drivers.phone` | تعيين عبر الهاتف | Affecté par téléphone | [ ] |
 | `backoffice.dispatch.drivers.phoneAria` | تعيين عبر الهاتف: {name} | Affecté par téléphone : {name} | [ ] |
 | `backoffice.dispatch.drivers.position` | آخر موقع: <date></date> | Dernière position : <date></date> | [ ] |
@@ -4254,6 +4254,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.detail.steps.state.current` | ، جارٍ | , en cours | [ ] |
 | `backoffice.orders.detail.steps.state.done` | ، تمّ | , fait | [ ] |
 | `backoffice.orders.detail.steps.state.failed` | ، متعثّر | , en échec | [ ] |
+| `backoffice.orders.detail.steps.state.late` | ، متأخر | , en retard | [ ] |
+| `backoffice.orders.detail.steps.state.skipped` | ، لم يُبلغ | , non atteinte | [ ] |
 | `backoffice.orders.detail.steps.state.todo` | ، لاحقًا | , à venir | [ ] |
 | `backoffice.orders.detail.total` | المجموع بعد الضريبة | Total TTC | [ ] |
 | `backoffice.orders.detail.weightDeclared` | المصرّح: <weight></weight> | Déclaré : <weight></weight> | [ ] |
@@ -4392,6 +4394,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.list.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `backoffice.orders.list.route` | {from} ← {to} | {from} → {to} | [ ] |
 | `backoffice.orders.list.statusLabel` | الحالة | Statut | [ ] |
+| `backoffice.orders.list.statusOne` | الحالة: {state} | Statut : {state} | [ ] |
+| `backoffice.orders.list.statusSeveral` | الحالة ({count}) | Statut ({count}) | [ ] |
 | `backoffice.orders.list.summary` | {count, plural, zero {لا طلبات في هذه الصفحة} one {طلب واحد في هذه الصفحة} two {طلبان في هذه الصفحة} few {# طلبات في هذه الصفحة} many {# طلبًا في هذه الصفحة} other {# طلب في هذه الصفحة}} · الصفحة {page} | {count, plural, one {# commande sur cette page} other {# commandes sur cette page}} · Page {page} | [ ] |
 | `backoffice.orders.list.to` | أُنشئت حتى | Créée jusqu'au | [ ] |
 | `backoffice.orders.list.tracking` | رقم التتبع | Numéro de suivi | [ ] |

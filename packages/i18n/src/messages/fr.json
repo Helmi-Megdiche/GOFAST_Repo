@@ -2654,7 +2654,9 @@
         "datesRange": "<from></from> – <to></to>",
         "datesFrom": "Depuis le <date></date>",
         "datesTo": "Jusqu'au <date></date>",
-        "applyDates": "Appliquer"
+        "applyDates": "Appliquer",
+        "statusOne": "Statut : {state}",
+        "statusSeveral": "Statut ({count})"
       },
       "detail": {
         "back": "Commandes",
@@ -2794,7 +2796,9 @@
             "done": ", fait",
             "current": ", en cours",
             "failed": ", en échec",
-            "todo": ", à venir"
+            "todo": ", à venir",
+            "late": ", en retard",
+            "skipped": ", non atteinte"
           },
           "promised": "Promise avant le <date></date>",
           "late": "Délai dépassé de {hours, plural, =0 {<n>{minutes}</n> min} other {<n>{hours}</n> h <n>{mm}</n>}}",
@@ -3301,7 +3305,7 @@
         "callAria": "Appeler {name}",
         "phone": "Affecté par téléphone",
         "phoneAria": "Affecté par téléphone : {name}",
-        "orderNotInPage": "Cette commande n'est pas dans cette page de la file.",
+        "orderNotInPage": "Cette commande n'est pas sur cette page de la file : passez à la page suivante, ou filtrez par zone et offre. Elle n'y est plus si elle n'attend plus de livreur.",
         "clearSelection": "Effacer le choix",
         "forbidden": "Votre rôle ne peut pas voir les livreurs.",
         "cash": {

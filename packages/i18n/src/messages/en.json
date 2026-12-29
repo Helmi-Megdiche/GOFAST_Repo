@@ -2654,7 +2654,9 @@
         "datesRange": "<from></from> – <to></to>",
         "datesFrom": "From <date></date>",
         "datesTo": "Until <date></date>",
-        "applyDates": "Apply"
+        "applyDates": "Apply",
+        "statusOne": "Status: {state}",
+        "statusSeveral": "Status ({count})"
       },
       "detail": {
         "back": "Orders",
@@ -2794,7 +2796,9 @@
             "done": ", done",
             "current": ", current",
             "failed": ", failed",
-            "todo": ", to come"
+            "todo": ", to come",
+            "late": ", late",
+            "skipped": ", not reached"
           },
           "promised": "Promised by <date></date>",
           "late": "Past the promised time by {hours, plural, =0 {<n>{minutes}</n> min} other {<n>{hours}</n> h <n>{mm}</n>}}",
@@ -3301,7 +3305,7 @@
         "callAria": "Call {name}",
         "phone": "Assigned by phone",
         "phoneAria": "Assigned by phone: {name}",
-        "orderNotInPage": "This order is not in this page of the queue.",
+        "orderNotInPage": "This order is not on this page of the queue: go to the next page, or filter by area and offer. It is no longer there if it no longer waits for a driver.",
         "clearSelection": "Clear the choice",
         "forbidden": "Your role cannot see the drivers.",
         "cash": {

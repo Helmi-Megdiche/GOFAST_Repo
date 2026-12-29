@@ -140,16 +140,16 @@ function Found({
       <PageHeader
         title={order.tracking_number}
         subtitle={t.rich("created", { date: () => <DateTime value={order.created_at} /> })}
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
+        titleAside={
+          <>
             <OrderStatusBadge status={order.status} />
             <LateMarker order={order} now={now} />
             {staff?.recurring_order ? (
               <RecurringMark customerId={staff.recurring_order.customer_record_id} />
             ) : null}
-            <OrderHeaderActions order={order} onOpen={setDialog} />
-          </div>
+          </>
         }
+        actions={<OrderHeaderActions order={order} onOpen={setDialog} />}
       />
       <OrderStepLine order={order} now={now} />
       <ConfirmDialog

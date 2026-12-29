@@ -8,9 +8,13 @@ import { DateTime } from "../format";
 const BAR = {
   done: "bg-selected-edge",
   current: "bg-orange",
+  late: "bg-danger",
   failed: "bg-danger",
   todo: "bg-line",
+  skipped: "bg-line",
 } as const;
+
+const RED = new Set<Step["state"]>(["late", "failed"]);
 
 /** BO10 (A03): where the order stands, as a list: a row on a wide screen, stacked on a narrow one. */
 export function OrderStepLine({ order, now }: { order: OrderDetail; now: Date }) {
@@ -23,7 +27,7 @@ export function OrderStepLine({ order, now }: { order: OrderDetail; now: Date })
       {orderSteps(order, now).map((step) => (
         <li
           key={step.key}
-          aria-current={step.state === "current" ? "step" : undefined}
+          aria-current={step.state === "current" || step.state === "late" ? "step" : undefined}
           className="flex min-w-0 flex-1 gap-3 md:flex-col md:gap-1.5"
         >
           <span
@@ -34,11 +38,11 @@ export function OrderStepLine({ order, now }: { order: OrderDetail; now: Date })
             <span
               className={cn(
                 "flex items-center gap-1 text-xs",
-                step.state === "todo" ? "text-muted" : "font-semibold",
-                step.state === "failed" && "text-danger",
+                step.state === "todo" || step.state === "skipped" ? "text-muted" : "font-semibold",
+                RED.has(step.state) && "text-danger",
               )}
             >
-              {step.state === "failed" ? <Icon name="warn" size="sm" /> : null}
+              {RED.has(step.state) ? <Icon name="warn" size="sm" /> : null}
               {t(step.key)}
               <span className="sr-only">{t(`state.${step.state}`)}</span>
             </span>

@@ -5,7 +5,8 @@ import { FINAL_ORDER_STATES } from "@fastgo/domain";
 // BO10 (A03): the five steps under the title of an order, from its own history (`events`), its state and its promised time. Nothing else.
 
 export type StepKey = "created" | "confirmed" | "collected" | "delivering" | "delivered";
-export type StepState = "done" | "current" | "failed" | "todo";
+/** `late`: the step going on, past the promised time. `skipped`: a finished order never reached it. */
+export type StepState = "done" | "current" | "late" | "failed" | "todo" | "skipped";
 type StopKind = "pickupFailed" | "deliveryFailed" | "canceled" | "returned" | "lost" | "partial";
 export type StepNote =
   { kind: StopKind } | { kind: "late"; minutes: number } | { kind: "promised"; at: string };
@@ -55,14 +56,17 @@ export function orderSteps(order: OrderDetail, now: Date): Step[] {
     next.state = "current";
     if (order.status === "pickup_failed") stop(steps[2]!, "pickupFailed", latest("pickup_failed"));
     else if (order.parcels.some((p) => p.status === "delivery_failed"))
-      stop(steps[3]!, "deliveryFailed", steps[3]!.at);
+      // The history has no time for the failure, and the step's own time is the departure: none is shown.
+      stop(steps[3]!, "deliveryFailed", null);
     const minutes = lateMinutes(order, now);
     if (minutes !== null) {
-      const where = steps.find((s) => s.state === "failed") ?? next;
-      where.state = "failed";
+      const failed = steps.find((s) => s.state === "failed");
+      const where = failed ?? next;
+      if (!failed) where.state = "late";
       where.notes.push({ kind: "late", minutes });
     }
   }
+  if (final) for (const step of steps) if (step.state === "todo") step.state = "skipped";
   if (!final && order.eta_at && order.status !== "pickup_failed")
     delivered.notes.push({ kind: "promised", at: order.eta_at });
   return steps;

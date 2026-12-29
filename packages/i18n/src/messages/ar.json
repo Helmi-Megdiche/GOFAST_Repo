@@ -2654,7 +2654,9 @@
         "datesRange": "<from></from> – <to></to>",
         "datesFrom": "منذ <date></date>",
         "datesTo": "إلى <date></date>",
-        "applyDates": "تطبيق"
+        "applyDates": "تطبيق",
+        "statusOne": "الحالة: {state}",
+        "statusSeveral": "الحالة ({count})"
       },
       "detail": {
         "back": "الطلبات",
@@ -2794,7 +2796,9 @@
             "done": "، تمّ",
             "current": "، جارٍ",
             "failed": "، متعثّر",
-            "todo": "، لاحقًا"
+            "todo": "، لاحقًا",
+            "late": "، متأخر",
+            "skipped": "، لم يُبلغ"
           },
           "promised": "موعود قبل <date></date>",
           "late": "تجاوز الأجل بـ {hours, plural, =0 {<n>{minutes}</n> دق} other {<n>{hours}</n> س <n>{mm}</n>}}",
@@ -3301,7 +3305,7 @@
         "callAria": "اتصال بـ {name}",
         "phone": "تعيين عبر الهاتف",
         "phoneAria": "تعيين عبر الهاتف: {name}",
-        "orderNotInPage": "هذا الطلب ليس في هذه الصفحة من قائمة الانتظار.",
+        "orderNotInPage": "هذا الطلب ليس في هذه الصفحة من قائمة الانتظار: انتقل إلى الصفحة التالية أو صفِّ حسب المنطقة والعرض. ولا يظهر فيها إن لم يعد ينتظر سائقًا.",
         "clearSelection": "إلغاء الاختيار",
         "forbidden": "دورك لا يسمح برؤية السائقين.",
         "cash": {

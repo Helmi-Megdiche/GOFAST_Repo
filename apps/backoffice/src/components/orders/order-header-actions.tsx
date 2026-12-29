@@ -8,9 +8,10 @@ import type { Locale } from "@fastgo/i18n";
 import { Link } from "@/i18n/navigation";
 import { canEdit } from "@/lib/edit-order";
 import { canCancel } from "@/lib/order-actions";
-import { primaryAction } from "@/lib/order-primary";
+import { dispatchHref, parcelsToCheck, primaryAction } from "@/lib/order-primary";
 import type { OrderDetail } from "@/lib/orders";
 import { canPrintLabels, isLabelPrintable, labelsHref } from "@/lib/parcels";
+import { AssignByParcels } from "./order-assign";
 import { useRole } from "./order-actions";
 import { LabelsStep } from "./order-labels-step";
 
@@ -36,6 +37,7 @@ export function OrderHeaderActions({
   const [printing, setPrinting] = useState(false);
   if (!role) return null;
   const primary = primaryAction(order, role);
+  const toCheck = parcelsToCheck(order, role);
   const phone = order.sender.phone;
   return (
     <>
@@ -117,11 +119,15 @@ export function OrderHeaderActions({
           as={Link}
           size="sm"
           href={
-            primary.kind === "assign" ? `/dispatch?order=${order.id}` : `/colis/${primary.parcelId}`
+            primary.kind === "assign"
+              ? dispatchHref(order, primary.leg)
+              : `/colis/${primary.parcelId}`
           }
         >
           {actions(primary.kind)}
         </Button>
+      ) : toCheck.length ? (
+        <AssignByParcels key={toCheck.join()} order={order} role={role} ids={toCheck} />
       ) : null}
     </>
   );
