@@ -3,14 +3,14 @@ import { useLocation } from "react-router";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "use-intl";
 import { formatMonth, type Locale } from "@fastgo/i18n";
-import { Alert, Button, Chip, ChipNav, cn, Icon, Input, type BadgeTone } from "@fastgo/ui";
-import { ORDER_STATUS_LOOK, OrderStatusBadge } from "@/components/account/order-status";
+import { Alert, Button, Chip, ChipNav, cn, Icon, Input } from "@fastgo/ui";
+import { OrderRow } from "@/components/account/order-row";
+import { OrderStatusBadge } from "@/components/account/order-status";
 import { OrdersPagination, useOrdersList } from "@/components/account/orders-list";
 import { DateTime, Money } from "@/components/money";
 import { arrivalOf } from "@/lib/order/arrival";
 import { Link } from "@/i18n/navigation";
-import { CLOSED_ACCOUNT_NAME } from "@/lib/data/order-model";
-import { monthOf, type OrderFilter, type OrderRow } from "@/lib/data/orders-page";
+import { monthOf, type OrderFilter, type OrderRow as OrderRowData } from "@/lib/data/orders-page";
 import { FINAL_ORDER_STATES } from "@/lib/data/states";
 import { Heading } from "~/components/heading";
 import { UNDER_CLOCK } from "~/components/screen-header";
@@ -18,15 +18,6 @@ import { APP_ORDERS_URL, signEntry } from "~/lib/orders-url";
 
 const BASE = "/compte/commandes";
 const FILTERS: OrderFilter[] = ["inProgress", "delivered", "failed", "all"];
-
-const ICON_TONES: Record<BadgeTone, string> = {
-  success: "bg-success-light text-success",
-  warning: "bg-warning-light text-warning",
-  info: "bg-info-light text-info-dark",
-  danger: "bg-danger-light text-danger",
-  neutral: "bg-neutral-light text-ink",
-  orange: "bg-orange-light text-orange-dark",
-};
 
 /** AC12: the account's orders. The URL holds the chip, the search and the page, as C02. */
 export function OrdersScreen() {
@@ -183,11 +174,11 @@ export function OrdersScreen() {
 }
 
 /** The orders under way first, then the finished ones under their month (Tunis). */
-function Rows({ rows }: { rows: OrderRow[] }) {
+function Rows({ rows }: { rows: OrderRowData[] }) {
   const locale = useLocale() as Locale;
-  const finished = (row: OrderRow) => FINAL_ORDER_STATES.includes(row.status);
+  const finished = (row: OrderRowData) => FINAL_ORDER_STATES.includes(row.status);
   const running = rows.filter((row) => !finished(row));
-  const months = new Map<string, OrderRow[]>();
+  const months = new Map<string, OrderRowData[]>();
   for (const row of rows.filter(finished)) {
     const month = monthOf(row.createdAt);
     months.set(month, [...(months.get(month) ?? []), row]);
@@ -207,7 +198,7 @@ function Rows({ rows }: { rows: OrderRow[] }) {
   );
 }
 
-function Group({ rows }: { rows: OrderRow[] }) {
+function Group({ rows }: { rows: OrderRowData[] }) {
   return (
     <ul className="divide-y divide-line border-y border-line bg-surface">
       {rows.map((row) => (
@@ -217,44 +208,29 @@ function Group({ rows }: { rows: OrderRow[] }) {
   );
 }
 
-function Row({ row }: { row: OrderRow }) {
+function Row({ row }: { row: OrderRowData }) {
   const offers = useTranslations("offers");
-  const account = useTranslations("account");
-  const look = ORDER_STATUS_LOOK[row.status];
   const finished = FINAL_ORDER_STATES.includes(row.status);
   return (
-    <li>
-      <Link href={`${BASE}/${row.code}`} className="flex min-h-18 items-center gap-3 px-4 py-3">
-        <span
-          aria-hidden="true"
-          className={cn(
-            "flex size-10 flex-none items-center justify-center rounded-full",
-            ICON_TONES[look.tone],
-          )}
-        >
-          <Icon name={look.icon} />
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <bdi className="self-start font-medium break-words">
-            {row.recipientName === CLOSED_ACCOUNT_NAME ? account("closedName") : row.recipientName}
-          </bdi>
-          <span className="flex flex-wrap gap-x-3 text-sm text-muted">
-            {row.status === "in_transit" && row.etaUtc && !row.returning ? (
-              <span>
-                <Arrives at={row.etaUtc} />
-              </span>
-            ) : (
-              <>
-                {finished ? null : <span>{offers(`${row.service}.name`)}</span>}
-                <DateTime value={row.createdAt} style="date" />
-                {finished ? <Money millimes={row.totalMillimes} /> : null}
-              </>
-            )}
+    <OrderRow
+      row={row}
+      href={`${BASE}/${row.code}`}
+      end={<OrderStatusBadge status={row.status} returning={row.returning} />}
+    >
+      <span className="flex flex-wrap gap-x-3 text-sm text-muted">
+        {row.status === "in_transit" && row.etaUtc && !row.returning ? (
+          <span>
+            <Arrives at={row.etaUtc} />
           </span>
-        </span>
-        <OrderStatusBadge status={row.status} returning={row.returning} />
-      </Link>
-    </li>
+        ) : (
+          <>
+            {finished ? null : <span>{offers(`${row.service}.name`)}</span>}
+            <DateTime value={row.createdAt} style="date" />
+            {finished ? <Money millimes={row.totalMillimes} /> : null}
+          </>
+        )}
+      </span>
+    </OrderRow>
   );
 }
 

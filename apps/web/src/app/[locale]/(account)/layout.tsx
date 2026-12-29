@@ -14,7 +14,8 @@ export default async function AccountLayout({ children, params }: Props) {
   return (
     <>
       <SiteHeader />
-      <main id="main">
+      {/* As high as the window: the footer does not jump when the page has its answer (L1). */}
+      <main id="main" className="min-h-[calc(100dvh-4rem)]">
         <Container className="flex flex-col gap-6 py-8 md:flex-row md:items-start">
           <aside className="flex flex-col items-start gap-4 md:w-56">
             <SpaceNav kind="customer" />

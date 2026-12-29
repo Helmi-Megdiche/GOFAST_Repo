@@ -225,7 +225,8 @@ test.describe("R902: the language", () => {
     await openProfile(page);
     await page.getByRole("checkbox", { name: "Offres Apex Delivery" }).click();
     await expect(page.getByRole("checkbox", { name: "Offres Apex Delivery" })).toBeChecked();
-    await expect(main(page).getByText("Enregistré.")).toBeVisible();
+    // Said where the person is looking, not under the last card (L1).
+    await expect(main(page).getByText("Enregistré.")).toBeInViewport({ ratio: 1 });
     const prefs = async () => (await table(page, "fg.mock.accounts"))["acc-customer"].notifications;
     const chosen = await prefs();
     expect(chosen).toEqual({ sms: true, email: true, offers: true });

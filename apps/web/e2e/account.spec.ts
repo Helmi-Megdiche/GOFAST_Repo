@@ -210,6 +210,36 @@ test.describe("C01 dashboard", () => {
 });
 
 test.describe("C02 my orders", () => {
+  test("L2 at 360 px: one row per order, the whole row opens it; from 720 px the table", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await signInAs(page, CUSTOMER);
+    await page.goto("/fr/compte/commandes");
+    const list = page.getByRole("list", { name: "Mes commandes" });
+    await expect(list.getByRole("listitem")).toHaveCount(10);
+    await expect(page.getByRole("table")).toHaveCount(0);
+    for (const row of await list.getByRole("link").all()) {
+      const box = (await row.boundingBox())!;
+      expect(box.width).toBe(360);
+      expect(box.height).toBeGreaterThanOrEqual(72);
+      expect(box.height).toBeLessThanOrEqual(76);
+    }
+    const first = list.getByRole("link").first();
+    const code = (await first.innerText()).match(/FG-\w{4}-\w{4}/)![0];
+    // The chips are one line, which scrolls.
+    const chips = page.getByRole("navigation", { name: "Filtrer les commandes" });
+    expect((await chips.boundingBox())!.height).toBeLessThanOrEqual(48);
+    await first.click();
+    await expect(page).toHaveURL(new RegExp(`/compte/commandes/${code}$`));
+
+    await page.goBack();
+    await expect(list.getByRole("listitem")).toHaveCount(10);
+    await page.setViewportSize({ width: 720, height: 740 });
+    await expect(rows(page)).toHaveCount(10);
+    await expect(list).toHaveCount(0);
+  });
+
   test("lists the orders, 10 per page, and the chips filter through the URL", async ({ page }) => {
     await signInAs(page, CUSTOMER);
     await page.goto("/fr/compte/commandes");
@@ -888,4 +918,26 @@ for (const locale of LOCALES) {
       expect(await axe(page), "axe violations").toEqual([]);
     });
   }
+}
+
+for (const width of [360, 1280]) {
+  test(`L1 at ${width} px: the account's pages do not jump while they load`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 740 });
+    await signInAs(page, CUSTOMER);
+    await page.addInitScript(() => {
+      const seen = window as unknown as { shift: number };
+      seen.shift = 0;
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries())
+          seen.shift += (entry as unknown as { value: number }).value;
+      }).observe({ type: "layout-shift", buffered: true });
+    });
+    for (const path of ["/fr/compte", "/fr/compte/commandes", "/fr/compte/factures"]) {
+      await page.goto(path);
+      await expect(page.locator("main [aria-busy=true]")).toHaveCount(0);
+      await expect(page.locator("main").getByText(/TND/).first()).toBeVisible();
+      const shift = await page.evaluate(() => (window as unknown as { shift: number }).shift);
+      expect(shift, path).toBeLessThan(0.1);
+    }
+  });
 }
