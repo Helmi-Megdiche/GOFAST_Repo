@@ -109,6 +109,11 @@ describe("DR34: one list of settings", () => {
         { name: "texts", reason: "invalid" },
       ]);
     expect(of({ texts: { ...address, en: "x".repeat(300) } })).toEqual([]);
+    // characters as the database counts them (char_length), not UTF-16 units
+    expect(of({ texts: { ...address, en: "📍".repeat(300) } })).toEqual([]);
+    expect(of({ texts: { ...address, en: "📍".repeat(301) } })).toEqual([
+      { name: "texts", reason: "invalid" },
+    ]);
     for (const setting of ["cash_warn_percent", "forbidden_objects"])
       expect(
         of({ setting, value: setting === "cash_warn_percent" ? 1 : null, texts: null }),

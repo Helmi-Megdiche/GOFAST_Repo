@@ -25,6 +25,7 @@ const IMPLEMENTED = [
   "createZoneCheck",
   "reportClientError",
   "listZoneOutlines",
+  "getHeadOffice",
   "getQuote",
   "getTracking",
   "getRecipientLink",
