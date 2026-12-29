@@ -219,7 +219,9 @@ export function useDispatch() {
       setNotice({ tone: "success", text: t(`result.${done}`, { name: confirm.driver.name }) });
     } else {
       const text = t(`refusals.${refusalMessageKey(refusalKeyOf(result), leg)}`);
-      if (isFinal(result)) setNotice({ tone: "error", text });
+      // Said over another order by now: the text names the one it is about.
+      if (isFinal(result))
+        setNotice({ tone: "error", text, ...(current().order === orderId ? null : { code }) });
       else {
         setNotice(null);
         setFailure({ text, code });

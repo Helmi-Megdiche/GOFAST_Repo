@@ -73,7 +73,7 @@ for (const locale of LOCALES) {
       const t = messages[locale.code].backoffice.orders.list;
       await expect(page.getByLabel(t.offer, { exact: true })).toHaveValue("express");
       await expect(page.getByLabel(t.zone, { exact: true })).toHaveValue(ZONE_LAC);
-      await expect(page.getByLabel(t.zone, { exact: true }).locator("option")).toHaveCount(4);
+      await expect(page.getByLabel(t.zone, { exact: true }).locator("option")).toHaveCount(5);
       await expect(page.getByRole("button", { name: t.unassigned, exact: true })).toHaveAttribute(
         "aria-pressed",
         "true",
@@ -779,8 +779,10 @@ test("DR03 customer service gets the zones of the filter from GET /v1/services",
     handlers: [catalogHandler],
   });
   await page.goto("/fr/commandes");
+  // The closed list reads "Zone"; open, its empty choice says what it gives.
   await expect(page.getByLabel("Zone", { exact: true }).locator("option")).toHaveText([
     "Zone",
+    "Toutes les zones",
     "Bardo, Tunis",
     "Cité El Khadra, Tunis",
     "Lac 2, Tunis",
@@ -812,7 +814,7 @@ test("BO-03 a zone of the address shows as chosen while the list loads, and when
   const unknown = "7a1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0bff";
   const zones = page.getByLabel("Zone", { exact: true });
   await page.goto(`/fr/commandes?zone=${unknown}`);
-  await expect(zones.locator("option")).toHaveCount(5);
+  await expect(zones.locator("option")).toHaveCount(6);
   await expect(zones).toHaveValue(unknown);
   await expect(zones.locator("option:checked")).toHaveText("Zone choisie, absente de la liste");
   // The answer never comes, and the frozen clock keeps the 10 s limit of the client from ending the wait.

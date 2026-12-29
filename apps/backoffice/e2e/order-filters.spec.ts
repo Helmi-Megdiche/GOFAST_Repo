@@ -59,7 +59,8 @@ test("BO4 several states behind Statut; Escape closes it and gives the focus bac
   page,
 }) => {
   await open(page);
-  const statut = chip(page, "Statut");
+  // Its text changes with what is chosen.
+  const statut = line(page).getByRole("button", { name: /^Statut/ });
   await expect(statut).toHaveAttribute("aria-expanded", "false");
   await openStates(page);
   await chip(page, "Livrée").click();
@@ -68,6 +69,7 @@ test("BO4 several states behind Statut; Escape closes it and gives the focus bac
   await page.keyboard.press("Escape");
   await expect(statut).toHaveAttribute("aria-expanded", "false");
   await expect(statut).toBeFocused();
+  await expect(statut).toHaveText("Statut (2)");
   await expect(chip(page, "Annulée")).toBeHidden();
   await page.goBack();
   await expect.poll(() => address(page)).toBe("status=delivered");
@@ -112,6 +114,41 @@ test("BO4 a bad number says so, linked to its field, and changes nothing", async
   await expect(field).toHaveAccessibleDescription("Format attendu : FG-XXXX-XXXX.");
   await expect(field).toHaveAttribute("aria-invalid", "true");
   expect(address(page)).toBe("");
+});
+
+test("BO4 states that no chip shows are said in the Statut control", async ({ page }) => {
+  await open(page, "/fr/commandes?status=canceled");
+  await expect(chip(page, "Statut : Annulée")).toBeVisible();
+  await chip(page, "Statut : Annulée").click();
+  await chip(page, "Perdue").click();
+  await expect(chip(page, "Statut (2)")).toBeVisible();
+});
+
+test("BO4 the zone and offer lists read short when empty, and say all of them when open", async ({
+  page,
+}) => {
+  await open(page);
+  for (const [label, short, all, pick] of [
+    ["Zone", "Zone", "Toutes les zones", "Bardo, Tunis"],
+    ["Offre", "Offre", "Toutes les offres", "Express"],
+  ] as const) {
+    const list = line(page).getByLabel(label, { exact: true });
+    const chosen = () => list.evaluate((s: HTMLSelectElement) => s.selectedOptions[0]!.text);
+    expect(await chosen()).toBe(short);
+    await expect(list.locator("option:not([hidden])").first()).toHaveText(all);
+    await list.selectOption({ label: pick });
+    await expect.poll(chosen).toBe(pick);
+    await list.selectOption({ label: all });
+    await expect.poll(() => address(page)).toBe("");
+    await expect.poll(chosen).toBe(short);
+  }
+});
+
+test("BO4 the Dates control of a reversed range is described by its error", async ({ page }) => {
+  await open(page, "/fr/commandes?from=2026-12-09&to=2026-12-01");
+  await expect(
+    line(page).getByRole("button", { name: /9 déc\..*1er déc\./ }),
+  ).toHaveAccessibleDescription("La date de fin précède la date de début.");
 });
 
 for (const locale of LOCALES) {

@@ -156,7 +156,13 @@ export function OrderFilterLine({
         <FilterMenu
           open={menu === "status"}
           onOpenChange={(open) => setMenu(open ? "status" : null)}
-          text={t("statusLabel")}
+          text={
+            !byState
+              ? t("statusLabel")
+              : filters.status.length === 1
+                ? t("statusOne", { state: status(filters.status[0]!) })
+                : t("statusSeveral", { count: filters.status.length })
+          }
           panelLabel={t("statusLabel")}
           active={byState}
         >
@@ -180,7 +186,11 @@ export function OrderFilterLine({
             value={filters.zone ?? ""}
             onChange={(e) => onChange(withFilters(filters, { zone: e.target.value || null }))}
           >
-            <option value="">{t("zone")}</option>
+            {/* Closed with nothing chosen it reads "Zone"; open, the empty choice says what it gives. */}
+            <option value="" hidden>
+              {t("zone")}
+            </option>
+            <option value="">{t("zoneAll")}</option>
             {unlisted ? (
               <option value={filters.zone!}>
                 {catalog === null ? t("zoneLoading") : t("zoneUnlisted")}
@@ -206,7 +216,10 @@ export function OrderFilterLine({
               )
             }
           >
-            <option value="">{t("offer")}</option>
+            <option value="" hidden>
+              {t("offer")}
+            </option>
+            <option value="">{t("offerAll")}</option>
             {SERVICES.map((s) => (
               <option key={s} value={s}>
                 {offers(`${s}.name`)}
