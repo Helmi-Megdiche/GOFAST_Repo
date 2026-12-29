@@ -93,11 +93,11 @@ export function AppShell({
         {/* A01: the same line on every page. On a phone the search and the bell; the rest is in the drawer. */}
         <header
           className={cn(
-            "z-20 flex h-14 flex-none items-center gap-3 border-b border-line bg-surface px-4 md:sticky md:top-0 md:px-6",
+            "flex h-14 flex-none items-center gap-3 border-b border-line bg-surface px-4 md:sticky md:top-0 md:z-40 md:px-6",
             !scope && !alerted && "max-md:hidden",
           )}
         >
-          {scope ? <TopSearch scope={scope} /> : null}
+          {scope ? <TopSearch key={pathname} scope={scope} /> : null}
           <div className="ms-auto flex flex-none items-center gap-2">
             {role !== "hr" && canCreateOrder(role) ? (
               <Button

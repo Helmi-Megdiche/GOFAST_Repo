@@ -63,7 +63,7 @@ export function UserMenu({
             : "flex min-h-11 w-full items-center gap-3 rounded-lg px-2 py-1 text-start text-sm font-medium text-white hover:bg-navy-3"
         }
       >
-        <Avatar name={name} tone="orange" />
+        <Avatar name={name} tone={inBar ? "navy" : "orange"} />
         <span className={inBar ? "sr-only" : "min-w-0 flex-1 truncate"}>{name}</span>
       </button>
       {open ? (
@@ -78,7 +78,11 @@ export function UserMenu({
               : "bg-white/10 text-white",
           )}
         >
-          {inBar ? <p className="truncate font-semibold">{name}</p> : null}
+          {inBar ? (
+            <p className="truncate font-semibold">
+              <bdi>{name}</bdi>
+            </p>
+          ) : null}
           <p className={inBar ? "-mt-2 text-muted" : "text-white/80"}>{roleLabel}</p>
           {children}
         </div>

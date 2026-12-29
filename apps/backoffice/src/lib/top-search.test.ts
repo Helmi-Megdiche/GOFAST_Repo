@@ -14,6 +14,10 @@ describe("BO2 the search of the top bar", () => {
     expect(searchTarget("+216 20 000 000", "all")).toBe("/clients?q=%2B216+20+000+000");
   });
 
+  it("a tracking number with a mistake opens the orders, which show the right form", () => {
+    expect(searchTarget("fg-7k4m-2q", "all")).toBe("/commandes?tracking=fg-7k4m-2q");
+  });
+
   it("a role with one list searches there; an empty field goes nowhere", () => {
     expect(searchTarget("Amel", "orders")).toBe("/commandes?tracking=Amel");
     expect(searchTarget("FG-7K4M-2QXP", "customers")).toBe("/clients?q=FG-7K4M-2QXP");

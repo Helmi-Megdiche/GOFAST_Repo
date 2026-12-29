@@ -295,7 +295,7 @@ function NewCampaign({ wayOut, estimated }: Props) {
             <p className="text-sm text-muted">{f("datesHint")}</p>
           </Card>
         </StepFields>
-        <div className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-4">
+        <div className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-18">
           <Card as="section" aria-labelledby="reach-title" className="flex flex-col gap-3">
             <h2 id="reach-title" className="text-h4">
               {t("reach.title")}

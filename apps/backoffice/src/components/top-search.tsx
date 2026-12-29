@@ -18,10 +18,8 @@ export function TopSearch({ scope }: { scope: NonNullable<SearchScope> }) {
       className="relative min-w-0 flex-1 md:max-w-96"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!target) return;
         // A link and not the router: a form with unsaved changes asks before a link leaves it (useLeaveGuard).
-        link.current?.click();
-        setText("");
+        if (target) link.current?.click();
       }}
     >
       <Icon name="search" className="pointer-events-none absolute start-3 top-3 text-muted" />
@@ -33,7 +31,7 @@ export function TopSearch({ scope }: { scope: NonNullable<SearchScope> }) {
         placeholder={t(scope)}
         value={text}
         onChange={(event) => setText(event.target.value)}
-        className="h-11 w-full min-w-0 rounded-lg border border-field-border bg-fill-subtle ps-10 pe-3 text-base text-ink placeholder:text-ellipsis placeholder:text-placeholder md:text-sm"
+        className="h-11 w-full min-w-0 rounded-lg border border-field-border bg-fill-subtle ps-10 pe-3 text-base text-ink text-ellipsis placeholder:text-placeholder md:text-sm"
       />
       <Link ref={link} href={target ?? "/commandes"} prefetch={false} hidden tabIndex={-1} />
     </form>
