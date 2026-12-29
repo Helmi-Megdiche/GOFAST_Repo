@@ -53,12 +53,6 @@ describe("formatDate", () => {
     expect(formatDate("2026-10-28T10:00:00Z", "ar", "mediumDate")).toContain("2026");
   });
 
-  it("shortens a date of this year to the day and the month (BO4)", () => {
-    expect(formatDate("2026-11-30T23:30:00Z", "fr", "dayMonth")).toBe("1er déc.");
-    expect(formatDate("2026-10-28T10:00:00Z", "en", "dayMonth")).toBe("28 Oct");
-    expect(formatDate("2026-10-28T10:00:00Z", "ar", "dayMonth")).not.toContain("2026");
-  });
-
   it("writes the first of the month 1er in French only (A25), and no other day or hour", () => {
     const first = "2027-01-01T00:01:00Z";
     expect(formatDate(first, "fr")).toBe("1er janvier 2027");

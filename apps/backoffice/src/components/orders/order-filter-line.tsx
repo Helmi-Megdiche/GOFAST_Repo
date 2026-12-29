@@ -118,7 +118,7 @@ export function OrderFilterLine({
   // The year is said only when it is not this one.
   const year = todayTunis().slice(0, 4);
   const day = (value: string) => (
-    <DateOnly value={value} style={value.startsWith(year) ? "dayMonth" : "mediumDate"} />
+    <DateOnly value={value} style={value.startsWith(year) ? "shortDate" : "mediumDate"} />
   );
   const { from, to } = filters;
   const range =
