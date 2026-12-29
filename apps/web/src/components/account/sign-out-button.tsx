@@ -15,21 +15,26 @@ export function SignOutButton({ inHeader = false }: { inHeader?: boolean }) {
   const t = useTranslations("account");
   const router = useRouter();
   const [busy, setBusy] = useState(false);
-  // The page where it failed: the header stays from page to page, the message does not.
-  const [failedOn, setFailedOn] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  // The header stays from page to page, an old message does not.
   const pathname = usePathname();
+  const [page, setPage] = useState(pathname);
+  if (page !== pathname) {
+    setPage(pathname);
+    setFailed(false);
+  }
   const running = useRef(false);
 
   async function signOut() {
     if (running.current) return;
     running.current = true;
     setBusy(true);
-    setFailedOn(null);
+    setFailed(false);
     const { ok } = await sharedAuthPort().signOut();
     if (ok) return router.push("/connexion");
     running.current = false;
     setBusy(false);
-    setFailedOn(pathname);
+    setFailed(true);
   }
 
   return (
@@ -46,7 +51,7 @@ export function SignOutButton({ inHeader = false }: { inHeader?: boolean }) {
       >
         {inHeader ? <Icon name="logout" /> : t("signOut")}
       </Button>
-      {failedOn === pathname ? (
+      {failed ? (
         <div className={inHeader ? "absolute end-0 top-full z-40 mt-3 w-80" : undefined}>
           <Alert tone="error">{t("signOutFailed")}</Alert>
         </div>

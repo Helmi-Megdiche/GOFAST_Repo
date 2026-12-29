@@ -221,9 +221,11 @@ test("R101 WD1: in the header of the account a failed sign-out is said under its
   await page.setViewportSize({ width: 1280, height: 800 });
   const api = await fakeApi(page);
   api.state.me = me();
-  await page.route("**/v1/sessions", (route) =>
-    route.fulfill({ status: 500, json: serverText(500) }),
-  );
+  let answered = Promise.resolve();
+  await page.route("**/v1/sessions", async (route) => {
+    await answered;
+    await route.fulfill({ status: 500, json: serverText(500) });
+  });
   await page.goto("/fr/compte/profil");
   await expect.poll(() => copy(page)).not.toBeNull();
   const header = page.locator("header").first();
@@ -234,6 +236,14 @@ test("R101 WD1: in the header of the account a failed sign-out is said under its
   await header.getByRole("link", { name: "Commandes" }).click();
   await expect(page).toHaveURL(/\/compte\/commandes$/);
   await expect(alert).toHaveCount(0);
+  // The answer comes when the person is already on another page: it is said there.
+  let answer!: () => void;
+  answered = new Promise<void>((resolve) => (answer = resolve));
+  await header.getByRole("button", { name: "Se déconnecter" }).click();
+  await header.getByRole("link", { name: "Factures" }).click();
+  await expect(page).toHaveURL(/\/compte\/factures$/);
+  answer();
+  await expect(alert).toBeVisible();
 });
 
 test("N8 (GH-159): after an API sign-in the header says Mon compte, on desktop and in the 360 px menu", async ({
