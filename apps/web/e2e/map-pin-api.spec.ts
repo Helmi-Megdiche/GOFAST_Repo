@@ -2,7 +2,15 @@ import { type Page, type Route } from "@playwright/test";
 import type { components } from "@fastgo/contract";
 import { expect, offContract, test } from "./contract";
 import { apiError } from "./contract-fixtures";
-import { fillParcel, chooseStandard, payAndAccept, start, textbox, addressBox } from "./flow";
+import {
+  openContact,
+  fillParcel,
+  chooseStandard,
+  payAndAccept,
+  start,
+  textbox,
+  addressBox,
+} from "./flow";
 import { axe, MORNING, noOverflow, shot, watchCspViolations } from "./helpers";
 import { CENTRE, routeTiles } from "@fastgo/config/e2e/tiles";
 import { ACCOUNTS, funnelReply, mapOutlines, meFor, orderFor, ZONES } from "./funnel-api";
@@ -230,6 +238,7 @@ test("CMD-02 R209 W15: quote and order carry both pins and no zone_id; a reload 
   await page.reload();
   await expect(marker(page)).toBeVisible();
   expect((await stored(page)).pin).toEqual(CENTRE);
+  await openContact(page);
   await textbox(page, "Votre nom").fill("Yasmine K.");
   await textbox(page, "Téléphone").fill("+216 20 000 000");
   await page.getByLabel("Créneau de collecte").selectOption({ index: 1 });
@@ -283,6 +292,7 @@ test("CMD-02 W11: without the tile file there is no map, no MapLibre, and the or
   expect(
     (await Promise.all(api.scripts)).filter((s) => s.includes("REGISTERED_PROTOCOLS")),
   ).toEqual([]);
+  await openContact(page);
   await textbox(page, "Votre nom").fill("Yasmine K.");
   await textbox(page, "Téléphone").fill("+216 20 000 000");
   await page.getByLabel("Créneau de collecte").selectOption({ index: 1 });
@@ -326,13 +336,20 @@ for (const present of [true, false]) {
       await (present ? route.fallback() : route.fulfill({ status: 404, body: "" }));
     });
     await page.reload();
-    const under = textbox(page, "Votre nom");
+    const under = page.getByLabel("Créneau de collecte");
     const top = () => under.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
     await expect(main(page).getByTestId("pin-placed")).not.toBeEmpty();
     const before = await top();
     answer();
     if (present) await expect(map(page)).toHaveAttribute("data-ready", "");
-    else await expect(main(page).getByTestId("pin-map-frame").locator("svg")).toBeVisible();
+    else {
+      // O3: no map, no empty box: one line says it, and the form comes up.
+      const line = main(page).getByTestId("pin-map-none");
+      await expect(line).toBeVisible();
+      expect((await line.boundingBox())!.height).toBeLessThanOrEqual(80);
+      expect(await top()).toBeLessThan(before - 100);
+      return;
+    }
     expect(await top()).toBeCloseTo(before, 0);
   });
 }
@@ -357,6 +374,7 @@ test("CMD-02 R201: a pin out of zone goes to W17", async ({ page }) => {
   await page.keyboard.press("ArrowDown");
   await expect(page.getByRole("status").filter({ hasText: "pas encore desservie" })).toBeVisible();
   await expect(delegation(page)).toHaveValue("");
+  await openContact(page);
   await textbox(page, "Votre nom").fill("Yasmine K.");
   await textbox(page, "Téléphone").fill("+216 20 000 000");
   await page.getByLabel("Créneau de collecte").selectOption({ index: 1 });

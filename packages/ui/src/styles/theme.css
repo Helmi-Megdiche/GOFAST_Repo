@@ -70,6 +70,22 @@
     }
   }
 
+  --animate-fade: fade 160ms ease-out;
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+
+  /* The tick of a thing done, once (W16). */
+  --animate-pop: pop 400ms ease-out;
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: scale(0.6);
+    }
+  }
+
   --shadow-card: var(--fg-shadow-card);
   --shadow-offset: 8px 8px 0 var(--fg-navy-deep);
 }

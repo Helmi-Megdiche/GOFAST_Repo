@@ -1155,7 +1155,8 @@
       "name": "Votre nom",
       "phone": "Téléphone",
       "slot": "Créneau de collecte",
-      "slotPlaceholder": "Choisissez un créneau"
+      "slotPlaceholder": "Choisissez un créneau",
+      "editContact": "Modifier le nom et le téléphone"
     },
     "slot": {
       "today": "Aujourd'hui, de {start} à {end}",
@@ -1376,7 +1377,6 @@
       "number": "Numéro de suivi : <code></code>",
       "steps": {
         "checking": "Nous vérifions votre commande",
-        "recipientSms": "{name} a reçu son lien de suivi par SMS",
         "pickup": "Un livreur vient à votre adresse le <date></date>, entre <start></start> et <end></end>"
       },
       "track": "Suivre ma livraison",

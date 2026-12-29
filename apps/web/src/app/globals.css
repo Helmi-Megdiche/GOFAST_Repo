@@ -38,3 +38,42 @@
     offset-distance: 82%;
   }
 }
+
+/* O2: the price and the main button of an order step stay at the bottom of a phone (step-chrome.tsx). */
+.step-page {
+  /* The bar is at the bottom of a short step too: the screen less the header, the step line and the margins. */
+  @variant max-md {
+    min-height: calc(100dvh - 9.5625rem);
+  }
+}
+.step-bar {
+  @variant max-md {
+    --page-margin: 1rem;
+    position: sticky;
+    inset-block-end: 0;
+    z-index: 20;
+    min-height: 4.5rem;
+    margin-inline: calc(-1 * var(--page-margin));
+    margin-block-start: auto;
+    margin-block-end: -1.25rem;
+    padding: 0.625rem var(--page-margin) calc(0.625rem + env(safe-area-inset-bottom));
+    border-block-start: 1px solid var(--color-line);
+    background: var(--color-surface);
+    /* Its place on a touch screen while somebody types: the on-screen keyboard leaves too little room. */
+    @media (pointer: coarse) {
+      .step-page:has(input:not([type="radio"], [type="checkbox"]):focus, textarea:focus) & {
+        position: static;
+      }
+    }
+    @variant sm {
+      --page-margin: 1.5rem;
+      margin-block-end: -1.5rem;
+    }
+  }
+}
+/* What the keyboard focuses is never behind it. */
+html:has(.step-bar) {
+  @variant max-md {
+    scroll-padding-block-end: 6rem;
+  }
+}

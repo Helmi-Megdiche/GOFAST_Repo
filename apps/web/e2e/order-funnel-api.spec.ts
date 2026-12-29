@@ -604,7 +604,7 @@ test("W14: Programmée is not in the catalog, packaging comes from the catalog",
   await fillRecipient(page);
   await expect(page).toHaveURL(/\/commander\/colis$/);
   // W13: the lowest "from" price of the catalog.
-  await expect(main(page).getByText("11,800")).toBeVisible();
+  await expect(main(page).getByRole("complementary").getByText("11,800")).toBeVisible();
   await page.getByRole("checkbox", { name: "Emballage Apex Delivery (par colis)" }).check();
   await fillParcel(page);
   await expect(radio(page, /Programmée/)).toBeDisabled();
@@ -963,6 +963,9 @@ const INVALID = "Ce code promo n'est pas valable pour cette commande.";
 const promoRefusal = () =>
   refused(422, "RULE_REFUSED", [{ name: "promo_code", reason: "promoInvalid" }]);
 const promoInput = (page: Page) => textbox(page, "Code promo (facultatif)");
+/** One line until it is asked for (O2). */
+const openPromo = (page: Page, label = "Code promo (facultatif)") =>
+  page.getByRole("button", { name: label }).click();
 const applyButton = (page: Page) => page.getByRole("button", { name: "Appliquer" });
 const removeButton = (page: Page) => page.getByRole("button", { name: `Retirer le code ${CODE}` });
 const toReviewButton = (page: Page) =>
@@ -985,6 +988,8 @@ test("CMD-10 W14: applying a code prices every offer with it, and Retirer takes 
   const api = await fakeApi(page);
   await chosen(page);
   const before = quotes(api).length;
+  await openPromo(page);
+  await expect(promoInput(page)).toBeFocused();
   await promoInput(page).fill("bien venue");
   await promoInput(page).press("Enter");
   await expect(removeButton(page)).toBeVisible();
@@ -1017,6 +1022,7 @@ test("CMD-10 W14: a refused code says so on the field and the price without it s
   await chosen(page);
   const before = quotes(api).length;
   api.plan("POST /v1/quotes", promoRefusal());
+  await openPromo(page);
   await promoInput(page).fill("FAUX-CODE");
   await applyButton(page).click();
   await expect(promoInput(page)).toHaveAccessibleDescription(INVALID);
@@ -1044,6 +1050,7 @@ test("CMD-10 W14: after too many tries, the order still goes without a code", as
   const api = await fakeApi(page);
   await chosen(page);
   api.plan("POST /v1/quotes", refused(429, "TOO_MANY_ATTEMPTS"));
+  await openPromo(page);
   await promoInput(page).fill(CODE);
   await applyButton(page).click();
   await expect(promoInput(page)).toHaveAccessibleDescription(
@@ -1063,6 +1070,7 @@ test("CMD-10 W14 to W15: Continue applies a typed code first, and every re-quote
 }) => {
   const api = await fakeApi(page);
   await chosen(page);
+  await openPromo(page);
   await promoInput(page).fill(CODE);
   await toReviewButton(page).click();
   await expect(page).toHaveURL(/\/commander\/verification$/);
@@ -1112,6 +1120,7 @@ test("CMD-10 W14: Retour while Continue applies a code: the late price moves not
   await fakeApi(page);
   await chosen(page);
   const slow = await holdCodeQuote(page);
+  await openPromo(page);
   await promoInput(page).fill(CODE);
   await toReviewButton(page).click();
   await slow.held;
@@ -1142,6 +1151,7 @@ test("CMD-10 W14: an answer dropped for another account does not make Appliquer 
   await chosen(page);
   const slow = await holdCodeQuote(page);
   const before = quotes(api).length;
+  await openPromo(page);
   await promoInput(page).fill(CODE);
   await applyButton(page).click();
   await slow.held;
@@ -1168,6 +1178,7 @@ test("CMD-10 R205: a code refused at a re-quote comes off, is said, and the pric
 }) => {
   const api = await fakeApi(page);
   await chosen(page);
+  await openPromo(page);
   await promoInput(page).fill(CODE);
   await applyButton(page).click();
   await toReviewButton(page).click();
@@ -1193,6 +1204,7 @@ test("CMD-10 R202: an order refused for its code creates nothing and asks the ne
 }) => {
   const api = await fakeApi(page);
   await chosen(page);
+  await openPromo(page);
   await promoInput(page).fill(CODE);
   await applyButton(page).click();
   await toReviewButton(page).click();
@@ -1241,6 +1253,7 @@ for (const locale of ["fr", "ar"] as const) {
       // Both offers priced first, so the planned refusal answers the ask with the code.
       await expect(main(page).getByRole("radio", { name: /TND/ })).toHaveCount(2);
       api.plan("POST /v1/quotes", promoRefusal());
+      await openPromo(page, words.input);
       await input.fill("FAUX-CODE");
       await page.getByRole("button", { name: words.apply }).click();
       await expect(input).toHaveAttribute("aria-invalid", "true");
@@ -1248,7 +1261,9 @@ for (const locale of ["fr", "ar"] as const) {
       await input.fill(CODE);
       await input.press("Enter");
       await expect(page.getByRole("button", { name: words.remove })).toBeVisible();
-      await expect(main(page).getByRole("complementary")).toContainText(/11[.,]500/);
+      // The card of the desktop, the bar of the phone (O2).
+      const price = width < 900 ? page.locator(".step-bar") : main(page).getByRole("complementary");
+      await expect(price).toContainText(/11[.,]500/);
       await check("applied");
       await page.goto(`/${locale}/commander/verification`);
       await expect(main(page).locator("dt", { hasText: CODE })).toBeVisible();

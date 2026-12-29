@@ -1,6 +1,6 @@
 "use client";
 
-import type { ComponentPropsWithoutRef, ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Alert, Button, Field, Icon, Input, Ltr } from "@fastgo/ui";
 import type { OrderDraft } from "@/lib/order/draft";
@@ -33,7 +33,8 @@ function InputWithApply({
 }
 
 /**
- * W14 "Code promo (facultatif)": the field with "Appliquer", or the applied code with "Retirer".
+ * W14 "Code promo (facultatif)": one line until it is asked for (O2), then the field with
+ * "Appliquer", or the applied code with "Retirer".
  * The page asks the API for a price with the code; it never computes a discount.
  */
 export function PromoCodeField({
@@ -54,6 +55,15 @@ export function PromoCodeField({
   onRemove: () => void;
 }) {
   const t = useTranslations("order.promo");
+  const [open, setOpen] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!opened.current) return;
+    opened.current = false;
+    form.current?.querySelector("input")?.focus();
+  }, [open]);
+
   if (applied)
     return (
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-success-light px-3.5 py-2 text-sm text-alert-success">
@@ -66,14 +76,32 @@ export function PromoCodeField({
           variant="secondary"
           size="sm"
           aria-label={t("removeLabel", { code: applied })}
-          onClick={onRemove}
+          onClick={() => {
+            setOpen(true);
+            onRemove();
+          }}
         >
           {t("remove")}
         </Button>
       </div>
     );
+  if (!open && value === "" && !error)
+    return (
+      <button
+        type="button"
+        className="inline-flex min-h-11 items-center gap-1.5 self-start text-sm font-medium text-orange-dark underline-offset-4 hover:underline"
+        onClick={() => {
+          opened.current = true;
+          setOpen(true);
+        }}
+      >
+        <Icon name="plus" size="sm" />
+        {t("label")}
+      </button>
+    );
   return (
     <form
+      ref={form}
       noValidate
       onSubmit={(event) => {
         event.preventDefault();

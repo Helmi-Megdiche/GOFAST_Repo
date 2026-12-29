@@ -11,7 +11,7 @@ import type { DraftQuote } from "@/lib/order/draft";
 import { priceRows, totalLabel, zoneName } from "@/lib/order/funnel";
 import { lowestFromPrice } from "@/lib/order/quotes";
 import { PromoCodeText } from "./promo-code";
-import { useAppChrome } from "./step-chrome";
+import { useAppChrome, useInBar } from "./step-chrome";
 import { useCatalog } from "./use-catalog";
 import { quoteMinutes } from "@/lib/order/quote-minutes";
 
@@ -42,13 +42,27 @@ function lowestExample(zone: string): number {
   return lowest;
 }
 
-/** The app's one row (APP-03): the lowest price, or nothing. Never an invented amount. */
+/** O2, a phone on the website: what the price is, and the price, which fades when it changes. */
+function BarAmount({ label, millimes }: { label: string; millimes: number }) {
+  return (
+    <p className="flex flex-col">
+      <span className="text-2xs text-muted">{label}</span>
+      <span key={millimes} className="animate-fade text-xl leading-tight font-bold">
+        <Money millimes={millimes} />
+      </span>
+    </p>
+  );
+}
+
+/** The app's one row (APP-03), and what the website's bar shows: the lowest price, or nothing. Never an invented amount. */
 function FromRow({ of }: { of?: number }) {
   const t = useTranslations("order.price");
   const { api, catalog } = useCatalog();
+  const bar = useInBar();
   // The mock's example prices do not depend on the zone.
   const from = of ?? (api ? (catalog ? lowestFromPrice(catalog) : null) : lowestExample("A"));
   if (from == null) return null;
+  if (bar) return <BarAmount label={t("fromLabel")} millimes={from} />;
   return (
     <p className="flex items-baseline justify-between gap-3">
       <span className="text-sm text-muted">{t("fromLabel")}</span>
@@ -59,11 +73,15 @@ function FromRow({ of }: { of?: number }) {
   );
 }
 
-export function PricePending() {
+/** `quoting`: the step asks its own prices, so the bar shows none until they are there. */
+export function PricePending({ quoting = false }: { quoting?: boolean }) {
   const t = useTranslations("order.price");
-  if (useAppChrome()) return <FromRow />;
+  const app = useAppChrome();
+  const bar = useInBar();
+  if (bar && quoting) return null;
+  if (app || bar) return <FromRow />;
   return (
-    <Card as="aside" aria-label={t("title")} className="flex flex-col gap-2 md:sticky md:top-4">
+    <Card as="aside" aria-label={t("title")} className="flex flex-col gap-2">
       <h2 className="text-h4">{t("title")}</h2>
       <p className="text-sm text-muted">{t("pending")}</p>
     </Card>
@@ -75,13 +93,11 @@ export function PriceProvisional({ zone }: { zone: string }) {
   const { api, catalog } = useCatalog();
   // Api: the catalog's lowest "from" price, and no amount at all when it names none.
   const from = api ? (catalog ? lowestFromPrice(catalog) : null) : lowestExample(zone);
-  if (useAppChrome()) return <FromRow />;
+  const app = useAppChrome();
+  const bar = useInBar();
+  if (app || bar) return <FromRow of={from ?? undefined} />;
   return (
-    <Card
-      as="aside"
-      aria-label={t("provisional")}
-      className="flex flex-col gap-2 md:sticky md:top-4"
-    >
+    <Card as="aside" aria-label={t("provisional")} className="flex flex-col gap-2">
       <h2 className="text-h4">{t("provisional")}</h2>
       {from != null ? (
         <p className="font-display text-[30px] leading-tight font-bold">
@@ -96,9 +112,11 @@ export function PriceProvisional({ zone }: { zone: string }) {
 /** W14 before an offer is chosen: the lowest of the prices on its cards (O1). */
 export function PriceFrom({ millimes }: { millimes: number }) {
   const t = useTranslations("order.price");
-  if (useAppChrome()) return <FromRow of={millimes} />;
+  const app = useAppChrome();
+  const bar = useInBar();
+  if (app || bar) return <FromRow of={millimes} />;
   return (
-    <Card as="aside" aria-label={t("title")} className="flex flex-col gap-2 md:sticky md:top-4">
+    <Card as="aside" aria-label={t("title")} className="flex flex-col gap-2">
       <h2 className="text-h4">{t("title")}</h2>
       <p className="font-display text-[30px] leading-tight font-bold">
         {t.rich("from", { amount: () => <Money millimes={millimes} /> })}
@@ -123,6 +141,7 @@ export function TotalAmount({ millimes, app }: { millimes: number; app: boolean 
 
 export function PriceTotal({ quote }: { quote: DraftQuote }) {
   const t = useTranslations("order.price");
+  const bar = useInBar();
   if (useAppChrome())
     return (
       <p className="flex flex-wrap items-baseline justify-between gap-x-3">
@@ -132,8 +151,9 @@ export function PriceTotal({ quote }: { quote: DraftQuote }) {
         </span>
       </p>
     );
+  if (bar) return <BarAmount label={t(totalLabel(quote))} millimes={quote.totalMillimes} />;
   return (
-    <Card as="aside" aria-label={t("title")} className="flex flex-col gap-2 md:sticky md:top-4">
+    <Card as="aside" aria-label={t("title")} className="flex flex-col gap-2">
       <h2 className="text-h4">{t("title")}</h2>
       <p className="font-display text-[30px] leading-tight font-bold">
         <Money millimes={quote.totalMillimes} />

@@ -7,7 +7,13 @@ import { useTranslations } from "next-intl";
 import { Field, Input, Select } from "@fastgo/ui";
 import { useErrorMessage } from "@/lib/forms/use-error-message";
 import { now } from "@/lib/order/clock";
-import { emptyDraft, loadDraft, withSenderPhone, type AddressDraft } from "@/lib/order/draft";
+import {
+  contactMark,
+  emptyDraft,
+  loadDraft,
+  withSenderPhone,
+  type AddressDraft,
+} from "@/lib/order/draft";
 import { clearUnconfirmed, peekUnconfirmed } from "@/lib/order/funnel";
 import { senderFormSchema } from "@/lib/order/schemas";
 import { exampleAvailableSlots } from "@/lib/order/example-data";
@@ -17,6 +23,7 @@ import { PricePending } from "./price-aside";
 import { addressDraftFromSaved } from "@/lib/order/saved";
 import { AddressField } from "./address-field";
 import { PickupPointPicker } from "./pickup-point-picker";
+import { SenderContact } from "./sender-contact";
 import { SavedAddressPicker } from "./saved-picker";
 import { useSavedFill } from "./use-saved-fill";
 import { useSlotLabel } from "./slot-label";
@@ -78,8 +85,10 @@ function SenderForm({
   // Registered before the other fields, so on submit the form focuses the address first when it
   // is wrong (react-hook-form focuses the first registered field in error, through field.ref).
   const { field: addressField } = useController({ control, name: "address" });
-  const landmark = useWatch({ control, name: "landmark" });
+  const [landmark, name, phone] = useWatch({ control, name: ["landmark", "name", "phone"] });
   const addressBox = useRef<HTMLDivElement>(null);
+  // Another tab wrote the draft: nothing fills itself.
+  const mayPrefill = () => JSON.stringify(loadDraft()?.sender) === JSON.stringify(draft.sender);
   const picking = useSavedFill({
     read: getValues,
     inAddress: (element) => addressBox.current?.contains(element) === true,
@@ -134,7 +143,7 @@ function SenderForm({
           address={addressField.value}
           landmark={landmark}
           picking={picking}
-          mayPrefill={() => JSON.stringify(loadDraft()?.sender) === JSON.stringify(draft.sender)}
+          mayPrefill={mayPrefill}
           inAddress={() => {
             const at = document.activeElement;
             return (
@@ -178,20 +187,38 @@ function SenderForm({
         <Field label={t("landmark")}>
           <Input {...register("landmark")} />
         </Field>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={t("name")} error={message(errors.name?.message)} required>
-            <Input {...register("name")} autoComplete="name" />
-          </Field>
-          <Field label={t("phone")} error={message(errors.phone?.message)} required>
-            <Input
-              {...register("phone")}
-              type="tel"
-              dir="ltr"
-              autoComplete="tel"
-              placeholder="+216 20 000 000"
-            />
-          </Field>
-        </div>
+        <SenderContact
+          name={name}
+          phone={phone}
+          invalid={Boolean(errors.name || errors.phone)}
+          prefilled={draft.sender.prefilledContact === contactMark({ name, phone })}
+          mayPrefill={mayPrefill}
+          onFill={(own, number) => {
+            // After "Continuer" pressed too early, the errors go with the values.
+            const options = { shouldValidate: formState.isSubmitted };
+            setValue("name", own, options);
+            setValue("phone", number, options);
+            const prefilledContact = contactMark({ name: own, phone: number });
+            save((current) => ({ ...current, sender: { ...current.sender, prefilledContact } }));
+          }}
+        >
+          {(focus) => (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label={t("name")} error={message(errors.name?.message)} required>
+                <Input {...register("name")} autoComplete="name" autoFocus={focus} />
+              </Field>
+              <Field label={t("phone")} error={message(errors.phone?.message)} required>
+                <Input
+                  {...register("phone")}
+                  type="tel"
+                  dir="ltr"
+                  autoComplete="tel"
+                  placeholder="+216 20 000 000"
+                />
+              </Field>
+            </div>
+          )}
+        </SenderContact>
         {app ? null : (
           <Field label={t("slot")} error={message(errors.slotId?.message)} required>
             <Select {...register("slotId")}>

@@ -20,15 +20,17 @@ const render = (app: boolean) =>
   );
 
 describe("APP-03 step chrome", () => {
-  it("APP-03 without a provider the website keeps its heading, Retour, aside and no bar", () => {
+  it("APP-03 without a provider the website keeps its heading, Retour and aside; its bar is the phone's (O2)", () => {
     const html = render(false);
     expect(html).toContain("md:grid-cols-[minmax(0,1fr)_320px]");
     expect(html).toContain("<h1>Titre</h1>");
     expect(html).toContain("Retour");
     expect(html).toContain("<aside>Prix</aside>");
     expect(html).toContain('type="submit"');
-    expect(html).not.toContain("sticky");
-    expect(formClass(null)).toBe("flex flex-col gap-4");
+    // The same button in both widths; the price beside it is for the phone only.
+    expect(html.match(/type="submit"/g)).toHaveLength(1);
+    expect(html).toMatch(/class="step-bar [^"]*"><div class="[^"]*md:hidden">/);
+    expect(formClass(null)).toBe("flex flex-col gap-4 max-md:flex-1");
   });
 
   it("APP-03 in the app: no heading or Retour, the price in a sticky bar with a full button", () => {

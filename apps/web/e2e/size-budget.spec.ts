@@ -120,8 +120,19 @@ test("the Arabic word of the language switcher does not load the whole Arabic fo
   page,
 }) => {
   const { loaded } = await fontsOf(page, "/fr/commander/expediteur");
+  // Closed on a phone (O2), the languages cost no font at all, even if the browser measures them.
+  await page
+    .locator("header details")
+    .getByRole("link", { includeHidden: true })
+    .last()
+    .evaluate((link) => link.getBoundingClientRect().width);
+  expect(loaded.filter((f) => /arabic/i.test(f))).toEqual([]);
+  expect((await loadedFonts(page)).filter((f) => /arabic/i.test(f))).toEqual([]);
+  await page.locator("header summary").click();
   // Noto Sans Arabic here: the label has a letter its small file lacks. Cut it again (src/app/font-files/README.md).
-  expect(loaded.filter((f) => /arabic/i.test(f))).toEqual(["arabicSwitcher normal"]);
+  await expect
+    .poll(async () => (await loadedFonts(page)).filter((f) => /arabic/i.test(f)))
+    .toEqual(["arabicSwitcher normal"]);
 
   // A name or an address typed in Arabic on a French page keeps the site's Arabic font.
   await page.getByRole("main").getByRole("textbox").first().fill("أمل بن صالح");

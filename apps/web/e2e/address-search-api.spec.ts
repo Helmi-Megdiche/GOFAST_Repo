@@ -2,7 +2,7 @@ import { type Page, type Route } from "@playwright/test";
 import type { components } from "@fastgo/contract";
 import { expect, offContract, test } from "./contract";
 import { apiError } from "./contract-fixtures";
-import { addressBox, start, textbox } from "./flow";
+import { openContact, addressBox, start, textbox } from "./flow";
 import { axe, noOverflow } from "./helpers";
 import { ACCOUNTS, funnelReply, meFor, ZONES } from "./funnel-api";
 import { CENTRE, routeTiles } from "@fastgo/config/e2e/tiles";
@@ -107,6 +107,7 @@ const stored = (page: Page) =>
   ) as Promise<{ text: string; pin: unknown; zoneId?: string; suggested?: boolean }>;
 
 async function toRecipient(page: Page) {
+  await openContact(page);
   await textbox(page, "Votre nom").fill("Yasmine K.");
   await textbox(page, "Téléphone").fill("+216 20 000 000");
   await page.getByLabel("Créneau de collecte").selectOption({ index: 1 });

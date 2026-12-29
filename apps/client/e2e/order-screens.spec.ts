@@ -26,6 +26,7 @@ import {
   submitLabel,
   toReview,
   ZONES,
+  openContact,
 } from "./order-api";
 
 const t = text("fr");
@@ -171,6 +172,7 @@ test("APP-02 R201: an out-of-zone address says so, with one way back and no pric
   await open(page);
   await addressBox(page, "sender").fill("Route de Test");
   await delegation(page).selectOption(ZONES.outside);
+  await openContact(page);
   await field(page, "name").fill("Amel B.");
   await next(page).click();
   await expect(page).toHaveURL(/\/fr\/commander\/hors-zone$/);
@@ -420,6 +422,7 @@ test("APP-02 mock: a whole order to the confirmation", async ({ page }, info) =>
   };
   await onStep(page, "expediteur", 1);
   await pick(t.order.sender.address, PICKUP);
+  await openContact(page);
   await field(page, "name").fill("Amel B.");
   await field(page, "phone").fill("50 000 000");
   await next(page).click();

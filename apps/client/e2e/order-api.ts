@@ -186,9 +186,17 @@ export async function fillAddress(
   await expect(main(page).getByText(text(locale).order.address.inZone)).toBeVisible();
 }
 
+/** A signed-in customer's name and phone are on one line, which opens (O3). */
+export async function openContact(page: Page, locale: Locale = "fr") {
+  const edit = page.getByRole("button", { name: text(locale).order.sender.editContact });
+  await expect(edit.or(field(page, "name"))).toBeVisible();
+  if (await edit.isVisible()) await edit.click();
+}
+
 export async function sender(page: Page, locale: Locale = "fr") {
   await onStep(page, "expediteur", 1, locale);
   await fillAddress(page, "sender", PICKUP, ZONES.tunis, locale);
+  await openContact(page, locale);
   await field(page, "name").fill("Amel B.");
   await field(page, "phone").fill("50 000 000");
   await next(page).click();

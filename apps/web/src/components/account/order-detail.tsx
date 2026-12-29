@@ -352,7 +352,7 @@ function OrderActions({
           code={order.code}
           offer={order.cancelOffer}
           guarded
-          row
+          look="row"
           onChanged={onChanged}
         />
       </li>

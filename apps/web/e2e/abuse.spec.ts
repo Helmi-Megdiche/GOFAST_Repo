@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { FIRST_CODE, MORNING, SECOND_CODE, openForm } from "./helpers";
+import { openContact } from "./flow";
 import { expect, test } from "./texts";
 
 /**
@@ -66,6 +67,7 @@ async function fillSender(page: Page, phone = SENDER_PHONE) {
   await textbox(page, "Adresse de collecte").fill("Avenue");
   await page.getByRole("button", { name: "Avenue Habib Bourguiba" }).click();
   await expect(page.getByRole("status").filter({ hasText: /desservie/ })).toBeVisible();
+  await openContact(page);
   await textbox(page, "Votre nom").fill("Yasmine K.");
   await textbox(page, "Téléphone").fill(phone);
   await page.getByLabel("Créneau de collecte").selectOption({ index: 1 });
@@ -169,8 +171,11 @@ test.describe("abuse", () => {
     const code = await placeGuestOrder(page);
     await page.goBack();
     await expect(page).toHaveURL(/\/fr\/commander\/expediteur$/);
-    await expect(textbox(page, "Votre nom")).toHaveValue("");
-    await expect(textbox(page, "Téléphone")).toHaveValue("");
+    await expect(textbox(page, "Adresse de collecte")).toHaveValue("");
+    // The order made an account: its own name and phone are all there is (O3).
+    await expect(
+      page.getByRole("button", { name: "Modifier le nom et le téléphone" }),
+    ).toBeVisible();
     for (let i = 0; i < 3; i += 1) {
       await page.goBack();
       await page.waitForLoadState();
@@ -267,6 +272,7 @@ test.describe("abuse", () => {
     expect(await orders(page)).toBe(0);
 
     await page.goto("/fr/commander/expediteur");
+    await openContact(page);
     await textbox(page, "Téléphone").fill(OTHER_PHONE);
     expect((await draft(page)).verifiedPhone).toBeNull();
     await page.goto("/fr/commander/verification");

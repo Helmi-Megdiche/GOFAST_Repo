@@ -350,7 +350,7 @@ test("CMD-03 R102: a guest verifies the phone by code, the order is placed and t
   ]);
   expect(api.calls("POST /v1/orders").map((c) => c.body?.phone_check_id)).toEqual([CHECK_IDS[0]]);
   // The session of the 201 is used: W16 reads the order, no sign-in.
-  await expect(page.locator("main").getByText(API_RECIPIENT)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Annuler la commande" })).toBeVisible();
   await expect(page).toHaveURL(/\/commander\/confirmation\?n=FG-/);
 });
 
@@ -752,12 +752,13 @@ async function place(page: Page) {
   await validate(page).click();
 }
 
-test("GH-137 CMD-06: W16 on api shows the API's number and recipient name", async ({ page }) => {
+test("GH-137 CMD-06: W16 on api shows the API's number, slip and pickup window", async ({
+  page,
+}) => {
   const api = await fakeApi(page);
   await place(page);
   await created(page, api);
   await expect(card(page).getByText(NUMBER)).toBeVisible();
-  await expect(card(page).getByText(`${API_RECIPIENT} a reçu son lien de suivi`)).toBeVisible();
   // CMD-06: the slip and the pickup window come from the API (08:30Z to 10:30Z, shown in Tunis time).
   const slip = card(page).getByRole("link", { name: "Bon de commande", exact: true });
   await expect(slip).toHaveAttribute("href", `/v1/orders/${ORDER_ID}/slip?lang=fr`);
@@ -1006,7 +1007,8 @@ test("GH-143: another account signs in: the order form is empty", async ({ page 
   api.state.signsIn = me({ account_id: ACCOUNTS.other, user_id: ACCOUNTS.other });
   await signIn(page);
   await expect(page).toHaveURL(/\/fr\/commander\/expediteur$/);
-  await expect(textbox(page, "Votre nom")).toHaveValue("");
+  // The name line is the account's own (O3): the fields of the other person's draft are empty.
+  await expect(page.getByRole("combobox", { name: "Adresse de collecte" })).toHaveValue("");
   expect(await storedDraft(page)).not.toContain("Yasmine K.");
 });
 
@@ -1345,6 +1347,7 @@ test("CMD-10 R202: a guest's order refused for its code creates nothing and asks
   await start(page);
   await toReview(page);
   await page.goto("/fr/commander/service");
+  await page.getByRole("button", { name: "Code promo (facultatif)" }).click();
   await textbox(page, "Code promo (facultatif)").fill("BIENVENUE");
   await page.getByRole("button", { name: "Appliquer" }).click();
   await page.getByRole("button", { name: "Vérifier ma commande" }).click();

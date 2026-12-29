@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { FIRST_CODE, LOCALES, MORNING, VIEWPORTS, checkPage, openForm } from "./helpers";
-import { chooseStandard, fillParcel, start, textbox } from "./flow";
+import { openContact, chooseStandard, fillParcel, start, textbox } from "./flow";
 import { expect, test } from "./texts";
 
 /** C08, C09 and the e-mail screen (ESP-02, CMD-02, R101, R105, R902, T37) on mock data. Fixture values only. */
@@ -380,6 +380,7 @@ test.describe("C08: addresses and recipients (CMD-02)", () => {
     await expect(
       page.getByRole("status").filter({ hasText: "pas encore desservie" }),
     ).toBeVisible();
+    await openContact(page);
     await textbox(page, "Votre nom").fill("Lina M.");
     await textbox(page, "Téléphone").fill(EMPTY_CUSTOMER);
     await page.getByLabel("Créneau de collecte").selectOption({ index: 1 });
@@ -396,6 +397,7 @@ test.describe("C08: addresses and recipients (CMD-02)", () => {
     await textbox(page, "Adresse de collecte").fill("Avenue");
     await page.getByRole("button", { name: "Avenue Habib Bourguiba" }).click();
     await expect(page.getByRole("status").filter({ hasText: /desservie/ })).toBeVisible();
+    await openContact(page);
     await textbox(page, "Votre nom").fill("Sami T.");
     await textbox(page, "Téléphone").fill(CUSTOMER);
     await page.getByLabel("Créneau de collecte").selectOption({ index: 1 });
@@ -436,7 +438,8 @@ test.describe("C08: addresses and recipients (CMD-02)", () => {
       phone: "+21650000000",
       address: { text: "Rue Ibn Khaldoun", confirmed: true },
     });
-    expect(draft.sender.name).toBe("");
+    // The order was placed: only the account's own name fills the new one (O3).
+    expect(draft.sender.address.text).toBe("");
   });
 });
 

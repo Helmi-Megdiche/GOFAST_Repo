@@ -35,6 +35,7 @@ import {
   toReview,
   toService,
   ZONES,
+  openContact,
 } from "./order-api";
 import { finishedOrder, recurringOf } from "./recurring-fakes";
 import { accountApi, INVOICE, openSignedIn, ticket } from "./account-api";
@@ -357,6 +358,7 @@ export const SCREENS: {
       await openOrder(page, code);
       await addressBox(page, "sender", code).fill("Route de Test");
       await delegation(page, code).selectOption(ZONES.outside);
+      await openContact(page, code);
       await field(page, "name").fill("Amel B.");
       await next(page).click();
       await expect(main(page)).toContainText(text(code).order.outOfZone.textApp);

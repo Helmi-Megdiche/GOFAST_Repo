@@ -3732,9 +3732,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.invitation.email` | البريد الإلكتروني | E-mail | [ ] |
 | `backoffice.invitation.errors.codeInvalid` | هذا الرمز غير مقبول. أدخل الرمز المعروض الآن المكوّن من 6 أرقام. | Ce code n'est pas accepté. Saisissez le code à 6 chiffres affiché maintenant. | [ ] |
 | `backoffice.invitation.errors.gone` | لم يعد هذا الرابط يعمل. إن كنت قد أنهيت للتو، سجّل الدخول. وإلا فاطلب رابطًا جديدًا من مسؤول. | Ce lien ne fonctionne plus. Si vous venez de terminer, connectez-vous. Sinon, demandez un nouveau lien à un administrateur. | [ ] |
-| `backoffice.invitation.errors.mismatch` | كلمتا السر مختلفتان. | Les deux mots de passe sont différents. | [ ] |
+| `backoffice.invitation.errors.mismatch` | كلمتا المرور مختلفتان. | Les deux mots de passe sont différents. | [ ] |
 | `backoffice.invitation.errors.passwordTooShort` | كلمة المرور قصيرة جدًا. | Ce mot de passe est trop court. | [ ] |
-| `backoffice.invitation.errors.required` | أدخل كلمة سر. | Saisissez un mot de passe. | [ ] |
+| `backoffice.invitation.errors.required` | أدخل كلمة المرور. | Saisissez un mot de passe. | [ ] |
 | `backoffice.invitation.errors.retry` | أعد المحاولة | Réessayer | [ ] |
 | `backoffice.invitation.errors.unavailable` | الخدمة لا تستجيب. | Le service ne répond pas. | [ ] |
 | `backoffice.invitation.errors.wait` | محاولات كثيرة. أعد المحاولة بعد {seconds} ث. | Trop d'essais. Réessayez dans {seconds} s. | [ ] |
@@ -8457,7 +8457,6 @@ native-speaker review before release (CLAUDE.md).
 | `order.confirmation.slipExample` | وصل الطلب (مثال) | Bon de commande (exemple) | [ ] |
 | `order.confirmation.steps.checking` | نراجع طلبك | Nous vérifions votre commande | [ ] |
 | `order.confirmation.steps.pickup` | يأتي سائق إلى عنوانك يوم <date></date>، بين <start></start> و<end></end> | Un livreur vient à votre adresse le <date></date>, entre <start></start> et <end></end> | [ ] |
-| `order.confirmation.steps.recipientSms` | تلقى {name} رابط التتبع برسالة نصية | {name} a reçu son lien de suivi par SMS | [ ] |
 | `order.confirmation.title` | تم تسجيل طلبك. | Votre commande est enregistrée. | [ ] |
 | `order.confirmation.track` | تتبع توصيلي | Suivre ma livraison | [ ] |
 | `order.outOfZone.change` | تغيير العنوان | Changer l'adresse | [ ] |
@@ -8618,6 +8617,7 @@ native-speaker review before release (CLAUDE.md).
 | `order.saved.placeholder` | اختيار من دفتر عناويني | Choisir dans mon carnet | [ ] |
 | `order.saved.recipientLabel` | مستلم محفوظ | Destinataire enregistré | [ ] |
 | `order.sender.address` | عنوان الاستلام | Adresse de collecte | [ ] |
+| `order.sender.editContact` | تغيير الاسم ورقم الهاتف | Modifier le nom et le téléphone | [ ] |
 | `order.sender.landmark` | معلم قريب (اختياري) | Point de repère (facultatif) | [ ] |
 | `order.sender.name` | اسمك | Votre nom | [ ] |
 | `order.sender.phone` | الهاتف | Téléphone | [ ] |
