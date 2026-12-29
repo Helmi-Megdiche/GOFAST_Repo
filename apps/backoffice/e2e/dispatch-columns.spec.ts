@@ -628,31 +628,143 @@ for (const view of ["columns", null] as const) {
   }
 }
 
-test("BO-07 A06 the order leaves the queue under a lost answer: the error moves to the notice", async ({
-  page,
-}) => {
-  const sockets: WebSocketRoute[] = [];
-  await page.routeWebSocket("**/v1/live", (ws) => void sockets.push(ws));
-  let items = [ITEM_1, ITEM_2];
-  await setup(page, { queue: () => ok(queue(items)), assign: () => "abort" });
+for (const [change, after] of [
+  ["leaves the queue", [ITEM_2]],
+  ["changes leg", [{ ...ITEM_1, leg: "delivery" as const }, ITEM_2]],
+] as const) {
+  test(`BO-07 A06 the order ${change} under a lost answer: the step closes, the notice says which`, async ({
+    page,
+  }) => {
+    const sockets: WebSocketRoute[] = [];
+    await page.routeWebSocket("**/v1/live", (ws) => void sockets.push(ws));
+    let items = [ITEM_1, ITEM_2];
+    await setup(page, { queue: () => ok(queue(items)), assign: () => "abort" });
+    await page.goto(`/fr/dispatch?order=${ORD_1}`);
+    await expect.poll(() => sockets.length).toBeGreaterThan(0);
+    const at = "2026-12-18T10:00:00Z";
+    sockets.at(-1)!.send(JSON.stringify({ type: "ready", at, heartbeat_seconds: 25 }));
+    await page.getByRole("button", { name: "Proposer à Sami T." }).click();
+    await page.getByRole("button", { name: fr.confirm.confirm }).click();
+    const step = page.getByRole("region", { name: fr.confirm.titleOffer });
+    await expect(step).toContainText(fr.refusals.unavailable);
+    items = [...after];
+    sockets.at(-1)!.send(
+      JSON.stringify({
+        type: "event",
+        id: "00000000-0000-4000-8000-000000000001",
+        name: "order.status",
+        at,
+        data: {},
+      }),
+    );
+    await expect(step).toHaveCount(0);
+    await expect(page.locator('main [aria-live="polite"]')).toContainText(fr.refusals.unavailable);
+    await expect(page.locator('main [aria-live="polite"]')).toContainText("FG-7K4M-2QXP");
+  });
+}
+
+const CODE_2 = "FG-3WNA-9TZD";
+/** Order A by its address, then order B by its row: the browser's Back returns to A. */
+const openSecond = async (page: Page, view: "columns" | null) => {
   await page.goto(`/fr/dispatch?order=${ORD_1}`);
-  await expect.poll(() => sockets.length).toBeGreaterThan(0);
-  const at = "2026-12-18T10:00:00Z";
-  sockets.at(-1)!.send(JSON.stringify({ type: "ready", at, heartbeat_seconds: 25 }));
+  await expect(page.getByRole("button", { name: "Proposer à Sami T." })).toBeVisible();
+  if (view) await row(page, CODE_2).click();
+  else
+    await page.getByRole("row").filter({ hasText: CODE_2 }).locator("button[aria-pressed]").click();
+  await expect(page).toHaveURL(new RegExp(`order=${ORD_2}`));
   await page.getByRole("button", { name: "Proposer à Sami T." }).click();
-  await page.getByRole("button", { name: fr.confirm.confirm }).click();
-  const step = page.getByRole("region", { name: fr.confirm.titleOffer });
-  await expect(step).toContainText(fr.refusals.unavailable);
-  items = [ITEM_2];
-  sockets.at(-1)!.send(
-    JSON.stringify({
-      type: "event",
-      id: "00000000-0000-4000-8000-000000000001",
-      name: "order.status",
-      at,
-      data: {},
-    }),
-  );
-  await expect(step).toHaveCount(0);
-  await expect(page.locator('main [aria-live="polite"]')).toContainText(fr.refusals.unavailable);
-});
+};
+const offerStep = (page: Page) => page.getByRole("region", { name: fr.confirm.titleOffer });
+const said = (page: Page) => page.locator('main [aria-live="polite"]');
+const reads = (api: Awaited<ReturnType<typeof fakeApi>>, path: string) =>
+  api.calls.filter((c) => c.method === "GET" && c.path === path).length;
+
+for (const view of ["columns", null] as const) {
+  const name = view ?? "present";
+  test(`BO-07 DR08 A06 ${name} view: Back closes the confirm step of the order it leaves`, async ({
+    page,
+  }) => {
+    const api = await setup(page, {}, view);
+    await openSecond(page, view);
+    await expect(offerStep(page)).toContainText(CODE_2);
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`order=${ORD_1}`));
+    await expect(page.getByRole("button", { name: "Proposer à Sami T." })).toBeEnabled();
+    await expect(offerStep(page)).toHaveCount(0);
+    expect(posts(api)).toEqual([]);
+  });
+
+  test(`BO-07 DR08 A06 ${name} view: Back after a lost answer names the order; its retry keeps the key`, async ({
+    page,
+  }) => {
+    const api = await setup(
+      page,
+      { assign: (n) => (n === 0 ? "abort" : { status: 201, body: assignment(DRV_OK, "app") }) },
+      view,
+    );
+    await openSecond(page, view);
+    await offerStep(page).getByRole("button", { name: fr.confirm.confirm }).click();
+    await expect(offerStep(page)).toContainText(fr.refusals.unavailable);
+    await page.goBack();
+    await expect(offerStep(page)).toHaveCount(0);
+    await expect(said(page)).toContainText(fr.refusals.unavailable);
+    await expect(said(page)).toContainText(CODE_2);
+    await page.goForward();
+    await page.getByRole("button", { name: "Proposer à Sami T." }).click();
+    await offerStep(page).getByRole("button", { name: fr.confirm.retry }).click();
+    await expect(said(page)).toContainText("Offre envoyée");
+    const sent = posts(api);
+    expect(sent).toHaveLength(2);
+    expect(sent[1]?.headers["idempotency-key"]).toBe(sent[0]?.headers["idempotency-key"]);
+    expect(sent[1]?.body).toEqual(sent[0]?.body);
+  });
+
+  for (const outcome of ["lost", "created"] as const) {
+    test(`BO-07 A06 ${name} view: Back while the request runs, the answer (${outcome}) is for the order sent`, async ({
+      page,
+    }) => {
+      const api = await setup(
+        page,
+        {
+          assign: outcome === "lost" ? "abort" : { status: 201, body: assignment(DRV_OK, "app") },
+        },
+        view,
+      );
+      let release = () => {};
+      const held = new Promise<void>((resolve) => (release = resolve));
+      await page.route("**/v1/dispatch/assignments", async (route) => {
+        await held;
+        await route.fallback();
+      });
+      await openSecond(page, view);
+      await offerStep(page).getByRole("button", { name: fr.confirm.confirm }).click();
+      await page.goBack();
+      await expect(page).toHaveURL(new RegExp(`order=${ORD_1}`));
+      await expect(offerStep(page)).toHaveCount(0);
+      release();
+      if (outcome === "lost") {
+        await expect(said(page)).toContainText(fr.refusals.unavailable);
+        await expect(said(page)).toContainText(CODE_2);
+      } else await expect(said(page)).toContainText("Offre envoyée à Sami T.");
+      // The order now on screen is not the one answered: it stays chosen.
+      await expect(page).toHaveURL(new RegExp(`order=${ORD_1}`));
+      expect(posts(api).map((c) => (c.body as { order_id: string }).order_id)).toEqual([ORD_2]);
+    });
+  }
+
+  test(`BO-07 A06 ${name} view: Cancel after a lost answer reads the queue and the drivers again`, async ({
+    page,
+  }) => {
+    const api = await setup(page, { assign: "abort" }, view);
+    await page.goto(`/fr/dispatch?order=${ORD_1}`);
+    await page.getByRole("button", { name: "Proposer à Sami T." }).click();
+    await offerStep(page).getByRole("button", { name: fr.confirm.confirm }).click();
+    await expect(offerStep(page)).toContainText(fr.refusals.unavailable);
+    const queueReads = reads(api, "/v1/dispatch/queue");
+    const driverReads = reads(api, "/v1/dispatch/drivers");
+    await offerStep(page).getByRole("button", { name: fr.confirm.cancel }).click();
+    await expect.poll(() => reads(api, "/v1/dispatch/queue")).toBeGreaterThan(queueReads);
+    await expect.poll(() => reads(api, "/v1/dispatch/drivers")).toBeGreaterThan(driverReads);
+    await expect(offerStep(page)).toHaveCount(0);
+  });
+}

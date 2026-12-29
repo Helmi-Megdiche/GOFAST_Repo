@@ -2,7 +2,6 @@
 
 import { useTranslations } from "next-intl";
 import {
-  Alert,
   Badge,
   Button,
   Card,
@@ -32,6 +31,7 @@ import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { AutoChoicesSection } from "./auto-choices";
 import { AutoDispatchLine, PauseBand } from "./auto-pause";
 import { ColumnsView } from "./columns/columns-view";
+import { NoticeAlert } from "./columns/notice-slot";
 import { ConfirmPanel } from "./confirm-panel";
 import { DriversPanel } from "./drivers-panel";
 import { LazyMapCard } from "./map/lazy-map-card";
@@ -125,7 +125,7 @@ function PresentView({ d }: { d: Dispatch }) {
         aria-live="polite"
         className="outline-offset-2 focus-visible:outline-2"
       >
-        {notice ? <Alert tone={notice.tone}>{notice.text}</Alert> : null}
+        <NoticeAlert notice={notice} />
       </div>
       {answer?.status === "ok" ? (
         <p className="text-sm text-muted">

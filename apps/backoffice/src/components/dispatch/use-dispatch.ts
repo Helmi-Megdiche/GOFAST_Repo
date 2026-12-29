@@ -34,9 +34,12 @@ import { useAutoPause } from "./auto-pause";
 import type { Selection } from "./map/map-card";
 import { useMapData } from "./map/use-map-data";
 
-export type Notice = { tone: "success" | "error"; text: string };
+/** `code`: the order the text is about, when its step is gone. */
+export type Notice = { tone: "success" | "error"; text: string; code?: string };
 /** `cash`: an approval over the ceiling (R304 D8), with the figures it is given on. */
 export type Confirm = { driver: DispatchDriver; via: Via; cash?: DriverCash };
+/** The confirm step belongs to the order and the leg it was opened for. */
+type Step = Confirm & { orderId: string; leg: QueueItem["leg"]; code: string };
 type Attempt = { key: string; body: AssignmentCreate; cash?: DriverCash };
 
 /**
@@ -85,7 +88,7 @@ export function useDispatch() {
 
   // The drivers panel is read again by changing its key after an action.
   const [round, setRound] = useState(0);
-  const [confirm, setConfirm] = useState<Confirm | null>(null);
+  const [confirm, setConfirm] = useState<Step | null>(null);
   const map = useMapData(round);
   // The driver chosen on the map or in the list, under the order selected at that moment. Any change of the order (a row, the browser's
   // Back) drops him, so the map shows that order.
@@ -105,7 +108,7 @@ export function useDispatch() {
   const [notice, setNotice] = useState<Notice | null>(null);
   const noticeRef = useRef<HTMLDivElement>(null);
   // The error that leaves the confirm step open (busy, lost answer): said inside the step, and in the notice if the step goes.
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{ text: string; code: string } | null>(null);
   // The attempts that have no final answer yet, by order, driver and way: the key and the body are kept for the retry (R202).
   const [attempts, setAttempts] = useState<Record<string, Attempt>>({});
 
@@ -130,27 +133,42 @@ export function useDispatch() {
     answer?.status === "ok"
       ? (answer.queue.items.find((i) => i.order_id === filters.order) ?? null)
       : null;
+  // Another order chosen (a row, the browser's Back), or none, closes the step: nothing is sent for an order it was not opened for.
+  // While the queue is being read (`answer` null) there is no row to say so, and nothing can be sent.
+  if (
+    confirm &&
+    (confirm.orderId !== filters.order || (answer !== null && selected?.leg !== confirm.leg))
+  )
+    setConfirm(null);
   // The leg is part of the choice: the delivery of an order is not a retry of its pickup.
-  const attemptId = (c: Confirm) =>
-    `${filters.order}|${selected?.leg}|${c.driver.driver_id}|${c.via}|${c.cash ? "approval" : ""}`;
+  const attemptId = (c: Step) =>
+    `${c.orderId}|${c.leg}|${c.driver.driver_id}|${c.via}|${c.cash ? "approval" : ""}`;
   const pending = confirm ? attempts[attemptId(confirm)] : undefined;
 
   const choose = (driver: DispatchDriver, via: Via, cash?: DriverCash) => {
+    if (!selected) return;
     setNotice(null);
     setFailure(null);
     setReason("");
     setReasonMissing(false);
-    setConfirm({ driver, via, cash });
+    const { order_id: orderId, leg, tracking_number: code } = selected;
+    setConfirm({ driver, via, cash, orderId, leg, code });
   };
   const cancel = () => {
     if (running) return;
     setConfirm(null);
     setFailure(null);
+    // The request may have been done: show what the server has now.
+    if (pending) {
+      setRound((n) => n + 1);
+      reload();
+    }
   };
 
   const send = async () => {
-    if (!confirm || !filters.order || !selected || running) return;
-    const { leg } = selected;
+    if (!confirm || !selected || running) return;
+    // All that follows is about the order the step was opened for, whatever is on screen when the answer comes.
+    const { orderId, leg, code } = confirm;
     const id = attemptId(confirm);
     let attempt = attempts[id];
     if (!attempt) {
@@ -162,7 +180,7 @@ export function useDispatch() {
       attempt = {
         key: crypto.randomUUID(),
         body: assignBody({
-          orderId: filters.order,
+          orderId,
           driverId: confirm.driver.driver_id,
           via: confirm.via,
           reason,
@@ -204,13 +222,14 @@ export function useDispatch() {
       if (isFinal(result)) setNotice({ tone: "error", text });
       else {
         setNotice(null);
-        setFailure(text);
+        setFailure({ text, code });
       }
     }
     if (isFinal(result)) {
       // The order may have moved: read the queue and the drivers again, whatever the answer.
       setConfirm(null);
-      if (result.status === "created") go(select(current(), null), true);
+      if (result.status === "created" && current().order === orderId)
+        go(select(current(), null), true);
       setRound((n) => n + 1);
       reload();
     }
@@ -226,13 +245,13 @@ export function useDispatch() {
       : reload();
   const refreshAll = () => {
     setNotice(null);
-    setFailure(null);
+    // With the step open the error stays: the read may take the order away, and the notice then says it.
+    if (!confirm) setFailure(null);
     reload();
     setRound((n) => n + 1);
   };
   const selectOrder = (orderId: string) => {
     setConfirm(null);
-    setFailure(null);
     chooseDriver(null);
     go(select(filters, orderId));
   };
@@ -279,9 +298,8 @@ export function useDispatch() {
     send,
     // The step is drawn for an open confirm on an order of the queue; without it the error has only the notice.
     notice:
-      notice ??
-      (failure && !(confirm && selected) ? { tone: "error" as const, text: failure } : null),
-    failure,
+      notice ?? (failure && !(confirm && selected) ? { tone: "error" as const, ...failure } : null),
+    failure: failure?.text ?? null,
     noticeRef,
     offerOutcome,
   };
