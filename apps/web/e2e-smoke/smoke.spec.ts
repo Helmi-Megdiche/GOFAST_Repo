@@ -22,6 +22,7 @@ import {
   signInThroughPage,
   fillZones,
   fillOrder,
+  fillSenderName,
   placeMerchantOrder,
   type Order,
   type Quote,
@@ -969,7 +970,7 @@ test("SMK-17 CMD-02 R201 R209: an order with two pins under 100 DT is confirmed 
 
   await openForm(page, "/fr/commander/expediteur");
   await pinAddress(page, fr.order.sender.address, "12 rue des Orangers", FROM_ZONE);
-  await page.getByRole("textbox", { name: fr.order.sender.name, exact: true }).fill("Yasmine K.");
+  await fillSenderName(page, "Yasmine K.");
   await page
     .getByRole("textbox", { name: fr.order.sender.phone, exact: true })
     .fill(typed(seed.phone));
