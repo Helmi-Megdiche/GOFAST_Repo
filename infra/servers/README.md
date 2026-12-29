@@ -49,13 +49,13 @@ Then add it at https://github.com/settings/keys ("New SSH key", type "Authentica
 
 ## 3. Set up each server
 
-The repo is private, so copy the script from a clone, from your PC:
+Copy the script from a clone, from your PC:
 
 ```bash
-scp infra/servers/setup.sh root@<server-ip>:/root/
+scp infra/servers/setup.sh infra/servers/deploy.sh root@<server-ip>:/root/
 ssh root@<server-ip>
 less /root/setup.sh                             # read it first
-TEAM="Helmi-Megdiche AlaaSalem12" bash /root/setup.sh
+DEPLOY_PUBKEY="ssh-ed25519 AAAA... ci" bash /root/setup.sh   # the CI public key, see "CI deploy to staging"
 ```
 
 Keep the root session open, then log in from another terminal as your user (`ssh <login-in-lowercase>@<server-ip>`, for example `ssh helmi-megdiche@...`). Close the root session only after that works: root login and the image's default user (`ubuntu`) are turned off.
@@ -67,6 +67,8 @@ What the script does:
 - `ufw`: incoming traffic denied except SSH, 80 and 443;
 - `unattended-upgrades` on (security updates every day);
 - Docker Engine and the Docker Compose plugin from Docker's apt repository; the team is in the `docker` group.
+
+Without `TEAM` it sets up the two engineers, and skips a login that `offboard.sh` removed; `TEAM="login login"` replaces that list and brings a removed login back.
 
 It ends with a check list and stops with an error if one item fails. It can be run again, for example to refresh keys after someone adds one on GitHub.
 
@@ -254,9 +256,9 @@ Scripts in `infra/proof/backup/`, run **on the staging host as root**, fake data
 
 **Set up the host once** (after `setup.sh` and the database setup above):
 
-1. Run `setup.sh` with the CI public key: `sudo TEAM="..." DEPLOY_PUBKEY="ssh-ed25519 AAAA... ci" bash setup.sh`. The script refuses anything that is not one plain `ssh-ed25519` line. Generate the pair on your PC (`ssh-keygen -t ed25519 -C ci -N ""`), give the server the `.pub` only, put the private file in the `STAGING_SSH_KEY` secret, then delete it from your PC.
+1. Run `setup.sh` with the CI public key: `sudo DEPLOY_PUBKEY="ssh-ed25519 AAAA... ci" bash setup.sh`. The script refuses anything that is not one plain `ssh-ed25519` line. Generate the pair on your PC (`ssh-keygen -t ed25519 -C ci -N ""`), give the server the `.pub` only, put the private file in the `STAGING_SSH_KEY` secret, then delete it from your PC.
 2. Fill `/opt/gofast/deploy.env` (root:deploy 640): `GHCR_OWNER` (lowercase owner), `GHCR_USER` (login the pull token belongs to), `REPO_URL` (https URL of the repo), `IMAGE_PREFIX` (the value of the repository variable of that name, step 4). Read as data, never sourced.
-3. Create `/opt/gofast/secrets/staging.env` (the compose env file for staging, see `infra/compose/README.md`; it must set `WAF_ENGINE` to `DetectionOnly` or `On`: compose has no default and the stack does not start without it) and `/opt/gofast/secrets/staging-basic-password` (the staging basic-auth password in clear, one line: the health check logs in with it; the file is root:deploy 640, in a 750 directory). Fake data only on staging. For the two apps: `DRIVER_DOMAIN` (required: the driver app's host, no scheme, not `STAGING_DOMAIN`), `BACKOFFICE_DOMAIN=localhost:18444` (required while there is no VPN: any other value stops the deploy; with it, see "The VPN of the back office"), and optionally `BACKOFFICE_PORT` (default 18444; if you change it, change `BACKOFFICE_DOMAIN` with it). **DNS:** the driver host needs its own record pointing to the same server as the site; Let's Encrypt then gives it its certificate (ports 80 and 443). For audience measurement (FE-09, optional): `MATOMO_DB_ROOT_PASSWORD`, `MATOMO_DATABASE_USERNAME`, `MATOMO_DATABASE_PASSWORD` and `MATOMO_DATABASE_DBNAME`, all four or none, and `MATOMO_PORT` (default 18081, not a port of the site or the back office). With them `deploy.sh` also starts Matomo, and a Matomo that fails is only a warning (`infra/compose/README.md`, "Audience measurement"). Any value that holds a `$` needs single quotes: compose would cut it and print a part of it, so `deploy.sh` refuses it. For the same reason choose passwords without a `'`: single quotes cannot hold one.
+3. Create `/opt/gofast/secrets/staging.env` (the compose env file for staging, see `infra/compose/README.md`; it must set `WAF_ENGINE` to `DetectionOnly` or `On`: compose has no default and the stack does not start without it, and `APP_ENV`, `development` or `production`: `deploy.sh` refuses any other value or none) and `/opt/gofast/secrets/staging-basic-password` (the staging basic-auth password in clear, one line: the health check logs in with it; the file is root:deploy 640, in a 750 directory). Fake data only on staging. For the two apps: `DRIVER_DOMAIN` (required: the driver app's host, no scheme, not `STAGING_DOMAIN`), `BACKOFFICE_DOMAIN=localhost:18444` (required while there is no VPN: any other value stops the deploy; with it, see "The VPN of the back office"), and optionally `BACKOFFICE_PORT` (default 18444; if you change it, change `BACKOFFICE_DOMAIN` with it). **DNS:** the driver host needs its own record pointing to the same server as the site; Let's Encrypt then gives it its certificate (ports 80 and 443). For audience measurement (FE-09, optional): `MATOMO_DB_ROOT_PASSWORD`, `MATOMO_DATABASE_USERNAME`, `MATOMO_DATABASE_PASSWORD` and `MATOMO_DATABASE_DBNAME`, all four or none, and `MATOMO_PORT` (default 18081, not a port of the site or the back office). With them `deploy.sh` also starts Matomo, and a Matomo that fails is only a warning (`infra/compose/README.md`, "Audience measurement"). Any value that holds a `$` needs single quotes: compose would cut it and print a part of it, so `deploy.sh` refuses it. For the same reason choose passwords without a `'`: single quotes cannot hold one.
 4. Put the GHCR pull token in `/opt/gofast/secrets/ghcr-token` (root:deploy 640): a classic personal access token with `read:packages` only, from an account that can read the images.
    **The five images must be private, and GitHub never makes a public package private again.** The first ones (`gofast-api`, `gofast-web`, `gofast-caddy`, `gofast-backoffice`, `gofast-driver`) went public at their first push, so they stay public until they are deleted. The deploy refuses public images. Create private ones once, by hand, under another prefix (here `apex`):
    1. On a PC with Docker, sign in with a classic token that has `write:packages`: `docker login ghcr.io -u <login>` (the token is typed at the prompt).
@@ -333,7 +335,7 @@ sudo DRY_RUN=1 bash offboard.sh <github-login>   # list what would be done
 sudo bash offboard.sh <github-login>             # do it, then list what remains for that name
 ```
 
-Run it as root on every server. It ends the person's sessions, lists their VPN devices (remove them with `vpn.sh remove`), deletes the account with its home directory (so `authorized_keys` goes too), removes a sudoers file naming them (the shared `gofast-admins` group file stays), and lists what remains: group memberships, mail, crontab, files owned by the old uid, mentions under `/etc/ssh`, `/etc/sudoers.d` and `/opt/gofast`. Files it finds elsewhere are listed, never deleted. It can be run again: a second run says there is no account. It refuses `root`, your own login and anything that is not a plain login. A sudoers file is deleted only when every non-comment line names that person; a file that also names someone else is left alone and flagged (`!! <file> names <user> with others: edit with visudo`, counted as left). The leftover search skips `/var/lib/docker` and `/var/lib/containerd` (container volumes use their own uids) and says so. Rotate any secret the person could read; the script cannot do that.
+Run it as root on every server. It records the login in `/etc/gofast/offboarded`, so that a later `setup.sh` leaves the person out unless `TEAM` names them. It ends the person's sessions, lists their VPN devices (remove them with `vpn.sh remove`), deletes the account with its home directory (so `authorized_keys` goes too), removes a sudoers file naming them (the shared `gofast-admins` group file stays), and lists what remains: group memberships, mail, crontab, files owned by the old uid, mentions under `/etc/ssh`, `/etc/sudoers.d` and `/opt/gofast`. Files it finds elsewhere are listed, never deleted. It can be run again: a second run says there is no account. It refuses `root`, your own login and anything that is not a plain login. A sudoers file is deleted only when every non-comment line names that person; a file that also names someone else is left alone and flagged (`!! <file> names <user> with others: edit with visudo`, counted as left). The leftover search skips `/var/lib/docker` and `/var/lib/containerd` (container volumes use their own uids) and says so. Rotate any secret the person could read; the script cannot do that.
 
 **A removed uid can be given to the next new account.** So any file the script lists as owned by the old uid must be deleted or re-owned before you add someone, or the new person inherits it.
 

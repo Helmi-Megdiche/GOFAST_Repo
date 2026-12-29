@@ -3,7 +3,11 @@ import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../app.ts";
 import { Db } from "../db/index.ts";
-import { StagingController, StagingService } from "../driver/staging.controller.ts";
+import {
+  refuseStagingSwitch,
+  StagingController,
+  StagingService,
+} from "../driver/staging.controller.ts";
 import { stagingEnrol, startTestDb, type TestDb } from "./harness.ts";
 
 // GH-205 T-sim S1 (Helmi, 15 Dec): GET /v1/staging reports the database-level switch fastgo.staging_enrol, read by the app login
@@ -46,6 +50,18 @@ describe("GH-205 S1: GET /v1/staging", () => {
     expect(await get()).toEqual({ status: 200, body: { staging_enrol: true } });
     await stagingEnrol(testDb.superClient, false);
     expect(await get()).toEqual({ status: 200, body: { staging_enrol: false } });
+  });
+
+  it("GH-736: a production start is refused while the setting is on", async () => {
+    await stagingEnrol(testDb.superClient);
+    try {
+      await expect(refuseStagingSwitch("production", new StagingService(db))).rejects.toThrow(
+        /staging_enrol is on/,
+      );
+    } finally {
+      await stagingEnrol(testDb.superClient, false);
+    }
+    await refuseStagingSwitch("production", new StagingService(db));
   });
 
   it("a session SET on the app's own connection does not make it true (the catalog is read, not current_setting)", async () => {

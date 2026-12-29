@@ -5,7 +5,8 @@
 # Usage: sudo bash offboard.sh <github-login>      (the TEAM name; the Linux user is its lowercase form)
 #        sudo DRY_RUN=1 bash offboard.sh <login>   (only list what would be done)
 #
-# It does, in this order: end the person's sessions and processes, delete the account with its home
+# It does, in this order: record the login in /etc/gofast/offboarded (setup.sh then skips it unless TEAM names it),
+# end the person's sessions and processes, delete the account with its home
 # directory (that removes ~/.ssh/authorized_keys), delete a sudoers file or line naming them, then list
 # what remains on the server for that name. Files owned elsewhere are listed, never deleted.
 # Taking a name out of TEAM in setup.sh does NOT remove the account: run this script.
@@ -26,6 +27,20 @@ case "$user" in root|ubuntu|daemon|bin|sys|nobody) die "refusing to remove syste
 run() { if [ -n "${DRY_RUN:-}" ]; then say "would: $*"; else "$@"; fi; }
 changed=0
 uid=""
+
+# GH-736: first, and also for an account already gone, so that setup.sh does not put the person back.
+record=/etc/gofast/offboarded
+if ! grep -qxF -- "$user" "$record" 2> /dev/null; then
+  if [ -n "${DRY_RUN:-}" ]; then
+    say "would: record $user in $record"
+  else
+    say "== record $user in $record"
+    install -d -m 755 -o root -g root "${record%/*}"
+    printf '%s\n' "$user" >> "$record"
+    chmod 644 "$record"
+    changed=1
+  fi
+fi
 
 if id "$user" >/dev/null 2>&1; then
   uid=$(id -u "$user")

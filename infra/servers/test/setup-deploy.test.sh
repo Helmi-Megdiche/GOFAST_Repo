@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2016  # the single-quoted bash -c bodies are meant to expand in the child shell
-# Tests for the "deploy user" block of infra/servers/setup.sh (#14 PR 4).
+# Tests for the "deploy user" block of infra/servers/setup.sh (#14 PR 4), and for its "team list" block with offboard.sh
+# (GH-736): a removed person stays removed.
 # It changes users and /opt/gofast, so it must run as root in a throwaway Linux, never on a real host:
 #   docker run --rm -v "$PWD/infra/servers:/s:ro" ubuntu:24.04 bash /s/test/setup-deploy.test.sh
 # RV-12: it is also run against broken copies of the block (twins); each must make it fail.
@@ -155,6 +156,53 @@ mutate() { # marker, replacement, in, out
   done < "$3"; [ "$n" -ge 1 ]
 }
 
+# ---- GH-736: offboard.sh records the removed login, and the team list of setup.sh reads the record. Fake logins.
+REC=/etc/gofast/offboarded
+team() { OUT=$(TEAM_BLOCK="$1" bash -c 'set -euo pipefail; . "$TEAM_BLOCK"; team_list "$@"' _ "$2" "$3" "$REC" 2> "$TMP/team.err"); RC=$?; ERR=$(cat "$TMP/team.err"); }
+offboard() { OUT=$(bash "$OFFBOARD" "$@" 2>&1); RC=$?; }
+
+team_suite() { # block file
+  local b="$1"
+  rm -rf /etc/gofast; userdel -r test-person >/dev/null 2>&1
+  team "$b" "Test-Person Other-One" ""
+  check "team: no record, every login" test "$RC:$OUT" = "0:Test-Person Other-One"
+
+  useradd --uid 4242 --create-home test-person # a uid of its own: 1001 may own the mounted checkout
+  OUT=$(DRY_RUN=1 bash "$OFFBOARD" Test-Person 2>&1); RC=$?
+  check "offboard DRY_RUN: exit 0, no record" test "$RC" = 0 -a ! -e "$REC"
+  offboard Test-Person
+  check "offboard: the account is gone and the lowercase login recorded" bash -c '! id test-person && [ "$(cat "$1")" = test-person ]' _ "$REC"
+  check "offboard: the record is root's, 644" test "$(mode "$REC")" = "644 root:root"
+  check "offboard: its own record is not listed as something that remains" bash -c 'r=${1#*== remaining}; [[ "$r" == *"clean: nothing left"* && "$r" != *offboarded* ]]' _ "$OUT"
+  offboard TEST-PERSON
+  check "offboard again, account already gone: no duplicate" test "$RC:$(cat "$REC")" = "0:test-person"
+  offboard Never-There
+  check "offboard of an account that was never there records it too" test "$(tr '\n' ' ' < "$REC")" = "test-person never-there "
+
+  team "$b" "Test-Person Other-One" ""
+  check "team by default: a recorded login is left out" test "$RC:$OUT" = "0:Other-One"
+  check "team by default: and a line says so" bash -c '[[ "$1" == *"test-person: removed by offboard.sh, skipped"* ]]' _ "$ERR"
+  check "team by default: the record is kept" grep -qx test-person "$REC"
+  team "$b" "Test-Person" "1"
+  check "team given by name: set up again" test "$RC:$OUT" = "0:Test-Person"
+  check "team given by name: that line leaves the record, the others stay" test "$(cat "$REC")" = never-there
+}
+OFFBOARD="${OFFBOARD_SH:-$SRC/offboard.sh}"
+sed -n '/^# --- team list begin/,/^# --- team list end/p' "$SETUP" > "$TMP/team.sh"
+[ -s "$TMP/team.sh" ] || { echo "FAIL: no team list block (markers) in setup.sh"; exit 1; }
+echo "== team list block and offboard.sh"
+pass=0; fail=0; team_suite "$TMP/team.sh"
+check "setup.sh takes its team from that block, with the record offboard.sh writes" grep -qxF "TEAM=\$(team_list \"\$TEAM\" \"\$TEAM_GIVEN\" $REC)" "$SETUP"
+team_fail=$fail; echo "   $pass ok, $fail failed"
+for t in 'skip|:' 'return|:'; do
+  name=${t%%|*}; repl=${t#*|}
+  if ! mutate "$name" "$repl" "$TMP/team.sh" "$TMP/mut.sh"; then echo "  FAIL twin $name: no marker"; team_fail=$((team_fail+1)); continue; fi
+  pass=0; fail=0; VERBOSE=0; team_suite "$TMP/mut.sh"; VERBOSE=1
+  if [ "$fail" -gt 0 ]; then echo "  ok   twin $name fails the suite as it must ($fail checks failed)"
+  else echo "  FAIL twin $name: the suite still passes"; team_fail=$((team_fail+1)); fi
+done
+
+pass=0; fail=0
 prepare_sshd || { echo "FAIL: could not prepare sshd in the test container (needs apt and network)"; exit 1; }
 extract "$SETUP" "$TMP/real.sh" || { echo "FAIL: no deploy user block (markers) in setup.sh"; exit 1; }
 echo "== deploy user block"
@@ -170,5 +218,5 @@ for t in 'keycheck|:' 'forced|printf "%s\n" "$DEPLOY_PUBKEY" > "$DEPLOY_AK"' 'lo
   if [ "$fail" -gt 0 ]; then echo "  ok   twin $name fails the suite as it must ($fail checks failed)"
   else echo "  FAIL twin $name: the suite still passes"; twin_fail=$((twin_fail+1)); fi
 done
-echo "== result: suite failures $real_fail, twins that did not fail $twin_fail"
-[ "$real_fail" -eq 0 ] && [ "$twin_fail" -eq 0 ]
+echo "== result: suite failures $real_fail, twins that did not fail $twin_fail, team list failures $team_fail"
+[ "$real_fail" -eq 0 ] && [ "$twin_fail" -eq 0 ] && [ "$team_fail" -eq 0 ]

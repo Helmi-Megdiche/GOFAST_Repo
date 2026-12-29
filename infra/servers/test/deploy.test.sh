@@ -32,7 +32,7 @@ check() { # name, then a command that must succeed
 }
 
 staging_env() { # extra lines of staging.env, replacing the file (no argument: no driver host; a later line wins)
-  printf '%s\n' "STAGING_DOMAIN=$DOMAIN" STAGING_USER=gofast HTTPS_PORT=18443 BACKOFFICE_DOMAIN=localhost:18444 "$@" > "$ROOT/secrets/staging.env"
+  printf '%s\n' "STAGING_DOMAIN=$DOMAIN" STAGING_USER=gofast HTTPS_PORT=18443 BACKOFFICE_DOMAIN=localhost:18444 APP_ENV=development "$@" > "$ROOT/secrets/staging.env"
 }
 
 new_env() { # fresh server root, fake bin, empty call log
@@ -355,7 +355,7 @@ vpn_suite() { # script
   new_env; vpn_env; run_deploy "$s" "deploy $A $DA"
   check "VPN: the name of staging.env is not overridden" test -z "$(cat "$T/lastup.bo")"
   # A line compose reads and deploy.sh would not.
-  for v in "export VPN_ADDRESS=0.0.0.0" " VPN_ADDRESS=0.0.0.0" "VPN_ADDRESS =0.0.0.0" "VPN_ADDRESS: 0.0.0.0" "export STAFF_ACCESS=any" "export STAGING_DRIVER_APP=open" "export STAGING_CLIENT_PASS=" "export BACKOFFICE_DOMAIN=$VPN_HOST:443"; do
+  for v in "export VPN_ADDRESS=0.0.0.0" " VPN_ADDRESS=0.0.0.0" "VPN_ADDRESS =0.0.0.0" "VPN_ADDRESS: 0.0.0.0" "export STAFF_ACCESS=any" "export APP_ENV=production" "export STAGING_DRIVER_APP=open" "export STAGING_CLIENT_PASS=" "export BACKOFFICE_DOMAIN=$VPN_HOST:443"; do
     new_env; vpn_env "$v"; refused_env "$s" "staging.env line '$v'" "as KEY=value"
   done
 
@@ -389,6 +389,17 @@ vpn_suite() { # script
     new_env; staging_env "DRIVER_DOMAIN=$DRIVER" "STAFF_ACCESS=$v"; refused_env "$s" "STAFF_ACCESS '$v'" "STAFF_ACCESS"
   done
   new_env; printf 'STAFF_ACCESS=nobody' >> "$ROOT/secrets/staging.env"; refused_env "$s" "STAFF_ACCESS on a last line without a newline" "STAFF_ACCESS"
+
+  for v in development production; do
+    new_env; staging_env "DRIVER_DOMAIN=$DRIVER" "APP_ENV=$v"; run_deploy "$s" "deploy $A $DA"
+    check "APP_ENV=$v: deploys" test "$RC" = 0
+  done
+  for v in "" Production staging test "development " '"production"'; do
+    new_env; staging_env "DRIVER_DOMAIN=$DRIVER" "APP_ENV=$v"; refused_env "$s" "APP_ENV '$v'" "APP_ENV"
+  done
+  new_env; staging_env "DRIVER_DOMAIN=$DRIVER"; sed -i '/^APP_ENV=/d' "$ROOT/secrets/staging.env"
+  refused_env "$s" "staging.env without APP_ENV" "APP_ENV"
+  new_env; printf 'APP_ENV=prod' >> "$ROOT/secrets/staging.env"; refused_env "$s" "APP_ENV on a last line without a newline" "APP_ENV"
 
   for v in closed open; do
     new_env; staging_env "DRIVER_DOMAIN=$DRIVER" "STAGING_DRIVER_APP=$v"; run_deploy "$s" "deploy $A $DA"
@@ -710,6 +721,7 @@ declare -a TWINS=(
   'imageprefix|:'
   'publicimages|:'
   'staffaccess|:'
+  'appenv|:'
   'driverapp|:'
   'clientpass|:'
   'vpnpair|  :'
