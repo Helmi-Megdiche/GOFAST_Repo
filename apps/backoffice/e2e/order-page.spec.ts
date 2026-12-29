@@ -46,6 +46,9 @@ async function open(
   return api;
 }
 
+/** The place held for "Affecter" while the parcels are read. */
+const held = (page: Page) => page.locator("main span.invisible");
+
 /** A collected order with its first parcel in the given state and no driver: only the parcel read says whether it can leave. */
 const collected = (status: "at_depot" | "taken") => ({
   ...ORDER_A,
@@ -79,6 +82,8 @@ test("BO10 R501 a depot parcel with no try left: no Affecter", async ({ page }) 
   const api = await open(page, collected("at_depot"), "logistics", [parcelRead("at_depot", 2)]);
   await expect.poll(() => parcelReads(api).length).toBe(1);
   await expect(page.getByRole("link", { name: /^Appeler le client/ })).toBeVisible();
+  // Once the answer is "no", no place is held for the button.
+  await expect(held(page)).toHaveCount(0);
   await expect(orange(page)).toHaveCount(0);
 });
 
@@ -112,6 +117,7 @@ test("BO10 the page shows before the parcel read, and the button then moves noth
   const slip = page.getByRole("link", { name: /^Bon de la commande/ });
   await expect(slip).toBeVisible();
   await expect(orange(page)).toHaveCount(0);
+  await expect(held(page)).toHaveCount(1);
   const before = await slip.boundingBox();
   release();
   await expect(orange(page)).toHaveText(["Affecter"]);
