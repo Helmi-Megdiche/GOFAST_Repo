@@ -2,13 +2,21 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { sendEach } from "@/lib/alert-groups";
+import { Icon } from "@fastgo/ui";
+import { handledCount, sendEach, type FocusStop } from "@/lib/alert-groups";
 import { updateAlert, type AlertStep, type StaffAlert } from "@/lib/alerts";
 import { ConfirmDialog } from "../confirm-dialog";
 import { useSession } from "../session";
 
 /** What the person confirms: the open alerts of one group as they were then. Those that arrive later are not in it. */
-export type MarkAllTarget = { key: string; name: string; ids: string[]; partial: boolean };
+export type MarkAllTarget = {
+  key: string;
+  name: string;
+  ids: string[];
+  partial: boolean;
+  /** Where the focus can go afterwards, as the page was then: a live read may remove the group meanwhile. */
+  after: FocusStop[];
+};
 
 export type MarkAllResult = {
   target: MarkAllTarget;
@@ -88,5 +96,43 @@ export function MarkAllDialog({
         </div>
       ) : null}
     </ConfirmDialog>
+  );
+}
+
+/**
+ * What to say after a run that stopped: the number marked as a fresh read shows it, or that some may have been when it cannot be
+ * told (an answer lost on the way may still have been saved). `stopped` is false when all of them turn out to be marked.
+ */
+export function useStoppedSentence() {
+  const t = useTranslations("backoffice.alerts.group");
+  return (
+    { target, done, failure }: Pick<MarkAllResult, "target" | "done" | "failure">,
+    fresh: Parameters<typeof handledCount>[2],
+    openOnly: boolean,
+  ): { stopped: boolean; text: string } => {
+    const total = target.ids.length;
+    const marked = handledCount(target.ids, done, fresh, openOnly);
+    if (marked === total) return { stopped: false, text: t("done", { count: total }) };
+    const problem =
+      failure?.status === "refused" && failure.refusal !== "settled"
+        ? failure.refusal
+        : "unavailable";
+    return {
+      stopped: true,
+      text:
+        marked === null
+          ? t(`unsure.${problem}`, { total })
+          : t(`stopped.${problem}`, { done: marked, total }),
+    };
+  };
+}
+
+export function StoppedNotice({ text }: { text: string }) {
+  return (
+    // No role: the status line already says it once.
+    <p className="flex items-start gap-2.5 rounded-lg bg-warning-light px-3.5 py-3 text-sm text-alert-warning">
+      <Icon name="warn" className="mt-px" />
+      <span className="min-w-0 flex-1">{text}</span>
+    </p>
   );
 }

@@ -58,7 +58,7 @@ export function AlertGroup({
   const list = role && group.open.length > 0 ? alertList(group.kind, role) : null;
   const time = () => <DateTime value={group.oldest} style="time" />;
   return (
-    <Card flush data-group={group.key}>
+    <Card flush data-card={group.key} data-group={group.key}>
       <div className="relative flex flex-col gap-3 py-3 ps-4 pe-12 lg:flex-row lg:items-center lg:gap-4 lg:ps-5">
         <h3 className="flex min-w-0 flex-1">
           <button
@@ -69,7 +69,7 @@ export function AlertGroup({
             className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3 text-start outline-none after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2"
           >
             <span
-              className={`flex h-8 min-w-11 shrink-0 items-center justify-center rounded-full px-2 text-sm font-bold ${
+              className={`flex h-8 min-w-10 shrink-0 items-center justify-center rounded-full px-1 text-sm font-bold ${
                 group.open.length > 0 ? family.tint : "bg-fill text-muted"
               }`}
             >
@@ -100,6 +100,7 @@ export function AlertGroup({
                 size="sm"
                 className="h-11"
                 aria-label={t("openListFor", { text: name })}
+                data-control="list"
               >
                 {t("openList")}
               </Button>
@@ -109,9 +110,12 @@ export function AlertGroup({
               variant="ghost"
               className="h-auto! min-h-11 py-1 whitespace-normal!"
               aria-label={t("markAllFor", { text: name })}
+              data-control="mark"
               onClick={onMarkAll}
             >
-              {t("markAll")}
+              {/* Shorter on a phone, so the two buttons hold on one line; the name stays whole. */}
+              <span className="sm:hidden">{t("markAllShort")}</span>
+              <span className="hidden sm:inline">{t("markAll")}</span>
             </Button>
           </div>
         ) : null}

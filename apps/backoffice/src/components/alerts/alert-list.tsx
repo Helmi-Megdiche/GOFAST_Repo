@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Alert, Card, Icon } from "@fastgo/ui";
-import { groupAlerts, stopsAfterAlert, stopsFromGroup, type FocusStop } from "@/lib/alert-groups";
+import { Alert, Card } from "@fastgo/ui";
+import { groupAlerts, stopsAfterAlert, stopsFromGroup } from "@/lib/alert-groups";
 import {
   fetchAlerts,
   updateAlert,
@@ -23,7 +23,14 @@ import { useSession } from "../session";
 import { useAlertCount } from "./alert-count";
 import { AlertDays } from "./alert-days";
 import { AlertRow, useAlertNames } from "./alert-row";
-import { MarkAllDialog, type MarkAllResult, type MarkAllTarget } from "./mark-all";
+import { KeepFocus, usePlannedFocus } from "./keep-focus";
+import {
+  MarkAllDialog,
+  StoppedNotice,
+  useStoppedSentence,
+  type MarkAllResult,
+  type MarkAllTarget,
+} from "./mark-all";
 
 type Ok = Extract<AlertsAnswer, { status: "ok" }>;
 type Problem = AlertRefusal | "unavailable";
@@ -84,7 +91,7 @@ function Loaded({
   state: AlertStateFilter;
   query: AlertsQuery;
   answer: Ok;
-  refresh: () => void;
+  refresh: () => Promise<AlertsAnswer | null>;
   onPage: () => void;
   onGroups: (count: number | null) => void;
 }) {
@@ -95,6 +102,7 @@ function Loaded({
   const role = me && isBackofficeRole(me.role) ? me.role : null;
   const count = useAlertCount();
   const tray = useLiveAlerts();
+  const sentence = useStoppedSentence();
   const paged = usePagedList(answer, async (api, cursor) => {
     const page = await fetchAlerts(api, query, cursor);
     if (page.status === "ok") onPage();
@@ -116,7 +124,7 @@ function Loaded({
   const [problems, setProblems] = useState<Record<string, Problem>>({});
   const [said, setSaid] = useState("");
   const [marking, setMarking] = useState<MarkAllTarget | null>(null);
-  /** Why "mark all" stopped, beside what is left of the group. */
+  // Why "mark all" stopped, beside what is left of the group.
   const [stopped, setStopped] = useState<{ key: string; text: string } | null>(null);
   // More pages: what was read reaches back to the last alert, so only its day can miss some.
   const days = groupAlerts(items, paged.hasMore ? (paged.items.at(-1)?.created_at ?? null) : null);
@@ -127,33 +135,18 @@ function Loaded({
     return () => onGroups(null);
   }, [total, onGroups]);
 
-  // Where the focus goes once the list has changed: the first of these places that is on the page, else the heading.
-  const focus = useRef<FocusStop[] | null>(null);
   const root = useRef<HTMLDivElement>(null);
+  const { planned, plan } = usePlannedFocus(root);
   const latest = useRef({ answer, items, days });
+  // Counts the actions: a stopped run says nothing if another has started since.
+  const acted = useRef(0);
   useEffect(() => {
     latest.current = { answer, items, days };
   });
 
-  useEffect(() => {
-    if (!focus.current) return;
-    const button = focus.current
-      .map((stop) =>
-        root.current?.querySelector<HTMLElement>(
-          "alert" in stop
-            ? `[data-alert="${stop.alert}"] button`
-            : `[data-group="${stop.group}"] button[aria-expanded]`,
-        ),
-      )
-      .find((b) => b);
-    const heading = document.querySelector<HTMLElement>("main h1");
-    heading?.setAttribute("tabindex", "-1");
-    (button ?? heading)?.focus();
-    focus.current = null;
-  });
-
   const step = async (alert: StaffAlert) => {
     const handled = alert.state === "open";
+    acted.current++;
     setBusy((set) => new Set(set).add(alert.id));
     setProblems(({ [alert.id]: _, ...rest }) => rest);
     setSaid("");
@@ -161,14 +154,11 @@ function Loaded({
     const done = await updateAlert(client, alert.id, handled);
     setBusy((set) => new Set([...set].filter((id) => id !== alert.id)));
     if (done.status === "unauthorized") return session.reload();
-    // The row as it now is (null: it no longer exists), shown at once; the focus moves on if the row leaves the list.
+    // The row as it now is (null: gone) shows at once; the focus moves on if the row leaves.
     const show = (next: StaffAlert | null) => {
       const now = latest.current;
       const stays = next !== null && state === "all";
-      focus.current = [
-        ...(stays ? [{ alert: alert.id }] : []),
-        ...stopsAfterAlert(now.days, alert.id),
-      ];
+      plan([...(stays ? [{ alert: alert.id }] : []), ...stopsAfterAlert(now.days, alert.id)]);
       setChanged((c) => ({
         base: now.answer,
         alerts: { ...(c.base === now.answer ? c.alerts : {}), [alert.id]: next },
@@ -189,27 +179,33 @@ function Loaded({
     count.refresh();
   };
 
-  const marked = ({ target, changed: done, done: ids, failure }: MarkAllResult) => {
+  const marked = async ({ target, changed: done, done: ids, failure }: MarkAllResult) => {
     setMarking(null);
     if (failure?.status === "unauthorized") return session.reload();
     const now = latest.current;
-    focus.current = stopsFromGroup(now.days, target.key);
+    plan([...stopsFromGroup(now.days, target.key), ...target.after]);
     setChanged((c) => ({
       base: now.answer,
       alerts: { ...(c.base === now.answer ? c.alerts : {}), ...done },
     }));
     ids.forEach((id) => tray.dismiss(id));
-    if (failure) {
-      const problem =
-        failure.status === "refused" && failure.refusal !== "settled"
-          ? failure.refusal
-          : "unavailable";
-      const text = t(`group.stopped.${problem}`, { done: ids.length, total: target.ids.length });
-      setStopped({ key: target.key, text });
-      setSaid(text);
-    } else setSaid(t("group.done", { count: ids.length }));
-    refresh();
     count.refresh();
+    if (!failure) {
+      setSaid(t("group.done", { count: ids.length }));
+      void refresh();
+      return;
+    }
+    // A lost answer may still have been saved: no number before the list is read again.
+    const mine = ++acted.current;
+    const fresh = await refresh();
+    if (mine !== acted.current) return;
+    const { stopped: why, text } = sentence(
+      { target, done: ids, failure },
+      fresh?.status === "ok" ? fresh : null,
+      query.state === "open",
+    );
+    if (why) setStopped({ key: target.key, text });
+    setSaid(text);
   };
 
   const row = (alert: StaffAlert) => (
@@ -223,13 +219,7 @@ function Loaded({
       onStep={() => void step(alert)}
     />
   );
-  const notice = (text: string) => (
-    // No role: the status line already says it once.
-    <p className="flex items-start gap-2.5 rounded-lg bg-warning-light px-3.5 py-3 text-sm text-alert-warning">
-      <Icon name="warn" className="mt-px" />
-      <span className="min-w-0 flex-1">{text}</span>
-    </p>
-  );
+
   // A refusal whose row left with the new read is still said on screen.
   const lost = [
     ...new Set(
@@ -248,36 +238,45 @@ function Loaded({
           {t(`problem.${problem}`)}
         </Alert>
       ))}
-      {stopped && !groups.some((g) => g.key === stopped.key) ? notice(stopped.text) : null}
-      {items.length === 0 ? (
-        <Card>
-          <p className="text-muted">{t(`empty.${state}`)}</p>
-        </Card>
-      ) : (
-        <AlertDays
-          days={days}
-          role={role}
-          row={row}
-          notice={(key) => (stopped?.key === key ? notice(stopped.text) : null)}
-          onMarkAll={(target) => {
-            setStopped(null);
-            setSaid("");
-            setMarking(target);
-          }}
-        />
-      )}
-      {paged.hasMore ? (
-        <Card flush className="[&>div]:border-t-0">
-          <MoreFooter
-            count={items.length}
-            hasMore={paged.hasMore}
-            busy={paged.busy}
-            failed={paged.failed}
-            onMore={() => void paged.more()}
-          />
-        </Card>
+      {stopped && !groups.some((g) => g.key === stopped.key) ? (
+        <StoppedNotice text={stopped.text} />
       ) : null}
-      <MarkAllDialog target={marking} onClose={() => setMarking(null)} onDone={marked} />
+      <KeepFocus planned={planned}>
+        {items.length === 0 ? (
+          <Card>
+            <p className="text-muted">{t(`empty.${state}`)}</p>
+          </Card>
+        ) : (
+          <AlertDays
+            days={days}
+            role={role}
+            row={row}
+            notice={(key) => (stopped?.key === key ? <StoppedNotice text={stopped.text} /> : null)}
+            onMarkAll={(target) => {
+              acted.current++;
+              setStopped(null);
+              setSaid("");
+              setMarking({ ...target, after: stopsFromGroup(days, target.key) });
+            }}
+          />
+        )}
+        {paged.hasMore ? (
+          <Card flush className="[&>div]:border-t-0">
+            <MoreFooter
+              count={items.length}
+              hasMore={paged.hasMore}
+              busy={paged.busy}
+              failed={paged.failed}
+              onMore={() => void paged.more()}
+            />
+          </Card>
+        ) : null}
+      </KeepFocus>
+      <MarkAllDialog
+        target={marking}
+        onClose={() => setMarking(null)}
+        onDone={(result) => void marked(result)}
+      />
     </div>
   );
 }

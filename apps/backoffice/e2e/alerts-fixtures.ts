@@ -35,10 +35,12 @@ export type AlertStore = {
   refuse: { status: number; body: unknown } | null;
   /** PATCH of this id answers this instead: a refusal, or a cut connection. */
   answers: Record<string, { status: number; body: unknown } | "abort">;
+  /** PATCH of these ids is saved, then the answer is lost. */
+  lost: Set<string>;
 };
 
 export function alertStore(alerts: StaffAlert[] = [], pageSize = 50) {
-  const store: AlertStore = { alerts, pageSize, refuse: null, answers: {} };
+  const store: AlertStore = { alerts, pageSize, refuse: null, answers: {}, lost: new Set() };
   const handler = (call: Call) => {
     if (call.method === "GET" && call.path === "/v1/alerts") {
       const query = new URLSearchParams(call.search);
@@ -70,6 +72,7 @@ export function alertStore(alerts: StaffAlert[] = [], pageSize = 50) {
         handled_at: handled ? NOW : null,
         handled_by: handled ? ME : null,
       });
+      if (store.lost.has(id)) return "abort" as const;
       return { status: 200, body: alert };
     }
     return undefined;

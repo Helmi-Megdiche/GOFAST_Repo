@@ -28,6 +28,32 @@ const many = (count: number, over: Partial<StaffAlert> = {}) =>
     }),
   );
 
+/** A live channel that says something changed, so the list is read again. */
+async function liveList(page: Page) {
+  const sockets: WebSocketRoute[] = [];
+  await page.routeWebSocket("**/v1/live", (ws) => {
+    sockets.push(ws);
+  });
+  let n = 0;
+  return async () => {
+    await expect.poll(() => sockets.length).toBeGreaterThan(0);
+    const send = (frame: unknown) => sockets.at(-1)!.send(JSON.stringify(frame));
+    if (n === 0) send({ type: "ready", at: NOW, heartbeat_seconds: 25 });
+    send({
+      type: "event",
+      id: `00000000-0000-4000-b000-${String(++n).padStart(12, "0")}`,
+      name: "alert.updated",
+      at: NOW,
+      data: { alert_id: "x", state: "open", recipient_role: "agent" },
+    });
+  };
+}
+
+const settle = (alert: StaffAlert) =>
+  Object.assign(alert, { state: "handled", handled_at: NOW, handled_by: null });
+const rowButton = (page: Page, alert: StaffAlert) =>
+  page.locator(`main li[data-alert="${alert.id}"] button`);
+
 async function open(page: Page, alerts: StaffAlert[], role = "agent", pageSize = 50) {
   const { store, handler } = alertStore(alerts, pageSize);
   const api = await fakeApi(page, { me: me(role), handlers: [handler] });
@@ -98,10 +124,12 @@ test("BO8 a group opens to its rows, stays open while live alerts arrive, and sh
   });
   await expect(rows(page).first()).toContainText("FG-ZZZZ-0001");
   await expect(groups(page)).toHaveAttribute("aria-expanded", "true");
+  // The three that were in sight stay, below the new one.
+  await expect(rows(page)).toHaveCount(4);
 
-  await page.getByRole("button", { name: "Voir les 4 autres" }).click();
+  await page.getByRole("button", { name: "Voir les 3 autres" }).click();
   await expect(rows(page)).toHaveCount(7);
-  await expect(rows(page).nth(3).getByRole("button")).toBeFocused();
+  await expect(rows(page).nth(4).getByRole("button")).toBeFocused();
 
   // One row handled: the focus goes to the next row of the group.
   await rows(page).first().getByRole("button").click();
@@ -133,6 +161,122 @@ test("BO8 mark all says how many, shows progress, leaves out what arrives meanwh
   // The group is gone: the focus is on what followed it, not on the alert that arrived since.
   await expect(rows(page).filter({ hasText: "adresse" }).getByRole("button")).toBeFocused();
   expect(api.unexpected).toEqual([]);
+});
+
+test("BO8 a focused single row keeps the focus when a second alert makes it a group", async ({
+  page,
+}) => {
+  const changed = await liveList(page);
+  const [first] = many(1) as [StaffAlert];
+  const { store } = await open(page, [first]);
+  await rowButton(page, first).focus();
+  store.alerts.push(anAlert({ created_at: "2026-12-18T14:20:00Z" }));
+  await changed();
+  await expect(groups(page)).toHaveCount(1);
+  await expect(rowButton(page, first)).toBeFocused();
+});
+
+test("BO8 a focused group head left with one alert gives the focus to its row", async ({
+  page,
+}) => {
+  const changed = await liveList(page);
+  const [older, newer] = many(2) as [StaffAlert, StaffAlert];
+  const { store } = await open(page, [older, newer]);
+  await groups(page).focus();
+  settle(store.alerts.find((a) => a.id === older.id)!);
+  await changed();
+  await expect(groups(page)).toHaveCount(0);
+  await expect(rowButton(page, newer)).toBeFocused();
+});
+
+test("BO8 rows once shown stay shown in an open group", async ({ page }) => {
+  const changed = await liveList(page);
+  const alerts = many(4);
+  const { store } = await open(page, alerts);
+  await groups(page).click();
+  await expect(rows(page)).toHaveCount(4);
+  await rowButton(page, alerts[0]!).focus();
+  store.alerts.push(anAlert({ created_at: "2026-12-18T14:20:00Z" }));
+  await changed();
+  await expect(rows(page)).toHaveCount(5);
+  await expect(rowButton(page, alerts[0]!)).toBeFocused();
+});
+
+test("BO8 a focused row that leaves on live data gives the focus to its group", async ({
+  page,
+}) => {
+  const changed = await liveList(page);
+  const alerts = many(3);
+  const { store } = await open(page, alerts);
+  await groups(page).click();
+  await rowButton(page, alerts[0]!).focus();
+  settle(store.alerts.find((a) => a.id === alerts[0]!.id)!);
+  await changed();
+  await expect(rows(page)).toHaveCount(2);
+  await expect(groups(page)).toBeFocused();
+});
+
+test("BO8 answers lost after the server saved: the number said is the one of a fresh read", async ({
+  page,
+}) => {
+  const alerts = many(12);
+  const { store } = await open(page, alerts);
+  for (const a of [...alerts].reverse().slice(5)) store.lost.add(a.id);
+  await markAll(page).click();
+  await dialog(page).getByRole("button", { name: "Marquer 12 alertes" }).click();
+  await expect(announce(page)).toContainText("Arrêté");
+  const left = store.alerts.filter((a) => a.state === "open").length;
+  expect(left).toBeLessThan(7);
+  await expect(announce(page)).toContainText(`${12 - left} sur 12 marquées`);
+  await expect(groups(page)).toContainText(String(left));
+});
+
+test("BO8 when the list cannot be read again, no number is claimed", async ({ page }) => {
+  const alerts = many(12);
+  const { store } = await open(page, alerts);
+  for (const a of [...alerts].reverse().slice(5)) store.lost.add(a.id);
+  await markAll(page).click();
+  await page.route(
+    (url) => url.pathname === "/v1/alerts",
+    (route) => route.abort("connectionfailed"),
+  );
+  await dialog(page).getByRole("button", { name: "Marquer 12 alertes" }).click();
+  await expect(announce(page)).toContainText(
+    "Certaines des 12 alertes ont peut-être été marquées comme traitées.",
+  );
+  await expect(announce(page)).not.toContainText("sur 12");
+});
+
+test("BO8 a group that leaves during the run hands the focus to what followed it", async ({
+  page,
+}) => {
+  const changed = await liveList(page);
+  const later = anAlert({ kind: "proofFar", rule: "R403" });
+  const { store } = await open(page, [...many(3), later]);
+  await markAll(page).click();
+  const release = await hold(page, (url) => url.pathname.startsWith("/v1/alerts/"));
+  await dialog(page).getByRole("button", { name: "Marquer 3 alertes" }).click();
+  for (const a of store.alerts) if (a.id !== later.id) settle(a);
+  await changed();
+  await expect(groups(page)).toHaveCount(0);
+  release();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(rowButton(page, later)).toBeFocused();
+});
+
+test("BO8 on a phone the two buttons of a group share a line, and texts start on one line", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await open(page, many(2));
+  const list = (await page.getByRole("link", { name: /^Ouvrir la liste : / }).boundingBox())!;
+  const mark = (await markAll(page).boundingBox())!;
+  expect(mark.y).toBe(list.y);
+  await expect(markAll(page)).toHaveText("Tout marquer", { useInnerText: true });
+  await groups(page).click();
+  const title = (await groups(page).locator("span.font-semibold").boundingBox())!;
+  const text = (await rows(page).first().locator("p").first().boundingBox())!;
+  expect(title.x).toBe(text.x);
 });
 
 for (const [name, reply, sentence] of [
@@ -168,7 +312,7 @@ test("BO8 with more pages a count is a minimum, and load more completes it", asy
   await expect(groups(page)).toContainText("5 ou plus, la plus ancienne affichée à 09 h 03");
   await expect(page.getByText("8 alertes à traiter", { exact: true })).toBeVisible();
   await markAll(page).click();
-  await expect(dialog(page)).toContainText("ne sont pas encore chargées");
+  await expect(dialog(page)).toContainText("a peut-être d'autres alertes");
   await dialog(page).getByRole("button", { name: "Annuler" }).click();
   await page.getByRole("button", { name: "Afficher plus" }).click();
   await expect(groups(page)).toContainText("La plus ancienne à 09 h 00");
