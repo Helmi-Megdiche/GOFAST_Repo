@@ -122,7 +122,8 @@ export function OrdersScreen() {
           // Aligned at the top: the hint under the label format must not move the other buttons.
           <div className="flex flex-wrap items-start gap-2">
             {role && canCreateOrder(role) ? (
-              <Button as={Link} href="/commandes/nouvelle" size="sm">
+              // On a phone only: from the desktop width the top bar has it on every page.
+              <Button as={Link} href="/commandes/nouvelle" size="sm" className="md:hidden">
                 {phoneOrder("newOrder")}
               </Button>
             ) : null}

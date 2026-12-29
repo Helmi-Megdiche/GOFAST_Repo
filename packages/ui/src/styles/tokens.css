@@ -72,6 +72,8 @@
   --fg-hero-edge: #2a303c;
   --fg-sidebar: #1b202a; /* back-office navigation (.ad-s) */
   --fg-sidebar-edge: #1b202a;
+  --fg-nav-current: #ffffff; /* the page of the sidebar (A01) */
+  --fg-on-nav-current: #2a303c;
 
   /* ── Navy marks on light surfaces: they turn around in dark ── */
   --fg-selected: #2a303c; /* chosen chip (.chip.on) */
@@ -170,6 +172,8 @@
     --fg-hero-edge: #6b4a2c;
     --fg-sidebar: #141921;
     --fg-sidebar-edge: #343c4a;
+    --fg-nav-current: #f0721e;
+    --fg-on-nav-current: #1b202a;
 
     /* Not orange (A01-Sombre): orange is for the one action of the page (Helmi, 28 Dec 2026). */
     --fg-selected: #343c4a;

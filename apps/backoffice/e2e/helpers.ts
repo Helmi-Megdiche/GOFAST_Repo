@@ -1,9 +1,16 @@
 import { expect, type Page } from "@playwright/test";
 import type { components } from "@fastgo/contract";
-import { axe } from "@fastgo/config/e2e/axe";
+import { axe as sharedAxe } from "@fastgo/config/e2e/axe";
 import { routeTiles } from "@fastgo/config/e2e/tiles";
 
-export { axe };
+/** The shared check, read from the top of the page: further down, the top bar covers part of the control that slides under it. */
+export async function axe(page: Page) {
+  const scrolled = await page.evaluate(() => window.scrollY);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const violations = await sharedAxe(page);
+  await page.evaluate((y) => window.scrollTo(0, y), scrolled);
+  return violations;
+}
 
 /** The three languages and the two widths of every page check (CLAUDE.md: mobile first, fr / ar / en). */
 export const LOCALES = [

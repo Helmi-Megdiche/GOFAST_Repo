@@ -33,7 +33,7 @@ const GROUNDS = ["surface", "page", "fill-subtle"];
 const TEXT: [string, string[]][] = [
   ["ink", [...GROUNDS, "fill", "neutral-light", "orange-light", "orange-tint", "danger-tint"]],
   ["muted", [...GROUNDS, "orange-tint", "danger-tint"]],
-  ["placeholder", ["surface"]],
+  ["placeholder", ["surface", "fill-subtle"]],
   ["orange-dark", [...GROUNDS, "orange-light"]],
   ["success", ["surface", "success-light"]],
   ["warning", ["surface", "warning-light"]],
@@ -48,6 +48,7 @@ const TEXT: [string, string[]][] = [
   ["accent-on-inverse", ["inverse"]],
   ["on-selected", ["selected"]],
   ["white", ["solid", "sidebar"]],
+  ["on-nav-current", ["nav-current"]],
   ["navy-deep", ["orange", "orange-hover"]],
   ["surface", ["ink"]],
   ["google-ink", ["google", "google-hover"]],

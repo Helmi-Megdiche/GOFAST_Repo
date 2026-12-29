@@ -770,7 +770,7 @@ test("R202 R608 A21: after a lost answer a new payment starts only once the list
   await expect(reference).toBeDisabled();
   await expect(form.getByRole("button", { name: "Enregistrer", exact: true })).toBeDisabled();
   // Neither a filter nor Back to one can make it wait for ever.
-  const mode = page.getByLabel("Mode").first();
+  const mode = page.locator("main").getByLabel("Mode").first();
   await expect(mode).toBeDisabled();
   await page.goBack();
   await expect(page).toHaveURL(/mode=check/);

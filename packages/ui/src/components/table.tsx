@@ -109,7 +109,7 @@ export function Th({
       scope="col"
       {...props}
       className={cn(
-        "border-b border-line bg-fill-subtle px-cell-x py-2.5 text-2xs font-semibold whitespace-nowrap text-muted group-data-fits/table:sticky group-data-fits/table:top-0 group-data-fits/table:z-10",
+        "border-b border-line bg-fill-subtle px-cell-x py-2.5 text-2xs font-semibold whitespace-nowrap text-muted group-data-fits/table:sticky group-data-fits/table:top-(--top-bar,0px) group-data-fits/table:z-10",
         alignEnd ? "text-end" : "text-start",
         className,
       )}

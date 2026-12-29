@@ -332,7 +332,7 @@ for (const role of ["agent", "logistics", "customer_service", "cashier"] as cons
     const { asked } = await signIn(page, role);
     await page.goto("/fr/direction");
     await expect(page.locator("main h1")).toHaveText("Accès refusé");
-    await expect(page.locator('a[href="/fr/direction"]')).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Direction", exact: true })).toHaveCount(0);
     expect(asked).toEqual([]);
   });
 }

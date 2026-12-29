@@ -578,7 +578,7 @@ function EditFormScreen({ order, catalog }: { order: OrderDetail; catalog: Catal
         <Card
           as="aside"
           aria-labelledby="eo-price"
-          className="flex flex-col gap-4 lg:sticky lg:top-4"
+          className="flex flex-col gap-4 lg:sticky lg:top-18"
         >
           <h2 id="eo-price" className="text-h4">
             {t("price.title")}

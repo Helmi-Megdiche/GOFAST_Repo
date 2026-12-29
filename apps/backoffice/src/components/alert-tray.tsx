@@ -47,7 +47,7 @@ export function AlertTray() {
   // The live region is always in the page (and visible, just empty) so a screen reader hears what is added; the named list exists only
   // when there is something in it.
   return (
-    <div role="status" className="flex flex-col gap-2">
+    <div role="status" className="flex flex-col gap-2 empty:absolute">
       {alerts.length ? (
         <ul aria-label={t("label")} className="flex flex-col gap-2">
           {alerts.map((alert) => {

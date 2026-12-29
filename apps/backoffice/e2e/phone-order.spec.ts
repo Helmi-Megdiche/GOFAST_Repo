@@ -55,7 +55,7 @@ for (const locale of LOCALES) {
       await checkPage(page, locale);
       // The form open, with the customer found and a price read: every part of the page is on screen.
       await page.locator("input[type=tel]").first().fill(CALLER_PHONE);
-      await page.locator("form").first().getByRole("button").click();
+      await page.locator("main form").first().getByRole("button").click();
       await expect(page.locator("#po-order > fieldset:not([disabled])")).toBeVisible();
       await page.locator("#po-order select").first().selectOption(ZONE_LAC);
       await checkPage(page, locale);
@@ -965,7 +965,7 @@ for (const [locale, discount] of [
       await promoSetup(page);
       await page.goto(`/${locale.code}/commandes/nouvelle`);
       await page.locator("input[type=tel]").first().fill(CALLER_PHONE);
-      await page.locator("form").first().getByRole("button").click();
+      await page.locator("main form").first().getByRole("button").click();
       const fieldset = page.locator("#po-order");
       await expect(fieldset.locator("> fieldset:not([disabled])")).toBeVisible();
       const sections = fieldset.locator("section");
@@ -1365,7 +1365,7 @@ for (const locale of LOCALES) {
       });
       await page.goto(`/${locale.code}/commandes/nouvelle`);
       await page.locator("input[type=tel]").first().fill(CALLER_PHONE);
-      await page.locator("form").first().getByRole("button").click();
+      await page.locator("main form").first().getByRole("button").click();
       const panel = page.locator("#po-customer").locator("xpath=..").locator("form").nth(1);
       await panel.getByRole("button").click();
       await panel.locator("input[inputmode=numeric]").fill("111111");

@@ -11,20 +11,21 @@
   --spacing-cell-x: 0.75rem;
 }
 
+/* The bar that stays at the top (app-shell.tsx): what sticks or takes the focus stays below it. */
+@variant md {
+  :root {
+    --top-bar: 3.5rem;
+    scroll-padding-block-start: 4.5rem;
+  }
+}
+
 /* A06 in three columns (dispatch/columns): from 1200 px the page is as high as the window and each column scrolls alone. */
 @media (min-width: 75rem) {
   main:has([data-dispatch-columns]) {
-    height: 100dvh;
+    flex: none;
+    height: calc(100dvh - var(--top-bar));
     overflow-y: auto;
     gap: 1rem;
-    padding-bottom: 1rem;
-  }
-
-  /* With no live alert, the first line of the head sits beside the bell. */
-  main > [role="status"]:empty + [data-dispatch-columns] {
-    margin-top: -3.25rem;
-  }
-  main > [role="status"]:empty + [data-dispatch-columns] [data-dispatch-head] > :first-child {
-    padding-inline-end: 3.5rem;
+    padding-block: 1rem;
   }
 }

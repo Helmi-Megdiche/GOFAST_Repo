@@ -12,7 +12,7 @@ test.beforeEach(async ({ page }) => {
 
 const bell = (page: Page) =>
   page
-    .locator("main")
+    .locator("header")
     .getByRole("link", { name: /^Alertes/ })
     .first();
 const rows = (page: Page) => page.locator("main li[data-alert]");

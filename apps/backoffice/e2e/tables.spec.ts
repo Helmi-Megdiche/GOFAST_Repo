@@ -72,7 +72,7 @@ for (const locale of LOCALES)
     });
   });
 
-test("DR27 A22 the header stays at the top of the window in a long list", async ({ page }) => {
+test("DR27 A22 the header stays under the top bar in a long list", async ({ page }) => {
   const table = await openCash(page, "fr");
   // As wide as its place: only then can the header stay.
   await expect(page.locator("[data-fits] table")).toBeVisible();
@@ -80,9 +80,12 @@ test("DR27 A22 the header stays at the top of the window in a long list", async 
   const last = table.locator("tbody tr").last();
   await last.evaluate((row) => row.scrollIntoView({ block: "end" }));
   await expect.poll(() => table.evaluate((t) => t.getBoundingClientRect().top)).toBeLessThan(0);
+  const bar = page.locator("header").filter({ has: page.getByRole("link", { name: /^Alertes/ }) });
+  const { y, height } = (await bar.boundingBox())!;
+  expect(y).toBe(0);
   await expect
     .poll(async () => Math.round((await table.locator("th").first().boundingBox())!.y))
-    .toBe(0);
+    .toBe(height);
 });
 
 test("A22 WCAG 2.4.11: a link reached with Shift+Tab is never under the header", async ({
