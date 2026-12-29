@@ -52,10 +52,10 @@ Then add it at https://github.com/settings/keys ("New SSH key", type "Authentica
 Copy the script from a clone, from your PC:
 
 ```bash
-scp infra/servers/setup.sh root@<server-ip>:/root/
+scp infra/servers/setup.sh infra/servers/deploy.sh root@<server-ip>:/root/
 ssh root@<server-ip>
 less /root/setup.sh                             # read it first
-bash /root/setup.sh
+DEPLOY_PUBKEY="ssh-ed25519 AAAA... ci" bash /root/setup.sh   # the CI public key, see "CI deploy to staging"
 ```
 
 Keep the root session open, then log in from another terminal as your user (`ssh <login-in-lowercase>@<server-ip>`, for example `ssh helmi-megdiche@...`). Close the root session only after that works: root login and the image's default user (`ubuntu`) are turned off.
@@ -256,7 +256,7 @@ Scripts in `infra/proof/backup/`, run **on the staging host as root**, fake data
 
 **Set up the host once** (after `setup.sh` and the database setup above):
 
-1. Run `setup.sh` with the CI public key: `sudo TEAM="..." DEPLOY_PUBKEY="ssh-ed25519 AAAA... ci" bash setup.sh`. The script refuses anything that is not one plain `ssh-ed25519` line. Generate the pair on your PC (`ssh-keygen -t ed25519 -C ci -N ""`), give the server the `.pub` only, put the private file in the `STAGING_SSH_KEY` secret, then delete it from your PC.
+1. Run `setup.sh` with the CI public key: `sudo DEPLOY_PUBKEY="ssh-ed25519 AAAA... ci" bash setup.sh`. The script refuses anything that is not one plain `ssh-ed25519` line. Generate the pair on your PC (`ssh-keygen -t ed25519 -C ci -N ""`), give the server the `.pub` only, put the private file in the `STAGING_SSH_KEY` secret, then delete it from your PC.
 2. Fill `/opt/gofast/deploy.env` (root:deploy 640): `GHCR_OWNER` (lowercase owner), `GHCR_USER` (login the pull token belongs to), `REPO_URL` (https URL of the repo), `IMAGE_PREFIX` (the value of the repository variable of that name, step 4). Read as data, never sourced.
 3. Create `/opt/gofast/secrets/staging.env` (the compose env file for staging, see `infra/compose/README.md`; it must set `WAF_ENGINE` to `DetectionOnly` or `On`: compose has no default and the stack does not start without it, and `APP_ENV`, `development` or `production`: `deploy.sh` refuses any other value or none) and `/opt/gofast/secrets/staging-basic-password` (the staging basic-auth password in clear, one line: the health check logs in with it; the file is root:deploy 640, in a 750 directory). Fake data only on staging. For the two apps: `DRIVER_DOMAIN` (required: the driver app's host, no scheme, not `STAGING_DOMAIN`), `BACKOFFICE_DOMAIN=localhost:18444` (required while there is no VPN: any other value stops the deploy; with it, see "The VPN of the back office"), and optionally `BACKOFFICE_PORT` (default 18444; if you change it, change `BACKOFFICE_DOMAIN` with it). **DNS:** the driver host needs its own record pointing to the same server as the site; Let's Encrypt then gives it its certificate (ports 80 and 443). For audience measurement (FE-09, optional): `MATOMO_DB_ROOT_PASSWORD`, `MATOMO_DATABASE_USERNAME`, `MATOMO_DATABASE_PASSWORD` and `MATOMO_DATABASE_DBNAME`, all four or none, and `MATOMO_PORT` (default 18081, not a port of the site or the back office). With them `deploy.sh` also starts Matomo, and a Matomo that fails is only a warning (`infra/compose/README.md`, "Audience measurement"). Any value that holds a `$` needs single quotes: compose would cut it and print a part of it, so `deploy.sh` refuses it. For the same reason choose passwords without a `'`: single quotes cannot hold one.
 4. Put the GHCR pull token in `/opt/gofast/secrets/ghcr-token` (root:deploy 640): a classic personal access token with `read:packages` only, from an account that can read the images.
