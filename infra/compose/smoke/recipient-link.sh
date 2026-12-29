@@ -3,7 +3,7 @@
 # SMS that carries the link is sent by the worker, the database keeps the token's sha256 only and the fake SMS sender
 # logs no text, so a test cannot read it anywhere: this does what the worker does (prepareTrackingSms, apps/api/src/
 # orders/tracking-sms.ts), as the fastgo_worker login. Fake data only, with the guards of sms-code.sh: it refuses to
-# run when the env file or the running api says APP_ENV=production.
+# run when the env file or the running api says NODE_ENV=production.
 # Usage: smoke/recipient-link.sh <order uuid> [env-file]   (prints the token only, exit 1 if the order gave no link)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -15,8 +15,8 @@ if grep -Eq '^[[:space:]]*APP_ENV[[:space:]]*=[[:space:]]*"?production' "$envf";
   echo "recipient-link: refused, APP_ENV=production in $envf" >&2; exit 3
 fi
 dc() { docker compose --env-file "$envf" "$@"; }
-running=$(dc exec -T api printenv APP_ENV 2>/dev/null || true)
-if [ "$running" = production ]; then echo "recipient-link: refused, the running api has APP_ENV=production" >&2; exit 3; fi
+running=$(dc exec -T api printenv NODE_ENV 2>/dev/null || true)
+if [ "$running" = production ]; then echo "recipient-link: refused, the running api has NODE_ENV=production" >&2; exit 3; fi
 pw=$(grep -E '^FASTGO_WORKER_PASSWORD=' "$envf" | cut -d= -f2- || true)
 [ -n "$pw" ] || pw=fake-worker
 # 16 random bytes in 22 base64url characters; only their sha256 goes to the database

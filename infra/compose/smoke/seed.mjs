@@ -193,10 +193,10 @@ function psql(user, sql) {
   );
 }
 
-/** APP_ENV of the running api, "" when docker cannot say. */
+/** NODE_ENV of the running api (compose passes APP_ENV under that name), "" when docker cannot say. */
 function runningApiEnv() {
   try {
-    return run("docker compose exec", "docker", ["compose", "--env-file", envFile, "exec", "-T", "api", "printenv", "APP_ENV"], {
+    return run("docker compose exec", "docker", ["compose", "--env-file", envFile, "exec", "-T", "api", "printenv", "NODE_ENV"], {
       cwd: composeDir,
     }).trim();
   } catch {
@@ -229,7 +229,7 @@ function answered(step, status) {
 /**
  * The guard of both seeds: only the local smoke stack. The env file must say SITE_URL is a localhost origin and that the
  * `setup` compose profile is on (the smoke env has it; the staging example does not, and 127.0.0.1 passes on the staging
- * host), the api address must be local, and APP_ENV must not be production (file or running api).
+ * host), the api address must be local, and the env file must not say APP_ENV=production, nor the running api NODE_ENV=production.
  * `env(key)` reads the env file; `appEnv()` asks the running api. Both are injectable for the tests.
  */
 function assertLocalSmoke(apiBase, env = envValue, appEnv = runningApiEnv) {

@@ -4,11 +4,11 @@
 // https call to Caddy's own certificate (the seed runs through the same door as the browser).
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import https from "node:https";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { after, describe, it } from "node:test";
 
 const SITE = "https://localhost:18443";
@@ -283,6 +283,22 @@ describe("seedStaff (GH-224)", () => {
     await assert.rejects(seedStaff(staffOptions(db, { appEnv: () => "production" })), /APP_ENV=production/);
     await assert.rejects(seedStaff(staffOptions(db, { base: "https://staging.gofast.test" })), /not a local address/);
     assert.equal(db.log.length, 0);
+  });
+
+  // the api container holds NODE_ENV only (compose passes APP_ENV under that name): a stub docker that knows no other name
+  it("refuses when the running api is production, asked for its NODE_ENV", { skip: process.platform === "win32" }, async () => {
+    const stub = join(tmp, "docker");
+    writeFileSync(stub, '#!/bin/sh\ncase "$*" in *"printenv NODE_ENV") echo production ;; *) exit 1 ;; esac\n');
+    chmodSync(stub, 0o755);
+    const path = process.env.PATH;
+    process.env.PATH = `${tmp}${delimiter}${path}`;
+    try {
+      const db = stubDb();
+      await assert.rejects(seedStaff(staffOptions(db, { appEnv: undefined })), /APP_ENV=production/);
+      assert.equal(db.log.length, 0);
+    } finally {
+      process.env.PATH = path;
+    }
   });
 
   const STAGING = { SITE_URL: "https://staging.gofast.test", APP_ENV: "development" };

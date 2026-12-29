@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Prints the latest SMS code waiting in core.outbox for one phone (GH-183, the full-stack smoke job). Fake data only:
-# it refuses to run when the env file or the running api says APP_ENV=production. The worker must not run (start the
+# it refuses to run when the env file or the running api says NODE_ENV=production. The worker must not run (start the
 # stack with `--scale worker=0`), or it closes and empties the row within 2 s (see ../README.md, "Reading the SMS code").
 # Never run it with the worker or a real SMS provider: +21621 is a real Tunisian mobile range.
 # Usage: smoke/sms-code.sh +216XXXXXXXX [purpose] [env-file]   (prints the digits only, exit 1 if no code waits)
@@ -15,8 +15,8 @@ if grep -Eq '^[[:space:]]*APP_ENV[[:space:]]*=[[:space:]]*"?production' "$envf";
   echo "sms-code: refused, APP_ENV=production in $envf" >&2; exit 3
 fi
 dc() { docker compose --env-file "$envf" "$@"; }
-running=$(dc exec -T api printenv APP_ENV 2>/dev/null || true)
-if [ "$running" = production ]; then echo "sms-code: refused, the running api has APP_ENV=production" >&2; exit 3; fi
+running=$(dc exec -T api printenv NODE_ENV 2>/dev/null || true)
+if [ "$running" = production ]; then echo "sms-code: refused, the running api has NODE_ENV=production" >&2; exit 3; fi
 pw=$(grep -E '^FASTGO_WORKER_PASSWORD=' "$envf" | cut -d= -f2- || true)
 [ -n "$pw" ] || pw=fake-worker
 where="topic='sms.code' and processed_at is null and payload->>'phone'='$phone'"
