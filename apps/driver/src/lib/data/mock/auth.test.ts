@@ -17,8 +17,12 @@ const WRONG = SAMI.pin === "0000" ? "1111" : "0000";
 
 const auth = createMockAuthPort();
 
+/** All that is stored, without the random salts (32 hex) and hashes (64 hex) of the PINs: they hold any four digits by chance. */
 function dump(): string {
-  return JSON.stringify(Object.fromEntries(Object.entries(localStorage)));
+  return JSON.stringify(Object.fromEntries(Object.entries(localStorage))).replace(
+    /\b(?:[0-9a-f]{64}|[0-9a-f]{32})\b/g,
+    "",
+  );
 }
 
 beforeEach(() => {
