@@ -3,7 +3,7 @@ import { cn } from "../lib/cn";
 
 /** Centered content column: 1200 px max (fg.css .wrap), 16 px gutters on phones, 24 px from 720 px. */
 export function Container({ className, ...props }: ComponentPropsWithoutRef<"div">) {
-  return <div {...props} className={cn("mx-auto w-full max-w-[1200px] px-4 sm:px-6", className)} />;
+  return <div {...props} className={cn("mx-auto w-full max-w-[75rem] px-4 sm:px-6", className)} />;
 }
 
 export type SectionTone = "default" | "tint" | "dark" | "deep";

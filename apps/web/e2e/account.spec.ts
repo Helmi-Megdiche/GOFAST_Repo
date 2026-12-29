@@ -1076,6 +1076,30 @@ test.describe("WD1, WD5 the spaces on a desktop", () => {
     await expect(nav(page)).toHaveCount(1);
   });
 
+  for (const standard of [20, 24])
+    test(`on a wide screen with a text of ${standard} px the header still keeps its room`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1920, height: 900 });
+      await signInAs(page, CUSTOMER);
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send("Page.setFontSizes", { fontSizes: { standard } });
+      for (const path of ["/fr", "/fr/compte"]) {
+        await page.goto(path);
+        const header = page.locator("header").first();
+        await expect(header.getByRole("navigation").getByRole("list")).toBeVisible();
+        const boxes = await header.evaluate((element) =>
+          [...element.querySelectorAll("a, button")]
+            .filter((control) => control.checkVisibility())
+            .map((control) => control.getBoundingClientRect())
+            .map(({ left, right }) => ({ left, right }))
+            .sort((x, y) => x.left - y.left),
+        );
+        for (const [i, box] of boxes.slice(1).entries())
+          expect(box.left, `${path}, control ${i + 2}`).toBeGreaterThanOrEqual(boxes[i]!.right - 1);
+      }
+    });
+
   test("a short page ends at the bottom of the window with its one line", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 860 });
     await signInAs(page, MERCHANT);
