@@ -259,7 +259,9 @@ test("BO-03 A03 reads again for its own order only, whatever the case of the id,
 
   current = ORDER_CONFIRMED;
   live.send(orderStatus(ID_B.toUpperCase()));
-  await expect(main.getByText("Confirmée").filter({ visible: true }).first()).toBeVisible();
+  await expect(
+    main.getByText("Confirmée", { exact: true }).filter({ visible: true }).first(),
+  ).toBeVisible();
   expect(reads(api, path)).toBe(before + 1);
 
   live.send(parcelStatus(ID_B));
