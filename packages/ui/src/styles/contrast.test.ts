@@ -48,6 +48,7 @@ const TEXT: [string, string[]][] = [
   ["accent-on-inverse", ["inverse"]],
   ["on-selected", ["selected"]],
   ["white", ["solid", "sidebar"]],
+  ["on-nav-current", ["nav-current"]],
   ["navy-deep", ["orange", "orange-hover"]],
   ["surface", ["ink"]],
   ["google-ink", ["google", "google-hover"]],

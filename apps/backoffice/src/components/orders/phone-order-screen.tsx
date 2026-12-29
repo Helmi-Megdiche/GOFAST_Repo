@@ -747,7 +747,7 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
       <Card
         as="aside"
         aria-labelledby="po-price"
-        className="flex flex-col gap-4 lg:sticky lg:top-4"
+        className="flex flex-col gap-4 lg:sticky lg:top-18"
       >
         <h2 id="po-price" className="text-h4">
           {t("price.title")}

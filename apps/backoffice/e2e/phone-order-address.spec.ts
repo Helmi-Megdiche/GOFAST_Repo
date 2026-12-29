@@ -355,7 +355,7 @@ for (const locale of LOCALES) {
       await page.setViewportSize(viewport);
       await start(page, { locale: locale.code });
       await page.locator("input[type=tel]").first().fill("20 123 456");
-      await page.locator("form").first().getByRole("button").click();
+      await page.locator("main form").first().getByRole("button").click();
       await expect(page.locator("#po-order > fieldset:not([disabled])")).toBeVisible();
       const first = page.getByTestId("street-map").first();
       await expect(first).toHaveAttribute("data-ready", "");

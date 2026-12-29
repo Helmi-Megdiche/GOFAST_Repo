@@ -27,7 +27,7 @@ export function NavItem({ as, icon, count, current, className, children, ...rest
         aria-current={current ? "page" : undefined}
         className={cn(
           "flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-white no-underline",
-          "hover:bg-navy-3 aria-[current=page]:bg-orange aria-[current=page]:text-navy-deep",
+          "hover:bg-navy-3 aria-[current=page]:bg-nav-current aria-[current=page]:text-on-nav-current",
           className,
         )}
       >

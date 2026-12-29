@@ -285,7 +285,7 @@ test("GES-09 A07 DR08 RV-39 creates a recurring round, the same key after a lost
   await page.getByLabel(rec.form.time).fill("17:30");
   await button(page, rec.everyDay).click();
   await box(page, rec.days.long["7"]).uncheck();
-  await page.getByRole("searchbox").fill("safa");
+  await page.locator("main").getByRole("searchbox").fill("safa");
   await expect(page.getByRole("checkbox", { name: AMAL.name })).toHaveCount(0);
   await box(page, SAFA.name).check();
   await button(page, rec.form.create).click();

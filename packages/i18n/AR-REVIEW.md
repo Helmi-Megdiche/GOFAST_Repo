@@ -6027,6 +6027,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.shell.language` | اللغة | Langue | [ ] |
 | `backoffice.shell.menu` | القائمة | Menu | [ ] |
 | `backoffice.shell.navLabel` | لوحة الإدارة | Back-office | [ ] |
+| `backoffice.shell.search.all` | البحث برقم أو عميل أو هاتف | Rechercher un numéro, un client, un téléphone | [ ] |
+| `backoffice.shell.search.customers` | البحث بالاسم أو الهاتف | Rechercher par nom ou téléphone | [ ] |
+| `backoffice.shell.search.orders` | البحث برقم الطلب | Rechercher un numéro de commande | [ ] |
 | `backoffice.shell.signOut` | تسجيل الخروج | Se déconnecter | [ ] |
 | `backoffice.shell.user` | الحساب | Compte | [ ] |
 | `backoffice.signIn.busy` | جارٍ تسجيل الدخول… | Connexion en cours… | [ ] |

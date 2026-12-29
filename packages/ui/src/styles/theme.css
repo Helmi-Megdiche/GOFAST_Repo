@@ -149,6 +149,8 @@
   --color-scrim: var(--fg-scrim);
   --color-sidebar: var(--fg-sidebar);
   --color-sidebar-edge: var(--fg-sidebar-edge);
+  --color-nav-current: var(--fg-nav-current);
+  --color-on-nav-current: var(--fg-on-nav-current);
   --color-selected: var(--fg-selected);
   --color-on-selected: var(--fg-on-selected);
   --color-selected-edge: var(--fg-selected-edge);

@@ -2558,6 +2558,11 @@
         "label": "{count, plural, one {Alerts, # to handle} other {Alerts, # to handle}}",
         "over": "<n>99+</n>",
         "none": "Alerts"
+      },
+      "search": {
+        "all": "Search a number, a customer, a phone",
+        "orders": "Search an order number",
+        "customers": "Search by name or phone"
       }
     },
     "orders": {

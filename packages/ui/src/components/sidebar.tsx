@@ -14,7 +14,7 @@ export type SidebarProps = {
   closeLabel: string;
   /** NavGroup elements. */
   children: ReactNode;
-  /** Under the groups: the user menu, sign-out. */
+  /** Under the groups of the drawer: the user menu, sign-out. From the desktop width the top bar of the app has them. */
   footer?: ReactNode;
   className?: string;
 };
@@ -113,7 +113,7 @@ export function Sidebar({
           </button>
         </div>
         <div className="flex flex-1 flex-col gap-1">{children}</div>
-        {footer ? <div className="border-t border-white/15 pt-3">{footer}</div> : null}
+        {footer ? <div className="border-t border-white/15 pt-3 md:hidden">{footer}</div> : null}
       </nav>
     </>
   );
