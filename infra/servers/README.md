@@ -49,13 +49,13 @@ Then add it at https://github.com/settings/keys ("New SSH key", type "Authentica
 
 ## 3. Set up each server
 
-The repo is private, so copy the script from a clone, from your PC:
+Copy the script from a clone, from your PC:
 
 ```bash
 scp infra/servers/setup.sh root@<server-ip>:/root/
 ssh root@<server-ip>
 less /root/setup.sh                             # read it first
-TEAM="Helmi-Megdiche AlaaSalem12" bash /root/setup.sh
+bash /root/setup.sh
 ```
 
 Keep the root session open, then log in from another terminal as your user (`ssh <login-in-lowercase>@<server-ip>`, for example `ssh helmi-megdiche@...`). Close the root session only after that works: root login and the image's default user (`ubuntu`) are turned off.
@@ -67,6 +67,8 @@ What the script does:
 - `ufw`: incoming traffic denied except SSH, 80 and 443;
 - `unattended-upgrades` on (security updates every day);
 - Docker Engine and the Docker Compose plugin from Docker's apt repository; the team is in the `docker` group.
+
+Without `TEAM` it sets up the two engineers, and skips a login that `offboard.sh` removed; `TEAM="login login"` replaces that list and brings a removed login back.
 
 It ends with a check list and stops with an error if one item fails. It can be run again, for example to refresh keys after someone adds one on GitHub.
 
@@ -333,7 +335,7 @@ sudo DRY_RUN=1 bash offboard.sh <github-login>   # list what would be done
 sudo bash offboard.sh <github-login>             # do it, then list what remains for that name
 ```
 
-Run it as root on every server. It ends the person's sessions, lists their VPN devices (remove them with `vpn.sh remove`), deletes the account with its home directory (so `authorized_keys` goes too), removes a sudoers file naming them (the shared `gofast-admins` group file stays), and lists what remains: group memberships, mail, crontab, files owned by the old uid, mentions under `/etc/ssh`, `/etc/sudoers.d` and `/opt/gofast`. Files it finds elsewhere are listed, never deleted. It can be run again: a second run says there is no account. It refuses `root`, your own login and anything that is not a plain login. A sudoers file is deleted only when every non-comment line names that person; a file that also names someone else is left alone and flagged (`!! <file> names <user> with others: edit with visudo`, counted as left). The leftover search skips `/var/lib/docker` and `/var/lib/containerd` (container volumes use their own uids) and says so. Rotate any secret the person could read; the script cannot do that.
+Run it as root on every server. It records the login in `/etc/gofast/offboarded`, so that a later `setup.sh` leaves the person out unless `TEAM` names them. It ends the person's sessions, lists their VPN devices (remove them with `vpn.sh remove`), deletes the account with its home directory (so `authorized_keys` goes too), removes a sudoers file naming them (the shared `gofast-admins` group file stays), and lists what remains: group memberships, mail, crontab, files owned by the old uid, mentions under `/etc/ssh`, `/etc/sudoers.d` and `/opt/gofast`. Files it finds elsewhere are listed, never deleted. It can be run again: a second run says there is no account. It refuses `root`, your own login and anything that is not a plain login. A sudoers file is deleted only when every non-comment line names that person; a file that also names someone else is left alone and flagged (`!! <file> names <user> with others: edit with visudo`, counted as left). The leftover search skips `/var/lib/docker` and `/var/lib/containerd` (container volumes use their own uids) and says so. Rotate any secret the person could read; the script cannot do that.
 
 **A removed uid can be given to the next new account.** So any file the script lists as owned by the old uid must be deleted or re-owned before you add someone, or the new person inherits it.
 

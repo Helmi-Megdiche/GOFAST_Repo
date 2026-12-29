@@ -8,10 +8,12 @@
 #
 #   5. The `deploy` user for CI (#14 PR 4): one forced command, see deploy.sh and README.
 #
-# Usage: sudo TEAM="Helmi-Megdiche AlaaSalem12" DEPLOY_PUBKEY="ssh-ed25519 AAAA... ci" bash setup.sh
+# Usage: sudo DEPLOY_PUBKEY="ssh-ed25519 AAAA... ci" bash setup.sh
+#        TEAM="login login" replaces the default team. A login removed by offboard.sh is set up again only when TEAM names it.
 # Keep a second SSH session open until the final check passes.
 set -euo pipefail
 
+TEAM_GIVEN="${TEAM:+1}"
 TEAM="${TEAM:-Helmi-Megdiche AlaaSalem12}"
 GROUP="gofast-admins"
 SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -23,6 +25,25 @@ die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 # shellcheck source=/dev/null
 . /etc/os-release
 [ "${ID:-}" = "ubuntu" ] || die "written for Ubuntu 24.04 LTS, found ${ID:-unknown}"
+
+# --- team list begin (GH-736)
+# team_list <team> <given: 1 when TEAM came from the command line, else empty> <record of offboard.sh>: prints the logins to set up.
+team_list() {
+  local login user list=""
+  for login in $1; do
+    user=$(printf '%s' "$login" | tr '[:upper:]' '[:lower:]')
+    if grep -qxF -- "$user" "$3" 2> /dev/null; then
+      if [ -z "$2" ]; then
+        printf '  %s: removed by offboard.sh, skipped (name them in TEAM to set them up again)\n' "$user" >&2
+        continue # MUT-skip
+      fi
+      sed -i "/^${user}\$/d" "$3" # MUT-return
+    fi
+    list+="${list:+ }$login"
+  done
+  printf '%s\n' "$list"
+}
+# --- team list end
 
 export DEBIAN_FRONTEND=noninteractive
 
@@ -37,6 +58,7 @@ echo "%$GROUP ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/90-gofast-admins
 chmod 440 /etc/sudoers.d/90-gofast-admins
 visudo -cf /etc/sudoers.d/90-gofast-admins >/dev/null
 
+TEAM=$(team_list "$TEAM" "$TEAM_GIVEN" /etc/gofast/offboarded)
 for login in $TEAM; do
   user=$(printf '%s' "$login" | tr '[:upper:]' '[:lower:]')
   keys=$(curl -fsSL "https://github.com/${login}.keys") || die "cannot fetch keys for $login"
