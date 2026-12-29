@@ -29,8 +29,8 @@ Locale:
   description: R901. French is the default.
 PhoneE164:
   type: string
-  pattern: '^\+216[0-9]{8}$'
-  description: Tunisian phone number in E.164 form.
+  pattern: '^\+216[2-9][0-9]{7}$'
+  description: Tunisian phone number in E.164 form. No number starts with 0 or 1.
   examples: ["+21620123456"]
 TrackingNumber:
   type: string
