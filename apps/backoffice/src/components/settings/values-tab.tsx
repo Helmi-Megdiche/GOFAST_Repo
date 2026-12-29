@@ -28,30 +28,19 @@ async function load(client: Parameters<typeof fetchSettings>[0]) {
 /** A33 "Valeurs en vigueur" (DR34): the settings by subject. There is no Save: a value changes by request and approval. */
 export function ValuesTab({
   version,
-  focus,
-  onFocused,
+  onRead,
   onAsk,
 }: {
   version: number;
-  /** The setting whose line takes the focus when the values are there (the reading removes every line). */
-  focus: string | null;
-  onFocused: () => void;
+  /** False while the values are read, when every line is removed. */
+  onRead: (read: boolean) => void;
   /** Given to admin: each row offers the request. */
   onAsk?: (target: RequestTarget) => void;
 }) {
   const t = useTranslations("backoffice.settings");
   const { answer, reload } = useRead(load, `settings:${version}`);
   const ready = answer?.status === "ok";
-  useEffect(() => {
-    if (!focus || !ready) return;
-    let target = document.querySelector<HTMLElement>(`li[data-setting="${focus}"] button`);
-    if (!target) {
-      target = document.querySelector<HTMLElement>("main h1");
-      target?.setAttribute("tabindex", "-1");
-    }
-    target?.focus();
-    onFocused();
-  }, [focus, ready, onFocused]);
+  useEffect(() => onRead(ready), [ready, onRead]);
   if (answer === null) return <Loading>{t("loading")}</Loading>;
   if (answer.status !== "ok")
     return <ReadError message={t("error")} retry={t("retry")} onRetry={reload} />;
@@ -61,6 +50,7 @@ export function ValuesTab({
       {groupSettings(answer.items).map(({ group, items }) => (
         <Group
           key={group}
+          group={group}
           title={t(`groups.${group}`)}
           note={group in NOTES ? t(NOTES[group as keyof typeof NOTES]) : undefined}
         >
@@ -89,17 +79,25 @@ const NOTES = {
 } as const;
 
 function Group({
+  group,
   title,
   note,
   children,
 }: {
+  group: string;
   title: string;
   note?: string;
   children: React.ReactNode;
 }) {
   const id = useId();
   return (
-    <Card as="section" flush aria-labelledby={id} className="flex min-w-0 flex-col">
+    <Card
+      as="section"
+      flush
+      aria-labelledby={id}
+      data-group={group}
+      className="flex min-w-0 flex-col"
+    >
       <div className="border-b border-line px-5 py-3.5">
         <h2 id={id} className="text-h4">
           {title}

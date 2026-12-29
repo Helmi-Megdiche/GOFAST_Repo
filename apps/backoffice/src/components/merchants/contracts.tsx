@@ -124,6 +124,7 @@ export function ContractTable({
                     <Button
                       size="sm"
                       variant="secondary"
+                      data-focus={`approve:${contract.id}`}
                       aria-label={t("approve.actionOf", { company: contract.company_name })}
                       onClick={() => onApprove(contract)}
                     >
@@ -133,6 +134,7 @@ export function ContractTable({
                     <Button
                       size="sm"
                       variant="ghost"
+                      data-focus={`limit:${contract.id}`}
                       aria-label={t("limit.actionOf", { company: contract.company_name })}
                       onClick={() => onLimit(contract)}
                     >

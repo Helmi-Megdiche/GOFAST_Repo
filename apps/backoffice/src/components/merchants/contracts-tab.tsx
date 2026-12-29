@@ -21,6 +21,7 @@ import { useRead } from "../orders/use-read";
 import { useForbidden } from "../pricing/use-forbidden";
 import { RequestDialog, type RequestTarget } from "../settings/request-dialog";
 import { ApproveDialog, ContractTable, NewContract } from "./contracts";
+import { useFocusBack, type FocusBack } from "../use-focus-back";
 import { ViewChips, useRole } from "./shared";
 
 /** A25 "Contrats clients" (R104, DR14 to DR16): the merchant contracts, newest first, with the status chip in the address. */
@@ -47,6 +48,7 @@ export function ContractsTab({
   const [asking, setAsking] = useState<RequestTarget | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   useForbidden(answer, onForbidden);
+  const focusBack = useFocusBack(answer?.status === "ok");
   if (!role) return null;
   return (
     <div className="flex flex-col gap-3">
@@ -118,6 +120,7 @@ export function ContractsTab({
       <ApproveDialog
         contract={approving}
         onClose={(approved, stale) => {
+          if ((approved || stale) && approving) focusBack(rowButton(`approve:${approving.id}`));
           setApproving(null);
           if (approved) setNotice(t("approve.done"));
           if (approved || stale) {
@@ -129,6 +132,8 @@ export function ContractsTab({
       <RequestDialog
         target={asking}
         onClose={(sent, stale) => {
+          if ((sent || stale) && asking?.contract)
+            focusBack(rowButton(`limit:${asking.contract.id}`));
           setAsking(null);
           if (sent) setNotice(request("done"));
           if (sent || stale) reload();
@@ -137,3 +142,9 @@ export function ContractsTab({
     </div>
   );
 }
+
+/** A button of a line of the list, and the card of that list. */
+const rowButton = (key: string): FocusBack => ({
+  opener: `[data-focus="${key}"]`,
+  card: '[aria-labelledby="contracts-title"]',
+});

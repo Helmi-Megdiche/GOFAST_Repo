@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { LOCALES, checkPage, fakeApi, me } from "./helpers";
+import { hold } from "./held";
 import { merchantApi } from "./merchant-fixtures";
 import { pricingApi } from "./pricing-fixtures";
 import { onToday } from "./today";
@@ -87,3 +88,103 @@ for (const [locale, send, required] of [
     await checkPage(page, locale);
   });
 }
+
+// The list is read again after each of these, so the button that opened the dialog is mounted anew.
+const ask = (page: Page) =>
+  page.getByRole("button", { name: "Demander un changement : Fin de la nuit" });
+const send = async (page: Page) => {
+  await ask(page).click();
+  const dialog = page.getByRole("dialog", { name: "Demander un changement" });
+  await dialog.getByRole("textbox", { name: "Nouvelle valeur (heure, de 0 à 23)" }).fill("6");
+  await dialog.getByRole("button", { name: "Envoyer la demande" }).click();
+  return dialog;
+};
+const refusal = (status: number, code: string) => ({
+  status,
+  body: { error: { code, fields: [], trace_id: "tr-e2e" } },
+});
+
+/** Surcharges as admin, the POST or PATCH answered by `answer` when there is one. */
+async function open(page: Page, answer?: ReturnType<typeof refusal> | "abort") {
+  const api = pricingApi();
+  api.state.actor = "acc-admin";
+  await onToday(page);
+  await fakeApi(page, {
+    me: me("admin"),
+    handlers: [
+      (call) => (answer && call.method !== "GET" ? answer : api.handler(call)),
+      merchantApi().handler,
+    ],
+  });
+  await page.goto("/fr/contrats?onglet=majorations");
+}
+
+test("DR34 A25 after a request is sent, the focus is back on the button that asked", async ({
+  page,
+}) => {
+  await open(page);
+  await expect(await send(page)).toBeHidden();
+  await expect(page.getByText("Demande envoyée.")).toBeVisible();
+  await expect(ask(page)).toBeFocused();
+});
+
+for (const [what, answer] of [
+  ["refused", refusal(422, "RULE_REFUSED")],
+  ["cut", "abort"],
+  ["stale", refusal(409, "STATE_CONFLICT")],
+] as const) {
+  test(`DR34 A25 a request ${what} then "Annuler": the focus is back on the button that asked`, async ({
+    page,
+  }) => {
+    await open(page, answer);
+    const dialog = await send(page);
+    await expect(dialog.getByRole("alert")).toBeVisible();
+    await dialog.getByRole("button", { name: "Annuler" }).click();
+    await expect(ask(page)).toBeFocused();
+  });
+}
+
+test("R207 A25 after a switch, the focus is back on the switch", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Activer : Pluie" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Activer" }).click();
+  await expect(page.getByRole("button", { name: "Désactiver : Pluie" })).toBeFocused();
+});
+
+test("R207 A25 a switch that can no longer be used leaves the focus on its card's title", async ({
+  page,
+}) => {
+  const api = pricingApi();
+  const demand = api.state.surcharges.find((s) => s.code === "demand")!;
+  demand.active = true;
+  await signIn(page, api, "operations");
+  await page.goto("/fr/contrats?onglet=majorations");
+  await page.getByRole("button", { name: "Désactiver : Forte demande" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Désactiver" }).click();
+  await expect(page.getByRole("button", { name: "Activer : Forte demande" })).toBeDisabled();
+  await expect(card(page, "demand").getByRole("heading")).toBeFocused();
+});
+
+test('R207 A25 a switch refused then "Annuler": the focus is back on the switch', async ({
+  page,
+}) => {
+  await open(page, refusal(403, "ACCESS_DENIED"));
+  await page.getByRole("button", { name: "Activer : Pluie" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Activer" }).click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await dialog.getByRole("button", { name: "Annuler" }).click();
+  await expect(page.getByRole("button", { name: "Activer : Pluie" })).toBeFocused();
+});
+
+test("DR34 A25 the focus stays where the person went while the list was read", async ({ page }) => {
+  await open(page);
+  await expect(ask(page)).toBeVisible();
+  const release = await hold(page, (url) => url.pathname === "/v1/surcharges");
+  await send(page);
+  const link = page.getByRole("link", { name: "Voir les demandes" });
+  await link.focus();
+  release();
+  await expect(ask(page)).toBeVisible();
+  await expect(link).toBeFocused();
+});
