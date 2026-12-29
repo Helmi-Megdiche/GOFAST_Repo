@@ -3397,7 +3397,8 @@
         "clusterClose": "Fermer la liste",
         "nameVehicle": "<driver></driver> <muted>· {vehicle}</muted>",
         "show": "Afficher la carte",
-        "hide": "Masquer la carte"
+        "hide": "Masquer la carte",
+        "reload": "Si la carte ne se charge toujours pas, rechargez la page."
       },
       "offers": {
         "title": "Offres sans réponse",

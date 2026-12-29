@@ -51,12 +51,24 @@ export function MapPlaceholder({ fill }: { fill?: boolean }) {
 }
 
 /** The card's own error when its code does not arrive (BO-07: the map fails alone). */
-function MapFailed({ fill, onRetry }: { fill?: boolean; onRetry: () => void }) {
+function MapFailed({
+  fill,
+  again,
+  onRetry,
+}: {
+  fill?: boolean;
+  /** A retry has failed too: the file may be gone (a new release), and only a reload of the page gets the new one. */
+  again: boolean;
+  onRetry: () => void;
+}) {
   const t = useTranslations("backoffice.dispatch.map");
   return (
     <Frame fill={fill}>
       <div className="flex flex-col items-start gap-3 p-4">
-        <Alert tone="error">{t("error")}</Alert>
+        <Alert tone="error">
+          {t("error")}
+          {again ? <span className="mt-1 block">{t("reload")}</span> : null}
+        </Alert>
         <Button size="sm" variant="secondary" onClick={onRetry}>
           {t("retry")}
         </Button>
@@ -96,7 +108,10 @@ export function LazyMapCard(props: ComponentProps<typeof MapCard>) {
   const [attempt, setAttempt] = useState(() => ({ Map: loadChunk(), n: 0 }));
   const retry = () => setAttempt(({ n }) => ({ Map: loadChunk(), n: n + 1 }));
   return (
-    <Boundary key={attempt.n} fallback={<MapFailed fill={props.fill} onRetry={retry} />}>
+    <Boundary
+      key={attempt.n}
+      fallback={<MapFailed fill={props.fill} again={attempt.n > 0} onRetry={retry} />}
+    >
       <Suspense fallback={<MapPlaceholder fill={props.fill} />}>
         <attempt.Map {...props} />
       </Suspense>

@@ -3397,7 +3397,8 @@
         "clusterClose": "إغلاق القائمة",
         "nameVehicle": "<driver></driver> <muted>· {vehicle}</muted>",
         "show": "عرض الخريطة",
-        "hide": "إخفاء الخريطة"
+        "hide": "إخفاء الخريطة",
+        "reload": "إذا استمر تعذّر تحميل الخريطة، أعد تحميل الصفحة."
       },
       "offers": {
         "title": "عروض دون رد",

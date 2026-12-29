@@ -3397,7 +3397,8 @@
         "clusterClose": "Close the list",
         "nameVehicle": "<driver></driver> <muted>· {vehicle}</muted>",
         "show": "Show the map",
-        "hide": "Hide the map"
+        "hide": "Hide the map",
+        "reload": "If the map still does not load, reload the page."
       },
       "offers": {
         "title": "Unanswered offers",

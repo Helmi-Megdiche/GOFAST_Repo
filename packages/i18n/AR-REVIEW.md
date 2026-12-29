@@ -2385,6 +2385,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.map.onDutyEmpty` | لا يوجد سائق في الخدمة. | Aucun livreur en service. | [ ] |
 | `backoffice.dispatch.map.onDutyTitle` | السائقون في الخدمة | Livreurs en service | [ ] |
 | `backoffice.dispatch.map.pickup` | نقطة الاستلام | Point de collecte | [ ] |
+| `backoffice.dispatch.map.reload` | إذا استمر تعذّر تحميل الخريطة، أعد تحميل الصفحة. | Si la carte ne se charge toujours pas, rechargez la page. | [ ] |
 | `backoffice.dispatch.map.retry` | إعادة تحميل الخريطة | Recharger la carte | [ ] |
 | `backoffice.dispatch.map.show` | عرض الخريطة | Afficher la carte | [ ] |
 | `backoffice.dispatch.map.states.free` | متاح | Libre | [ ] |
