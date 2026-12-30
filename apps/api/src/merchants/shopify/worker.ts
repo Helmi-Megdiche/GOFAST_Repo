@@ -225,7 +225,7 @@ export function shopifyRunner(d: ShopifyWorkerDeps) {
           return stop(row, "refused", "shopifyAccess");
         throw error;
       }
-      name = order?.name ?? name;
+      name = order?.name.replaceAll("\0", "") ?? name;
       const decision = decide(order, {
         settings: shop.settings,
         asked: row.asked,

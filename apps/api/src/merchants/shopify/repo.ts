@@ -1,3 +1,4 @@
+import type { components } from "@fastgo/contract";
 import { isStorableTimestamp } from "@fastgo/domain";
 import { sql } from "drizzle-orm";
 import type { Db, Tx } from "../../db/index.ts";
@@ -7,7 +8,7 @@ import type { ShopifySettings } from "./payload.ts";
 
 /** The delivery being made, saved BEFORE the call and sent again unchanged until it is answered: never two deliveries. */
 export type Request = {
-  body: import("@fastgo/contract").components["schemas"]["PartnerOrderCreate"];
+  body: components["schemas"]["PartnerOrderCreate"];
   call: string;
   company_id: string;
   mode: "live" | "test";
