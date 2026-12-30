@@ -24,4 +24,20 @@ describe("CSP (GH-162, ESP-09)", () => {
     expect(after).toContain("default-src 'self'");
     expect(after).toContain("frame-ancestors 'none'");
   });
+  it("PRO-08: the page inside the Shopify admin lets App Bridge in and that admin frame it", () => {
+    const site = buildCsp({ production: true }).split("; ");
+    const page = buildCsp({
+      production: true,
+      shopify: { shop: "demo.myshopify.com" },
+    }).split("; ");
+    expect(page.filter((d) => !site.includes(d))).toEqual([
+      "script-src 'self' 'unsafe-inline' https://cdn.shopify.com",
+      "connect-src 'self' https://cdn.shopify.com",
+      "frame-ancestors https://demo.myshopify.com https://admin.shopify.com",
+    ]);
+    expect(site.filter((d) => !page.includes(d))).toHaveLength(3);
+    expect(buildCsp({ production: true, shopify: { shop: null } })).toContain(
+      "frame-ancestors 'none'",
+    );
+  });
 });

@@ -47,7 +47,8 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        source: "/((?!v1/|_next/|.*\\..*).*)",
+        // Not the Shopify page (PRO-08), which proxy.ts gives its own: it is shown in a frame.
+        source: "/((?!v1/|_next/|shopify$|(?:fr|ar|en)/shopify$|.*\\..*).*)",
         headers: [
           { key: "Content-Security-Policy", value: csp },
           { key: "X-Content-Type-Options", value: "nosniff" },
