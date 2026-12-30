@@ -115,7 +115,7 @@ const quoteBody = (zones) => ({
   arrival: address(zones[1]),
   pickup_start_at: `${day()}T09:00:00Z`,
 });
-const phone = (n) => `+216000007${String(n + 1).padStart(2, "0")}`;
+const phone = (n) => `+216200007${String(n + 1).padStart(2, "0")}`;
 const orderBody = (quote, n, zones) => ({
   quote_id: quote.id,
   accepted_total_millimes: quote.total_millimes,
@@ -125,7 +125,7 @@ const orderBody = (quote, n, zones) => ({
     address: address(zones[0]),
     slot: { start_at: `${day()}T09:00:00Z`, end_at: `${day()}T11:00:00Z` },
   },
-  recipient: { name: "K6 charge", phone: "+21600000999", address: address(zones[1]) },
+  recipient: { name: "K6 charge", phone: "+21620000999", address: address(zones[1]) },
   parcel: { type: "small", parcels: [{ weight_g: 1000 }], content: "K6 charge" },
   service: { code: "standard" },
   payment_mode: "cashPickup",

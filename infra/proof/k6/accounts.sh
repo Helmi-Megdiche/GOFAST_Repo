@@ -151,7 +151,7 @@ rows="('$AGENT', 'staff', 'agent', 'K6 agent', null, null, 'k6.agent@fastgo.exam
 for ((n = 1; n <= CUSTOMERS; n++)); do
   name=$(printf 'customer%02d' "$n")
   rows="$rows,
-('${ID[$name]}', 'customer', 'individual', 'K6 charge ${name#customer}', '+216000007${name#customer}', now(), null, now())"
+('${ID[$name]}', 'customer', 'individual', 'K6 charge ${name#customer}', '+216200007${name#customer}', now(), null, now())"
 done
 out=$(sql <<SQL
 begin;

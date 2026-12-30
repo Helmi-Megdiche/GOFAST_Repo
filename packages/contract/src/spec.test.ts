@@ -5452,6 +5452,13 @@ describe("MER6 PRO-01 PRO-03 EX12: merchant team and pickup points", () => {
     expect(Object.keys(op("inviteTeamMember").responses as Json)).toContain("429");
   });
 
+  it("R102: a phone that starts with 0 or 1 is refused, no Tunisian number does; the others pass", () => {
+    const invite = (phone: string) =>
+      check("TeamInvite", { name: "Salma B.", phone, role: "admin" });
+    for (const first of [0, 1]) expect(invite(`+216${first}0000000`).length).toBeGreaterThan(0);
+    for (const first of [2, 3, 4, 5, 6, 7, 8, 9]) expect(invite(`+216${first}0000000`)).toEqual([]);
+  });
+
   it("a member and a pickup point are valid, extra fields and an unknown role are refused", () => {
     const member = {
       account_id: ID,

@@ -584,6 +584,10 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @fastgo/contract bundle
+      # The proof scripts send values the contract must accept, and their own workflows do not run on a contract change (RV-26).
+      - name: The ZAP and k6 scripts still match the contract
+        if: matrix.shard == 1
+        run: node --test infra/proof/test/zap-tools.test.mjs infra/proof/test/k6-tools.test.mjs
       - run: pnpm --filter @fastgo/api test:int --shard=${{ matrix.shard }}/3
 
   # PRO-08: the WordPress plugin (packages/woocommerce) in a real shop: WordPress, WooCommerce and MariaDB in containers, the real API and its

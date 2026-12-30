@@ -22,7 +22,7 @@ export const ROLES = [
 ];
 const METHODS = ["get", "put", "post", "delete", "patch", "head", "options"];
 const FAKE_UUID = "00000000-0000-4000-8000-000000000000";
-const SAMPLES = ["2026-01", "2026-01-05", "+21600000999", "tunis", "TN2026", "1", "0".repeat(22)];
+const SAMPLES = ["2026-01", "2026-01-05", "+21620000999", "tunis", "TN2026", "1", "0".repeat(22)];
 const DATES = { to: "2026-01-11", payout_on: "2026-01-06" }; // the week of a Monday; payouts are on Tuesdays
 const repo = new URL("../../../", import.meta.url);
 

@@ -11325,7 +11325,7 @@ export interface components {
             purpose: components["schemas"]["PhoneCheckPurpose"];
         };
         /**
-         * @description Tunisian phone number in E.164 form.
+         * @description Tunisian phone number in E.164 form. No number starts with 0 or 1.
          * @example +21620123456
          */
         PhoneE164: string;

@@ -102,7 +102,7 @@
       "why": "me repo: inserts core.addresses and core.recipients, no outbox.",
       "body": {
         "name": "ZAP test",
-        "phone": "+21600000999",
+        "phone": "+21620000999",
         "address": "1 rue du Test, Tunis"
       }
     },
@@ -111,7 +111,7 @@
       "why": "me repo: updates the account's own recipient and address, no outbox.",
       "body": {
         "name": "ZAP test",
-        "phone": "+21600000999",
+        "phone": "+21620000999",
         "address": "1 rue du Test, Tunis"
       }
     },
