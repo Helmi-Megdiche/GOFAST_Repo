@@ -281,7 +281,9 @@ test('render escapes "<" so no text can close the script element', () => {
 });
 
 test("the real files: 118 acceptance rows, every feature has a state, the page renders", () => {
-  const m = compute({ ...real(), github: null, meta });
+  const files = real();
+  const builtAt = `${files.tracker.waitingCheckedOn}T12:00:00Z`;
+  const m = compute({ ...files, github: null, meta: { ...meta, builtAt } });
   assert.equal(m.recette.total, 118);
   assert.deepEqual(
     m.recette.groups.map((g) => g.total),

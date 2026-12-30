@@ -126,7 +126,8 @@ export function compute({ tracker, featuresMd, recetteMd, github, meta }) {
     if (!known.has(id))
       throw new Error(`tracker.json: lotOverrides names ${id}, not in fonctionnalites.md`);
   for (const [id, lot] of Object.entries(tracker.lotOverrides ?? {}))
-    if (!/^L[123]$/.test(lot)) throw new Error(`tracker.json: lotOverrides gives ${id} lot "${lot}"`);
+    if (!/^L[123]$/.test(lot))
+      throw new Error(`tracker.json: lotOverrides gives ${id} lot "${lot}"`);
   for (const f of features)
     if (!tracker.features[f.id]) throw new Error(`tracker.json: feature ${f.id} has no state`);
   // A wrong date would blank the page, and one in the future would silence its warning.
