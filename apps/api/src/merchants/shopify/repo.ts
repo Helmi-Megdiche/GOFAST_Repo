@@ -122,13 +122,17 @@ export class ShopifyRepo {
       await tx.execute(sql`
         insert into core.shopify_shops (shop, created_at) values (${shop}, ${stamp}::timestamptz)
         on conflict (shop) do nothing`);
-      await tx.execute(sql`select 1 from core.shopify_shops where shop = ${shop} for update`);
-      const before = await actorIn(tx, shop, stamp);
+      // The stored company, not the actor: a revoked key has none, and the orders of the gap must still be found by the look.
+      const before = (
+        await tx.execute(
+          sql`select company_id, mode from core.shopify_shops where shop = ${shop} for update`,
+        )
+      ).rows[0];
       const same = before?.company_id === key.company_id && before.mode === key.mode;
       await tx.execute(
         same
-          ? sql`update core.shopify_shops set key_id = ${key.key_id}::uuid where shop = ${shop}`
-          : sql`update core.shopify_shops set key_id = ${key.key_id}::uuid, connected_at = ${stamp}::timestamptz,
+          ? sql`update core.shopify_shops set key_id = ${key.key_id}::uuid, next_look_at = ${stamp}::timestamptz where shop = ${shop}`
+          : sql`update core.shopify_shops set key_id = ${key.key_id}::uuid, company_id = ${key.company_id}::uuid, mode = ${key.mode}, connected_at = ${stamp}::timestamptz,
                   looked_at = null, next_look_at = ${stamp}::timestamptz where shop = ${shop}`,
       );
     });
@@ -139,7 +143,7 @@ export class ShopifyRepo {
     const stamp = at.toISOString();
     await this.db.withShop(shop, async (tx) => {
       const r = await tx.execute(sql`
-        update core.shopify_shops set key_id = null, connected_at = null
+        update core.shopify_shops set key_id = null, company_id = null, mode = null, connected_at = null
          where shop = ${shop} and connected_at is not null
            and (${notAfter?.toISOString() ?? null}::timestamptz is null or connected_at <= ${notAfter?.toISOString() ?? null}::timestamptz)
          returning shop`);
@@ -156,12 +160,18 @@ export class ShopifyRepo {
     );
   }
 
-  async saveSettings(shop: string, settings: ShopifySettings): Promise<void> {
-    await this.db.withShop(shop, (tx) =>
-      tx.execute(
+  /** The orders that wait for a payment are read again: the name of the payment at the door may be what was wrong. */
+  async saveSettings(shop: string, settings: ShopifySettings, at: Date): Promise<void> {
+    const stamp = at.toISOString();
+    await this.db.withShop(shop, async (tx) => {
+      await tx.execute(
         sql`update core.shopify_shops set settings = ${JSON.stringify(settings)}::jsonb where shop = ${shop}`,
-      ),
-    );
+      );
+      await tx.execute(sql`
+        update core.shopify_orders set state = 'queued', reason = null, attempts = 0, next_attempt_at = ${stamp}::timestamptz,
+          changed_at = ${stamp}::timestamptz
+         where shop = ${shop} and state = 'waiting' and reason = 'notPaid'`);
+    });
   }
 
   /** orders/create and orders/paid: a new row, or one that waited for its payment. */
@@ -205,6 +215,8 @@ export class ShopifyRepo {
     await this.db.withShop(shop, (tx) =>
       tx.execute(sql`
         update core.shopify_orders set name = '', city = null,
+          -- one more try: a send that already read the order writes nothing back
+          attempts = case when state = 'queued' then attempts + 1 else attempts end,
           state = case when state = 'queued' and request ->> 'sent' = 'true' then 'refused' else state end,
           reason = case when state = 'queued' and request ->> 'sent' = 'true' then 'unknown' else reason end,
           request = null, changed_at = ${at.toISOString()}::timestamptz

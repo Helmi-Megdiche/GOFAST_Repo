@@ -11,8 +11,8 @@ export const ORDER_QUERY = `query FastgoOrder($id: ID!) {
 }`;
 
 export const NEW_ORDERS_QUERY = `query FastgoNewOrders($query: String!, $after: String) {
-  orders(first: 50, after: $after, query: $query, sortKey: CREATED_AT) {
-    nodes { legacyResourceId }
+  orders(first: 50, after: $after, query: $query, sortKey: UPDATED_AT) {
+    nodes { legacyResourceId updatedAt }
     pageInfo { hasNextPage endCursor }
   }
 }`;

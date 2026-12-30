@@ -102,11 +102,11 @@ const codeOf = (error: unknown) =>
 
 /**
  * XC8 (PRO-08): the passes of the Shopify app, with no transaction open during a call. One pass claims what is due and starts it; a
- * shop never holds more than 3 places, so a slow one delays nobody else.
+ * shop never holds more than 3 of the 12 places, so one slow shop delays nobody else.
  *
  * - Sends: queued orders are read at Shopify and made as deliveries. The request is saved, then marked `sent`, BEFORE the call, and
  *   sent again unchanged until it is answered.
- * - The hourly look: Shopify can miss an event.
+ * - The hourly look: Shopify can miss an event. It lists what changed since, so a missed payment is found too.
  * - The statuses back: a fulfillment with our tracking number, then its events.
  *
  * The log holds counts, codes and row ids: never a body, a token, a name or an address.
@@ -161,11 +161,11 @@ export function shopifyRunner(d: ShopifyWorkerDeps) {
     });
 
   /** Writes a claimed row, only if nothing moved it meanwhile. */
-  const write = async (row: OrderRow, set: ReturnType<typeof sql>) => {
+  const write = async (row: OrderRow, set: ReturnType<typeof sql>, and = sql`true`) => {
     const r = await d.worker.withWorker((tx) =>
       tx.execute(sql`
         update core.shopify_orders set ${set}
-         where id = ${row.id}::uuid and state = 'queued' and attempts = ${row.attempts} returning id`),
+         where id = ${row.id}::uuid and state = 'queued' and attempts = ${row.attempts} and ${and} returning id`),
     );
     return r.rows.length > 0;
   };
@@ -187,8 +187,13 @@ export function shopifyRunner(d: ShopifyWorkerDeps) {
           request = case when ${keep}::boolean then request else null end, name = ${name}, changed_at = ${stamp}::timestamptz`,
     );
   };
-  const save = (row: OrderRow, request: Request, name: string) =>
-    write(row, sql`request = ${JSON.stringify(request)}::jsonb, name = ${name}`);
+  /** `known`: the call this try found on the row. Two tries of one order (disconnected and sent again meanwhile) never both leave. */
+  const save = (row: OrderRow, request: Request, name: string, known: string | undefined) =>
+    write(
+      row,
+      sql`request = ${JSON.stringify(request)}::jsonb, name = ${name}`,
+      sql`coalesce(request ->> 'call', '') = ${known ?? ""}`,
+    );
 
   const send = async (row: OrderRow): Promise<void> => {
     const at = now();
@@ -244,11 +249,11 @@ export function shopifyRunner(d: ShopifyWorkerDeps) {
         sent: false,
         at: at.getTime(),
       };
-      if (!(await save(row, request, name))) return;
+      if (!(await save(row, request, name, row.request?.call))) return;
     }
     const before = request;
     request = { ...request, sent: true };
-    if (!(await save(row, request, name))) return;
+    if (!(await save(row, request, name, before.call))) return;
 
     let made: PartnerOrderOut;
     try {
@@ -296,6 +301,14 @@ export function shopifyRunner(d: ShopifyWorkerDeps) {
     );
   };
 
+  /** A request that is too old to be sent again unchanged serves nobody: its personal data goes. */
+  const forget = (at: Date) =>
+    d.worker.withWorker((tx) =>
+      tx.execute(sql`
+        update core.shopify_orders set request = null
+         where request is not null and state <> 'queued' and (request ->> 'at')::bigint <= ${at.getTime() - GIVE_UP_MS}::bigint`),
+    );
+
   // ---- the hourly look --------------------------------------------------------------------------------------------------------------
   const claimLooks = (stamp: string, next: string) =>
     d.worker.withWorker(async (tx) => {
@@ -317,12 +330,14 @@ export function shopifyRunner(d: ShopifyWorkerDeps) {
       new Date(shop.connected_at).getTime(),
       shop.looked_at ? new Date(shop.looked_at).getTime() - 3_600_000 : 0,
     );
-    const query = `created_at:>='${new Date(since).toISOString()}' AND status:open AND fulfillment_status:unfulfilled`;
+    const query = `created_at:>='${new Date(shop.connected_at).toISOString()}' AND updated_at:>='${new Date(since).toISOString()}' AND status:open AND fulfillment_status:unfulfilled`;
     let after: string | null = null;
+    // How far it read: everything, or up to the last order seen when it stops before the end.
+    let read: string | null = null;
     for (let page = 0; page < LOOK_PAGES && !stopped; page++) {
       type Page = {
         orders: {
-          nodes: { legacyResourceId: string }[];
+          nodes: { legacyResourceId: string; updatedAt: string }[];
           pageInfo: { hasNextPage: boolean; endCursor: string | null };
         };
       };
@@ -340,15 +355,22 @@ export function shopifyRunner(d: ShopifyWorkerDeps) {
             insert into core.shopify_orders (shop, shopify_id, state, next_attempt_at, created_at, changed_at)
               select ${shop.shop}, id, 'queued', ${stamp}::timestamptz, ${stamp}::timestamptz, ${stamp}::timestamptz
                 from unnest(${sql.param(ids)}::bigint[]) as id
-            on conflict (shop, shopify_id) do nothing`),
+            on conflict (shop, shopify_id) do update
+              set state = 'queued', reason = null, attempts = 0, next_attempt_at = excluded.next_attempt_at, changed_at = excluded.changed_at
+              where shopify_orders.state = 'waiting' and shopify_orders.reason = 'notPaid'`),
         );
       }
-      if (!orders.pageInfo.hasNextPage) break;
+      if (!orders.pageInfo.hasNextPage) {
+        read = at.toISOString();
+        break;
+      }
+      read = orders.nodes.at(-1)?.updatedAt ?? read;
       after = orders.pageInfo.endCursor;
     }
+    if (read === null) return;
     await d.worker.withWorker((tx) =>
       tx.execute(
-        sql`update core.shopify_shops set looked_at = ${at.toISOString()}::timestamptz where shop = ${shop.shop}`,
+        sql`update core.shopify_shops set looked_at = ${read}::timestamptz where shop = ${shop.shop}`,
       ),
     );
   };
@@ -500,6 +522,7 @@ export function shopifyRunner(d: ShopifyWorkerDeps) {
       if (stopped || room() <= 0) return;
       const at = now();
       const stamp = at.toISOString();
+      await forget(at);
       for (const row of await claimSends(stamp))
         start(row.shop, row.id, "shopify_send", () => send(row));
       if (stopping() || room() <= 0) return;

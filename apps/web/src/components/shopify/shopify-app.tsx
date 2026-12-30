@@ -8,6 +8,7 @@ import {
   createShopifyApi,
   ShopifyApiError,
   ShopifyUnavailableError,
+  type ShopifyApi,
   type ShopifyOrder,
   type ShopifyShop,
 } from "@/lib/shopify/api";
@@ -34,6 +35,19 @@ function failureOf(error: unknown): Failure {
         : "failed";
 }
 
+/** The orders, as many as were on the screen, a page at a time. */
+async function listed(api: ShopifyApi, count: number) {
+  const { items, next_cursor } = await api.listOrders();
+  const all = [...items];
+  let cursor = next_cursor;
+  while (cursor && all.length < count) {
+    const next = await api.listOrders({ cursor });
+    all.push(...next.items);
+    cursor = next.next_cursor;
+  }
+  return { items: all, next_cursor: cursor };
+}
+
 /** PRO-08: the page of the app inside the Shopify admin. */
 export function ShopifyApp() {
   const t = useTranslations("shopifyApp");
@@ -55,7 +69,7 @@ export function ShopifyApp() {
     try {
       const shop = await api.getShop();
       const page = shop.connection
-        ? await api.listOrders({ limit: Math.min(100, Math.max(20, shown.current)) })
+        ? await listed(api, shown.current)
         : { items: [], next_cursor: null };
       if (turn !== asked.current) return;
       shown.current = page.items.length;

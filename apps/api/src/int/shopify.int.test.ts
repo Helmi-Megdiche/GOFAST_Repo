@@ -58,6 +58,8 @@ type Fake = {
 const orders = new Map<string, Fake>();
 const made: { name: string; variables: any }[] = [];
 let listed: string[] = [];
+/** While set, Shopify does not answer the read of an order. */
+let held: Promise<void> | null = null;
 
 const shopOrder = (
   id: number,
@@ -117,7 +119,7 @@ function answer(name: string, v: any): unknown {
   if (name === "FastgoNewOrders")
     return {
       orders: {
-        nodes: listed.map((n) => ({ legacyResourceId: n })),
+        nodes: listed.map((n) => ({ legacyResourceId: n, updatedAt: now().toISOString() })),
         pageInfo: { hasNextPage: false, endCursor: null },
       },
     };
@@ -173,6 +175,7 @@ async function startShopify(): Promise<Server> {
     const { query, variables } = JSON.parse(body);
     const name = /^(?:query|mutation) (\w+)/.exec(query)![1]!;
     made.push({ name, variables });
+    if (name === "FastgoOrder") await held;
     res.end(JSON.stringify({ data: answer(name, variables) }));
   });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
@@ -510,6 +513,57 @@ describe("PRO-08 the Shopify app", () => {
     expect((await deliveries("#1004"))[0]!.cod).toBe(48_500);
   });
 
+  it("PRO-08 reads the waiting orders again when the name of the payment at the door is corrected", async () => {
+    const cod = {
+      displayFinancialStatus: "PENDING",
+      paymentGatewayNames: ["Paiement à la livraison"],
+      totalOutstandingSet: { shopMoney: { amount: "12.0", currencyCode: "TND" } },
+    };
+    shopOrder(1020, cod);
+    shopOrder(1021, { ...cod, paymentGatewayNames: ["Virement"] });
+    await arrive(1020);
+    await arrive(1021);
+    await pass();
+    expect(await row(1020)).toMatchObject({ state: "waiting", reason: "notPaid" });
+    await page("PUT", "/settings", { ...settings, cod_payment_name: "Paiement à la livraison" });
+    await pass();
+    expect((await deliveries("#1020")).map((d) => d.cod)).toEqual([12_000]);
+    expect(await row(1021)).toMatchObject({ state: "waiting", reason: "notPaid" });
+    await page("PUT", "/settings", settings);
+    await pass();
+  });
+
+  it("PRO-08 finds in the hourly look a payment whose event was missed", async () => {
+    orders.get("1021")!.data.displayFinancialStatus = "PAID";
+    listed = ["1021"];
+    later(3601);
+    await pass();
+    listed = [];
+    await pass();
+    expect((await row(1021)).state).toBe("sent");
+    const look = made.findLast((m) => m.name === "FastgoNewOrders")!;
+    expect(look.variables.query).toMatch(/^created_at:>='[^']+' AND updated_at:>='[^']+' AND /);
+  });
+
+  it("PRO-08 makes one delivery when the shop is disconnected and the order sent again during a slow read", async () => {
+    shopOrder(1022);
+    await arrive(1022);
+    let answerNow = () => {};
+    held = new Promise((done) => (answerNow = done));
+    await runner.tick();
+    await page("DELETE", "/connection");
+    await page("PUT", "/connection", { api_key: key.secret });
+    await page("POST", `/orders/${(await row(1022)).id}/send`, {});
+    await runner.tick();
+    held = null;
+    answerNow();
+    await runner.idle();
+    later(61);
+    await pass();
+    expect((await row(1022)).state).toBe("sent");
+    expect(await deliveries("#1022")).toHaveLength(1);
+  });
+
   it("PRO-08 refuses an unknown city until a person chooses one", async () => {
     shopOrder(1005, {}, { city: "Kairouan Est" });
     await arrive(1005);
@@ -575,6 +629,20 @@ describe("PRO-08 the Shopify app", () => {
     await page("POST", `/orders/${lost.id}/send`, { checked: true });
     await pass();
     expect(await row(1008)).toMatchObject({ state: "skipped", reason: "canceledInShop" });
+  });
+
+  it("PRO-08 erases a kept request once it can no longer be sent again", async () => {
+    shopOrder(1023);
+    await arrive(1023);
+    crashAfterCreate = true;
+    await pass();
+    await event("orders/cancelled", { id: 1023 });
+    later(61);
+    await pass();
+    expect((await row(1023)).request.body.recipient.name).toBe("Sami Test");
+    later(21 * 3600);
+    await pass();
+    expect(await row(1023)).toMatchObject({ reason: "unknown", request: null });
   });
 
   it("PRO-08 finds in the hourly look an order whose event was missed", async () => {
@@ -655,6 +723,25 @@ describe("PRO-08 the Shopify app", () => {
     expect((await page("GET", "/orders?cursor=zzz")).statusCode).toBe(400);
   });
 
+  it("PRO-08 finds the orders placed between a revoked key and the next one of the company", async () => {
+    await q("update core.api_keys set revoked_at = now() where id = $1", [key.id]);
+    shopOrder(1024);
+    await arrive(1024);
+    expect(await row(1024)).toBeUndefined();
+    const since = async () =>
+      (await q("select connected_at from core.shopify_shops where shop = $1", [SHOP])).rows[0]
+        .connected_at;
+    const before = await since();
+    key = await newKey(owner, "live");
+    await page("PUT", "/connection", { api_key: key.secret });
+    expect(await since()).toEqual(before);
+    listed = ["1024"];
+    await pass();
+    listed = [];
+    await pass();
+    expect(await row(1024)).toMatchObject({ state: "sent", mode: "live" });
+  });
+
   it("PRO-08 stops at once when the key is revoked", async () => {
     shopOrder(1010);
     await arrive(1010);
@@ -677,12 +764,15 @@ describe("PRO-08 the Shopify app", () => {
   });
 
   it("PRO-08 answers the privacy events", async () => {
-    await event("customers/data_request", { orders_requested: [1001] });
+    await event("customers/data_request", { shop_domain: SHOP, orders_requested: [1001] });
     expect((await row(1001)).data_requested_at).not.toBeNull();
     shopOrder(1011, {}, { city: "Kairouan Est" });
     await arrive(1011);
     await pass();
-    await event("customers/redact", { orders_to_redact: [1001, 1011] });
+    // The signature covers the body only: another shop in the header changes nothing.
+    await event("customers/redact", { shop_domain: OTHER, orders_to_redact: [1001] });
+    expect((await row(1001)).name).toBe("#1001");
+    await event("customers/redact", { shop_domain: SHOP, orders_to_redact: [1001, 1011] });
     expect(await row(1001)).toMatchObject({ name: "", city: null, request: null, state: "sent" });
     expect(await row(1011)).toMatchObject({ name: "", request: null });
   });
@@ -699,7 +789,7 @@ describe("PRO-08 the Shopify app", () => {
     later(7200);
     await pass();
     expect(made).toEqual([]);
-    await event("shop/redact", {});
+    await event("shop/redact", { shop_domain: SHOP });
     expect((await q("select count(*)::int as n from core.shopify_shops")).rows[0].n).toBe(0);
     expect((await q("select count(*)::int as n from core.shopify_orders")).rows[0].n).toBe(0);
     expect(logged.join("\n")).not.toMatch(/shpat_|Sami|20999101|fg_(live|test)_/);

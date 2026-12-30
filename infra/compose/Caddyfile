@@ -37,6 +37,8 @@
 		format filter {
 			request>uri regexp "(?i)(/driver/devices/+|/recipient-links/+|/offer-opt-outs/+|^/+(?:(?:fr|ar|en)/+)?(?:d|stop)/+|[?&]id_token=)[^/?#]+" "${1}***"
 			uri regexp "(?i)(/driver/devices/+|/recipient-links/+|/offer-opt-outs/+|^/+(?:(?:fr|ar|en)/+)?(?:d|stop)/+|[?&]id_token=)[^/?#]+" "${1}***"
+			# The page Shopify opens has its ID token in its address, which its own requests repeat here (PRO-08).
+			request>headers>Referer delete
 			request>headers>Next-Url delete
 			request>headers>Next-Router-State-Tree delete
 			# WA9: the customer app's staging pass (snippet `wall_client`), in Go's spelling of the name.

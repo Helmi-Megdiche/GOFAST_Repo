@@ -115,7 +115,7 @@ export class ShopifyService {
       );
     if (!(await this.zoneExists(settings.pickup_city))) throw refused("pickup_city", "outOfZone");
     if (settings.pickup_to <= settings.pickup_from) throw refused("pickup_to", "slotInvalid");
-    await this.d.repo.saveSettings(shop, settings);
+    await this.d.repo.saveSettings(shop, settings, this.now());
     return this.shop(shop);
   }
 
@@ -216,6 +216,8 @@ export class ShopifyService {
     const triggered = e.triggeredAt ? new Date(e.triggeredAt) : null;
     const before = triggered && !Number.isNaN(triggered.getTime()) ? triggered : null;
     if (topic === "app/uninstalled") return this.d.repo.disconnect(shop, at, before);
+    // The signature covers the body, not the header that names the shop.
+    if (/^(customers|shop)\//.test(topic ?? "") && body.shop_domain !== shop) return;
     if (topic === "shop/redact") return this.d.repo.remove(shop, before);
     if (!(await this.d.repo.shop(shop))) return;
     if (topic === "customers/redact")

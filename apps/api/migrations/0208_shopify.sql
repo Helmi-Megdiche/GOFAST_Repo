@@ -18,13 +18,16 @@ end $$;
 create table core.shopify_shops (
   shop text primary key,
   key_id uuid references core.api_keys (id),
+  -- Whose key it is, live or test: a new key of the same company after a revoked one goes on with the same connection.
+  company_id uuid references core.companies (id),
+  mode text,
   settings jsonb,
   connected_at timestamptz,
   looked_at timestamptz,
   next_look_at timestamptz,
   created_at timestamptz not null,
   constraint shopify_shops_shop check (shop ~ '^[a-z0-9][a-z0-9-]{0,60}\.myshopify\.com$'),
-  constraint shopify_shops_connected check ((key_id is null) = (connected_at is null))
+  constraint shopify_shops_connected check ((key_id is null) = (connected_at is null) and (key_id is null) = (company_id is null) and (key_id is null) = (mode is null))
 );
 create index shopify_shops_look on core.shopify_shops (next_look_at) where connected_at is not null;
 
@@ -59,6 +62,7 @@ create table core.shopify_orders (
   constraint shopify_orders_sent check (state <> 'sent' or (order_id is not null and mode is not null and tracking_number is not null and sent_at is not null and request is null))
 );
 create index shopify_orders_queued on core.shopify_orders (next_attempt_at) where state = 'queued';
+create index shopify_orders_requests on core.shopify_orders (state) where request is not null;
 create index shopify_orders_list on core.shopify_orders (shop, changed_at desc, id desc);
 -- The statuses no order leaves (packages/domain, states.ts): told once, the row is not looked at again.
 create index shopify_orders_followed on core.shopify_orders (order_id) where state = 'sent' and mode = 'live'
@@ -72,7 +76,7 @@ alter table core.shopify_orders force row level security;
 revoke all on core.shopify_orders from public;
 
 -- The app: the shop of the request only.
-grant select, insert, delete, update (key_id, settings, connected_at, looked_at, next_look_at) on core.shopify_shops to fastgo_app;
+grant select, insert, delete, update (key_id, company_id, mode, settings, connected_at, looked_at, next_look_at) on core.shopify_shops to fastgo_app;
 create policy app_shop on core.shopify_shops for all to fastgo_app
   using (shop = nullif(current_setting('app.shopify_shop', true), ''))
   with check (shop = nullif(current_setting('app.shopify_shop', true), ''));
