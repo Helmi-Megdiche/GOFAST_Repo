@@ -89,6 +89,8 @@ export function OrderCard({
         if (error.status === 409 || error.status === 404 || error.status === 422) onReload();
       } else {
         setMessage({ tone: "error", text: t("error.network") });
+        // The answer was lost: the server may have done it, so the order is read again.
+        onReload();
       }
     } finally {
       busyRef.current = false;

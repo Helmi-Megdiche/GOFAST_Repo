@@ -315,6 +315,22 @@ test("PRO-08: send, send again, choose the délégation, send once checked", asy
   ]);
 });
 
+test("PRO-08: after a lost send, the order is read again", async ({ page }) => {
+  const state = await stub(page);
+  await page.route("**/v1/shopify/orders/*/send", (route) => {
+    // The server took it; only the answer is lost.
+    state.orders = state.orders.map((item) =>
+      item.reason === "manual" ? { ...item, state: "queued", reason: null } : item,
+    );
+    return route.abort();
+  });
+  await open(page);
+  await card(page, no(2))
+    .getByRole("button", { name: /^Envoyer à/ })
+    .click();
+  await expect(card(page, no(2))).toContainText("En attente d'envoi");
+});
+
 test("PRO-08 R208: the new price is accepted", async ({ page }) => {
   const state = await stub(page);
   await open(page);
