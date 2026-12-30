@@ -17,6 +17,8 @@ import "../globals.css";
 
 type Props = {
   children: ReactNode;
+  /** The slot app/[locale]/@appBridge: empty but on the Shopify page (PRO-08). */
+  appBridge: ReactNode;
   params: Promise<{ locale: string }>;
 };
 
@@ -44,7 +46,7 @@ export function generateViewport(): Viewport {
   return { themeColor: PWA_THEME_COLOR };
 }
 
-export default async function LocaleLayout({ children, params }: Props) {
+export default async function LocaleLayout({ children, appBridge, params }: Props) {
   const { locale } = await params;
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
@@ -55,6 +57,8 @@ export default async function LocaleLayout({ children, params }: Props) {
     // The only place where lang and dir are set: dir="rtl" for Arabic, ltr otherwise.
     <html lang={locale} dir={localeDir(locale)} className={fontVariables} suppressHydrationWarning>
       <head>
+        {/* Before every other script, as Shopify asks. */}
+        {appBridge}
         {/* Light or dark before the first paint (ESP-07): it writes data-theme on <html>, hence suppressHydrationWarning. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT + ";" + MOTION_SCRIPT }} />
       </head>
