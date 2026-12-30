@@ -189,7 +189,7 @@ function RecipientForm({
           />
         </div>
         <Field label={t("landmark")}>
-          <Input {...register("landmark")} />
+          <Input {...register("landmark")} autoComplete="off" />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t("name")} error={message(errors.name?.message)} required>

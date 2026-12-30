@@ -103,19 +103,20 @@ export class AuthService {
     return new ApiError("TOO_MANY_ATTEMPTS", [], secs(retryAfterMs));
   }
 
-  /** No code, password, session id or raw phone goes in `details`. */
+  /** No code, password, session id or raw phone goes in `details`. `actor`: only a person who has just proved who they are. */
   private async audit(
     ctx: Ctx,
     action: string,
     entityId: string | null,
     details: Record<string, string | number | boolean> = {},
+    actor: Actor | null = null,
   ): Promise<void> {
-    await this.d.db.withNoActor((tx) =>
+    const write = (tx: Tx) =>
       tx.execute(
         sql`insert into gestion.audit_events (actor_id, actor_role, action, entity, entity_id, details, request_id)
-            values (null, null, ${action}, 'account', ${entityId}, ${JSON.stringify(details)}::jsonb, ${ctx.requestId})`,
-      ),
-    );
+            values (${actor?.userId ?? null}::uuid, ${actor?.role ?? null}, ${action}, 'account', ${entityId}, ${JSON.stringify(details)}::jsonb, ${ctx.requestId})`,
+      );
+    await (actor ? this.d.db.withActor(actor, write) : this.d.db.withNoActor(write));
   }
 
   // ---- phone checks (R101, R102) -------------------------------------------------------------
@@ -803,7 +804,14 @@ export class AuthService {
     }
     if (ctx.previousSession) await this.d.sessions.destroy(ctx.previousSession);
     // M1: the audit first. If it fails, no session exists yet (a session without its audit row would live 12 h).
-    await this.audit(ctx, "staff.signin", row.id, { role: row.role, ...via });
+    // R805: the password and the code are right, so the entry names the person. A refusal proves nobody: it keeps no actor.
+    await this.audit(
+      ctx,
+      "staff.signin",
+      row.id,
+      { role: row.role, ...via },
+      { userId: row.id, accountId: row.id, role: row.role },
+    );
     // ADM5 (screen A31): the last back-office sign-in.
     await this.d.db.withNoActor((tx) =>
       tx.execute(

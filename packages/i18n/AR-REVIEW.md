@@ -4448,6 +4448,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.list.lateBy` | متأخرة {hours, plural, =0 {<n>−{minutes}</n> د} other {<n>−{hours}</n> س <n>{mm}</n> د}} | En retard −{hours, plural, =0 {<n>{minutes}</n> min} other {<n>{hours}</n> h <n>{mm}</n>}} | [ ] |
 | `backoffice.orders.list.loading` | جارٍ تحميل الطلبات… | Chargement des commandes… | [ ] |
 | `backoffice.orders.list.next` | التالي | Suivant | [ ] |
+| `backoffice.orders.list.none` | لا توجد طلبات حتى الآن. | Aucune commande pour le moment. | [ ] |
 | `backoffice.orders.list.offer` | العرض | Offre | [ ] |
 | `backoffice.orders.list.offerAll` | كل العروض | Toutes les offres | [ ] |
 | `backoffice.orders.list.pagination` | صفحات الطلبات | Pages des commandes | [ ] |

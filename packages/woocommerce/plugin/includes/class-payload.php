@@ -163,7 +163,7 @@ final class Payload {
 	public static function phone( $typed ) {
 		$latin   = strtr( $typed, array_combine( preg_split( '//u', '٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹', -1, PREG_SPLIT_NO_EMPTY ), array_merge( range( 0, 9 ), range( 0, 9 ) ) ) );
 		$compact = preg_replace( '/[\s\x{00A0}().\/-]+/u', '', $latin );
-		return is_string( $compact ) && preg_match( '/^(?:\+216|00216|216)?(\d{8})$/D', $compact, $m ) ? '+216' . $m[1] : null;
+		return is_string( $compact ) && preg_match( '/^(?:\+216|00216|216)?([2-9]\d{7})$/D', $compact, $m ) ? '+216' . $m[1] : null;
 	}
 
 	/**

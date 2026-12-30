@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { formatPhone } from "./phone";
+import { formatPhone, normalizePhone } from "./phone";
+
+describe("normalizePhone", () => {
+  it("R102: refuses 8 digits that start with 0 or 1, in every way of typing them", () => {
+    for (const typed of ["00000000", "10 000 000", "+216 00 000 000", "0021612345678", "٠٠٠٠٠٠٠٠"])
+      expect(normalizePhone(typed), typed).toBeNull();
+  });
+
+  it("keeps every other first digit", () => {
+    for (const first of ["2", "3", "4", "5", "6", "7", "8", "9"])
+      expect(normalizePhone(`${first}0 000 000`)).toBe(`+216${first}0000000`);
+  });
+});
 
 describe("formatPhone", () => {
   it("writes a Tunisian number as +216 XX XXX XXX, whatever the input format", () => {

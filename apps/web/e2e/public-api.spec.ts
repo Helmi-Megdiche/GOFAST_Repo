@@ -233,6 +233,65 @@ test("GH-164 home: 'Voir le prix' hands the délégations to W11", async ({ page
   expect(draft.recipient.address).toMatchObject({ zoneId: ZONES.outside, text: "", zone: null });
 });
 
+/** The home form filled with these délégations (none: that row stays empty), then "Voir le prix". */
+async function seePrice(page: Page, from: string | null, to: string | null) {
+  await page.goto("/fr");
+  for (const [side, street, zone] of [
+    ["Départ", "12 rue des Orangers", from],
+    ["Arrivée", "4 avenue de la Plage", to],
+  ] as const) {
+    const row = page.getByRole("group", { name: side });
+    await expect(row.getByRole("option", { name: "La Marsa" })).toBeAttached();
+    if (!zone) continue;
+    await row.getByRole("textbox").fill(street);
+    await row.getByRole("combobox").selectOption(zone);
+  }
+  await page.getByRole("button", { name: "Voir le prix" }).click();
+  await expect(page).toHaveURL(/\/fr\/commander\/expediteur$/);
+  return page.getByRole("complementary");
+}
+
+test("FE-01 home: 'Voir le prix' with both addresses shows the lowest price at once", async ({
+  page,
+}) => {
+  await fakeApi(page);
+  const price = await seePrice(page, ZONES.marsa, ZONES.marsa);
+  await expect(price).toContainText(/Dès\s11,800/);
+  await expect(price).toContainText("4 avenue de la Plage");
+  await expect(page.locator('input[name="landmark"]')).toHaveAttribute("autocomplete", "off");
+  // R201: the departure becomes an address that is not served, and the price goes.
+  await main(page).getByRole("combobox", { name: "Délégation" }).selectOption(ZONES.outside);
+  await expect(main(page).getByText("Cette adresse n'est pas encore desservie.")).toBeVisible();
+  await expect(price).not.toContainText("Dès");
+});
+
+test("R201 T04 W11 shows no price while the departure is not served", async ({ page }) => {
+  await fakeApi(page);
+  const price = await seePrice(page, ZONES.outside, ZONES.marsa);
+  await expect(main(page).getByText("Cette adresse n'est pas encore desservie.")).toBeVisible();
+  await expect(price).not.toContainText("Dès");
+});
+
+test("R201 T04 W11 shows no price while the departure is missing", async ({ page }) => {
+  const api = await fakeApi(page);
+  const price = await seePrice(page, null, ZONES.marsa);
+  await expect(main(page).getByRole("option", { name: "La Marsa" })).toBeAttached();
+  await page.waitForLoadState("networkidle");
+  // Only the home form asked about the delivery: W11 does not until the departure is served.
+  expect(api.checks).toEqual([{ zone_id: ZONES.marsa }]);
+  await expect(price).not.toContainText("Dès");
+});
+
+test("R201 T04 W11 shows no price while the delivery is not served", async ({ page }) => {
+  const api = await fakeApi(page);
+  const price = await seePrice(page, ZONES.marsa, ZONES.outside);
+  await expect(main(page).getByText("Adresse desservie.")).toBeVisible();
+  // The last question was about the delivery, and its answer is in.
+  await expect.poll(() => api.checks.at(-1)).toEqual({ zone_id: ZONES.outside });
+  await page.waitForLoadState("networkidle");
+  await expect(price).not.toContainText("Dès");
+});
+
 /**
  * GH-166: the form follows the mockup (Main). One labelled row per address with its placeholder and
  * its route mark, the délégation beside the street from md and under it on a phone, one hint.

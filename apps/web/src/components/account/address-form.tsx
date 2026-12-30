@@ -170,6 +170,7 @@ export function AddressForm({
           <Input
             maxLength={limits?.landmark}
             value={values.landmark}
+            autoComplete="off"
             onChange={(event) => setValues({ ...values, landmark: event.target.value })}
           />
         </Field>

@@ -41,7 +41,15 @@ describe("phone", () => {
     }
   });
   it("refuses the others", () => {
-    for (const bad of ["", "+216 ", "2000", "abcdefgh", "+33 6 12 34 56 78"]) {
+    for (const bad of [
+      "",
+      "+216 ",
+      "2000",
+      "abcdefgh",
+      "+33 6 12 34 56 78",
+      "00000000",
+      "+216 10 000 000",
+    ]) {
       expect(phoneField.safeParse(bad).success, bad).toBe(false);
     }
   });
