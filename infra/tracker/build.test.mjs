@@ -262,6 +262,9 @@ test("a record that does not fit the cahier stops the build", () => {
   bad((t) => delete t.features["FE-03"], /feature FE-03 has no state/);
   bad((t) => delete t.features["FE-10"], /feature FE-10 has no state/);
   bad((t) => delete t.waitingCheckedOn, /waitingCheckedOn must be a date/);
+  bad((t) => (t.waitingCheckedOn = "2026-13-45"), /waitingCheckedOn must be a date/);
+  bad((t) => (t.waitingCheckedOn = "2027-12-30"), /waitingCheckedOn 2027-12-30 is in the future/);
+  bad((t) => (t.lotOverrides["FE-08"] = "L4"), /lotOverrides gives FE-08 lot "L4"/);
   bad((t) => (t.features["XX-01"] = { state: "done" }), /feature XX-01 is not in fonctionnalites/);
   bad((t) => (t.features["FE-01"].state = "merged"), /feature FE-01 has state "merged"/);
   bad((t) => (t.lotOverrides["ZZ-09"] = "L2"), /lotOverrides names ZZ-09/);

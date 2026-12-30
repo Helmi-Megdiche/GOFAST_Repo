@@ -125,10 +125,18 @@ export function compute({ tracker, featuresMd, recetteMd, github, meta }) {
   for (const id of Object.keys(tracker.lotOverrides ?? {}))
     if (!known.has(id))
       throw new Error(`tracker.json: lotOverrides names ${id}, not in fonctionnalites.md`);
+  for (const [id, lot] of Object.entries(tracker.lotOverrides ?? {}))
+    if (!/^L[123]$/.test(lot)) throw new Error(`tracker.json: lotOverrides gives ${id} lot "${lot}"`);
   for (const f of features)
     if (!tracker.features[f.id]) throw new Error(`tracker.json: feature ${f.id} has no state`);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(tracker.waitingCheckedOn ?? ""))
+  // A wrong date would blank the page, and one in the future would silence its warning.
+  const checked = tracker.waitingCheckedOn ?? "";
+  const time = /^\d{4}-\d{2}-\d{2}$/.test(checked) ? Date.parse(checked) : NaN;
+  if (Number.isNaN(time) || new Date(time).toISOString().slice(0, 10) !== checked)
     throw new Error("tracker.json: waitingCheckedOn must be a date such as 2026-12-30");
+  // One day of margin: Tunis is ahead of UTC.
+  if (time > Date.parse(meta.builtAt) + 24 * 36e5)
+    throw new Error(`tracker.json: waitingCheckedOn ${checked} is in the future`);
   const withState = (f) => ({
     id: f.id,
     lot: f.lot,

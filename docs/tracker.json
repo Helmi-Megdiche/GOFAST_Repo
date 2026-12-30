@@ -49,7 +49,7 @@
   "FE-09": {
    "state": "done",
    "name": "Audience measurement after consent",
-   "note": "deploy.sh starts Matomo when its four settings are on the server; waits for the staging server"
+   "note": "deploy.sh starts Matomo when its four settings are on the server; still to switch on on staging"
   },
   "FE-10": {
    "state": "done",
@@ -662,7 +662,7 @@
    "prs": [
     635
    ],
-   "note": "No real server yet"
+   "note": "Staging runs from this deploy since 29 Dec"
   },
   {
    "id": "ZC3",
@@ -673,7 +673,7 @@
     645,
     725
    ],
-   "note": "Rehearsed in CI on the real stack. The T60 run waits on the staging server"
+   "note": "Rehearsed in CI on the real stack. The T60 run on staging is left"
   },
   {
    "id": "ZC2",
@@ -751,7 +751,7 @@
    "prs": [
     648
    ],
-   "note": "Scripts proven on the local stack. The run that counts waits on the staging server"
+   "note": "Scripts proven on the local stack. The run on staging is left"
   },
   {
    "id": "ZC5",
@@ -761,7 +761,7 @@
    "prs": [
     666
    ],
-   "note": "Scripts proven on the local stack. The run that counts waits on the staging server and Helmi's three figures"
+   "note": "Scripts proven on the local stack. The run on staging waits for Helmi's three figures"
   },
   {
    "id": "WA9",
@@ -771,7 +771,7 @@
    "prs": [
     706
    ],
-   "note": "Helmi says yes or no on server day. A real phone against a real server is still to try"
+   "note": "Allowed by Helmi on 29 Dec. A real phone against a real server is still to try"
   },
   {
    "id": "WA1",
@@ -781,7 +781,7 @@
    "prs": [
     678
    ],
-   "note": "Helmi says yes or no to the setting on server day. A real phone against a real server is still to try"
+   "note": "Allowed by Helmi on 29 Dec. A real phone against a real server is still to try"
   },
   {
    "id": "WA7",
@@ -865,7 +865,7 @@
     770,
     771
    ],
-   "note": "The staging server is up since 29 Dec: the site and the driver app answer over HTTPS, the back office through a private tunnel. Left: backups, VPN, firewall, ZAP and load proofs (T57 to T61)"
+   "note": "The staging server is up since 29 Dec. Left: the proofs T57 to T61, the security scan and the load test"
   },
   {
    "id": "S14",
@@ -990,7 +990,7 @@
     690,
     693
    ],
-   "note": "Passes on a full local stack (27 of 27 checks). The run that counts waits on the staging server"
+   "note": "Passes on a full local stack (27 of 27 checks). The run on staging is left"
   },
   {
    "id": "WC10",
@@ -2679,7 +2679,7 @@
    "prs": [
     533
    ],
-   "note": "Self-hosted street map (Helmi, 24 Dec). Tile file owed on staging"
+   "note": "Self-hosted street map (Helmi, 24 Dec). Tile file on staging since 29 Dec"
   },
   {
    "id": "CLX6",
@@ -2946,13 +2946,13 @@
  "waiting": [
   {
    "on": "Helmi",
-   "what": "Papers for the web domain",
-   "why": "The seller asks for a signed form and an identity document. Until then staging runs on a temporary address, and e-mails reach one mailbox only."
+   "what": "Registration of the web domain",
+   "why": "In progress. Until then staging runs on a temporary address, and test e-mails do not reach everyone."
   },
   {
    "on": "Helmi",
    "what": "Storage for the staging backups",
-   "why": "The seller's account check is pending. Row T57 (locked backup and restore) needs it.",
+   "why": "Being set up. Row T57 (locked backup and restore) needs it.",
    "issue": 30
   },
   {
@@ -3000,6 +3000,11 @@
    "on": "GOFAST",
    "what": "Payment provider and driver pay rule",
    "why": "Online payment (CMD-09, APP-07, FIN-10) waits for a signed provider. The pay rule holds LIV-11, GES-06, part of GES-08 and the rows DR36 and T29."
+  },
+  {
+   "on": "GOFAST",
+   "what": "Loyalty rule",
+   "why": "The discount on invoices of ESP-08: nothing is built until the rule is known."
   },
   {
    "on": "GOFAST",

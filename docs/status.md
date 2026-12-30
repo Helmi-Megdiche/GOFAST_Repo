@@ -19,7 +19,7 @@ Snapshot of 28 Dec 2026, from `main` at f1ee6f67 (merged PRs up to #706), with t
 | L3 | 11 | 6 | 1 | 4 | 6 / 11 = 54.5 % |
 | **All** | **107** | **88** | **15** | **4** | **88 / 107 = 82.2 %** |
 
-- Levels are those of `docs/spec/fonctionnalites.md` with the moves of 4 Nov (FE-08, FE-09, GES-02 and GES-03 are L2); BO-17 counts as L1. "Partial" is a judgment: a part is missing, or the feature cannot do its main job until a real phone, server or outside party has been through it. A feature whose code is complete counts as done even while a sender or a setting is still a fake or empty (SMS in SUI-04, the map file in SUI-06, Matomo in FE-09, push in APP-04). Four are kept partial on purpose: CMD-02 and BO-05 (the map file and the address search are on staging since 29 Dec, no order was placed with them yet), SUI-07 and SUI-08 (no provider).
+- Levels are those of `docs/spec/fonctionnalites.md` with the moves of 4 Nov (FE-08, FE-09, GES-02 and GES-03 are L2); BO-17 counts as L1. "Partial" is a judgment: a part is missing, or the feature cannot do its main job until a real phone, server or outside party has been through it. A feature whose code is complete counts as done even while a sender or a setting is still a fake or empty (SMS in SUI-04, Matomo in FE-09, push in APP-04). Four are kept partial on purpose: CMD-02 and BO-05 (the map file and the address search are on staging since 29 Dec, no order was placed with them yet), SUI-07 and SUI-08 (no provider).
 - L1 partial (9): FE-13, CMD-02, BO-05, BO-11, LIV-01, LIV-02, LIV-10, FIN-03, FIN-04. What each one waits for is in `docs/tracker.json`.
 - L2 partial (5): SUI-07 (a fake WhatsApp, no provider), PRO-08 (no Shopify), LIV-11 and GES-06 (no driver pay rule), GES-08 (no cost or margin).
 - L3 partial (1): SUI-08 (masked calls on a fake, no telephony provider).
@@ -50,7 +50,7 @@ The cahier is silent or leaves a choice on each of these. A value stays editable
 | 26 Dec | A lost order is invoiced only when its freight was collected, for the freight only | ZA2 |
 | 26 Dec | Staff sign in through the VPN or the SSH tunnel only | ZC3 |
 | 26 Dec | Express is announced under 12 h after the pickup | ZC10 |
-| 29 Dec | The two Android apps may reach staging without its password; staging uses the .tn domain | WA1, WA9, #769 |
+| 29 Dec | The two Android apps may reach staging without its password; staging will use the .tn domain | WA1, WA9, #769 |
 | 26 Dec | Online payment waits for GOFAST's provider, no test provider meanwhile | CMD-09, APP-07 |
 
 ## Done since 8 Nov
@@ -79,7 +79,7 @@ The cahier is silent or leaves a choice on each of these. A value stays editable
 | API: cash | #220 COD. #257 cash contract and domain. #281 cash sessions (FIN-06, R304, R701 to R705, migration 0035). #301 ceiling warning (R701, T45 partial). #308 cash recorded when a mission finishes (migration 0052) |
 | Driver app | A3: the app sends positions on duty (LIV-02, R305, T13 app side on the mock and recorded answers; the native locked-screen source is RC7, real phones left). #249 sign-in on the API (A1). #276 duty and missions (A2). #307 pickup, scan and pickup failed (D2, T21 on the mock and recorded API answers) |
 | Domain | #287 R402 offline code fingerprint |
-| Infra and proofs | #236 staging guard and backups with a restore test (T57 script). #246 WAF, Caddy with Coraza and OWASP CRS (T58 script). #250 deploy ships the Caddy image. #264 T59 script. All wait for the staging server |
+| Infra and proofs | #236 staging guard and backups with a restore test (T57 script). #246 WAF, Caddy with Coraza and OWASP CRS (T58 script). #250 deploy ships the Caddy image. #264 T59 script. All are still to run on staging |
 | Tests and CI | #217 api-mode fakes checked against the contract. #273 rights matrix DR/EX as data (#54, T29). #278, #279 flaky tests. #284 main fixed after #261 and #262 |
 | Docs and repo | #233 the rules missing from the extract added to `docs/spec/regles.md`. #243 CODEOWNERS. #244 review flow (draft PR at first push, Verdict line, fresh reviewers, migration-number test, `waiting-list.sh`). A checks-only ruleset protects `main` since 16 Dec (six required checks, no approval rule until Ala is back) |
 
@@ -282,13 +282,13 @@ Everything in this table is merged on `main`, except what its last column says i
 
 | Item | Waiting for | Who |
 |---|---|---|
-| #163 map file on staging | Decided on 24 Dec: self-hosted Protomaps file with MapLibre, and address search on our own Photon server. The file (164 MB, `infra/data/tiles/README.md`) and the search data (about 50 MB, `infra/data/search/README.md`, 1 GB of memory for its service) wait for the staging server | Helmi |
-| #14, #15 staging and deploy to staging | Host order, then `infra/servers/setup.sh`. Temporary host abroad, fake data only | Helmi |
+| #163 map file on staging | Decided on 24 Dec: self-hosted Protomaps file with MapLibre, and address search on our own Photon server. The file (164 MB, `infra/data/tiles/README.md`) and the search data (about 50 MB, `infra/data/search/README.md`, 1 GB of memory for its service) are on staging since 29 Dec | Helmi |
+| #14, #15 staging and deploy to staging | Up since 29 Dec. Temporary host abroad, fake data only | Helmi |
 | Real phone tests (G2) | An iPhone and two more Android phones (one Android phone passed on 22 and 25 Dec) | Helmi |
 | Approval rule on `main` | The ruleset requires the six checks since 16 Dec. Add the approval rule when Ala is back | Helmi |
 | SMS and WhatsApp providers | The recipient link and the tracking link travel by SMS; SMS go through textbee in tests only (SMS1), WhatsApp is a fake; the launch providers are not chosen | Helmi |
 | k6 load figures | Orders on the busiest day within 12 months, peak-hour factor, p95 target in milliseconds | Helmi |
-| Staging password and the two Android apps | Yes or no on server day: may their own calls pass without it (`STAGING_DRIVER_APP=open` for the drivers, a pass in `STAGING_CLIENT_PASS` for the customers; fake data only) | Helmi |
+| Staging password and the two Android apps | Decided on 29 Dec: their own calls may pass without it (`STAGING_DRIVER_APP=open` for the drivers, a pass in `STAGING_CLIENT_PASS` for the customers; fake data only) | Helmi |
 | Staff who forget their password | The cahier says nothing for staff. Proposal: an Admin sends a new link, traced | Helmi |
 | #56 guides for staff, drivers and merchants | Not in the repo's extract of the cahier. Does the full cahier ask for them by 15 Jan | Helmi |
 | #682 company data after its last member closes the account | R105 speaks of the person only: what happens to the company's address and pickup points | Helmi |
@@ -323,7 +323,7 @@ The platform is built and tested on fake data. It does not go to production whil
 
 | # | Who | Action |
 |---|---|---|
-| 1 | Helmi | Staging is up since 29 Dec. Left: the papers of the web domain, then two DNS records and `SITE_URL`; the backup storage; then the proofs T57 to T61, ZAP and k6 (#235) |
+| 1 | Helmi | Staging is up since 29 Dec. Left: the registration of the web domain, then two DNS records and `SITE_URL`; the backup storage; then the proofs T57 to T61, ZAP and k6 (#235) |
 | 2 | Helmi | Rest of the phone session: iPhone (staging now has an HTTPS address) and the locked-screen walk and day (T13). Android passed on 22 Dec (mock data) and on 25 Dec (real API of a local server). Recipient notices and `/v1/live` (SUI-03, SUI-04) come after |
 | 3 | Helmi | Try the fixes of #627 and #628 again on the Android phone. An Android release must run `check:dist:api` (`apps/driver/CLAUDE.md`), so that no fixture driver or PIN ships |
 | 4 | Helmi, GOFAST | After the rename (N1), still as before because only the company can give them: its own logo file (the wordmark is ours, provisional; the phone icons show the symbol only), the web domain and e-mail addresses, the legal lines (tax number, address), the seller registered at El Fatoora, the SMS and WhatsApp senders. A native read of the name inside the Arabic texts (kept in Latin letters) |
