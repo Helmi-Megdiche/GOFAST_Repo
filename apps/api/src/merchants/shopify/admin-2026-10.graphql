@@ -1,0 +1,139 @@
+# Trimmed from Shopify's Admin GraphQL API schema, version 2026-10: the introspection file
+# dist/data/admin_2026-10.json.gz of the Shopify dev MCP server package. Only what queries.ts reaches: output types keep the
+# fields used, input types and enums are whole.
+schema { query: QueryRoot mutation: Mutation }
+enum CountryCode { AC AD AE AF AG AI AL AM AN AO AR AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MK ML MM MN MO MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PS PT PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TA TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VN VU WF WS XK YE YT ZA ZM ZW ZZ }
+enum CurrencyCode { AED AFN ALL AMD ANG AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BRL BSD BTN BWP BYN BYR BZD CAD CDF CHF CLP CNY COP CRC CVE CZK DJF DKK DOP DZD EGP ERN ETB EUR FJD FKP GBP GEL GHS GIP GMD GNF GTQ GYD HKD HNL HRK HTG HUF IDR ILS INR IQD IRR ISK JEP JMD JOD JPY KES KGS KHR KID KMF KRW KWD KYD KZT LAK LBP LKR LRD LSL LTL LVL LYD MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK MXN MYR MZN NAD NGN NIO NOK NPR NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF SAR SBD SCR SDG SEK SGD SHP SLL SOS SRD SSP STD STN SYP SZL THB TJS TMT TND TOP TRY TTD TWD TZS UAH UGX USD USDC UYU UZS VED VEF VES VND VUV WST XAF XCD XCG XOF XPF XXX YER ZAR ZMW }
+scalar DateTime
+scalar Decimal
+enum DeliveryMethodType { LOCAL NONE PICKUP_POINT PICK_UP RETAIL SHIPPING }
+input FulfillmentEventInput { address1: String city: String country: String estimatedDeliveryAt: DateTime fulfillmentId: ID! happenedAt: DateTime latitude: Float longitude: Float message: String province: String status: FulfillmentEventStatus! zip: String }
+enum FulfillmentEventSortKeys { CREATED_AT HAPPENED_AT ID }
+enum FulfillmentEventStatus { ATTEMPTED_DELIVERY CARRIER_PICKED_UP CONFIRMED DELAYED DELIVERED FAILURE IN_TRANSIT LABEL_PRINTED LABEL_PURCHASED OUT_FOR_DELIVERY READY_FOR_PICKUP }
+input FulfillmentInput { lineItemsByFulfillmentOrder: [FulfillmentOrderLineItemsInput!]! notifyCustomer: Boolean originAddress: FulfillmentOriginAddressInput trackingInfo: FulfillmentTrackingInput }
+enum FulfillmentOrderAction { CANCEL_FULFILLMENT_ORDER CREATE_FULFILLMENT EXTERNAL HOLD MARK_AS_OPEN MERGE MOVE RELEASE_HOLD REPORT_PROGRESS REQUEST_CANCELLATION REQUEST_FULFILLMENT SPLIT }
+input FulfillmentOrderLineItemInput { id: ID! quantity: Int! }
+input FulfillmentOrderLineItemsInput { fulfillmentOrderId: ID! fulfillmentOrderLineItems: [FulfillmentOrderLineItemInput!] }
+enum FulfillmentOrderStatus { CANCELLED CLOSED INCOMPLETE IN_PROGRESS ON_HOLD OPEN SCHEDULED }
+input FulfillmentOriginAddressInput { address1: String address2: String city: String countryCode: String! provinceCode: String zip: String }
+enum FulfillmentStatus { CANCELLED ERROR FAILURE OPEN PENDING SUCCESS }
+input FulfillmentTrackingInput { company: String number: String numbers: [String!] url: URL urls: [URL!] }
+enum OrderDisplayFinancialStatus { AUTHORIZED EXPIRED PAID PARTIALLY_PAID PARTIALLY_REFUNDED PENDING REFUNDED VOIDED }
+enum OrderSortKeys { CREATED_AT CURRENT_TOTAL_PRICE CUSTOMER_NAME DESTINATION FINANCIAL_STATUS FULFILLMENT_STATUS ID ORDER_NUMBER PO_NUMBER PROCESSED_AT RELEVANCE TOTAL_ITEMS_QUANTITY TOTAL_PRICE UPDATED_AT }
+scalar URL
+scalar UnsignedInt64
+enum WeightUnit { GRAMS KILOGRAMS OUNCES POUNDS }
+type DeliveryMethod {
+  methodType: DeliveryMethodType!
+}
+type Fulfillment {
+  events(after: String, before: String, first: Int, last: Int, reverse: Boolean, sortKey: FulfillmentEventSortKeys): FulfillmentEventConnection!
+  id: ID!
+  status: FulfillmentStatus!
+  trackingInfo(first: Int): [FulfillmentTrackingInfo!]!
+}
+type FulfillmentCreatePayload {
+  fulfillment: Fulfillment
+  userErrors: [UserError!]!
+}
+type FulfillmentEvent {
+  id: ID!
+  status: FulfillmentEventStatus!
+}
+type FulfillmentEventConnection {
+  nodes: [FulfillmentEvent!]!
+}
+type FulfillmentEventCreatePayload {
+  fulfillmentEvent: FulfillmentEvent
+  userErrors: [UserError!]!
+}
+type FulfillmentOrder {
+  assignedLocation: FulfillmentOrderAssignedLocation!
+  deliveryMethod: DeliveryMethod
+  id: ID!
+  status: FulfillmentOrderStatus!
+  supportedActions: [FulfillmentOrderSupportedAction!]!
+}
+type FulfillmentOrderAssignedLocation {
+  location: Location
+}
+type FulfillmentOrderConnection {
+  nodes: [FulfillmentOrder!]!
+}
+type FulfillmentOrderSupportedAction {
+  action: FulfillmentOrderAction!
+}
+type FulfillmentTrackingInfo {
+  number: String
+}
+type LineItem {
+  name: String!
+  requiresShipping: Boolean!
+  unfulfilledQuantity: Int!
+  weight: Weight
+}
+type LineItemConnection {
+  nodes: [LineItem!]!
+}
+type Location {
+  id: ID!
+}
+type MailingAddress {
+  address1: String
+  address2: String
+  city: String
+  company: String
+  countryCodeV2: CountryCode
+  firstName: String
+  lastName: String
+  name: String
+  phone: String
+  zip: String
+}
+type MoneyBag {
+  shopMoney: MoneyV2!
+}
+type MoneyV2 {
+  amount: Decimal!
+  currencyCode: CurrencyCode!
+}
+type Mutation {
+  fulfillmentCreate(fulfillment: FulfillmentInput!, message: String): FulfillmentCreatePayload
+  fulfillmentEventCreate(fulfillmentEvent: FulfillmentEventInput!): FulfillmentEventCreatePayload
+}
+type Order {
+  billingAddress: MailingAddress
+  cancelledAt: DateTime
+  createdAt: DateTime!
+  displayFinancialStatus: OrderDisplayFinancialStatus
+  fulfillmentOrders(after: String, before: String, displayable: Boolean, first: Int, last: Int, query: String, reverse: Boolean): FulfillmentOrderConnection!
+  fulfillments(first: Int, query: String): [Fulfillment!]!
+  legacyResourceId: UnsignedInt64!
+  lineItems(after: String, before: String, first: Int, last: Int, reverse: Boolean): LineItemConnection!
+  name: String!
+  note: String
+  paymentGatewayNames: [String!]!
+  phone: String
+  requiresShipping: Boolean!
+  shippingAddress: MailingAddress
+  totalOutstandingSet: MoneyBag!
+}
+type OrderConnection {
+  nodes: [Order!]!
+  pageInfo: PageInfo!
+}
+type PageInfo {
+  endCursor: String
+  hasNextPage: Boolean!
+}
+type QueryRoot {
+  order(id: ID!): Order
+  orders(after: String, before: String, first: Int, last: Int, query: String, reverse: Boolean, savedSearchId: ID, sortKey: OrderSortKeys): OrderConnection!
+}
+type UserError {
+  field: [String!]
+}
+type Weight {
+  unit: WeightUnit!
+  value: Float!
+}

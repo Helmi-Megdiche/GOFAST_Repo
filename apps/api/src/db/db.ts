@@ -1,4 +1,5 @@
 import { Logger } from "@nestjs/common";
+import { sql } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import pg from "pg";
 import type { Actor } from "../http/session.ts";
@@ -149,6 +150,17 @@ export class Db {
       await new Promise((resolve) => setTimeout(resolve, this.retryDelay()));
       return this.run(fn, identity);
     });
+  }
+
+  /** XC8 (PRO-08): a request of one Shopify shop. RLS shows the rows of that shop and nothing else; no person is signed in. */
+  withShop<T>(shop: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
+    return this.run(
+      async (tx) => {
+        await tx.execute(sql`select set_config('app.shopify_shop', ${shop}, true)`);
+        return fn(tx);
+      },
+      ["", "", ""],
+    );
   }
 
   /** A call with nobody behind it (idempotency keys: a table without RLS). RLS tables read nothing. */
