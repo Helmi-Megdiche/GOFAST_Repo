@@ -865,7 +865,7 @@
     770,
     771
    ],
-   "note": "The staging server is up since 29 Dec. Left: the proofs T57 to T61, the security scan and the load test"
+   "note": "The staging server is up since 29 Dec. T57 was run on 30 Dec: a deleted backup came back and was restored. Left: the proofs T58 to T61, the security scan and the load test"
   },
   {
    "id": "S14",
@@ -2951,9 +2951,8 @@
   },
   {
    "on": "Helmi",
-   "what": "Storage for the staging backups",
-   "why": "Being set up. Row T57 (locked backup and restore) needs it.",
-   "issue": 30
+   "what": "Decide what closes row T57 (locked backup)",
+   "why": "The restore passes. The cahier wants the deletion refused; the storage in use undoes it from its own snapshot instead."
   },
   {
    "on": "Helmi",
