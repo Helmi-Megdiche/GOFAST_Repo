@@ -213,7 +213,7 @@ Checklist for each host. Open choices are marked `[À FIXER]`.
 - [ ] Database passwords are generated on the host (for example `openssl rand -base64 32`), one per role, never reused, never sent by chat or e-mail.
 - [ ] The app reads them from files owned by root with mode 600 (or Docker secrets), not from a `.env` readable by every engineer account.
 - [ ] `log_statement` is not `all` or `ddl` while passwords are set.
-- [ ] Backups are encrypted before they leave the server, the key is kept off the server, and a restore is tested (#30).
+- [ ] Backups are encrypted before they leave the server, the key is kept off the server (staging has a named exception, see "Password" below), and a restore is tested (#30).
 - [ ] Who may read the secrets: `[À FIXER]` with Helmi.
 
 ## Backups on staging (#30, #235)
@@ -236,7 +236,7 @@ Scripts in `infra/proof/backup/`, run **on the staging host as root**, fake data
   ```
 
   The service is hardened (`NoNewPrivileges`, `PrivateTmp`, `UMask=0077`, `ProtectSystem=strict` with write access only to `/opt/gofast`, `/var/log/gofast` and its own runtime and cache directories; restic's cache is `/var/cache/gofast-backup`). Run `restore-test.sh` from `/opt/gofast/bin/backup/` too. Check with `systemd-analyze security gofast-backup` and a first run by hand (`systemctl start gofast-backup`): the hardened service ran on staging on 30 Dec 2026 with status `ok`.
-- **Retention: `[À FIXER]`.** How many snapshots to keep and what pruning is allowed. Nothing is pruned today. The sub-account can delete (T57, 30 Dec 2026), so the protection is the automatic snapshots of the Storage Box: keep them on.
+- **Retention: `[À FIXER]`.** How many snapshots to keep and what pruning is allowed. Nothing is pruned today. The sub-account can delete (T57, 30 Dec 2026), so the protection is the snapshots of the Storage Box: keep the automatic ones on. The recovery was tried from a manual snapshot, not yet from an automatic one, and what was saved after the snapshot is lost.
 - **Restore test.** `restore-test.sh` restores the latest snapshot into a throwaway project `gofast-restore-<date>` (`restore-compose.yaml`: no published port, data in tmpfs), applies `globals.sql` first (the `postgres` role lines removed), creates the database from `template0` (no postgis, topology or tiger from the image left to clash with the dump), runs `pg_restore --exit-on-error`, compares the row counts with `counts.tsv`, prints `PASS` or `FAIL` and the seconds, tears the project down, and refuses if that project name exists. Any error while loading is a FAIL, whatever the counts say. It never touches the running `gofast` project. Disk needed: about twice the size of the dump plus the SeaweedFS data in `/opt/gofast` (size not measured yet: `[À FIXER]`).
 - **Known limits.** The SeaweedFS copy is a live `tar` of `/data`: a write during the copy can make it inconsistent, and it is only checked as a readable archive, not restored into SeaweedFS. `[À FIXER]` pause the s3 service during the copy, or use `weed backup`, later. T57 is a manual test: `infra/proof/backup/t57.md`. The tests are `infra/proof/test/*.test.sh` (fake restic, docker and getent; run in the CI shell job).
 

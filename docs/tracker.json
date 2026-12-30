@@ -2951,6 +2951,11 @@
   },
   {
    "on": "Helmi",
+   "what": "Decide what closes row T57 (locked backup)",
+   "why": "The restore passes. The cahier wants the deletion refused; the storage in use undoes it from its own snapshot instead."
+  },
+  {
+   "on": "Helmi",
    "what": "Give the k6 load figures",
    "why": "Three figures: orders on the busiest day within 12 months, how many times busier the peak hour is than the average hour, and the p95 target in milliseconds. The scripts are ready and refuse to run without them."
   },
