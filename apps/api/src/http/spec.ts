@@ -60,6 +60,11 @@ export type Operation = {
    * cookie, and a key is read on no other operation.
    */
   partnerKey: boolean;
+  /**
+   * XC8 (PRO-08): the operation lists the `shopifyToken` scheme: the request is one shop's, from its Shopify ID token
+   * (`ShopifyTokens`). No cookie, no account, no role.
+   */
+  shopify: boolean;
   /** Parameters (path, query, header), each with its own validator. */
   params: {
     name: string;
@@ -220,6 +225,7 @@ function readOperations(path: string): Map<string, Operation> {
         multipart,
         bearer: bearerKinds((op.security ?? spec.security ?? []) as Json[]),
         partnerKey: ((op.security ?? spec.security ?? []) as Json[]).some((s) => "partnerKey" in s),
+        shopify: ((op.security ?? spec.security ?? []) as Json[]).some((s) => "shopifyToken" in s),
         params,
       });
     }

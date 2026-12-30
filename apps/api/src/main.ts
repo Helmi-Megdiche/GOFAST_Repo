@@ -131,6 +131,7 @@ const merchants = merchantsOptions({
   imports: { redis, authSecret },
   webUrl: config.publicWebUrl,
   webhookSecretKey: config.webhookSecretKey,
+  shopify: config.shopify,
 });
 // GH-205 DA1: the driver sign-in (phone and PIN) and the phones.
 // GH-230: the failure photo of a driver is scanned by clamd (#216) before it is stored.
