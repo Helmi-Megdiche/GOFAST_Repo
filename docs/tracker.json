@@ -1,6 +1,5 @@
 {
  "_readme": "Records behind the delivery tracker page. The page counts everything from this file, docs/spec/fonctionnalites.md, docs/spec/recette.md and GitHub. Update the rows your PR changes, in the same PR. See infra/tracker/README.md.",
- "freeze": "2027-01-08",
  "delivery": "2027-01-15",
  "lotOverrides": {
   "FE-08": "L2",
@@ -43,10 +42,33 @@
    "name": "French, Arabic (RTL) and English",
    "note": "Every back-office and driver screen is tested in English too (QB3, #585); reading by native speakers of Arabic and English still to do"
   },
+  "FE-08": {
+   "state": "done",
+   "name": "SEO: city and offer pages, sitemap"
+  },
+  "FE-09": {
+   "state": "done",
+   "name": "Audience measurement after consent",
+   "note": "deploy.sh starts Matomo when its four settings are on the server; waits for the staging server"
+  },
+  "FE-10": {
+   "state": "done",
+   "name": "Price simulator and map of the zones",
+   "note": "No street background: the map of #163 can go under it"
+  },
+  "FE-11": {
+   "state": "done",
+   "name": "Merchants page with a quote request"
+  },
+  "FE-12": {
+   "state": "done",
+   "name": "Access map to the head office",
+   "note": "The address and the point are a setting of A33, empty until GOFAST gives them"
+  },
   "FE-13": {
    "state": "partial",
    "name": "Installable web app (PWA)",
-   "note": "Invoices (#599) and notifications (#177) built; still to try on a real iPhone over HTTPS"
+   "note": "Invoices (#599) and notifications (#177) built; the staging site has had an HTTPS address since 29 Dec, still to try on a real iPhone"
   },
   "CMD-01": {
    "state": "done",
@@ -55,7 +77,7 @@
   "CMD-02": {
    "state": "partial",
    "name": "Address search, map pin, landmark",
-   "note": "Map pin on W11 and W12 (#163), sent with the quote and the order. Address search on our own Photon server (CLX5b), and saved addresses, recipients and merchant pickup points keep their pin. Both are on the phone order too (WB1). Left: the tile file and the search server on a real machine"
+   "note": "Map pin on W11 and W12 (#163), sent with the quote and the order. Address search on our own Photon server (CLX5b), and saved addresses, recipients and merchant pickup points keep their pin. Both are on the phone order too (WB1). The map file and the search server were installed on staging on 29 Dec. Left: an order placed there with both"
   },
   "CMD-03": {
    "state": "done",
@@ -84,6 +106,19 @@
    "state": "done",
    "name": "Cancel by the customer"
   },
+  "CMD-09": {
+   "state": "todo",
+   "name": "Online payment",
+   "note": "Waits for GOFAST to sign with a payment provider"
+  },
+  "CMD-10": {
+   "state": "done",
+   "name": "Promo codes"
+  },
+  "CMD-11": {
+   "state": "done",
+   "name": "Order again and recurring orders"
+  },
   "SUI-01": {
    "state": "done",
    "name": "Public tracking with estimated time"
@@ -104,6 +139,20 @@
   "SUI-05": {
    "state": "done",
    "name": "Proof of delivery visible to the sender"
+  },
+  "SUI-06": {
+   "state": "done",
+   "name": "Driver on the map during delivery"
+  },
+  "SUI-07": {
+   "state": "partial",
+   "name": "WhatsApp notices with SMS behind",
+   "note": "Built on a fake sender and off: no WhatsApp provider is chosen, and recipients are not asked for their consent yet"
+  },
+  "SUI-08": {
+   "state": "partial",
+   "name": "Masked calls between customer and driver",
+   "note": "Built on a fake and off by default (CALL_PROVIDER): no telephony provider is chosen"
   },
   "ESP-01": {
    "state": "done",
@@ -133,6 +182,15 @@
    "state": "done",
    "name": "Claims with attachments",
    "note": "Claims work on the real API, also for merchants (/pro/reclamations); files on a new claim and in its thread, for customers and merchants (RA4, RC5); a damage or a loss states when it was found and is refused after 48 h (RA18)"
+  },
+  "ESP-07": {
+   "state": "done",
+   "name": "Driver rating, chat, light and dark mode"
+  },
+  "ESP-08": {
+   "state": "todo",
+   "name": "Loyalty programme",
+   "note": "Waits for GOFAST's rule"
   },
   "ESP-09": {
    "state": "done",
@@ -168,6 +226,19 @@
    "name": "A6 or thermal labels with barcode",
    "note": "API and screen P09 (MER8); thermal 100 × 150 mm chosen on P09 (ZC7) and in the back office (ZB9), never printed on a real label printer"
   },
+  "PRO-07": {
+   "state": "done",
+   "name": "API, test environment, keys, signed webhooks"
+  },
+  "PRO-08": {
+   "state": "partial",
+   "name": "Shopify and WooCommerce modules",
+   "note": "WooCommerce is built (XC7). Shopify needs a partner account"
+  },
+  "PRO-09": {
+   "state": "done",
+   "name": "Returns analysis"
+  },
   "BO-01": {
    "state": "done",
    "name": "Dashboard",
@@ -189,7 +260,7 @@
   "BO-05": {
    "state": "partial",
    "name": "Risk score and automatic confirmation",
-   "note": "Works on amount, verified phone, late payment and refused orders; a web order with a map pin on both addresses (CLX5) can be confirmed alone once the map file is on the server"
+   "note": "Works on amount, verified phone, late payment and refused orders; a web order with a map pin on both addresses (CLX5) can be confirmed alone. The map file is on staging since 29 Dec. Left: to see it happen there"
   },
   "BO-06": {
    "state": "done",
@@ -227,14 +298,59 @@
    "name": "Zones, prices, extra fees",
    "note": "Zones, grids, surcharges and the cancel, new-attempt, return and travel fees each have their screen; Admin asks for a fee, Direction approves"
   },
+  "BO-14": {
+   "state": "done",
+   "name": "Simulation of a price change"
+  },
+  "BO-15": {
+   "state": "done",
+   "name": "Automatic dispatch and ordered rounds"
+  },
+  "BO-16": {
+   "state": "done",
+   "name": "Claim delays with an alert"
+  },
   "BO-17": {
    "state": "done",
    "name": "Reports on orders, success and failures, drivers, delays, customers and satisfaction, in Excel, PDF and CSV"
   },
+  "BO-18": {
+   "state": "done",
+   "name": "SMS and e-mail campaigns"
+  },
+  "APP-01": {
+   "state": "done",
+   "name": "Android app: sign-in, three languages"
+  },
+  "APP-02": {
+   "state": "done",
+   "name": "Android app: home"
+  },
+  "APP-03": {
+   "state": "done",
+   "name": "Android app: order"
+  },
+  "APP-04": {
+   "state": "done",
+   "name": "Android app: tracking and notifications"
+  },
+  "APP-05": {
+   "state": "done",
+   "name": "Android app: orders, proofs, rating"
+  },
+  "APP-06": {
+   "state": "done",
+   "name": "Android app: invoices, addresses, help, claims"
+  },
+  "APP-07": {
+   "state": "todo",
+   "name": "Android app: online payment",
+   "note": "Waits for GOFAST to sign with a payment provider"
+  },
   "LIV-01": {
    "state": "partial",
    "name": "Driver app on Android and iPhone, device and PIN",
-   "note": "Staff register the phone, the driver enters the SMS code and chooses the PIN at first launch (RA1, RC9). The Android app signs in to the real API, its session kept in the phone's secure storage (A1b), checked on a real phone with a local server on 25 Dec. The web app ships with the deploy, on its own host (ZC1). The web app can be added to an iPhone's home screen, with the steps shown first in Safari (ZC2). The driver can change their PIN, call the manager and read the help from the profile (ZC11). Left: a real phone on a real server, and a try on a real iPhone"
+   "note": "Staff register the phone, the driver enters the SMS code and chooses the PIN at first launch (RA1, RC9). The Android app signs in to the real API, its session kept in the phone's secure storage (A1b), checked on a real phone with a local server on 25 Dec. The web app ships with the deploy, on its own host (ZC1). The web app can be added to an iPhone's home screen, with the steps shown first in Safari (ZC2). The driver can change their PIN, call the manager and read the help from the profile (ZC11). The staging server is up since 29 Dec. Left: a real phone on it, and a try on a real iPhone"
   },
   "LIV-02": {
    "state": "partial",
@@ -275,6 +391,11 @@
    "state": "partial",
    "name": "Offline queue",
    "note": "Arrivals, pickups, failed pickups, proofs, photos, failed deliveries and cash entries are kept offline and sent later, in order (RC6, QC1). The Android app closed and opened again without network shows the missions and goes on (#612). On a real phone on 25 Dec the actions kept offline left once and in order. The web app installed on the home screen does the same (ZC2, checked in a browser only). A wrong phone clock has no proof refused (ZC9). Left: trying #612 again on the phone, and a real iPhone"
+  },
+  "LIV-11": {
+   "state": "partial",
+   "name": "Driver earnings, history, planning",
+   "note": "History and planning built (XC5). Earnings wait for GOFAST's pay rule"
   },
   "FIN-01": {
    "state": "done",
@@ -320,42 +441,57 @@
    "name": "Export for the accountant",
    "note": "Generic CSV until the accountant's software is known"
   },
+  "FIN-10": {
+   "state": "todo",
+   "name": "Online payments matched to the provider's transfers",
+   "note": "Waits for GOFAST to sign with a payment provider"
+  },
+  "FIN-11": {
+   "state": "done",
+   "name": "Bank statement import"
+  },
   "GES-01": {
    "state": "done",
    "name": "Versioned contracts and price grids"
+  },
+  "GES-02": {
+   "state": "done",
+   "name": "Documents library"
+  },
+  "GES-03": {
+   "state": "done",
+   "name": "Vehicles and their papers, alerts and block"
   },
   "GES-04": {
    "state": "done",
    "name": "Basic indicators",
    "note": "Screen A30 (BOR10). GES-08 (L2): the month by zone and by offer is there too (QB1); cost and margin wait for the driver pay rule, targets are not built"
   },
-  "FE-08": {
+  "GES-05": {
    "state": "done",
-   "name": "SEO: city and offer pages, sitemap"
+   "name": "Accounting: journals, ledger, balance, closing"
   },
-  "FE-09": {
-   "state": "done",
-   "name": "Audience measurement after consent",
-   "note": "deploy.sh starts Matomo when its four settings are on the server; waits for the staging server"
-  },
-  "FE-10": {
-   "state": "done",
-   "name": "Price simulator and map of the zones",
-   "note": "No street background: the map of #163 can go under it"
-  },
-  "FE-11": {
-   "state": "done",
-   "name": "Merchants page with a quote request"
-  },
-  "FE-12": {
-   "state": "done",
-   "name": "Access map to the head office",
-   "note": "The address and the point are a setting of A33, empty until GOFAST gives them"
-  },
-  "SUI-08": {
+  "GES-06": {
    "state": "partial",
-   "name": "Masked calls between customer and driver",
-   "note": "Built on a fake and off by default (CALL_PROVIDER): no telephony provider is chosen"
+   "name": "Staff files, leave, clocking, pay",
+   "note": "Files, leave and clocking built (XA11). Pay waits for GOFAST's pay rule"
+  },
+  "GES-07": {
+   "state": "done",
+   "name": "Fleet: mileage, maintenance, equipment, expenses"
+  },
+  "GES-08": {
+   "state": "partial",
+   "name": "Direction tables: cost, margin, results",
+   "note": "Results by zone and by offer built (QB1). Cost and margin wait for the pay rule"
+  },
+  "GES-09": {
+   "state": "done",
+   "name": "Recurring rounds and zone capacity"
+  },
+  "GES-10": {
+   "state": "done",
+   "name": "Merchant quotes and supplier purchases"
   }
  },
  "groups": [
@@ -387,6 +523,14 @@
   {
    "id": "clientextras",
    "title": "Client extras"
+  },
+  {
+   "id": "redesign",
+   "title": "Redesign of the website, the back office and the driver app"
+  },
+  {
+   "id": "server",
+   "title": "Server and safety"
   }
  ],
  "slices": [
@@ -515,7 +659,9 @@
    "group": "jan15",
    "title": "The back office and the driver web app in the deploy: images, hosts, a staff and a driver sign-in checked on the real stack",
    "state": "done",
-   "prs": [635],
+   "prs": [
+    635
+   ],
    "note": "No real server yet"
   },
   {
@@ -523,7 +669,10 @@
    "group": "jan15",
    "title": "The back office behind a VPN, with the SSH tunnel as the second way in",
    "state": "done",
-   "prs": [645, 725],
+   "prs": [
+    645,
+    725
+   ],
    "note": "Rehearsed in CI on the real stack. The T60 run waits on the staging server"
   },
   {
@@ -531,7 +680,9 @@
    "group": "jan15",
    "title": "The driver web app installs on an iPhone, opens without network with the last missions, and sends what was kept",
    "state": "done",
-   "prs": [644],
+   "prs": [
+    644
+   ],
    "note": "Checked in Chromium only. A real iPhone over HTTPS is still to try (T21)"
   },
   {
@@ -539,21 +690,27 @@
    "group": "jan15",
    "title": "Rehearsal of the money and merchant days on the real system: import, failed delivery and return, COD payout, monthly invoice, claim, credit note by three people",
    "state": "done",
-   "prs": [688]
+   "prs": [
+    688
+   ]
   },
   {
    "id": "WC1",
    "group": "jan15",
    "title": "Rehearsal of a whole delivery day on the real system: order, confirmation, dispatch, delivery with the code, cash with a gap, invoice",
    "state": "done",
-   "prs": [680]
+   "prs": [
+    680
+   ]
   },
   {
    "id": "ZC9b",
    "group": "jan15",
    "title": "Driver app: dispatch sees the position of a driver whose phone has a wrong clock",
    "state": "done",
-   "prs": [670],
+   "prs": [
+    670
+   ],
    "note": "To try on a real phone with the clock 10 minutes ahead and behind"
   },
   {
@@ -561,7 +718,9 @@
    "group": "jan15",
    "title": "The driver calls the manager, changes their PIN and reads the help from their profile",
    "state": "done",
-   "prs": [675],
+   "prs": [
+    675
+   ],
    "note": "GOFAST gives the number to call; the row is hidden until then. To try on a real phone"
   },
   {
@@ -569,7 +728,9 @@
    "group": "jan15",
    "title": "Driver app: a phone with a wrong clock no longer has a delivery proof refused, and the latest answers are kept for a reopen without network",
    "state": "done",
-   "prs": [665],
+   "prs": [
+    665
+   ],
    "note": "To try on a real phone with the clock 10 minutes ahead and behind"
   },
   {
@@ -577,7 +738,9 @@
    "group": "jan15",
    "title": "The driver sees their vehicle and papers with the end dates, a warning before a paper ends, and a lamp button in the scan",
    "state": "done",
-   "prs": [660],
+   "prs": [
+    660
+   ],
    "note": "The lamp is still to try on a real phone"
   },
   {
@@ -585,7 +748,9 @@
    "group": "jan15",
    "title": "Security scan (OWASP ZAP) of the website, the back office, the driver app and the API, one run per role",
    "state": "done",
-   "prs": [648],
+   "prs": [
+    648
+   ],
    "note": "Scripts proven on the local stack. The run that counts waits on the staging server"
   },
   {
@@ -593,7 +758,9 @@
    "group": "jan15",
    "title": "Load test scripts (k6) for the website, quote, order, tracking and the back-office list",
    "state": "done",
-   "prs": [666],
+   "prs": [
+    666
+   ],
    "note": "Scripts proven on the local stack. The run that counts waits on the staging server and Helmi's three figures"
   },
   {
@@ -601,7 +768,9 @@
    "group": "jan15",
    "title": "The Android customer app behind the staging password: test copies of the app carry a pass of their own, off by default",
    "state": "done",
-   "prs": [706],
+   "prs": [
+    706
+   ],
    "note": "Helmi says yes or no on server day. A real phone against a real server is still to try"
   },
   {
@@ -609,7 +778,9 @@
    "group": "jan15",
    "title": "The driver app behind the staging password: the iPhone web app keeps its session, and a setting, off by default, lets the Android app's own calls through",
    "state": "done",
-   "prs": [678],
+   "prs": [
+    678
+   ],
    "note": "Helmi says yes or no to the setting on server day. A real phone against a real server is still to try"
   },
   {
@@ -617,64 +788,84 @@
    "group": "jan15",
    "title": "Small hardening: production refuses http:// links in SMS and invitations, three slow text patterns fixed and a check that refuses new ones in the API, one query at a time on a database connection, and a stricter gate for the security scan",
    "state": "done",
-   "prs": [689]
+   "prs": [
+    689
+   ]
   },
   {
    "id": "WA4",
    "group": "jan15",
    "title": "Dispatch says the true reason: a driver without a vehicle is refused for that, no longer for the insurance, and the zone filter is named after the zone to cover (R302, BO-06)",
    "state": "done",
-   "prs": [691]
+   "prs": [
+    691
+   ]
   },
   {
    "id": "WC8",
    "group": "jan15",
    "title": "Watch over the server: figures of the API and the machine, an e-mail when a service is down, 14 days of logs without personal data (#32)",
    "state": "done",
-   "prs": [702]
+   "prs": [
+    702
+   ]
   },
   {
    "id": "WC12",
    "group": "jan15",
    "title": "Error tracker: one e-mail for each new error of the servers, the websites and the apps, with its place in the code and no personal data; an alert when a worker job hangs (#32)",
    "state": "done",
-   "prs": [715]
+   "prs": [
+    715
+   ]
   },
   {
    "id": "WB1",
    "group": "jan15",
    "title": "Phone orders: address search and map pin as on the website, and a line when a handover code will be asked (CMD-02, BO-04, D8)",
    "state": "done",
-   "prs": [698]
+   "prs": [
+    698
+   ]
   },
   {
    "id": "WB4",
    "group": "jan15",
    "title": "Fleet: a replaced odometer is recorded with the last km of the old one and a reason, and the planned maintenance keeps its km left (GES-07, level 2)",
    "state": "done",
-   "prs": [691]
+   "prs": [
+    691
+   ]
   },
   {
    "id": "WA6",
    "group": "jan15",
    "title": "Dashboard: the three money figures are read at most once a minute, apart from the counters, and a failed money read no longer takes the page down (BO-01, GES-04)",
    "state": "done",
-   "prs": [695]
+   "prs": [
+    695
+   ]
   },
   {
    "id": "WC6",
    "group": "jan15",
    "title": "Merchant home: \"parcels need a decision\" links to the orders concerned, with a filter for failed deliveries whatever their date (PRO-02, R503)",
    "state": "done",
-   "prs": [695]
+   "prs": [
+    695
+   ]
   },
   {
    "id": "S13",
    "group": "jan15",
    "title": "Staging proofs on the server: ZAP, T60, k6",
-   "state": "blocked",
-   "prs": [],
-   "note": "Waits on the staging server and the k6 figures"
+   "state": "todo",
+   "prs": [
+    769,
+    770,
+    771
+   ],
+   "note": "The staging server is up since 29 Dec: the site and the driver app answer over HTTPS, the back office through a private tunnel. Left: backups, VPN, firewall, ZAP and load proofs (T57 to T61)"
   },
   {
    "id": "S14",
@@ -682,7 +873,7 @@
    "title": "Acceptance run and the 15 Jan report",
    "state": "todo",
    "prs": [],
-   "note": "Starts at the freeze, Fri 8 Jan"
+   "note": "The report for 15 Jan is drafted; it lists every open row"
   },
   {
    "id": "S15",
@@ -795,7 +986,10 @@
    "group": "jan15",
    "title": "T59, two copies of the API and a Redis stop: live screens in the proof, calls shared by both copies, a clear 503 while Redis is down",
    "state": "done",
-   "prs": [690, 693],
+   "prs": [
+    690,
+    693
+   ],
    "note": "Passes on a full local stack (27 of 27 checks). The run that counts waits on the staging server"
   },
   {
@@ -803,21 +997,37 @@
    "group": "jan15",
    "title": "Leftovers of that proof: a Redis that hangs is cut, the live channel recovers, the firewall no longer refuses a random session token, an upload error says its cause",
    "state": "done",
-   "prs": [699, 700, 705, 701]
+   "prs": [
+    699,
+    700,
+    705,
+    701
+   ]
   },
   {
    "id": "WC11",
    "group": "jan15",
    "title": "A payment step tried again after a busy server is entered once; the firewall no longer refuses a push key, a Google sign-in or a password",
    "state": "done",
-   "prs": [708, 714, 716, 721, 723, 726, 727, 728]
+   "prs": [
+    708,
+    714,
+    716,
+    721,
+    723,
+    726,
+    727,
+    728
+   ]
   },
   {
    "id": "WC5",
    "group": "jan15",
    "title": "Driver app: cash amounts at their right size, and the cash asked after a failed last parcel (LIV-08, LIV-09)",
    "state": "done",
-   "prs": [696],
+   "prs": [
+    696
+   ],
    "note": "To try on a real phone"
   },
   {
@@ -1026,42 +1236,60 @@
    "group": "admin",
    "title": "Ceilings, rates and thresholds changed by request and approval",
    "state": "done",
-   "prs": [407, 410]
+   "prs": [
+    407,
+    410
+   ]
   },
   {
    "id": "ADM4",
    "group": "admin",
    "title": "Night, rain and high-demand surcharges with ceilings",
    "state": "done",
-   "prs": [418, 424]
+   "prs": [
+    418,
+    424
+   ]
   },
   {
    "id": "ADM5",
    "group": "admin",
    "title": "Staff accounts and roles, with the hr role",
    "state": "done",
-   "prs": [411, 419]
+   "prs": [
+    411,
+    419
+   ]
   },
   {
    "id": "ADM6",
    "group": "admin",
    "title": "Zones: edit and draw",
    "state": "done",
-   "prs": [404, 408]
+   "prs": [
+    404,
+    408
+   ]
   },
   {
    "id": "ADM7",
    "group": "admin",
    "title": "Back office: users and audit log screens",
    "state": "done",
-   "prs": [422, 425]
+   "prs": [
+    422,
+    425
+   ]
   },
   {
    "id": "ADM8",
    "group": "admin",
    "title": "Back office: price grids and settings screens",
    "state": "done",
-   "prs": [427, 431]
+   "prs": [
+    427,
+    431
+   ]
   },
   {
    "id": "ADM9",
@@ -1087,112 +1315,150 @@
    "group": "borest",
    "title": "Claims for staff, API: queue, priority, thread, internal notes, templates, archiving",
    "state": "done",
-   "prs": [412, 417]
+   "prs": [
+    412,
+    417
+   ]
   },
   {
    "id": "BOR3",
    "group": "borest",
    "title": "Claims screens A15 and A16, with the credit note proposal",
    "state": "done",
-   "prs": [421, 423]
+   "prs": [
+    421,
+    423
+   ]
   },
   {
    "id": "BOR4",
    "group": "borest",
    "title": "Alert when an order waits too long for its confirmation, sooner for Express",
    "state": "done",
-   "prs": [428]
+   "prs": [
+    428
+   ]
   },
   {
    "id": "BOR5",
    "group": "borest",
    "title": "Fee of an impossible pickup, and all fees applied as announced",
    "state": "done",
-   "prs": [429, 433]
+   "prs": [
+    429,
+    433
+   ]
   },
   {
    "id": "FIX2",
    "group": "borest",
    "title": "A validated loss ends the driver's delivery mission",
    "state": "done",
-   "prs": [442]
+   "prs": [
+    442
+   ]
   },
   {
    "id": "FIX3",
    "group": "borest",
    "title": "Second delivery attempt given to a driver, on the dispatch screen",
    "state": "done",
-   "prs": [442]
+   "prs": [
+    442
+   ]
   },
   {
    "id": "FIX5",
    "group": "borest",
    "title": "Full amount due on the client home, unpaid return fees on the order review",
    "state": "done",
-   "prs": [452]
+   "prs": [
+    452
+   ]
   },
   {
    "id": "FIX6",
    "group": "borest",
    "title": "Small faults of the back-review: live events, last Direction account, credit note drafts, invitation e-mail",
    "state": "done",
-   "prs": [455]
+   "prs": [
+    455
+   ]
   },
   {
    "id": "BOR6",
    "group": "borest",
    "title": "Parcels and returns screen A08: scan, weight, moves, depot, return decisions",
    "state": "done",
-   "prs": [451]
+   "prs": [
+    451
+   ]
   },
   {
    "id": "BOR7",
    "group": "borest",
    "title": "Customers: list A10 and record A11 with addresses and history, create and edit",
    "state": "done",
-   "prs": [430, 434]
+   "prs": [
+    430,
+    434
+   ]
   },
   {
    "id": "BOR8",
    "group": "borest",
    "title": "Customers: suspension with a reason",
    "state": "done",
-   "prs": [456]
+   "prs": [
+    456
+   ]
   },
   {
    "id": "RC11",
    "group": "borest",
    "title": "Suspended customer told before the order form, close-account refusals",
    "state": "done",
-   "prs": [476]
+   "prs": [
+    476
+   ]
   },
   {
    "id": "BOR9",
    "group": "borest",
    "title": "Orders report on screen with its CSV export (A29)",
    "state": "done",
-   "prs": [432, 440]
+   "prs": [
+    432,
+    440
+   ]
   },
   {
    "id": "BOR10",
    "group": "borest",
    "title": "Basic indicators: volumes, revenue, receivables, COD to pay out (A30)",
    "state": "done",
-   "prs": [457]
+   "prs": [
+    457
+   ]
   },
   {
    "id": "QA1",
    "group": "borest",
    "title": "Cut-off times, parcel limits and forbidden objects as approved settings, shown on the site; too heavy is refused",
    "state": "done",
-   "prs": [580]
+   "prs": [
+    580
+   ]
   },
   {
    "id": "QC2",
    "group": "borest",
    "title": "Go-live settings that fail safely: no deploy with made-up data or without the site's address, the website's content policy enforced, secrets in addresses out of the server logs",
    "state": "done",
-   "prs": [584, 588],
+   "prs": [
+    584,
+    588
+   ],
    "note": "Set the repository variable SITE_URL before the server's secrets"
   },
   {
@@ -1200,56 +1466,72 @@
    "group": "borest",
    "title": "Weekly control for Direction: cash gaps, canceled payments, credit notes (R706)",
    "state": "done",
-   "prs": [464]
+   "prs": [
+    464
+   ]
   },
   {
    "id": "RB2",
    "group": "borest",
    "title": "Order and driver pages live, return to the same page after sign-in, Suspendus filter",
    "state": "done",
-   "prs": [474]
+   "prs": [
+    474
+   ]
   },
   {
    "id": "RB3",
    "group": "borest",
    "title": "Files on the claim screen: attach, open, and the contact request's file",
    "state": "done",
-   "prs": [481]
+   "prs": [
+    481
+   ]
   },
   {
    "id": "RB4",
    "group": "borest",
    "title": "Driver page: papers with their end date, last 30 days, cash (A13)",
    "state": "done",
-   "prs": [496]
+   "prs": [
+    496
+   ]
   },
   {
    "id": "RB5",
    "group": "borest",
    "title": "Driver applications: list, papers, accept or refuse (A14)",
    "state": "done",
-   "prs": [499]
+   "prs": [
+    499
+   ]
   },
   {
    "id": "RC1",
    "group": "merchants",
    "title": "Merchant orders: list, search, detail, cancel, proof and slip",
    "state": "done",
-   "prs": [465]
+   "prs": [
+    465
+   ]
   },
   {
    "id": "RC2",
    "group": "merchants",
    "title": "Merchant claims and company page",
    "state": "done",
-   "prs": [470]
+   "prs": [
+    470
+   ]
   },
   {
    "id": "RC3",
    "group": "merchants",
    "title": "Pickup points in the order form, company name on the merchant home",
    "state": "done",
-   "prs": [473]
+   "prs": [
+    473
+   ]
   },
   {
    "id": "SEO2",
@@ -1302,28 +1584,36 @@
    "group": "leftovers",
    "title": "Text typed while the tracking, sign-in, sign-up and password pages load is kept",
    "state": "done",
-   "prs": [453]
+   "prs": [
+    453
+   ]
   },
   {
    "id": "FIX9",
    "group": "leftovers",
    "title": "Back office: filters picked quickly are all kept, and a link pressed right after typing in a search opens",
    "state": "done",
-   "prs": [558]
+   "prs": [
+    558
+   ]
   },
   {
    "id": "RISK",
    "group": "leftovers",
    "title": "Risk inputs for automatic confirmation",
    "state": "done",
-   "prs": [478]
+   "prs": [
+    478
+   ]
   },
   {
    "id": "CINV",
    "group": "leftovers",
    "title": "Client invoice pages",
    "state": "done",
-   "prs": [599],
+   "prs": [
+    599
+   ],
    "note": "RC4: opened on the website (decision of 25 Dec 2026), with /pro/factures for a company admin"
   },
   {
@@ -1360,497 +1650,650 @@
    "group": "borest",
    "title": "Create a driver and register their phone",
    "state": "done",
-   "prs": [467]
+   "prs": [
+    467
+   ]
   },
   {
    "id": "RC9",
    "group": "borest",
    "title": "Driver app: first launch with the SMS code and the PIN",
    "state": "done",
-   "prs": [471]
+   "prs": [
+    471
+   ]
   },
   {
    "id": "RA2",
    "group": "borest",
    "title": "An agent validates a delivery by phone when the recipient has no code",
    "state": "done",
-   "prs": [477]
+   "prs": [
+    477
+   ]
   },
   {
    "id": "RA3",
    "group": "borest",
    "title": "Cancel, new-attempt, return and travel fees as approved settings",
    "state": "done",
-   "prs": [469]
+   "prs": [
+    469
+   ]
   },
   {
    "id": "RA4",
    "group": "borest",
    "title": "Attachments on claims and the contact file, with the virus scan (API)",
    "state": "done",
-   "prs": [475]
+   "prs": [
+    475
+   ]
   },
   {
    "id": "RA5",
    "group": "borest",
    "title": "Driver applications: apply with the papers, staff list, accept or refuse (API)",
    "state": "done",
-   "prs": [494]
+   "prs": [
+    494
+   ]
   },
   {
    "id": "RA6",
    "group": "borest",
    "title": "Orders of late payers and of customers with repeated refusals wait for an agent",
    "state": "done",
-   "prs": [478]
+   "prs": [
+    478
+   ]
   },
   {
    "id": "RA7",
    "group": "borest",
    "title": "Kept list of alerts for staff, with the R407 alert",
    "state": "done",
-   "prs": [484]
+   "prs": [
+    484
+   ]
   },
   {
    "id": "RA8",
    "group": "borest",
    "title": "Barcode of each parcel on the order slip, labels printed by depot staff",
    "state": "done",
-   "prs": [483]
+   "prs": [
+    483
+   ]
   },
   {
    "id": "RA9",
    "group": "borest",
    "title": "The merchant accepts the new price of a parcel heavier than declared before the delivery",
    "state": "done",
-   "prs": [511]
+   "prs": [
+    511
+   ]
   },
   {
    "id": "LEFT1",
    "group": "borest",
    "title": "Small leftovers: alert when a merchant does not accept a reweighed price, driver app with a full phone or two tabs, parcels already handed over",
    "state": "done",
-   "prs": [519]
+   "prs": [
+    519
+   ]
   },
   {
    "id": "XA5",
    "group": "borest",
    "title": "Documents library: invoices, proofs, contracts and papers in one searchable list, by role, with retention periods to be set",
    "state": "done",
-   "prs": [522, 525, 526, 529, 532]
+   "prs": [
+    522,
+    525,
+    526,
+    529,
+    532
+   ]
   },
   {
    "id": "XA9",
    "group": "borest",
    "title": "Accounting journals and general ledger, worked out from invoices, payments, driver cash and COD payouts",
    "state": "done",
-   "prs": [534]
+   "prs": [
+    534
+   ]
   },
   {
    "id": "XA10",
    "group": "borest",
    "title": "Trial balance, and closing of an accounting month: a closed month refuses every entry dated in it",
    "state": "done",
-   "prs": [543]
+   "prs": [
+    543
+   ]
   },
   {
    "id": "YB2",
    "group": "borest",
    "title": "Import of a bank statement (CSV of any bank, columns chosen on screen), its lines matched to the payments",
    "state": "done",
-   "prs": [607, 629, 676]
+   "prs": [
+    607,
+    629,
+    676
+   ]
   },
   {
    "id": "ZA1",
    "group": "borest",
    "title": "Refund of a credit note entered and listed on the invoice page",
    "state": "done",
-   "prs": [634]
+   "prs": [
+    634
+   ]
   },
   {
    "id": "ZA2",
    "group": "borest",
    "title": "A lost order whose delivery price was collected gets its invoice, so it can be credited and refunded",
    "state": "done",
-   "prs": [640]
+   "prs": [
+    640
+   ]
   },
   {
    "id": "ZB1",
    "group": "borest",
    "title": "Orders: filters by offer, zone and no driver on the list; the driver and who made each step on the order page (BO-03)",
    "state": "done",
-   "prs": [633]
+   "prs": [
+    633
+   ]
   },
   {
    "id": "ZB2",
    "group": "borest",
    "title": "Customer page: tabs for the customer's invoices and payments, and for their claims (BO-10)",
    "state": "done",
-   "prs": [638]
+   "prs": [
+    638
+   ]
   },
   {
    "id": "ZB3",
    "group": "borest",
    "title": "End of a driver: close their access, correct their name, cancel an open phone registration (BO-11)",
    "state": "done",
-   "prs": [641]
+   "prs": [
+    641
+   ]
   },
   {
    "id": "WA5",
    "group": "borest",
    "title": "A driver who disappears: staff end the missions, mark the parcels to recover, declare the cash not handed over and close the access (BO-11, DR19)",
    "state": "done",
-   "prs": [694]
+   "prs": [
+    694
+   ]
   },
   {
    "id": "WA8",
    "group": "borest",
    "title": "A cash count with no gap the driver never confirms closes after 48 hours, marked as not confirmed (FIN-06, R702)",
    "state": "done",
-   "prs": [694]
+   "prs": [
+    694
+   ]
   },
   {
    "id": "ZB4",
    "group": "borest",
    "title": "Money figures on the dashboard, the same as on the Direction screen (BO-01, GES-04)",
    "state": "done",
-   "prs": [652]
+   "prs": [
+    652
+   ]
   },
   {
    "id": "ZA7",
    "group": "borest",
    "title": "Back office: a customer's recurring orders, read only, and a mark on an order that one placed (CMD-11)",
    "state": "done",
-   "prs": [664]
+   "prs": [
+    664
+   ]
   },
   {
    "id": "ZB7",
    "group": "borest",
    "title": "Internal notes on the order page, and the labels of several orders printed at once from the list (BO-03, BO-08)",
    "state": "done",
-   "prs": [642]
+   "prs": [
+    642
+   ]
   },
   {
    "id": "ZB9",
    "group": "borest",
    "title": "Exports that always match the filters on screen, CSV files for Excel in French, and A6 or thermal labels in the back office (BO-03, BO-08, BO-17)",
    "state": "done",
-   "prs": [674]
+   "prs": [
+    674
+   ]
   },
   {
    "id": "YB3",
    "group": "borest",
    "title": "Merchant quotes: from the website's request to a draft contract and its price grid, approved by Direction, with a PDF",
    "state": "done",
-   "prs": [620]
+   "prs": [
+    620
+   ]
   },
   {
    "id": "YB4",
    "group": "borest",
    "title": "Supplier purchases: supplier, invoice number, day and amount, with the fleet expenses each one covers",
    "state": "done",
-   "prs": [625]
+   "prs": [
+    625
+   ]
   },
   {
    "id": "XB4",
    "group": "borest",
    "title": "Reports on customers and satisfaction, and Excel, PDF and CSV files for the six reports",
    "state": "done",
-   "prs": [548]
+   "prs": [
+    548
+   ]
   },
   {
    "id": "XB12",
    "group": "borest",
    "title": "Report on success and failures: rates and reasons by zone and by driver, with its CSV",
    "state": "done",
-   "prs": [544]
+   "prs": [
+    544
+   ]
   },
   {
    "id": "QB1",
    "group": "borest",
    "title": "Direction page: orders, revenue, delivery rate and on-time rate of a month by zone and by offer",
    "state": "done",
-   "prs": [579]
+   "prs": [
+    579
+   ]
   },
   {
    "id": "QB2",
    "group": "borest",
    "title": "Back-office leftovers: leave warning in dispatch, ordered rounds, staff name search, security headers",
    "state": "done",
-   "prs": [583]
+   "prs": [
+    583
+   ]
   },
   {
    "id": "QA3",
    "group": "borest",
    "title": "E-mail receipt of a contact request with its reference, in the language of the page",
    "state": "done",
-   "prs": [586]
+   "prs": [
+    586
+   ]
   },
   {
    "id": "QA6",
    "group": "borest",
    "title": "Small API leftovers: no write runs twice after a lost answer, claims list by pages, claims an hour as a setting, quick cash check of a round",
    "state": "done",
-   "prs": [596]
+   "prs": [
+    596
+   ]
   },
   {
    "id": "QA4",
    "group": "borest",
    "title": "Logistics edits or cancels an order only once it is confirmed",
    "state": "done",
-   "prs": [592]
+   "prs": [
+    592
+   ]
   },
   {
    "id": "XB3",
    "group": "borest",
    "title": "Reports on drivers and on delays, each with its CSV",
    "state": "done",
-   "prs": [538]
+   "prs": [
+    538
+   ]
   },
   {
    "id": "RA13",
    "group": "borest",
    "title": "The merchant file import shows the later fees and keeps them",
    "state": "done",
-   "prs": [488]
+   "prs": [
+    488
+   ]
   },
   {
    "id": "XA6",
    "group": "borest",
    "title": "Automatic dispatch: the server offers each order to the best driver, keeps the reasons, and is off until it is switched on",
    "state": "done",
-   "prs": [523]
+   "prs": [
+    523
+   ]
   },
   {
    "id": "ZA6",
    "group": "borest",
    "title": "Automatic dispatch can be paused at once by one person, and an order refused while it waits in a round goes to the next driver",
    "state": "done",
-   "prs": [659]
+   "prs": [
+    659
+   ]
   },
   {
    "id": "ZA4",
    "group": "borest",
    "title": "Price validity, weight gap and claim delays and amount are settings approved by the management, and a setting request can be refused or withdrawn",
    "state": "done",
-   "prs": [667]
+   "prs": [
+    667
+   ]
   },
   {
    "id": "ZA3",
    "group": "borest",
    "title": "The number of delivery tries, the recipient's answer time, the depot keeping time and the declared value that needs a code are settings approved by the management",
    "state": "done",
-   "prs": [662]
+   "prs": [
+    662
+   ]
   },
   {
    "id": "ZB6",
    "group": "borest",
    "title": "Files on supplier purchases, and claim files, proofs of payment and COD statements in the documents library",
    "state": "done",
-   "prs": [663]
+   "prs": [
+    663
+   ]
   },
   {
    "id": "XA7",
    "group": "borest",
    "title": "Ordered rounds: the dispatcher orders the stops of a day and gives the whole round to a driver, who follows that order in the app",
    "state": "done",
-   "prs": [536]
+   "prs": [
+    536
+   ]
   },
   {
    "id": "XA8",
    "group": "borest",
    "title": "Recurring rounds prepared each day from the merchants' waiting pickups, and a daily capacity per zone with a warning",
    "state": "done",
-   "prs": [545]
+   "prs": [
+    545
+   ]
   },
   {
    "id": "XB1",
    "group": "borest",
    "title": "Vehicles with their insurance and inspection dates: alerts 30 and 7 days before a paper ends, and dispatch checks the driver's vehicle",
    "state": "done",
-   "prs": [542]
+   "prs": [
+    542
+   ]
   },
   {
    "id": "XB6",
    "group": "borest",
    "title": "Fleet follow-up: mileage, fuel, maintenance, equipment, and expenses with their receipts",
    "state": "done",
-   "prs": [549]
+   "prs": [
+    549
+   ]
   },
   {
    "id": "XB2",
    "group": "borest",
    "title": "Customer service is alerted when a claim passes its 48 h answer time",
    "state": "done",
-   "prs": [535]
+   "prs": [
+    535
+   ]
   },
   {
    "id": "XB5",
    "group": "borest",
    "title": "A price change is tried on the orders of the last 30 days before it applies",
    "state": "done",
-   "prs": [539]
+   "prs": [
+    539
+   ]
   },
   {
    "id": "RA10",
    "group": "invoicing",
    "title": "Credit notes sent to TTN (fake), unexplained duplicates reach the accountant",
    "state": "done",
-   "prs": [487]
+   "prs": [
+    487
+   ]
   },
   {
    "id": "ZA5",
    "group": "invoicing",
    "title": "A look-up TTN refuses alerts the accountant, a call that hangs is cut, a refused credit note is sent again (fake TTN)",
    "state": "done",
-   "prs": [654]
+   "prs": [
+    654
+   ]
   },
   {
    "id": "ZB5",
    "group": "borest",
    "title": "The cash sessions as a file on the cash page, the tries and next try of El Fatoora on the invoice page (FIN-06, FIN-03)",
    "state": "done",
-   "prs": [661]
+   "prs": [
+    661
+   ]
   },
   {
    "id": "WB2",
    "group": "borest",
    "title": "Files in the new-ticket window, and the date of the finding when a claim becomes a damage or a loss (BO-12, R801)",
    "state": "done",
-   "prs": [684]
+   "prs": [
+    684
+   ]
   },
   {
    "id": "WB3",
    "group": "borest",
    "title": "Small finance faults: COD payout filter on the payments, receipt link of an older payment, a lost upload is no longer said to have failed",
    "state": "done",
-   "prs": [684]
+   "prs": [
+    684
+   ]
   },
   {
    "id": "ZB8",
    "group": "borest",
    "title": "Small back-office faults: forms locked during a save, one grid, claim or order per click, claims refreshed live, dispatch table inside its card",
    "state": "done",
-   "prs": [658]
+   "prs": [
+    658
+   ]
   },
   {
    "id": "RA11",
    "group": "borest",
    "title": "One mission over the cash ceiling, approved by the logistics manager with a reason",
    "state": "done",
-   "prs": [491]
+   "prs": [
+    491
+   ]
   },
   {
    "id": "RA12",
    "group": "borest",
    "title": "API leftovers: time of the accepted terms, payment checks, a limit on claims, each SMS and e-mail sent by one worker",
    "state": "done",
-   "prs": [500]
+   "prs": [
+    500
+   ]
   },
   {
    "id": "RA14",
    "group": "borest",
    "title": "The cash ceiling is checked before the delivery at the end of a pickup, and counts the missions already given",
    "state": "done",
-   "prs": [492]
+   "prs": [
+    492
+   ]
   },
   {
    "id": "RA15",
    "group": "borest",
    "title": "A delivery offer is withdrawn when a parcel brought back to the depot takes its driver past the cash ceiling",
    "state": "done",
-   "prs": [495]
+   "prs": [
+    495
+   ]
   },
   {
    "id": "RA16",
    "group": "borest",
    "title": "A cash gap the driver never answers is settled without them after 48 hours, with a note in the audit log",
    "state": "done",
-   "prs": [498]
+   "prs": [
+    498
+   ]
   },
   {
    "id": "RC5",
    "group": "borest",
    "title": "Attach and open files on website claims, customers and merchants",
    "state": "done",
-   "prs": [479]
+   "prs": [
+    479
+   ]
   },
   {
    "id": "RC8",
    "group": "borest",
    "title": "Website: become a driver, the application and its six papers sent to the API",
    "state": "done",
-   "prs": [501]
+   "prs": [
+    501
+   ]
   },
   {
    "id": "UPL1",
    "group": "borest",
    "title": "Safer public file uploads: a storage ceiling, the last paper sent wins, a half-cut answer never hides a message",
    "state": "done",
-   "prs": [509]
+   "prs": [
+    509
+   ]
   },
   {
    "id": "RC6",
    "group": "borest",
    "title": "Driver app: photos taken without network are kept and sent later; the queue retries by itself",
    "state": "done",
-   "prs": [482, 486]
+   "prs": [
+    482,
+    486
+   ]
   },
   {
    "id": "QC1",
    "group": "borest",
    "title": "Driver app: arrival, pickup and failed pickup without network are kept and sent later",
    "state": "done",
-   "prs": [581]
+   "prs": [
+    581
+   ]
   },
   {
    "id": "QA2",
    "group": "borest",
    "title": "Receipt for the cash paid to the driver, on the recipient link and on the order page",
    "state": "done",
-   "prs": [590]
+   "prs": [
+    590
+   ]
   },
   {
    "id": "QC5",
    "group": "borest",
    "title": "Two people on one phone: an answer about the session older than a sign-in is dropped; slow requests stop in time and a slow photo upload is given 90 s",
    "state": "done",
-   "prs": [593]
+   "prs": [
+    593
+   ]
   },
   {
    "id": "RA17",
    "group": "borest",
    "title": "Invoice list with customer, due date, late mark, El Fatoora state, totals and CSV export",
    "state": "done",
-   "prs": [513, 517]
+   "prs": [
+    513,
+    517
+   ]
   },
   {
    "id": "XA1",
    "group": "borest",
    "title": "Automatic reminders of an unpaid invoice by e-mail and SMS: due day, +15 and +30 days",
    "state": "done",
-   "prs": [518, 521]
+   "prs": [
+    518,
+    521
+   ]
   },
   {
    "id": "XA2",
    "group": "borest",
    "title": "Promo codes: rules, limits, dates, approval, discount line on the price and the invoice",
    "state": "done",
-   "prs": [520, 524, 528]
+   "prs": [
+    520,
+    524,
+    528
+   ]
   },
   {
    "id": "YB1",
    "group": "borest",
    "title": "SMS and e-mail campaigns to the customers who agreed to offers, with a way out in every message",
    "state": "done",
-   "prs": [597]
+   "prs": [
+    597
+   ]
   },
   {
    "id": "ZA8",
    "group": "borest",
    "title": "Campaigns before a real provider: a pause that grows while the SMS service is down, the date of each agreement, the mailbox's unsubscribe button",
    "state": "done",
-   "prs": [669]
+   "prs": [
+    669
+   ]
   },
   {
    "id": "YC1",
@@ -1866,147 +2309,191 @@
    "group": "merchants",
    "title": "API keys for merchants, a test environment and orders sent by a shop's own software",
    "state": "done",
-   "prs": [552]
+   "prs": [
+    552
+   ]
   },
   {
    "id": "XA4",
    "group": "merchants",
    "title": "Signed notifications (webhooks) to a shop's own software when the status of an order changes, with retries",
    "state": "done",
-   "prs": [559]
+   "prs": [
+    559
+   ]
   },
   {
    "id": "YA1",
    "group": "clientextras",
    "title": "Recurring orders, price checked again each time (CMD-11)",
    "state": "done",
-   "prs": [614]
+   "prs": [
+    614
+   ]
   },
   {
    "id": "XC1",
    "group": "borest",
    "title": "Price simulator, map of the served zones, quote request form for merchants",
    "state": "done",
-   "prs": [527, 531]
+   "prs": [
+    527,
+    531
+   ]
   },
   {
    "id": "XC3",
    "group": "borest",
    "title": "Rate the delivery: stars from the customer or the recipient, once, and the driver's average on their page",
    "state": "done",
-   "prs": [541]
+   "prs": [
+    541
+   ]
   },
   {
    "id": "XC10",
    "group": "clientextras",
    "title": "Android client app: base, sign-in by phone and SMS code, French, Arabic and English (APP-01)",
    "state": "done",
-   "prs": [561]
+   "prs": [
+    561
+   ]
   },
   {
    "id": "XC11",
    "group": "clientextras",
    "title": "Android client app: home and order in five screens, contacts, street map (APP-02, APP-03)",
    "state": "done",
-   "prs": [570]
+   "prs": [
+    570
+   ]
   },
   {
    "id": "XC12",
    "group": "clientextras",
    "title": "Android client app: orders, tracking on the map, proofs, rating, notifications (one reached a real phone on 25 Dec) (APP-04, APP-05)",
    "state": "done",
-   "prs": [576, 578]
+   "prs": [
+    576,
+    578
+   ]
   },
   {
    "id": "QC4",
    "group": "clientextras",
    "title": "Five help answers from the rules, on the website and in the client app (FE-05, APP-06)",
    "state": "done",
-   "prs": [591]
+   "prs": [
+    591
+   ]
   },
   {
    "id": "XC13",
    "group": "clientextras",
    "title": "Android client app: invoices, addresses and recipients, help and claims (APP-06)",
    "state": "done",
-   "prs": [577]
+   "prs": [
+    577
+   ]
   },
   {
    "id": "FIX12",
    "group": "clientextras",
    "title": "Android client app: six faults found on a real phone, clock, largest text size, Back, arrival time (APP-01, SUI-01)",
    "state": "done",
-   "prs": [628]
+   "prs": [
+    628
+   ]
   },
   {
    "id": "WA2",
    "group": "merchants",
    "title": "A company's tax number and billing address: asked at sign-up, changed by its admin or by staff, printed on the next invoices and sent to El Fatoora (PRO-01, FIN-01, FIN-03)",
    "state": "done",
-   "prs": [681]
+   "prs": [
+    681
+   ]
   },
   {
    "id": "WA3",
    "group": "merchants",
    "title": "Complete papers: the month billed and the due date on the monthly invoice, each surcharge by its name on the slip, the invoice and the order page, the delivery window on the slip (FIN-02, CMD-04, CMD-06, R207)",
    "state": "done",
-   "prs": [687]
+   "prs": [
+    687
+   ]
   },
   {
    "id": "ZC10",
    "group": "clientextras",
    "title": "The delivery times announced on the website follow the approved settings, a merchant chooses a default pickup point, and a typed claim reply is kept when a refresh fails",
    "state": "done",
-   "prs": [673]
+   "prs": [
+    673
+   ]
   },
   {
    "id": "WC4",
    "group": "clientextras",
    "title": "The recipient's page and the public tracking say how an ended delivery ended instead of an arrival time, and a typed claim reply is kept when GOFAST closes the claim (SUI-01, SUI-02, ESP-06)",
    "state": "done",
-   "prs": [683]
+   "prs": [
+    683
+   ]
   },
   {
    "id": "ZC6",
    "group": "clientextras",
    "title": "Android client app: close the account, with the reason when it is refused (ESP-02, R105, APP-06)",
    "state": "done",
-   "prs": [655]
+   "prs": [
+    655
+   ]
   },
   {
    "id": "ZC6b",
    "group": "clientextras",
    "title": "Public page on how to close an account, asked by Google Play: steps, what is erased, what is kept (ESP-02, R105)",
    "state": "done",
-   "prs": [657]
+   "prs": [
+    657
+   ]
   },
   {
    "id": "XC9",
    "group": "borest",
    "title": "The driver on the map and the first name during the delivery (XC9, XC14, SUI-06)",
    "state": "done",
-   "prs": [551]
+   "prs": [
+    551
+   ]
   },
   {
    "id": "XC4",
    "group": "borest",
    "title": "Chat between the customer who ordered and the driver, during the delivery",
    "state": "done",
-   "prs": [562]
+   "prs": [
+    562
+   ]
   },
   {
    "id": "YC2",
    "group": "merchants",
    "title": "Merchant's returns by product, city and reason (PRO-09)",
    "state": "done",
-   "prs": [613]
+   "prs": [
+    613
+   ]
   },
   {
    "id": "YC3",
    "group": "clientextras",
    "title": "Head office on the contact page: address, map, directions (FE-12)",
    "state": "done",
-   "prs": [739]
+   "prs": [
+    739
+   ]
   },
   {
    "id": "YA4",
@@ -2022,21 +2509,27 @@
    "group": "borest",
    "title": "WooCommerce plugin: the shop's orders come in, their status goes back",
    "state": "done",
-   "prs": [564]
+   "prs": [
+    564
+   ]
   },
   {
    "id": "QA5",
    "group": "merchants",
    "title": "The shop's own order number, the tracking link and the answer to a new price for a shop's software and the WooCommerce module",
    "state": "done",
-   "prs": [594]
+   "prs": [
+    594
+   ]
   },
   {
    "id": "ZC7",
    "group": "merchants",
    "title": "Thermal parcel labels, 100 x 150 mm (PRO-06)",
    "state": "done",
-   "prs": [672],
+   "prs": [
+    672
+   ],
    "note": "Never printed on a real label printer"
   },
   {
@@ -2044,84 +2537,108 @@
    "group": "borest",
    "title": "Tracking notices by WhatsApp first, SMS as the fallback, on a fake (SUI-07)",
    "state": "done",
-   "prs": [560]
+   "prs": [
+    560
+   ]
   },
   {
    "id": "XC5",
    "group": "borest",
    "title": "Driver app: history and planning, with the weekly hours typed on the driver page (no earnings yet)",
    "state": "done",
-   "prs": [557]
+   "prs": [
+    557
+   ]
   },
   {
    "id": "XA11",
    "group": "borest",
    "title": "Staff files, leave and clocking, seen by Direction and RH only",
    "state": "done",
-   "prs": [553]
+   "prs": [
+    553
+   ]
   },
   {
    "id": "XC2",
    "group": "borest",
    "title": "Dark mode in the website, the spaces, the back office and the driver app, following the device",
    "state": "done",
-   "prs": [546]
+   "prs": [
+    546
+   ]
   },
   {
    "id": "RC10",
    "group": "borest",
    "title": "Acceptance rows read again against the code; tests for T04, T09 and the rights matrix; twenty screens against the charter",
    "state": "done",
-   "prs": [508]
+   "prs": [
+    508
+   ]
   },
   {
    "id": "RA18",
    "group": "borest",
    "title": "Claims: the date a loss or damage is found is recorded, and the 48 h to report it are applied",
    "state": "done",
-   "prs": [516]
+   "prs": [
+    516
+   ]
   },
   {
    "id": "RC12",
    "group": "borest",
    "title": "Tests of the three apps catch text nobody can see, in Arabic too; a stalled answer of the back office ends with a message",
    "state": "done",
-   "prs": [515]
+   "prs": [
+    515
+   ]
   },
   {
    "id": "RC7",
    "group": "borest",
    "title": "Driver app: the position goes on with the screen locked on Android; permission screens",
    "state": "done",
-   "prs": [507]
+   "prs": [
+    507
+   ]
   },
   {
    "id": "QH1",
    "group": "borest",
    "title": "Phone order for a caller with no account, checked by an SMS code (BO-04, CMD-03)",
    "state": "done",
-   "prs": [598]
+   "prs": [
+    598
+   ]
   },
   {
    "id": "FIX13",
    "group": "borest",
    "title": "Back never drops an unsaved edit without asking",
    "state": "done",
-   "prs": [671]
+   "prs": [
+    671
+   ]
   },
   {
    "id": "CLX3",
    "group": "clientextras",
    "title": "Add or change an e-mail, checked by a code",
    "state": "done",
-   "prs": [459]
+   "prs": [
+    459
+   ]
   },
   {
    "id": "CLX4",
    "group": "clientextras",
    "title": "Real e-mail sender: Brevo, counted under its daily limit",
    "state": "done",
-   "prs": [569],
+   "prs": [
+    569
+   ],
    "note": "On once the server has the Brevo key and a verified sender; the fake stays the default"
   },
   {
@@ -2129,7 +2646,9 @@
    "group": "clientextras",
    "title": "Second e-mail provider: Resend, 100 e-mails a day",
    "state": "done",
-   "prs": [738],
+   "prs": [
+    738
+   ],
    "note": "On once the server has the Resend key; without a verified domain only the account's own address receives"
   },
   {
@@ -2137,7 +2656,9 @@
    "group": "clientextras",
    "title": "Real SMS for tests: textbee, an Android phone as the gateway",
    "state": "done",
-   "prs": [744],
+   "prs": [
+    744
+   ],
    "note": "Only to the listed test phones, never in production; on once the server has the textbee key"
   },
   {
@@ -2145,7 +2666,9 @@
    "group": "clientextras",
    "title": "Recipient's SMS: only the tracking link and the failures",
    "state": "done",
-   "prs": [751],
+   "prs": [
+    751
+   ],
    "note": "Helmi, 28 Dec, to save SMS: driver left and delivered go by WhatsApp when it is on, with no SMS behind"
   },
   {
@@ -2173,21 +2696,27 @@
    "group": "clientextras",
    "title": "Full amount due on the client home",
    "state": "done",
-   "prs": [452]
+   "prs": [
+    452
+   ]
   },
   {
    "id": "CLX8",
    "group": "clientextras",
    "title": "Erase the images of a proof of delivery after 12 months",
    "state": "done",
-   "prs": [461]
+   "prs": [
+    461
+   ]
   },
   {
    "id": "WC7",
    "group": "clientextras",
    "title": "The deploy starts the audience measurement when its settings are given (FE-09)",
    "state": "done",
-   "prs": [690],
+   "prs": [
+    690
+   ],
    "note": "Never started on a server"
   },
   {
@@ -2198,6 +2727,212 @@
    "prs": [
     719
    ]
+  },
+  {
+   "id": "N1",
+   "group": "redesign",
+   "title": "The product is called Apex Delivery",
+   "state": "done",
+   "prs": [
+    720,
+    729
+   ]
+  },
+  {
+   "id": "V2",
+   "group": "redesign",
+   "title": "Each app carries only its own texts",
+   "state": "done",
+   "prs": [
+    717,
+    741
+   ]
+  },
+  {
+   "id": "UX-X2",
+   "group": "redesign",
+   "title": "No text spills out of a button, names in order in Arabic",
+   "state": "done",
+   "prs": [
+    745
+   ]
+  },
+  {
+   "id": "UX-X3",
+   "group": "redesign",
+   "title": "Dark mode rules and the website's moving background",
+   "state": "done",
+   "prs": [
+    749
+   ]
+  },
+  {
+   "id": "UX-H1",
+   "group": "redesign",
+   "title": "Recipient link starts with its status, failure first",
+   "state": "done",
+   "prs": [
+    750
+   ]
+  },
+  {
+   "id": "UX-H3",
+   "group": "redesign",
+   "title": "Order page and account home start with the status",
+   "state": "done",
+   "prs": [
+    753
+   ]
+  },
+  {
+   "id": "UX-P1",
+   "group": "redesign",
+   "title": "An eye on every password field, order flow repairs",
+   "state": "done",
+   "prs": [
+    757
+   ]
+  },
+  {
+   "id": "UX-O2",
+   "group": "redesign",
+   "title": "The price stays in view, the account fills the sender",
+   "state": "done",
+   "prs": [
+    758
+   ]
+  },
+  {
+   "id": "UX-L1",
+   "group": "redesign",
+   "title": "Order rows, pages that do not jump, bottom bar on the phone",
+   "state": "done",
+   "prs": [
+    760
+   ]
+  },
+  {
+   "id": "UX-WD1",
+   "group": "redesign",
+   "title": "Account menu in the header, one-line footer, route in the price card",
+   "state": "done",
+   "prs": [
+    761,
+    764
+   ]
+  },
+  {
+   "id": "UX-DR1",
+   "group": "redesign",
+   "title": "Driver app: the action stays at the bottom, calmer offer, one navigation button",
+   "state": "done",
+   "prs": [
+    754,
+    756
+   ]
+  },
+  {
+   "id": "UX-BO1",
+   "group": "redesign",
+   "title": "Back-office lists stay tables on a laptop, red only where it counts",
+   "state": "done",
+   "prs": [
+    746
+   ]
+  },
+  {
+   "id": "UX-BO2",
+   "group": "redesign",
+   "title": "Top bar on every back-office page",
+   "state": "done",
+   "prs": [
+    762
+   ]
+  },
+  {
+   "id": "UX-BO3",
+   "group": "redesign",
+   "title": "Dispatch in three columns",
+   "state": "done",
+   "prs": [
+    759
+   ]
+  },
+  {
+   "id": "UX-BO4",
+   "group": "redesign",
+   "title": "Filters on one line, step line on the order page",
+   "state": "done",
+   "prs": [
+    763
+   ]
+  },
+  {
+   "id": "UX-BO6",
+   "group": "redesign",
+   "title": "Dashboard band, one look per meaning",
+   "state": "done",
+   "prs": [
+    766,
+    767
+   ]
+  },
+  {
+   "id": "UX-BO8",
+   "group": "redesign",
+   "title": "Alerts grouped by reason and day",
+   "state": "done",
+   "prs": [
+    765
+   ]
+  },
+  {
+   "id": "BO11",
+   "group": "redesign",
+   "title": "Dashboard counts late confirmations and critical claims",
+   "state": "done",
+   "prs": [
+    768
+   ]
+  },
+  {
+   "id": "ZA9",
+   "group": "server",
+   "title": "An upgraded database is the same as a new one",
+   "state": "done",
+   "prs": [
+    731
+   ]
+  },
+  {
+   "id": "ZA10",
+   "group": "server",
+   "title": "Security review: daily limits on codes, orders and SMS, honest sign-out, COD payout check",
+   "state": "done",
+   "prs": [
+    740,
+    743,
+    755
+   ]
+  },
+  {
+   "id": "IMG",
+   "group": "server",
+   "title": "Server images in private packages",
+   "state": "done",
+   "prs": [
+    742,
+    770
+   ]
+  },
+  {
+   "id": "FCM",
+   "group": "server",
+   "title": "Android customer app takes its notification settings from a secret",
+   "state": "done",
+   "prs": [
+    737
+   ]
   }
  ],
  "serverProofRows": [
@@ -2207,13 +2942,18 @@
   "T60",
   "T61"
  ],
+ "waitingCheckedOn": "2026-12-30",
  "waiting": [
   {
    "on": "Helmi",
-   "what": "Order the staging server",
-   "why": "Blocks the staging proofs (slice S13, rows T57 to T61, ZAP, k6). Nothing has run on a real server yet.",
-   "urgent": true,
-   "issue": 235
+   "what": "Papers for the web domain",
+   "why": "The seller asks for a signed form and an identity document. Until then staging runs on a temporary address, and e-mails reach one mailbox only."
+  },
+  {
+   "on": "Helmi",
+   "what": "Storage for the staging backups",
+   "why": "The seller's account check is pending. Row T57 (locked backup and restore) needs it.",
+   "issue": 30
   },
   {
    "on": "Helmi",
@@ -2228,7 +2968,7 @@
   {
    "on": "Helmi",
    "what": "Phone session for the driver app",
-   "why": "Android scan, camera, photo, offline codes and the mission alert (ring, vibration) passed on 22 Dec on mock data. On 25 Dec, on the real API of a local server, T01, T16 and T27 passed on Android. Left: a 30-minute walk with the phone locked, then a day on 3 phones (T13), the fixes of #627 (driver app) and #628 (client app) to try again, and an iPhone (T02, T21, needs an HTTPS address)."
+   "why": "Android scan, camera, photo, offline codes and the mission alert (ring, vibration) passed on 22 Dec on mock data. On 25 Dec, on the real API of a local server, T01, T16 and T27 passed on Android. Left: a 30-minute walk with the phone locked, then a day on 3 phones (T13), the fixes of #627 (driver app) and #628 (client app) to try again, and an iPhone (T02, T21), possible now that staging has an HTTPS address."
   },
   {
    "on": "Helmi",
@@ -2242,19 +2982,19 @@
   },
   {
    "on": "Helmi",
-   "what": "Yes or no: the two Android apps reach staging without the staging password",
-   "why": "Their own calls only, with fake data. Off until the answer (#678, #706)."
-  },
-  {
-   "on": "Helmi",
    "what": "Company data after its last member closes the account",
    "why": "R105 speaks of the person only: what happens to the company's address and pickup points.",
    "issue": 682
   },
   {
+   "on": "Helmi",
+   "what": "Accounts for WhatsApp, masked calls and Shopify",
+   "why": "WhatsApp and masked calls are built on fakes and stay off until a provider is chosen (SUI-07, SUI-08). The Shopify module needs a partner account (PRO-08)."
+  },
+  {
    "on": "GOFAST",
-   "what": "Cut-off times, parcel limits and forbidden objects",
-   "why": "The time of each offer, the weight and size limit of each parcel type and the list, typed on A33. Until then the site shows [HEURE], [LIMITE] and [LISTE]."
+   "what": "Missing prices, cut-off times, parcel limits and forbidden objects",
+   "why": "The time of each offer, the weight and size limit of each parcel type and the list, typed on A33. Also the price per kilo and the prices of Scheduled and Fragile, seen missing on staging. Until then the site shows [HEURE], [LIMITE] and [LISTE]."
   },
   {
    "on": "GOFAST",
@@ -2264,7 +3004,7 @@
   {
    "on": "GOFAST",
    "what": "Go-live blockers",
-   "why": "INPDP, VAT and stamp, El Fatoora certificate, legal details, domain, SMS sender, logo. Listed in docs/status.md.",
+   "why": "INPDP, VAT and stamp, El Fatoora certificate, legal details, SMS sender, logo. Listed in docs/status.md.",
    "link": "docs/status.md"
   }
  ]

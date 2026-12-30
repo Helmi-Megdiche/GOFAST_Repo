@@ -1,6 +1,6 @@
 # GOFAST launch status
 
-Snapshot of 28 Dec 2026, from `main` at f1ee6f67 (merged PRs up to #706). Earlier snapshots: 20 Nov, 9 Dec, 10 Dec (loss of contact with GOFAST), 16 Dec. Update this file when a PR merges or a blocker clears.
+Snapshot of 28 Dec 2026, from `main` at f1ee6f67 (merged PRs up to #706), with the server lines brought up to 30 Dec. Earlier snapshots: 20 Nov, 9 Dec, 10 Dec (loss of contact with GOFAST), 16 Dec. Update this file when a PR merges or a blocker clears.
 
 ## Team
 
@@ -19,13 +19,13 @@ Snapshot of 28 Dec 2026, from `main` at f1ee6f67 (merged PRs up to #706). Earlie
 | L3 | 11 | 6 | 1 | 4 | 6 / 11 = 54.5 % |
 | **All** | **107** | **88** | **15** | **4** | **88 / 107 = 82.2 %** |
 
-- Levels are those of `docs/spec/fonctionnalites.md` with the moves of 4 Nov (FE-08, FE-09, GES-02 and GES-03 are L2); BO-17 counts as L1. "Partial" is a judgment: a part is missing, or the feature cannot do its main job until a real phone, server or outside party has been through it. A feature whose code is complete counts as done even while a sender or a setting is still a fake or empty (SMS in SUI-04, the map file in SUI-06, Matomo in FE-09, push in APP-04). Four are kept partial on purpose: CMD-02 and BO-05 (the map file and the address search never ran on a server), SUI-07 and SUI-08 (no provider).
+- Levels are those of `docs/spec/fonctionnalites.md` with the moves of 4 Nov (FE-08, FE-09, GES-02 and GES-03 are L2); BO-17 counts as L1. "Partial" is a judgment: a part is missing, or the feature cannot do its main job until a real phone, server or outside party has been through it. A feature whose code is complete counts as done even while a sender or a setting is still a fake or empty (SMS in SUI-04, the map file in SUI-06, Matomo in FE-09, push in APP-04). Four are kept partial on purpose: CMD-02 and BO-05 (the map file and the address search are on staging since 29 Dec, no order was placed with them yet), SUI-07 and SUI-08 (no provider).
 - L1 partial (9): FE-13, CMD-02, BO-05, BO-11, LIV-01, LIV-02, LIV-10, FIN-03, FIN-04. What each one waits for is in `docs/tracker.json`.
 - L2 partial (5): SUI-07 (a fake WhatsApp, no provider), PRO-08 (no Shopify), LIV-11 and GES-06 (no driver pay rule), GES-08 (no cost or margin).
 - L3 partial (1): SUI-08 (masked calls on a fake, no telephony provider).
 - L3 not started (4): CMD-09, APP-07 and FIN-10 (online payment), ESP-08 (loyalty).
 - Acceptance: 102 of 118 rows Covered, 102 / 118 = 86.4 %. The 16 others are listed in `docs/spec/recette.md`; code alone closes none of them.
-- Nothing has run on a real server yet. The product is called "Apex Delivery" (Helmi, 28 Dec; the company is "Apex Express Delivery") on every screen, message and document since N1; GOFAST stays the working name of the project in the code and in these documents.
+- The staging server is up since 29 Dec: the site, the driver app and the back office run on it, with a temporary address and test SMS. The hardening proofs (T57 to T61) have not been run there yet. The product is called "Apex Delivery" (Helmi, 28 Dec; the company is "Apex Express Delivery") on every screen, message and document since N1; GOFAST stays the working name of the project in the code and in these documents.
 
 ## Decided by Helmi (no longer provisional)
 
@@ -50,6 +50,7 @@ The cahier is silent or leaves a choice on each of these. A value stays editable
 | 26 Dec | A lost order is invoiced only when its freight was collected, for the freight only | ZA2 |
 | 26 Dec | Staff sign in through the VPN or the SSH tunnel only | ZC3 |
 | 26 Dec | Express is announced under 12 h after the pickup | ZC10 |
+| 29 Dec | The two Android apps may reach staging without its password; staging uses the .tn domain | WA1, WA9, #769 |
 | 26 Dec | Online payment waits for GOFAST's provider, no test provider meanwhile | CMD-09, APP-07 |
 
 ## Done since 8 Nov
@@ -322,15 +323,15 @@ The platform is built and tested on fake data. It does not go to production whil
 
 | # | Who | Action |
 |---|---|---|
-| 1 | Helmi | Order the staging host, then run `infra/servers/setup.sh`. Set the repository variable `SITE_URL` before the three deploy secrets, or the deploy fails on purpose. Two DNS records, the site and the driver app; `DRIVER_DOMAIN` and `BACKOFFICE_DOMAIN=localhost:18444` in `staging.env` (`infra/servers/README.md`). It blocks every hardening proof (#235) |
-| 2 | Helmi | Rest of the phone session: iPhone (needs an HTTPS address) and the locked-screen walk and day (T13). Android passed on 22 Dec (mock data) and on 25 Dec (real API of a local server). Recipient notices and `/v1/live` (SUI-03, SUI-04) come after |
+| 1 | Helmi | Staging is up since 29 Dec. Left: the papers of the web domain, then two DNS records and `SITE_URL`; the backup storage; then the proofs T57 to T61, ZAP and k6 (#235) |
+| 2 | Helmi | Rest of the phone session: iPhone (staging now has an HTTPS address) and the locked-screen walk and day (T13). Android passed on 22 Dec (mock data) and on 25 Dec (real API of a local server). Recipient notices and `/v1/live` (SUI-03, SUI-04) come after |
 | 3 | Helmi | Try the fixes of #627 and #628 again on the Android phone. An Android release must run `check:dist:api` (`apps/driver/CLAUDE.md`), so that no fixture driver or PIN ships |
 | 4 | Helmi, GOFAST | After the rename (N1), still as before because only the company can give them: its own logo file (the wordmark is ours, provisional; the phone icons show the symbol only), the web domain and e-mail addresses, the legal lines (tax number, address), the seller registered at El Fatoora, the SMS and WhatsApp senders. A native read of the name inside the Arabic texts (kept in Latin letters) |
-| 5 | Helmi | Acceptance run and the 15 Jan report (freeze Fri 8 Jan). The report lists every open row and never claims all of L1 |
-| 6 | Helmi | Put the map file on staging once the server exists (`infra/data/tiles/README.md`, #163) |
+| 5 | Helmi | Acceptance run and the 15 Jan report. The report lists every open row and never claims all of L1 |
+| 6 | Done | The map file and the address search are on staging since 29 Dec (#163) |
 | 7 | Helmi | Close the open issues whose work is on `main`, each after a check (such as #20, #22, #26, #49 to #51, #75, #94, #120, #205, #221, #230, #234) |
 | 8 | Helmi, Ala | Build on the team decisions; nothing waits on GOFAST (#189) |
-| 9 | Helmi | #438 (back-review): one item left, the driver web app behind the staging password. The fix is on `main` (#678); the way in for the two Android apps (#678, #706) stays off until Helmi says yes, and nothing is proven on a server. Its three go-live blockers are fixed: #435 (PR #441), #436 and #437 (PR #442) |
+| 9 | Helmi | #438 (back-review): one item left, the driver web app behind the staging password. The fix is on `main` (#678); the way in for the two Android apps (#678, #706) is allowed by Helmi since 29 Dec, not yet tried on a phone against staging. Its three go-live blockers are fixed: #435 (PR #441), #436 and #437 (PR #442) |
 | 10 | Done | A new database compared with one upgraded from an older main (ZA9, 28 Dec, main bbb9081e, migration 0202): **the same**. Each of the 174 past states of the migrations and of `db-setup.sql` on `main` (15 Nov to 28 Dec) was installed, then upgraded to today's: same tables, functions, owners, grants, row-level security, roles, database rights and settings, and seeded rows. Four mains of 14 and 15 Dec list two grants in another order, with the same rights. The four oldest were installed with today's `db-setup.sql`: the first had none, the others asked for the passwords on a terminal. The databases held only the rows the migrations write, and got the whole `db-setup.sql`: on a host its new statements are run by hand (`infra/servers/README.md`), and a forgotten one is not covered. CI now upgrades from the previous main and from the last main before each change of `R__access.sql` (`db-upgrade.int.test.ts`) |
 
 ## Before launch
