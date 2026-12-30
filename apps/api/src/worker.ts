@@ -30,6 +30,10 @@ import { FcmSender } from "./push/fcm.ts";
 import { WebPushSender } from "./push/sender.ts";
 import { UnsignedSigner } from "./invoices/ttn/signer.ts";
 import { recurringServices } from "./orders/recurring-orders-job.ts";
+import { orderServices } from "./orders/wiring.ts";
+import { ShopifyClient } from "./merchants/shopify/client.ts";
+import { type ShopifyRunner, shopifyRunner } from "./merchants/shopify/worker.ts";
+import { partnerOrdersService } from "./merchants/wiring.ts";
 import { startWorkerLoops } from "./worker-loops.ts";
 
 // The `worker` process: sends the SMS and the order e-mails of the outbox and purges the expired quotes and idempotency keys (login `fastgo_worker`).
@@ -91,6 +95,26 @@ if (!recurring)
   new Logger("worker").warn(
     "APP_DATABASE_URL, AUTH_SECRET or REDIS_URL not set: no recurring order is made",
   );
+// XC8 (PRO-08): the Shopify app. Its deliveries are made as the company, on the app login like the recurring orders.
+let shopify: ShopifyRunner | undefined;
+if (config.shopify && appDb && redis && config.authSecret) {
+  const { service, pricing } = orderServices({ db: appDb, redis, authSecret: config.authSecret });
+  shopify = shopifyRunner({
+    worker: db,
+    app: appDb,
+    partner: partnerOrdersService({
+      db: appDb,
+      orders: service,
+      pricing,
+      webUrl: config.publicWebUrl,
+    }),
+    client: new ShopifyClient(config.shopify),
+    webUrl: config.publicWebUrl,
+  });
+} else
+  new Logger("worker").warn(
+    "SHOPIFY_*, APP_DATABASE_URL, AUTH_SECRET or REDIS_URL not set: the Shopify app sends nothing",
+  );
 const health = serveHealth("worker", config.workerPort, config.host, () => publicUploads);
 // WC8: off without METRICS_PORT. The pool is the worker's main one.
 const registry = config.metricsPort === undefined ? undefined : createRegistry();
@@ -109,6 +133,7 @@ const loops = startWorkerLoops(db, {
   push: push.web || push.app ? push : undefined,
   webhooks,
   recurring,
+  shopify,
   publicUploads: (figure) => {
     publicUploads = figure;
   },
