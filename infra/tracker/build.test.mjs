@@ -10,6 +10,7 @@ import {
   RECORD_GRACE_HOURS,
   fromRepo,
   BEHIND_HOURS,
+  BEHIND_MERGES,
 } from "./build.mjs";
 
 const root = new URL("../../", import.meta.url);
@@ -56,7 +57,6 @@ const RECETTE = `| ID | Scenario | Level | Priority | Gate | PR | Status | Evide
 | EX01 | e | Unit | P1 | G3 | A | Not covered | x |
 `;
 const small = () => ({
-  freeze: "2027-01-08",
   delivery: "2027-01-15",
   lotOverrides: { "FE-08": "L2" },
   features: {
@@ -65,6 +65,7 @@ const small = () => ({
     "FE-03": { state: "todo", name: "Parcels" },
     "BO-17": { state: "todo", name: "Reports" },
     "FE-08": { state: "done", name: "SEO" },
+    "FE-10": { state: "todo", name: "Simulator" },
   },
   groups: [
     { id: "jan15", title: "15 Jan", jan15: true },
@@ -78,6 +79,7 @@ const small = () => ({
     { id: "MER4", group: "mer", title: "cod", state: "todo", prs: [] },
   ],
   serverProofRows: ["T57"],
+  waitingCheckedOn: "2026-12-20",
   waiting: [{ on: "Helmi", what: "w", why: "y" }],
 });
 const run = (over = {}) =>
@@ -121,19 +123,22 @@ test("parseRecette reads the status, also with a pipe in the scenario and a suff
   );
 });
 
-test("cahier: L1 only, the override moves FE-08 out, a partly built feature counts for half", () => {
+test("cahier: every lot counts, the override moves FE-08 to L2, a partly built feature counts for half", () => {
   const m = run();
-  assert.deepEqual([m.cahier.done, m.cahier.partial, m.cahier.todo, m.cahier.total], [1, 1, 2, 4]);
-  assert.equal(m.cahier.pct, 38); // (1 + 0.5) / 4
+  assert.deepEqual([m.cahier.done, m.cahier.partial, m.cahier.todo, m.cahier.total], [2, 1, 3, 6]);
+  assert.equal(m.cahier.pct, 42); // (2 + 0.5) / 6
   assert.deepEqual(
-    m.cahier.extras.map((f) => f.id),
-    ["FE-08"],
+    m.cahier.lots.map((l) => [l.lot, l.done, l.total]),
+    [
+      ["L1", 1, 4],
+      ["L2", 1, 2],
+      ["L3", 0, 0],
+    ],
   );
-  assert.equal(m.cahier.later, 2);
   assert.deepEqual(
     m.cahier.sections.map((s) => [s.name, s.done, s.total]),
     [
-      ["Public site", 1, 3],
+      ["Public site", 2, 5],
       ["Finance", 0, 1],
     ],
   );
@@ -226,7 +231,7 @@ test("the countdown counts calendar days in Tunis", () => {
   assert.equal(at("2027-01-09T09:00:00+01:00"), -1);
 });
 
-test("behind: merges kept coming for more than a day after the last record change", () => {
+test("behind: merges kept coming after the last record change, by time or by number", () => {
   const at = (h) => new Date(Date.parse(meta.trackerUpdatedAt) + h * 36e5).toISOString();
   const m = run({
     github: { open: [], merged: [pr(10, "S1", at(-5)), pr(11, "x", at(BEHIND_HOURS + 1))] },
@@ -237,6 +242,9 @@ test("behind: merges kept coming for more than a day after the last record chang
     run({ github: { open: [], merged: [pr(10, "S1", at(BEHIND_HOURS - 1))] } }).meta.behind,
     false,
   );
+  const many = (n) => Array.from({ length: n }, (_, i) => pr(10 + i, "x", at(1)));
+  const behind = (n) => run({ github: { open: [], merged: many(n) } }).meta.behind;
+  assert.deepEqual([behind(BEHIND_MERGES - 1), behind(BEHIND_MERGES)], [false, true]);
 });
 
 test("without GitHub the page says so and no record is flagged", () => {
@@ -251,7 +259,12 @@ test("a record that does not fit the cahier stops the build", () => {
     change(t);
     assert.throws(() => run({ tracker: t }), re);
   };
-  bad((t) => delete t.features["FE-03"], /L1 feature FE-03 has no state/);
+  bad((t) => delete t.features["FE-03"], /feature FE-03 has no state/);
+  bad((t) => delete t.features["FE-10"], /feature FE-10 has no state/);
+  bad((t) => delete t.waitingCheckedOn, /waitingCheckedOn must be a date/);
+  bad((t) => (t.waitingCheckedOn = "2026-13-45"), /waitingCheckedOn must be a date/);
+  bad((t) => (t.waitingCheckedOn = "2027-12-30"), /waitingCheckedOn 2027-12-30 is in the future/);
+  bad((t) => (t.lotOverrides["FE-08"] = "L4"), /lotOverrides gives FE-08 lot "L4"/);
   bad((t) => (t.features["XX-01"] = { state: "done" }), /feature XX-01 is not in fonctionnalites/);
   bad((t) => (t.features["FE-01"].state = "merged"), /feature FE-01 has state "merged"/);
   bad((t) => (t.lotOverrides["ZZ-09"] = "L2"), /lotOverrides names ZZ-09/);
@@ -267,8 +280,10 @@ test('render escapes "<" so no text can close the script element', () => {
   assert.throws(() => render("nothing", {}), /__MODEL__/);
 });
 
-test("the real files: 118 acceptance rows, every L1 feature has a state, the page renders", () => {
-  const m = compute({ ...real(), github: null, meta });
+test("the real files: 118 acceptance rows, every feature has a state, the page renders", () => {
+  const files = real();
+  const builtAt = `${files.tracker.waitingCheckedOn}T12:00:00Z`;
+  const m = compute({ ...files, github: null, meta: { ...meta, builtAt } });
   assert.equal(m.recette.total, 118);
   assert.deepEqual(
     m.recette.groups.map((g) => g.total),

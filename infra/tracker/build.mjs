@@ -3,11 +3,11 @@
 // Nothing on the page is typed as a percentage: every figure is counted here.
 //   docs/spec/fonctionnalites.md  the cahier's features and their lot
 //   docs/spec/recette.md          the acceptance matrix (status of each row)
-//   docs/tracker.json             records: state of each L1 feature, the slices, what waits on whom
+//   docs/tracker.json             records: state of each feature, the slices, what waits on whom
 //   GitHub (optional)             open and merged pull requests
 // Usage: node infra/tracker/build.mjs --out <dir> [--github <snapshot.json>] [--now <ISO date>]
 // With GITHUB_TOKEN and GITHUB_REPOSITORY set, pull requests are read from the API.
-// A record that does not fit the cahier (unknown feature, missing L1 feature, bad state) stops the build.
+// A record that does not fit the cahier (unknown feature, feature with no state, bad state) stops the build.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -21,8 +21,11 @@ export const SLICE_STATES = ["done", "todo", "blocked"];
 export const RECETTE_STATUSES = ["Covered", "Partial", "Not covered", "Blocked"];
 /** A merged PR names a slice that the records do not show as done: flagged after this many hours. */
 export const RECORD_GRACE_HOURS = 12;
-/** The records are older than the last merge by more than this: the page says they may be behind. */
-export const BEHIND_HOURS = 24;
+/** The records are older than the last merge by more than this, or this many pull requests merged since: the page says they may be behind. */
+export const BEHIND_HOURS = 12;
+export const BEHIND_MERGES = 10;
+/** The "waits on" list is kept by hand: after this many days without a check the page says so. */
+export const WAITING_DAYS = 3;
 
 const SECTION_NAMES = {
   "Site public": "Public site",
@@ -108,7 +111,7 @@ export function compute({ tracker, featuresMd, recetteMd, github, meta }) {
   const problems = [];
   const unrecorded = [];
 
-  // --- Whole cahier, L1: the lot comes from the cahier, the state from the records.
+  // --- Whole cahier: the lot comes from the cahier, the state from the records.
   const features = parseFeatures(featuresMd).map((f) => ({
     ...f,
     lot: tracker.lotOverrides?.[f.id] ?? f.lot,
@@ -122,11 +125,22 @@ export function compute({ tracker, featuresMd, recetteMd, github, meta }) {
   for (const id of Object.keys(tracker.lotOverrides ?? {}))
     if (!known.has(id))
       throw new Error(`tracker.json: lotOverrides names ${id}, not in fonctionnalites.md`);
-  const l1 = features.filter((f) => f.lot === "L1");
-  for (const f of l1)
-    if (!tracker.features[f.id]) throw new Error(`tracker.json: L1 feature ${f.id} has no state`);
+  for (const [id, lot] of Object.entries(tracker.lotOverrides ?? {}))
+    if (!/^L[123]$/.test(lot))
+      throw new Error(`tracker.json: lotOverrides gives ${id} lot "${lot}"`);
+  for (const f of features)
+    if (!tracker.features[f.id]) throw new Error(`tracker.json: feature ${f.id} has no state`);
+  // A wrong date would blank the page, and one in the future would silence its warning.
+  const checked = tracker.waitingCheckedOn ?? "";
+  const time = /^\d{4}-\d{2}-\d{2}$/.test(checked) ? Date.parse(checked) : NaN;
+  if (Number.isNaN(time) || new Date(time).toISOString().slice(0, 10) !== checked)
+    throw new Error("tracker.json: waitingCheckedOn must be a date such as 2026-12-30");
+  // One day of margin: Tunis is ahead of UTC.
+  if (time > Date.parse(meta.builtAt) + 24 * 36e5)
+    throw new Error(`tracker.json: waitingCheckedOn ${checked} is in the future`);
   const withState = (f) => ({
     id: f.id,
+    lot: f.lot,
     text: f.text,
     name: tracker.features[f.id].name ?? f.text,
     state: tracker.features[f.id].state,
@@ -140,7 +154,7 @@ export function compute({ tracker, featuresMd, recetteMd, github, meta }) {
     return { done, partial, todo, total: list.length, pct: pct(done + partial / 2, list.length) };
   };
   const sections = [];
-  for (const f of l1) {
+  for (const f of features) {
     let s = sections.find((x) => x.key === f.section);
     if (!s)
       sections.push(
@@ -150,10 +164,12 @@ export function compute({ tracker, featuresMd, recetteMd, github, meta }) {
   }
   for (const s of sections) Object.assign(s, tally(s.features));
   const cahier = {
-    ...tally(l1.map(withState)),
+    ...tally(features.map(withState)),
+    lots: ["L1", "L2", "L3"].map((lot) => ({
+      lot,
+      ...tally(features.filter((f) => f.lot === lot).map(withState)),
+    })),
     sections,
-    later: features.filter((f) => f.lot !== "L1").length,
-    extras: features.filter((f) => f.lot !== "L1" && tracker.features[f.id]).map(withState),
   };
 
   // --- Slices, by group. "running" is read from GitHub: an open PR whose title names the slice.
@@ -252,9 +268,14 @@ export function compute({ tracker, featuresMd, recetteMd, github, meta }) {
       .map((p) => p.mergedAt)
       .sort()
       .pop() ?? null;
+  const mergedSinceRecords =
+    meta.trackerUpdatedAt === null
+      ? 0
+      : merged.filter((p) => hoursBetween(meta.trackerUpdatedAt, p.mergedAt) > 1 / 60).length;
   const behind =
     lastMergeAt !== null && meta.trackerUpdatedAt !== null
-      ? hoursBetween(meta.trackerUpdatedAt, lastMergeAt) > BEHIND_HOURS
+      ? hoursBetween(meta.trackerUpdatedAt, lastMergeAt) > BEHIND_HOURS ||
+        mergedSinceRecords >= BEHIND_MERGES
       : false;
 
   return {
@@ -262,13 +283,10 @@ export function compute({ tracker, featuresMd, recetteMd, github, meta }) {
       ...meta,
       lastMergeAt,
       behind,
-      mergedSinceRecords:
-        meta.trackerUpdatedAt === null
-          ? 0
-          : merged.filter((p) => hoursBetween(meta.trackerUpdatedAt, p.mergedAt) > 1 / 60).length,
+      mergedSinceRecords,
       github: github !== null,
     },
-    dates: { freeze: tracker.freeze, delivery: tracker.delivery },
+    dates: { delivery: tracker.delivery },
     jan15,
     cahier,
     recette,
@@ -279,6 +297,8 @@ export function compute({ tracker, featuresMd, recetteMd, github, meta }) {
     })),
     merged: [...merged].sort((a, b) => b.mergedAt.localeCompare(a.mergedAt)).slice(0, 10),
     waiting: tracker.waiting,
+    waitingCheckedOn: tracker.waitingCheckedOn,
+    waitingDays: WAITING_DAYS,
     problems,
     unrecorded,
     graceHours: RECORD_GRACE_HOURS,
@@ -371,7 +391,7 @@ async function main(argv) {
   writeFileSync(join(out, ".nojekyll"), "");
   for (const p of model.problems) console.log(`record to check: ${p}`);
   console.log(
-    `15 Jan ${model.jan15.done}/${model.jan15.total} slices, cahier L1 ${model.cahier.pct}% ` +
+    `15 Jan ${model.jan15.done}/${model.jan15.total} slices, cahier ${model.cahier.pct}% ` +
       `(${model.cahier.done} built, ${model.cahier.partial} partly, ${model.cahier.todo} not started), ` +
       `recette ${model.recette.Covered}/${model.recette.total} covered`,
   );

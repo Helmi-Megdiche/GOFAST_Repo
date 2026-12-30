@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
-    <title>GOFAST delivery tracker</title>
+    <title>Apex Delivery project tracker</title>
     <style>
       :root {
         color-scheme: light;
@@ -381,6 +381,7 @@
         running: "Running",
         merged: "Merged",
       };
+      const LOT = { L1: "Launch (L1)", L2: "After launch (L2)", L3: "Later (L3)" };
       /** One stacked bar. parts: [{cls, n, label}], drawn in order; empty parts are skipped. */
       function bar(parts, total) {
         const segs = parts
@@ -401,7 +402,7 @@
           ? `<a href="${repoUrl}/commit/${m.sha}">main at ${m.sha.slice(0, 7)}</a>`
           : "main";
         return `<header>
-          <h1>GOFAST delivery tracker</h1>
+          <h1>Apex Delivery project tracker</h1>
           <span class="sub">Built ${tunis(m.builtAt)} (Tunis) from ${source}. Rebuilt by GitHub at every merge.</span>
         </header>`;
       }
@@ -415,13 +416,15 @@
           lines.unshift(
             `${M.meta.mergedSinceRecords} pull requests merged since the records were last updated (${tunis(M.meta.trackerUpdatedAt)}). The feature and slice counts may be behind.`,
           );
+        const unchecked = -daysTo(M.waitingCheckedOn);
+        if (unchecked > M.waitingDays)
+          lines.push(`The "Waits on" list was last checked ${unchecked} days ago.`);
         if (!M.meta.github) lines.push("GitHub was not read for this build: no pull request list.");
         if (lines.length === 0) return "";
         return `<section class="card banner"><h2>To check</h2><ul>${lines.map((l) => `<li>${linkIssues(l)}</li>`).join("")}</ul></section>`;
       }
 
       function when() {
-        const f = daysTo(M.dates.freeze);
         const d = daysTo(M.dates.delivery);
         const say = (n) =>
           n > 0
@@ -430,7 +433,6 @@
               ? "<b>today</b>"
               : `<b>${-n}</b> days ago`;
         return `<section class="card when">
-          <span>Freeze ${tunis(M.dates.freeze + "T12:00:00Z", false)}: ${say(f)}</span>
           <span>Delivery ${tunis(M.dates.delivery + "T12:00:00Z", false)}: ${say(d)}</span>
         </section>`;
       }
@@ -460,7 +462,7 @@
             <p>Proven on a real server: <b>${sp.covered} of ${sp.total}</b> rows (${esc(sp.ids[0])} to ${esc(sp.ids[sp.ids.length - 1])}).</p>
           </div>
           <div class="card tile">
-            <div class="label">Whole cahier, launch lot (L1)</div>
+            <div class="label">Whole cahier (launch and later lots)</div>
             <div class="hero">${c.pct}% <small>of ${c.total} features</small></div>
             ${bar(
               [
@@ -471,6 +473,7 @@
               c.total,
             )}
             <p><b>${c.done}</b> built, <b>${c.partial}</b> partly built, <b>${c.todo}</b> not started. A partly built feature counts for half.</p>
+            <p>${c.lots.map((l) => `${LOT[l.lot]}: <b>${l.done} of ${l.total}</b> built`).join("; ")}.</p>
           </div>
           <div class="card tile">
             <div class="label">Acceptance rows covered by a test</div>
@@ -534,7 +537,7 @@
             const feats = s.features
               .map(
                 (f) =>
-                  `<tr><td class="id">${esc(f.id)}</td><td class="st">${dot(f.state)}${LABEL[f.state]}</td><td title="${esc(f.text)}">${esc(f.name)}${f.note ? `<span class="note">${linkIssues(f.note)}</span>` : ""}</td></tr>`,
+                  `<tr><td class="id">${esc(f.id)}</td><td class="st">${dot(f.state)}${LABEL[f.state]}</td><td title="${esc(f.text)}">${esc(f.name)}<span class="tag">${f.lot}</span>${f.note ? `<span class="note">${linkIssues(f.note)}</span>` : ""}</td></tr>`,
               )
               .join("");
             return `<details><summary><span>${esc(s.name)}</span>${bar(
@@ -547,12 +550,9 @@
             )}<span class="n">${s.done} of ${s.total}</span></summary><table>${feats}</table></details>`;
           })
           .join("");
-        const extras = M.cahier.extras.length
-          ? `<p class="sub">Also built from the later lots: ${M.cahier.extras.map((f) => `${esc(f.id)} ${esc(f.name)}`).join("; ")}. ${M.cahier.later} features of lots L2 and L3 are outside these counts.</p>`
-          : "";
         return `<section class="card" style="margin-bottom:12px">
-          <h2>Whole cahier by area (L1 features built; open a row for the list)</h2>
-          <div class="rows">${rows}</div>${extras}
+          <h2>Whole cahier by area (features built; open a row for the list)</h2>
+          <div class="rows">${rows}</div>
         </section>`;
       }
 
@@ -621,9 +621,9 @@
           <ul class="sub">
             <li><b>Counted, never typed.</b> No percentage is written by hand. GitHub rebuilds this page from the repository at every merge to main. The list of open pull requests is read again when you open the page.</li>
             <li><b>Build for 15 Jan</b> = merged slices of the 15 Jan list, each slice counting the same. A slice is "running" when an open pull request names it or a first part of it is merged.</li>
-            <li><b>Whole cahier</b> = the L1 features of <a href="${repoUrl}/blob/main/docs/spec/fonctionnalites.md">the cahier</a>, with the moves to L2 of 4 Nov 2026. The state of each feature (built, partly, not started) is a judgment, recorded in <a href="${repoUrl}/blob/main/docs/tracker.json">docs/tracker.json</a> by the pull request that changes it. "Built" means merged with tests, not yet proven on a server or a phone.</li>
+            <li><b>Whole cahier</b> = every feature of <a href="${repoUrl}/blob/main/docs/spec/fonctionnalites.md">the cahier</a>, in three lots: launch (L1), after launch (L2) and later (L3), with the moves to L2 of 4 Nov 2026. The state of each feature (built, partly, not started) is a judgment, recorded in <a href="${repoUrl}/blob/main/docs/tracker.json">docs/tracker.json</a> by the pull request that changes it. "Built" means merged with tests, not yet proven on a server or a phone.</li>
             <li><b>Acceptance rows</b> are counted from the test matrix, which each pull request updates.</li>
-            <li><b>Waits on</b> is a hand-kept list in the same records file.</li>
+            <li><b>Waits on</b> is a hand-kept list in the same records file, last checked ${tunis(M.waitingCheckedOn + "T12:00:00Z", false)}.</li>
             <li>Records last updated ${m.trackerUpdatedAt ? tunis(m.trackerUpdatedAt) : "unknown"}${m.github ? `; ${m.mergedSinceRecords} pull request${m.mergedSinceRecords === 1 ? "" : "s"} merged since` : ""}. The page flags merged work not yet recorded, for slices whose id is letters and digits (MER3); the others rely on the records.</li>
           </ul>
         </section>`;
