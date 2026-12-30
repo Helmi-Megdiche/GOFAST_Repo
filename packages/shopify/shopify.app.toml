@@ -1,0 +1,33 @@
+# PRO-08: the settings of the Shopify app. Fill client_id and replace [DOMAINE] (see README.md), then `shopify app deploy`.
+# No secret belongs in this file.
+name = "Apex Delivery"
+client_id = ""
+application_url = "https://[DOMAINE]/shopify"
+embedded = true
+
+[access_scopes]
+# Shopify installs the app itself from this list (managed installation).
+scopes = "read_orders,read_merchant_managed_fulfillment_orders,write_merchant_managed_fulfillment_orders,write_fulfillments"
+
+[auth]
+# Required by Shopify, never used: the app has no OAuth redirect.
+redirect_urls = ["https://[DOMAINE]/shopify"]
+
+[webhooks]
+api_version = "2026-10"
+
+# include_fields: the ids only, so no buyer's data comes with an event.
+[[webhooks.subscriptions]]
+topics = ["orders/create", "orders/paid", "orders/cancelled"]
+include_fields = ["id", "admin_graphql_api_id"]
+uri = "https://[DOMAINE]/v1/shopify/webhooks"
+
+# Without include_fields this one holds the whole shop, with HTML in its money formats.
+[[webhooks.subscriptions]]
+topics = ["app/uninstalled"]
+include_fields = ["id"]
+uri = "https://[DOMAINE]/v1/shopify/webhooks"
+
+[[webhooks.subscriptions]]
+compliance_topics = ["customers/data_request", "customers/redact", "shop/redact"]
+uri = "https://[DOMAINE]/v1/shopify/webhooks"
