@@ -7,31 +7,31 @@ Owner: Helmi (`@Helmi-Megdiche`), testing. Built on 20 Nov 2026 from `main` at `
 - Every acceptance scenario of the cahier: T01 to T61, DR01 to DR36, EX01 to EX17 and CC1 to CC4 (118 IDs).
 - Source: the cahier's tabs "Recette et tests" (scenarios, traceability matrix, gates, test levels, bug priorities) and "Rôles et droits" (DR, EX, CC). Scenario text is the cahier's, condensed into "situation → expected result (rules)".
 - Level, priority and gate of a T row come from the cahier's traceability matrix: the levels of its rules, the highest priority among them, and every gate they name. DR and EX rows take T29's values, CC rows those of the scenario that tests them.
-- Coverage is checked against what is merged on `main`: the website, the back-office and the driver app (on the mock layer and on a faked or real `/v1`), `packages/domain`, and the API with its integration tests on real PostgreSQL, PgBouncer and Redis. There is no staging server yet. Both Android apps ran on one phone against the real API of a local server on 25 Dec 2026; nothing ran on an iPhone.
+- Coverage is checked against what is merged on `main`: the website, the back-office and the driver app (on the mock layer and on a faked or real `/v1`), `packages/domain`, and the API with its integration tests on real PostgreSQL, PgBouncer and Redis. The staging server is up since 29 Dec 2026; only T57 has been run on it. Both Android apps ran on one phone against the real API of a local server on 25 Dec 2026; nothing ran on an iPhone.
 - Every test is named by its file and its exact name, read in the file. A row that says "Real API" is tested against the NestJS API in `apps/api/src/int`; "mock layer" means the web data layer only.
 
 ## Summary
 
 | Group | Rows | Status |
 |---|---|---|
-| T | 61 | Covered 48, Partial 6, Not covered 1, Blocked 6 |
+| T | 61 | Covered 48, Partial 7, Not covered 1, Blocked 5 |
 | DR | 36 | Covered 34, Partial 2 |
 | EX | 17 | Covered 17 |
 | CC | 4 | Covered 3, Partial 1 |
-| **All** | **118** | **Covered 102, Partial 9, Not covered 1, Blocked 6** |
+| **All** | **118** | **Covered 102, Partial 10, Not covered 1, Blocked 5** |
 
 Before this reading the total was Covered 73, Partial 31, Not covered 6, Blocked 8. On 8 Nov it was Covered 10, Partial 15, Not covered 22, Blocked 71.
 
 What is left, 16 rows:
 
 - Phones and field tests: T02, T13, T21.
-- Staging server: T57, T58, T59, T60, T61, and a real Google token for T07.
+- Proofs to run on the staging server: T57 (the refusal half), T58, T59, T60, T61, and a real Google token for T07.
 - GOFAST's accountant (VAT and stamp rates): DR34, CC3.
 - Reading by people: T32 (native speakers), T33 (screen reader), T51 (texts and CGV signed).
 - T29 closes when DR34 and DR36 close: every other row of the matrix has its route and its test.
 - L2: DR36 (pay and its export).
 
-Count of 28 Dec: 48 + 34 + 17 + 3 = 102 Covered; 6 + 2 + 0 + 1 = 9 Partial; 1 Not covered; 6 Blocked; 102 + 9 + 1 + 6 = 118. 102 / 118 = 86.4 %.
+Count of 28 Dec, with T57 moved from Blocked to Partial on 30 Dec: 48 + 34 + 17 + 3 = 102 Covered; 7 + 2 + 0 + 1 = 10 Partial; 1 Not covered; 5 Blocked; 102 + 10 + 1 + 5 = 118. 102 / 118 = 86.4 %.
 
 ## Status
 
@@ -98,7 +98,7 @@ G3 passes when the G2 and G3 rows are green. Rows with G3, G4 are checked again 
 | API | `apps/api` and `packages/contract` | Merged: every L1 module. No route for the VAT and stamp rates |
 | Domain | `packages/domain` | Merged (#84, #87, #89) |
 | BO, Driver | `apps/backoffice`, `apps/driver` | Merged. The Android app ran on the real API of a local server on 25 Dec |
-| Infra | Servers and CI | CI, images and the staging proof scripts merged. No staging server yet (#14, #15) |
+| Infra | Servers and CI | CI, images and the staging proof scripts merged. Staging server up since 29 Dec 2026 |
 
 Web rows follow the plan `docs/superpowers/plans/2026-11-05-prompt-4-umbrella.md`, section 11.
 
@@ -164,7 +164,7 @@ Web rows follow the plan `docs/superpowers/plans/2026-11-05-prompt-4-umbrella.md
 | T54 | La même personne prépare puis valide un changement de plafond ou une grille → Le serveur renvoie 403 (Rôles et droits) | Integration | P1 | G3 | API, BO | Covered | Grid half (ADM2): `apps/api/src/int/price-lists.int.test.ts` "CC4 T54: the author, even with the management role, gets 403 SAME_ACTOR and nothing is written; another management account approves". Ceiling half (ADM3): `apps/api/src/int/settings.int.test.ts` "CC3 T54: the author, even after the stored role became management, gets 403 SAME_ACTOR and nothing is written; another management account approves". Back-office (ADM8): `apps/backoffice/e2e/price-grids.spec.ts` "T54 CC4 DR15 DR17: operations prepares and cannot approve, management approves" and "T54 CC4: the person who prepared has no button, and a 403 SAME_ACTOR is said in words"; `apps/backoffice/e2e/settings.spec.ts` "T54 CC3 DR34: ..." |
 | T55 | Deux commerçants utilisent la plateforme en même temps, à travers PgBouncer → Chacun voit seulement ses données, même si le contrôle de l'application est retiré pour le test (Durcissement) | Integration | P1 | G3 | Infra, API | Covered | On the Testcontainers PgBouncer (transaction mode, 1 server connection): `apps/api/src/int/db.int.test.ts` "both merchants share ONE backend and each sees only their own rows", "CONTROL: set_config(..., false) DOES leak through the same PgBouncer"; `apps/api/src/int/auth.int.test.ts` "each session sees only its own company". To repeat on staging for G3 (#14) |
 | T56 | L'application tente de modifier le journal d'audit ou une table hors de ses droits → PostgreSQL refuse, et les migrations passent avec leur utilisateur dédié (Durcissement) | Integration | P1 | G3 | Infra, API | Covered | `apps/api/src/int/rights.int.test.ts` "has RLS on and forced, no right for PUBLIC, and exactly the expected rights for the app", "refuses UPDATE, DELETE and TRUNCATE for the app, and even for a superuser (trigger)", "only the migrator owns tables"; migrations: `apps/api/src/int/prices-migration.int.test.ts`; same rights on an upgraded database as on a new one: `apps/api/src/int/db-upgrade.int.test.ts` |
-| T57 | Un administrateur tente d'effacer une sauvegarde verrouillée, puis on la restaure → L'effacement est refusé et la restauration réussit (Durcissement) | Manual | P1 | G3 | Infra, API | Blocked | Needs staging and a locked backup (#14, #15) |
+| T57 | Un administrateur tente d'effacer une sauvegarde verrouillée, puis on la restaure → L'effacement est refusé et la restauration réussit (Durcissement) | Manual | P1 | G3 | Infra, API | Partial | Run on staging on 30 Dec 2026 (`infra/proof/backup/t57.md`): `restore-test.sh` PASS, 123 tables, 19 s, from a backup that was deleted and then brought back by the Storage Box snapshot. Left: the deletion itself was not refused to the server's own access; only the snapshot undoes it |
 | T58 | Le pare-feu en blocage reçoit du texte arabe, une photo, un import et une attaque courante → Les usages normaux passent et l'attaque est bloquée (Durcissement) | Security | P2 | G3 | Infra, API | Blocked | Needs staging with the firewall (#14, #15). Ready: `infra/proof/waf/t58.sh` (GH-235); `infra/compose/waf.test.sh` runs in CI: random push keys, Google tokens and passwords pass, attacks in the same requests get 403 (#703). Waits for staging |
 | T59 | Une tâche est rejouée, deux copies de l'API tournent, puis Redis s'arrête → Aucun doublon, les écrans restent à jour et aucune commande n'est perdue (Durcissement) | Integration | P1 | G3 | Infra, API | Blocked | Needs staging with two API copies and a Redis stop (#14, #15). Ready: `infra/proof/t59/t59.sh` (GH-235). Waits for staging. The live-screens part is written: a back-office screen gets each order's event with two API copies, and again after Redis returns. Tried on the full stack on one machine (26 Dec): every event reached the screen, before and after the Redis stop. Two faults found and fixed: one API copy took every call (now Caddy shares them), and a stopped Redis gave 500 (now 503 with a Retry-After). Run again with the fixes: all 27 rows pass. A Redis that hangs is 503 too, and a slow one never runs a command twice (WC10: `redis-down.int`, `redis.test`) |
 | T60 | Le VPN du back-office tombe → L'équipe revient par le second point d'entrée ou l'accès d'urgence, et le journal en garde la trace (Durcissement) | Manual | P2 | G3 | Infra, API | Blocked | Needs the VPN and the staging entry points (#14, #15). Real-stack part, second factor only (GH-224, SMK-09 in `apps/web/e2e-smoke/smoke.spec.ts`): the seeded agent signs in with a TOTP code and a wrong code is refused (401), through Caddy. Green on `26401bb` (PR #225). SMK-18 (`apps.spec.ts`, PR #635): the seeded admin signs in on the back office itself, on its own host, with a code. ZC3: the VPN (`infra/servers/vpn.sh`), staff refused on the public hosts, and the SSH tunnel as the second way in, rehearsed in CI on the real stack (`infra/servers/test/vpn-net.test.sh`: VPN down, tunnel, sshd's line). Procedure: `infra/proof/t60/t60.md`. Waits for staging |
@@ -250,7 +250,7 @@ Cahier key: V sees, M own data only (404 outside it), – no access.
 
 | Blocker | Rows held | Unblocked by |
 |---|---|---|
-| No staging server | T57 to T61, the repeat of T55 on staging, T07 with a real Google token, load and security tests | #14, #15 (Helmi) |
+| Proofs not run on staging yet | T58 to T61, the repeat of T55 on staging, T07 with a real Google token, load and security tests | #235 (Helmi) |
 | Phone field tests not finished | T02, T13, T21 | An iPhone, three Android phones (Helmi) |
 | No VAT and stamp rates | DR34, CC3 | The written answer of GOFAST's accountant |
 | No reading by people | T32, T33, T51 | Native speakers of Arabic and English, a screen-reader session, GOFAST for the CGV |
