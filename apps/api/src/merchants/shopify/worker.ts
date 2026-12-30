@@ -46,6 +46,8 @@ const EVENTS: Record<string, string> = {
   lost: "FAILURE",
 };
 const SILENT = ["received", "confirmed", "assigned", "pickup_failed", "canceled"];
+/** Rows whose last status was told are done: the words of the index `shopify_orders_followed`, so that a pass reads live orders only. */
+const FOLLOWED = sql`(s.pushed_status is null or s.pushed_status not in ('delivered', 'partially_delivered', 'returned', 'lost', 'canceled'))`;
 
 export type ShopifyWorkerDeps = {
   /** The worker login: what is due. */
@@ -359,7 +361,7 @@ export function shopifyRunner(d: ShopifyWorkerDeps) {
         update core.shopify_orders s set pushed_status = o.status::text, push_attempts = 0, push_next_at = null, push_error = null
           from core.orders o
          where o.id = s.order_id and s.state = 'sent' and s.mode = 'live' and o.status::text = any(${sql.param(SILENT)}::text[])
-           and s.pushed_status is distinct from o.status::text`);
+           and ${FOLLOWED} and s.pushed_status is distinct from o.status::text`);
       if (room() <= 0) return [];
       const busyNow = taken();
       const told = Object.keys(EVENTS);
@@ -370,7 +372,7 @@ export function shopifyRunner(d: ShopifyWorkerDeps) {
             join core.orders o on o.id = s.order_id
             join core.shopify_shops h on h.shop = s.shop and h.connected_at is not null
            where s.state = 'sent' and s.mode = 'live' and o.status::text = any(${sql.param(told)}::text[])
-             and s.pushed_status is distinct from o.status::text
+             and ${FOLLOWED} and s.pushed_status is distinct from o.status::text
              and (s.push_next_at is null or s.push_next_at <= ${stamp}::timestamptz)),
         due as (
           select s.id from core.shopify_orders s join ranked r on r.id = s.id

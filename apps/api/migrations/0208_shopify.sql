@@ -60,7 +60,9 @@ create table core.shopify_orders (
 );
 create index shopify_orders_queued on core.shopify_orders (next_attempt_at) where state = 'queued';
 create index shopify_orders_list on core.shopify_orders (shop, changed_at desc, id desc);
-create index shopify_orders_followed on core.shopify_orders (order_id) where state = 'sent' and mode = 'live';
+-- The statuses no order leaves (packages/domain, states.ts): told once, the row is not looked at again.
+create index shopify_orders_followed on core.shopify_orders (order_id) where state = 'sent' and mode = 'live'
+  and (pushed_status is null or pushed_status not in ('delivered', 'partially_delivered', 'returned', 'lost', 'canceled'));
 
 alter table core.shopify_shops enable row level security;
 alter table core.shopify_shops force row level security;
