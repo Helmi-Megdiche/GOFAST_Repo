@@ -1,0 +1,198 @@
+ShopifySettings:
+  type: object
+  description: >-
+    XC8 (PRO-08). What the merchant chooses once for all the orders of a shop, on the page of the app inside the Shopify admin. Defaults proposed by
+    the page, PROVISIONAL (cahier silent), are those of the WooCommerce extension.
+  required:
+    [
+      automatic,
+      pickup_address,
+      pickup_landmark,
+      pickup_city,
+      pickup_days,
+      pickup_from,
+      pickup_to,
+      lead_hours,
+      service,
+      parcel_type,
+      payment_mode,
+      default_weight_g,
+      cod_payment_name,
+      notify_customer,
+    ]
+  additionalProperties: false
+  properties:
+    automatic:
+      type: boolean
+      description: "`true`: an order leaves by itself once it is paid, or to be paid on delivery. `false`: somebody sends it from the page."
+    pickup_address: { type: string, minLength: 1, maxLength: 300, pattern: '\S' }
+    pickup_landmark: { type: string, maxLength: 300 }
+    pickup_city:
+      type: string
+      minLength: 1
+      maxLength: 300
+      description: The name of an active délégation, as `pickup.city` of `PartnerOrderCreate`.
+    pickup_days:
+      type: array
+      description: The days a driver may come, 1 for Monday to 7 for Sunday.
+      minItems: 1
+      maxItems: 7
+      uniqueItems: true
+      items: { type: integer, minimum: 1, maximum: 7 }
+    pickup_from: { $ref: "#/ShopifyClock" }
+    pickup_to: { $ref: "#/ShopifyClock" }
+    lead_hours:
+      type: integer
+      minimum: 0
+      maximum: 72
+      description: The time the merchant needs to prepare a parcel.
+    service: { type: string, enum: [express, standard] }
+    parcel_type: { $ref: "common.yaml#/ParcelTypeCode" }
+    payment_mode: { type: string, enum: [account, cashPickup] }
+    default_weight_g:
+      type: integer
+      minimum: 1
+      maximum: 1000000
+      description: The least weight of a parcel that holds an article with no weight in Shopify.
+    cod_payment_name:
+      type: string
+      minLength: 1
+      maxLength: 100
+      pattern: '\S'
+      description: >-
+        The name, in Shopify, of the payment made to the driver (case and accents do not count). Shopify calls its own "Cash on Delivery (COD)"; a merchant may have made
+        another one.
+    notify_customer:
+      type: boolean
+      description: Whether Shopify e-mails the buyer when the parcel leaves.
+ShopifyClock:
+  type: string
+  pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+  description: An hour in Africa/Tunis.
+ShopifyShop:
+  type: object
+  description: XC8 (PRO-08). The shop the page was opened from.
+  required: [shop, connection, settings]
+  additionalProperties: false
+  properties:
+    shop: { type: string, description: "The permanent address, `<name>.myshopify.com`." }
+    connection:
+      description: >-
+        The company the orders go to. Null when no API key was given, or when the key no longer works (revoked, or its creator left the company).
+      oneOf:
+        - type: object
+          required: [company_name, mode, key_last4]
+          additionalProperties: false
+          properties:
+            company_name: { type: string }
+            mode: { $ref: "partner.yaml#/ApiKeyMode" }
+            key_last4: { type: string, pattern: "^[0-9a-f]{4}$" }
+        - { type: "null" }
+    settings:
+      description: Null until they are saved once; no order leaves before.
+      oneOf: [{ $ref: "#/ShopifySettings" }, { type: "null" }]
+ShopifyConnect:
+  type: object
+  required: [api_key]
+  additionalProperties: false
+  properties:
+    api_key:
+      type: string
+      minLength: 1
+      maxLength: 200
+      description: A key made in the merchant space (`createApiKey`). The server keeps which key it is, never the key.
+ShopifyOrderState:
+  type: string
+  enum: [queued, waiting, sent, refused, skipped]
+  description: >-
+    `queued`: it leaves in a moment. `waiting`: for its payment (`notPaid`) or for somebody to send it (`manual`). `sent`: a delivery exists.
+    `refused`: somebody must act, `reason` says why. `skipped`: not an order to deliver here.
+ShopifyOrder:
+  type: object
+  description: >-
+    XC8 (PRO-08). An order of the shop and its delivery. No name, phone or address of the buyer.
+  required:
+    [
+      id,
+      name,
+      state,
+      reason,
+      city,
+      test,
+      tracking_number,
+      tracking_url,
+      status,
+      total_millimes,
+      cod_millimes,
+      weight_price,
+      canceled_in_shop,
+      data_requested_at,
+      changed_at,
+    ]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    name:
+      {
+        type: string,
+        description: "The number the shop shows, such as `#1001`; empty before the order is read.",
+      }
+    state: { $ref: "#/ShopifyOrderState" }
+    reason:
+      type: [string, "null"]
+      description: >-
+        Of `waiting`, `refused` and `skipped`; null otherwise. Ours: `notPaid`, `manual`, `notConnected`, `notReady`, `phone`, `address`, `codCurrency`, `noSlot`,
+        `onHold`, `unknown` (it may have been sent: a person looks first), `interrupted`, `shopifyAccess`, `nothingToShip`, `localPickup`, `country`,
+        `canceledInShop`, `alreadyFulfilled`, `refunded`, `tooOld`. Else the refusal of `createPartnerOrder`, `<field>:<reason>`, such as `recipient.city:outOfZone`.
+    city:
+      type: [string, "null"]
+      description: The délégation somebody chose for this order in place of the city the buyer wrote. Null when nobody did.
+    test: { type: boolean, description: "Sent with a test key: no delivery exists." }
+    tracking_number: { type: [string, "null"] }
+    tracking_url: { type: [string, "null"], format: uri }
+    status:
+      description: Of the delivery; null when the order was not sent.
+      oneOf: [{ $ref: "common.yaml#/OrderStatus" }, { type: "null" }]
+    total_millimes:
+      description: The price of the delivery.
+      oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
+    cod_millimes:
+      description: What the driver collects.
+      oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
+    weight_price:
+      description: R208, as on `PartnerOrder`.
+      oneOf: [{ $ref: "order.yaml#/WeightPrice" }, { type: "null" }]
+    canceled_in_shop:
+      type: boolean
+      description: The order was canceled in Shopify after it was sent. The delivery goes on until the merchant cancels it in their space.
+    data_requested_at:
+      description: Shopify passed on the buyer's request to see their data. The merchant answers it from their space.
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+    changed_at: { $ref: "common.yaml#/UtcTimestamp" }
+ShopifyOrderList:
+  type: object
+  required: [items, next_cursor]
+  additionalProperties: false
+  properties:
+    items: { type: array, items: { $ref: "#/ShopifyOrder" } }
+    next_cursor: { type: [string, "null"] }
+ShopifySend:
+  type: object
+  additionalProperties: false
+  properties:
+    city:
+      type: string
+      minLength: 1
+      maxLength: 300
+      pattern: '\S'
+      description: The délégation of the buyer, when the city they wrote is not one.
+    checked:
+      type: boolean
+      default: false
+      description: Needed for an order in `unknown`. The person looked in the merchant space and no delivery exists.
+ShopifyWebhook:
+  type: object
+  description: >-
+    What Shopify sends, whatever the topic. The app subscribes with `include_fields`, so an order comes with its ids only; other fields are ignored
+    and never stored.
+  additionalProperties: true
