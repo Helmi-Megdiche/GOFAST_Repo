@@ -55,6 +55,14 @@ const Env = z.object({
   TOTP_KEY: z.string().optional(),
   /** XA4 (PRO-07): seals the signing secrets of the webhooks: 32 bytes in base64. Unset: none is created, and the worker sends none. */
   WEBHOOK_SECRET_KEY: z.string().optional(),
+  /**
+   * XC8 (PRO-08): the Shopify app, all four or none; none: its routes answer 503 and the worker starts no loop for it. The private
+   * key is the RSA key (PEM) registered with Shopify, in base64 on one line.
+   */
+  SHOPIFY_CLIENT_ID: z.string().optional(),
+  SHOPIFY_CLIENT_SECRET: z.string().optional(),
+  SHOPIFY_KEY_ID: z.string().optional(),
+  SHOPIFY_PRIVATE_KEY: z.string().optional(),
   /** The public web origin, for the link of the tracking SMS (https://gofast.tn). Required in production. */
   PUBLIC_WEB_URL: z.string().optional(),
   /** ADM5: the public origin of the back-office, for the link of the staff invitation. Required by the worker in production. */
@@ -163,6 +171,8 @@ export type Config = {
   /** XA4: undefined when webhooks are off. */
   webhookSecretKey?: Buffer;
   publicWebUrl?: string;
+  /** XC8: undefined when the Shopify app is off. `privateKey` is PEM. */
+  shopify?: { clientId: string; clientSecret: string; keyId: string; privateKey: string };
   publicBackofficeUrl?: string;
   /** CMD-02: the search server of the address field; undefined when it is off. */
   addressSearchUrl?: string;
@@ -206,6 +216,32 @@ export type Config = {
   /** APP-04: the app's push; all undefined when it is off. `requireFcm` gives the worker the complete set. */
   fcm: { projectId?: string; clientEmail?: string; privateKey?: string };
 };
+
+/** XC8: all four or none; no value in a message. */
+function readShopify(
+  clientId?: string,
+  clientSecret?: string,
+  keyId?: string,
+  encoded?: string,
+): Config["shopify"] {
+  if (!clientId && !clientSecret && !keyId && !encoded) return undefined;
+  if (!clientId || !clientSecret || !keyId || !encoded)
+    throw new Error(
+      "Invalid environment: SHOPIFY_CLIENT_ID, SHOPIFY_CLIENT_SECRET, SHOPIFY_KEY_ID and SHOPIFY_PRIVATE_KEY go together",
+    );
+  const privateKey = Buffer.from(encoded, "base64").toString("utf8");
+  let type: string | undefined;
+  try {
+    type = createPrivateKey(privateKey).asymmetricKeyType;
+  } catch {
+    type = undefined;
+  }
+  if (type !== "rsa")
+    throw new Error(
+      "Invalid environment: SHOPIFY_PRIVATE_KEY must be an RSA private key (PEM in base64)",
+    );
+  return { clientId, clientSecret, keyId, privateKey };
+}
 
 /** APP-04: checked here, with no value in a message. The api needs the project id only, the worker all three (`requireFcm`). */
 function readFcm(projectId?: string, clientEmail?: string, key?: string): Config["fcm"] {
@@ -427,8 +463,15 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   if (e.VAPID_PRIVATE_KEY !== undefined && !isVapidPair(e.VAPID_PUBLIC_KEY!, e.VAPID_PRIVATE_KEY)) {
     throw new Error("Invalid environment: VAPID_PRIVATE_KEY is not the key of VAPID_PUBLIC_KEY");
   }
+  const shopify = readShopify(
+    e.SHOPIFY_CLIENT_ID,
+    e.SHOPIFY_CLIENT_SECRET,
+    e.SHOPIFY_KEY_ID,
+    e.SHOPIFY_PRIVATE_KEY,
+  );
   const fcm = readFcm(e.FCM_PROJECT_ID, e.FCM_CLIENT_EMAIL, e.FCM_PRIVATE_KEY);
   return {
+    shopify,
     fcm,
     vapid: {
       publicKey: e.VAPID_PUBLIC_KEY,

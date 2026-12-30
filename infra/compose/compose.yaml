@@ -220,6 +220,11 @@ services:
       TOTP_KEY: ${TOTP_KEY:?set it in the env file}
       # XA4 (PRO-07): seals the webhooks' signing secrets; the worker has the same. Empty: no webhook is created (503) or sent.
       WEBHOOK_SECRET_KEY: ${WEBHOOK_SECRET_KEY:-}
+      # XC8 (PRO-08): the Shopify app, all four or none.
+      SHOPIFY_CLIENT_ID: ${SHOPIFY_CLIENT_ID:-}
+      SHOPIFY_CLIENT_SECRET: ${SHOPIFY_CLIENT_SECRET:-}
+      SHOPIFY_KEY_ID: ${SHOPIFY_KEY_ID:-}
+      SHOPIFY_PRIVATE_KEY: ${SHOPIFY_PRIVATE_KEY:-}
       # GH-27: the contact form's captcha key and its file store (the s3 service below; same keys as SeaweedFS).
       ALTCHA_HMAC_KEY: ${ALTCHA_HMAC_KEY:?set it in the env file}
       S3_ENDPOINT: http://s3:8333
@@ -332,6 +337,11 @@ services:
       FCM_PRIVATE_KEY: ${FCM_PRIVATE_KEY:-}
       # XA4 (PRO-07): opens the webhooks' signing secrets (the api's value). Empty: no webhook is sent.
       WEBHOOK_SECRET_KEY: ${WEBHOOK_SECRET_KEY:-}
+      # XC8 (PRO-08): the Shopify app, all four or none.
+      SHOPIFY_CLIENT_ID: ${SHOPIFY_CLIENT_ID:-}
+      SHOPIFY_CLIENT_SECRET: ${SHOPIFY_CLIENT_SECRET:-}
+      SHOPIFY_KEY_ID: ${SHOPIFY_KEY_ID:-}
+      SHOPIFY_PRIVATE_KEY: ${SHOPIFY_PRIVATE_KEY:-}
       # The SMS: with `textbee` the worker does not start without the key and the allowed phones.
       SMS_PROVIDER: ${SMS_PROVIDER:-}
       TEXTBEE_API_KEY: ${TEXTBEE_API_KEY:-}
