@@ -108,7 +108,7 @@ export function ManageDialog({
         {removing ? (
           <p>
             {t.rich("removeText", {
-              name: () => <Name>{user.name ?? users("noName")}</Name>,
+              name: () => <Name>{user.name ?? user.email}</Name>,
             })}
           </p>
         ) : (

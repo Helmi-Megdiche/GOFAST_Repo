@@ -5462,7 +5462,7 @@
         "access": "Accès",
         "remove": "Retirer l'accès",
         "give": "Rendre l'accès",
-        "removeText": "{name} ne pourra plus se connecter et ses sessions seront fermées.",
+        "removeText": "<name></name> ne pourra plus se connecter et ses sessions seront fermées.",
         "removeConfirm": "Confirmer le retrait",
         "keep": "Garder l'accès",
         "own": "C'est votre compte : un autre administrateur change votre rôle ou votre accès.",

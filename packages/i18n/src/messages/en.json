@@ -5462,7 +5462,7 @@
         "access": "Access",
         "remove": "Remove access",
         "give": "Give access back",
-        "removeText": "{name} will no longer be able to sign in and their sessions will end.",
+        "removeText": "<name></name> will no longer be able to sign in and their sessions will end.",
         "removeConfirm": "Confirm removal",
         "keep": "Keep access",
         "own": "This is your account: another administrator changes your role or your access.",

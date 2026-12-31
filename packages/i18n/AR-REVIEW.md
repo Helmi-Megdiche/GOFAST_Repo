@@ -6182,7 +6182,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.users.edit.pending` | طلب قيد الانتظار: {role} | Demande en attente : {role} | [ ] |
 | `backoffice.users.edit.remove` | سحب الوصول | Retirer l'accès | [ ] |
 | `backoffice.users.edit.removeConfirm` | تأكيد السحب | Confirmer le retrait | [ ] |
-| `backoffice.users.edit.removeText` | لن يتمكن {name} من الدخول وستُغلق جلساته. | {name} ne pourra plus se connecter et ses sessions seront fermées. | [ ] |
+| `backoffice.users.edit.removeText` | لن يتمكن <name></name> من الدخول وستُغلق جلساته. | <name></name> ne pourra plus se connecter et ses sessions seront fermées. | [ ] |
 | `backoffice.users.edit.removed` | تم سحب الوصول. | Accès retiré. | [ ] |
 | `backoffice.users.edit.requestCanceled` | تم إلغاء الطلب. لم يتغير الدور. | Demande annulée. Le rôle ne change pas. | [ ] |
 | `backoffice.users.edit.requestGone` | تغير الحساب في هذه الأثناء. أغلق هذه النافذة لإعادة قراءة دوره. | Le compte a changé entre-temps. Fermez cette fenêtre pour relire son rôle. | [ ] |

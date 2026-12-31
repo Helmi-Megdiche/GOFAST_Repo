@@ -142,6 +142,7 @@ test("DR33: manage sends only what changed, and access is removed after a second
   dialog = await manage("Sana G.");
   await dialog.getByRole("button", { name: "Retirer l'accès" }).click();
   expect(patches()).toEqual([{ role: "logistics" }]);
+  await expect(dialog).toContainText("Sana G. ne pourra plus se connecter");
   await dialog.getByRole("button", { name: "Confirmer le retrait" }).click();
   await expect(page.getByText("Accès retiré.")).toBeVisible();
   expect(patches().at(-1)).toEqual({ active: false });
