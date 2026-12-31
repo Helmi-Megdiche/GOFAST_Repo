@@ -172,7 +172,10 @@ function Found({
           onOutcome={onOutcome}
         />
       ) : null}
-      {order.address_unconfirmed && order.status === "received" ? (
+      {/* The hold reason below says the same thing to whoever may confirm the order. */}
+      {order.address_unconfirmed &&
+      order.status === "received" &&
+      !order.staff?.hold_reasons.includes("addressUnpinned") ? (
         <Alert tone="warning">{t("addressUnconfirmed")}</Alert>
       ) : null}
       {order.status === "received" && order.staff?.hold_reasons.length ? (

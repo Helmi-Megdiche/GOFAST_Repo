@@ -18,7 +18,7 @@ import {
 } from "@fastgo/ui";
 import { DateTime } from "@/components/money";
 import { ArrivalTime } from "@/components/arrival-time";
-import { ORDER_STATUS_LOOK } from "@/components/account/order-status";
+import { ORDER_STATUS_LOOK, OrderStatusBadge } from "@/components/account/order-status";
 import { EndedSummary } from "@/components/ended-summary";
 import { PageHero } from "@/components/page-hero";
 import { Link, useRouter } from "@/i18n/navigation";
@@ -28,6 +28,7 @@ import { ordersPort } from "@/lib/data";
 import type { PublicTracking, TrackingResult } from "@/lib/data/tracking";
 import { trackingFormSchema, type TrackingFormValues } from "@/lib/forms/schemas";
 import { useErrorMessage } from "@/lib/forms/use-error-message";
+import { returningCount } from "@/lib/order/progress";
 import { normalizeTrackingCode } from "@fastgo/domain";
 
 const OUTCOMES: readonly OrderStatus[] = ["delivered", "partially_delivered", "returned", "lost"];
@@ -43,6 +44,15 @@ const BADGE_TONE = {
 
 /** The states where the parcel is still with the sender. */
 const BEFORE_PICKUP = ["received", "confirmed", "assigned", "pickup_failed"];
+
+/** What the parcels say of an order still open, as in the customer space: a failed delivery (R503), or all on their way back (R501). */
+function parcelNews({ status, parcelOutcomes }: PublicTracking) {
+  if (FINAL_ORDER_STATES.includes(status)) return { failed: false, returning: 0 };
+  return {
+    failed: parcelOutcomes.includes("delivery_failed"),
+    returning: returningCount(parcelOutcomes),
+  };
+}
 
 /**
  * Public tracking (SUI-01): a form, then status, estimated time and history. No personal data.
@@ -117,9 +127,14 @@ export function TrackingView({ code }: { code: string }) {
       ? message("trackingInvalid")
       : undefined;
   const shown = fieldInvalid || !current ? null : result;
+  const news = shown?.status === "found" ? parcelNews(shown.tracking) : null;
+  const off = news !== null && (news.failed || news.returning > 0);
 
   /** The client wording of the order status (the cahier's "Ce que voit le client"). */
   const clientText = (tracking: PublicTracking) => {
+    const { failed, returning } = parcelNews(tracking);
+    if (failed) return o("client.delivery_failed", { count: tracking.parcelCount });
+    if (returning > 0) return o("client.returning", { count: returning });
     if (tracking.status === "picked_up") {
       return o("client.picked_up", { count: tracking.parcelCount });
     }
@@ -191,6 +206,9 @@ export function TrackingView({ code }: { code: string }) {
                         }}
                       />
                     </div>
+                  ) : off ? (
+                    // No time beside a parcel that is not coming: the sentence is the answer.
+                    <p className="font-semibold">{clientText(shown.tracking)}</p>
                   ) : (
                     <div>
                       <p className="text-sm text-muted">{t("arrival")}</p>
@@ -210,19 +228,27 @@ export function TrackingView({ code }: { code: string }) {
                       )}
                     </div>
                   )}
-                  <Badge
-                    tone={BADGE_TONE[shown.tracking.status as keyof typeof BADGE_TONE] ?? "info"}
-                    icon={
-                      FINAL_ORDER_STATES.includes(shown.tracking.status)
-                        ? ORDER_STATUS_LOOK[shown.tracking.status].icon
-                        : "truck"
-                    }
-                  >
-                    {o(`status.${shown.tracking.status}`)}
-                  </Badge>
+                  {off ? (
+                    <OrderStatusBadge
+                      status={shown.tracking.status}
+                      failed={news.failed}
+                      returning={news.returning}
+                    />
+                  ) : (
+                    <Badge
+                      tone={BADGE_TONE[shown.tracking.status as keyof typeof BADGE_TONE] ?? "info"}
+                      icon={
+                        FINAL_ORDER_STATES.includes(shown.tracking.status)
+                          ? ORDER_STATUS_LOOK[shown.tracking.status].icon
+                          : "truck"
+                      }
+                    >
+                      {o(`status.${shown.tracking.status}`)}
+                    </Badge>
+                  )}
                 </div>
-                {/* Canceled: the line would only repeat the sentence above. */}
-                {shown.tracking.status === "canceled" ? null : (
+                {/* Canceled, or a parcel that is not coming: the line would only repeat the sentence above. */}
+                {shown.tracking.status === "canceled" || off ? null : (
                   <p className="font-semibold">{clientText(shown.tracking)}</p>
                 )}
                 {OUTCOMES.includes(shown.tracking.status) ? (

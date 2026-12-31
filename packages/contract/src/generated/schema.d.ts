@@ -6852,6 +6852,10 @@ export interface components {
             id: components["schemas"]["ResourceId"];
             /** @description False when the content no longer matches its fingerprint. The fingerprint is taken when the entry is written; the entries written before the fingerprint existed got theirs on the day it was installed, so it says nothing about them before that day. An entry still `waiting` for its link is checked against its own fingerprint only. */
             intact: boolean;
+            /** @description The names today of the drivers and staff that the change points to (`driver_id`, `assignee_id`), by account id. Absent when there is none. */
+            names?: {
+                [key: string]: string;
+            };
             /** @description The `trace_id` of the request, when it was recorded. */
             request_id: string | null;
         };

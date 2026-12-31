@@ -5969,7 +5969,7 @@
         "billing_address": "Adresse de facturation",
         "contact_name": "Nom du contact",
         "code": "Code",
-        "kind": "Type de remise",
+        "kind": "Type",
         "percent": "Pourcentage",
         "amount_millimes": "Montant",
         "max_discount_millimes": "Remise maximale",
@@ -6014,7 +6014,11 @@
         "parcels": "Colis",
         "expected_millimes": "Montant attendu",
         "order_id": "Commande",
-        "replaced_km": "Dernier kilométrage de l'ancien compteur"
+        "replaced_km": "Dernier kilométrage de l'ancien compteur",
+        "insurance_until": "Assurance valable jusqu'au",
+        "inspection_until": "Visite technique valable jusqu'au",
+        "retired_at": "Retiré du service le",
+        "plate": "Immatriculation"
       },
       "roles": {
         "driver": "Livreur",
@@ -6119,7 +6123,11 @@
         "condition_retired": "Retiré",
         "payment_method_cash": "Espèces",
         "payment_method_transfer": "Virement",
-        "payment_method_check": "Chèque"
+        "payment_method_check": "Chèque",
+        "kind_scooter": "Scooter",
+        "kind_moto": "Moto",
+        "kind_voiture": "Voiture",
+        "kind_utilitaire_leger": "Utilitaire léger"
       },
       "listSeparator": ", ",
       "shift": "{day} de <start></start> à <end></end>, {count, plural, =0 {aucune zone} one {# zone} other {# zones}}",

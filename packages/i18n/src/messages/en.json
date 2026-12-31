@@ -5969,7 +5969,7 @@
         "billing_address": "Billing address",
         "contact_name": "Contact name",
         "code": "Code",
-        "kind": "Discount type",
+        "kind": "Type",
         "percent": "Percentage",
         "amount_millimes": "Amount",
         "max_discount_millimes": "Maximum discount",
@@ -6014,7 +6014,11 @@
         "parcels": "Parcels",
         "expected_millimes": "Expected amount",
         "order_id": "Order",
-        "replaced_km": "Last reading of the old odometer"
+        "replaced_km": "Last reading of the old odometer",
+        "insurance_until": "Insurance valid until",
+        "inspection_until": "Technical inspection valid until",
+        "retired_at": "Taken out of service on",
+        "plate": "Registration plate"
       },
       "roles": {
         "driver": "Driver",
@@ -6119,7 +6123,11 @@
         "condition_retired": "Retired",
         "payment_method_cash": "Cash",
         "payment_method_transfer": "Transfer",
-        "payment_method_check": "Cheque"
+        "payment_method_check": "Cheque",
+        "kind_scooter": "Scooter",
+        "kind_moto": "Motorbike",
+        "kind_voiture": "Car",
+        "kind_utilitaire_leger": "Light van"
       },
       "listSeparator": ", ",
       "shift": "{day} <start></start> to <end></end>, {count, plural, =0 {no zone} one {# zone} other {# zones}}",

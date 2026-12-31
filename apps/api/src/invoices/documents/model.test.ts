@@ -189,6 +189,8 @@ describe("ESP-05: the invoice lists its issued credit notes", () => {
       expect(last.label).toContain(formatDate(notes[0]!.issued_at, lang));
       expect(last.value).toEqual({ text: formatMillimes(-500, lang), ltr: true });
       expect(m.totals.at(-2)!.value.text).toBe(formatMillimes(8000, lang));
+      // The total stays the line that counts on paper, not the credit note under it.
+      expect(m.totals.filter((line) => line.strong)).toEqual([m.totals.at(-2)]);
     },
   );
   it("nothing without a credit note", () => {
