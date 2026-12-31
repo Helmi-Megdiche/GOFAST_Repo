@@ -6,6 +6,7 @@ import {
   FINAL_ORDER_STATES,
   isStorableTimestamp,
   MISSION_ACTIVE,
+  autoConfirmBlocks,
   holdReasonsOf,
   type HoldReason,
   normalizePhone,
@@ -318,6 +319,7 @@ export class OrdersRepo implements OrdersPort {
         actor,
         markPhoneVerified: false,
         autoConfirm: autoConfirmFor(light.verified_before),
+        verifiedBefore: light.verified_before,
       });
       return { order, accountId: light.id };
     }, "createOrder");
@@ -578,9 +580,23 @@ export class OrdersRepo implements OrdersPort {
     }
     // R209: the API decides under the lock (the domain rule), the definer only compares and sets (the system, no actor).
     const locked = await this.lock(tx, orderId, "creator");
-    // R209, BO-05: the reasons are kept whatever else keeps the order waiting (an unpinned address).
-    const holdReasons = await this.holdReasons(tx, orderId, at);
-    if (!ownProof && plan.autoConfirm(locked, holdReasons)) {
+    // R209, BO-05: every cause that keeps the order waiting is written on it.
+    const risk = await this.riskReasons(tx, orderId, at);
+    const waiting = autoConfirmBlocks({
+      phoneVerified: plan.verifiedBefore && !ownProof,
+      addressesPinned: !locked.addressUnconfirmed,
+      totalMillimes: locked.totalMillimes,
+      capMillimes: locked.settings.autoConfirmMaxMillimes,
+      lines: locked.lines,
+      holdReasons: risk,
+    });
+    if (waiting.length > 0) {
+      // The names are the domain's own list, never an input: safe in an array literal.
+      await tx.execute(
+        sql`select core.hold_order(${orderId}::uuid, ${`{${waiting.join(",")}}`}::text[])`,
+      );
+    }
+    if (!ownProof && plan.autoConfirm(locked, risk)) {
       await tx.execute(
         sql`select core.auto_confirm_order(${orderId}::uuid, ${at.toISOString()}::timestamptz)`,
       );
@@ -588,8 +604,8 @@ export class OrdersRepo implements OrdersPort {
     return (await this.read(tx, sql`o.id = ${orderId}::uuid`))[0]!;
   }
 
-  /** R209, BO-05: the facts of the customer from the database, the rule of the domain, and the reasons written on the order. */
-  private async holdReasons(tx: Tx, orderId: string, at: Date): Promise<HoldReason[]> {
+  /** R209, BO-05: the facts of the customer from the database, the rule of the domain. */
+  private async riskReasons(tx: Tx, orderId: string, at: Date): Promise<HoldReason[]> {
     const risk = (
       (
         await tx.execute(
@@ -598,18 +614,11 @@ export class OrdersRepo implements OrdersPort {
         )
       ).rows as Raw[]
     )[0]!;
-    const reasons = holdReasonsOf({
+    return holdReasonsOf({
       latePayment: Boolean(risk.late_payment),
       refusals: int(risk.refusals),
       refusalsLimit: risk.refusals_limit === null ? null : int(risk.refusals_limit),
     });
-    if (reasons.length > 0) {
-      // The names are the domain's own list, never an input: safe in an array literal.
-      await tx.execute(
-        sql`select core.hold_order(${orderId}::uuid, ${`{${reasons.join(",")}}`}::text[])`,
-      );
-    }
-    return reasons;
   }
 
   /** The order row. A collision on the tracking number rolls back to the savepoint and draws another (R203). */
@@ -830,7 +839,7 @@ export class OrdersRepo implements OrdersPort {
       const actors = staff ? await this.eventActors(tx, id, events) : null;
       return {
         ...stripCursor(order),
-        staff: staff ? await this.staffBlock(tx, id, actor.role, order.status) : null,
+        staff: staff ? await this.staffBlock(tx, id, actor.role) : null,
         events: events.map((e) => ({
           status: e.to_status as OrderDetailOut["events"][number]["status"],
           at: iso(e.occurred_at),
@@ -881,7 +890,6 @@ export class OrdersRepo implements OrdersPort {
     tx: Tx,
     id: string,
     role: string,
-    status: OrderOut["status"],
   ): Promise<NonNullable<OrderDetailOut["staff"]>> {
     const creator = (
       await tx.execute(
@@ -912,7 +920,7 @@ export class OrdersRepo implements OrdersPort {
         ? { id: made.id as string, customer_record_id: made.customer_record_id as string }
         : null,
       // DR05: the reasons are for who confirms the order. The credit of a customer is not shown to the other roles (DR02, DR14).
-      hold_reasons: CONFIRM_ROLES.has(role) && status === "received"
+      hold_reasons: CONFIRM_ROLES.has(role)
         ? ((creator[0]?.hold_reasons ?? []) as HoldReason[])
         : [],
       driver:

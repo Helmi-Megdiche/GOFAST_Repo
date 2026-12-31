@@ -10883,7 +10883,7 @@ export interface components {
             channel: "web" | "phone" | "api";
             /** @description The driver of the active mission. Not null as soon as a mission is `proposed`. Null when there is no active mission. */
             driver: components["schemas"]["OrderStaffDriver"] | null;
-            /** @description Why the system left the order to an agent instead of confirming it (R209, BO-05), as found at the creation of the order. Empty when there is none, and once the order is no longer `received`. No amount. Only for the roles that confirm an order (DR05: Agent, Opérations, Admin); always empty for the other staff roles. */
+            /** @description Why the system left the order to an agent instead of confirming it (R209, BO-05), as found at the creation of the order. Empty when there is none. No amount. Only for the roles that confirm an order (DR05: Agent, Opérations, Admin); always empty for the other staff roles. */
             hold_reasons: components["schemas"]["OrderHoldReasons"];
             /** @description CMD-11, BO-10. The recurring order this order was placed by (by itself, or after the customer's yes to a day), with the customer record it belongs to. Null for any other order. The API always sends it; it stays out of `required` so that older answers remain valid. */
             recurring_order?: components["schemas"]["OrderStaffRecurring"] | null;

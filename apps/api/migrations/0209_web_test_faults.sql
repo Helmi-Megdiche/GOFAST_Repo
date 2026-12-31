@@ -19,3 +19,8 @@ grant execute on function core.sms_order_payload(uuid, uuid) to fastgo_worker;
 grant create on schema core to fastgo_order_writer;
 alter function core.sms_order_payload(uuid, uuid) owner to fastgo_order_writer;
 revoke create on schema core from fastgo_order_writer;
+
+-- ---- R209, BO-05: every cause that keeps an order waiting (packages/domain `HOLD_REASONS`) -------------------------------------------------
+alter table core.orders drop constraint orders_hold_reasons;
+alter table core.orders add constraint orders_hold_reasons check (hold_reasons <@ array['latePayment', 'repeatedRefusals', 'phoneUnverified',
+  'addressUnpinned', 'amountAboveLimit', 'autoConfirmOff', 'priceMissing']::text[]);
