@@ -11,16 +11,20 @@ const q = (text: string, values: unknown[] = []) => db.superClient.query(text, v
 let seq = 0;
 const ids: Record<string, string> = {};
 let company = "";
+let twoAdmins = "";
 
-async function person(name: string, over: { used?: string; invited?: boolean; role?: string }) {
+async function person(
+  name: string,
+  over: { used?: string; invited?: boolean; role?: string; company?: string },
+) {
   const id = (
     await q(
       `insert into core.accounts (kind, role, full_name, phone_e164, email) values ('merchant', 'merchant', $1, $2, $3) returning id`,
-      [name, `+2162088000${++seq}`, `${name}@example.test`],
+      [name, `+216208800${String(++seq).padStart(2, "0")}`, `${name}@example.test`],
     )
   ).rows[0].id as string;
   await q("insert into core.company_members (company_id, account_id, role) values ($1, $2, $3)", [
-    company,
+    over.company ?? company,
     id,
     over.role ?? "user",
   ]);
@@ -39,15 +43,22 @@ beforeAll(async () => {
     if (f.startsWith("R__") || Number(f.slice(0, 4)) < 214)
       cpSync(join(MIGRATIONS_DIR, f), join(before, f));
   db = await startTestDb({ migrationsDir: before });
-  company = (
-    await q("insert into core.companies (legal_name) values ('Societe Fictive') returning id")
-  ).rows[0].id as string;
+  const newCompany = async () =>
+    (await q("insert into core.companies (legal_name) values ('Societe Fictive') returning id"))
+      .rows[0].id as string;
+  company = await newCompany();
   await person("admin", { used: "password_hash = 'x'", role: "admin" });
   await person("waiting", { invited: true, role: "admin" });
   await person("joined", { invited: true, used: "password_hash = 'x'" });
   await person("google", { invited: true, used: "google_sub = 'g-1'" });
   await person("proved", { invited: true, used: "phone_verified_at = now()" });
   await person("madeByStaff", {});
+  const oneAdmin = await newCompany();
+  await person("onlyAdmin", { invited: true, role: "admin", company: oneAdmin });
+  await person("colleague", { used: "password_hash = 'x'", company: oneAdmin });
+  twoAdmins = await newCompany();
+  for (const name of ["firstAdmin", "secondAdmin"])
+    await person(name, { invited: true, role: "admin", company: twoAdmins });
   await q(
     `insert into core.idempotency_keys (scope, account_id, fingerprint, token, locked_until, expires_at, status, response_status, body)
      values ('s', $1, 'f', gen_random_uuid(), now(), now() + interval '1 day', 'done', 201, jsonb_build_object('account_id', $2::text, 'name', 'waiting'))`,
@@ -63,7 +74,8 @@ describe("SEC2 PRO-01: the invitations made before 0214", () => {
   it("SEC2 PRO-01 R105: one never used becomes an invitation of 7 days, and its account is erased", async () => {
     const rows = (
       await q(
-        "select company_id, name, phone_e164, email, role, invited_by, expires_at - created_at = interval '7 days' as week, canceled_at from core.team_invitations",
+        "select company_id, name, phone_e164, email, role, invited_by, expires_at - created_at = interval '7 days' as week, canceled_at from core.team_invitations where company_id = $1",
+        [company],
       )
     ).rows;
     expect(rows).toEqual([
@@ -112,6 +124,28 @@ describe("SEC2 PRO-01: the invitations made before 0214", () => {
       );
       expect(r.rows, name).toEqual([{ status: "active", full_name: name, removed_at: null }]);
     }
+  });
+
+  it("SEC2 PRO-01 EX12: the only current admin of a company stays an account, even one never used", async () => {
+    const r = await q(
+      "select a.status, a.full_name, m.role, m.removed_at from core.accounts a join core.company_members m on m.account_id = a.id where a.id = $1",
+      [ids.onlyAdmin],
+    );
+    expect(r.rows).toEqual([
+      { status: "active", full_name: "onlyAdmin", role: "admin", removed_at: null },
+    ]);
+  });
+
+  it("SEC2 PRO-01 EX12: of two admins never used, one stays and the other is invited", async () => {
+    const admins = await q(
+      "select 1 from core.accounts a join core.company_members m on m.account_id = a.id where m.company_id = $1 and m.removed_at is null and a.status = 'active'",
+      [twoAdmins],
+    );
+    const invited = await q(
+      "select role from core.team_invitations where company_id = $1 and canceled_at is null",
+      [twoAdmins],
+    );
+    expect([admins.rowCount, invited.rows]).toEqual([1, [{ role: "admin" }]]);
   });
 
   it("SEC2 R805: the row-level security of the audit log is forced again", async () => {

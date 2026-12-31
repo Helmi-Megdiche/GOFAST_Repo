@@ -246,6 +246,7 @@ create trigger accounts_end_invitations after update of status on core.accounts
 
 -- ---- the invitations made before ----------------------------------------------------------------------------------------------------------
 -- The audit line of the invite says which accounts it made: staff also make merchant accounts nobody has used yet (0095), and those stay.
+-- An account also stays when no other active admin would be left in its company: a company keeps an admin (EX12).
 create temporary table old_team_invites (account_id uuid primary key, invited_by uuid) on commit drop;
 alter table gestion.audit_events no force row level security;
 insert into old_team_invites
@@ -271,6 +272,10 @@ begin
        and a.password_hash is null and a.google_sub is null and a.phone_verified_at is null
      order by m.company_id, a.id
   loop
+    -- read at each turn: of several admins never used, the last one stays
+    continue when not exists (select 1 from core.company_members m join core.accounts a on a.id = m.account_id
+                               where m.company_id = r.company_id and m.account_id <> r.id and m.role = 'admin'
+                                 and m.removed_at is null and a.status = 'active');
     -- the policies of 0076 go by the company of the setting
     perform set_config('app.company_id', r.company_id::text, true);
     delete from core.outbox where topic = 'sms.code' and processed_at is null and payload ->> 'phone' = r.phone_e164;
