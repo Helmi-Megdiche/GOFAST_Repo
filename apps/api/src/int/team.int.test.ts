@@ -578,6 +578,41 @@ describe("SEC2 PRO-01 R101: a person joins a company by their own yes", () => {
     }
   });
 
+  it("SEC9 PRO-01 R101: a phone that has an account gets no invitation SMS, and nothing the admin sees or is counted differs", async () => {
+    await q("delete from core.outbox");
+    const { company, admin } = await team();
+    const other = await team();
+    const customer = nextPhone();
+    await q(
+      "insert into core.accounts (kind, role, full_name, phone_e164) values ('customer', 'individual', 'Client Fictif', $1)",
+      [customer],
+    );
+    const free = nextPhone();
+    const known = [other.user.phone, customer];
+    // the count of 3 in 24 h per phone, as Redis holds it
+    const notices = async () => {
+      const counts: number[] = [];
+      for (const key of await redis.keys("rl:team-invite-sms:*"))
+        counts.push(await redis.zcard(key));
+      return counts.reduce((a, b) => a + b, 0);
+    };
+    for (const phone of [free, ...known]) {
+      const before = await notices();
+      expect((await invite(admin, { phone })).status).toBe("invited");
+      expect((await notices()) - before, "each one counts").toBe(1);
+    }
+    // the same row for the three, and one outbox row each: the one that sends nothing says so and names nobody
+    expect((await listed(admin)).slice(2).map((m) => [m.phone, m.status])).toEqual(
+      [free, ...known].map((phone) => [phone, "invited"]),
+    );
+    expect(await invitationRows(company)).toHaveLength(3);
+    expect(await redis.zcard(`rl:team-invite:${company}`)).toBe(3);
+    const rows = await outbox("sms.teamInvitation");
+    expect(rows.map((p) => Object.keys(p)).sort()).toEqual([["invitation_id"], ["skip"], ["skip"]]);
+    expect((await smsSent()).map((s) => s.phone)).toEqual([free]);
+    expect(await outbox("sms.teamInvitation")).toEqual([]);
+  });
+
   it("SEC2 PRO-01: a phone invited again after each cancellation still gets 3 SMS in 24 h", async () => {
     await q("delete from core.outbox");
     const { admin } = await team();

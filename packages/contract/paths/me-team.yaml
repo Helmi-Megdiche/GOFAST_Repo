@@ -28,7 +28,8 @@ post:
     is the same whether or not the phone or the e-mail has an account (`status` `invited`). The person gets one SMS, in the admin's language,
     with the name of the company and the address of the join page, where they prove the phone and choose a password
     (`openTeamInvitations`, `acceptTeamInvitation`). The invitation lasts 7 days (PROVISIONAL). One phone gets 3 of these SMS at most in 24 h, whatever
-    the company (PROVISIONAL): past that the invitation is made and no SMS leaves.
+    the company (PROVISIONAL): past that the invitation is made and no SMS leaves. Nor does one leave when the phone already has an account
+    (SEC9: it could not join, R101); the answer, the list and the limits are the same.
     Refusals, with nothing written, all about what the admin's own list shows: 422 RULE_REFUSED with the field `phone` and the reason
     `phoneTaken` when the phone is that of a current member of this company, or `alreadyInvited` when it has a live invitation of this
     company (`removeTeamMember` cancels it). A person removed from this same company comes back at once: inviting their phone again brings the
