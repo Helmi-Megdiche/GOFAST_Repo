@@ -219,7 +219,7 @@ describe("BO-01 DR01: the dashboard of an empty platform", () => {
         on_time_delivery: null,
         delivery_success: null,
       },
-      drivers: { available: null, on_run: 0, offline: null },
+      drivers: { available: 0, on_run: 0, offline: 0 },
       to_handle: {
         unconfirmed_too_long: 0,
         unassigned: { count: 0, oldest_waiting_since: null },
@@ -309,10 +309,10 @@ describe("BO-01: one scenario, block by block", () => {
     expect(counts.failed_deliveries).toBe(2);
   });
 
-  it("DR01 counts.on_time_delivery: one on time of two with a promise; delivery_success stays null (P1c)", async () => {
+  it("DR01 counts.on_time_delivery: one on time of two with a promise; delivery_success: three delivered of three", async () => {
     const { counts } = (await get("/v1/dashboard", cookies.operations)).json();
     expect(counts.on_time_delivery).toEqual({ part: 1, whole: 2 });
-    expect(counts.delivery_success).toBeNull();
+    expect(counts.delivery_success).toEqual({ part: 3, whole: 3 });
   });
 
   it("DR01 by_hour: Tunis hours, null for the hours to come, the current hour of last week in full", async () => {
@@ -338,9 +338,10 @@ describe("BO-01: one scenario, block by block", () => {
     expect(month.by_hour).toBeNull();
   });
 
-  it("DR01 drivers: on_run counts distinct drivers with an accepted or arrived mission; available and offline wait for the setting", async () => {
+  it("DR01 drivers: on_run counts distinct drivers with an accepted or arrived mission, on duty or not", async () => {
     const { drivers } = (await get("/v1/dashboard", cookies.operations)).json();
-    expect(drivers).toEqual({ available: null, on_run: 1, offline: null });
+    // d1 is on the run; d2 and d3 are off duty.
+    expect(drivers).toEqual({ available: 0, on_run: 1, offline: 2 });
   });
 
   it("DR01 to_handle: unassigned with its oldest wait, incidents now (an order and a parcel), nothing received and no claim", async () => {
@@ -517,6 +518,58 @@ describe("BO-01 DR01: boundaries of the promise, of the period and of the lists"
     const known = left.filter((m: number | null): m is number => m !== null);
     expect(known).toEqual([...known].sort((a: number, b: number) => a - b));
     expect(left.slice(0, known.length)).toEqual(known);
+  });
+
+  it("BO-01 drivers: available and offline follow the presence rule of the dispatch", async () => {
+    const driver = async (seenAt: string | null, onDuty: boolean, platform = "android") => {
+      const { id } = await person("driver");
+      await q(
+        "update core.driver_devices set last_seen_at = $2, platform = $3, enrolled_at = '2026-12-01T00:00:00Z' where driver_id = $1",
+        [id, seenAt, platform],
+      );
+      await q(
+        "insert into core.driver_duty (driver_id, on_duty, since) values ($1, $2, $3)",
+        [id, onDuty, "2026-12-15T06:00:00Z"],
+      );
+    };
+    const before = (await get("/v1/dashboard", cookies.operations)).json().drivers;
+    await driver("2026-12-15T10:59:00Z", true); // seen a minute ago: available
+    await driver("2026-12-15T10:50:00Z", true); // on duty, silent for more than 300 s: offline
+    await driver("2026-12-15T10:59:00Z", false); // off duty: offline
+    await driver("2026-12-15T10:59:00Z", true, "ios"); // iPhone with no recent position: the dispatch refuses it, neither
+    const { drivers } = (await get("/v1/dashboard", cookies.operations)).json();
+    expect(drivers).toEqual({
+      available: before.available + 1,
+      on_run: before.on_run,
+      offline: before.offline + 2,
+    });
+  });
+
+  it("BO-01 delivery_success: a return counts against, a recipient's refusal is left out", async () => {
+    const ended = async (reasons: string[]) => {
+      const id = await order("express", "returned", "2026-10-01T08:00:00Z");
+      await q(
+        `insert into core.parcels (order_id, size, weight_declared_g, proof_level, position, status) values ($1, 'small', 800, 'codeOrPhotoWithPosition', 1, 'returned')`,
+        [id],
+      );
+      const parcel = (await q("select id from core.parcels where order_id = $1", [id])).rows[0]
+        .id as string;
+      for (const [n, reason] of reasons.entries())
+        await q(
+          `insert into core.status_events (order_id, subject_type, subject_id, to_status, reason_code, occurred_at) values ($1, 'parcel', $2, 'delivery_failed', $3, $4)`,
+          [id, parcel, reason, `2026-12-15T0${n + 4}:00:00Z`],
+        );
+      await event(id, "order", "returned", "2026-12-15T09:00:00Z");
+    };
+    const success = async () =>
+      (await get("/v1/dashboard", cookies.operations)).json().counts.delivery_success;
+    const { part, whole } = await success(); // the other tests of this scenario delivered some
+    await ended(["recipientAbsent"]);
+    expect(await success()).toEqual({ part, whole: whole + 1 });
+    await ended(["recipientAbsent", "recipientRefused"]); // the last failure is a refusal
+    expect(await success()).toEqual({ part, whole: whole + 1 });
+    await ended(["recipientRefused", "recipientAbsent"]);
+    expect(await success()).toEqual({ part, whole: whole + 2 });
   });
 });
 

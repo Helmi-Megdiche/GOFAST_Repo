@@ -7893,11 +7893,11 @@ export interface components {
             on_time_delivery: components["schemas"]["DashboardRatio"] | null;
             orders_created: components["schemas"]["OrdersCreated"];
         };
-        /** @description Active driver accounts by state. A driver counts as available when on duty and last seen (`driver_devices.last_seen_at`) within the presence window, the admin setting the dispatch uses (`presence_window_minutes`); the dispatch's own rule says what counts as seen. `available` and `offline` are null only while that setting is empty; `on_run` is always computable. */
+        /** @description Active driver accounts by state, with the dispatch's own presence rule: a driver is seen when a phone made a request, or a position arrived, within the presence window (the admin setting `driver_presence_seconds`). A driver on a run counts in `on_run` only. An iPhone driver on duty whose position is lost is in none of the three, since the dispatch cannot give them a mission. `available` and `offline` are null only while that setting is empty; `on_run` is always computable. */
         DashboardDrivers: {
-            /** @description On duty, seen within the presence window and with no accepted or arrived mission. Null while the presence window setting is empty. */
+            /** @description On duty, seen within the presence window, not an iPhone with a lost position, and with no accepted or arrived mission. Null while the presence window setting is empty. */
             available: components["schemas"]["DashboardCount"] | null;
-            /** @description Off duty, or not seen within the presence window. Null while the presence window setting is empty. */
+            /** @description Off duty, or not seen within the presence window, and not on a run. Null while the presence window setting is empty. */
             offline: components["schemas"]["DashboardCount"] | null;
             /** @description Distinct drivers with a mission in `accepted` or `arrived`, whatever their duty or last-seen state (on_run even if off duty). Always computable, never null. */
             on_run: components["schemas"]["DashboardCount"];
