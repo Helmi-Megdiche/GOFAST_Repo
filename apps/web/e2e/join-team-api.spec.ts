@@ -98,9 +98,10 @@ async function fill(page: Page) {
 test("SEC2 PRO-01 R101: the code has its own purpose, and the account is asked for only at the end", async ({
   page,
 }) => {
-  const api = await fakeApi(page);
+  const api = await fakeApi(page, [invitation(1, "Boutique Test", "admin")]);
   await toJoin(page);
   await expect(main(page)).toContainText("Boutique Test vous invite dans son équipe.");
+  await expect(main(page).getByText("Administrateur", { exact: true })).toBeVisible();
   expect(api.bodies("POST /v1/phone-checks")).toEqual([{ phone: PHONE_E164, purpose: "teamJoin" }]);
   expect(api.bodies(OPEN)).toEqual([{ phone: PHONE_E164, phone_check_id: CHECK_ID }]);
   expect(api.bodies(ACCEPT)).toEqual([]);

@@ -54,6 +54,7 @@ test("SEC2 PRO-01 R101: an invited person joins with their phone, its code and a
   await codeBox(page).fill(FIRST_CODE);
   await submit(page).click();
   await expect(main(page)).toContainText("Boutique Yasmine vous invite dans son équipe.");
+  await expect(main(page).getByText("Utilisateur", { exact: true })).toBeVisible();
   await expect(main(page).getByRole("heading", { level: 1 })).toBeFocused();
   await submit(page).click();
   await expect(main(page).locator('input[name="password"]')).toHaveAttribute(

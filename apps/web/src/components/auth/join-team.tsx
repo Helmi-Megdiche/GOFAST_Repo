@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useLocale, useTranslations } from "next-intl";
-import { Alert, Button, Checkbox, Field, Input, PasswordInput, RadioCard } from "@fastgo/ui";
+import { Alert, Badge, Button, Checkbox, Field, Input, PasswordInput, RadioCard } from "@fastgo/ui";
 import { PASSWORD_MIN_LENGTH, maskPhone, normalizePhone } from "@fastgo/domain";
 import type { Locale } from "@fastgo/i18n";
 import { useNow } from "@/components/order/use-now";
@@ -170,7 +170,7 @@ function JoinStep({
   const s = useTranslations("auth.signUp");
   const n = useTranslations("auth.notices");
   const c = useTranslations("common");
-  const roles = useTranslations("team.roles");
+  const team = useTranslations("team");
   const locale = useLocale() as Locale;
   const router = useRouter();
   const message = useErrorMessage();
@@ -238,11 +238,19 @@ function JoinStep({
       className="flex flex-col gap-4"
     >
       {only ? (
-        <p className="wrap-anywhere">
-          {t.rich("invitedBy", {
-            company: () => <bdi className="font-semibold">{only.companyName}</bdi>,
-          })}
-        </p>
+        <>
+          <p className="wrap-anywhere">
+            {t.rich("invitedBy", {
+              company: () => <bdi className="font-semibold">{only.companyName}</bdi>,
+            })}
+          </p>
+          <p className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-muted">{team("columns.role")}</span>
+            <Badge tone={only.role === "admin" ? "orange" : "neutral"}>
+              {team(`roles.${only.role}`)}
+            </Badge>
+          </p>
+        </>
       ) : (
         <fieldset className="grid gap-2">
           <legend className="mb-2 font-semibold">{t("choose")}</legend>
@@ -254,7 +262,7 @@ function JoinStep({
               checked={chosen === invitation.id}
               onChange={() => setChosen(invitation.id)}
               title={<bdi className="wrap-anywhere">{invitation.companyName}</bdi>}
-              description={roles(invitation.role)}
+              description={team(`roles.${invitation.role}`)}
             />
           ))}
         </fieldset>
