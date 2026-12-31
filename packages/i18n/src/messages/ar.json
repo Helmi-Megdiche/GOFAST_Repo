@@ -53,15 +53,15 @@
       },
       "order": {
         "title": "اطلب الآن | __BRAND__",
-        "description": "الطلب عبر الإنترنت قريبًا."
+        "description": "اطلب توصيل وثيقة أو طرد عبر الإنترنت."
       },
       "signIn": {
         "title": "تسجيل الدخول | __BRAND__",
-        "description": "تسجيل الدخول إلى حسابك قريبًا."
+        "description": "سجّل الدخول إلى حسابك في __BRAND__."
       },
       "signUp": {
         "title": "إنشاء حساب | __BRAND__",
-        "description": "إنشاء الحساب قريبًا."
+        "description": "أنشئ حسابك في __BRAND__."
       },
       "orderSender": {
         "title": "الطلب: المرسل | __BRAND__",

@@ -53,15 +53,15 @@
       },
       "order": {
         "title": "Commander | __BRAND__",
-        "description": "La commande en ligne arrive bientôt."
+        "description": "Commandez la livraison d'un document ou d'un colis en ligne."
       },
       "signIn": {
         "title": "Connexion | __BRAND__",
-        "description": "La connexion à votre compte arrive bientôt."
+        "description": "Connectez-vous à votre compte __BRAND__."
       },
       "signUp": {
         "title": "Créer un compte | __BRAND__",
-        "description": "La création de compte arrive bientôt."
+        "description": "Créez votre compte __BRAND__."
       },
       "orderSender": {
         "title": "Commander : expéditeur | __BRAND__",

@@ -53,15 +53,15 @@
       },
       "order": {
         "title": "Order | __BRAND__",
-        "description": "Online ordering is coming soon."
+        "description": "Order the delivery of a document or a parcel online."
       },
       "signIn": {
         "title": "Sign in | __BRAND__",
-        "description": "Signing in to your account is coming soon."
+        "description": "Sign in to your __BRAND__ account."
       },
       "signUp": {
         "title": "Create an account | __BRAND__",
-        "description": "Account creation is coming soon."
+        "description": "Create your __BRAND__ account."
       },
       "orderSender": {
         "title": "Order: sender | __BRAND__",

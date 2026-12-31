@@ -8414,7 +8414,7 @@ native-speaker review before release (CLAUDE.md).
 | `meta.pages.merchants.title` | عرض التجار \| __BRAND__ | Offre commerçants \| __BRAND__ | [ ] |
 | `meta.pages.notice.description` | البيانات القانونية الخاصة بـ __BRAND__. | Mentions légales d'__BRAND__. | [ ] |
 | `meta.pages.notice.title` | البيانات القانونية \| __BRAND__ | Mentions légales \| __BRAND__ | [ ] |
-| `meta.pages.order.description` | الطلب عبر الإنترنت قريبًا. | La commande en ligne arrive bientôt. | [ ] |
+| `meta.pages.order.description` | اطلب توصيل وثيقة أو طرد عبر الإنترنت. | Commandez la livraison d'un document ou d'un colis en ligne. | [ ] |
 | `meta.pages.order.title` | اطلب الآن \| __BRAND__ | Commander \| __BRAND__ | [ ] |
 | `meta.pages.orderCode.description` | أدخل الرمز الذي وصلك برسالة نصية لتأكيد الطلب. | Saisissez le code reçu par SMS pour valider la commande. | [ ] |
 | `meta.pages.orderCode.title` | الطلب: رمز التحقق \| __BRAND__ | Commander : code de vérification \| __BRAND__ | [ ] |
@@ -8486,9 +8486,9 @@ native-speaker review before release (CLAUDE.md).
 | `meta.pages.recurringOrders.title` | الطلبات المتكررة \| __BRAND__ | Commandes récurrentes \| __BRAND__ | [ ] |
 | `meta.pages.services.description` | سريع أو عادي أو مجدول: قارن عروض __BRAND__ وأنواع الشحنات والخيارات. | Express, Standard ou Programmée : comparez les offres __BRAND__, les types d'envoi et les options. | [ ] |
 | `meta.pages.services.title` | الخدمات والأسعار \| __BRAND__ | Services et tarifs \| __BRAND__ | [ ] |
-| `meta.pages.signIn.description` | تسجيل الدخول إلى حسابك قريبًا. | La connexion à votre compte arrive bientôt. | [ ] |
+| `meta.pages.signIn.description` | سجّل الدخول إلى حسابك في __BRAND__. | Connectez-vous à votre compte __BRAND__. | [ ] |
 | `meta.pages.signIn.title` | تسجيل الدخول \| __BRAND__ | Connexion \| __BRAND__ | [ ] |
-| `meta.pages.signUp.description` | إنشاء الحساب قريبًا. | La création de compte arrive bientôt. | [ ] |
+| `meta.pages.signUp.description` | أنشئ حسابك في __BRAND__. | Créez votre compte __BRAND__. | [ ] |
 | `meta.pages.signUp.title` | إنشاء حساب \| __BRAND__ | Créer un compte \| __BRAND__ | [ ] |
 | `meta.pages.tracking.description` | أدخل رقم تتبع __BRAND__ لمعرفة حالة الطرد ووقت الوصول المقدّر. | Saisissez votre numéro de suivi __BRAND__ pour voir le statut et l'heure d'arrivée estimée. | [ ] |
 | `meta.pages.tracking.title` | تتبع طرد \| __BRAND__ | Suivre un colis \| __BRAND__ | [ ] |
