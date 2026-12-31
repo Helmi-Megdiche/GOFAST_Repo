@@ -135,6 +135,7 @@ function templateReport(request: ImportRequest): OrderImportReport {
     valid_count: 0,
     refused_count: 1,
     total_millimes: 0,
+    announced_fees: null,
     surcharges: [],
     lines: [
       {
