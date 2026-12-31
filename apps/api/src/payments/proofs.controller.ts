@@ -10,6 +10,7 @@ import {
   StreamableFile,
 } from "@nestjs/common";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { contentDisposition } from "../files/content-disposition.ts";
 import { Operation } from "../http/operation.ts";
 import type { PaymentOut } from "./payments.service.ts";
 import { PaymentProofsService } from "./proofs.service.ts";
@@ -37,6 +38,9 @@ export class PaymentProofsController {
     const proof = await this.proofs.read(req.actor!, id);
     // A personal document: never kept by a shared cache.
     void reply.header("cache-control", "private, no-store");
+    // Saved, not opened, as every stored file. The name it was sent with is not kept.
+    const name = `payment-${id}.${proof.type.split("/")[1]}`;
+    void reply.header("content-disposition", contentDisposition(name));
     return new StreamableFile(proof.bytes, { type: proof.type });
   }
 }

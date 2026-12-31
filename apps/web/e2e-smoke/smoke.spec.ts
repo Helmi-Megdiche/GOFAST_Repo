@@ -585,9 +585,25 @@ test("SMK-10 CMD-03 R102: a guest orders with a phone code", async ({ page }) =>
 // ── SMK-14 ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 /** A made-up applicant: a phone no other test uses. Small real files: the API reads their first bytes and scans them. */
 const APPLICANT_PHONE = "21 000 093";
-const SMALL_PDF = Buffer.from(
-  "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Count 0/Kids[]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n",
-);
+const SMALL_PDF = onePagePdf();
+
+/** One empty A4 page with its table of objects: the API rebuilds the PDFs it receives and refuses one without a page (SEC10). */
+function onePagePdf(): Buffer {
+  const objects = [
+    "<</Type/Catalog/Pages 2 0 R>>",
+    "<</Type/Pages/Count 1/Kids[3 0 R]>>",
+    "<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]>>",
+  ];
+  let text = "%PDF-1.4\n";
+  const table = objects.map((object, i) => {
+    const at = String(text.length).padStart(10, "0");
+    text += `${i + 1} 0 obj${object}endobj\n`;
+    return `${at} 00000 n \n`;
+  });
+  const start = text.length;
+  text += `xref\n0 4\n0000000000 65535 f \n${table.join("")}trailer<</Size 4/Root 1 0 R>>\n`;
+  return Buffer.from(`${text}startxref\n${start}\n%%EOF\n`);
+}
 
 test("SMK-14 FE-05 BO-11: a guest sends a driver application, the six papers through the firewall, the scanner and the store", async ({
   page,

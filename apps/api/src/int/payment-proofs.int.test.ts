@@ -270,6 +270,9 @@ describe("FIN-05 DR26: the proof of a payment", () => {
     expect(read.statusCode).toBe(200);
     expect(read.headers["content-type"]).toBe("application/pdf");
     expect(read.headers["cache-control"]).toBe("private, no-store");
+    expect(read.headers["content-disposition"]).toBe(
+      `attachment; filename="payment-${id}.pdf"; filename*=UTF-8''payment-${id}.pdf`,
+    );
     expect(read.rawPayload.equals(part.bytes)).toBe(true);
     // the payment list now shows `proof`
     const list = await get("/v1/payments", accountant.cookie);
