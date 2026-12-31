@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { deflateSync, inflateSync } from "node:zlib";
 import {
@@ -15,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { invoiceModel } from "../invoices/documents/model.ts";
 import { render as renderInvoice } from "../invoices/documents/render.ts";
 import { render as renderLabels } from "../merchants/labels/render.ts";
+import { PROVISIONAL } from "../provisional.ts";
 import { rebuildPdf } from "./pdf-rebuild.ts";
 
 // SEC10 (FE-05, ESP-06, FE-06): the PDF that is stored holds the pages of the one received and nothing else.
@@ -313,8 +315,8 @@ function drawing(doc: PDFDocument, page: number): string {
     .map((s) => Buffer.from(decodePDFRawStream(s).decode()).toString("latin1"))
     .join("\n");
 }
-/** The data of every font and image of a document. */
-const drawnWith = (doc: PDFDocument) =>
+/** The data of every font and image of a document; `copy`: under the compression that the copy adds in front. */
+const drawnWith = (doc: PDFDocument, copy = false) =>
   doc.context
     .enumerateIndirectObjects()
     .flatMap(([, o]) => (o instanceof PDFRawStream ? [o] : []))
@@ -323,7 +325,8 @@ const drawnWith = (doc: PDFDocument) =>
         s.dict.has(PDFName.of("Length1")) ||
         s.dict.get(PDFName.of("Subtype")) === PDFName.of("Image"),
     )
-    .map((s) => Buffer.from(s.getContents()).toString("base64"))
+    .map((s) => (copy ? inflateSync(s.getContents()) : s.getContents()))
+    .map((data) => createHash("sha256").update(data).digest("hex"))
     .sort();
 
 describe("SEC10 a PDF that carries more than pages", () => {
@@ -332,6 +335,77 @@ describe("SEC10 a PDF that carries more than pages", () => {
     expect(copy.getPageCount()).toBe(1);
     expect(copy.getPage(0).getSize()).toEqual({ width: 200, height: 100 });
     expect(drawing(copy, 0)).toBe(PAGE_TEXT);
+  });
+
+  it("SEC10: no data stands in the copy as it came, whatever its filters say", async () => {
+    const text = "9 0 obj<</Type/Catalog/Pages 2 0 R>>endobj ".repeat(9);
+    for (const filter of [
+      "/Filter[]",
+      "/Filter null",
+      "/Filter/DCTDecode",
+      "/Filter[/FlateDecode]",
+    ]) {
+      const bytes = file({
+        page: "/Resources<</XObject<</I 9 0 R>>>>",
+        parts: [stream(`/Subtype/Image${filter}`, Buffer.from(text), 9)],
+      });
+      const copy = await rebuilt(bytes);
+      expect(copy.includes("0 obj<</Type/Catalog"), filter).toBe(false);
+      expect(plainBytes(copy), filter).toContain(text);
+    }
+  });
+
+  it("SEC10: the values of a filter stay with it", async () => {
+    const image = async (keys: string) => {
+      const bytes = file({
+        page: "/Resources<</XObject<</I 9 0 R>>>>",
+        parts: [
+          stream(`/Subtype/Image${keys}`, Buffer.from("data"), 9),
+          "8 0 obj<</K -1>>endobj\n",
+        ],
+      });
+      const doc = await PDFDocument.load(await rebuilt(bytes));
+      const found = doc.context
+        .enumerateIndirectObjects()
+        .flatMap(([, o]) =>
+          o instanceof PDFRawStream && o.dict.has(PDFName.of("Subtype")) ? [o] : [],
+        );
+      const read = (key: string) =>
+        String(found[0]!.dict.get(PDFName.of(key))).replaceAll(/\s+/g, " ");
+      return [read("Filter"), read("DecodeParms")];
+    };
+    expect(await image("")).toEqual(["/FlateDecode", "undefined"]);
+    expect(await image("/Filter/DCTDecode")).toEqual(["[ /FlateDecode /DCTDecode ]", "undefined"]);
+    for (const given of [
+      "/Filter/CCITTFaxDecode/DecodeParms<</K -1>>",
+      "/Filter/CCITTFaxDecode/DecodeParms 8 0 R",
+      "/Filter[/CCITTFaxDecode]/DecodeParms[<</K -1>>]",
+    ])
+      expect(await image(given)).toEqual([
+        "[ /FlateDecode /CCITTFaxDecode ]",
+        "[ null << /K -1 >> ]",
+      ]);
+    expect(
+      await image("/Filter[/ASCII85Decode/CCITTFaxDecode]/DecodeParms[null<</K -1>>]"),
+    ).toEqual(["[ /FlateDecode /ASCII85Decode /CCITTFaxDecode ]", "[ null null << /K -1 >> ]"]);
+  });
+
+  it("SEC10: a drawing is an image or a form, and a group is one of transparency", async () => {
+    const copy = await rebuilt(
+      file({
+        page: "/Group<</S/Other/I true>>/Resources<</XObject<</I 9 0 R/G 10 0 R>>>>",
+        parts: [
+          stream("/Type/XObject/Subtype/PS", Buffer.from("showpage"), 9),
+          stream("/Subtype/Form/Group 11 0 R", Buffer.from("q Q"), 10),
+          "11 0 obj<</S/Transparency/I true>>endobj\n",
+        ],
+      }),
+    );
+    const doc = await expectPagesOnly(copy);
+    expect(doc.getPage(0).node.has(PDFName.of("Group"))).toBe(false);
+    expect(plainBytes(copy)).not.toMatch(/\/PS\b/);
+    expect(plainBytes(copy)).toMatch(/\/Subtype \/Form/);
+    expect(plainBytes(copy)).toMatch(/\/S \/Transparency/);
   });
 
   it("SEC10: the check of these tests sees what it looks for", async () => {
@@ -382,7 +456,7 @@ describe("SEC10 an honest PDF", () => {
     expect(sizes(after)).toEqual(sizes(before));
     for (let i = 0; i < before.getPageCount(); i += 1)
       expect(drawing(after, i)).toBe(drawing(before, i));
-    expect(drawnWith(after)).toEqual(drawnWith(before));
+    expect(drawnWith(after, true)).toEqual(drawnWith(before));
     return after;
   }
 
@@ -461,7 +535,7 @@ describe("SEC10 an honest PDF", () => {
     form.getCheckBox("accord").check();
     const copy = await expectPagesOnly(await rebuilt(await doc.save()));
     // The page draws two objects, and the text is in one of them.
-    expect(drawing(copy, 0).match(/ Do\b/g)).toHaveLength(2);
+    expect(drawing(copy, 0).match(/\/Shown\d Do\b/g)).toEqual(["/Shown0 Do", "/Shown1 Do"]);
     const typed = Buffer.from("Karim Fictif").toString("hex").toUpperCase();
     expect(
       copy.context
@@ -475,7 +549,7 @@ describe("SEC10 an honest PDF", () => {
     ).toBe(true);
   });
 
-  it("SEC10: a scan: one image near 5 MB is copied as it is", async () => {
+  it("SEC10: a scan: one image near 5 MB stays the same to the bit", async () => {
     let x = 123_456_789;
     const noise = Buffer.from(
       Array.from(
@@ -490,8 +564,46 @@ describe("SEC10 an honest PDF", () => {
     );
     const bytes = file({ page: "/Resources<</XObject<</I 9 0 R>>>>", parts: [image] });
     const copy = await rebuilt(bytes);
-    expect(copy.length).toBeLessThan(bytes.length + 1_000);
-    expect(copy.includes(deflateSync(noise))).toBe(true);
+    // What the compression in front of it costs.
+    expect(copy.length).toBeLessThan(bytes.length + 3_000);
+    const doc = await PDFDocument.load(copy);
+    expect(drawnWith(doc, true)).toEqual(drawnWith(await PDFDocument.load(bytes)));
+  });
+
+  it("SEC10: a page keeps the name its content gives to a font, whatever its letters", async () => {
+    const font = "/A#23x<</Type/Font/Subtype/Type1/BaseFont/Courier>>";
+    const copy = await rebuilt(file({ page: `/Resources<</Font<<${font}>>>>` }));
+    const fonts = (await PDFDocument.load(copy)).getPage(0).node.Resources()!;
+    expect(fonts.lookup(PDFName.of("Font"), PDFDict).has(PDFName.of("A#23x"))).toBe(true);
+  });
+
+  it("SEC10: 30,000 small objects: copied well within the time limit", async () => {
+    const [pages, each] = [50, 300];
+    const parts: Part[] = [];
+    const kids: string[] = [];
+    let n = 10;
+    const object = (text: string) => (parts.push(`${n} 0 obj${text}endobj\n`), `${n++} 0 R`);
+    for (let p = 0; p < pages; p += 1) {
+      const states = Array.from({ length: each }, (_, i) => {
+        const dash = object(`[[${i} ${p}]0]`);
+        return `/G${i} ${object(`<</Type/ExtGState/LW ${i}/D ${dash}>>`)}`;
+      });
+      kids.push(
+        object(`<</Type/Page/Parent 2 0 R/Resources<</ExtGState<<${states.join("")}>>>>>>`),
+      );
+    }
+    const bytes = join(
+      "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n",
+      `2 0 obj<</Type/Pages/Kids[${kids.join(" ")}]/Count ${pages}/MediaBox[0 0 300 400]>>endobj\n`,
+      ...parts,
+      "trailer<</Root 1 0 R>>",
+    );
+    const from = performance.now();
+    const copy = await rebuilt(bytes);
+    // About 0.5 s; with the pauses of the library 5 s.
+    expect(performance.now() - from).toBeLessThan(PROVISIONAL.pdfCopy.timeoutMs);
+    const doc = await PDFDocument.load(copy);
+    expect(doc.context.enumerateIndirectObjects().length).toBeGreaterThan(30_000);
   });
 
   it("SEC10: the size, the turn and the fonts said once for all pages stay", async () => {

@@ -1,3 +1,5 @@
+import * as processes from "node:child_process";
+import { EventEmitter } from "node:events";
 import { fileURLToPath } from "node:url";
 import { deflateSync } from "node:zlib";
 import { PDFDocument } from "@cantoo/pdf-lib";
@@ -9,6 +11,11 @@ import { PdfCopies, type PdfCopyLimits } from "./pdf-copies.ts";
 import { pdfOf } from "./samples.ts";
 
 // SEC10 (FE-05, ESP-06, FE-06): the copy of a PDF is made by a process of its own, and nothing that happens there reaches the API.
+
+vi.mock("node:child_process", async (original) => {
+  const real = await original<typeof processes>();
+  return { ...real, spawn: vi.fn(real.spawn) };
+});
 
 const FAKE = fileURLToPath(new URL("fixtures/pdf-child.mjs", import.meta.url));
 const limits = PROVISIONAL.pdfCopy;
@@ -62,7 +69,7 @@ describe("SEC10 the process that makes a copy", () => {
     expect(await fake({ timeoutMs: 500 }).copy(say("hang"))).toBeNull();
     expect(warned.pop()).toContain("(time)");
     expect(await fake({ heapMb: 32 }).copy(say("heap"))).toBeNull();
-    expect(warned.pop()).toContain("(SIG");
+    expect(warned.pop()).toContain("(memory)");
     const small = fake({ maxBytes: 100_000 });
     expect(await small.copy(say("large 100000"))).toHaveLength(100_000);
     expect(await small.copy(say("large 100001"))).toBeNull();
@@ -83,12 +90,59 @@ describe("SEC10 the process that makes a copy", () => {
     expect(warned).toEqual([]);
   });
 
-  it.each(["text", "half", "nothing", "code"])(
-    "SEC10: an answer that is not a whole PDF is refused (%s)",
-    async (what) => {
-      expect(await fake().copy(say(what))).toBeNull();
+  it("SEC10: only the program's own answer refuses a file", async () => {
+    expect(await fake().copy(say("refused"))).toBeNull();
+    expect(warned).toEqual([]);
+  });
+
+  it.each([
+    ["text", "gave no whole copy"],
+    ["half", "gave no whole copy"],
+    ["nothing", "gave no whole copy"],
+    ["code", "ended with 3"],
+    ["crash", "ended with 1"],
+    ["signal", "ended with SIGSEGV"],
+  ])(
+    "SEC10: any other end is the server's fault: 503 and a line in the log (%s)",
+    async (what, line) => {
+      const copies = fake();
+      expect(await refusal(copies.copy(say(what)))).toEqual(["PROVIDER_UNAVAILABLE", undefined]);
+      expect(warned).toEqual([`the PDF program ${line}`]);
+      expect(copies.load).toEqual({ running: 0, waiting: 0 });
     },
   );
+
+  it("SEC10: a program that is not there: 503, and the file is not refused", async () => {
+    const copies = new PdfCopies(limits, `${FAKE}.none`);
+    expect(await refusal(copies.copy(pdfOf()))).toEqual(["PROVIDER_UNAVAILABLE", undefined]);
+    expect(warned).toEqual(["the PDF program ended with 1"]);
+  });
+
+  it("SEC10: no file descriptor left: 503, the API goes on and the place is free again", async () => {
+    // What Node gives then: a child without pipes, and its error a moment later.
+    vi.mocked(processes.spawn).mockImplementationOnce(() => {
+      const child = Object.assign(new EventEmitter(), { stdin: undefined, stdout: undefined });
+      process.nextTick(() =>
+        child.emit("error", Object.assign(new Error("spawn"), { code: "EMFILE" })),
+      );
+      return child as unknown as processes.ChildProcess;
+    });
+    const timers = vi.spyOn(globalThis, "clearTimeout");
+    const copies = fake();
+    expect(await refusal(copies.copy(say("wait 1")))).toEqual(["PROVIDER_UNAVAILABLE", undefined]);
+    expect(timers).toHaveBeenCalled();
+    // Or it throws.
+    vi.mocked(processes.spawn).mockImplementationOnce(() => {
+      throw Object.assign(new Error("spawn"), { code: "EPERM" });
+    });
+    expect(await refusal(copies.copy(say("wait 1")))).toEqual(["PROVIDER_UNAVAILABLE", undefined]);
+    expect(warned).toEqual([
+      "the PDF program did not start: EMFILE",
+      "the PDF program did not start: EPERM",
+    ]);
+    expect(copies.load).toEqual({ running: 0, waiting: 0 });
+    expect(await copies.copy(say("wait 1"))).not.toBeNull();
+  });
 
   it("SEC10: a program that cannot start is the server's fault: 503", async () => {
     const node = process.execPath;
@@ -103,21 +157,31 @@ describe("SEC10 the process that makes a copy", () => {
 });
 
 describe("SEC10 the line", () => {
-  it("SEC10: two at once, six wait, the next is 429; then every place is free again", async () => {
+  it("SEC10: two at once, four wait, the next is 429; then every place is free again", async () => {
     const copies = fake();
-    const work = Array.from({ length: 8 }, () => copies.copy(say("wait 200")));
-    expect(copies.load).toEqual({ running: 2, waiting: 6 });
+    const work = Array.from({ length: 6 }, () => copies.copy(say("wait 200")));
+    expect(copies.load).toEqual({ running: 2, waiting: 4 });
     expect(await refusal(copies.copy(say("wait 1")))).toEqual(["TOO_MANY_ATTEMPTS", 5]);
     for (const copy of await Promise.all(work)) expect(copy).not.toBeNull();
     expect(copies.load).toEqual({ running: 0, waiting: 0 });
   });
 
+  it("SEC10: PDFs in work or waiting never hold all the upload places of a route: a photo finds one", () => {
+    const pdfs = limits.atOnce + limits.waiting;
+    expect(pdfs).toBeLessThan(PROVISIONAL.claimUploadsMaxInFlight);
+    expect(pdfs).toBeLessThan(PROVISIONAL.driverApplicationUploadsMaxInFlight);
+    expect(pdfs).toBeLessThan(PROVISIONAL.multipartMaxInFlight);
+    // Nor all those of one address.
+    expect(limits.perIp).toBeLessThan(PROVISIONAL.driverApplicationUploadsMaxInFlightPerIp);
+    expect(limits.perIp).toBeLessThan(PROVISIONAL.contactReadsMaxInFlightPerIp);
+  });
+
   it("SEC10: senders that leave free their places, in work or waiting, and the others go on", async () => {
     const copies = fake();
-    const leaving = Array.from({ length: 7 }, () => new AbortController());
+    const leaving = Array.from({ length: 5 }, () => new AbortController());
     const left = leaving.map((c) => refusal(copies.copy(say("hang"), { ended: c.signal })));
     const stays = copies.copy(say("wait 1"));
-    expect(copies.load).toEqual({ running: 2, waiting: 6 });
+    expect(copies.load).toEqual({ running: 2, waiting: 4 });
     leaving.slice(2).forEach((c) => c.abort());
     expect(copies.load).toEqual({ running: 2, waiting: 1 });
     leaving.slice(0, 2).forEach((c) => c.abort());
@@ -142,7 +206,7 @@ describe("SEC10 the line", () => {
     expect(await refusal(from("10.0.0.1"))).toEqual(full);
     for (const copy of await Promise.all(work)) expect(copy).not.toBeNull();
     // A place comes back when the upload ends, refused or not.
-    expect(await from("10.0.0.1", "text")).toBeNull();
+    expect(await from("10.0.0.1", "refused")).toBeNull();
     expect(await Promise.all([from("10.0.0.1"), from("10.0.0.1")])).not.toContain(null);
   });
 

@@ -1,9 +1,11 @@
-import { type ChildProcess, spawn } from "node:child_process";
+import { type ChildProcess, type ChildProcessByStdio, spawn } from "node:child_process";
+import type { Readable, Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { Logger } from "@nestjs/common";
 import { ipKey } from "../auth/ip.ts";
 import { ApiError } from "../http/errors.ts";
 import { PROVISIONAL } from "../provisional.ts";
+import { REFUSED } from "./pdf-exit.ts";
 
 /** `PROVISIONAL.pdfCopy`. */
 export type PdfCopyLimits = {
@@ -49,7 +51,7 @@ type Turn = { start: () => void };
 /**
  * SEC10 (FE-05, ESP-06, FE-06), PROVISIONAL: makes the copy of a PDF that is stored in its place (`pdf-rebuild.ts`). Each file is read by a
  * process of its own, with an empty environment, a limit on its memory and one on its time: whatever a file does there, the API gets a
- * copy or none. A few run at once, a few wait, and one address holds only some of these places; past that the answer is 429, to send again
+ * copy, none, or 503 when the program itself does not work. A few run at once, a few wait, and one address holds only some of these places; past that the answer is 429, to send again
  * later.
  */
 export class PdfCopies {
@@ -131,13 +133,23 @@ export class PdfCopies {
   private run(bytes: Buffer, ended?: AbortSignal): Promise<Buffer | null> {
     if (ended?.aborted) return Promise.reject(gone());
     return new Promise((resolve, reject) => {
-      const child = spawn(process.execPath, childArguments(this.limits, this.program), {
-        env: {},
-        cwd: "/",
-        shell: false,
-        stdio: ["pipe", "pipe", "ignore"],
-      });
-      this.running.add(child);
+      /** The server's fault, not the file's. */
+      const broken = (what: string) => {
+        this.log.error(`the PDF program ${what}`);
+        reject(new ApiError("PROVIDER_UNAVAILABLE"));
+      };
+      const reason = (error: unknown) => (error as NodeJS.ErrnoException).code ?? "unknown";
+      let child: ChildProcessByStdio<Writable, Readable, null>;
+      try {
+        child = spawn(process.execPath, childArguments(this.limits, this.program), {
+          env: {},
+          cwd: "/",
+          shell: false,
+          stdio: ["pipe", "pipe", "ignore"],
+        });
+      } catch (error) {
+        return broken(`did not start: ${reason(error)}`);
+      }
       const chunks: Buffer[] = [];
       let size = 0;
       /** Why the child was stopped. */
@@ -146,14 +158,22 @@ export class PdfCopies {
         stopped ??= why;
         child.kill("SIGKILL");
       };
-      const timer = setTimeout(() => stop("time"), this.limits.timeoutMs);
       const leave = () => stop("ended");
-      ended?.addEventListener("abort", leave, { once: true });
+      const timer = setTimeout(() => stop("time"), this.limits.timeoutMs);
       const done = () => {
         clearTimeout(timer);
         ended?.removeEventListener("abort", leave);
         this.running.delete(child);
       };
+      // Before anything that may throw: an error that nobody hears ends the API.
+      child.on("error", (error) => {
+        done();
+        broken(`did not start: ${reason(error)}`);
+      });
+      // Without a file descriptor left, the child has no pipe and its error follows.
+      if (!(child.stdin as unknown) || !(child.stdout as unknown)) return;
+      this.running.add(child);
+      ended?.addEventListener("abort", leave, { once: true });
 
       child.stdout.on("data", (chunk: Buffer) => {
         size += chunk.length;
@@ -165,19 +185,19 @@ export class PdfCopies {
       // A child that ends before it has read everything: its exit says the rest.
       child.stdin.on("error", () => undefined);
       child.stdout.on("error", () => undefined);
-      child.once("error", (error) => {
-        done();
-        // It never started: the server's fault, not the file's.
-        this.log.error(`the PDF program did not start: ${(error as NodeJS.ErrnoException).code}`);
-        reject(new ApiError("PROVIDER_UNAVAILABLE"));
-      });
       child.once("close", (code, signal) => {
         done();
         if (stopped === "ended") return reject(gone());
-        if (stopped || signal)
-          this.log.warn(`a PDF is refused: the program was stopped (${stopped ?? signal})`);
-        const copy = code === 0 && !stopped ? Buffer.concat(chunks, size) : null;
-        resolve(copy && isWhole(copy) ? copy : null);
+        // Node aborts at its heap limit.
+        if (stopped || signal === "SIGABRT") {
+          this.log.warn(`a PDF is refused: the program was stopped (${stopped ?? "memory"})`);
+          return resolve(null);
+        }
+        if (code === REFUSED) return resolve(null);
+        const copy = Buffer.concat(chunks, size);
+        if (code !== 0) return broken(`ended with ${code ?? signal}`);
+        if (!isWhole(copy)) return broken("gave no whole copy");
+        resolve(copy);
       });
       child.stdin.end(bytes);
     });

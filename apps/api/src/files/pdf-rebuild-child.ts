@@ -1,8 +1,10 @@
+import { REFUSED } from "./pdf-exit.ts";
 import { rebuildPdf } from "./pdf-rebuild.ts";
 
 /**
  * SEC10: the program that rebuilds one PDF, started by `PdfCopies` for each file: the file received on its input, the copy on its output.
- * It ends with 0 only when the copy is whole. It is told nothing else than its two limits: `<pages> <bytes of one inflated part>`.
+ * It ends with 0 only when the copy is whole, and with `REFUSED` for a file it cannot rebuild; Node ends with other numbers when the program
+ * itself does not work. It is told nothing else than its two limits: `<pages> <bytes of one inflated part>`.
  */
 const [maxPages, maxPartBytes] = process.argv.slice(2).map(Number) as [number, number];
 
@@ -19,8 +21,11 @@ for (const name of ["log", "info", "warn", "error"] as const) console[name] = ()
 
 const chunks: Buffer[] = [];
 for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
+let copy: Uint8Array | null = null;
 try {
-  process.stdout.write(await rebuildPdf(Buffer.concat(chunks), maxPages));
+  copy = await rebuildPdf(Buffer.concat(chunks), maxPages);
 } catch {
-  process.exitCode = 1;
+  // Whatever the library says of a file: damaged, encrypted, past a limit.
+  process.exitCode = REFUSED;
 }
+if (copy) process.stdout.write(copy);

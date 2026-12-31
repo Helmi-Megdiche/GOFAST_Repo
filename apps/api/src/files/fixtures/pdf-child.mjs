@@ -23,6 +23,9 @@ if (what === "large") process.stdout.write(PDF.padStart(Number(value), "%PDF-"))
 if (what === "text") process.stdout.write("not a document");
 if (what === "half") process.stdout.write("%PDF-1.7\nhalf");
 if (what === "nothing") process.exitCode = 0;
+if (what === "refused") process.exitCode = 64;
+if (what === "signal") process.kill(process.pid, "SIGSEGV");
+if (what === "crash") throw new Error("not the file");
 if (what === "code") {
   process.stdout.write(PDF);
   process.exitCode = 3;
