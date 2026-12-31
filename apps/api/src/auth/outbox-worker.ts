@@ -10,16 +10,18 @@ import { codeText, type SmsKind, type SmsSender } from "./sms.ts";
 export const SMS_TOPIC = "sms.code";
 
 /**
- * SEC1: the codes that may go to a phone with no account, and what they then count as: asked by a public route for any number, or by an
- * agent for a caller. The others go to the holder of an account or of an open driver registration.
+ * SEC1: the codes that are not only for the holder of an account, and what they count as. A sign-up, a guest order and the Google phone step
+ * count so whatever the phone is; the two others (`UNLESS_KNOWN`) only when it has no account. Any other code goes to the holder of an
+ * account or of an open driver registration.
  */
-const WITHOUT_ACCOUNT: Partial<Record<string, SmsKind>> = {
+const NOT_FOR_ACCOUNTS: Partial<Record<string, SmsKind>> = {
   signUp: "newPhoneCode",
   order: "newPhoneCode",
   googlePhone: "newPhoneCode",
   appSignIn: "newPhoneCode",
   customerPhone: "callerCode",
 } satisfies Partial<Record<Purpose, SmsKind>>;
+const UNLESS_KNOWN: ReadonlySet<string> = new Set<Purpose>(["appSignIn", "customerPhone"]);
 
 const logger = new Logger("worker");
 
@@ -57,20 +59,21 @@ export async function runSmsOutbox(
         ).rows[0]?.stale === true,
     );
     if (stale) return null;
-    // Read here and not by the route, whose answer and time must not depend on it.
-    const unknownKind = WITHOUT_ACCOUNT[purpose ?? ""];
-    const known =
-      unknownKind === undefined ||
-      (await db.withWorker(
+    let kind = NOT_FOR_ACCOUNTS[purpose ?? ""] ?? "code";
+    if (UNLESS_KNOWN.has(purpose ?? "")) {
+      // Read here and not by the route, whose answer and time must not depend on it.
+      const known = await db.withWorker(
         async (own) =>
           (await own.execute(sql`select core.phone_has_account(${phone ?? null}) as known`)).rows[0]
             ?.known === true,
-      ));
+      );
+      if (known) kind = "code";
+    }
     return async () => {
       if (!phone || !code) throw new Error("incomplete payload");
       const minutes = CODE_VALIDITY_MS / 60_000;
       const text = codeText(locale ?? "fr", code, minutes, purpose);
-      await sender.send(phone, text, row.id, known ? "code" : unknownKind);
+      await sender.send(phone, text, row.id, kind);
     };
   });
 }

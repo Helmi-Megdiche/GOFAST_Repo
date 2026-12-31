@@ -32,7 +32,8 @@ export type CapRules<Kind extends string> = {
   quiet: readonly Kind[];
   /** How long nothing is tried after a failure (ms), as `PROVISIONAL.emailPause` says it. */
   pause: { refusedMs: number; firstMs: number; maxMs: number };
-  alert: (reason: "quota" | "refused" | "down", at: string) => SQL;
+  /** `accountCodes`: a full limit for the kinds of `reserve`, told apart from the other kinds (`quota`). */
+  alert: (reason: "quota" | "accountCodes" | "refused" | "down", at: string) => SQL;
   /** What a full share throws. */
   full: () => MailHeldError;
 };
@@ -177,7 +178,8 @@ export class DailyCap<Kind extends string> {
 
   private async quotaAlert(kind: Kind): Promise<void> {
     // FE-06, BO-18: such a kind must not raise the day's one alert, nor use it up before a real one
-    if (!this.rules.quiet.includes(kind)) await this.alert("quota");
+    if (this.rules.quiet.includes(kind)) return;
+    await this.alert(this.rules.reserve?.for.includes(kind) ? "accountCodes" : "quota");
   }
 
   /** The two below never hide the error of the send: a failure here is one line with the database's code. */
@@ -185,7 +187,9 @@ export class DailyCap<Kind extends string> {
     await this.quietly("release", sql`delete from ${sql.raw(this.rules.table)} where id = ${id}`);
   }
 
-  private async alert(reason: Exclude<RefusalReason, "busy"> | "down"): Promise<void> {
+  private async alert(
+    reason: Exclude<RefusalReason, "busy"> | "accountCodes" | "down",
+  ): Promise<void> {
     await this.quietly("alert", this.rules.alert(reason, this.now().toISOString()));
   }
 

@@ -4,8 +4,9 @@ import ar from "@fastgo/i18n/ar";
 import en from "@fastgo/i18n/en";
 import fr from "@fastgo/i18n/fr";
 
-/** #733: what a message is, for the platform's daily ceiling. `newPhoneCode` (SEC1): a code for a phone that has no
- * account yet; `callerCode`: the same, asked by an agent for a caller (BO-04). */
+/** #733: what a message is, for the platform's daily ceiling. `newPhoneCode` (SEC1): a code asked without an
+ * account (sign-up, guest order, Google phone step, an app sign-in with an unknown phone); `callerCode`: asked by an agent for a caller
+ * with no account (BO-04). */
 export type SmsKind = "code" | "newPhoneCode" | "callerCode" | "notice" | "campaign";
 
 export abstract class SmsSender {

@@ -173,7 +173,7 @@ describe("#733: the daily ceiling of SMS", () => {
     expect(await r.send("newPhoneCode")).toBe("sent");
   });
 
-  it("SEC1 R102: the worker asks whether the phone has an account, for the codes anyone can ask for", async () => {
+  it("SEC1 R102: the worker asks whether the phone has an account, for the codes that may go to either", async () => {
     const r = rig(100);
     const known = "+21620000061";
     await q(
@@ -186,7 +186,10 @@ describe("#733: the daily ceiling of SMS", () => {
       [PHONE, "order"],
       [PHONE, "googlePhone"],
       [PHONE, "appSignIn"],
+      // SEC1: the purpose decides for these three, account or not
       [known, "signUp"],
+      [known, "order"],
+      [known, "googlePhone"],
       [known, "appSignIn"],
       [known, "reset"],
       // asked by the holder of an open registration or of an account; by an agent on the phone, with and without an account
@@ -204,11 +207,11 @@ describe("#733: the daily ceiling of SMS", () => {
     }
     expect(kinds).toEqual({
       [PHONE]: [...Array<SmsKind>(4).fill("newPhoneCode"), "code", "code", "callerCode"],
-      [known]: ["code", "code", "code", "code"],
+      [known]: [...Array<SmsKind>(3).fill("newPhoneCode"), "code", "code", "code"],
     });
     expect(
       (await q("select count(*)::int n from core.sms_sends where kind = 'newPhoneCode'")).rows[0].n,
-    ).toBe(4);
+    ).toBe(7);
   });
 
   it("two senders at once never pass the limit", async () => {
@@ -225,7 +228,7 @@ describe("#733: the daily ceiling of SMS", () => {
     expect(await r.capped.room("campaign")).toBe(false);
     expect(await alerts()).toEqual([]);
     await r.send("code");
-    await r.send("code");
+    await r.send("notice");
     await r.send("notice");
     await r.capped.room("notice");
     expect(await alerts()).toEqual([
@@ -237,6 +240,26 @@ describe("#733: the daily ceiling of SMS", () => {
         dedupe_key: "sms:held:quota:2027-01-05",
       },
     ]);
+  });
+
+  it("SEC1 R102: codes to accounts being held always tells operations, once a day, whatever was full before", async () => {
+    const keys = async () => (await alerts()).map((a) => a.dedupe_key);
+    const quota = "sms:held:quota:2027-01-05";
+    const codes = "sms:held:accountCodes:2027-01-05";
+    const r = rig(10);
+    // first the share of the new phones
+    for (let i = 0; i < 6; i++) await r.send("newPhoneCode");
+    expect(await r.send("newPhoneCode")).toBeInstanceOf(SmsCapError);
+    expect(await keys()).toEqual([quota]);
+    // then the whole day
+    for (let i = 0; i < 4; i++) await r.send("code");
+    expect(await keys()).toEqual([quota]);
+    for (let i = 0; i < 2; i++) expect(await r.send("code")).toBeInstanceOf(SmsCapError);
+    expect(await keys()).toEqual([quota, codes]);
+    // and alone
+    await q("delete from gestion.staff_alerts");
+    expect(await r.capped.room("code")).toBe(false);
+    expect(await keys()).toEqual([codes]);
   });
 
   it("a message that certainly did not leave gives its place back; an unknown outcome keeps it", async () => {
