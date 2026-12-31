@@ -1,11 +1,11 @@
 -- SEC1 (R102): a share of the day's SMS (0205) for the codes of phones that have no account yet. PROVISIONAL (cahier silent): the share
--- itself is in provisional.ts (`smsOwnShare`).
+-- itself is in provisional.ts (`smsOwnShare`, `smsReserve`).
 --
--- * `newPhoneCode`: a new kind in the count of the sends, beside `code`.
--- * `core.phone_has_account`: how the worker tells the two apart. Yes or no, for the worker only.
+-- * `newPhoneCode`, and `callerCode` when an agent asks for a caller (BO-04): new kinds in the count of the sends, beside `code`.
+-- * `core.phone_has_account`: how the worker tells them from `code`. Yes or no, for the worker only.
 
 alter table core.sms_sends drop constraint sms_sends_kind;
-alter table core.sms_sends add constraint sms_sends_kind check (kind in ('code', 'newPhoneCode', 'notice', 'campaign'));
+alter table core.sms_sends add constraint sms_sends_kind check (kind in ('code', 'newPhoneCode', 'callerCode', 'notice', 'campaign'));
 
 create function core.phone_has_account(p_phone text) returns boolean
   language sql stable security definer set search_path = pg_catalog, core, pg_temp as $$

@@ -128,6 +128,42 @@ describe("#733: the daily ceiling of SMS", () => {
     expect(await r.capped.used()).toBe(0.7);
   });
 
+  it.each([
+    // limit, what everything else may reach, notices (5/6), campaigns (1/2), codes for new phones (60 %)
+    [500, 450, 416, 250, 300],
+    [47, 42, 39, 23, 28],
+    [11, 9, 9, 5, 6],
+    [1, 0, 0, 0, 0],
+  ])(
+    "SEC1 R102: of a limit of %i, a tenth rounded up stays for codes to accounts: the rest stops at %i",
+    async (limit, ceiling, notices, campaigns, newPhones) => {
+      const r = rig(limit);
+      const fill = (n: number, kind: SmsKind) =>
+        q(
+          "insert into core.sms_sends (kind, sent_at) select $2, $3 from generate_series(1, $1::int)",
+          [n, kind, new Date(T0)],
+        );
+      const full = async (kind: SmsKind, at: number, filler: SmsKind) => {
+        await q("delete from core.sms_sends");
+        if (at > 0) {
+          await fill(at - 1, filler);
+          expect([kind, at, await r.send(kind)]).toEqual([kind, at, "sent"]);
+        }
+        expect(await r.capped.room(kind)).toBe(false);
+        expect(await r.send(kind)).toBeInstanceOf(SmsCapError);
+        expect(await count()).toBe(at);
+      };
+      await full("campaign", campaigns, "code");
+      await full("notice", notices, "code");
+      await full("newPhoneCode", newPhones, "newPhoneCode");
+      await full("newPhoneCode", ceiling, "code");
+      await full("callerCode", ceiling, "callerCode");
+      // the reserve, then nothing
+      await full("code", limit, "code");
+      expect(await r.capped.used()).toBe(1);
+    },
+  );
+
   it("SEC1 R102: after a failure of the provider, a code for a new phone waits as short as any code", async () => {
     const r = rig(10);
     r.state.fail = new ProviderRefusal("quota");
@@ -138,7 +174,7 @@ describe("#733: the daily ceiling of SMS", () => {
   });
 
   it("SEC1 R102: the worker asks whether the phone has an account, for the codes anyone can ask for", async () => {
-    const r = rig(10);
+    const r = rig(100);
     const known = "+21620000061";
     await q(
       `insert into core.accounts (kind, role, full_name, phone_e164, phone_verified_at) values ('customer', 'individual', 'Compte Test', $1, now())`,
@@ -153,10 +189,11 @@ describe("#733: the daily ceiling of SMS", () => {
       [known, "signUp"],
       [known, "appSignIn"],
       [known, "reset"],
-      // asked by the holder of an open registration, of an account, or by an agent on the phone
+      // asked by the holder of an open registration or of an account; by an agent on the phone, with and without an account
       [PHONE, "driverRegistration"],
       [PHONE, "googleLink"],
       [PHONE, "customerPhone"],
+      [known, "customerPhone"],
     ] as const) {
       await q(
         `insert into core.outbox (topic, payload) values ('sms.code', jsonb_build_object('phone', $1::text, 'code', '000000', 'purpose', $2::text))`,
@@ -166,8 +203,8 @@ describe("#733: the daily ceiling of SMS", () => {
       (kinds[phone] ??= []).push(...r.state.sent.splice(0));
     }
     expect(kinds).toEqual({
-      [PHONE]: [...Array<SmsKind>(4).fill("newPhoneCode"), ...Array<SmsKind>(3).fill("code")],
-      [known]: ["code", "code", "code"],
+      [PHONE]: [...Array<SmsKind>(4).fill("newPhoneCode"), "code", "code", "callerCode"],
+      [known]: ["code", "code", "code", "code"],
     });
     expect(
       (await q("select count(*)::int n from core.sms_sends where kind = 'newPhoneCode'")).rows[0].n,

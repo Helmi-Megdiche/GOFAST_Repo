@@ -24,6 +24,8 @@ export type CapRules<Kind extends string> = {
   share: Record<Kind, Share>;
   /** The kinds that also have a share of their own. */
   ownShare: Partial<Record<Kind, Share>>;
+  /** A part of the day's limit, rounded up, that only these kinds may use, whatever the shares of the others. */
+  reserve?: { part: Share; for: readonly Kind[] };
   /** The kinds that live a few minutes: they wait the shorter pause. */
   codes: readonly Kind[];
   /** A full share of these kinds is routine: no alert for it. */
@@ -146,8 +148,12 @@ export class DailyCap<Kind extends string> {
               from ${sql.raw(this.rules.table)} where sent_at > ${this.before(DAY_MS + 60_000)}::timestamptz`,
       )
     ).rows[0]!;
-    const { dailyLimit } = this.rules;
+    const { dailyLimit, reserve } = this.rules;
     if (Number(used.n) >= Math.floor((dailyLimit * part) / of)) return false;
+    if (reserve && !reserve.for.includes(kind)) {
+      const kept = Math.ceil((dailyLimit * reserve.part[0]) / reserve.part[1]);
+      if (Number(used.n) >= dailyLimit - kept) return false;
+    }
     return !own || Number(used.of_kind) < Math.floor((dailyLimit * own[0]) / own[1]);
   }
 

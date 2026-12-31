@@ -59,7 +59,7 @@ groups:
         annotations:
           summary: "{{ $labels.service }} waits for database connections"
           description: "Calls have queued for a connection for 5 minutes: a slow query, or a pool too small."
-      # SEC1: half of SMS_DAILY_LIMIT in 24 hours. Codes for phones with no account stop at 60 %, notices at five sixths.
+      # SEC1: half of SMS_DAILY_LIMIT in 24 hours. Codes for phones with no account stop at 60 %, notices at five sixths, all but codes to accounts at 90 %.
       - alert: SmsDayHalfUsed
         expr: max(gofast_sms_day_used_ratio) > 0.5
         labels: { severity: warning }

@@ -5,20 +5,21 @@ import type { Db } from "../db/index.ts";
 import { runOutboxPass } from "../db/outbox-pass.ts";
 import type { WorkerWarn } from "../orders/tracking-sms.ts";
 import type { Purpose } from "./phone-check.ts";
-import { codeText, type SmsSender } from "./sms.ts";
+import { codeText, type SmsKind, type SmsSender } from "./sms.ts";
 
 export const SMS_TOPIC = "sms.code";
 
 /**
- * SEC1: the codes no one had to be known for: asked by a public route for any number. The others go to a known person: the holder of an
- * account or of an open driver registration, or a caller an agent has on the phone.
+ * SEC1: the codes that may go to a phone with no account, and what they then count as: asked by a public route for any number, or by an
+ * agent for a caller. The others go to the holder of an account or of an open driver registration.
  */
-const ANYONE: ReadonlySet<string | undefined> = new Set<Purpose>([
-  "signUp",
-  "order",
-  "googlePhone",
-  "appSignIn",
-]);
+const WITHOUT_ACCOUNT: Partial<Record<string, SmsKind>> = {
+  signUp: "newPhoneCode",
+  order: "newPhoneCode",
+  googlePhone: "newPhoneCode",
+  appSignIn: "newPhoneCode",
+  customerPhone: "callerCode",
+} satisfies Partial<Record<Purpose, SmsKind>>;
 
 const logger = new Logger("worker");
 
@@ -57,8 +58,9 @@ export async function runSmsOutbox(
     );
     if (stale) return null;
     // Read here and not by the route, whose answer and time must not depend on it.
+    const unknownKind = WITHOUT_ACCOUNT[purpose ?? ""];
     const known =
-      !ANYONE.has(purpose) ||
+      unknownKind === undefined ||
       (await db.withWorker(
         async (own) =>
           (await own.execute(sql`select core.phone_has_account(${phone ?? null}) as known`)).rows[0]
@@ -68,7 +70,7 @@ export async function runSmsOutbox(
       if (!phone || !code) throw new Error("incomplete payload");
       const minutes = CODE_VALIDITY_MS / 60_000;
       const text = codeText(locale ?? "fr", code, minutes, purpose);
-      await sender.send(phone, text, row.id, known ? "code" : "newPhoneCode");
+      await sender.send(phone, text, row.id, known ? "code" : unknownKind);
     };
   });
 }
