@@ -141,7 +141,7 @@ Laptop: `https://localhost:18443/fr` (ports 18080 and 18443, Caddy's internal ce
 
 ## WAF (Coraza + OWASP CRS in Caddy)
 
-Caddy is built with the `coraza-caddy` module (`infra/docker/caddy.Dockerfile`: xcaddy, builder and runtime images by digest, module pinned at v2.6.2). The CRS is embedded in the module. The `waf` snippet in `Caddyfile` runs before every route of the three hosts, `basic_auth` included.
+Caddy is built with the `coraza-caddy` module (`infra/docker/caddy.Dockerfile`: xcaddy, builder and runtime images by digest, module pinned at v2.6.2, and two Go libraries raised to their fixed versions). The CRS is embedded in the module. The `waf` snippet in `Caddyfile` runs before every route of the three hosts, `basic_auth` included.
 
 - **`WAF_ENGINE`** is `Off`, `DetectionOnly` or `On`, nothing else. compose has no default for it (a missing value stops the stack) and the image entrypoint refuses any other spelling (`on`, empty): a typo never starts a Caddy with the WAF off.
 - Laptop: `.env.example` says `DetectionOnly` (logs, blocks nothing). The smoke job: `smoke/smoke.env` says `On`, so the smoke tests are the false-positive test on real flows. Staging: set it in the server's env file. Start in `DetectionOnly`, read the logs for a clean week, then `On` ([À FIXER] date with Helmi). The proof is `infra/proof/waf/t58.md`.
@@ -151,6 +151,11 @@ Caddy is built with the `coraza-caddy` module (`infra/docker/caddy.Dockerfile`: 
 - Test: `bash infra/compose/waf.test.sh` builds Caddy with Go (1.26) and xcaddy, or takes `CADDY_BIN=<caddy with coraza>`, and runs it against stub upstreams. No Docker. CI runs it in the shell job.
 - On staging the image is built by CI (`deploy.yml`, package `<IMAGE_PREFIX>-caddy`, tag = commit SHA) and `deploy.sh` runs it by digest with `--no-build` (`CADDY_IMAGE`). Locally `docker compose build caddy` builds it.
 - Caddy is 2.11 here, not 2.10: every coraza-caddy v2 release requires Caddy 2.11.
+
+## The images and their updates (SEC7)
+
+- The run stages hold no package manager: `node` only (api, website, back office), or a Caddy built here from the same versions (`caddy.Dockerfile`, `driver.Dockerfile`). To run `pnpm` or `npx`, use the repo, not a container.
+- `.github/workflows/image-scan.yml` builds the five images every Monday, and when a Dockerfile changes, and lists the High and Critical flaws that have a fix in the job summary (Trivy). It is not a required check. To clear a line: take the new digest of `node:24-slim` or `caddy:2.11-*`, or raise the version the table names.
 
 ## Staging override
 

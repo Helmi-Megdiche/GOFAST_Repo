@@ -1,0 +1,74 @@
+# SEC7: the five images, built as the smoke job builds them, then read by Trivy: the High and Critical flaws that have a fix, in the job summary.
+# Every week, and when a Dockerfile changes. NOT a required check and not in the "E2E" summary of ci.yml. A flaw is a warning, never a red job:
+# a flaw published today says nothing about the pull request of the day. The job is red only when an image does not build or cannot be read.
+name: Image scan
+
+on:
+  schedule:
+    - cron: "17 4 * * 1" # Monday, 05:17 in Tunis
+  pull_request:
+    paths:
+      - infra/docker/**
+      - .github/workflows/image-scan.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: image-scan-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # 0.69.3, by digest. Not 0.69.4 to 0.69.6: those releases were tampered with (March 2026). Read the release notes before moving it.
+  TRIVY: aquasec/trivy@sha256:bcc376de8d77cfe086a917230e818dc9f8528e3c852f7b1aff648949b6258d1c
+
+jobs:
+  scan:
+    name: Trivy on the five images
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      # The same mirror as the smoke job of ci.yml: Docker Hub limits anonymous pulls.
+      - name: Pull Docker Hub images through mirror.gcr.io
+        run: |
+          f=/etc/docker/daemon.json
+          { sudo cat "$f" 2>/dev/null || echo '{}'; } | jq '. + {"registry-mirrors": ["https://mirror.gcr.io"]}' > /tmp/daemon.json
+          sudo mv /tmp/daemon.json "$f"
+          sudo systemctl restart docker
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the images
+        working-directory: infra/compose
+        run: docker compose --env-file smoke/smoke.env build api web caddy backoffice driver
+
+      # Trivy gets each image as a file and no Docker socket: it can read them and nothing else.
+      - name: Scan
+        run: |
+          mkdir -p "$RUNNER_TEMP/scan" "$RUNNER_TEMP/trivy"
+          {
+            echo "### Flaws with a fix, High and Critical"
+            echo
+            echo "| Image | High | Critical |"
+            echo "|---|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+          : > "$RUNNER_TEMP/rows"
+          for i in api web backoffice driver caddy; do
+            docker save "gofast-$i:local" -o "$RUNNER_TEMP/scan/$i.tar"
+            docker run --rm -v "$RUNNER_TEMP/scan:/scan:ro" -v "$RUNNER_TEMP/trivy:/root/.cache/trivy" "$TRIVY" image --input "/scan/$i.tar" \
+              --db-repository mirror.gcr.io/aquasec/trivy-db:2 --skip-version-check --disable-telemetry --scanners vuln \
+              --severity HIGH,CRITICAL --ignore-unfixed --format json --quiet > "$RUNNER_TEMP/$i.json"
+            rm -f "$RUNNER_TEMP/scan/$i.tar"
+            jq -r --arg i "$i" '[.Results[]?.Vulnerabilities[]?] | map(.Severity) as $s
+              | "| \($i) | \($s | map(select(. == "HIGH")) | length) | \($s | map(select(. == "CRITICAL")) | length) |"' "$RUNNER_TEMP/$i.json" >> "$GITHUB_STEP_SUMMARY"
+            jq -r --arg i "$i" '[.Results[]?.Vulnerabilities[]?] | group_by([.PkgName, .InstalledVersion])[]
+              | "| \($i) | \(.[0].PkgName) \(.[0].InstalledVersion) | \(map(.FixedVersion) | unique | join("; ")) | \(map(.VulnerabilityID) | unique | join(" ")) |"' \
+              "$RUNNER_TEMP/$i.json" >> "$RUNNER_TEMP/rows"
+          done
+          if [ -s "$RUNNER_TEMP/rows" ]; then
+            { echo; echo "| Image | Package | Fixed in | Flaws |"; echo "|---|---|---|---|"; cat "$RUNNER_TEMP/rows"; } >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::$(wc -l < "$RUNNER_TEMP/rows") packages of the images have a High or Critical flaw with a fix: see the job summary."
+          fi
