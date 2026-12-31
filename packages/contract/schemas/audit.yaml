@@ -44,6 +44,10 @@ AuditEvent:
       description: >-
         What the action recorded (amounts in millimes, reasons, ids). The keys depend on the action. An action that changes a value
         records it under `before` and `after`; the actions that existed before this rule keep their own keys.
+    names:
+      type: object
+      additionalProperties: { type: string }
+      description: The names today of the drivers and staff that the change points to (`driver_id`, `assignee_id`), by account id. Absent when there is none.
     request_id:
       type: [string, "null"]
       description: The `trace_id` of the request, when it was recorded.

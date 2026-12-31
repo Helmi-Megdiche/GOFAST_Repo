@@ -35,7 +35,30 @@ const inPeriod = (from: string | undefined, to: string | undefined): SQL[] => {
   return conds;
 };
 
-const item = (r: Raw): AuditListOut["items"][number] => ({
+/** The keys of a change that hold the account of a driver or of a staff member. */
+const PERSON_KEYS = ["driver_id", "assignee_id"];
+
+const isObject = (v: unknown): v is Raw => typeof v === "object" && v !== null;
+
+/** The accounts an entry points to, in its details or on either side of its change. */
+export const peopleOf = (details: unknown): string[] => {
+  if (!isObject(details)) return [];
+  const ids = [details, details.before, details.after]
+    .filter(isObject)
+    .flatMap((side) => PERSON_KEYS.map((key) => side[key]))
+    .filter((id): id is string => typeof id === "string" && UUID.test(id));
+  return [...new Set(ids)];
+};
+
+const namesOf = (details: unknown, people: Map<string, string>) => {
+  const known = peopleOf(details).flatMap((id) => {
+    const name = people.get(id);
+    return name === undefined ? [] : [[id, name] as const];
+  });
+  return known.length === 0 ? {} : { names: Object.fromEntries(known) };
+};
+
+const item = (r: Raw, people: Map<string, string>): AuditListOut["items"][number] => ({
   id: r.id as string,
   at: shownAt(r.at as string | null),
   actor_id: (r.actor_id as string | null) ?? null,
@@ -45,6 +68,7 @@ const item = (r: Raw): AuditListOut["items"][number] => ({
   entity: r.entity as string,
   entity_id: (r.entity_id as string | null) ?? null,
   details: r.details as Record<string, unknown>,
+  ...namesOf(r.details, people),
   request_id: (r.request_id as string | null) ?? null,
   intact: r.intact as boolean,
 });
@@ -85,9 +109,20 @@ export class AuditRepo implements AuditPort {
         )
       ).rows as Raw[];
       const page = found.slice(0, q.limit);
+      const ids = [...new Set(page.flatMap((r) => peopleOf(r.details)))];
+      const people = new Map(
+        ids.length === 0
+          ? []
+          : (
+              await tx.execute(
+                sql`select id, full_name from core.accounts
+                     where id = any(${`{${ids.join(",")}}`}::uuid[]) and kind = 'staff' and full_name is not null`,
+              )
+            ).rows.map((r) => [r.id as string, r.full_name as string] as const),
+      );
       const last = page[page.length - 1];
       return {
-        items: page.map(item),
+        items: page.map((r) => item(r, people)),
         next_cursor:
           found.length > q.limit && last
             ? Buffer.from(last.id as string, "utf8").toString("base64url")

@@ -5969,7 +5969,7 @@
         "billing_address": "عنوان الفوترة",
         "contact_name": "اسم جهة الاتصال",
         "code": "الرمز",
-        "kind": "نوع التخفيض",
+        "kind": "النوع",
         "percent": "النسبة",
         "amount_millimes": "المبلغ",
         "max_discount_millimes": "أقصى تخفيض",
@@ -6014,7 +6014,11 @@
         "parcels": "الطرود",
         "expected_millimes": "المبلغ المنتظر",
         "order_id": "الطلب",
-        "replaced_km": "آخر قراءة للعداد القديم"
+        "replaced_km": "آخر قراءة للعداد القديم",
+        "insurance_until": "التأمين صالح إلى غاية",
+        "inspection_until": "الفحص الفني صالح إلى غاية",
+        "retired_at": "تاريخ الإخراج من الخدمة",
+        "plate": "رقم التسجيل"
       },
       "roles": {
         "driver": "سائق",
@@ -6119,7 +6123,11 @@
         "condition_retired": "مسحوبة",
         "payment_method_cash": "نقدًا",
         "payment_method_transfer": "تحويل",
-        "payment_method_check": "شيك"
+        "payment_method_check": "شيك",
+        "kind_scooter": "سكوتر",
+        "kind_moto": "دراجة نارية",
+        "kind_voiture": "سيارة",
+        "kind_utilitaire_leger": "شاحنة خفيفة"
       },
       "listSeparator": "، ",
       "shift": "{day} من <start></start> إلى <end></end>، {count, plural, =0 {بلا منطقة} one {منطقة واحدة} two {منطقتان} few {# مناطق} many {# منطقة} other {# منطقة}}",

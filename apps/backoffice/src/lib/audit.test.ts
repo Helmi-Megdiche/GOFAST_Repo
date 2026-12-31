@@ -146,6 +146,35 @@ describe("GES-07 the fleet in the log", () => {
         expect(catalog(locale).fields[field], `${locale} ${field}`).toBeTruthy();
   });
 
+  it("GES-03: a vehicle's change reads in words: labels, last days, kinds and the driver's name", () => {
+    const driver = "5a0c0000-0000-4000-8000-000000000001";
+    const after = {
+      kind: "moto",
+      driver_id: driver,
+      insurance_until: "2027-02-01",
+      inspection_until: "2027-03-01",
+      retired_at: null,
+    };
+    for (const locale of ["fr", "en", "ar"]) {
+      for (const key of Object.keys(after))
+        expect(catalog(locale).fields[key], `${locale} ${key}`).toBeTruthy();
+      for (const kind of ["scooter", "moto", "voiture", "utilitaire_leger"])
+        expect(catalog(locale).words[`kind_${kind}`], `${locale} ${kind}`).toBeTruthy();
+    }
+    const change = (names?: Record<string, string>) =>
+      Object.fromEntries(
+        changeOf({ before: {}, after }, names)!.after.map((e) => [e.key, e.value]),
+      );
+    expect(change({ [driver]: "Sami Livreur" })).toMatchObject({
+      kind: { kind: "word", key: "kind_moto" },
+      driver_id: { kind: "text", text: "Sami Livreur" },
+      insurance_until: { kind: "date", on: "2027-02-01" },
+      inspection_until: { kind: "date", on: "2027-03-01" },
+    });
+    // An erased account has no name any more: its id stays.
+    expect(change().driver_id).toEqual({ kind: "text", text: driver });
+  });
+
   it("GES-07: its days are dates and its payment methods are words", () => {
     for (const key of ["spent_on", "read_on", "due_on", "done_on"])
       expect(valueOf(key, "2026-12-20"), key).toEqual({ kind: "date", on: "2026-12-20" });

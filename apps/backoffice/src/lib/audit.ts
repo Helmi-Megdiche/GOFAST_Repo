@@ -346,7 +346,7 @@ const ROLES = [
   "admin",
   "hr",
 ];
-/** The coded values of a claim (0088), of a promo code (CMD-10) and of the fleet (GES-07), as `<field>_<value>`. */
+/** The coded values of a claim (0088), of a promo code (CMD-10), of a vehicle (GES-03) and of the fleet (GES-07), as `<field>_<value>`. */
 const WORDS = [
   "category_fuel",
   "category_maintenance",
@@ -373,13 +373,17 @@ const WORDS = [
   "category_contact",
   "kind_percent",
   "kind_amount",
+  "kind_scooter",
+  "kind_moto",
+  "kind_voiture",
+  "kind_utilitaire_leger",
   "status_draft",
   "status_approved",
   "status_stopped",
 ];
 const INSTANT = /^\d{4}-\d\d-\d\dT\d\d:\d\d/;
 const DAY = /^\d{4}-\d\d-\d\d$/;
-/** The fields that are a calendar date: a promo code's days (CMD-10), the fleet's (GES-07), a claim's finding (R801) and the period of an HR read (GES-06). */
+/** The fields that are a calendar date: a promo code's days (CMD-10), a vehicle's papers (GES-03), the fleet's (GES-07), a claim's finding (R801) and the period of an HR read (GES-06). */
 const DAY_FIELDS = [
   "starts_on",
   "ends_on",
@@ -389,6 +393,8 @@ const DAY_FIELDS = [
   "due_on",
   "done_on",
   "found_on",
+  "insurance_until",
+  "inspection_until",
   "from",
   "to",
 ];
@@ -409,9 +415,18 @@ const isOutline = (v: unknown): v is unknown[] =>
   v.length > 0 &&
   v.every((p) => isObject(p) && typeof p.lat === "number" && typeof p.lng === "number");
 
-export function valueOf(key: string | null, value: unknown): Value {
+/** `names`: the entry's own, by account id. */
+export function valueOf(
+  key: string | null,
+  value: unknown,
+  names: Record<string, string> = {},
+): Value {
   if (value === null || value === undefined || value === "") return { kind: "none" };
-  if (key === "fields" && Array.isArray(value) && value.every((v) => typeof v === "string"))
+  if (
+    (key === "fields" || key === "typed") &&
+    Array.isArray(value) &&
+    value.every((v) => typeof v === "string")
+  )
     return { kind: "fields", names: value };
   if (isShiftList(value))
     return {
@@ -435,6 +450,8 @@ export function valueOf(key: string | null, value: unknown): Value {
     if (/^parcel_[a-z]+_max_side_cm$/.test(key)) return { kind: "length", cm: value };
   }
   const text = String(value);
+  if ((key === "driver_id" || key === "assignee_id") && Object.hasOwn(names, text))
+    return { kind: "text", text: names[text]! };
   if ((key === "role" || key === "pending_role") && ROLES.includes(text))
     return { kind: "role", role: text };
   if (key === "status" && STATUSES.includes(text)) return { kind: "status", status: text };
@@ -461,7 +478,10 @@ function olderPair(d: Record<string, unknown>): Record<string, unknown> | null {
 }
 
 /** From `details.before` and `details.after`; objects keep only the keys that differ, and nothing that differs is no change. */
-export function changeOf(details: AuditEvent["details"]): Change | null {
+export function changeOf(
+  details: AuditEvent["details"],
+  names?: AuditEvent["names"],
+): Change | null {
   const d = details as Record<string, unknown>;
   const pair = "before" in d || "after" in d ? d : olderPair(d);
   if (!pair) return null;
@@ -498,7 +518,7 @@ export function changeOf(details: AuditEvent["details"]): Change | null {
               ? { kind: "text", text: String(v[k] ?? "") }
               : { kind: "text", text: String(v[k] ?? ""), lang: k as (typeof TEXT_LANGS)[number] },
         }));
-    if (keys && isObject(v)) return keys.map((k) => ({ key: k, value: valueOf(k, v[k]) }));
+    if (keys && isObject(v)) return keys.map((k) => ({ key: k, value: valueOf(k, v[k], names) }));
     return [{ key: null, value: valueOf(scalarKey, v) }];
   };
   return { before: side(before), after: side(after) };

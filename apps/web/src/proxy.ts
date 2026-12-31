@@ -39,7 +39,11 @@ export function proxy(request: NextRequest) {
     url.pathname = `/${shopifyLocale(searchParams.get("locale"))}/shopify`;
     return shopifyHeaders(NextResponse.redirect(url), request);
   }
-  if (SHOPIFY_PAGE.test(pathname)) return shopifyHeaders(NextResponse.next(), request);
+  if (SHOPIFY_PAGE.test(pathname)) {
+    // Shopify off: the site's own not-found page, which next-intl gives its language.
+    const on = Boolean(process.env.SHOPIFY_CLIENT_ID);
+    return shopifyHeaders(on ? NextResponse.next() : handleI18nRouting(request), request);
+  }
   // "/" goes to the language the visitor chose last (cookie), otherwise to /fr.
   // The browser's Accept-Language header is deliberately ignored.
   if (request.nextUrl.pathname === "/") {

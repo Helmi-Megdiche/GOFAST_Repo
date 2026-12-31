@@ -133,15 +133,17 @@ export function render(model: DocumentModel): Promise<Buffer> {
     }
   }
 
-  // Totals at the end side; the last line is the one that counts.
+  // Totals at the end side; the one that counts is marked, else it is the last line.
   // With barcodes to fit below (the order slip), the cash on delivery stands on the total's line, at the start side, to spare the height.
   const inline = model.barcodes !== undefined && model.totals.length === 1;
   y = room(y + 6, inline && model.settlement.length > 0 ? 34 : model.totals.length * 20);
   const totalsTop = y;
   const totalLabel: Box = { at: WIDTH - 300, width: 180 };
   const totalValue: Box = { at: WIDTH - 110, width: 110, align: "end" };
+  const marked = model.totals.findIndex((field) => field.strong);
+  const main = marked === -1 ? model.totals.length - 1 : marked;
   for (const [i, field] of model.totals.entries()) {
-    const strong = i === model.totals.length - 1;
+    const strong = i === main;
     const style: Style = strong ? { size: 12, bold: true } : {};
     const a = label(field.label, totalLabel, y, strong ? { ...style, color: INK } : style);
     const b = text(field.value, totalValue, y, style);

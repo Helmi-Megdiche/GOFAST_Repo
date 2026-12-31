@@ -1076,8 +1076,10 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.fields.full_name` | الاسم الكامل | Nom complet | [ ] |
 | `backoffice.audit.fields.governorate` | الولاية | Gouvernorat | [ ] |
 | `backoffice.audit.fields.hired_on` | تاريخ الالتحاق | Date d'entrée | [ ] |
+| `backoffice.audit.fields.inspection_until` | الفحص الفني صالح إلى غاية | Visite technique valable jusqu'au | [ ] |
+| `backoffice.audit.fields.insurance_until` | التأمين صالح إلى غاية | Assurance valable jusqu'au | [ ] |
 | `backoffice.audit.fields.job` | الوظيفة | Poste | [ ] |
-| `backoffice.audit.fields.kind` | نوع التخفيض | Type de remise | [ ] |
+| `backoffice.audit.fields.kind` | النوع | Type | [ ] |
 | `backoffice.audit.fields.km` | المسافة (كم) | Kilométrage (km) | [ ] |
 | `backoffice.audit.fields.leave_id` | العطلة | Congé | [ ] |
 | `backoffice.audit.fields.left_on` | آخر يوم عمل | Dernier jour | [ ] |
@@ -1096,6 +1098,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.fields.pending_role` | الدور المطلوب | Rôle demandé | [ ] |
 | `backoffice.audit.fields.percent` | النسبة | Pourcentage | [ ] |
 | `backoffice.audit.fields.phone` | الهاتف | Téléphone | [ ] |
+| `backoffice.audit.fields.plate` | رقم التسجيل | Immatriculation | [ ] |
 | `backoffice.audit.fields.points` | الحدود | Contour | [ ] |
 | `backoffice.audit.fields.prices` | الأسعار | Prix | [ ] |
 | `backoffice.audit.fields.priority` | الأولوية | Priorité | [ ] |
@@ -1103,6 +1106,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.fields.reason` | السبب | Motif | [ ] |
 | `backoffice.audit.fields.reference` | رقم الفاتورة | Numéro de facture | [ ] |
 | `backoffice.audit.fields.replaced_km` | آخر قراءة للعداد القديم | Dernier kilométrage de l'ancien compteur | [ ] |
+| `backoffice.audit.fields.retired_at` | تاريخ الإخراج من الخدمة | Retiré du service le | [ ] |
 | `backoffice.audit.fields.role` | الدور | Rôle | [ ] |
 | `backoffice.audit.fields.shift_id` | تسجيل الحضور | Pointage | [ ] |
 | `backoffice.audit.fields.spent_on` | تاريخ المصروف | Date de la dépense | [ ] |
@@ -1247,7 +1251,11 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.words.condition_retired` | مسحوبة | Retiré | [ ] |
 | `backoffice.audit.words.condition_toRepair` | تحتاج إصلاحًا | À réparer | [ ] |
 | `backoffice.audit.words.kind_amount` | مبلغ قار | Montant fixe | [ ] |
+| `backoffice.audit.words.kind_moto` | دراجة نارية | Moto | [ ] |
 | `backoffice.audit.words.kind_percent` | نسبة مئوية | Pourcentage | [ ] |
+| `backoffice.audit.words.kind_scooter` | سكوتر | Scooter | [ ] |
+| `backoffice.audit.words.kind_utilitaire_leger` | شاحنة خفيفة | Utilitaire léger | [ ] |
+| `backoffice.audit.words.kind_voiture` | سيارة | Voiture | [ ] |
 | `backoffice.audit.words.payment_method_cash` | نقدًا | Espèces | [ ] |
 | `backoffice.audit.words.payment_method_check` | شيك | Chèque | [ ] |
 | `backoffice.audit.words.payment_method_transfer` | تحويل | Virement | [ ] |

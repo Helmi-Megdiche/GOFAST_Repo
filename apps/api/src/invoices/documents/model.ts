@@ -12,7 +12,8 @@ const catalogs = { fr, en, ar } as const;
 
 /** `ltr`: a number, amount or code, read left to right in every language. */
 export type Value = { text: string; ltr?: boolean };
-export type Field = { label: string; value: Value };
+/** `strong`: the total that counts, when it is not the last line. */
+export type Field = { label: string; value: Value; strong?: boolean };
 type Party = { label: string; lines: Value[]; taxId: Field | null };
 
 export type DocumentModel = {
@@ -179,7 +180,7 @@ export function invoiceModel(
       { label: p.totals.subtotal, value: money(invoice.net_millimes, lang) },
       { label: p.totals.vat, value: optional(invoice.vat_millimes, c.placeholders.vat) },
       { label: p.totals.stamp, value: optional(invoice.stamp_millimes, c.placeholders.stamp) },
-      { label: p.totals.total, value: money(invoice.total_millimes, lang) },
+      { label: p.totals.total, value: money(invoice.total_millimes, lang), strong: true },
       ...creditNotes.map((note) => ({
         label: p.totals.creditNote
           .replace("{number}", note.number)

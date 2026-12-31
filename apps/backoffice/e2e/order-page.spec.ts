@@ -194,6 +194,23 @@ test("BO10 nothing waits, or a role that may not: no orange; the slip and the ca
   await expect(orange(page)).toHaveCount(0);
 });
 
+test("BO-05: an address without a pin is said once, whether the order is held for it or not", async ({
+  page,
+}) => {
+  const banner = page.getByText(/repère sur la carte/);
+  const staff = { ...WAITING.staff, hold_reasons: ["addressUnpinned" as const] };
+  await open(page, { ...ORDER_RECEIVED, address_unconfirmed: true, staff });
+  await expect(banner).toHaveCount(1);
+  await expect(banner).toContainText("vérifiez avant de confirmer");
+  await page.unroute("**/v1/**");
+  await open(page, {
+    ...ORDER_RECEIVED,
+    address_unconfirmed: true,
+    staff: { ...staff, hold_reasons: [] },
+  });
+  await expect(banner).toHaveCount(1);
+});
+
 test("BO10 the step line is a list with the times of the history and what is late", async ({
   page,
 }) => {

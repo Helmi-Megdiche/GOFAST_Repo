@@ -59,7 +59,7 @@ export function ExportButton({
     action: text.action,
     entity: text.entity,
     change: (event) => {
-      const change = changeOf(event.details);
+      const change = changeOf(event.details, event.names);
       return change ? [side(change.before), side(change.after)] : ["", ""];
     },
     intact: (intact) => audit(intact ? "yes" : "no"),

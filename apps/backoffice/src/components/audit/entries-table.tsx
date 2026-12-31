@@ -48,7 +48,7 @@ export function EntriesTable({
           </THead>
           <TBody>
             {paged.items.map((event) => {
-              const change = changeOf(event.details);
+              const change = changeOf(event.details, event.names);
               const ref = elementRef(event);
               return (
                 <Tr key={event.id} data-entry={event.id} tone={event.intact ? "default" : "error"}>

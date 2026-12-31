@@ -789,6 +789,25 @@ test("SUI-01: /suivi reads GET /v1/tracking/{number}; the URL stays the source o
   await expect(page.locator("input").first()).toHaveValue(CODE);
 });
 
+for (const [name, outcomes, badge, sentence] of [
+  ["a failed delivery", ["delivery_failed"], "Remise ratée", "Nous n'avons pas pu livrer"],
+  ["a parcel going back", ["returning"], "Retour", "Le colis repart chez l'expéditeur"],
+] as const)
+  test(`SUI-01 R503: /suivi says ${name}, and gives no arrival time`, async ({ page }) => {
+    await fakeApi(page, {
+      [`GET /v1/tracking/${CODE}`]: () => ({
+        status: 200,
+        body: tracking({ status: "in_transit", parcel_outcomes: outcomes }),
+      }),
+    });
+    await page.goto(`/fr/suivi?n=${CODE}`);
+    const result = page.locator("main [aria-live=polite]");
+    await expect(result.getByText(badge, { exact: true })).toBeVisible();
+    await expect(result).toContainText(sentence);
+    await expect(result).not.toContainText("Arrivée estimée");
+    await expect(result).not.toContainText("Votre livraison est en cours");
+  });
+
 test("SUI-01: a 404 is the not-found message, a 500 says tracking is unavailable", async ({
   page,
 }) => {

@@ -642,6 +642,30 @@ describe("DR35 who reads the audit log", () => {
 });
 
 describe("R805 reading the log", () => {
+  it("R805: a change that points to a driver or a staff member gives their names today, never a customer's", async () => {
+    const [driver, agent, client] = [
+      await account(testDb, "driver"),
+      await account(testDb, "agent"),
+      await account(testDb, "individual"),
+    ];
+    const line = (entityId: string, details: object) =>
+      insert({ at: "2026-04-01T08:00:00Z", entity: "people", entityId, details });
+    await line("change", {
+      before: { driver_id: null, assignee_id: client },
+      after: { driver_id: driver, assignee_id: agent },
+    });
+    await line("nobody", { after: { driver_id: client, km: 5 }, driver_id: "not-an-id" });
+    const nameOf = async (id: string) =>
+      (await q("select full_name from core.accounts where id = $1", [id])).rows[0].full_name;
+    const items = (await page("entity=people")).items as (Item & { entity_id: string; names?: object })[];
+    const names = new Map(items.map((i) => [i.entity_id, i.names]));
+    expect(names.get("change")).toEqual({
+      [driver]: await nameOf(driver),
+      [agent]: await nameOf(agent),
+    });
+    expect(names.get("nobody")).toBeUndefined();
+  });
+
   it("R805: an entry is given whole, with the name of the account today, and no name for a closed one", async () => {
     const staff = await account(testDb, "agent");
     const gone = await account(testDb, "individual", "closed");
