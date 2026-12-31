@@ -129,6 +129,20 @@ test("DR25 A19 screenshots, A20 and A21 at 1440 px in fr and ar", async ({ page 
   }
 });
 
+test("A21 at 1440 px the Action column shows, in fr, ar and en: the table does not scroll", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page, invoiceApi(), "accountant");
+  for (const locale of LOCALES) {
+    await page.goto(`/${locale.code}/reglements`);
+    await expect(page.getByText("VIR-88213").first()).toBeVisible();
+    const table = page.locator("main table").first();
+    const hidden = await table.evaluate((t) => t.scrollWidth - t.parentElement!.clientWidth);
+    expect(hidden, locale.code).toBeLessThanOrEqual(0);
+  }
+});
+
 // ---- A19 --------------------------------------------------------------------------------------------------------------------------
 
 test("FIN-07: Non réglées lists unpaid and partial invoices only, the chip is in the address and Avoirs lists credit notes", async ({
