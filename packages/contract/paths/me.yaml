@@ -79,7 +79,8 @@ delete:
     (`password_set` false), the `phone_code` of `createMyClosingCode`. It is read after the reasons above, so a 409 uses up neither a try
     nor a code. A wrong password gives 422 RULE_REFUSED with the field `password`, reason `wrong`; a wrong code the field `phone_code`,
     reason `wrong`, `expired` or `noCode`, with `details.attempts_left`; the proof the account does not use, the field of the other one,
-    reason `required`. A wrong value counts with the wrong passwords of the sign-in (`createSession`): past those limits, 429.
+    reason `required`. A wrong password counts with those of the sign-in (`createSession`): past those limits, 429. The code has the
+    limits of every code (429 when it is locked) and does not count there.
   tags: [account]
   x-roles: [individual, merchant]
   x-replay: state
