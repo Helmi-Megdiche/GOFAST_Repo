@@ -306,8 +306,6 @@ describe("Schemathesis against the contract: the public site and the customer", 
       ["closeMe"],
       ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
       [`Cookie: session=${c.closerCookie}`, `Origin: ${ORIGIN}`],
-      undefined,
-      ["DELETE /v1/me"],
     );
     expect(
       (
