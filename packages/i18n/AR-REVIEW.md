@@ -31,7 +31,7 @@ native-speaker review before release (CLAUDE.md).
 | `account.home.owed` | المبلغ المتبقي للسداد في حسابك. | Montant restant à régler sur votre compte. | [ ] |
 | `account.home.seeAll` | عرض الكل | Tout voir | [ ] |
 | `account.home.seeDetail` | عرض التفاصيل | Voir le détail | [ ] |
-| `account.home.seeDetailOf` | عرض تفاصيل الطلب {code} | Voir le détail de la commande {code} | [ ] |
+| `account.home.seeDetailOf` | عرض التفاصيل للطلب {code} | Voir le détail de la commande {code} | [ ] |
 | `account.home.seeInvoices` | عرض فواتيري | Voir mes factures | [ ] |
 | `account.home.settled` | لا مبالغ مستحقة عليك. | Vous êtes à jour. | [ ] |
 | `account.home.slots.frequentRecipients` | المستلمون المتكررون | Destinataires fréquents | [ ] |
@@ -8944,7 +8944,7 @@ native-speaker review before release (CLAUDE.md).
 | `orders.list.track` | تتبّع | Suivre | [ ] |
 | `orders.list.trackOf` | تتبّع الطلب {code} | Suivre la commande {code} | [ ] |
 | `orders.list.view` | التفاصيل | Détail | [ ] |
-| `orders.list.viewOf` | تفاصيل الطلب {code} | Détail de la commande {code} | [ ] |
+| `orders.list.viewOf` | التفاصيل الخاصة بالطلب {code} | Détail de la commande {code} | [ ] |
 | `orders.status.assigned` | تم الإسناد | Attribuée | [ ] |
 | `orders.status.canceled` | ملغى | Annulée | [ ] |
 | `orders.status.confirmed` | مؤكَّد | Confirmée | [ ] |

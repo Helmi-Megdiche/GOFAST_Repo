@@ -1633,7 +1633,7 @@
         "retry": "إعادة المحاولة"
       },
       "loading": "جارٍ تحميل طلباتك…",
-      "viewOf": "تفاصيل الطلب {code}",
+      "viewOf": "التفاصيل الخاصة بالطلب {code}",
       "trackOf": "تتبّع الطلب {code}"
     },
     "detail": {
@@ -1839,7 +1839,7 @@
       },
       "loading": "جارٍ تحميل طلباتك…",
       "orderLine": "{count, plural, zero {لا طرود} one {طرد واحد} two {طردان} few {# طرود} many {# طردًا} other {# طرد}} · {service}",
-      "seeDetailOf": "عرض تفاصيل الطلب {code}",
+      "seeDetailOf": "عرض التفاصيل للطلب {code}",
       "install": {
         "title": "أضف __BRAND_SHORT__ إلى هاتفك",
         "text": "افتحه مثل أي تطبيق من شاشتك الرئيسية.",

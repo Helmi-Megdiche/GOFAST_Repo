@@ -1839,7 +1839,7 @@
       },
       "loading": "Loading your orders…",
       "orderLine": "{count, plural, one {# parcel} other {# parcels}} · {service}",
-      "seeDetailOf": "See the details of order {code}",
+      "seeDetailOf": "See details of order {code}",
       "install": {
         "title": "Add __BRAND_SHORT__ to your phone",
         "text": "Open it like an app from your home screen.",
