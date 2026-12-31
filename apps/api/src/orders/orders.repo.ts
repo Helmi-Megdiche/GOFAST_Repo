@@ -6,6 +6,7 @@ import {
   FINAL_ORDER_STATES,
   isStorableTimestamp,
   MISSION_ACTIVE,
+  autoConfirmBlocks,
   holdReasonsOf,
   type HoldReason,
   normalizePhone,
@@ -59,6 +60,7 @@ import {
 import { claimRecurringDay, settleRecurringDay } from "./recurring.repo.ts";
 import { TIMED_CURSOR } from "../http/cursor.ts";
 import { ORDER_EMAIL_TOPIC } from "./order-email.ts";
+import { ORDER_SMS_TOPIC } from "./order-sms.ts";
 
 type Raw = Record<string, unknown>;
 const int = (v: unknown): number => Number(v);
@@ -317,6 +319,7 @@ export class OrdersRepo implements OrdersPort {
         actor,
         markPhoneVerified: false,
         autoConfirm: autoConfirmFor(light.verified_before),
+        verifiedBefore: light.verified_before,
       });
       return { order, accountId: light.id };
     }, "createOrder");
@@ -569,12 +572,31 @@ export class OrdersRepo implements OrdersPort {
       await tx.execute(
         sql`insert into core.outbox (topic, payload) values (${ORDER_EMAIL_TOPIC}, ${JSON.stringify(email)}::jsonb)`,
       );
+      // CMD-06: "confirmation par SMS et e-mail": the same orders get the sender's SMS, ids only.
+      const sms = { ...email, template: "orderCreated" };
+      await tx.execute(
+        sql`insert into core.outbox (topic, payload) values (${ORDER_SMS_TOPIC}, ${JSON.stringify(sms)}::jsonb)`,
+      );
     }
     // R209: the API decides under the lock (the domain rule), the definer only compares and sets (the system, no actor).
     const locked = await this.lock(tx, orderId, "creator");
-    // R209, BO-05: the reasons are kept whatever else keeps the order waiting (an unpinned address).
-    const holdReasons = await this.holdReasons(tx, orderId, at);
-    if (!ownProof && plan.autoConfirm(locked, holdReasons)) {
+    // R209, BO-05: every cause that keeps the order waiting is written on it.
+    const risk = await this.riskReasons(tx, orderId, at);
+    const waiting = autoConfirmBlocks({
+      phoneVerified: plan.verifiedBefore && !ownProof,
+      addressesPinned: !locked.addressUnconfirmed,
+      totalMillimes: locked.totalMillimes,
+      capMillimes: locked.settings.autoConfirmMaxMillimes,
+      lines: locked.lines,
+      holdReasons: risk,
+    });
+    if (waiting.length > 0) {
+      // The names are the domain's own list, never an input: safe in an array literal.
+      await tx.execute(
+        sql`select core.hold_order(${orderId}::uuid, ${`{${waiting.join(",")}}`}::text[])`,
+      );
+    }
+    if (!ownProof && plan.autoConfirm(locked, risk)) {
       await tx.execute(
         sql`select core.auto_confirm_order(${orderId}::uuid, ${at.toISOString()}::timestamptz)`,
       );
@@ -582,8 +604,8 @@ export class OrdersRepo implements OrdersPort {
     return (await this.read(tx, sql`o.id = ${orderId}::uuid`))[0]!;
   }
 
-  /** R209, BO-05: the facts of the customer from the database, the rule of the domain, and the reasons written on the order. */
-  private async holdReasons(tx: Tx, orderId: string, at: Date): Promise<HoldReason[]> {
+  /** R209, BO-05: the facts of the customer from the database, the rule of the domain. */
+  private async riskReasons(tx: Tx, orderId: string, at: Date): Promise<HoldReason[]> {
     const risk = (
       (
         await tx.execute(
@@ -592,18 +614,11 @@ export class OrdersRepo implements OrdersPort {
         )
       ).rows as Raw[]
     )[0]!;
-    const reasons = holdReasonsOf({
+    return holdReasonsOf({
       latePayment: Boolean(risk.late_payment),
       refusals: int(risk.refusals),
       refusalsLimit: risk.refusals_limit === null ? null : int(risk.refusals_limit),
     });
-    if (reasons.length > 0) {
-      // The names are the domain's own list, never an input: safe in an array literal.
-      await tx.execute(
-        sql`select core.hold_order(${orderId}::uuid, ${`{${reasons.join(",")}}`}::text[])`,
-      );
-    }
-    return reasons;
   }
 
   /** The order row. A collision on the tracking number rolls back to the savepoint and draws another (R203). */
@@ -928,15 +943,20 @@ export class OrdersRepo implements OrdersPort {
 
   async list(actor: Actor, q: ListQuery): Promise<OrderListOut | "badCursor"> {
     const conds: SQL[] = [sql`true`];
-    if (q.status?.length)
+    if (q.status?.length) {
+      const inStatus = sql`o.status in (${sql.join(
+        q.status.map((s) => sql`${s}`),
+        sql`, `,
+      )})`;
+      // SUI-02: a failed parcel counts whatever the order's status says
       conds.push(
-        sql`o.status in (${sql.join(
-          q.status.map((s) => sql`${s}`),
-          sql`, `,
-        )})`,
+        q.includeDeliveryFailed
+          ? sql`(${inStatus} or exists (select 1 from core.parcels p where p.order_id = o.id and p.status = 'delivery_failed'))`
+          : inStatus,
       );
-    if (q.from) conds.push(sql`o.created_at >= (${q.from}::date)::timestamp at time zone 'UTC'`);
-    if (q.to) conds.push(sql`o.created_at < ((${q.to}::date + 1)::timestamp at time zone 'UTC')`);
+    }
+    if (q.from) conds.push(sql`o.created_at >= (${q.from}::date)::timestamp at time zone 'Africa/Tunis'`);
+    if (q.to) conds.push(sql`o.created_at < ((${q.to}::date + 1)::timestamp at time zone 'Africa/Tunis')`);
     if (q.tracking) conds.push(sql`o.tracking_number = ${q.tracking}`);
     if (q.reference !== undefined) conds.push(sql`o.shop_reference = ${q.reference}`);
     // R208 (RA9): the row that is pending AND still open (`core.weight_price_open`)
@@ -964,11 +984,51 @@ export class OrdersRepo implements OrdersPort {
         q.limit,
       );
       const last = items[items.length - 1];
+      const summaries = isStaffRole(actor.role)
+        ? await this.staffSummaries(tx, items, actor.role)
+        : null;
       return {
-        items: items.map(stripCursor),
+        items: items.map((o) =>
+          summaries ? { ...stripCursor(o), staff_summary: summaries.get(o.id)! } : stripCursor(o),
+        ),
         next_cursor: more && last ? Buffer.from(last.cursor, "utf8").toString("base64url") : null,
       };
     });
+  }
+
+  /** BO-03, BO-05: the driver of the active mission and why the order waits, one query for the page. */
+  private async staffSummaries(
+    tx: Tx,
+    orders: readonly OrderOut[],
+    role: string,
+  ): Promise<Map<string, NonNullable<OrderOut["staff_summary"]>>> {
+    if (orders.length === 0) return new Map();
+    const ids = sql.join(
+      orders.map((o) => sql`${o.id}::uuid`),
+      sql`, `,
+    );
+    const rows = (
+      await tx.execute(sql`
+        select o.id, o.hold_reasons,
+               (select d.full_name from core.missions m join core.accounts d on d.id = m.driver_id
+                 where m.order_id = o.id and ${ACTIVE_MISSION}
+                 order by m.offered_at desc, m.created_at desc, m.id desc limit 1) as driver_name
+          from core.orders o where o.id in (${ids})`)
+    ).rows as Raw[];
+    const by = new Map(rows.map((r) => [r.id as string, r]));
+    return new Map(
+      orders.map((o) => [
+        o.id,
+        {
+          driver_name: (by.get(o.id)?.driver_name as string | null) ?? null,
+          // DR05: for who confirms the order, and only while it waits
+          hold_reasons:
+            CONFIRM_ROLES.has(role) && o.status === "received"
+              ? ((by.get(o.id)?.hold_reasons ?? []) as HoldReason[])
+              : [],
+        },
+      ]),
+    );
   }
 
   // ---- cancel and confirm (4b-2b) ---------------------------------------------------------------------------------------
@@ -1452,6 +1512,7 @@ export function toOrder(
       0,
     ),
     loss_reported: parcels.some((p) => p.status === "lost"),
+    delivery_failed: parcels.some((p) => p.status === "delivery_failed"),
     cancel: r.canceled_at
       ? {
           at: iso(r.canceled_at),

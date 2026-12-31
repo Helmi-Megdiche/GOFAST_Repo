@@ -311,6 +311,8 @@ export type OrderPlan = {
   returnFeeApplies: boolean;
   /** R209: asked inside the transaction, after the insert, with the facts read under the lock. True confirms the order. */
   autoConfirm: (facts: LockedOrder, holdReasons: readonly HoldReason[]) => boolean;
+  /** R209: the customer's phone was proved before this order, for the reasons written on a held order. */
+  verifiedBefore: boolean;
   newTrackingNumber: () => string;
   /** `bodyHashOf` of the request: stored with the scope. */
   bodyHash: string;
@@ -343,6 +345,8 @@ export type ListQuery = {
   weight_price?: "pending";
   /** R503 (P01): only the orders with a parcel whose delivery failed and waits for a decision. */
   parcel_status?: "delivery_failed";
+  /** SUI-02: with `status`, also the orders with a failed parcel. */
+  includeDeliveryFailed?: boolean;
   /** QA5 (PRO-07): the partner list only, the shop's own order number, exactly. */
   reference?: string;
   cursor?: string;
@@ -366,7 +370,10 @@ export type ListInput = Omit<ListQuery, "staff"> & {
  * #181: a guest order's plan: no actor yet (the light account is found or made inside the transaction). `autoConfirmFor`
  * gets whether the phone was proved BEFORE this order (R209: false for an account this order makes, or that staff made).
  */
-export type GuestPlan = Omit<OrderPlan, "actor" | "autoConfirm" | "markPhoneVerified"> & {
+export type GuestPlan = Omit<
+  OrderPlan,
+  "actor" | "autoConfirm" | "markPhoneVerified" | "verifiedBefore"
+> & {
   guest: { phone: string; name: string; locale: Locale };
   autoConfirmFor: (verifiedBefore: boolean) => OrderPlan["autoConfirm"];
 };
@@ -766,6 +773,7 @@ export class OrdersService {
       shopReference: phone.shopReference,
       recurring: phone.recurring,
       autoConfirm: this.autoConfirmWith(phone.verifiedBefore),
+      verifiedBefore: phone.verifiedBefore,
     };
     try {
       return await port.insert(plan);
@@ -789,7 +797,10 @@ export class OrdersService {
     at: Date,
     quote: PricedQuote,
     codMillimes: number[],
-  ): Omit<OrderPlan, "actor" | "autoConfirm" | "markPhoneVerified" | "returnFeeApplies"> {
+  ): Omit<
+    OrderPlan,
+    "actor" | "autoConfirm" | "markPhoneVerified" | "returnFeeApplies" | "verifiedBefore"
+  > {
     return {
       customer: null,
       confirmationEmail: true,

@@ -252,6 +252,15 @@ describe("#181 CMD-03: a guest order makes a light account and signs it in", () 
       google_sub: null,
     });
     expect(rows[0].phone_verified_at).not.toBeNull();
+    // CMD-06: the guest's confirmation SMS waits in the outbox, to the light account
+    expect(
+      (
+        await q(
+          "select payload->>'account_id' as a from core.outbox where topic = 'sms.orderCreated' and payload->>'order_id' = $1",
+          [res.json().id],
+        )
+      ).rows,
+    ).toEqual([{ a: rows[0].id }]);
     const cookie = sessionOf(res);
     const listed = await call("GET", "/v1/orders", { cookie });
     expect(listed.json().items.map((o: { id: string }) => o.id)).toEqual([res.json().id]);

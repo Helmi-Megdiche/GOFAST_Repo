@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ORDER_NEXT, type OrderStatus } from "../states";
 import {
   CANCEL_OPTIONS,
+  autoConfirmBlocks,
   canAutoConfirm,
   cancelFeeOf,
   cancelOption,
@@ -129,5 +130,27 @@ describe("R209 BO-05 holdReasonsOf: why the system leaves an order to an agent",
     ["no limit, a late payment still holds", true, 1000, null, ["latePayment"]],
   ] as const)("R209 BO-05: %s", (_name, latePayment, refusals, refusalsLimit, expected) => {
     expect(holdReasonsOf({ latePayment, refusals, refusalsLimit })).toEqual(expected);
+  });
+});
+
+describe("R209 BO-05: every cause that keeps an order waiting has its reason", () => {
+  const free = {
+    phoneVerified: true,
+    addressesPinned: true,
+    totalMillimes: 10_000,
+    capMillimes: 100_000,
+    lines: [{ kind: "vat", millimes: null }],
+    holdReasons: [] as HoldReason[],
+  };
+  it("none when nothing blocks", () => expect(autoConfirmBlocks(free)).toEqual([]));
+  it.each([
+    [{ holdReasons: ["latePayment"] as HoldReason[] }, "latePayment"],
+    [{ phoneVerified: false }, "phoneUnverified"],
+    [{ addressesPinned: false }, "addressUnpinned"],
+    [{ totalMillimes: 100_001 }, "amountAboveLimit"],
+    [{ capMillimes: null }, "autoConfirmOff"],
+    [{ lines: [{ kind: "freight", millimes: null }] }, "priceMissing"],
+  ])("%o gives %s", (over, reason) => {
+    expect(autoConfirmBlocks({ ...free, ...over })).toEqual([reason]);
   });
 });
