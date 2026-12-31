@@ -6257,7 +6257,8 @@
         "none": "Aucun",
         "attached": "Fichier joint",
         "unscanned": "L'antivirus vérifie ce fichier à la première ouverture.",
-        "infected": "L'antivirus a refusé ce fichier : il a été effacé."
+        "infected": "L'antivirus a refusé ce fichier : il a été effacé.",
+        "request": "Demande"
       },
       "order": {
         "title": "Commande",

@@ -6257,7 +6257,8 @@
         "none": "None",
         "attached": "Attached file",
         "unscanned": "The antivirus checks this file on its first opening.",
-        "infected": "The antivirus refused this file: it was erased."
+        "infected": "The antivirus refused this file: it was erased.",
+        "request": "Request"
       },
       "order": {
         "title": "Order",
