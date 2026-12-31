@@ -143,6 +143,18 @@ test("A21 at 1440 px the Action column shows, in fr, ar and en: the table does n
   }
 });
 
+test("A21: saving with a number no invoice has keeps saying so, not that the format is wrong", async ({
+  page,
+}) => {
+  await signIn(page, invoiceApi(), "accountant");
+  await page.goto("/fr/reglements?facture=FAC-2026-9999999");
+  const unknown = page.getByText("Aucune facture ne porte ce numéro.");
+  await expect(unknown).toBeVisible();
+  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await expect(unknown).toBeVisible();
+  await expect(page.getByText(/Saisissez un numéro de facture/)).toHaveCount(0);
+});
+
 // ---- A19 --------------------------------------------------------------------------------------------------------------------------
 
 test("FIN-07: Non réglées lists unpaid and partial invoices only, the chip is in the address and Avoirs lists credit notes", async ({

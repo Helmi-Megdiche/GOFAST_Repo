@@ -620,7 +620,7 @@ function PaymentForm({
           hint={t("invoiceHint")}
           required
           error={
-            problem === "invoice" || (typed !== "" && !isInvoiceNumber(typed))
+            !isInvoiceNumber(typed) && (typed !== "" || problem === "invoice")
               ? t("invoiceInvalid")
               : found.state === "none"
                 ? errors("invoiceNotFound")
