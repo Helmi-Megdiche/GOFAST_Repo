@@ -582,15 +582,15 @@ describe("DR08 BO-06 R302 R305: GET /v1/dispatch/drivers", () => {
     const items = (res.json().items as Json[]).filter((i) =>
       mine.some((d) => d.id === i.driver_id),
     );
-    // the eligible ones first (free before busy), then the others by name
+    // the eligible ones first (free before busy), then those on duty, then those off duty (BO-06), each by name
     expect(items.map((i) => i.name)).toEqual([
       "Alpha Driver",
       "Zeta Driver",
       "Aaa Busy",
-      "Bbb Off",
       "Ccc Papers",
       "Ddd Elsewhere",
       "Eee Stale",
+      "Bbb Off",
     ]);
     expect(entry(res, alpha)).toMatchObject({
       eligible: true,
