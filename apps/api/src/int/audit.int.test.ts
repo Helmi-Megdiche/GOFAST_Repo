@@ -657,7 +657,10 @@ describe("R805 reading the log", () => {
     await line("nobody", { after: { driver_id: client, km: 5 }, driver_id: "not-an-id" });
     const nameOf = async (id: string) =>
       (await q("select full_name from core.accounts where id = $1", [id])).rows[0].full_name;
-    const items = (await page("entity=people")).items as (Item & { entity_id: string; names?: object })[];
+    const items = (await page("entity=people")).items as (Item & {
+      entity_id: string;
+      names?: object;
+    })[];
     const names = new Map(items.map((i) => [i.entity_id, i.names]));
     expect(names.get("change")).toEqual({
       [driver]: await nameOf(driver),

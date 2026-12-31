@@ -16,7 +16,12 @@ export type KeyHolder = { companyId: string; accountId: string; mode: "live" | "
 export type PartnerKeyPort = {
   /** `core.partner_key_actor`: null for an unknown or revoked key, or one whose creator may no longer use it. */
   holderOf(hash: string, at: Date): Promise<KeyHolder | null>;
+  /** R104: the company of this merchant holds an approved contract. */
+  contractApproved(actor: Actor): Promise<boolean>;
 };
+/** SEC3 (R104, PRO-07): nothing of the live environment before the contract is approved. */
+export const liveRefused = () =>
+  new ApiError("RULE_REFUSED", [{ name: "account", reason: "contractRequired" }]);
 
 /** The environment of the key of a partner request. */
 export function keyModeOf(actor: Actor): "live" | "test" {
@@ -69,11 +74,13 @@ export class ApiKeyResolver extends PartnerKeys {
       requests.windowMs,
     );
     if (!r.allowed) throw tooMany(r.retryAfterMs);
-    return {
+    const actor: Actor = {
       userId: holder.accountId,
       accountId: holder.companyId,
       role: "merchant",
       apiKeyMode: holder.mode,
     };
+    if (holder.mode === "live" && !(await this.d.port.contractApproved(actor))) throw liveRefused();
+    return actor;
   }
 }

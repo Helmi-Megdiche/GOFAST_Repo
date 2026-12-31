@@ -97,6 +97,13 @@ function build(
     findByScope: vi.fn(async () => null),
     readQuote: vi.fn(async () => opts.q ?? quote()),
     returnBalance: vi.fn(async () => 0),
+    newAccountFacts: vi.fn(async () => ({
+      approved: true,
+      delivered: true,
+      recent: 0,
+      waiting: 0,
+      toRecipient: 0,
+    })),
     suspended: vi.fn(async () => opts.suspended ?? false),
     promoStillOpen: vi.fn(async () => true),
     accountCreditRefusal: vi.fn(async () => (opts.contract ? null : ("contractRequired" as const))),

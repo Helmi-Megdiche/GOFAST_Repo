@@ -11,7 +11,7 @@ import { fold } from "../../text/fold.ts";
 import { priceCompanyOrder } from "../company-order.ts";
 import type { ImportsPort } from "../import/imports.service.ts";
 import { zoneIndex } from "../import/lines.ts";
-import { keyModeOf } from "./partner-keys.ts";
+import { keyModeOf, liveRefused, type PartnerKeyPort } from "./partner-keys.ts";
 
 export type PartnerOrderIn = components["schemas"]["PartnerOrderCreate"];
 export type PartnerOrderOut = components["schemas"]["PartnerOrder"];
@@ -44,6 +44,8 @@ type Deps = {
   >;
   pricing: Pick<PricingService, "quote" | "listServices">;
   tests: TestOrdersPort;
+  /** SEC3 (R104): asked here too, because a linked shop comes with no key. */
+  contractApproved: PartnerKeyPort["contractApproved"];
   /** Read on real orders of the company, which keep them from their quote; by order id. */
   announced(actor: Actor, orderIds: string[]): Promise<Map<string, Kept>>;
   /** The public origin of the site, for `tracking_url`. */
@@ -148,6 +150,7 @@ export class PartnerOrdersService {
     if (mode === "live") {
       const done = await this.d.orders.findCreated(actor, scope);
       if (done) return this.real(actor, done);
+      if (!(await this.d.contractApproved(actor))) throw liveRefused();
     } else {
       const done = await this.d.tests.byScope(actor, scope);
       if (done) return done;
@@ -246,7 +249,7 @@ export class PartnerOrdersService {
 
     if (mode === "live")
       return this.real(actor, await this.createOnce(actor, order, scope, body.reference));
-    await named(() => this.d.orders.check(actor, order));
+    await named(() => this.d.orders.check(actor, order, { testOrder: true }));
     const at = this.now();
     const told = { surcharges: announced.surcharges, announced_fees: announced.fees };
     return this.d.tests.record(actor, scope, this.testOrder(body, order, told, at), at);

@@ -12,6 +12,7 @@ import { authOptions } from "../auth/wiring.ts";
 import { Db } from "../db/index.ts";
 import { MemoryFileStore } from "../files/file-store.ts";
 import { DbIdempotencyStore } from "../http/idempotency-db.ts";
+import { approveContract } from "../int/approve-contract.ts";
 import { account } from "../int/cash-seed.ts";
 import { startRedis, startTestDb, type TestDb } from "../int/harness.ts";
 import { runWebhooks } from "../merchants/webhooks/run-webhooks.ts";
@@ -114,6 +115,8 @@ beforeAll(async () => {
     expect(res.statusCode, res.body).toBe(201);
     return res.json().secret as string;
   };
+  // R104: a live key and COD need an approved contract
+  await approveContract(testDb, company);
   liveKey = await newKey("live");
   testKey = await newKey("test");
   otherKey = await newKey("live");

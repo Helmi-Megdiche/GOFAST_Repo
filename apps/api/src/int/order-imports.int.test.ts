@@ -14,6 +14,7 @@ import { xlsxOf } from "../merchants/import/xlsx-fixture.ts";
 import { merchantsOptions } from "../merchants/wiring.ts";
 import { ORDER_LIMITS } from "../orders/orders.service.ts";
 import { mergeOptions } from "../pricing/wiring.ts";
+import { approveContract } from "./approve-contract.ts";
 import { account } from "./cash-seed.ts";
 import { startRedis, startTestDb, type TestDb } from "./harness.ts";
 import { addPriceList, removePriceLists } from "./price-grid.ts";
@@ -71,7 +72,8 @@ afterAll(async () => {
 });
 
 type Who = { id: string; company: string; phone: string; cookie: string };
-async function merchant(name = "Boutique Fictive", verified = true): Promise<Who> {
+/** `approved`: with a contract (R104), so with COD and no cap on the lines (SEC3). */
+async function merchant(name = "Boutique Fictive", verified = true, approved = true): Promise<Who> {
   const id = await account(testDb, "merchant");
   const company = (
     await q("insert into core.companies (legal_name) values ($1) returning id", [name])
@@ -80,6 +82,7 @@ async function merchant(name = "Boutique Fictive", verified = true): Promise<Who
     "insert into core.company_members (company_id, account_id, role) values ($1, $2, 'admin')",
     [company, id],
   );
+  if (approved) await approveContract(testDb, company);
   if (verified) await q("update core.accounts set phone_verified_at = now() where id = $1", [id]);
   const row = (
     await q(
@@ -416,7 +419,7 @@ describe("T08 PRO-02: the good lines pass and every bad line is explained", () =
   }, 60_000);
 
   it("R206: the lines of an import are priced on the grid of the merchant's contract", async () => {
-    const m = await merchant();
+    const m = await merchant("Boutique Fictive", true, false);
     const general = (await send(m, csvOf(GOOD), { dry_run: "true" })).json().total_millimes;
     const author = await account(testDb, "operations");
     const contract = (
@@ -458,7 +461,7 @@ describe("T08 PRO-02: the good lines pass and every bad line is explained", () =
   });
 
   it("R104 T08: on account only with an approved contract", async () => {
-    const m = await merchant();
+    const m = await merchant("Boutique Fictive", true, false);
     const refused = await send(m, csvOf(GOOD), { payment_mode: "account" });
     expect(problem(refused)).toEqual([422, ["payment_mode:contractRequired"]]);
     const ops = await account(testDb, "operations");

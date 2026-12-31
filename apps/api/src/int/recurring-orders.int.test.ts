@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { randomUUID } from "node:crypto";
 import { sql, type SQL } from "drizzle-orm";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import {
   recurringServices,
   runRecurringOrders,
@@ -10,6 +10,7 @@ import {
 import type { Tx } from "../db/index.ts";
 import type { Actor } from "../http/session.ts";
 import { runRecurringSms } from "../orders/recurring-sms.ts";
+import { liftCaps, useRealCaps } from "./new-account-caps.ts";
 import { startOrderWorld, type OrderWorld, type Who } from "./order-mail-setup.ts";
 import { expectDbError } from "./harness.ts";
 import { addPriceList, removePriceLists } from "./price-grid.ts";
@@ -799,8 +800,42 @@ describe("CMD-11: recurring orders", () => {
     expect(await made(a.id)).toBe(1);
   });
 
+  it("SEC3 R104 CMD-11: COD without an approved contract: no recurring order is made; one made before waits and says why, then the yes passes", async () => {
+    const who = await world.account("merchant");
+    const cod = (b: any) => (b.parcel.cod_millimes = [40000, 0]);
+    await contract(who, 0);
+    const r = await recurring(who, { source: cod });
+    const next = await createBody(who, (await source(who, cod)).id);
+    await world.q(
+      "update core.contracts set status = 'ended', ended_at = now() where created_by = $1",
+      [who.id],
+    );
+    expect(await reason(call(who, "POST", "/v1/recurring-orders", next))).toBe("contractRequired");
+    await refused(who, r, "contractRequired");
+    expect(await reason(sayYes(who, r.id, D1))).toBe("contractRequired");
+    await contract(who, 0);
+    await ok(sayYes(who, r.id, D1), 201);
+    expect(await made(r.id)).toBe(1);
+  });
+
+  it("SEC3 CMD-11: a recurring order takes a place among the orders that wait: past them, its day waits", async () => {
+    const who = await world.account("merchant");
+    // finished but not delivered: the account is still not known
+    const order = await source(who, () => {}, "returned");
+    const r = await recurring(who, { sourceId: order.id });
+    for (let i = 0; i < 3; i += 1) await source(who, () => {}, "received");
+    await world.q("update core.orders set status = 'received' where created_by = $1 and id <> $2", [
+      who.id,
+      order.id,
+    ]);
+    useRealCaps();
+    onTestFinished(liftCaps);
+    await refused(who, r, "tooManyUnconfirmed");
+  });
+
   it("CMD-11 PRO-04: a merchant's COD per parcel is repeated", async () => {
     const who = await world.account("merchant");
+    await contract(who, 0);
     const r = await recurring(who, { source: (b) => (b.parcel.cod_millimes = [40000, 0]) });
     expect((await read(who, r.id)).copy.parcel.cod_millimes).toEqual([40000, 0]);
     clock = due(D1);

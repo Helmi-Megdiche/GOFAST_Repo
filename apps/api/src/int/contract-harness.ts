@@ -44,6 +44,7 @@ import { alertsOptions } from "../alerts/wiring.ts";
 import { auditOptions } from "../audit/wiring.ts";
 import { zonesOptions } from "../zones/wiring.ts";
 import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
+import { approveContract } from "./approve-contract.ts";
 import { account as cashAccount, asApp, individual, seedMission, seedOrder } from "./cash-seed.ts";
 import { seedMerchants, stagingEnrol, startRedis, startTestDb, type TestDb } from "./harness.ts";
 
@@ -392,6 +393,8 @@ export function startContractApi(): void {
         )
       ).rows[0].v as string;
       c.merchantCookie = await new SessionStore(redis).create(merchant, false, from);
+      // SEC3 (R104): a live key works only with an approved contract
+      await approveContract(testDb, company);
       c.partnerKey = `fg_live_${"c0".repeat(32)}`;
       await q(
         `insert into core.api_keys (company_id, created_by, name, mode, key_hash, last4, created_at)

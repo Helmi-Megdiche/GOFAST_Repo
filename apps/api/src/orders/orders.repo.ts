@@ -12,6 +12,7 @@ import {
   normalizePhone,
   weightToleranceG,
 } from "@fastgo/domain";
+import type { NewAccountFacts } from "@fastgo/domain";
 import { PROVISIONAL } from "../provisional.ts";
 import { sql, type SQL } from "drizzle-orm";
 import { toleranceRuleOf } from "../dispatch/weight-price.ts";
@@ -42,6 +43,8 @@ import {
   type EditWrite,
   type GuestPlan,
   type ListQuery,
+  newAccountRefusal,
+  type NewAccountWho,
   type CreditRefusal,
   type LockedOrder,
   type OrderListOut,
@@ -205,6 +208,23 @@ async function suspendedIn(tx: Tx, owner: CustomerOwner): Promise<boolean> {
   return (r.rows as Raw[])[0]?.suspended_at != null;
 }
 
+/** SEC3: `core.new_account_facts` (0216), inside a transaction that already acts (nobody, for a guest). */
+async function newAccountFactsIn(tx: Tx, who: NewAccountWho, at: Date): Promise<NewAccountFacts> {
+  const since = new Date(at.getTime() - PROVISIONAL.newAccounts.windowMs).toISOString();
+  const r = await tx.execute(
+    sql`select * from core.new_account_facts(${who.company}::uuid, ${who.guestPhone ? normalizePhone(who.guestPhone) : null},
+          ${normalizePhone(who.recipientPhone)}, ${since}::timestamptz)`,
+  );
+  const f = r.rows[0] as Raw;
+  return {
+    approved: f.approved === true,
+    delivered: f.delivered === true,
+    recent: int(f.recent),
+    waiting: int(f.waiting),
+    toRecipient: int(f.to_recipient),
+  };
+}
+
 /** `core.account_credit_check` (0074), inside a transaction that already acts: null when the payment on account is allowed. */
 async function creditRefusal(tx: Tx, companyId: string | null, amountMillimes: number, at: Date) {
   const r = await tx.execute(
@@ -280,6 +300,10 @@ export class OrdersRepo implements OrdersPort {
       returnBalanceMillimes: Number(row.return_balance),
       suspended: row.suspended,
     };
+  }
+
+  newAccountFacts(actor: Actor | null, who: NewAccountWho, at: Date): Promise<NewAccountFacts> {
+    return this.run(actor, (tx) => newAccountFactsIn(tx, who, at));
   }
 
   suspended(actor: Actor, owner: CustomerOwner): Promise<boolean> {
@@ -445,14 +469,21 @@ export class OrdersRepo implements OrdersPort {
         actor.role === "merchant"
           ? { account: null, company: actor.accountId }
           : { account: actor.userId, company: null };
+      // SEC3: two orders at once of a company without an approved contract queue here, so both cannot pass a cap. Before any row lock.
+      if (owner.company)
+        await tx.execute(
+          sql`select pg_advisory_xact_lock(hashtextextended('new-orders:' || ${owner.company}::text, 0))
+               where not core.company_has_approved_contract(${owner.company}::uuid)`,
+        );
       // Before the FOR SHARE below: two first orders at once must not both hold the share lock and then ask for this one.
       if (owner.account) await this.nameCustomer(tx, owner.account, body.sender, at);
       // B1 (GH-23, RV-20): the status of the account is read again FOR SHARE inside the write transaction, before anything is written. The
       // read of the service is the early answer; this one is the guard: a close that committed in between is seen here, and one that comes
       // later waits for this transaction (the account row is always locked first).
+      // SEC3: a private customer's row is locked against its own other orders (`for no key update`), for the caps below.
       const open = (
         await tx.execute(
-          sql`select status from core.accounts where id = ${actor.userId}::uuid for share`,
+          sql`select status from core.accounts where id = ${actor.userId}::uuid ${owner.company ? sql`for share` : sql`for no key update`}`,
         )
       ).rows[0] as Raw | undefined;
       if (!open || open.status !== "active") throw new ApiError("ACCESS_DENIED");
@@ -470,6 +501,16 @@ export class OrdersRepo implements OrdersPort {
       throw new ApiError("RULE_REFUSED", [
         { name: plan.customer ? "customer_id" : "account", reason: "accountSuspended" },
       ]);
+    // SEC3 (R104): asked again under the lock taken above. Every channel that places an order ends here.
+    if (!plan.customer) {
+      const { company } = owner;
+      const refusal = newAccountRefusal(
+        body,
+        company,
+        await newAccountFactsIn(tx, { company, recipientPhone: body.recipient.phone }, at),
+      );
+      if (refusal) throw refusal;
+    }
     // R104, R211: asked again inside the write transaction, before anything is written. The service's answer came before the proof was
     // spent; this one sees a company closed or a contract ended since then, and takes the company's credit lock until the commit, so two
     // orders at once cannot both pass the limit.

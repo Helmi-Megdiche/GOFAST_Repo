@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { approveContract } from "./approve-contract.ts";
 import { startOrderWorld, type OrderWorld, type Who } from "./order-mail-setup.ts";
 import { addPriceList } from "./price-grid.ts";
 
@@ -15,9 +16,14 @@ beforeAll(async () => {
   await world.q("update core.pricing_settings set fragile_fee_millimes = 1500");
   owner = await world.account("individual");
   merchant = await world.account("merchant");
+  // R104: its orders carry COD
+  await approveContract(world.testDb, await companyOf(merchant));
 }, 240_000);
 afterAll(async () => world?.stop());
 
+const companyOf = async (who: Who) =>
+  (await world.q("select company_id from core.company_members where account_id = $1", [who.id]))
+    .rows[0].company_id as string;
 const get = (who: Who | null, url: string) =>
   world.app.inject({
     method: "GET",

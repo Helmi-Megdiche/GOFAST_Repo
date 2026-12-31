@@ -103,6 +103,17 @@ export const PROVISIONAL = {
    * `timeoutMs`.
    */
   whatsapp: { validSeconds: 300, marginSeconds: 60, checkEverySeconds: 30, timeoutMs: 10_000 },
+  /**
+   * SEC3 (R104, CMD-06), PROVISIONAL, security pass 31 Dec 2026, cahier silent: until operations approve its contract, a company places at most
+   * `companyOrders` orders per window; an account with no delivered order has at most `waitingOrders` that nobody confirmed yet; a private
+   * customer or such a company sends at most `recipientOrders` per window to one phone. Phone orders of staff are neither limited nor counted.
+   */
+  newAccounts: {
+    companyOrders: 10,
+    waitingOrders: 3,
+    recipientOrders: 5,
+    windowMs: 24 * 60 * 60_000,
+  },
   /** Most parcels in one order. */
   maxParcelsPerOrder: 10,
   /** List pages. */

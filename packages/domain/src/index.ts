@@ -34,6 +34,7 @@ export * from "./order/cancel";
 export * from "./order/cod";
 export * from "./order/constants";
 export * from "./order/money-input";
+export * from "./order/new-account";
 export * from "./order/order-model";
 export * from "./order/payment";
 export * from "./order/pricing";

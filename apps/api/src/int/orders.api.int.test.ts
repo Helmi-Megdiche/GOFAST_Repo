@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import { Logger } from "@nestjs/common";
 import pg from "pg";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi, onTestFinished } from "vitest";
 import { createApp } from "../app.ts";
 import { runSmsOutbox } from "../auth/outbox-worker.ts";
 import { createRedis, type Redis } from "../auth/redis.ts";
@@ -16,6 +16,8 @@ import { ORDER_LIMITS } from "../orders/orders.service.ts";
 import { ordersOptions } from "../orders/wiring.ts";
 import { runTrackingSms } from "../orders/tracking-sms.ts";
 import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
+import { liftCaps, useRealCaps } from "./new-account-caps.ts";
+import { approveContract } from "./approve-contract.ts";
 import { nextCodeMinute, startRedis, startTestDb, type TestDb } from "./harness.ts";
 import { addPriceList, removePriceLists } from "./price-grid.ts";
 
@@ -270,6 +272,36 @@ describe("#181 CMD-03: a guest order makes a light account and signs it in", () 
       (await call("POST", "/v1/sessions", { body: { identifier: phone, password: PASSWORD } }))
         .statusCode,
     ).toBe(401);
+  });
+
+  it("SEC3 CMD-03: a guest whose orders still wait for an agent is refused after the right code, and the proof stays usable", async () => {
+    ip = "10.20.9.11";
+    const phone = guestPhone();
+    const first = await asGuest(
+      orderBody(await newQuote(), { phone }, { phone_check_id: await proof(phone, "order") }),
+    );
+    expect(first.statusCode, JSON.stringify(first.json())).toBe(201);
+    // R209: a first order of a guest waits; two more of the same person, from the website
+    const cookie = sessionOf(first);
+    for (let i = 0; i < 2; i += 1)
+      expect((await place({ cookie }, orderBody(await newQuote(), { phone }))).statusCode).toBe(
+        201,
+      );
+    await q("update core.orders set status = 'received' where sender_phone = $1", [phone]);
+    useRealCaps();
+    onTestFinished(liftCaps);
+    const body = orderBody(
+      await newQuote(),
+      { phone },
+      { phone_check_id: await proof(phone, "order") },
+    );
+    const refused = await asGuest(body);
+    expect([refused.statusCode, refused.json().error.fields]).toEqual([
+      422,
+      [{ name: "account", reason: "tooManyUnconfirmed" }],
+    ]);
+    await q("update core.orders set status = 'confirmed' where id = $1", [first.json().id]);
+    expect((await asGuest(body)).statusCode).toBe(201);
   });
 
   it("T38 ADM4: a guest pays the night of its pickup slot; a quote without that slot is refused before the proof is spent", async () => {
@@ -1159,7 +1191,7 @@ describe("GH-22 RV-05 R206 R607: the refusals, each with nothing written", () =>
 
   it("T36 R104 MER1: a merchant on account gets contractRequired, a draft changes nothing, then after approval the same order passes (no invoice: INV1)", async () => {
     ip = "10.20.2.7";
-    const m = await merchant();
+    const m = await merchant(true, false);
     const staff = async (role: string) => {
       const id = (
         await q(
@@ -2554,9 +2586,13 @@ describe("GH-22 R209 R202: POST /v1/orders/{id}/confirm", () => {
 
 // ---- GH-187 PRO-04: COD amount on merchant orders ---------------------------------------------------------------------------------
 
-/** A signed-in merchant: an account, its company and the membership, seeded as superuser. `verified: false` asks for a proof. */
+/**
+ * A signed-in merchant: an account, its company, the membership and an approved contract (R104: COD needs one), seeded as superuser.
+ * `verified: false` asks for a proof, `approved: false` leaves the contract out.
+ */
 async function merchant(
   verified = true,
+  approved = true,
 ): Promise<{ cookie: string; phone: string; id: string; company: string }> {
   phoneSeq += 1;
   const phone = `+2162187${String(1000 + phoneSeq)}`;
@@ -2574,6 +2610,7 @@ async function merchant(
     `insert into core.company_members (company_id, account_id, role) values ($1, $2, 'admin')`,
     [company, id],
   );
+  if (approved) await approveContract(testDb, company);
   const validFrom = (
     await q(
       "select extract(epoch from sessions_valid_from)::text as v from core.accounts where id = $1",
@@ -2711,7 +2748,7 @@ describe("GH-187 PRO-04: POST /v1/orders takes a COD amount per parcel, merchant
 
   it("COD 1 000 DT on an `account` order is not refused by the ceiling: it stops at contractRequired, as every account order until contracts exist", async () => {
     ip = "10.21.87.6";
-    const m = await merchant();
+    const m = await merchant(true, false);
     const res = await place(
       m,
       withCod(orderBody(await newQuote(), m, { payment_mode: "account" }), [1_000_000, 0]),

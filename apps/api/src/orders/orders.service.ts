@@ -19,8 +19,9 @@ import {
   randomTrackingCode,
   recipientSlotOffer,
   inOwnWork,
+  newAccountProblem,
 } from "@fastgo/domain";
-import type { CancelFee, OrderStatus, ProofLevel } from "@fastgo/domain";
+import type { CancelFee, NewAccountFacts, OrderStatus, ProofLevel } from "@fastgo/domain";
 import { createHash } from "node:crypto";
 import { type CopySource, orderCopyOf } from "./order-copy.ts";
 import { DELIVERY_CODE_SEAL_INFO, openDeliveryCode } from "../driver/delivery-code-seal.ts";
@@ -384,6 +385,28 @@ export type GuestPlan = Omit<
 export class ScopeTaken extends Error {}
 
 /** What the service needs from the database. Each method is one transaction. */
+export type NewAccountWho = {
+  company: string | null;
+  guestPhone?: string;
+  recipientPhone: string;
+};
+/** SEC3 (R104): the refusal of an order by an account not known yet, or null. Asked before the phone proof, and again by the write. */
+export function newAccountRefusal(
+  body: Pick<OrderCreate, "parcel">,
+  company: string | null,
+  facts: NewAccountFacts,
+): ApiError | null {
+  const cod = (body.parcel.cod_millimes ?? []).some((m) => m > 0);
+  const problem = newAccountProblem(
+    { company: company !== null, cod },
+    facts,
+    PROVISIONAL.newAccounts,
+  );
+  return problem && new ApiError("RULE_REFUSED", [problem]);
+}
+/** Orders that will be placed before this one and are not written yet: the earlier lines of a file. */
+export type OrdersAhead = { orders: number; toRecipient: number };
+
 export interface OrdersPort {
   /** The order that holds this idempotency scope, with the print of the body it was made from. */
   findByScope(
@@ -418,6 +441,11 @@ export interface OrdersPort {
   ): Promise<boolean>;
   /** BOR8: whether staff suspended this customer: the company of a merchant's order, else the account of a private customer. */
   suspended(actor: Actor, owner: CustomerOwner): Promise<boolean>;
+  /**
+   * SEC3 (R104): what the order path must know of an account that is not known yet (`core.new_account_facts`): the company or the person of
+   * `actor`; a guest (null) is named by the proved phone.
+   */
+  newAccountFacts(actor: Actor | null, who: NewAccountWho, at: Date): Promise<NewAccountFacts>;
   /** R605 (GH-182): the actor's unpaid return fees (core.return_balance, its own rows only). */
   returnBalance(actor: Actor): Promise<number>;
   settings(actor: Actor | null): Promise<Settings>;
@@ -648,8 +676,13 @@ export class OrdersService {
    * MER5 (PRO-02): every check of a signed-in create and its price, with nothing written: what a dry run of an import asks
    * about one line. A body that needs a phone proof and has none is refused like a create.
    */
-  async check(actor: Actor, body: OrderCreate): Promise<void> {
-    await this.admit(actor, body, false);
+  async check(
+    actor: Actor,
+    body: OrderCreate,
+    /** SEC3: `testOrder`: nothing will be placed, so the caps on live orders do not apply; every other refusal does. */
+    o: { ahead?: OrdersAhead; testOrder?: boolean } = {},
+  ): Promise<void> {
+    await this.admit(actor, body, false, o);
   }
 
   /** MER5 (PRO-02): the order an earlier call made with this scope, so a retried import does not check or create it again. */
@@ -658,7 +691,12 @@ export class OrdersService {
   }
 
   /** Every refusal of a signed-in create that comes before the phone proof is spent, and what the write then needs. */
-  private async admit(actor: Actor, body: OrderCreate, phone: boolean) {
+  private async admit(
+    actor: Actor,
+    body: OrderCreate,
+    phone: boolean,
+    o: { ahead?: OrdersAhead; testOrder?: boolean } = {},
+  ) {
     const { port } = this.d;
     const at = this.now();
     // 0c. BO-04: the customer of a phone order, before the quote: unknown, closed, staff and driver are one 404.
@@ -715,6 +753,29 @@ export class OrdersService {
     if (returnFeeApplies) {
       const owed = customer ? customer.returnBalanceMillimes : await port.returnBalance(actor);
       if (cashOrderBlocked(body.payment_mode, owed)) throw refuse("payment_mode", "returnFeeDue");
+    }
+    // 5b bis. SEC3 (R104): an account not known yet, before a proof is asked for; the insert asks again under a lock. An agent is the check of
+    // a phone order.
+    if (!customer) {
+      const { company } = owner;
+      const facts = await port.newAccountFacts(
+        actor,
+        { company, recipientPhone: body.recipient.phone },
+        at,
+      );
+      const { orders: ahead, toRecipient } = o.ahead ?? { orders: 0, toRecipient: 0 };
+      const refusal = newAccountRefusal(
+        body,
+        company,
+        o.testOrder
+          ? { ...facts, recent: 0, waiting: 0, toRecipient: 0 }
+          : {
+              ...facts,
+              recent: facts.recent + ahead,
+              toRecipient: facts.toRecipient + toRecipient,
+            },
+      );
+      if (refusal) throw refusal;
     }
 
     // The proof is for the sender's phone: none is needed only when that phone is the account's own and it is verified. A phone order
@@ -1039,6 +1100,21 @@ export class OrdersService {
     // again under the account lock as the last line.
     if (phone.kind === "light" && cashOrderBlocked(body.payment_mode, phone.returnBalanceMillimes))
       throw refuse("payment_mode", "returnFeeDue");
+    // SEC3: after the right code (R101), the proof kept; the insert asks again.
+    const unknown = newAccountRefusal(
+      body,
+      null,
+      await port.newAccountFacts(
+        null,
+        {
+          company: null,
+          guestPhone: body.sender.phone,
+          recipientPhone: body.recipient.phone,
+        },
+        at,
+      ),
+    );
+    if (unknown) throw unknown;
     // CMD-10: after the right code (R101: the limit of a phone is never told before it), the proof kept.
     if (
       quote.promo &&
