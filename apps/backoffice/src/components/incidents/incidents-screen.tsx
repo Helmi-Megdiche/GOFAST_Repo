@@ -8,7 +8,7 @@ import { Link } from "@/i18n/navigation";
 import { canReschedule, fetchFailedPickups, incidentTab, type IncidentTab } from "@/lib/incidents";
 import { canCancel } from "@/lib/order-actions";
 import { fetchOrders, type Order } from "@/lib/orders";
-import { DateTime } from "../format";
+import { DateTime, Name } from "../format";
 import {
   CancelDialog,
   OutcomeNotice,
@@ -130,7 +130,9 @@ function PickupsTab({ tabs }: { tabs: ReactNode }) {
                     <Td label={list("columns.code")}>
                       <Ltr mono>{order.tracking_number}</Ltr>
                     </Td>
-                    <Td label={list("columns.sender")}>{order.sender.name ?? "–"}</Td>
+                    <Td label={list("columns.sender")}>
+                      <Name>{order.sender.name ?? "–"}</Name>
+                    </Td>
                     <Td label={list("columns.route")}>
                       {list("route", {
                         from: order.departure.zone_name,

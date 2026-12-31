@@ -28,7 +28,7 @@ import { canReadCompany } from "@/lib/merchants";
 import { canOpen } from "@/lib/nav";
 import { canceledFeeKey } from "@/lib/order-actions";
 import { fetchOrder, type OrderDetail } from "@/lib/orders";
-import { DateTime, Money } from "../format";
+import { DateTime, Money, Name } from "../format";
 import {
   CancelDialog,
   ConfirmDialog,
@@ -420,8 +420,14 @@ function PartyBlock({
   return (
     <section className="flex min-w-0 flex-col gap-1">
       <h3 className="text-xs font-semibold text-muted uppercase">{title}</h3>
-      <p className="font-semibold">{party.name ?? account("closedName")}</p>
-      {party.address ? <p className="text-sm">{party.address}</p> : null}
+      <p className="font-semibold">
+        <Name>{party.name ?? account("closedName")}</Name>
+      </p>
+      {party.address ? (
+        <p className="text-sm">
+          <Name>{party.address}</Name>
+        </p>
+      ) : null}
       <p className="text-sm text-muted">{place}</p>
       {party.phone ? (
         <p className="text-sm">

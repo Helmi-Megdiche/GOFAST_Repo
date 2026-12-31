@@ -34,7 +34,7 @@ import {
   toggleOrder,
 } from "@/lib/order-labels";
 import { canPrintLabels, isLabelPrintable } from "@/lib/parcels";
-import { DateTime, Money } from "../format";
+import { DateTime, Money, Name } from "../format";
 import { useRole } from "./order-actions";
 import { LateMarker, OrderStatusBadge } from "./order-status";
 import { OrderFilterLine } from "./order-filter-line";
@@ -332,7 +332,7 @@ function OrderRow({
         </Link>
       </Td>
       <Td className={CELL} label={t("columns.sender")}>
-        {order.sender.name ?? closed("closedName")}
+        <Name>{order.sender.name ?? closed("closedName")}</Name>
       </Td>
       <Td className={CELL} label={t("columns.route")}>
         {t("route", { from: order.departure.zone_name, to: order.arrival.zone_name })}

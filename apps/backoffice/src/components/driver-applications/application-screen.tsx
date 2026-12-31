@@ -6,7 +6,7 @@ import { Alert, Card, KeyValue, Ltr, PageHeader } from "@fastgo/ui";
 import { formatPhone, isBackofficeRole, rightOf, type BackofficeRole } from "@fastgo/domain";
 import { Link } from "@/i18n/navigation";
 import { fetchApplication, type Application } from "@/lib/driver-applications";
-import { DateTime } from "../format";
+import { DateTime, useIsolated } from "../format";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { useSession } from "../session";
@@ -62,6 +62,7 @@ function Found({
   notice: DecisionNotice | null;
   onReread: (notice: DecisionNotice | null) => void;
 }) {
+  const isolated = useIsolated();
   const t = useTranslations("backoffice.drivers.applications.detail");
   const notices = useTranslations("backoffice.drivers.applications.notices");
   const vehicles = useTranslations("backoffice.drivers.vehicles");
@@ -78,7 +79,7 @@ function Found({
   return (
     <>
       <PageHeader
-        title={application.full_name}
+        title={isolated(application.full_name)}
         // A Latin name keeps its own order on the Arabic page.
         className="[&_h1]:break-words [&_h1]:[unicode-bidi:plaintext]"
         actions={<StatusBadge status={application.status} />}

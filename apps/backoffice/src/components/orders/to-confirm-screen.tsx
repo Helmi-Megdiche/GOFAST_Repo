@@ -6,7 +6,7 @@ import { Button, Card, Ltr, PageHeader, Table, TBody, Td, Th, THead, Tr } from "
 import { Link } from "@/i18n/navigation";
 import { canConfirm } from "@/lib/order-actions";
 import { fetchOrders, type Order } from "@/lib/orders";
-import { DateTime, Money } from "../format";
+import { DateTime, Money, Name } from "../format";
 import { ConfirmDialog, OutcomeNotice, useRole, type Outcome } from "./order-actions";
 import { ForbiddenPage, Loading, ReadError } from "./read-states";
 import { useRead } from "./use-read";
@@ -72,7 +72,9 @@ export function ToConfirmScreen() {
                     <Td label={list("columns.code")}>
                       <Ltr mono>{order.tracking_number}</Ltr>
                     </Td>
-                    <Td label={list("columns.sender")}>{order.sender.name ?? "–"}</Td>
+                    <Td label={list("columns.sender")}>
+                      <Name>{order.sender.name ?? "–"}</Name>
+                    </Td>
                     <Td label={list("columns.route")}>
                       {list("route", {
                         from: order.departure.zone_name,

@@ -18,7 +18,7 @@ import {
   type StaffFile,
 } from "@/lib/staff";
 import { Notice } from "../fleet/parts";
-import { DateOnly, Name } from "../format";
+import { DateOnly, Name, useIsolated } from "../format";
 import { LINK } from "../merchants/shared";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
@@ -64,6 +64,7 @@ function OneFile({ id, role }: { id: string; role: ShellRole }) {
 }
 
 function Found({ file, role, onRead }: { file: StaffFile; role: ShellRole; onRead: () => void }) {
+  const isolated = useIsolated();
   const t = useTranslations("backoffice.hr");
   const accountRole = useAccountRole();
   const writes = writesHr(role);
@@ -83,7 +84,7 @@ function Found({ file, role, onRead }: { file: StaffFile; role: ShellRole; onRea
   return (
     <>
       <PageHeader
-        title={file.full_name}
+        title={isolated(file.full_name)}
         className="[&_h1]:[unicode-bidi:plaintext]"
         actions={
           <Badge tone={file.present ? "success" : "neutral"}>

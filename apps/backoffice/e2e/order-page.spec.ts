@@ -152,6 +152,13 @@ test("BO10 A03 at 1440 the states stand beside the title and the buttons hold on
   expect((await box(orange(page))).y).toBe(first.y);
 });
 
+test("BO10 A03 in Arabic a Latin address and name keep their own order", async ({ page }) => {
+  await open(page, ORDER_A, "agent");
+  await page.goto(`/ar/commandes/${ORDER_A.id}`);
+  await expect(page.locator("main bdi", { hasText: ORDER_A.sender.address! })).toBeVisible();
+  await expect(page.locator("main bdi", { hasText: ORDER_A.sender.name! })).toBeVisible();
+});
+
 test("BO10 failed pickup: a new window, in the dialog of A09", async ({ page }) => {
   await open(page, ORDER_MAY_HAVE_FEE);
   await expect(orange(page)).toHaveText(["Nouvelle fenêtre"]);
