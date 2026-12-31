@@ -642,7 +642,8 @@ function refusedOnly(output: string): string[] {
 /**
  * One Schemathesis run over `ids`. A non-zero exit code makes `run` throw, so the check can fail. `pathId` puts that value in every `{id}` of the
  * run (a config file), so a run can reach the success answers of one seeded resource instead of the 404 of a made-up id.
- * An operation that only answered 401 or 403 fails the run, because nothing of it was checked; `refused` names those that rightly do.
+ * An operation that only answered 401 or 403 fails the run, because nothing of it was checked; `refused` names those that rightly do,
+ * `mayRefuse` those where chance decides (nothing Schemathesis makes up can pass, and it counts a few 400 or none): the test shows a success itself.
  */
 export async function schemathesis(
   ids: string[],
@@ -650,6 +651,7 @@ export async function schemathesis(
   headers: string[] = [],
   pathId?: string,
   refused: string[] = [],
+  mayRefuse: string[] = [],
 ): Promise<void> {
   let config: string[] = [];
   if (pathId) {
@@ -684,5 +686,8 @@ export async function schemathesis(
     `${result.stdout ?? ""}
 ${result.stderr ?? ""}`,
   ).toBeUndefined();
-  expect(refusedOnly(result.stdout), "operations that only answered 401 or 403").toEqual(refused);
+  expect(
+    refusedOnly(result.stdout).filter((operation) => !mayRefuse.includes(operation)),
+    "operations that only answered 401 or 403",
+  ).toEqual(refused);
 }

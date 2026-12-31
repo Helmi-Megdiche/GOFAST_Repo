@@ -427,7 +427,8 @@ describe("Schemathesis against the contract: the public site and the customer", 
     await run(["disconnectShopifyShop"]);
   });
 
-  // A signed event answers 200; Schemathesis cannot sign, so what it sends is refused (400 or 401).
+  // A signed event answers 200, checked here. Schemathesis cannot sign, so what it sends is refused: 401, or 400 for a body that cannot be read.
+  // Some runs draw no such body and see 401 alone, which turned main red by chance.
   it("finds no difference on the webhook of Shopify", async () => {
     const body = JSON.stringify({ id: 1002 });
     const res = await fetch(contractUrl("/v1/shopify/webhooks"), {
@@ -446,6 +447,10 @@ describe("Schemathesis against the contract: the public site and the customer", 
     await schemathesis(
       ["receiveShopifyWebhook"],
       ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+      [],
+      undefined,
+      [],
+      ["POST /v1/shopify/webhooks"],
     );
   });
 });
