@@ -40,11 +40,14 @@ export function customerRefused(role: Role, headers: Headers): boolean {
  * SEC5 (R102): the Origin of the request is one of ours (`ALLOWED_ORIGINS`) and the one of the door it came through. Each door is a
  * site of its own in Caddy, chosen by the Host the browser asked for, which Caddy passes on: so the origin is the Host's. The website and
  * the driver app are both door `public`, and the Host tells them apart. A request without the door header did not come through Caddy
- * (development, a call inside the stack; its Host may be a proxy's): the list alone decides.
+ * (development, a call inside the stack; its Host may be a proxy's): the list alone decides. SEC9: a scheme and a host have no letter case,
+ * and the list holds them in small letters (config.ts).
  */
 export function ownOrigin(allowed: readonly string[], headers: Headers): boolean {
-  const { origin, host } = headers;
-  if (typeof origin !== "string" || !allowed.includes(origin)) return false;
+  const { host } = headers;
+  if (typeof headers.origin !== "string") return false;
+  const origin = headers.origin.toLowerCase();
+  if (!allowed.includes(origin)) return false;
   if (headers[DOOR_HEADER] === undefined) return true;
   try {
     return new URL(`${new URL(origin).protocol}//${String(host)}`).origin === origin;

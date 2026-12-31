@@ -76,6 +76,12 @@ describe("SEC5 the origin of the door a request came through", () => {
     expect(from("public", "GOFAST.example", SITE)).toBe(true);
   });
 
+  it("SEC9 the letter case of the scheme and the host of an origin does not matter, its door does", () => {
+    expect(from("public", "gofast.example", "HTTPS://GoFast.Example")).toBe(true);
+    expect(from(undefined, undefined, "HTTPS://GoFast.Example")).toBe(true);
+    expect(from("public", "gofast.example", DRIVER.toUpperCase())).toBe(false);
+  });
+
   it("SEC5 a door that is not known does not widen the rule", () => {
     expect(from("lan", "gofast.example", SITE)).toBe(true);
     expect(from("lan", "gofast.example", DRIVER)).toBe(false);

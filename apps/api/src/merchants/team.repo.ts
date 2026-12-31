@@ -133,10 +133,14 @@ export class TeamRepo implements TeamPort {
         return (await members(tx, id))[0]!;
       }
       await this.audit(tx, actor, "team.member_invited", id, "teamInvitation");
+      // SEC9: a phone that has an account could not accept (R101, `phoneTaken`, the same lookup), so no SMS goes to it. As for a reset (Q1),
+      // the lookup, the count and the outbox row are the same work in both cases: the row then carries `skip` and the worker closes it.
+      const taken = await tx.execute(sql`select 1 from core.login_account(${v.phone}, null)`);
+      const payload = taken.rows.length > 0 ? { skip: true } : { invitation_id: id };
       if (await maySend())
         await tx.execute(
           sql`insert into core.outbox (topic, payload)
-              values (${TEAM_INVITATION_SMS_TOPIC}, ${JSON.stringify({ invitation_id: id })}::jsonb)`,
+              values (${TEAM_INVITATION_SMS_TOPIC}, ${JSON.stringify(payload)}::jsonb)`,
         );
       return (await invitations(tx, id, at))[0]!;
     });

@@ -578,6 +578,70 @@ describe("SEC2 PRO-01 R101: a person joins a company by their own yes", () => {
     }
   });
 
+  it("SEC9 PRO-01 R101: a phone that has an account gets no invitation SMS, and nothing the admin sees or is counted differs", async () => {
+    await q("delete from core.outbox");
+    const { company, admin } = await team();
+    const other = await team();
+    const customer = nextPhone();
+    await q(
+      "insert into core.accounts (kind, role, full_name, phone_e164) values ('customer', 'individual', 'Client Fictif', $1)",
+      [customer],
+    );
+    const free = nextPhone();
+    const known = [other.user.phone, customer];
+    // the count of 3 in 24 h per phone, as Redis holds it
+    const notices = async () => {
+      const counts: number[] = [];
+      for (const key of await redis.keys("rl:team-invite-sms:*"))
+        counts.push(await redis.zcard(key));
+      return counts.reduce((a, b) => a + b, 0);
+    };
+    for (const phone of [free, ...known]) {
+      const before = await notices();
+      expect((await invite(admin, { phone })).status).toBe("invited");
+      expect((await notices()) - before, "each one counts").toBe(1);
+    }
+    // the same row for the three, and one outbox row each: the one that sends nothing says so and names nobody
+    expect((await listed(admin)).slice(2).map((m) => [m.phone, m.status])).toEqual(
+      [free, ...known].map((phone) => [phone, "invited"]),
+    );
+    expect(await invitationRows(company)).toHaveLength(3);
+    expect(await redis.zcard(`rl:team-invite:${company}`)).toBe(3);
+    const rows = await outbox("sms.teamInvitation");
+    expect(rows.map((p) => Object.keys(p)).sort()).toEqual([["invitation_id"], ["skip"], ["skip"]]);
+    expect((await smsSent()).map((s) => s.phone)).toEqual([free]);
+    expect(await outbox("sms.teamInvitation")).toEqual([]);
+  });
+
+  it("SEC9 PRO-01: the proof of the phone is spent once the account is made, and works once", async () => {
+    const { admin } = await team();
+    const elsewhere = await team();
+    const { phone, account_id } = await invite(admin);
+    const second = await invite(elsewhere.admin, { phone });
+    const proof = await prove(phone);
+    // the main write is refused by the database at its very end: the proof still serves
+    await q(`create function core.sec9_refuse() returns trigger language plpgsql as
+               $$ begin raise exception 'refused' using errcode = 'P0001'; end $$`);
+    await q(`create constraint trigger sec9_refuse after insert on core.company_members
+               deferrable initially deferred for each row execute function core.sec9_refuse()`);
+    try {
+      expect((await accept(account_id, phone, proof)).statusCode).toBe(500);
+    } finally {
+      await q("drop trigger sec9_refuse on core.company_members");
+      await q("drop function core.sec9_refuse()");
+    }
+    expect(await accountOf(phone)).toBeUndefined();
+    expect((await openInvitations(phone, proof)).json()).toHaveLength(2);
+    expect((await accept(account_id, phone, proof)).statusCode).toBe(201);
+    // a replay, the other invitation, the list: the proof is gone
+    for (const r of [
+      await accept(account_id, phone, proof),
+      await accept(second.account_id, phone, proof),
+      await openInvitations(phone, proof),
+    ])
+      expect(codes(r)).toEqual([422, "RULE_REFUSED", "phone_check_id", "invalid"]);
+  });
+
   it("SEC2 PRO-01: a phone invited again after each cancellation still gets 3 SMS in 24 h", async () => {
     await q("delete from core.outbox");
     const { admin } = await team();

@@ -9,7 +9,7 @@ import { runOutboxPass } from "../db/outbox-pass.ts";
 import { smsLocale, type WorkerWarn } from "../orders/tracking-sms.ts";
 import { PROVISIONAL } from "../provisional.ts";
 
-/** SEC2 (PRO-01): the outbox topic of the invitation SMS. The row holds the id of the invitation only. */
+/** SEC2 (PRO-01): the outbox topic of the invitation SMS. The row holds the id of the invitation only, or `skip` (SEC9). */
 export const TEAM_INVITATION_SMS_TOPIC = "sms.teamInvitation";
 const templates = {
   fr: fr.apiSms.teamInvitation,
@@ -55,10 +55,12 @@ export async function runTeamInvitationSms(
   now: () => Date = () => new Date(),
   warn: WorkerWarn = (line) => logger.warn(line),
 ): Promise<number> {
-  return runOutboxPass<{ invitation_id?: string }>(
+  return runOutboxPass<{ invitation_id?: string; skip?: boolean }>(
     db,
     { topics: [TEAM_INVITATION_SMS_TOPIC], job: "sms_team_invitation", now, warn },
     async (row) => {
+      // SEC9: the phone already has an account; the row is closed like a sent one.
+      if (row.payload.skip === true) return null;
       const { p } = await db.withWorker(
         async (own) =>
           (

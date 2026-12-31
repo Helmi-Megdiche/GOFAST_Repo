@@ -75,7 +75,7 @@ export class CsrfGuard implements CanActivate {
   private refuseOtherSite(req: FastifyRequest): void {
     const { origin } = req.headers;
     if (
-      req.headers["sec-fetch-site"] === "cross-site" ||
+      String(req.headers["sec-fetch-site"]).toLowerCase() === "cross-site" ||
       (origin !== undefined && !ownOrigin(this.options.allowedOrigins, req.headers))
     )
       throw new ApiError("ACCESS_DENIED");

@@ -385,8 +385,8 @@ export class AuthService {
 
   /**
    * The person's own yes: only here is the account made, in the company and with the role of the invitation. The password is compared with
-   * the e-mail of the invitation once the account carries it, in the same transaction (SEC4): a refusal leaves no account, and the proof,
-   * spent last, still serves.
+   * the e-mail of the invitation once the account carries it, in the same transaction (SEC4): a refusal leaves no account. The proof lives in
+   * Redis, so it is spent after the commit (RV-22): whatever refuses the write, it still serves.
    */
   async acceptTeamInvitation(
     body: components["schemas"]["TeamInvitationAccept"],
@@ -411,8 +411,6 @@ export class AuthService {
           await tx.execute(sql`select email from core.login_account(${phone}, null)`)
         ).rows[0] as { email: string | null };
         this.checkPassword(body.password, "password", { email });
-        if (!(await this.d.checks.consume(body.phone_check_id, phone, "teamJoin")))
-          throw new ApiError("RULE_REFUSED", [{ name: "phone_check_id", reason: "invalid" }]);
         return id;
       });
     } catch (error) {
@@ -420,6 +418,8 @@ export class AuthService {
     }
     // canceled between the read and the write
     if (!accountId) throw new ApiError("NOT_FOUND");
+    // Its answer changes nothing: the phone was proved above, and one phone makes one account (R101), so a second use finds it taken.
+    await this.d.checks.consume(body.phone_check_id, phone, "teamJoin");
     await this.audit(ctx, "team.member_joined", accountId);
     return this.open(accountId, "merchant");
   }

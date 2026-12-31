@@ -133,7 +133,7 @@ The address search (CMD-02) is not behind Caddy: the service `search` (profile `
 
 An answer whose app sent no `Content-Security-Policy` gets Caddy's, which loads nothing (SEC5); a file that runs as a worker takes the policy of its own answer, so the web and back-office apps give `/_next/static` one. A method that is not GET, HEAD, POST, PUT, PATCH, DELETE or OPTIONS is 405 at Caddy.
 
-Web pages carry their own security headers (`apps/web/next.config.ts`): an enforced `Content-Security-Policy`, `X-Content-Type-Options`, `Referrer-Policy` and `X-Frame-Options`. Caddy sets the first two with the same values, so a hit on the web port (13000) and a hit through Caddy answer alike; the page policy follows the app's scripts, so it lives with the app, and Caddy leaves it as it is.
+Web pages carry their own security headers (`apps/web/next.config.ts`): an enforced `Content-Security-Policy`, `X-Content-Type-Options`, `Referrer-Policy` and `X-Frame-Options`. Caddy sets `X-Content-Type-Options` and `Referrer-Policy` with the same values, so a hit on the web port (13000) and a hit through Caddy answer alike; the page policy follows the app's scripts, so it lives with the app, and Caddy leaves it as it is.
 
 Caddy replaces `X-Forwarded-For` and `X-Real-IP` with the real client address (`header_up ... {remote_host}`) and drops client values, removes `Server`, and adds HSTS on staging and production. The api counts sign-ins per IP, so a forged `X-Forwarded-For` must not change the counted address: `check.sh` proves it with the per-IP limit.
 

@@ -86,6 +86,7 @@ for (const [what, path, status] of [
   ["the name of a file, under a language", "/fr/robots.txt", 404],
   ["an address outside a language", "/foo.bar", 404],
   ["the name of a file in another case", "/ROBOTS.TXT", 404],
+  ["SEC9: the name of the push worker in another case", "/SW.js", 404],
   ["the name of the Shopify page in another case", "/fr/Shopify", 404],
   ["a file that does not exist", "/brand/no-such.svg", 404],
   ["an address of Next that does not exist", "/_next/no-such", 404],
