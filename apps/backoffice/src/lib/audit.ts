@@ -7,6 +7,7 @@ import { dayNumber } from "./dates";
 import { TEXT_LANGS, formatTime, type TextLang } from "./settings";
 import type { WeeklyShift } from "./planning";
 import { tunisStamp } from "./orders-csv";
+import { FILE_PREFIX } from "./file-name";
 
 // ADM7 (A32, DR35, R805, T49): the audit log, its filters, what an entry changed, and the CSV.
 
@@ -576,4 +577,4 @@ export function auditCsv(events: readonly AuditEvent[], labels: AuditCsvLabels):
 }
 
 export const auditFileName = (from: string, to: string): string =>
-  `gofast-journal-${from}-${to}.csv`;
+  `${FILE_PREFIX}-journal-${from}-${to}.csv`;

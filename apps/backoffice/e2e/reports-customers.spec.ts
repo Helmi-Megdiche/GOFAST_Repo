@@ -58,7 +58,7 @@ for (const role of ["management", "operations", "accountant", "admin"] as const)
     // Only 10 lines on screen, but the files have them all.
     await expect(rows).toHaveCount(10);
     const files = await threeFiles(page, () => sent);
-    const name = "gofast-rapport-clients-2026-12-01-2026-12-15";
+    const name = "apex-delivery-rapport-clients-2026-12-01-2026-12-15";
     expect([files.csv.name, files.excel.name, files.pdfFile.name]).toEqual(
       ["csv", "xlsx", "pdf"].map((extension) => `${name}.${extension}`),
     );

@@ -1636,7 +1636,7 @@ test(`${RA17} the accountant downloads every page of the filter, with the values
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Exporter" }).click();
   const file = await download;
-  expect(file.suggestedFilename()).toBe("gofast-factures-2026-12-04.csv");
+  expect(file.suggestedFilename()).toBe("apex-delivery-factures-2026-12-04.csv");
   const text = await readFile((await file.path())!, "utf8");
   expect(text.startsWith("\uFEFF")).toBe(true);
   const lines = text.slice(1, -2).split("\r\n");

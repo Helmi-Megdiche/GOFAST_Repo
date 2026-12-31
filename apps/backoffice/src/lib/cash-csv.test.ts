@@ -154,6 +154,6 @@ describe("ZB5 FIN-06 DR27 DR29 cashToCsv", () => {
     expect(c.status).toBe("status:unanswered");
   });
   it("names the file by the Tunis day", () => {
-    expect(cashCsvFileName(new Date("2026-12-12T23:30:00Z"))).toBe("gofast-caisses-2026-12-13.csv");
+    expect(cashCsvFileName(new Date("2026-12-12T23:30:00Z"))).toBe("apex-delivery-caisses-2026-12-13.csv");
   });
 });

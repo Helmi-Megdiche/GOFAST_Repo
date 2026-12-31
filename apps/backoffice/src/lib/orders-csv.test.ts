@@ -96,7 +96,7 @@ describe("ordersToCsv", () => {
 
 describe("csvFileName", () => {
   it("uses the Tunis date", () => {
-    expect(csvFileName(new Date("2026-12-10T23:30:00Z"))).toBe("gofast-commandes-2026-12-11.csv");
-    expect(csvFileName(new Date("2026-12-10T10:00:00Z"))).toBe("gofast-commandes-2026-12-10.csv");
+    expect(csvFileName(new Date("2026-12-10T23:30:00Z"))).toBe("apex-delivery-commandes-2026-12-11.csv");
+    expect(csvFileName(new Date("2026-12-10T10:00:00Z"))).toBe("apex-delivery-commandes-2026-12-10.csv");
   });
 });

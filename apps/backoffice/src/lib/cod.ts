@@ -4,6 +4,7 @@ import { DISPLAY_TIME_ZONE, type Locale } from "@fastgo/i18n";
 import { listAnswer, readOne, sendStep, type ListAnswer, type OneAnswer } from "./answers";
 import type { ApiClient } from "./api";
 import { merchantRefusalOf, type MerchantRefusal, type MerchantStep } from "./merchants";
+import { FILE_PREFIX } from "./file-name";
 
 // MER9 FIN-08 R707 D10 (A23): the weekly COD payouts, on Tuesdays in Africa/Tunis.
 
@@ -262,4 +263,4 @@ export function statementCsv(p: CodPayoutDetail, labels: StatementLabels): strin
 
 /** The date is the payout's; the id's start tells two files apart. No company name in the file name. */
 export const statementFileName = (p: Pick<CodPayoutDetail, "id" | "payout_on">): string =>
-  `gofast-releve-cod-${p.payout_on}-${p.id.slice(0, 8)}.csv`;
+  `${FILE_PREFIX}-releve-cod-${p.payout_on}-${p.id.slice(0, 8)}.csv`;

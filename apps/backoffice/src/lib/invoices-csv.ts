@@ -3,6 +3,7 @@ import { formatMillimes, type Locale } from "@fastgo/i18n";
 import { todayTunis } from "./dates";
 import type { InvoiceRow, Settlement } from "./invoice-rows";
 import type { ElFatooraStatus } from "./invoices";
+import { FILE_PREFIX } from "./file-name";
 
 // FIN-07 DR25 (RA17): the CSV export of A19, from the same rows as the table. The file rules are those of packages/domain `csvFile`.
 
@@ -47,5 +48,5 @@ export function invoicesToCsv(rows: readonly InvoiceRow[], labels: InvoiceCsvLab
   return csvFile(lines);
 }
 
-/** `gofast-factures-YYYY-MM-DD.csv`, the date being the Tunis one. */
-export const invoicesCsvFileName = (now: Date): string => `gofast-factures-${todayTunis(now)}.csv`;
+/** `apex-delivery-factures-YYYY-MM-DD.csv`, the date being the Tunis one. */
+export const invoicesCsvFileName = (now: Date): string => `${FILE_PREFIX}-factures-${todayTunis(now)}.csv`;

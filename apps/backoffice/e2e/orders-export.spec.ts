@@ -28,7 +28,7 @@ for (const locale of LOCALES) {
     const download = page.waitForEvent("download");
     await button.click();
     const file = await download;
-    expect(file.suggestedFilename()).toMatch(/^gofast-commandes-\d{4}-\d{2}-\d{2}\.csv$/);
+    expect(file.suggestedFilename()).toMatch(/^apex-delivery-commandes-\d{4}-\d{2}-\d{2}\.csv$/);
     const text = await readFile((await file.path())!, "utf8");
     expect(text.startsWith("\uFEFF")).toBe(true);
     const lines = text.slice(1, -2).split("\r\n");

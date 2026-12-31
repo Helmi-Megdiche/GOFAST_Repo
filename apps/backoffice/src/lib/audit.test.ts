@@ -315,7 +315,7 @@ describe("export", () => {
   });
   it("names the file after the period", () => {
     expect(auditFileName("2026-12-16", "2026-12-22")).toBe(
-      "gofast-journal-2026-12-16-2026-12-22.csv",
+      "apex-delivery-journal-2026-12-16-2026-12-22.csv",
     );
   });
 });

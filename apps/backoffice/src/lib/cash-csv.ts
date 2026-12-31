@@ -3,6 +3,7 @@ import { formatMillimes, type Locale } from "@fastgo/i18n";
 import { cashStatusKey, type CashSession, type CashStatusKey, isUnconfirmed } from "./cash";
 import { todayTunis } from "./dates";
 import { tunisStamp } from "./orders-csv";
+import { FILE_PREFIX } from "./file-name";
 
 // ZB5 FIN-06 DR27 DR29: the CSV export of A22, one line per session. The file rules are those of packages/domain `csvFile`.
 
@@ -103,5 +104,5 @@ export function cashToCsv(
   return csvFile(rows);
 }
 
-/** `gofast-caisses-YYYY-MM-DD.csv`, the date being the Tunis one. */
-export const cashCsvFileName = (now: Date): string => `gofast-caisses-${todayTunis(now)}.csv`;
+/** `apex-delivery-caisses-YYYY-MM-DD.csv`, the date being the Tunis one. */
+export const cashCsvFileName = (now: Date): string => `${FILE_PREFIX}-caisses-${todayTunis(now)}.csv`;
