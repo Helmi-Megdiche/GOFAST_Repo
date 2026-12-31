@@ -51,8 +51,8 @@ type Turn = { start: () => void };
 /**
  * SEC10 (FE-05, ESP-06, FE-06), PROVISIONAL: makes the copy of a PDF that is stored in its place (`pdf-rebuild.ts`). Each file is read by a
  * process of its own, with an empty environment, a limit on its memory and one on its time: whatever a file does there, the API gets a
- * copy, none, or 503 when the program itself does not work. A few run at once, a few wait, and one address holds only some of these places; past that the answer is 429, to send again
- * later.
+ * copy, none, or 503 when the program itself does not work. A few run at once, a few wait, and one address holds only some of these
+ * places; past that the answer is 429, to send again later.
  */
 export class PdfCopies {
   private readonly log = new Logger("PdfCopies");

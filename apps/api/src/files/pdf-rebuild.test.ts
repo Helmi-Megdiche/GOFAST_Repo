@@ -16,12 +16,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { invoiceModel } from "../invoices/documents/model.ts";
 import { render as renderInvoice } from "../invoices/documents/render.ts";
 import { render as renderLabels } from "../merchants/labels/render.ts";
-import { PROVISIONAL } from "../provisional.ts";
 import { rebuildPdf } from "./pdf-rebuild.ts";
 
 // SEC10 (FE-05, ESP-06, FE-06): the PDF that is stored holds the pages of the one received and nothing else.
 
 const MAX_PAGES = 50;
+// Large files on a machine that may be busy.
+vi.setConfig({ testTimeout: 120_000 });
 const rebuilt = async (bytes: Uint8Array) => Buffer.from(await rebuildPdf(bytes, MAX_PAGES));
 
 // The library writes what it leaves out to the console.
@@ -577,7 +578,7 @@ describe("SEC10 an honest PDF", () => {
     expect(fonts.lookup(PDFName.of("Font"), PDFDict).has(PDFName.of("A#23x"))).toBe(true);
   });
 
-  it("SEC10: 30,000 small objects: copied well within the time limit", async () => {
+  it("SEC10: 30,000 small objects: copied without a pause, each object written by itself", async () => {
     const [pages, each] = [50, 300];
     const parts: Part[] = [];
     const kids: string[] = [];
@@ -598,10 +599,11 @@ describe("SEC10 an honest PDF", () => {
       ...parts,
       "trailer<</Root 1 0 R>>",
     );
-    const from = performance.now();
+    // The two causes of the speed. The library pauses with timers, about 1,500 of them for this file; packing objects takes most of the rest.
+    const pauses = vi.spyOn(globalThis, "setTimeout");
     const copy = await rebuilt(bytes);
-    // About 0.5 s; with the pauses of the library 5 s.
-    expect(performance.now() - from).toBeLessThan(PROVISIONAL.pdfCopy.timeoutMs);
+    expect(pauses).not.toHaveBeenCalled();
+    expect(plainBytes(copy)).not.toMatch(/\/ObjStm\b/);
     const doc = await PDFDocument.load(copy);
     expect(doc.context.enumerateIndirectObjects().length).toBeGreaterThan(30_000);
   });

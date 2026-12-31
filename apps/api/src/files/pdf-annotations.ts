@@ -22,14 +22,32 @@ import {
 /** The file cannot be rebuilt: it is refused. */
 export class PdfRefused extends Error {}
 
-/** `appearance` is still an object of the received document. `marker`: drawn like a highlighter, the text under it stays readable. */
-export type Shown = { appearance: PDFObject; matrix: Matrix; marker: boolean };
+/**
+ * `appearance` is still an object of the received document. `marker`: drawn like a highlighter, the text under it stays readable. A
+ * `highlight` is drawn without a group of its own: pdf.js would mix it with the group, not with the page.
+ */
+export type Shown = {
+  appearance: PDFObject;
+  matrix: Matrix;
+  highlight: boolean;
+  marker: boolean;
+};
 type Matrix = [number, number, number, number, number, number];
 
 const name = (key: string) => PDFName.of(key);
 const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0];
-/** The flags of an annotation (ISO 32000-1, table 165): Invisible, Hidden, NoView. */
-const NOT_SHOWN = 1 | 2 | 32;
+/** The flags of an annotation (ISO 32000-1, table 165): Hidden, NoView. */
+const NOT_SHOWN = 2 | 32;
+/** Hides only a kind that a reader does not know. */
+const INVISIBLE = 1;
+const KNOWN = new Set(
+  (
+    "Text Link FreeText Line Square Circle Polygon PolyLine Highlight Underline Squiggly StrikeOut Stamp Caret Ink Popup " +
+    "FileAttachment Sound Movie Widget Screen PrinterMark TrapNet Watermark 3D Redact RichMedia Projection"
+  )
+    .split(" ")
+    .map(name),
+);
 const NO_ROTATE = 16;
 
 /** `m`, then `n`. */
@@ -57,15 +75,28 @@ function box(dict: PDFDict, key: string): [number, number, number, number] | nul
   return [Math.min(a, c), Math.min(b, d), Math.max(a, c), Math.max(b, d)];
 }
 
-/** The normal appearance; one of a set is chosen by its state. */
+/** The normal appearance; one of a set is chosen by its state, `Off` when it says none. */
 function appearanceOf(annotation: PDFDict): PDFObject | undefined {
   const all = annotation.lookup(name("AP"));
   if (!(all instanceof PDFDict)) return undefined;
   const normal = all.lookup(name("N"));
   if (normal instanceof PDFStream) return all.get(name("N"));
-  const state = annotation.lookup(name("AS"));
-  if (!(normal instanceof PDFDict) || !(state instanceof PDFName)) return undefined;
+  if (!(normal instanceof PDFDict)) return undefined;
+  const state = stateOf(annotation);
   return normal.lookup(state) instanceof PDFStream ? normal.get(state) : undefined;
+}
+
+const stateOf = (annotation: PDFDict): PDFName => {
+  const state = annotation.lookup(name("AS"));
+  return state instanceof PDFName ? state : name("Off");
+};
+/** A box or a button of a set that is not ticked: its value is the one of the set. */
+function isOff(annotation: PDFDict): boolean {
+  const all = annotation.lookup(name("AP"));
+  const isSet =
+    annotation.has(name("AS")) ||
+    (all instanceof PDFDict && all.lookup(name("N")) instanceof PDFDict);
+  return isSet && stateOf(annotation) === name("Off");
 }
 
 /** ISO 32000-1, 12.5.5: the box of the appearance, turned by its matrix, fills the rectangle of the annotation. */
@@ -137,7 +168,7 @@ const MADE_BY_HAND = new Set(
 );
 const isFilledField = (annotation: PDFDict) =>
   annotation.lookup(name("Subtype")) === name("Widget") &&
-  annotation.lookup(name("AS")) !== name("Off") &&
+  !isOff(annotation) &&
   hasValue(annotation);
 
 /**
@@ -156,73 +187,88 @@ export function shownOn(page: PDFPage): Shown[] {
     const flags = flag instanceof PDFNumber ? flag.asNumber() : 0;
     const rect = box(annotation, "Rect");
     if (kind === name("Popup") || flags & NOT_SHOWN) continue;
-    // Nothing to see: a signature that shows nothing on the page is written so.
-    if (!rect || rect[0] === rect[2] || rect[1] === rect[3]) continue;
+    if (flags & INVISIBLE && !(kind instanceof PDFName && KNOWN.has(kind))) continue;
     const appearance = appearanceOf(annotation);
     const drawing = appearance && page.doc.context.lookup(appearance);
+    // Before its rectangle is read: the one of a flat line has no height.
+    if (!drawing && kind instanceof PDFName && MADE_BY_HAND.has(kind))
+      throw new PdfRefused("an annotation without its drawing");
+    // Nothing to see: a signature that shows nothing on the page is written so.
+    if (!rect || rect[0] === rect[2] || rect[1] === rect[3]) continue;
     const turned = flags & NO_ROTATE ? page.getRotation().angle : 0;
     const matrix = drawing instanceof PDFStream ? placed(rect, drawing.dict, turned) : null;
     if (appearance && matrix && drawing instanceof PDFStream)
-      shown.push({ appearance, matrix, marker: isPlainHighlight(annotation, drawing.dict) });
+      shown.push({
+        ...{ appearance, matrix },
+        highlight: kind === name("Highlight"),
+        marker: isPlainHighlight(annotation, drawing.dict),
+      });
     else if ((kind instanceof PDFName && MADE_BY_HAND.has(kind)) || isFilledField(annotation))
       throw new PdfRefused("a field or an annotation without its drawing");
   }
   return shown;
 }
 
-/** One number of a drawing: never written with an exponent. */
+/** One number of a drawing, without an exponent up to 1e21: no page is that large. */
 const written = (n: number) => String(Number(n.toFixed(6)));
 export const drawCommand = (matrix: Matrix, drawing: PDFName, state?: PDFName) =>
   `q ${state ? `${state.asString()} gs ` : ""}${matrix.map(written).join(" ")} cm ${drawing.asString()} Do Q\n`;
 
-const Q = 0x51;
 const SPACE = new Set([0, 9, 10, 12, 13, 32]);
 const ENDS = new Set([...SPACE, ...Buffer.from("()<>[]{}/%")]);
 /**
- * How many states (`q`) the content of a page leaves open, one before it included: they are closed before anything is drawn after it.
- * Data that cannot be read opens none.
+ * Reads the content of a page that something is drawn over. `open`: the states (`q`) it leaves open, to close before. `content`: given when it
+ * closes more states than it opens, without the `Q` in surplus: a reader passes over them, and here they would close the state that is kept for
+ * what is drawn. Data that cannot be read opens none. Throws when it ends inside a text or an image, where nothing more can be drawn.
  */
-export function openStates(contents: PDFStream[]): number {
-  let open = 1;
-  let data: Uint8Array;
+export function readContent(contents: PDFStream[]): { open: number; content?: Buffer } {
+  let text: Buffer;
   try {
-    data = Buffer.concat(
+    text = Buffer.concat(
       contents.flatMap((s) => [
         s instanceof PDFRawStream ? decodePDFRawStream(s).decode() : s.getContents(),
         Buffer.from("\n"),
       ]),
     );
   } catch {
-    return open;
+    return { open: 0 };
   }
-  const text = Buffer.from(data.buffer, data.byteOffset, data.length);
-  let word = 0;
+  const unfinished = () => new PdfRefused("the content of a page is not finished");
+  let [open, surplus, inText, word] = [0, false, false, 0];
   for (let i = 0; i <= text.length; i += 1) {
     const at = text[i] ?? 32;
     if (!ENDS.has(at)) continue;
-    const size = i - word;
-    if (size === 1 && text[word] === Q) open = Math.max(0, open - 1);
-    if (size === 1 && text[word] === 0x71) open += 1;
-    // The data of an image in the content: up to its last word.
-    if (size === 2 && text[word] === 0x49 && text[word + 1] === 0x44) {
+    const command = i - word > 2 ? "" : text.toString("latin1", word, i);
+    if (command === "q") open += 1;
+    else if (command === "Q" && open > 0) open -= 1;
+    else if (command === "Q") {
+      text[word] = 32;
+      surplus = true;
+    } else if (command === "BT" || command === "ET") inText = command === "BT";
+    if (command === "ID") {
+      // The data of an image in the content: up to its last word.
       do {
         i = text.indexOf("EI", i + 1);
       } while (i > 0 && !(SPACE.has(text[i - 1]!) && ENDS.has(text[i + 2] ?? 32)));
-      if (i < 0) break;
-      i += 2;
+      if (i < 0) throw unfinished();
+      // Its end is read as the end of a word.
+      i += 1;
     } else if (at === 0x25) {
       while (i < text.length && text[i] !== 10 && text[i] !== 13) i += 1;
     } else if (at === 0x28) {
-      for (let depth = 1; depth && ++i < text.length;) {
+      let depth = 1;
+      while (depth && ++i < text.length) {
         if (text[i] === 0x5c) i += 1;
         else if (text[i] === 0x28) depth += 1;
         else if (text[i] === 0x29) depth -= 1;
       }
+      if (depth) throw unfinished();
     } else if (at === 0x2f) {
       // A name may be `q`.
       while (i + 1 < text.length && !ENDS.has(text[i + 1]!)) i += 1;
     }
     word = i + 1;
   }
-  return open;
+  if (inText) throw unfinished();
+  return surplus ? { open, content: text } : { open };
 }

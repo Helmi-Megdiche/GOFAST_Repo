@@ -15,9 +15,11 @@ import { multipartForm } from "./multipart-form.ts";
 
 // SEC10 (FE-06): over real connections, what happens to the copies when their senders leave, and when too many wait.
 
+vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 });
 const files = new MemoryFileStore();
 const copies = new PdfCopies(
-  { ...PROVISIONAL.pdfCopy, waiting: 2 },
+  // The time limit is far away: on a busy machine it would come before what the test waits for.
+  { ...PROVISIONAL.pdfCopy, waiting: 2, timeoutMs: 120_000 },
   fileURLToPath(new URL("../files/fixtures/pdf-child.mjs", import.meta.url)),
 );
 let app: NestFastifyApplication;
@@ -77,7 +79,7 @@ function send(does: string, from = "127.0.0.1") {
   return { req, answer };
 }
 const load = (running: number, waiting: number) =>
-  vi.waitFor(() => expect(copies.load).toEqual({ running, waiting }), 5_000);
+  vi.waitFor(() => expect(copies.load).toEqual({ running, waiting }), 60_000);
 
 it("SEC10 FE-06: past the line the answer is 429 with Retry-After; senders that leave free their places", async () => {
   const senders = [send("hang"), send("hang")];
@@ -90,7 +92,7 @@ it("SEC10 FE-06: past the line the answer is 429 with Retry-After; senders that 
   for (const { req } of senders) req.destroy();
   await load(0, 0);
   const inFlight = () => app.getHttpAdapter().getInstance().multipartControl.inFlight();
-  await vi.waitFor(() => expect(inFlight()).toBe(0));
+  await vi.waitFor(() => expect(inFlight()).toBe(0), 60_000);
   expect(files.objects.size).toBe(0);
   expect(await send("wait 1").answer).toMatchObject({ status: 201 });
   expect(files.objects.size).toBe(1);

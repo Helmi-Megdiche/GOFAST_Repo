@@ -18,8 +18,8 @@ import {
 } from "@cantoo/pdf-lib";
 import {
   drawCommand,
-  openStates,
   PdfRefused,
+  readContent,
   refuseUndrawnForm,
   type Shown,
   shownOn,
@@ -124,6 +124,9 @@ const XOBJECT = self(
 );
 /** What an annotation shows, always read as a drawing. */
 const APPEARANCE: Shape = { ...XOBJECT };
+const UNGROUPED: Shape = Object.fromEntries(
+  Object.entries(XOBJECT).filter(([key]) => key !== "Group"),
+);
 const STATE: Shape = {
   ...plain("Type LW LC LJ ML D RI OP op OPM FL SM SA BM CA ca AIS TK"),
   Font: FONT,
@@ -236,7 +239,8 @@ class Copier {
   draw(page: PDFDict, content: PDFStream[], shown: Shown[]): void {
     if (!shown.length) return;
     const { context } = this.to;
-    const written = (text: string) =>
+    const { open, content: cleaned } = readContent(content);
+    const written = (text: string | Buffer) =>
       context.register(PDFRawStream.of(context.obj({ Filter: FLATE }), deflateSync(text)));
     // Dictionaries of its own: another page may share those it came with.
     const own = (value: PDFObject | undefined) => {
@@ -254,9 +258,9 @@ class Copier {
       while (dict.has(name(`${word}${n}`))) n += 1;
       return name(`${word}${n}`);
     };
-    let commands = "\n" + "Q ".repeat(openStates(content)) + "\n";
-    for (const { appearance, matrix, marker: marks } of shown) {
-      const copy = this.value(appearance, APPEARANCE);
+    let commands = "\n" + "Q ".repeat(open + 1) + "\n";
+    for (const { appearance, matrix, highlight, marker: marks } of shown) {
+      const copy = this.value(appearance, highlight ? UNGROUPED : APPEARANCE);
       const drawing = copy && context.lookup(copy);
       if (!copy || !(drawing instanceof PDFStream)) continue;
       drawing.dict.set(name("Subtype"), name("Form"));
@@ -271,7 +275,8 @@ class Copier {
     page.set(name("Resources"), resources);
     const before = page.get(name("Contents"));
     const list = before && context.lookup(before);
-    const parts = list instanceof PDFArray ? list.asArray() : before ? [before] : [];
+    const given = list instanceof PDFArray ? list.asArray() : before ? [before] : [];
+    const parts = cleaned ? [written(cleaned)] : given;
     const contents = PDFArray.withContext(context);
     for (const part of [written("q\n"), ...parts, written(commands)]) contents.push(part);
     page.set(name("Contents"), contents);
