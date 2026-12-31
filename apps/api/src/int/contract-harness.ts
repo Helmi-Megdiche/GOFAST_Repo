@@ -617,16 +617,24 @@ export async function driverSessionStatus(bearer: string): Promise<number> {
 /**
  * The contract with the one way of signing in that a run uses. Where a route takes the cookie OR a bearer, Schemathesis makes up the one the run
  * does not send, and a made-up bearer wins over a valid cookie: every answer is then 401 and nothing behind the sign-in is checked.
+ * SEC1: and with the 415 that the introduction of the contract gives every route with a body (the body of its 400): Schemathesis sends
+ * bytes that are not UTF-8.
  */
 async function specFor(headers: string[]): Promise<string> {
   const sends = (name: string) => headers.some((h) => h.startsWith(`${name}: `));
-  if (!sends("Cookie") && !sends("Authorization")) return bundledSpecPath();
-  const spec = parse(await readFile(bundledSpecPath(), "utf8")) as {
-    paths: Record<string, Record<string, { security?: Record<string, unknown>[] }>>;
+  type Op = {
+    security?: Record<string, unknown>[];
+    requestBody?: unknown;
+    responses: Record<string, unknown>;
   };
+  const spec = parse(await readFile(bundledSpecPath(), "utf8")) as {
+    paths: Record<string, Record<string, Op>>;
+  };
+  const signsIn = sends("Cookie") || sends("Authorization");
   for (const operation of Object.values(spec.paths).flatMap((path) => Object.values(path))) {
+    if (operation.requestBody) operation.responses["415"] = operation.responses["400"];
     const used = operation.security?.filter((s) => "sessionCookie" in s === sends("Cookie"));
-    if (used?.length) operation.security = used;
+    if (signsIn && used?.length) operation.security = used;
   }
   const file = join(await mkdtemp(join(tmpdir(), "contract-")), "spec.json");
   await writeFile(file, JSON.stringify(spec), { mode: 0o644 });

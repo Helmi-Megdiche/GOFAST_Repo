@@ -62,7 +62,7 @@ export type MultipartLimits = {
   ungated?: ReadonlySet<string>;
   /**
    * RFC 8058: operations with no request body in the contract that a mail provider may still send a multipart form to. It is read within
-   * `maxFieldBytes` and the read deadline, and thrown away. (Nest's own parser takes the urlencoded one, which no route reads.)
+   * `maxFieldBytes` and the read deadline, and thrown away. The same for a urlencoded one, which every other route refuses (415).
    */
   ignoredBody?: ReadonlySet<string>;
 };
@@ -111,6 +111,34 @@ export function dropBody(
     timer.unref();
     raw.once("close", () => clearTimeout(timer));
   }
+}
+
+type Done = (err: Error | null, body?: unknown) => void;
+
+/** SEC1: what the filter turns into a 415: a body the API does not read. */
+export const unsupportedBody = (): Error =>
+  Object.assign(new Error("Unsupported Media Type"), { statusCode: 415 });
+
+/**
+ * SEC1: the parser of every type the API does not read: 415 at the first byte. A request with no body passes whatever type it announces
+ * (Android adds `application/x-www-form-urlencoded` to a POST that has none).
+ */
+export function refuseUnlessEmpty(
+  req: FastifyRequest,
+  payload: NodeJS.ReadableStream,
+  done: Done,
+  deadlineMs: number | undefined,
+): void {
+  let finished = false;
+  const finish = (err: Error | null) => {
+    if (finished) return;
+    finished = true;
+    if (err) dropBody(payload, req.raw, deadlineMs);
+    done(err);
+  };
+  payload.once("data", () => finish(unsupportedBody()));
+  payload.once("end", () => finish(null));
+  payload.once("error", () => finish(unsupportedBody()));
 }
 
 export function registerMultipart(
@@ -217,6 +245,14 @@ export function registerMultipart(
     payload.on("end", () => finish(null));
     payload.on("error", invalid);
   };
+  // SEC1: read only for the operations of `ignoredBody`.
+  fastify.addContentTypeParser(
+    "application/x-www-form-urlencoded",
+    (req: FastifyRequest, payload: NodeJS.ReadableStream, done: Done) =>
+      isIgnored(req)
+        ? drain(req, payload, done)
+        : refuseUnlessEmpty(req, payload, done, limits.readDeadlineMs),
+  );
   fastify.addContentTypeParser(
     "multipart/form-data",
     (
@@ -227,8 +263,7 @@ export function registerMultipart(
       if (isIgnored(req)) return drain(req, payload, done);
       const op = routeOf(req);
       if (!op?.multipart) {
-        const e = Object.assign(new Error("Unsupported Media Type"), { statusCode: 415 });
-        done(e);
+        refuseUnlessEmpty(req, payload, done, limits.readDeadlineMs);
         return;
       }
       const fileFields = op.multipart.fileFields;

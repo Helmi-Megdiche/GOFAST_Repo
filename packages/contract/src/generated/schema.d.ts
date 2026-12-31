@@ -4390,7 +4390,7 @@ export interface paths {
         put?: never;
         /**
          * Send a verification code by SMS
-         * @description R102. The same answer for a known and an unknown phone. The SMS goes through the outbox. Attempts are limited (`TOO_MANY_ATTEMPTS` with `Retry-After`, both for a resend that comes too soon and for too many sends).
+         * @description R102. The same answer for a known and an unknown phone. The SMS goes through the outbox. Attempts are limited (`TOO_MANY_ATTEMPTS` with `Retry-After`, both for a send that comes less than a minute after the last one to this phone, whatever its purpose, and for too many sends).
          */
         post: operations["createPhoneCheck"];
         delete?: never;
@@ -14540,7 +14540,7 @@ export interface components {
         };
     };
     responses: {
-        /** @description 403 ACCESS_DENIED. The role lacks the right. */
+        /** @description 403 ACCESS_DENIED. The role lacks the right, or the request comes from another site. */
         AccessDenied: {
             headers: {
                 [name: string]: unknown;
@@ -16168,6 +16168,7 @@ export interface operations {
                 };
             };
             400: components["responses"]["ValidationFailed"];
+            403: components["responses"]["AccessDenied"];
             409: components["responses"]["StateConflictOrKeyReused"];
             422: components["responses"]["RuleRefused"];
             429: components["responses"]["TooManyAttempts"];
@@ -17381,6 +17382,7 @@ export interface operations {
                 };
             };
             400: components["responses"]["ValidationFailed"];
+            403: components["responses"]["AccessDenied"];
             422: components["responses"]["RuleRefused"];
             429: components["responses"]["TooManyAttempts"];
             500: components["responses"]["InternalError"];
@@ -17468,6 +17470,7 @@ export interface operations {
                 };
             };
             400: components["responses"]["ValidationFailed"];
+            403: components["responses"]["AccessDenied"];
             422: components["responses"]["RuleRefused"];
             429: components["responses"]["TooManyAttempts"];
             500: components["responses"]["InternalError"];

@@ -7,6 +7,7 @@ import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fa
 import { AppModule, type AppOptions } from "./app.module.ts";
 import { MAX_ATTACHMENT_BYTES } from "@fastgo/domain";
 import { errorMessage } from "./http/messages.ts";
+import { registerJsonBodies } from "./http/body.ts";
 import { requestLogHook } from "./http/request-log.ts";
 import { registerMultipart } from "./http/multipart.ts";
 import { keepRawBody } from "./merchants/shopify/raw-body.ts";
@@ -60,7 +61,8 @@ export async function createApp(
         });
       },
     }),
-    { logger: process.env.NODE_ENV === "test" ? false : undefined },
+    // SEC1: the API registers its own body parsers, below.
+    { logger: process.env.NODE_ENV === "test" ? false : undefined, bodyParser: false },
   );
   // FIN-11: the statement import carries up to 700 000 characters of a file, over 1 MiB in Arabic. This one route takes 4 MiB.
   app
@@ -73,6 +75,10 @@ export async function createApp(
       if (route.method === "POST" && route.url === "/v1/shopify/webhooks")
         route.preParsing = keepRawBody;
     });
+  registerJsonBodies(
+    app.getHttpAdapter().getInstance(),
+    options.multipart?.readDeadlineMs ?? PROVISIONAL.multipartReadDeadlineMs,
+  );
   // GH-27: multipart bodies, only on the operations whose contract body is multipart; one file of at most MAX_ATTACHMENT_BYTES
   // (5 MB, FE-06), enforced while reading. A text field: 16 KiB (the longest, a 2 000-character message, is 8 000 bytes of UTF-8).
   registerMultipart(

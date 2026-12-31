@@ -2313,7 +2313,7 @@ describe("GH-27 FE-06: the contact form opens a ticket, behind a self-hosted cap
     ["getCaptchaChallenge", "GET", "/v1/captcha-challenges", "none"],
     ["createContactRequest", "POST", "/v1/contact-requests", "key"],
   ] as const)(
-    "%s: %s %s is a public addition, limited per IP, never 403",
+    "%s: %s %s is a public addition, limited per IP, 403 only for the form sent from another site (SEC1)",
     (id, method, path, replay) => {
       const found = op(id);
       expect([found?.method, found?.path]).toEqual([method, path]);
@@ -2324,7 +2324,7 @@ describe("GH-27 FE-06: the contact form opens a ticket, behind a self-hosted cap
       const responses = Object.keys(found?.op.responses as Json);
       expect(responses).toContain("429");
       expect(responses).not.toContain("401");
-      expect(responses).not.toContain("403");
+      expect(responses.includes("403")).toBe(id === "createContactRequest");
     },
   );
 

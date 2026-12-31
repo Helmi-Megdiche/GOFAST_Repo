@@ -10,7 +10,7 @@ AuthRequired:
     application/json:
       schema: { $ref: "../schemas/error.yaml#/AuthRequiredBody" }
 AccessDenied:
-  description: 403 ACCESS_DENIED. The role lacks the right.
+  description: 403 ACCESS_DENIED. The role lacks the right, or the request comes from another site.
   content:
     application/json:
       schema: { $ref: "../schemas/error.yaml#/AccessDeniedBody" }
