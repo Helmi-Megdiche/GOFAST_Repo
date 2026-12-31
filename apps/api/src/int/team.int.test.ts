@@ -553,6 +553,116 @@ describe("SEC2 PRO-01 R101: a person joins a company by their own yes", () => {
     }
   });
 
+  it("SEC2 PRO-01: a phone invited again after each cancellation still gets 3 SMS in 24 h", async () => {
+    await q("delete from core.outbox");
+    const { admin } = await team();
+    const phone = nextPhone();
+    const sent = [];
+    for (let i = 0; i < 5; i++) {
+      const { account_id } = await invite(admin, { phone });
+      sent.push(...(await smsSent()));
+      expect((await call("DELETE", `/v1/me/team/${account_id}`, admin.cookie)).statusCode).toBe(
+        204,
+      );
+    }
+    expect(sent.map((s) => s.phone)).toEqual([phone, phone, phone]);
+  });
+
+  it("SEC2 PRO-01 R101: an acceptance and a normal sign-up at the same time make one account", async () => {
+    for (let round = 0; round < 4; round++) {
+      const { admin } = await team();
+      const { phone, account_id } = await invite(admin);
+      const join = await prove(phone);
+      const signUp = await prove(phone, "signUp");
+      const answers = await Promise.all([
+        accept(account_id, phone, join),
+        call("POST", "/v1/accounts", undefined, {
+          kind: "customer",
+          name: "Cliente Fictive",
+          phone,
+          phone_check_id: signUp,
+          password: PASSWORD,
+          locale: "fr",
+          terms_accepted: true,
+        }),
+      ]);
+      const said = answers.map((r) => r.body).join(" ");
+      expect(answers.map((r) => r.statusCode).sort(), said).toEqual([201, 422]);
+      expect(codes(answers.find((r) => r.statusCode === 422)!)[3]).toBe("phoneTaken");
+      expect(
+        (await q("select id from core.accounts where phone_e164 = $1", [phone])).rows,
+      ).toHaveLength(1);
+    }
+  });
+
+  /** The active members of a company, as "role" values. */
+  const activeRoles = async (company: string) =>
+    (
+      await q(
+        `select m.role from core.company_members m join core.accounts a on a.id = m.account_id
+          where m.company_id = $1 and m.removed_at is null and a.status = 'active'`,
+        [company],
+      )
+    ).rows.map((r) => r.role as string);
+
+  it("SEC2 PRO-01 EX12 R105: the last member's close ends the invitations of the company and erases the invited people", async () => {
+    const company = await newCompany();
+    const admin = await member(company, "admin");
+    const person = { name: "Invitee Unique", email: "invitee.unique@example.test" };
+    const { phone, account_id } = await invite(admin, person);
+    const other = (await team()).admin;
+    const elsewhere = await invite(other);
+    const proof = await prove(phone);
+    const r = await call("DELETE", "/v1/me", admin.cookie);
+    expect(r.statusCode, r.body).toBe(204);
+    expect(await invitationRows(company)).toMatchObject([
+      { id: account_id, name: null, phone_e164: null, email: null },
+    ]);
+    expect((await invitationRows(company))[0]!.canceled_at).not.toBeNull();
+    // the stored answer of the invite goes too (RV-18)
+    for (const value of [phone, person.name, person.email])
+      expect(
+        (await q("select 1 from core.idempotency_keys where body::text like $1", [`%${value}%`]))
+          .rowCount,
+        value,
+      ).toBe(0);
+    expect((await openInvitations(phone, proof)).json()).toEqual([]);
+    expect((await accept(account_id, phone, proof)).statusCode).toBe(404);
+    expect(await accountOf(phone)).toBeUndefined();
+    expect(await activeRoles(company)).toEqual([]);
+    // another company's stay
+    expect((await listed(other)).map((m) => m.account_id)).toContain(elsewhere.account_id);
+  });
+
+  it("SEC2 PRO-01: a close that is refused, or that leaves an admin, ends no invitation", async () => {
+    const { company, admin, user } = await team();
+    const { account_id } = await invite(admin);
+    expect((await call("DELETE", "/v1/me", admin.cookie)).statusCode).toBe(409);
+    expect((await call("DELETE", "/v1/me", user.cookie)).statusCode).toBe(204);
+    expect(await invitationRows(company)).toMatchObject([{ id: account_id, canceled_at: null }]);
+  });
+
+  it("SEC2 PRO-01 EX12: a close and an acceptance at the same time never leave members without an admin", async () => {
+    for (let round = 0; round < 8; round++) {
+      const company = await newCompany();
+      const admin = await member(company, "admin");
+      const { phone, account_id } = await invite(admin);
+      const proof = await prove(phone);
+      const [closed, joined] = await Promise.all([
+        call("DELETE", "/v1/me", admin.cookie),
+        accept(account_id, phone, proof),
+      ]);
+      const outcome = [closed.statusCode, joined.statusCode];
+      expect([
+        [204, 404],
+        [409, 201],
+      ]).toContainEqual(outcome);
+      expect((await activeRoles(company)).sort()).toEqual(
+        closed.statusCode === 204 ? [] : ["admin", "user"],
+      );
+    }
+  });
+
   it("SEC2 PRO-01 R105: the worker deletes an invitation past its date, and only that one", async () => {
     const { company, admin } = await team();
     const { account_id } = await invite(admin);

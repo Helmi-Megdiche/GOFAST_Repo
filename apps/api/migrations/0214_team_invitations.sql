@@ -2,7 +2,8 @@
 -- holds no phone number. The person proves the phone with a code on the join page, chooses a password, and only then the account is made.
 --
 -- * One live invitation per company and phone. It ends when it is accepted (the row goes), canceled (the row stays without the person's data
---   until its date, so that a repeated call answers the same) or past its date (the worker deletes it).
+--   until its date, so that a repeated call answers the same), past its date (the worker deletes it), or when the last member of the company
+--   closes their account.
 -- * The writers belong to fastgo_account_writer, as those of 0076, with the same lock order: the company's team lock first.
 -- * The invitations of 0076 that nobody ever used become rows here and their accounts are erased as core.remove_member does.
 
@@ -183,6 +184,34 @@ begin
   return v_account;
 end $$;
 
+-- R105, EX12: when the last active member of a company closes their account, the company's live invitations end in the same transaction, as if
+-- canceled: nobody is left to answer for them, and accepting one would make a company with members and no admin. core.close_account holds the
+-- team lock before the account row, so an acceptance running at the same time comes wholly before the close (which then answers lastAdmin when
+-- no admin joined) or after it (and finds no invitation).
+create function core.end_company_invitations() returns trigger
+  language plpgsql security definer set search_path = pg_catalog, core, pg_temp as $$
+declare
+  v_setting text := coalesce(current_setting('app.company_id', true), '');
+  v_company uuid;
+begin
+  for v_company in
+    select gone.company_id from core.company_members gone
+     where gone.account_id = new.id
+       and not exists (select 1 from core.company_members m join core.accounts a on a.id = m.account_id
+                        where m.company_id = gone.company_id and m.removed_at is null and a.status <> 'closed')
+     order by gone.company_id
+  loop
+    -- the stored answers of the invites hold the same data (RV-18); their policy goes by the company of the setting (0076)
+    perform set_config('app.company_id', v_company::text, true);
+    delete from core.idempotency_keys k using core.team_invitations i
+     where k.account_id = v_company::text and i.company_id = v_company and i.canceled_at is null and k.body ->> 'account_id' = i.id::text;
+    update core.team_invitations set name = null, phone_e164 = null, email = null, canceled_at = new.closed_at
+     where company_id = v_company and canceled_at is null;
+  end loop;
+  perform set_config('app.company_id', v_setting, true);
+  return null;
+end $$;
+
 -- The invitation SMS, read by the worker when it sends: nothing for one that is no longer live.
 create function core.sms_team_invitation_payload(p_id uuid, p_at timestamptz) returns jsonb
   language sql stable security definer set search_path = pg_catalog, core, pg_temp as $$
@@ -198,6 +227,9 @@ revoke execute on function core.cancel_team_invitation(uuid, timestamptz) from p
 revoke execute on function core.phone_team_invitations(text, timestamptz) from public;
 revoke execute on function core.accept_team_invitation(uuid, text, text, text, timestamptz) from public;
 revoke execute on function core.sms_team_invitation_payload(uuid, timestamptz) from public;
+revoke execute on function core.end_company_invitations() from public;
+-- The migrator creates the trigger; a trigger function needs no right of the login that fires it.
+grant execute on function core.end_company_invitations() to fastgo_migrator;
 grant execute on function core.company_team_invitations(uuid, timestamptz) to fastgo_app;
 grant execute on function core.invite_member(text, text, text, text, timestamptz, timestamptz) to fastgo_app;
 grant execute on function core.set_team_invitation_role(uuid, text, timestamptz) to fastgo_app;
@@ -208,6 +240,9 @@ grant execute on function core.sms_team_invitation_payload(uuid, timestamptz) to
 
 select set_config('role', 'none', true);
 revoke create on schema core from fastgo_account_writer;
+
+create trigger accounts_end_invitations after update of status on core.accounts
+  for each row when (old.status <> 'closed' and new.status = 'closed') execute function core.end_company_invitations();
 
 -- ---- the invitations made before ----------------------------------------------------------------------------------------------------------
 -- The audit line of the invite says which accounts it made: staff also make merchant accounts nobody has used yet (0095), and those stay.

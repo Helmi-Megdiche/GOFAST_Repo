@@ -458,6 +458,7 @@ describe("definer functions", () => {
       "email_contact_receipt_payload", // FE-06 (0164): the receipt of a contact request, read by the worker
       "email_held_alert", // CLX4 (0159): the worker only
       "email_order_payload", // CLX1 (0082): the confirmation e-mail, read by the worker
+      "end_company_invitations", // SEC2 (0214), R105: a trigger of the account's close
       "end_driver_access", // WA5 (0202)
       "equipment_rows", // GES-07 (0149)
       "erase_chat_messages", // ESP-07 (0157, R105): a trigger of the account's close
@@ -1067,6 +1068,7 @@ describe("definer functions", () => {
           "revoke_member_api_keys",
           "webhook_forget_deliveries", // XA4 (0156): trigger functions too
           "webhooks_forget_company",
+          "end_company_invitations", // SEC2 (0214): a trigger function
         ].includes(f.proname)
       ) {
         expect(f, f.proname).toMatchObject({
@@ -1075,6 +1077,7 @@ describe("definer functions", () => {
             "revoke_member_api_keys",
             "webhook_forget_deliveries",
             "webhooks_forget_company",
+            "end_company_invitations",
           ].includes(f.proname),
           ro: false,
           worker: false,
