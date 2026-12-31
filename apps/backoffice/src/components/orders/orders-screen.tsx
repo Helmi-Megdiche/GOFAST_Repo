@@ -23,6 +23,7 @@ import {
   goNext,
   goPrevious,
   parseOrderFilters,
+  minutesToPromise,
 } from "@/lib/order-filters";
 import { fetchOrders, type Order, type OrdersAnswer } from "@/lib/orders";
 import { canCreateOrder, fetchCatalog } from "@/lib/phone-order";
@@ -35,6 +36,7 @@ import {
 } from "@/lib/order-labels";
 import { canPrintLabels, isLabelPrintable } from "@/lib/parcels";
 import { DateTime, Money, Name } from "../format";
+import { Duration } from "./duration";
 import { useRole } from "./order-actions";
 import { LateMarker, OrderStatusBadge } from "./order-status";
 import { OrderFilterLine } from "./order-filter-line";
@@ -179,8 +181,10 @@ export function OrdersScreen() {
                   <Th className={CELL}>{t("columns.route")}</Th>
                   <Th className={CELL}>{t("columns.offer")}</Th>
                   <Th className={CELL}>{t("columns.payment")}</Th>
+                  <Th className={CELL}>{t("columns.driver")}</Th>
                   <Th className={CELL}>{t("columns.status")}</Th>
                   <Th className={CELL}>{t("columns.created")}</Th>
+                  <Th className={CELL}>{t("columns.delay")}</Th>
                   <Th alignEnd className={CELL}>
                     {t("columns.total")}
                   </Th>
@@ -240,7 +244,7 @@ export function OrdersScreen() {
 }
 
 const TICK_CELL = "@cards:w-px @cards:ps-4 @cards:pe-1";
-/** Tighter than the shared cells, so the ten columns hold at 1440 px with the number on one line. From 480 px only: a card keeps the shared padding. */
+/** Tighter than the shared cells, so the twelve columns hold at 1440 px with the number on one line. From 480 px only: a card keeps the shared padding. */
 const CELL = "@cards:px-2";
 
 /** The header checkbox: every printable order of the page, mixed when only some are ticked. */
@@ -294,6 +298,19 @@ function SelectionBar({
   );
 }
 
+/** BO-03: the time left to the promised time, or how late ("−8 min"), else a dash. */
+function Delay({ order, now }: { order: Order; now: Date }) {
+  const t = useTranslations("backoffice.orders.list.delay");
+  const minutes = minutesToPromise(order, now);
+  if (minutes === null) return "–";
+  const time = () => <Duration minutes={Math.abs(minutes)} />;
+  return minutes < 0 ? (
+    <span className="font-semibold text-danger">{t.rich("late", { time })}</span>
+  ) : (
+    <span>{t.rich("left", { time })}</span>
+  );
+}
+
 function OrderRow({
   order,
   now,
@@ -343,6 +360,9 @@ function OrderRow({
       <Td className={CELL} label={t("columns.payment")}>
         {payments(`${order.payment_mode}.title`)}
       </Td>
+      <Td className={CELL} label={t("columns.driver")}>
+        {order.staff_summary?.driver_name ? <Name>{order.staff_summary.driver_name}</Name> : "–"}
+      </Td>
       <Td className={CELL} label={t("columns.status")}>
         <span className="flex flex-col items-start gap-1">
           <OrderStatusBadge status={order.status} />
@@ -351,6 +371,9 @@ function OrderRow({
       </Td>
       <Td className={CELL} label={t("columns.created")}>
         <DateTime value={order.created_at} />
+      </Td>
+      <Td className={CELL} label={t("columns.delay")}>
+        <Delay order={order} now={now} />
       </Td>
       <Td alignEnd className={CELL} label={t("columns.total")}>
         <Money millimes={order.total_millimes} />

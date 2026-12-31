@@ -12,6 +12,8 @@ import {
   toggleStatus,
   toggleUnassigned,
   withFilters,
+  minutesToPromise,
+  type OrderStatus,
 } from "./order-filters";
 
 // 26c-1 BO-03 DR03: the URL is the source of truth of the list. Pure parser: what the address bar says becomes a query, never the reverse.
@@ -190,5 +192,18 @@ describe("BO-03 the offer, zone and no-driver filters", () => {
     const on = toggleUnassigned(parse("cursor=c1"));
     expect([on.unassigned, on.cursors]).toEqual([true, []]);
     expect(toggleUnassigned(on).unassigned).toBe(false);
+  });
+});
+
+describe("BO-03 the delay of an order in the list", () => {
+  const now = new Date("2026-12-10T12:00:00Z");
+  const at = (status: OrderStatus, eta: string | null) =>
+    minutesToPromise({ status, eta_at: eta }, now);
+  it("is the time left, or the lateness, of an order still going", () => {
+    expect(at("in_transit", "2026-12-10T12:22:30Z")).toBe(22);
+    expect(at("in_transit", "2026-12-10T11:52:00Z")).toBe(-8);
+    expect(at("delivered", "2026-12-10T11:52:00Z")).toBeNull();
+    expect(at("pickup_failed", "2026-12-10T13:00:00Z")).toBeNull();
+    expect(at("received", null)).toBeNull();
   });
 });

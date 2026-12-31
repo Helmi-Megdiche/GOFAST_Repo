@@ -116,6 +116,30 @@ test("DR05 A05 asks for the received orders only, and shows them with Confirm an
   expect(api.calls.find((c) => c.path === "/v1/orders")?.search).toBe("?status=received");
 });
 
+test("R209 BO-05 A05 says why an order waits, since when, and can refuse it", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-10T12:00:00Z"));
+  const items = [
+    listItem({
+      id: ID_B,
+      tracking_number: "FG-7K4M-2QXP",
+      status: "received",
+      created_at: "2026-12-10T10:55:00Z",
+      staff_summary: { driver_name: null, hold_reasons: ["addressUnpinned", "latePayment"] },
+    }),
+  ];
+  await fakeApi(page, {
+    me: me("agent"),
+    orders: { status: 200, body: { items, next_cursor: null } },
+  });
+  await page.goto("/fr/a-confirmer");
+  const row = page.getByRole("row", { name: /FG-7K4M-2QXP/ });
+  await expect(row).toContainText("Adresse sans repère");
+  await expect(row).toContainText("Paiement en retard");
+  await expect(row).toContainText(/1\sh\s05/);
+  await row.getByRole("button", { name: "Refuser la commande FG-7K4M-2QXP" }).click();
+  await expect(page.getByRole("dialog")).toContainText("FG-7K4M-2QXP");
+});
+
 for (const role of DR05_ROLES) {
   test(`DR05 the ${role} opens A05`, async ({ page }) => {
     await fakeApi(page, { me: me(role), orders: queue });

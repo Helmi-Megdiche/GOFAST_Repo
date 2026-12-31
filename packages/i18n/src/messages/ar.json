@@ -2587,7 +2587,9 @@
           "status": "الحالة",
           "created": "تاريخ الإنشاء",
           "total": "المجموع بعد الضريبة",
-          "cod": "عند الاستلام"
+          "cod": "عند الاستلام",
+          "driver": "السائق",
+          "delay": "الأجل"
         },
         "route": "{from} ← {to}",
         "pagination": "صفحات الطلبات",
@@ -2663,7 +2665,12 @@
         "applyDates": "تطبيق",
         "statusOne": "الحالة: {state}",
         "statusSeveral": "الحالة ({count})",
-        "none": "لا توجد طلبات حتى الآن."
+        "none": "لا توجد طلبات حتى الآن.",
+        "duration": "{hours, plural, =0 {<n>{minutes}</n> دق} other {<n>{hours}</n> س <n>{mm}</n>}}",
+        "delay": {
+          "left": "بقي <time></time>",
+          "late": "−<time></time>"
+        }
       },
       "detail": {
         "back": "الطلبات",
@@ -2679,7 +2686,12 @@
         "addressUnconfirmed": "أحد العناوين بلا موقع على الخريطة: يجب أن يتحقق منه وكيل قبل التأكيد.",
         "holdReasons": {
           "latePayment": "على هذا العميل دفعة متأخرة: تحقّق قبل التأكيد.",
-          "repeatedRefusals": "رُفضت مؤخرًا طلبات لهذا العميل عند التسليم: تحقّق قبل التأكيد."
+          "repeatedRefusals": "رُفضت مؤخرًا طلبات لهذا العميل عند التسليم: تحقّق قبل التأكيد.",
+          "phoneUnverified": "لم يكن هاتف العميل مؤكَّدًا عند الطلب: تحقّق قبل التأكيد.",
+          "addressUnpinned": "كان أحد العنوانين دون علامة على الخريطة عند الطلب: تحقّق قبل التأكيد.",
+          "amountAboveLimit": "المجموع يتجاوز المبلغ الذي يؤكَّد آليًا: تحقّق قبل التأكيد.",
+          "autoConfirmOff": "التأكيد الآلي غير مفعّل: يؤكّد أحد الأعوان.",
+          "priceMissing": "أحد سطور السعر دون مبلغ: تحقّق قبل التأكيد."
         },
         "canceled": "أُلغي في <date></date>",
         "cancelFee": {
@@ -2888,7 +2900,20 @@
         "openLabel": "عرض الطلب {code}",
         "confirmLabel": "تأكيد الطلب {code}",
         "confirmShort": "تأكيد",
-        "order": "الأحدث أولاً."
+        "order": "الأحدث أولاً.",
+        "why": "سبب وجوده هنا",
+        "waiting": "الانتظار",
+        "refuse": "رفض",
+        "refuseLabel": "رفض الطلب {code}",
+        "reasons": {
+          "latePayment": "دفعة متأخرة",
+          "repeatedRefusals": "حالات رفض حديثة",
+          "phoneUnverified": "هاتف غير مؤكَّد",
+          "addressUnpinned": "عنوان دون علامة على الخريطة",
+          "amountAboveLimit": "مبلغ مرتفع",
+          "autoConfirmOff": "التأكيد الآلي معطّل",
+          "priceMissing": "السعر غير مكتمل"
+        }
       },
       "phoneOrder": {
         "title": "طلب عبر الهاتف",

@@ -4264,7 +4264,12 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.detail.freightPayers.recipient` | المستلم | Le destinataire | [ ] |
 | `backoffice.orders.detail.freightPayers.sender` | المرسل | L'expéditeur | [ ] |
 | `backoffice.orders.detail.history` | السجل | Historique | [ ] |
+| `backoffice.orders.detail.holdReasons.addressUnpinned` | كان أحد العنوانين دون علامة على الخريطة عند الطلب: تحقّق قبل التأكيد. | Une adresse n'avait pas de repère sur la carte à la commande : vérifiez avant de confirmer. | [ ] |
+| `backoffice.orders.detail.holdReasons.amountAboveLimit` | المجموع يتجاوز المبلغ الذي يؤكَّد آليًا: تحقّق قبل التأكيد. | Le total dépasse le montant confirmé automatiquement : vérifiez avant de confirmer. | [ ] |
+| `backoffice.orders.detail.holdReasons.autoConfirmOff` | التأكيد الآلي غير مفعّل: يؤكّد أحد الأعوان. | La confirmation automatique n'est pas activée : un agent confirme. | [ ] |
 | `backoffice.orders.detail.holdReasons.latePayment` | على هذا العميل دفعة متأخرة: تحقّق قبل التأكيد. | Ce client a un paiement en retard : vérifiez avant de confirmer. | [ ] |
+| `backoffice.orders.detail.holdReasons.phoneUnverified` | لم يكن هاتف العميل مؤكَّدًا عند الطلب: تحقّق قبل التأكيد. | Le téléphone du client n'était pas vérifié à la commande : vérifiez avant de confirmer. | [ ] |
+| `backoffice.orders.detail.holdReasons.priceMissing` | أحد سطور السعر دون مبلغ: تحقّق قبل التأكيد. | Une ligne du prix n'a pas de montant : vérifiez avant de confirmer. | [ ] |
 | `backoffice.orders.detail.holdReasons.repeatedRefusals` | رُفضت مؤخرًا طلبات لهذا العميل عند التسليم: تحقّق قبل التأكيد. | Des commandes de ce client ont été refusées à la livraison récemment : vérifiez avant de confirmer. | [ ] |
 | `backoffice.orders.detail.labels` | الملصقات | Étiquettes | [ ] |
 | `backoffice.orders.detail.lineNotConfirmed` | قيد التأكيد | À confirmer | [ ] |
@@ -4412,6 +4417,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.list.columns.cod` | عند الاستلام | Contre-remb. | [ ] |
 | `backoffice.orders.list.columns.code` | الرقم | Numéro | [ ] |
 | `backoffice.orders.list.columns.created` | تاريخ الإنشاء | Créée le | [ ] |
+| `backoffice.orders.list.columns.delay` | الأجل | Délai | [ ] |
+| `backoffice.orders.list.columns.driver` | السائق | Livreur | [ ] |
 | `backoffice.orders.list.columns.offer` | العرض | Offre | [ ] |
 | `backoffice.orders.list.columns.payment` | الدفع | Règlement | [ ] |
 | `backoffice.orders.list.columns.route` | المسار | Trajet | [ ] |
@@ -4422,6 +4429,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.list.datesFrom` | منذ <date></date> | Depuis le <date></date> | [ ] |
 | `backoffice.orders.list.datesRange` | <from></from> – <to></to> | <from></from> – <to></to> | [ ] |
 | `backoffice.orders.list.datesTo` | إلى <date></date> | Jusqu'au <date></date> | [ ] |
+| `backoffice.orders.list.delay.late` | −<time></time> | −<time></time> | [ ] |
+| `backoffice.orders.list.delay.left` | بقي <time></time> | <time></time> restantes | [ ] |
+| `backoffice.orders.list.duration` | {hours, plural, =0 {<n>{minutes}</n> دق} other {<n>{hours}</n> س <n>{mm}</n>}} | {hours, plural, =0 {<n>{minutes}</n> min} other {<n>{hours}</n> h <n>{mm}</n>}} | [ ] |
 | `backoffice.orders.list.empty` | لا يوجد أي طلب يطابق هذه المعايير. | Aucune commande ne correspond à ces filtres. | [ ] |
 | `backoffice.orders.list.error` | تعذّر تحميل الطلبات. | Impossible de charger les commandes. | [ ] |
 | `backoffice.orders.list.export.busy` | جارٍ التصدير… | Export en cours… | [ ] |
@@ -4594,6 +4604,17 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.toConfirm.open` | عرض | Voir | [ ] |
 | `backoffice.orders.toConfirm.openLabel` | عرض الطلب {code} | Voir la commande {code} | [ ] |
 | `backoffice.orders.toConfirm.order` | الأحدث أولاً. | Les plus récentes d'abord. | [ ] |
+| `backoffice.orders.toConfirm.reasons.addressUnpinned` | عنوان دون علامة على الخريطة | Adresse sans repère | [ ] |
+| `backoffice.orders.toConfirm.reasons.amountAboveLimit` | مبلغ مرتفع | Montant élevé | [ ] |
+| `backoffice.orders.toConfirm.reasons.autoConfirmOff` | التأكيد الآلي معطّل | Confirmation automatique désactivée | [ ] |
+| `backoffice.orders.toConfirm.reasons.latePayment` | دفعة متأخرة | Paiement en retard | [ ] |
+| `backoffice.orders.toConfirm.reasons.phoneUnverified` | هاتف غير مؤكَّد | Téléphone non vérifié | [ ] |
+| `backoffice.orders.toConfirm.reasons.priceMissing` | السعر غير مكتمل | Prix incomplet | [ ] |
+| `backoffice.orders.toConfirm.reasons.repeatedRefusals` | حالات رفض حديثة | Refus récents | [ ] |
+| `backoffice.orders.toConfirm.refuse` | رفض | Refuser | [ ] |
+| `backoffice.orders.toConfirm.refuseLabel` | رفض الطلب {code} | Refuser la commande {code} | [ ] |
+| `backoffice.orders.toConfirm.waiting` | الانتظار | Attente | [ ] |
+| `backoffice.orders.toConfirm.why` | سبب وجوده هنا | Pourquoi ici | [ ] |
 | `backoffice.parcels.action.arrived` | وصل إلى المستودع | Arrivé au dépôt | [ ] |
 | `backoffice.parcels.action.assigned` | التوصيل جار مع <name></name> | Livraison en cours avec <name></name> | [ ] |
 | `backoffice.parcels.action.busy` | جار الإرسال… | Envoi… | [ ] |

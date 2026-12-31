@@ -2587,7 +2587,9 @@
           "status": "Statut",
           "created": "Créée le",
           "total": "Total TTC",
-          "cod": "Contre-remb."
+          "cod": "Contre-remb.",
+          "driver": "Livreur",
+          "delay": "Délai"
         },
         "route": "{from} → {to}",
         "pagination": "Pages des commandes",
@@ -2663,7 +2665,12 @@
         "applyDates": "Appliquer",
         "statusOne": "Statut : {state}",
         "statusSeveral": "Statut ({count})",
-        "none": "Aucune commande pour le moment."
+        "none": "Aucune commande pour le moment.",
+        "duration": "{hours, plural, =0 {<n>{minutes}</n> min} other {<n>{hours}</n> h <n>{mm}</n>}}",
+        "delay": {
+          "left": "<time></time> restantes",
+          "late": "−<time></time>"
+        }
       },
       "detail": {
         "back": "Commandes",
@@ -2679,7 +2686,12 @@
         "addressUnconfirmed": "Une adresse n'a pas de repère sur la carte : un agent doit la vérifier avant la confirmation.",
         "holdReasons": {
           "latePayment": "Ce client a un paiement en retard : vérifiez avant de confirmer.",
-          "repeatedRefusals": "Des commandes de ce client ont été refusées à la livraison récemment : vérifiez avant de confirmer."
+          "repeatedRefusals": "Des commandes de ce client ont été refusées à la livraison récemment : vérifiez avant de confirmer.",
+          "phoneUnverified": "Le téléphone du client n'était pas vérifié à la commande : vérifiez avant de confirmer.",
+          "addressUnpinned": "Une adresse n'avait pas de repère sur la carte à la commande : vérifiez avant de confirmer.",
+          "amountAboveLimit": "Le total dépasse le montant confirmé automatiquement : vérifiez avant de confirmer.",
+          "autoConfirmOff": "La confirmation automatique n'est pas activée : un agent confirme.",
+          "priceMissing": "Une ligne du prix n'a pas de montant : vérifiez avant de confirmer."
         },
         "canceled": "Annulée le <date></date>",
         "cancelFee": {
@@ -2888,7 +2900,20 @@
         "openLabel": "Voir la commande {code}",
         "confirmLabel": "Confirmer la commande {code}",
         "confirmShort": "Confirmer",
-        "order": "Les plus récentes d'abord."
+        "order": "Les plus récentes d'abord.",
+        "why": "Pourquoi ici",
+        "waiting": "Attente",
+        "refuse": "Refuser",
+        "refuseLabel": "Refuser la commande {code}",
+        "reasons": {
+          "latePayment": "Paiement en retard",
+          "repeatedRefusals": "Refus récents",
+          "phoneUnverified": "Téléphone non vérifié",
+          "addressUnpinned": "Adresse sans repère",
+          "amountAboveLimit": "Montant élevé",
+          "autoConfirmOff": "Confirmation automatique désactivée",
+          "priceMissing": "Prix incomplet"
+        }
       },
       "phoneOrder": {
         "title": "Commande par téléphone",

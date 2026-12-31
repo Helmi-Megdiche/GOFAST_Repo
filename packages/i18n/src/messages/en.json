@@ -2587,7 +2587,9 @@
           "status": "Status",
           "created": "Created",
           "total": "Total incl. VAT",
-          "cod": "COD"
+          "cod": "COD",
+          "driver": "Driver",
+          "delay": "Time"
         },
         "route": "{from} → {to}",
         "pagination": "Order pages",
@@ -2663,7 +2665,12 @@
         "applyDates": "Apply",
         "statusOne": "Status: {state}",
         "statusSeveral": "Status ({count})",
-        "none": "No order yet."
+        "none": "No order yet.",
+        "duration": "{hours, plural, =0 {<n>{minutes}</n> min} other {<n>{hours}</n> h <n>{mm}</n>}}",
+        "delay": {
+          "left": "<time></time> left",
+          "late": "−<time></time>"
+        }
       },
       "detail": {
         "back": "Orders",
@@ -2679,7 +2686,12 @@
         "addressUnconfirmed": "An address has no pin on the map: an agent must check it before confirmation.",
         "holdReasons": {
           "latePayment": "This customer has a late payment: check before confirming.",
-          "repeatedRefusals": "Some of this customer's orders were refused at delivery recently: check before confirming."
+          "repeatedRefusals": "Some of this customer's orders were refused at delivery recently: check before confirming.",
+          "phoneUnverified": "The customer's phone was not verified when ordering: check before confirming.",
+          "addressUnpinned": "An address had no pin on the map when ordering: check before confirming.",
+          "amountAboveLimit": "The total is above the amount confirmed automatically: check before confirming.",
+          "autoConfirmOff": "Automatic confirmation is not on: an agent confirms.",
+          "priceMissing": "A line of the price has no amount: check before confirming."
         },
         "canceled": "Canceled on <date></date>",
         "cancelFee": {
@@ -2888,7 +2900,20 @@
         "openLabel": "View order {code}",
         "confirmLabel": "Confirm order {code}",
         "confirmShort": "Confirm",
-        "order": "Newest first."
+        "order": "Newest first.",
+        "why": "Why here",
+        "waiting": "Waiting",
+        "refuse": "Refuse",
+        "refuseLabel": "Refuse order {code}",
+        "reasons": {
+          "latePayment": "Late payment",
+          "repeatedRefusals": "Recent refusals",
+          "phoneUnverified": "Phone not verified",
+          "addressUnpinned": "Address without a pin",
+          "amountAboveLimit": "High amount",
+          "autoConfirmOff": "Automatic confirmation off",
+          "priceMissing": "Incomplete price"
+        }
       },
       "phoneOrder": {
         "title": "Phone order",
