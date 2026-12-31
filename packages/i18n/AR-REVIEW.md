@@ -710,6 +710,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.alerts.group.openList` | فتح القائمة | Ouvrir la liste | [ ] |
 | `backoffice.alerts.group.openListFor` | فتح القائمة: {text} | Ouvrir la liste : {text} | [ ] |
 | `backoffice.alerts.group.openOf` | {open} للمعالجة من أصل {count} | {open} à traiter sur {count} | [ ] |
+| `backoffice.alerts.group.reason.accountCodesHeld` | {count, plural, zero {لا رموز معلّقة لحسابات موجودة} one {رموز SMS لحسابات موجودة تنتظر الإرسال} two {إشعاران برموز SMS لحسابات موجودة تنتظر الإرسال} few {إشعارات برموز SMS لحسابات موجودة تنتظر الإرسال} many {إشعارًا برموز SMS لحسابات موجودة تنتظر الإرسال} other {إشعار برموز SMS لحسابات موجودة تنتظر الإرسال}} | {count, plural, one {Codes SMS de comptes existants en attente d'envoi} other {Signalements : codes SMS de comptes existants en attente d'envoi}} | [ ] |
 | `backoffice.alerts.group.reason.agentValidationRequested` | {count, plural, zero {لا تسليمات تنتظر مصادقتك} one {سائق ينتظر مصادقتك} two {تسليمان ينتظران مصادقتك} few {تسليمات تنتظر مصادقتك} many {تسليمًا ينتظر مصادقتك} other {تسليم ينتظر مصادقتك}} | {count, plural, one {Livreur en attente de votre validation} other {Livraisons en attente de votre validation}} | [ ] |
 | `backoffice.alerts.group.reason.attemptsExhausted` | {count, plural, zero {لا محاولات أخيرة فاشلة} one {آخر محاولة توصيل فشلت ويجب تقرير الإرجاع} two {محاولتان أخيرتان فشلتا ويجب تقرير الإرجاع} few {محاولات توصيل أخيرة فشلت ويجب تقرير الإرجاع} many {محاولة توصيل أخيرة فشلت ويجب تقرير الإرجاع} other {محاولة توصيل أخيرة فشلت ويجب تقرير الإرجاع}} | {count, plural, one {Dernier essai de livraison échoué, retour à décider} other {Derniers essais de livraison échoués, retours à décider}} | [ ] |
 | `backoffice.alerts.group.reason.cashCeiling` | {count, plural, zero {لا أسقف نقد بلغت حدها} one {سقف نقد بلغ حده} two {سقفا نقد بلغا حدهما} few {أسقف نقد بلغت حدها} many {سقف نقد بلغ حده} other {سقف نقد بلغ حده}} | {count, plural, one {Plafond d'espèces atteint} other {Plafonds d'espèces atteints}} | [ ] |
@@ -752,6 +753,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.alerts.handleFor` | تحديد كمعالج: {text} | Marquer comme traitée : {text} | [ ] |
 | `backoffice.alerts.handledBy` | تمت معالجته من قبل <name></name>، <time></time> | Traitée par <name></name>, <time></time> | [ ] |
 | `backoffice.alerts.kindLabel` | نوع التنبيه | Type d'alerte | [ ] |
+| `backoffice.alerts.kinds.accountCodesHeld` | رموز الحسابات قيد الانتظار | Codes des comptes en attente | [ ] |
 | `backoffice.alerts.kinds.agentValidationRequested` | طلب تأكيد | Validation demandée | [ ] |
 | `backoffice.alerts.kinds.attemptsExhausted` | فشل آخر محاولة | Dernier essai échoué | [ ] |
 | `backoffice.alerts.kinds.cashCeiling` | بلوغ سقف النقد | Plafond d'espèces atteint | [ ] |
@@ -6129,6 +6131,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.settings.units.time` | <n></n> | <n></n> | [ ] |
 | `backoffice.settings.waiting` | طلب قيد الانتظار: <value></value> | Demande en attente : <value></value> | [ ] |
 | `backoffice.shell.alerts.dismissFor` | إغلاق التنبيه: {text} | Fermer l'alerte : {text} | [ ] |
+| `backoffice.shell.alerts.kind.accountCodesHeld` | رموز SMS موجهة إلى حسابات موجودة في الانتظار: تم بلوغ حد الإرسال اليومي | Des codes SMS destinés à des comptes existants attendent : limite d'envoi du jour atteinte | [ ] |
 | `backoffice.shell.alerts.kind.agentValidationRequested` | الطلب <n></n>: السائق ينتظر تأكيدك | Commande <n></n> : le livreur attend votre validation | [ ] |
 | `backoffice.shell.alerts.kind.attemptsExhausted` | الطلب <n></n>: فشلت آخر محاولة تسليم، يجب اتخاذ قرار الإرجاع | Commande <n></n> : dernier essai de livraison échoué, retour à décider | [ ] |
 | `backoffice.shell.alerts.kind.cashCeiling` | وصل أحد السائقين إلى سقف النقد | Un livreur a atteint son plafond d'espèces | [ ] |

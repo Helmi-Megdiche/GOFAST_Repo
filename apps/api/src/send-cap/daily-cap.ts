@@ -32,7 +32,7 @@ export type CapRules<Kind extends string> = {
   quiet: readonly Kind[];
   /** How long nothing is tried after a failure (ms), as `PROVISIONAL.emailPause` says it. */
   pause: { refusedMs: number; firstMs: number; maxMs: number };
-  /** `accountCodes`: a full limit for the kinds of `reserve`, told apart from the other kinds (`quota`). */
+  /** `accountCodes`: a full limit, ours or the provider's, for the kinds of `reserve`, told apart from the other kinds (`quota`). */
   alert: (reason: "quota" | "accountCodes" | "refused" | "down", at: string) => SQL;
   /** What a full share throws. */
   full: () => MailHeldError;
@@ -49,6 +49,8 @@ export class DailyCap<Kind extends string> {
   /** A code lives 5 minutes: it waits a shorter pause, and its try tells whether the provider is back. */
   private codePausedUntil = 0;
   private failures = 0;
+  /** Whether the pause is because the provider's quota is used up. */
+  private quotaPause = false;
 
   constructor(
     private readonly db: Db,
@@ -59,7 +61,10 @@ export class DailyCap<Kind extends string> {
 
   async deliver(kind: Kind, send: () => Promise<void>): Promise<void> {
     const startedAt = this.now().getTime();
-    if (this.paused(kind, startedAt)) throw new MailHeldError(`${this.rules.name} paused`);
+    if (this.paused(kind, startedAt)) {
+      await this.reserveAlert(kind);
+      throw new MailHeldError(`${this.rules.name} paused`);
+    }
     // a claim that fails left nothing either: an error of unknown outcome would give a reminder up for good (FIN-07)
     const id = await this.claim(kind).catch((error: unknown) => {
       this.report("claim", error);
@@ -78,8 +83,12 @@ export class DailyCap<Kind extends string> {
       const { firstMs, maxMs, refusedMs } = this.rules.pause;
       if (error instanceof ProviderRefusal && error.reason !== "busy") {
         this.pause(refusedMs);
-        await this.alert(error.reason);
+        this.quotaPause = error.reason === "quota";
+        // SEC1: a used-up quota holds the kinds of `reserve` like our own limit does. `refused`, and `down` below, keep one alert a day for
+        // all kinds: nothing leaves at all then, so there is nothing to tell apart.
+        await this.alert(this.quotaPause ? this.fullReason(kind) : error.reason);
       } else if (error instanceof ProviderRefusal || !(error instanceof NotSentError)) {
+        this.quotaPause = false;
         // the failures of one moment, or a code tried during the pause, make it no longer
         if (startedAt < this.pausedUntil) this.pause(firstMs, true);
         else {
@@ -91,6 +100,7 @@ export class DailyCap<Kind extends string> {
       throw error;
     }
     this.failures = 0;
+    this.quotaPause = false;
     this.pausedUntil = 0;
     this.codePausedUntil = 0;
   }
@@ -179,7 +189,16 @@ export class DailyCap<Kind extends string> {
   private async quotaAlert(kind: Kind): Promise<void> {
     // FE-06, BO-18: such a kind must not raise the day's one alert, nor use it up before a real one
     if (this.rules.quiet.includes(kind)) return;
-    await this.alert(this.rules.reserve?.for.includes(kind) ? "accountCodes" : "quota");
+    await this.alert(this.fullReason(kind));
+  }
+
+  private fullReason(kind: Kind): "quota" | "accountCodes" {
+    return this.rules.reserve?.for.includes(kind) ? "accountCodes" : "quota";
+  }
+
+  /** A send of a kind of `reserve` that the provider's used-up quota holds without a try. */
+  private async reserveAlert(kind: Kind): Promise<void> {
+    if (this.quotaPause && this.rules.reserve?.for.includes(kind)) await this.alert("accountCodes");
   }
 
   /** The two below never hide the error of the send: a failure here is one line with the database's code. */

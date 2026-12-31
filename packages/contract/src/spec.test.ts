@@ -4676,6 +4676,7 @@ describe("LIVE2: the events of the back office on /v1/live (BO-05, BO-06, R303, 
       ["pickupToCheck", "R407", "logistics"],
       ["emailsHeld", "R904", "operations"],
       ["smsHeld", "R904", "operations"],
+      ["accountCodesHeld", "R904", "operations"],
     ];
     expect(pairs.map((p) => p[0]).sort()).toEqual(
       [...(schemas.StaffAlertKind?.enum as string[])].sort(),

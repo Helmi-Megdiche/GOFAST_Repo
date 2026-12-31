@@ -18,7 +18,7 @@ const count = async () => Number((await q("select count(*) n from core.sms_sends
 const alerts = async () =>
   (
     await q(
-      "select rule, recipient_role, entity, details, dedupe_key from gestion.staff_alerts where kind = 'smsHeld' order by created_at",
+      "select kind, rule, recipient_role, entity, details, dedupe_key from gestion.staff_alerts where kind in ('smsHeld', 'accountCodesHeld') order by created_at, dedupe_key desc",
     )
   ).rows;
 
@@ -77,7 +77,7 @@ const queueCode = async (ageSeconds = 0) =>
   (
     await q(
       `insert into core.outbox (topic, payload, created_at)
-         values ('sms.code', jsonb_build_object('phone', $1::text, 'code', '000000'), now() - make_interval(secs => $2)) returning id`,
+         values ('sms.code', jsonb_build_object('phone', $1::text, 'code', '000000', 'purpose', 'reset'), now() - make_interval(secs => $2)) returning id`,
       [PHONE, ageSeconds],
     )
   ).rows[0].id as string;
@@ -214,6 +214,19 @@ describe("#733: the daily ceiling of SMS", () => {
     ).toBe(7);
   });
 
+  it("SEC1 R102: a purpose the worker does not know, or none, never counts as a code to an account", async () => {
+    const r = rig(100);
+    for (const purpose of ["somethingNew", "toString", null]) {
+      await q(
+        `insert into core.outbox (topic, payload)
+           values ('sms.code', jsonb_strip_nulls(jsonb_build_object('phone', $1::text, 'code', '000000', 'purpose', $2::text)))`,
+        [PHONE, purpose],
+      );
+      await runSmsOutbox(worker, r.capped);
+    }
+    expect(r.state.sent).toEqual(["newPhoneCode", "newPhoneCode", "newPhoneCode"]);
+  });
+
   it("two senders at once never pass the limit", async () => {
     const a = rig(6);
     const b = rig(6, other);
@@ -233,6 +246,7 @@ describe("#733: the daily ceiling of SMS", () => {
     await r.capped.room("notice");
     expect(await alerts()).toEqual([
       {
+        kind: "smsHeld",
         rule: "R904",
         recipient_role: "operations",
         entity: "sms",
@@ -256,11 +270,54 @@ describe("#733: the daily ceiling of SMS", () => {
     expect(await keys()).toEqual([quota]);
     for (let i = 0; i < 2; i++) expect(await r.send("code")).toBeInstanceOf(SmsCapError);
     expect(await keys()).toEqual([quota, codes]);
-    // and alone
+    // and alone, under a kind of its own
     await q("delete from gestion.staff_alerts");
     expect(await r.capped.room("code")).toBe(false);
-    expect(await keys()).toEqual([codes]);
+    expect(await alerts()).toEqual([
+      {
+        kind: "accountCodesHeld",
+        rule: "R904",
+        recipient_role: "operations",
+        entity: "sms",
+        details: { reason: "accountCodes" },
+        dedupe_key: codes,
+      },
+    ]);
   });
+
+  it("SEC1 R102: the same when the provider's own quota holds them, before and during the pause", async () => {
+    const reasons = async () => (await alerts()).map((a) => a.details.reason);
+    const r = rig(10);
+    for (let i = 0; i < 7; i++) await r.send("newPhoneCode");
+    expect(await reasons()).toEqual(["quota"]);
+    r.state.fail = new ProviderRefusal("quota");
+    expect(await r.send("code")).toBe(r.state.fail);
+    expect(await reasons()).toEqual(["quota", "accountCodes"]);
+    // a notice finds the quota used up; the code held by the pause that follows tells too, without a try
+    await q("delete from gestion.staff_alerts");
+    const other = rig(10);
+    other.state.fail = r.state.fail;
+    expect(await other.send("notice")).toBe(other.state.fail);
+    expect(await reasons()).toEqual(["quota"]);
+    expect(await other.send("newPhoneCode")).toBeInstanceOf(Error);
+    expect(await reasons()).toEqual(["quota"]);
+    expect(await other.send("code")).toBeInstanceOf(Error);
+    expect(await reasons()).toEqual(["quota", "accountCodes"]);
+    expect(other.state.sent).toEqual([]);
+  });
+
+  it.each(["refused", "down"] as const)(
+    "SEC1 R904: a provider that takes nothing (%s) keeps its one alert a day, account codes included",
+    async (reason) => {
+      const r = rig(10);
+      r.state.fail = reason === "refused" ? new ProviderRefusal("refused") : new Error("timeout");
+      for (let i = 0; i < 8; i++) {
+        await r.send(i % 2 ? "notice" : "code");
+        r.state.at += 16 * 60_000;
+      }
+      expect((await alerts()).map((a) => a.details.reason)).toEqual([reason]);
+    },
+  );
 
   it("a message that certainly did not leave gives its place back; an unknown outcome keeps it", async () => {
     const r = rig(6);
