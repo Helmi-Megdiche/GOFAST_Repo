@@ -208,7 +208,7 @@ async function suspendedIn(tx: Tx, owner: CustomerOwner): Promise<boolean> {
   return (r.rows as Raw[])[0]?.suspended_at != null;
 }
 
-/** SEC3: `core.new_account_facts` (0216), inside a transaction that already acts (nobody, for a guest). */
+/** SEC3: `core.new_account_facts` (0215), inside a transaction that already acts (nobody, for a guest). */
 async function newAccountFactsIn(tx: Tx, who: NewAccountWho, at: Date): Promise<NewAccountFacts> {
   const since = new Date(at.getTime() - PROVISIONAL.newAccounts.windowMs).toISOString();
   const r = await tx.execute(

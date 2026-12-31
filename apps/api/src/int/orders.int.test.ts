@@ -524,7 +524,7 @@ describe("definer functions", () => {
       "move_parcel",
       "move_parcel_apply", // GH-38 SUI-04 (0058): the shared SQL of the staff return and the R503 return, internal
       "name_customer_from_order", // APP-01 (0158): the first order names a nameless private account, fastgo_account_writer
-      "new_account_facts", // SEC3 (0216): R104, what the order path knows of an account that is not known yet, owned by fastgo_order_writer
+      "new_account_facts", // SEC3 (0215): R104, what the order path knows of an account that is not known yet, owned by fastgo_order_writer
       "offer_consents_record", // BO-18 (0195): the trigger of core.accounts, owned by fastgo_account_writer
       "offer_due", // BO-15 (0132): internal
       "offer_next_driver", // BO-15 (0132): internal, the offer the server makes
@@ -1388,7 +1388,7 @@ describe("definer functions", () => {
         "push_enqueue",
         "push_forget_closed",
         "push_payload",
-        "new_account_facts", // SEC3 (0216)
+        "new_account_facts", // SEC3 (0215)
         "webhook_enqueue_status", // XA4 (0156): the trigger functions
         "webhook_enqueue_test",
         "webhook_enqueue_weight_price",

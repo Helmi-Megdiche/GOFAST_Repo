@@ -10,7 +10,7 @@ import type { KeyHolder, PartnerKeyPort } from "./partner-keys.ts";
 
 type Raw = Record<string, unknown>;
 
-/** What 0152 and 0216 raise: a live key without an approved contract and the limit of working keys (422), P0002 and 42501. */
+/** What 0152 and 0215 raise: a live key without an approved contract and the limit of working keys (422), P0002 and 42501. */
 const keyErrorOf = (error: unknown): ApiError | undefined => {
   const hint = pgHint(error);
   if (pgCode(error) === "55000" && hint === "contractRequired")

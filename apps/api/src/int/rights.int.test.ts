@@ -1539,7 +1539,7 @@ const STAFF_AUTH: Record<string, Rights> = {
 // GH-22: the owner of record_order_created and sms_tracking_payload. It writes the history of a new order and reads
 // what the SMS needs; nothing else (no price, no address, no name).
 const ORDER_WRITER: Record<string, Rights> = {
-  // SEC3 (0216): the order path and the live webhooks ask whether the company has an approved contract (R104); no other column.
+  // SEC3 (0215): the order path and the live webhooks ask whether the company has an approved contract (R104); no other column.
   "core.contracts": { c: { SELECT: ["company_id", "status"] } },
   // XA4 (0156): the two enqueue triggers. The UPDATE of one column is what `for key share` asks.
   "core.webhooks": { c: { SELECT: ["company_id", "id", "mode"] } },
