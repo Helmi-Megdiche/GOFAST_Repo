@@ -8934,13 +8934,15 @@ native-speaker review before release (CLAUDE.md).
 | `orders.list.loading` | جارٍ تحميل طلباتك… | Chargement de vos commandes… | [ ] |
 | `orders.list.monthLabel` | الشهر | Mois | [ ] |
 | `orders.list.next` | الصفحة التالية | Page suivante | [ ] |
-| `orders.list.noFailedDelivery` | لا توجد تسليمات متعذّرة تنتظر قرارًا. | Aucune livraison ratée n'attend de décision. | [ ] |
+| `orders.list.noFailedDelivery` | لا توجد محاولات تسليم فاشلة حاليًا. | Aucune livraison ratée en cours. | [ ] |
 | `orders.list.noResults` | لا يوجد طلب يطابق بحثك. | Aucune commande ne correspond à votre recherche. | [ ] |
+| `orders.list.noneHere` | لا توجد طلبات هنا. | Aucune commande ici. | [ ] |
 | `orders.list.order` | اطلب توصيلة | Commander | [ ] |
 | `orders.list.page` | الصفحة {page} من {pages} | Page {page} sur {pages} | [ ] |
 | `orders.list.pagination` | صفحات الطلبات | Pages des commandes | [ ] |
 | `orders.list.previous` | الصفحة السابقة | Page précédente | [ ] |
 | `orders.list.searchLabel` | الرقم أو المستلم | Numéro ou destinataire | [ ] |
+| `orders.list.searchPlaceholder` | الرقم أو الاسم | N° ou nom | [ ] |
 | `orders.list.searchSubmit` | بحث | Rechercher | [ ] |
 | `orders.list.title` | طلباتي | Mes commandes | [ ] |
 | `orders.list.track` | تتبّع | Suivre | [ ] |

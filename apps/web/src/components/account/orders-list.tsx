@@ -145,7 +145,7 @@ export function OrdersList({ space }: { space: OrderSpace }) {
               name="q"
               type="search"
               defaultValue={query.q}
-              placeholder={t("searchLabel")}
+              placeholder={t("searchPlaceholder")}
               autoComplete="off"
               aria-describedby={merchant ? hintId : undefined}
               maxLength={60}
@@ -335,7 +335,8 @@ function Results({
       </Card>
     );
   }
-  if (page.total === 0) return <Alert tone="info">{t("noResults")}</Alert>;
+  if (page.total === 0)
+    return <Alert tone="info">{t(searched ? "noResults" : "noneHere")}</Alert>;
 
   if (phone)
     return (

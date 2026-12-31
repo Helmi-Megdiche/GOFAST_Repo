@@ -1629,14 +1629,16 @@
       "emptyText": "Vos commandes apparaîtront ici.",
       "order": "Commander",
       "noResults": "Aucune commande ne correspond à votre recherche.",
-      "noFailedDelivery": "Aucune livraison ratée n'attend de décision.",
+      "noFailedDelivery": "Aucune livraison ratée en cours.",
       "error": {
         "title": "Impossible de charger vos commandes.",
         "retry": "Réessayer"
       },
       "loading": "Chargement de vos commandes…",
       "viewOf": "Détail de la commande {code}",
-      "trackOf": "Suivre la commande {code}"
+      "trackOf": "Suivre la commande {code}",
+      "searchPlaceholder": "N° ou nom",
+      "noneHere": "Aucune commande ici."
     },
     "detail": {
       "title": "Ma commande",

@@ -952,7 +952,7 @@ test("P01 R503: the alert leads to the orders concerned", async ({ page }) => {
 test("R503: no failed delivery waiting says so, not to choose another month", async ({ page }) => {
   await fakeApi(page);
   await page.goto(WAITING);
-  await expect(main(page)).toContainText("Aucune livraison ratée n'attend de décision.");
+  await expect(main(page)).toContainText("Aucune livraison ratée en cours.");
   await expect(main(page)).not.toContainText("Choisissez un autre mois");
 });
 
