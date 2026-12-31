@@ -962,7 +962,8 @@ test("R503: the customer space ignores the failed-deliveries address", async ({ 
   await expect(rows(page)).toHaveCount(2);
   await expect(page.getByRole("link", { name: "Toutes" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("link", { name: "Livraisons ratées" })).toHaveCount(0);
-  await expect(main(page)).not.toContainText("Remise ratée");
+  // SUI-02: the customer's list says the failed delivery too.
+  await expect(main(page)).toContainText("Remise ratée");
   expect(api.lists().filter((c) => c.search.has("parcel_status"))).toEqual([]);
 });
 

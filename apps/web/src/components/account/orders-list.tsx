@@ -32,7 +32,11 @@ import type { ListOptions } from "@/lib/data/orders-page";
 import { FINAL_ORDER_STATES } from "@/lib/data/states";
 import { inSpace, ordersQueryToParams, parseOrdersQuery } from "@/lib/account/orders-query";
 import { ORDER_SPACES, type OrderSpace } from "@/lib/account/order-space";
-import { monthOf, recentMonths } from "@/lib/data/orders-page";
+import {
+  monthOf,
+  recentMonths,
+  type OrderRow as OrderRowData,
+} from "@/lib/data/orders-page";
 import { useMedia } from "@/lib/use-media";
 import { LoadingRows } from "./loading-shapes";
 import { OrderRow } from "./order-row";
@@ -297,7 +301,6 @@ function Results({
   const m = useTranslations("merchantOrders");
   const o = useTranslations("offers");
   const account = useTranslations("account");
-  const parcel = useTranslations("parcels.status");
   // The customer's seven columns keep their look; the merchant's table sits in a card, like P05.
   const Frame = merchant ? TableCard : Fragment;
   const tight = merchant ? TIGHT : undefined;
@@ -400,22 +403,15 @@ function Results({
                     {o(`${row.service}.name`)}
                   </Td>
                   <Td label={t("columns.status")} className={tight}>
-                    {merchant && (row.priceToAnswer || row.deliveryFailed) ? (
+                    {merchant && row.priceToAnswer ? (
                       <span className="flex flex-col items-start gap-1 @max-cards:items-end">
-                        <OrderStatusBadge status={row.status} returning={row.returning} />
-                        {row.deliveryFailed ? (
-                          <Badge tone="warning" icon="warn">
-                            {parcel("delivery_failed")}
-                          </Badge>
-                        ) : null}
-                        {row.priceToAnswer ? (
-                          <Badge tone="warning" icon="warn">
-                            {m("priceToAnswer")}
-                          </Badge>
-                        ) : null}
+                        <RowStatus row={row} />
+                        <Badge tone="warning" icon="warn">
+                          {m("priceToAnswer")}
+                        </Badge>
                       </span>
                     ) : (
-                      <OrderStatusBadge status={row.status} returning={row.returning} />
+                      <RowStatus row={row} />
                     )}
                   </Td>
                   <Td label={t("columns.date")} className={cn(tight, dateFolded)}>
@@ -462,7 +458,6 @@ function PhoneRows({ rows, space }: { rows: OrdersPage["rows"]; space: OrderSpac
   const { base, merchant } = ORDER_SPACES[space];
   const t = useTranslations("orders.list");
   const m = useTranslations("merchantOrders");
-  const parcel = useTranslations("parcels.status");
   const thisYear = monthOf(new Date().toISOString()).slice(0, 4);
   return (
     <ul
@@ -476,7 +471,7 @@ function PhoneRows({ rows, space }: { rows: OrdersPage["rows"]; space: OrderSpac
           href={`${base}/${row.code}`}
           end={
             <span className="flex max-w-[46%] flex-none flex-col items-end gap-1 text-end">
-              <OrderStatusBadge status={row.status} returning={row.returning} />
+              <RowStatus row={row} />
               <span className="text-sm font-semibold">
                 <Money millimes={row.totalMillimes} />
               </span>
@@ -494,11 +489,6 @@ function PhoneRows({ rows, space }: { rows: OrdersPage["rows"]; space: OrderSpac
             <span className="text-xs text-muted">
               {m("cod")} <Money millimes={row.codTotalMillimes} />
             </span>
-          ) : null}
-          {merchant && row.deliveryFailed ? (
-            <Badge tone="warning" icon="warn" className="self-start">
-              {parcel("delivery_failed")}
-            </Badge>
           ) : null}
           {merchant && row.priceToAnswer ? (
             <Badge tone="warning" icon="warn" className="self-start">
@@ -556,5 +546,17 @@ export function OrdersPagination({
         <span />
       )}
     </nav>
+  );
+}
+
+/** A failed delivery says so, as the order's own screen does, not the state under way (SUI-02). */
+function RowStatus({ row }: { row: OrderRowData }) {
+  const parcel = useTranslations("parcels.status");
+  return row.deliveryFailed ? (
+    <Badge tone="warning" icon="warn">
+      {parcel("delivery_failed")}
+    </Badge>
+  ) : (
+    <OrderStatusBadge status={row.status} returning={row.returning} />
   );
 }

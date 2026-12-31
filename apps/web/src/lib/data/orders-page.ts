@@ -188,6 +188,8 @@ export function buildOrdersPage(
     if (query.filter === "all") return true;
     // The flag, not the source's word for it (RV-32): a lost server filter shows no other order.
     if (query.filter === "deliveryFailed") return row.deliveryFailed === true;
+    // SUI-02: a failed delivery is one of the "échecs", whatever the order's state says.
+    if (query.filter === "failed" && row.deliveryFailed) return true;
     return states[query.filter].includes(row.status);
   };
   const matching = all.filter(

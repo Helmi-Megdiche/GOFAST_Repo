@@ -139,7 +139,13 @@ describe("listOrders (C02)", () => {
       ["assigned", "confirmed", "in_transit", "picked_up", "received"].sort(),
     );
     expect(await statuses("delivered")).toEqual(["delivered"]);
-    expect(await statuses("failed")).toEqual(["partially_delivered", "pickup_failed", "returned"]);
+    // SUI-02: an order still under way whose delivery failed is one of the failures too.
+    expect(await statuses("failed")).toEqual([
+      "in_transit",
+      "partially_delivered",
+      "pickup_failed",
+      "returned",
+    ]);
     const everything = [
       ...(await listOrders(mine, all)).rows,
       ...(await listOrders(mine, { ...all, page: 2 })).rows,
