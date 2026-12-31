@@ -125,18 +125,27 @@ export function HelpCenter({
       <Section compact>
         <Container className="flex flex-col gap-8 md:flex-row">
           <ChipNav label={t("topicsLabel")} className="md:w-60 md:shrink-0">
-            {faq.topics.map((code) => (
-              <Chip
-                key={code}
-                aria-pressed={!search && code === topic}
-                onClick={() => {
-                  setQuery("");
-                  setTopic(code);
-                }}
-              >
-                {t(`topics.${code}`)}
-              </Chip>
-            ))}
+            {faq.topics.map((code) => {
+              // A theme with no question is not offered; merchants have their own page instead.
+              if (!faq.questions.some((question) => question.topic === code))
+                return code === "merchants" ? (
+                  <Chip key={code} as={Link} href="/commercants">
+                    {t(`topics.${code}`)}
+                  </Chip>
+                ) : null;
+              return (
+                <Chip
+                  key={code}
+                  aria-pressed={!search && code === topic}
+                  onClick={() => {
+                    setQuery("");
+                    setTopic(code);
+                  }}
+                >
+                  {t(`topics.${code}`)}
+                </Chip>
+              );
+            })}
           </ChipNav>
 
           <div className="flex min-w-0 flex-1 flex-col gap-2">
