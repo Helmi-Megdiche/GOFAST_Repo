@@ -59,6 +59,7 @@ import {
 import { claimRecurringDay, settleRecurringDay } from "./recurring.repo.ts";
 import { TIMED_CURSOR } from "../http/cursor.ts";
 import { ORDER_EMAIL_TOPIC } from "./order-email.ts";
+import { ORDER_SMS_TOPIC } from "./order-sms.ts";
 
 type Raw = Record<string, unknown>;
 const int = (v: unknown): number => Number(v);
@@ -568,6 +569,11 @@ export class OrdersRepo implements OrdersPort {
       };
       await tx.execute(
         sql`insert into core.outbox (topic, payload) values (${ORDER_EMAIL_TOPIC}, ${JSON.stringify(email)}::jsonb)`,
+      );
+      // CMD-06: "confirmation par SMS et e-mail": the same orders get the sender's SMS, ids only.
+      const sms = { ...email, template: "orderCreated" };
+      await tx.execute(
+        sql`insert into core.outbox (topic, payload) values (${ORDER_SMS_TOPIC}, ${JSON.stringify(sms)}::jsonb)`,
       );
     }
     // R209: the API decides under the lock (the domain rule), the definer only compares and sets (the system, no actor).

@@ -238,6 +238,10 @@ describe("T08 PRO-02: the good lines pass and every bad line is explained", () =
       "select count(*)::int as n from core.outbox where topic = 'email.orderConfirmation'",
     );
     expect(mail.rows[0].n).toBe(0);
+    const confirmations = await q(
+      "select count(*)::int as n from core.outbox where topic = 'sms.orderCreated'",
+    );
+    expect(confirmations.rows[0].n).toBe(0);
     expect((await read(m, report.id)).json()).toEqual(report);
   });
 
