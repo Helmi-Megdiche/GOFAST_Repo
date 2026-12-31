@@ -23,3 +23,15 @@ export function buildCsp({ nonce, production }: { nonce: string; production: boo
     "frame-ancestors 'none'",
   ].join("; ");
 }
+
+/**
+ * SEC5: the policy of the files that run as a worker, which take the policy of their own answer and not the page's: the street map's
+ * (/_next/static). Caddy gives an answer without a policy one that loads nothing: the
+ * worker could not fetch its own code.
+ */
+export const WORKER_CSP = [
+  "default-src 'none'",
+  "script-src 'self'",
+  "connect-src 'self'",
+  "frame-ancestors 'none'",
+].join("; ");

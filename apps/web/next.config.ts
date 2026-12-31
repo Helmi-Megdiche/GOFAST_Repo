@@ -1,7 +1,7 @@
 import path from "node:path";
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
-import { buildCsp } from "./src/csp";
+import { buildCsp, WORKER_CSP } from "./src/csp";
 
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
@@ -41,7 +41,7 @@ const nextConfig: NextConfig = {
     return origin ? [{ source: "/v1/:path*", destination: origin + "/v1/:path*" }] : [];
   },
   // Security headers on pages (GH-162). Not on /v1 (the API sets its own with Helmet), /_next nor
-  // files with an extension (logos, PDFs). Caddy sets nosniff, and Referrer-Policy only when the app set
+  // files with an extension (logos, PDFs), which get Caddy's: a policy that loads nothing (SEC5). Caddy sets nosniff, and Referrer-Policy only when the app set
   // none (`?Referrer-Policy` in infra/compose/Caddyfile), so the app's value wins (the recipient link
   // needs no-referrer); a direct hit on the web port answers alike.
   async headers() {
@@ -56,11 +56,17 @@ const nextConfig: NextConfig = {
           { key: "X-Frame-Options", value: "DENY" },
         ],
       },
+      // SEC5: a worker takes the policy of its own file.
+      {
+        source: "/_next/static/:path*",
+        headers: [{ key: "Content-Security-Policy", value: WORKER_CSP }],
+      },
       // IP02: the push worker is asked for again at each check, never kept.
       {
         source: "/sw.js",
         headers: [
           { key: "Cache-Control", value: "no-cache" },
+          { key: "Content-Security-Policy", value: WORKER_CSP },
           { key: "X-Content-Type-Options", value: "nosniff" },
         ],
       },

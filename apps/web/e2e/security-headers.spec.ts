@@ -70,6 +70,35 @@ test("GH-162: static files are not given the page policy", async ({ request }) =
   expect(response.headers()["content-security-policy"]).toBeUndefined();
 });
 
+test("SEC5: a file that runs as a worker has a policy of its own", async ({ page, request }) => {
+  await page.goto("/fr");
+  const chunk = await page.locator('script[src^="/_next/static/"]').first().getAttribute("src");
+  for (const url of [chunk!, "/sw.js"]) {
+    const response = await request.get(url);
+    expect(response.status(), url).toBe(200);
+    expect(response.headers()["content-security-policy"], url).toBe(
+      "default-src 'none'; script-src 'self'; connect-src 'self'; img-src 'self'; frame-ancestors 'none'",
+    );
+  }
+});
+
+test("SEC5: the language cookie is Secure, from the server and from the language links", async ({
+  page,
+  context,
+}) => {
+  const language = async () =>
+    (await context.cookies()).find((cookie) => cookie.name === "NEXT_LOCALE");
+  await page.goto("/ar");
+  expect(await language()).toMatchObject({ value: "ar", secure: true, sameSite: "Lax" });
+  await expect(page.locator("html")).toHaveAttribute("lang", "ar");
+  await context.clearCookies();
+  await openForm(page, "/ar/contact");
+  await context.clearCookies();
+  await page.locator('a[hreflang="en"], a[lang="en"]').first().click();
+  await expect(page).toHaveURL(/\/en\/contact/);
+  await expect.poll(language).toMatchObject({ value: "en", secure: true });
+});
+
 test("GH-162: a script and a fetch to another origin are blocked by the policy", async ({
   page,
 }) => {
