@@ -79,7 +79,9 @@ describe("SUI-02 T11 lookupRecipientLink (mock of GET /v1/recipient-links/:token
     expect(r.status).toBe("found");
     if (r.status !== "found") return;
     expect(r.link.trackingNumber).toBe("FG-7K4M-2QXP");
-    expect(r.link.parcels).toEqual([{ position: 1, status: "in_transit", deliveryCode: "4827" }]);
+    expect(r.link.parcels).toEqual([
+      { position: 1, status: "in_transit", deliveryCode: "4827", noTryLeft: false },
+    ]);
     expect(Object.keys(r.link).sort()).toEqual(
       [
         "address",
@@ -137,7 +139,8 @@ describe("SUI-02 T11 lookupRecipientLink (mock of GET /v1/recipient-links/:token
     expect((await open()).amountDueMillimes).toBe(13_000);
     writeRow(PARCELS, parcels[0]!.id, { ...parcels[0]!, status: "returning", codMillimes: 5000 });
     const returning = await open();
-    expect(returning.amountDueMillimes).toBe(8000);
+    // nobody comes any more: neither the COD nor the freight is asked at this door (as the API, 0211)
+    expect(returning.amountDueMillimes).toBe(0);
     expect(returning.parcels[0]!.deliveryCode).toBeNull();
     writeRow(PARCELS, parcels[0]!.id, { ...parcels[0]!, status: "handed_over", codMillimes: 5000 });
     writeRow(ACCOUNT_ORDERS, order.code, {
@@ -207,7 +210,10 @@ describe("SUI-03 the mock scenarios of the link (GET)", () => {
   it("T12 a failure with an open offer: the reason, the time, the windows to pick", async () => {
     const now = Date.now();
     const link = await open(FIXTURE_FAILED_TOKEN, now);
-    expect(link.lastFailure).toEqual({ reason: "phoneUnreachable", atUtc: expect.any(String) });
+    expect(link.lastFailure).toEqual({
+      reason: "phoneUnreachable",
+      atUtc: expect.any(String),
+    });
     expect(now - Date.parse(link.lastFailure!.atUtc)).toBeGreaterThan(0);
     expect(link.slotOffer!.windows.length).toBeGreaterThan(0);
     expect(Date.parse(link.slotOffer!.answerByUtc)).toBeGreaterThan(now);

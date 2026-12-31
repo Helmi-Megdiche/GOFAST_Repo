@@ -10697,6 +10697,8 @@ export interface components {
             departure: components["schemas"]["QuoteZone"];
             /** @description The promised time (SUI-01, GH-272), the same definition as `eta_at` of the dashboard's at-risk orders (Helmi, 15 Dec, dashboard card A; PROVISIONAL, GOFAST has not fixed it): Express = first `picked_up` status event of the order + 12 h (reponses-gofast.md:27), Standard = the next Tunis midnight after that event, Programmée = `delivery_slot_end`. Null for Express and Standard before pickup, and when there is no slot end. The 12 h and the number of days are settings (`promise_express_hours`, `promise_standard_days`, ADM3), taken at the pickup. Computed in every state, final ones included (a delivered or canceled order keeps its promise; `late` ignores final orders). Derived, not stored. After a failed delivery (R503, PROVISIONAL, the cahier is silent): the end of the window the recipient picked (the latest one, when several parcels failed); with no window picked, null for the customer and the promise for staff, who still see the order as late. */
             eta_at: components["schemas"]["UtcTimestamp"] | null;
+            /** @description SUI-01, R503. The start of the window that `eta_at` ends: the one the recipient picked after a failed delivery, or the delivery slot of a scheduled order. Null when the expected time is no window. Optional in this version of the contract; the API always sends it. */
+            eta_from?: components["schemas"]["UtcTimestamp"] | null;
             /** @description The sender declared the parcels fragile. */
             fragile: boolean;
             freight_payer: components["schemas"]["FreightPayer"];
@@ -11907,6 +11909,8 @@ export interface components {
         PublicTracking: {
             /** @description The promised time (SUI-01, GH-272), the same definition as `eta_at` of the dashboard's at-risk orders (Helmi, 15 Dec, dashboard card A; PROVISIONAL, GOFAST has not fixed it): Express = first `picked_up` status event of the order + 12 h (reponses-gofast.md:27), Standard = the next Tunis midnight after that event, Programmée = `delivery_slot_end`. Null for Express and Standard before pickup, and when there is no slot end. The 12 h and the number of days are settings (`promise_express_hours`, `promise_standard_days`, ADM3), taken at the pickup. Computed in every state, final ones included (a delivered or canceled order keeps its promise; `late` ignores final orders). Derived, not stored. After a failed delivery (R503, PROVISIONAL, the cahier is silent): the end of the window the recipient picked (the latest one, when several parcels failed); with no window picked, null for the customer and the promise for staff, who still see the order as late. The history shows when it arrived. */
             eta_at: components["schemas"]["UtcTimestamp"] | null;
+            /** @description SUI-01, R503. The start of the window that `eta_at` ends: the one the recipient picked after a failed delivery, or the delivery slot of a scheduled order. Null when the expected time is no window. Optional in this version of the contract; the API always sends it. */
+            eta_from?: components["schemas"]["UtcTimestamp"] | null;
             from_city: string | null;
             /** @description The order's own events, oldest first. */
             history: {
@@ -12052,7 +12056,7 @@ export interface components {
         RecipientLink: {
             /** @description The delivery address line. */
             address: string;
-            /** @description What the recipient still pays in cash at the door: the COD of the parcels not yet handed over and not returning, returned, lost or canceled, plus the freight when `freight_payer` is `recipient`, the order has not ended and no earlier mission collected it. 0 when nothing is due. */
+            /** @description What the recipient still pays in cash at the door: the COD of the parcels not yet handed over and not returning, returned, lost, canceled or with no try left (`no_try_left`; the freight is not due either once no parcel comes), plus the freight when `freight_payer` is `recipient`, the order has not ended and no earlier mission collected it. 0 when nothing is due. */
             amount_due_millimes: components["schemas"]["Money"];
             /** @description LIV-08 "reçu au client" (mockup D5, "Montant payé"). The cash this recipient gave the driver, oldest first: `paid_by` is always `recipient`. Empty until the driver has entered the amount (`enterMissionCash`). What the sender paid at the pickup is never here. Like the rest of the link, it stops 24 h after the order ended (R406). Optional in this version of the contract. */
             cash_receipts?: components["schemas"]["PaidCashReceipt"][];
@@ -12060,6 +12064,8 @@ export interface components {
             chosen_slot?: components["schemas"]["RecipientSlotChoice"] | null;
             /** @description Same as `eta_at` of `PublicTracking`. */
             eta_at: components["schemas"]["UtcTimestamp"] | null;
+            /** @description SUI-01, R503. The start of the window that `eta_at` ends: the one the recipient picked after a failed delivery, or the delivery slot of a scheduled order. Null when the expected time is no window. Optional in this version of the contract; the API always sends it. */
+            eta_from?: components["schemas"]["UtcTimestamp"] | null;
             /** @description The order's own events, oldest first (same items as `PublicTracking`). */
             history: {
                 at: components["schemas"]["UtcTimestamp"];
@@ -12068,14 +12074,16 @@ export interface components {
             /** @description The delivery instructions given at the order (SUI-02 "consignes", `delivery_instructions`); "" when none. */
             instructions: string;
             landmark: string | null;
-            /** @description SUI-03 (D4). The latest failed delivery of a parcel of the order that is still `delivery_failed`: the reason from the R502 list and when. No note and no photo (they are staff material). Null when no parcel is `delivery_failed`, or when the only ones are to recover from a driver who disappeared (WA5). Optional in this version of the contract; the API sends it from SUI-03 on. */
+            /** @description SUI-03 (D4). The latest failed delivery of a parcel of the order that is still `delivery_failed`, or back at the depot with no try left (R501): the reason from the R502 list and when. No note and no photo (they are staff material). Null when there is no such parcel, or when the only ones are to recover from a driver who disappeared (WA5). Optional in this version of the contract; the API sends it from SUI-03 on. */
             last_failure?: components["schemas"]["RecipientFailure"] | null;
             /** @description The language of the link (R901). */
             locale: components["schemas"]["Locale"];
             /** @description The parcels of the order in position order; canceled parcels are left out. */
             parcels: {
-                /** @description The handover code to give the driver. Null when there is no code yet, when it has expired, or when the parcel is in a final state. */
+                /** @description The handover code to give the driver. Null when there is no code yet, when it has expired, when the parcel is in a final state, or when it has no try left. */
                 delivery_code: string | null;
+                /** @description R501. True for a parcel that failed its last delivery try and waits for its return, `delivery_failed` or back at the depot: it does not come any more and has no window to pick. Optional in this version of the contract; the API always sends it. */
+                no_try_left?: boolean;
                 position: number;
                 status: components["schemas"]["ParcelStatus"];
             }[];

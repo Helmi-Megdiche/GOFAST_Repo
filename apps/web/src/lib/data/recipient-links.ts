@@ -33,6 +33,8 @@ export type RecipientLinkView = {
   trackingNumber: string;
   status: OrderStatus;
   etaUtc: string | null;
+  /** SUI-01, R503: the start of the window that `etaUtc` ends; absent or null when it is no window. */
+  etaFromUtc?: string | null;
   history: { status: OrderStatus; atUtc: string }[];
   locale: Locale;
   /** The company name of a merchant sender, null otherwise. */
@@ -43,7 +45,13 @@ export type RecipientLinkView = {
   landmark: string | null;
   /** The order's delivery instructions, "" when none. */
   instructions: string;
-  parcels: { position: number; status: ParcelStatus; deliveryCode: string | null }[];
+  parcels: {
+    position: number;
+    status: ParcelStatus;
+    deliveryCode: string | null;
+    /** R501: its last try failed, it goes back to the sender. */
+    noTryLeft: boolean;
+  }[];
   /** SUI-03 (D4): the latest failed delivery of a parcel still `delivery_failed`, null when none. */
   lastFailure: { reason: FailureReason; atUtc: string } | null;
   /** SUI-03, R503 (D3): the windows to pick from now, null when there is nothing to pick. */
@@ -198,11 +206,18 @@ async function viewOf(
   // and no receipt has it.
   const over = (status: string) =>
     FINAL_PARCEL_STATES.some((s) => s === status) || status === "returning";
-  const cod = parcels.reduce((sum, p) => sum + (over(p.status) ? 0 : (p.codMillimes ?? 0)), 0);
+  // R501: nobody brings a parcel whose last try failed.
+  const dead = (p: (typeof parcels)[number]) =>
+    p.status === "delivery_failed" && p.attempts >= MOCK_DELIVERY_ATTEMPTS_MAX;
+  const cod = parcels.reduce(
+    (sum, p) => sum + (over(p.status) || dead(p) ? 0 : (p.codMillimes ?? 0)),
+    0,
+  );
   const receipts = mockCashReceipts(order, parcelsOf(order.code));
   const freight =
     order.freightPayer === "recipient" &&
     !FINAL_ORDER_STATES.includes(order.status) &&
+    parcels.some((p) => p.status === "handed_over" || (!over(p.status) && !dead(p))) &&
     !receipts.some((r) => r.freightMillimes > 0)
       ? order.totalMillimes
       : 0;
@@ -225,7 +240,13 @@ async function viewOf(
       const code = codes[p.id];
       const live =
         code && !over(p.status) && (code.expiresAt === null || Date.parse(code.expiresAt) > now);
-      return { position: p.index, status: p.status, deliveryCode: live ? code.code : null };
+      const noTryLeft = dead(p);
+      return {
+        position: p.index,
+        status: p.status,
+        deliveryCode: live && !noTryLeft ? code.code : null,
+        noTryLeft,
+      };
     }),
     lastFailure: latest
       ? {

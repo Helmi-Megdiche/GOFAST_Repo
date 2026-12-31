@@ -143,6 +143,7 @@ describe("SUI-01 GH-272: eta_at on public tracking (core.tracking)", () => {
     const t = await tracking(o.tracking);
     expect(Object.keys(t).sort()).toEqual([
       "eta_at",
+      "eta_from",
       "from_city",
       "history",
       "parcel_count",
@@ -245,23 +246,35 @@ describe("SUI-01 R503 fault 52: the expected time after a failed delivery (core.
     );
   const standard = () =>
     newOrder({ service: "standard", status: "in_transit", pickedUpAt: PICKED_UP });
-  /** What each reader gets: the public page, the owner's detail, the staff's detail and list. */
+  const span = (o: unknown) => {
+    const { eta_from, eta_at } = o as { eta_from: string | null; eta_at: string | null };
+    return [eta_from, eta_at];
+  };
+  /** The two hours before the end: the window as `pick` writes it. */
+  const windowTo = (end: string) => [new Date(Date.parse(end) - 2 * 3_600_000).toISOString(), end];
+  /** The times each reader gets: the public page, the owner's detail, the staff's detail and list. */
   const read = async (o: { id: string; tracking: string }) => ({
-    tracking: (await tracking(o.tracking)).eta_at,
-    owner: (await orders.get(merchantA, o.id))?.eta_at,
-    staff: (await orders.get(staff, o.id))?.eta_at,
-    list: (await listed()).find((i) => i.tracking_number === o.tracking)?.eta_at,
+    tracking: span(await tracking(o.tracking)),
+    owner: span(await orders.get(merchantA, o.id)),
+    staff: span(await orders.get(staff, o.id)),
+    list: span((await listed()).find((i) => i.tracking_number === o.tracking)),
   });
-  const all = (eta: string | null) => ({ tracking: eta, owner: eta, staff: eta, list: eta });
-  const unknown = { tracking: null, owner: null, staff: PROMISE, list: PROMISE };
+  const all = (s: (string | null)[]) => ({ tracking: s, owner: s, staff: s, list: s });
+  const none = [null, null];
+  const unknown = {
+    tracking: none,
+    owner: none,
+    staff: [null, PROMISE],
+    list: [null, PROMISE],
+  };
 
   it("SUI-01 R503 the window the recipient picked replaces the promise, before and after the new try", async () => {
     const o = await standard();
     const p = await parcel(o.id, 1, "delivery_failed");
     await pick(p, await fail(o.id, p, FIRST), WINDOW);
-    expect(await read(o)).toEqual(all(WINDOW));
+    expect(await read(o)).toEqual(all(windowTo(WINDOW)));
     await q("update core.parcels set status = 'at_depot' where id = $1", [p]);
-    expect(await read(o)).toEqual(all(WINDOW));
+    expect(await read(o)).toEqual(all(windowTo(WINDOW)));
   });
 
   it("SUI-01 R503 no window picked: no time for the customer, the promise for staff", async () => {
@@ -285,15 +298,30 @@ describe("SUI-01 R503 fault 52: the expected time after a failed delivery (core.
     await pick(a, fa, WINDOW);
     expect(await read(o)).toEqual(unknown);
     await pick(b, fb, "2026-12-17T11:00:00.000Z");
-    expect(await read(o)).toEqual(all("2026-12-17T11:00:00.000Z"));
+    expect(await read(o)).toEqual(all(windowTo("2026-12-17T11:00:00.000Z")));
   });
 
   it("SUI-01 R503 a parcel that no longer comes says nothing: the promise stays", async () => {
     for (const status of ["returning", "returned", "lost", "handed_over"]) {
       const o = await standard();
       await fail(o.id, await parcel(o.id, 1, status), FIRST);
-      expect(await read(o), status).toEqual(all(PROMISE));
+      expect(await read(o), status).toEqual(all([null, PROMISE]));
     }
+  });
+
+  it("SUI-01 a scheduled order says its whole delivery slot, until a window is picked", async () => {
+    const o = await newOrder({ service: "scheduled", status: "in_transit", slotEnd: WINDOW });
+    const p = await parcel(o.id, 1, "in_transit");
+    expect(await read(o)).toEqual(all(windowTo(WINDOW)));
+    const failure = await fail(o.id, p, "2026-12-16T09:30:00.000Z");
+    // staff keep the promise, which is the slot
+    expect(await read(o)).toEqual({
+      ...unknown,
+      staff: windowTo(WINDOW),
+      list: windowTo(WINDOW),
+    });
+    await pick(p, failure, "2026-12-17T11:00:00.000Z");
+    expect(await read(o)).toEqual(all(windowTo("2026-12-17T11:00:00.000Z")));
   });
 
   it("SUI-01 R503 late: not before the picked window ends; still late with no window", async () => {

@@ -7,13 +7,17 @@ import fr from "@fastgo/i18n/fr";
 import { ArrivalTime } from "./arrival-time";
 
 const messages = { fr, en, ar };
-const render = (locale: "fr" | "en" | "ar", value: string) =>
+const render = (locale: "fr" | "en" | "ar", value: string, from?: string) =>
   renderToStaticMarkup(
     <NextIntlClientProvider locale={locale} messages={messages[locale]} timeZone="Africa/Tunis">
-      <ArrivalTime value={value} />
+      <ArrivalTime value={value} from={from} />
     </NextIntlClientProvider>,
   );
-const text = (markup: string) => markup.replace(/<[^>]*>/g, "").replaceAll("\u00a0", " ");
+const text = (markup: string) =>
+  markup
+    .replace(/<[^>]*>/g, "")
+    .replaceAll("\u00a0", " ")
+    .replaceAll("&#x27;", "'");
 
 // 25 December 2026, 10:00 in Tunis.
 beforeEach(() => vi.useFakeTimers({ now: Date.parse("2026-12-25T09:00:00Z") }));
@@ -42,5 +46,16 @@ describe("GH-617 <ArrivalTime>", () => {
     expect(text(markup)).toContain("27 décembre 2026");
     expect(text(markup)).toContain("14 h 20");
     expect(markup).toContain("text-[max(0.6em,1.25rem)]");
+  });
+
+  it.each([
+    ["fr", "2026-12-25", "Aujourd'hui, de 16 h 00 à 20 h 00"],
+    ["fr", "2026-12-26", "Demain, de 16 h 00 à 20 h 00"],
+    ["fr", "2026-12-27", "Le 27 décembre 2026, de 16 h 00 à 20 h 00"],
+    ["en", "2026-12-26", "Tomorrow, 16:00 to 20:00"],
+    ["ar", "2026-12-26", "غدًا، من 16:00 إلى 20:00"],
+  ] as const)("R503 %s a window on %s says its day and both ends", (locale, day, expected) => {
+    const markup = render(locale, `${day}T19:00:00Z`, `${day}T15:00:00Z`);
+    expect(text(markup)).toBe(expected);
   });
 });

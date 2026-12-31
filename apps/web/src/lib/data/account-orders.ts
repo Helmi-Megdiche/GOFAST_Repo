@@ -292,6 +292,8 @@ export type OrderDetail = {
   service: AccountOrder["service"];
   status: OrderStatus;
   etaUtc: string | null;
+  /** SUI-01, R503: the start of the window that `etaUtc` ends; absent or null when it is no window. */
+  etaFromUtc?: string | null;
   lossReported: boolean;
   /** SUI-05: the proofs of the handed over parcels could not be read. */
   proofsFailed: boolean;

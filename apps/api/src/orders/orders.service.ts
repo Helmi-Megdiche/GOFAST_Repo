@@ -64,6 +64,7 @@ export type RecipientLinkRaw = Omit<RecipientLinkOut, "parcels"> & {
     position: number;
     status: RecipientLinkOut["parcels"][number]["status"];
     sealed: string | null;
+    no_try_left?: boolean;
   }[];
   /** SUI-03: what `core.recipient_link_extra` adds (the failures, the choices, the position time); the offer is computed here. */
   extra?: RecipientLinkExtra;
@@ -1625,6 +1626,7 @@ export class OrdersService {
         position: p.position,
         status: p.status,
         delivery_code: p.sealed ? openOrNull(key, p.sealed) : null,
+        no_try_left: p.no_try_left ?? false,
       })),
       last_failure: latest
         ? {

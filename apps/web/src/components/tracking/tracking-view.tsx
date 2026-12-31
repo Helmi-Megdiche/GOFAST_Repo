@@ -214,7 +214,10 @@ export function TrackingView({ code }: { code: string }) {
                       <p className="text-sm text-muted">{t("arrival")}</p>
                       {shown.tracking.etaUtc ? (
                         <p className="font-display text-[44px] leading-tight font-bold">
-                          <ArrivalTime value={shown.tracking.etaUtc} />
+                          <ArrivalTime
+                            value={shown.tracking.etaUtc}
+                            from={shown.tracking.etaFromUtc}
+                          />
                         </p>
                       ) : (
                         // No time yet: said in words, in the normal size.

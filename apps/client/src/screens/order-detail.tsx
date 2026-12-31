@@ -122,7 +122,7 @@ function Running({ order, driver, onChanged }: Props & { driver: DeliveryDriverV
           <div>
             <p className="text-sm text-muted">{t("eta")}</p>
             <p className="font-display text-[34px] leading-tight font-bold">
-              <ArrivalTime value={eta} />
+              <ArrivalTime value={eta} from={order.etaFromUtc} />
             </p>
           </div>
         ) : (

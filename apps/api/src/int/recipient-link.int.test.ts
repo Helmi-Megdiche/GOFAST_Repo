@@ -246,6 +246,7 @@ describe("SUI-02: what the page shows", () => {
       tracking_number: s.tracking,
       status: "in_transit",
       eta_at: null,
+      eta_from: null,
       history: [],
       locale: "ar",
       sender_name: expect.stringMatching(/^Boutique Lien /),
@@ -255,8 +256,8 @@ describe("SUI-02: what the page shows", () => {
       landmark: "Près de la mosquée test",
       instructions: "Sonner deux fois, 3e étage",
       parcels: [
-        { position: 1, status: "in_transit", delivery_code: "4821" },
-        { position: 2, status: "handed_over", delivery_code: null },
+        { position: 1, status: "in_transit", delivery_code: "4821", no_try_left: false },
+        { position: 2, status: "handed_over", delivery_code: null, no_try_left: false },
       ],
       // SUI-03: nothing failed, picked or shared
       last_failure: null,
@@ -298,7 +299,7 @@ describe("SUI-02: what the page shows", () => {
       amount_due_millimes: 0,
       landmark: null,
       instructions: "",
-      parcels: [{ position: 1, status: "in_transit", delivery_code: null }],
+      parcels: [{ position: 1, status: "in_transit", delivery_code: null, no_try_left: false }],
     });
   });
 
@@ -359,6 +360,40 @@ describe("SUI-02: what the page shows", () => {
       null,
       "9753",
     ]);
+  });
+
+  it("R501 SUI-02 a parcel with no try left: no code, nothing to pay for it, nor the freight once nobody comes", async () => {
+    ip = "10.30.3.6";
+    const s = await seed({
+      freightPayer: "recipient",
+      total: 8000,
+      parcels: [
+        { status: "delivery_failed", cod: 5000, code: "4821" },
+        { status: "in_transit", cod: 9000, code: "7305" },
+      ],
+    });
+    const spent = (position: number) =>
+      q(
+        `update core.parcels p set attempts = o.delivery_attempts_max, status = 'delivery_failed'
+           from core.orders o where o.id = p.order_id and o.tracking_number = $1 and p.position = $2`,
+        [s.tracking, position],
+      );
+    const view = async () => {
+      const body = (await open(s.tok)).json();
+      const codes = body.parcels.map((x: { delivery_code: string | null }) => x.delivery_code);
+      return [body.amount_due_millimes, codes];
+    };
+    expect(await view()).toEqual([22_000, ["4821", "7305"]]);
+    await spent(1);
+    expect(await view()).toEqual([17_000, [null, "7305"]]);
+    await spent(2);
+    expect(await view()).toEqual([0, [null, null]]);
+    // and it stays so when their return starts
+    await q(
+      `update core.parcels p set status = 'returning' from core.orders o where o.id = p.order_id and o.tracking_number = $1`,
+      [s.tracking],
+    );
+    expect(await view()).toEqual([0, [null, null]]);
   });
 
   it("R405 the public tracking still shows no code", async () => {

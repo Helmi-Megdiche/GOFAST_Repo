@@ -46,6 +46,26 @@ export function FailureReason({
   });
 }
 
+/** R501: the parcels whose last try failed go back to the sender. Named by their number when the delivery has several. */
+export function LastTry({ parcels }: { parcels: RecipientLinkView["parcels"] }) {
+  const t = useTranslations("recipientLink.failure");
+  return (
+    <Card className="flex flex-col gap-1" data-testid="last-try">
+      {parcels.length === 1 ? (
+        <p>{t("lastTry")}</p>
+      ) : (
+        parcels
+          .filter((parcel) => parcel.noTryLeft)
+          .map((parcel) => (
+            <p key={parcel.position}>
+              {t.rich("lastTryParcel", { n: () => <Ltr>{parcel.position}</Ltr> })}
+            </p>
+          ))
+      )}
+    </Card>
+  );
+}
+
 /**
  * SUI-03 (D4, D3, R503): after a failed delivery, the windows the API offers
  * (grouped by day, "Aujourd'hui", "Demain", then the date) and the time to answer by. Shows the window already chosen; while the

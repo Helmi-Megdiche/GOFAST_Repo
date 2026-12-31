@@ -16,6 +16,8 @@ type Props = {
   code: ReactNode;
   /** Null or absent: the sentence of the status answers, and no time is shown. */
   etaUtc?: string | null;
+  /** The start of the window that `etaUtc` ends, when it is one. */
+  etaFromUtc?: string | null;
   /** R503: a parcel could not be handed over and waits for a decision. */
   deliveryFailed?: boolean;
   /** R501: how many parcels go back to the sender, once nothing is left to deliver. */
@@ -31,6 +33,7 @@ export function OrderHero({
   ended,
   code,
   etaUtc,
+  etaFromUtc,
   deliveryFailed,
   returning,
   children,
@@ -96,7 +99,9 @@ export function OrderHero({
       code={code}
       label={etaUtc ? account("eta") : o(`status.${status}`)}
       title={
-        <h2 className={STATUS_HERO_TITLE}>{etaUtc ? <ArrivalTime value={etaUtc} /> : sentence}</h2>
+        <h2 className={STATUS_HERO_TITLE}>
+          {etaUtc ? <ArrivalTime value={etaUtc} from={etaFromUtc} /> : sentence}
+        </h2>
       }
     >
       {etaUtc ? <p className="text-sm">{sentence}</p> : null}

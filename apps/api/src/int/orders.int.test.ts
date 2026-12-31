@@ -463,6 +463,7 @@ describe("definer functions", () => {
       "erase_order_notes", // ZB7 (0186, R105): a trigger of the account's close
       "erase_rating_comments", // ESP-07 (0145, R105): a trigger of the account's close
       "expected_at", // SUI-01 (0210): the time after a failed delivery, read with promised_at
+      "expected_from", // SUI-01 (0211): the start of its window
       "expire_claim_uploads", // GH-413 (0110): the unsent uploads, as expire_proof_files
       "expire_documents", // GES-02 (0133)
       "expire_driver_applications", // GH-62 (0121)
@@ -793,7 +794,7 @@ describe("definer functions", () => {
         continue;
       }
       // SUI-01 (0210): the time after a failed delivery, for the order reads, tracking, the recipient link and the dashboard.
-      if (f.proname === "expected_at") {
+      if (f.proname === "expected_at" || f.proname === "expected_from") {
         expect(f, f.proname).toMatchObject({
           owner: "fastgo_order_writer",
           app: true,
@@ -1716,6 +1717,7 @@ describe("definer functions", () => {
     // GH-22: the keys of the contract's PublicTracking (the zones come from the addresses of an order with no quote).
     expect(Object.keys(t).sort()).toEqual([
       "eta_at",
+      "eta_from",
       "from_city",
       "history",
       "parcel_count",
@@ -1728,6 +1730,7 @@ describe("definer functions", () => {
       from_city: "Tunis",
       to_city: null,
       eta_at: null,
+      eta_from: null,
     });
     const text = JSON.stringify(t);
     for (const secret of ["Rue Test A", "Destinataire", "+216", "48500", "POINT"])

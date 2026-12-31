@@ -431,6 +431,7 @@ describe("SUI-06 which point, name and destination", () => {
     expect(res.status).toBe(200);
     expect(Object.keys(res.body).sort()).toEqual([
       "eta_at",
+      "eta_from",
       "from_city",
       "history",
       "parcel_count",

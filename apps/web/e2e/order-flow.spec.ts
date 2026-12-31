@@ -562,6 +562,10 @@ test("free text alone cannot continue; the pin can be placed with the keyboard",
   await expect(
     page.getByText("Choisissez une suggestion ou placez un repère sur la carte.").last(),
   ).toBeVisible();
+  // That sentence is also the field's hint, there before the click. The refusal is done once the
+  // form has moved the focus to the field, twice: at once, then from a timer.
+  await expect(textbox(page, "Adresse de collecte")).toBeFocused();
+  await page.evaluate(() => new Promise((done) => setTimeout(done)));
 
   const map = page.getByRole("button", {
     name: "Carte : placer un repère pour Adresse de collecte",

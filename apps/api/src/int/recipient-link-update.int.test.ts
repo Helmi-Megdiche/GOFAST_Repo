@@ -279,6 +279,7 @@ describe("SUI-03 R503 T12: the answer carries the failure, the offer and the cho
       await get((await seed({ parcels: [{ attempts: 2, failedMinAgo: 60 }] })).tok)
     ).json();
     expect(noTry.last_failure).not.toBeNull();
+    expect(noTry.parcels[0].no_try_left).toBe(true); // R501
     expect(noTry.slot_offer).toBeNull();
     const late = (
       await get((await seed({ parcels: [{ attempts: 1, failedMinAgo: 25 * 60 }] })).tok)
@@ -302,6 +303,7 @@ describe("SUI-03 R503 T12: the answer carries the failure, the offer and the cho
     expect(Math.abs(Date.parse(body.chosen_slot.chosen_at) - Date.now())).toBeLessThan(60_000);
     // SUI-01 (0210): the arrival time of the page is the end of that window, in this answer and on the next read
     expect(Date.parse(body.eta_at)).toBe(Date.parse(w1.end_at));
+    expect(Date.parse(body.eta_from)).toBe(Date.parse(w1.start_at));
     const read = (await get(s.tok)).json();
     expect(read.eta_at).toBe(body.eta_at);
     expect(read.chosen_slot).toEqual(body.chosen_slot);
@@ -388,6 +390,39 @@ describe("SUI-03 R503 T12: the answer carries the failure, the offer and the cho
     );
     expect(after.map((r) => r.recipient_slot_start)).toEqual([null, null]);
     expect((await get(s.tok)).json().chosen_slot).toBeNull();
+  });
+
+  it("R501 SUI-03 a parcel with no try left stays the news at the depot, has no code, and hides nothing of the one that comes", async () => {
+    ip = "10.40.2.7";
+    const s = await seed({
+      parcels: [
+        { attempts: 2, failedMinAgo: 30 },
+        { attempts: 1, failedMinAgo: 30 },
+      ],
+    });
+    const w = (await get(s.tok)).json().slot_offer.windows[0];
+    expect((await patch(s.tok, { slot: w })).statusCode).toBe(200);
+    await q("update core.parcels set status = 'at_depot' where id = any($1::uuid[])", [s.parcels]);
+    const both = (await get(s.tok)).json();
+    expect(both.parcels.map((p: { no_try_left: boolean }) => p.no_try_left)).toEqual([true, false]);
+    expect(both.parcels[0].delivery_code).toBeNull();
+    // the window of the second parcel is the arrival time: the first one, with none, does not come
+    expect(Date.parse(both.eta_from)).toBe(Date.parse(w.start_at));
+    expect(Date.parse(both.eta_at)).toBe(Date.parse(w.end_at));
+    expect(both.last_failure.reason_code).toBe("recipientAbsent");
+    // only the first one is left: the failure is still there, with no time and no window
+    await q("update core.parcels set status = 'returning' where id = $1", [s.parcels[1]]);
+    const alone = (await get(s.tok)).json();
+    expect(alone.last_failure).not.toBeNull();
+    expect([alone.eta_from, alone.eta_at, alone.slot_offer]).toEqual([null, null, null]);
+    // the second one handed over in its window: that past window is not the arrival of the first
+    await q("update core.parcels set status = 'at_depot', attempts = 1 where id = $1", [
+      s.parcels[1],
+    ]);
+    await q("update core.parcels set status = 'in_transit' where id = $1", [s.parcels[1]]);
+    await q("update core.parcels set status = 'handed_over' where id = $1", [s.parcels[1]]);
+    const handed = (await get(s.tok)).json();
+    expect([handed.eta_from, handed.eta_at]).toEqual([null, null]);
   });
 
   it("T12 SUI-03 a window that fails again later is not carried over: a new failure makes a new offer with no choice", async () => {

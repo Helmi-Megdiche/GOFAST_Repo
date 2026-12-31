@@ -657,6 +657,7 @@ describe("SUI-02 R406 T11: the recipient link", () => {
     tracking_number: "FG-AAAA-0001",
     status: "in_transit",
     eta_at: null,
+    eta_from: null,
     history: [],
     locale: "ar",
     sender_name: null,
@@ -682,7 +683,9 @@ describe("SUI-02 R406 T11: the recipient link", () => {
     const other = sealDeliveryCode(Buffer.alloc(32, 9), "1111");
     (t.port.recipientLink as ReturnType<typeof vi.fn>).mockResolvedValueOnce(raw(good));
     const out = await t.service.recipientLink(TOKEN, { ip: "7.7.7.7" });
-    expect(out.parcels).toEqual([{ position: 1, status: "in_transit", delivery_code: "4821" }]);
+    expect(out.parcels).toEqual([
+      { position: 1, status: "in_transit", delivery_code: "4821", no_try_left: false },
+    ]);
     expect(JSON.stringify(out)).not.toContain("sealed");
     expect(t.port.recipientLink).toHaveBeenCalledWith(recipientTokenHash(TOKEN), expect.any(Date));
     (t.port.recipientLink as ReturnType<typeof vi.fn>).mockResolvedValueOnce(raw(other));

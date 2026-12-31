@@ -767,6 +767,7 @@ describe("GH-22 R202 R203 R204: POST /v1/orders creates the order from the quote
       total_millimes: quote.total_millimes,
       address_unconfirmed: false,
       eta_at: null,
+      eta_from: null,
       cancel: null,
       loss_reported: false,
       departure: quote.departure,
@@ -1874,6 +1875,7 @@ describe("GH-22 R405 T11 R903: GET /v1/tracking/{number}", () => {
     expect(fr.json()).toMatchObject({
       status: "confirmed",
       eta_at: null,
+      eta_from: null,
       from_city: "Alpha",
       to_city: "Bravo",
       parcel_count: 2,

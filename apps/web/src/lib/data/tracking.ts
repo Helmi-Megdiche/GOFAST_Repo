@@ -15,6 +15,8 @@ export type PublicTracking = {
   status: OrderStatus;
   /** null until a delivery time is known (a new order): the page says it in words. */
   etaUtc: string | null;
+  /** SUI-01, R503: the start of the window that `etaUtc` ends; absent or null when it is no window. */
+  etaFromUtc?: string | null;
   /** The order's own events, oldest first. */
   history: { status: OrderStatus; atUtc: string }[];
   fromCity: string | null;

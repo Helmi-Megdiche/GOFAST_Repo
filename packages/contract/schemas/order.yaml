@@ -604,6 +604,11 @@ OrderFields:
       description: >-
         The promised time (SUI-01, GH-272), the same definition as `eta_at` of the dashboard's at-risk orders (Helmi, 15 Dec, dashboard card A; PROVISIONAL, GOFAST has not fixed it): Express = first `picked_up` status event of the order + 12 h (reponses-gofast.md:27), Standard = the next Tunis midnight after that event, Programmée = `delivery_slot_end`. Null for Express and Standard before pickup, and when there is no slot end. The 12 h and the number of days are settings (`promise_express_hours`, `promise_standard_days`, ADM3), taken at the pickup. Computed in every state, final ones included (a delivered or canceled order keeps its promise; `late` ignores final orders). Derived, not stored. After a failed delivery (R503, PROVISIONAL, the cahier is silent): the end of the window the recipient picked (the latest one, when several parcels failed); with no window picked, null for the customer and the promise for staff, who still see the order as late.
       oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+    eta_from:
+      description: >-
+        SUI-01, R503. The start of the window that `eta_at` ends: the one the recipient picked after a failed delivery, or the delivery slot of a
+        scheduled order. Null when the expected time is no window. Optional in this version of the contract; the API always sends it.
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
     sender: { $ref: "#/OrderParty" }
     recipient: { $ref: "#/OrderParty" }
     parcels:
@@ -752,6 +757,11 @@ PublicTracking:
       description: >-
         The promised time (SUI-01, GH-272), the same definition as `eta_at` of the dashboard's at-risk orders (Helmi, 15 Dec, dashboard card A; PROVISIONAL, GOFAST has not fixed it): Express = first `picked_up` status event of the order + 12 h (reponses-gofast.md:27), Standard = the next Tunis midnight after that event, Programmée = `delivery_slot_end`. Null for Express and Standard before pickup, and when there is no slot end. The 12 h and the number of days are settings (`promise_express_hours`, `promise_standard_days`, ADM3), taken at the pickup. Computed in every state, final ones included (a delivered or canceled order keeps its promise; `late` ignores final orders). Derived, not stored. After a failed delivery (R503, PROVISIONAL, the cahier is silent): the end of the window the recipient picked (the latest one, when several parcels failed); with no window picked, null for the customer and the promise for staff, who still see the order as late. The history shows when it arrived.
       oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+    eta_from:
+      description: >-
+        SUI-01, R503. The start of the window that `eta_at` ends: the one the recipient picked after a failed delivery, or the delivery slot of a
+        scheduled order. Null when the expected time is no window. Optional in this version of the contract; the API always sends it.
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
     history:
       type: array
       description: The order's own events, oldest first.
@@ -796,6 +806,11 @@ RecipientLink:
     eta_at:
       description: Same as `eta_at` of `PublicTracking`.
       oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+    eta_from:
+      description: >-
+        SUI-01, R503. The start of the window that `eta_at` ends: the one the recipient picked after a failed delivery, or the delivery slot of a
+        scheduled order. Null when the expected time is no window. Optional in this version of the contract; the API always sends it.
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
     history:
       type: array
       description: The order's own events, oldest first (same items as `PublicTracking`).
@@ -815,7 +830,7 @@ RecipientLink:
     amount_due_millimes:
       description: >-
         What the recipient still pays in cash at the door: the COD of the parcels not yet handed over and not
-        returning, returned, lost or canceled, plus the freight when `freight_payer` is `recipient`, the order
+        returning, returned, lost, canceled or with no try left (`no_try_left`; the freight is not due either once no parcel comes), plus the freight when `freight_payer` is `recipient`, the order
         has not ended and no earlier mission collected it. 0 when nothing is due.
       $ref: "common.yaml#/Money"
     address:
@@ -838,11 +853,16 @@ RecipientLink:
           delivery_code:
             type: [string, "null"]
             pattern: "^[0-9]{4}$"
-            description: The handover code to give the driver. Null when there is no code yet, when it has expired, or when the parcel is in a final state.
+            description: The handover code to give the driver. Null when there is no code yet, when it has expired, when the parcel is in a final state, or when it has no try left.
+          no_try_left:
+            type: boolean
+            description: >-
+              R501. True for a parcel that failed its last delivery try and waits for its return, `delivery_failed` or back at the depot: it does not
+              come any more and has no window to pick. Optional in this version of the contract; the API always sends it.
     last_failure:
       description: >-
-        SUI-03 (D4). The latest failed delivery of a parcel of the order that is still `delivery_failed`: the reason from the
-        R502 list and when. No note and no photo (they are staff material). Null when no parcel is `delivery_failed`, or when
+        SUI-03 (D4). The latest failed delivery of a parcel of the order that is still `delivery_failed`, or back at the depot with no try left (R501): the reason from the
+        R502 list and when. No note and no photo (they are staff material). Null when there is no such parcel, or when
         the only ones are to recover from a driver who disappeared (WA5). Optional in this version of the contract; the API sends it from SUI-03 on.
       oneOf: [{ $ref: "#/RecipientFailure" }, { type: "null" }]
     slot_offer:
