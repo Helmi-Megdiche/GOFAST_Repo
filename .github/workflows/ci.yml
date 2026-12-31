@@ -756,6 +756,16 @@ jobs:
       - name: Run the smoke tests
         run: pnpm --filter @fastgo/web test:e2e:smoke
 
+      # SEC6 T58: the same on the image itself (waf.test.sh builds its own Caddy). Two hyphens pass in `_rsc`, the value Next.js adds to a page
+      # it loads in advance, and in no other field.
+      - name: The firewall lets a page loaded in advance through, and nothing else
+        run: |
+          answer() { curl -sk -o /dev/null -w '%{http_code}' --max-time 20 "https://localhost:18443$1"; }
+          r=8--AkCAGeniWMF4U; fail=0
+          c=$(answer "/fr/services?_rsc=$r"); [ "$c" = 200 ] || { echo "::error::_rsc with two hyphens: $c, expected 200"; fail=1; }
+          c=$(answer "/fr/services?q=$r"); [ "$c" = 403 ] || { echo "::error::the same value in another field: $c, expected 403"; fail=1; }
+          exit "$fail"
+
       # Before the VPN step, which makes Caddy's container again and so drops its log.
       - name: No personal data in the logs of the run (WC8)
         timeout-minutes: 4

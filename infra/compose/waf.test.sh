@@ -811,6 +811,18 @@ for ENGINE in On Off; do
     for p in '/v1/driver/session/../../orders' '/v1/orders/../driver/session' '/v1/driver/session/%2e%2e/%2e%2e/orders' '/v1/driver%2f..%2forders' '/v1//driver/session'; do
       no_entry "the path $p" "$(D "$p")" "${B[@]}"
     done
+    # SEC6: a doubled slash opens no other route. On a route whose secret is hidden from the WAF Caddy writes the path again, with single
+    # slashes: the api gets the route the wall read. Everywhere else the path stays as sent, and the wall refuses it.
+    for p in "//v1/driver/devices/$ID" "/v1//driver/devices/$ID"; do
+      r=$(curl -s --path-as-is -D - -o /dev/null --max-time 5 "$(D "$p")" | tr -d '\r' | awk -F': ' 'NR==1{split($0,a," "); c=a[2]} tolower($1)=="x-stub-path"{q=$2} END{print c, q}')
+      [ "$r" = "200 /v1/driver/devices/$ID" ] && ok "$STATE: SEC6: ${p%"$ID"}<id> reaches the api as the device route" || bad "$STATE: SEC6: ${p%"$ID"}<id>: $r"
+      no_entry "SEC6: ${p%"$ID"}<id> with a bearer" "$(D "$p")" "${B[@]}"
+      no_entry "SEC6: ${p%"$ID"}<id> from a browser" "$(D "$p")" -H 'Sec-Fetch-Site: none'
+    done
+    for p in // //v1/orders //v1/health //v1/missions //v1/driver/session; do
+      no_entry "SEC6: $p, no token" "$(D "$p")"
+      no_entry "SEC6: $p with a bearer" "$(D "$p")" "${B[@]}"
+    done
     hdr=$(curl -s -D - -o /dev/null "$(D /v1/orders)" "${B[@]}" | tr -d '\r')
     { [[ "$hdr" == "HTTP/1.1 401"* ]] && grep -qi '^www-authenticate: *basic' <<< "$hdr" && grep -qix 'x-robots-tag: noindex, nofollow' <<< "$hdr"; } &&
       ok "$STATE: the 401 asks for the password and carries X-Robots-Tag" || bad "$STATE: headers of the 401"
