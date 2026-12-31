@@ -8955,7 +8955,8 @@
         "sending": "Sending",
         "done": "Sent",
         "ended": "Ended",
-        "stopped": "Stopped"
+        "stopped": "Stopped",
+        "startsFrom": "Starts from {hour}:00"
       },
       "channel": {
         "sms": "SMS",

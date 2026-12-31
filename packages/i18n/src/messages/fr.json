@@ -8955,7 +8955,8 @@
         "sending": "Envoi en cours",
         "done": "Envoyée",
         "ended": "Terminée",
-        "stopped": "Arrêtée"
+        "stopped": "Arrêtée",
+        "startsFrom": "Partira à partir de {hour} h"
       },
       "channel": {
         "sms": "SMS",

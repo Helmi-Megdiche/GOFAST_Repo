@@ -14,6 +14,19 @@ export const CAMPAIGN_WRITERS = [
 ] as const satisfies readonly BackofficeRole[];
 export const CAMPAIGN_APPROVERS = ["management"] as const satisfies readonly BackofficeRole[];
 
+/** YB1, PROVISIONAL (team choice): campaign messages leave from `from` o'clock (included) to `to` (excluded), Africa/Tunis. */
+export const CAMPAIGN_HOURS = { from: 9, to: 18 } as const;
+export function isCampaignSendingHour(at: Date): boolean {
+  const hour = Number(
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Africa/Tunis",
+      hour: "2-digit",
+      hourCycle: "h23",
+    }).format(at),
+  );
+  return hour >= CAMPAIGN_HOURS.from && hour < CAMPAIGN_HOURS.to;
+}
+
 /** The bounds of the contract (schemas/campaign.yaml). */
 export const CAMPAIGN_NAME_MAX = 80;
 export const CAMPAIGN_SMS_MAX = 320;

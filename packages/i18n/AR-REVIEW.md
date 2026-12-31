@@ -1572,6 +1572,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.campaigns.state.ended` | انتهت | Terminée | [ ] |
 | `backoffice.campaigns.state.scheduled` | مبرمجة | Programmée | [ ] |
 | `backoffice.campaigns.state.sending` | جارٍ الإرسال | Envoi en cours | [ ] |
+| `backoffice.campaigns.state.startsFrom` | ينطلق ابتداءً من الساعة {hour} | Partira à partir de {hour} h | [ ] |
 | `backoffice.campaigns.state.stopped` | موقوفة | Arrêtée | [ ] |
 | `backoffice.campaigns.stop` | إيقاف | Arrêter | [ ] |
 | `backoffice.campaigns.stopConfirm` | إيقاف الحملة | Arrêter la campagne | [ ] |

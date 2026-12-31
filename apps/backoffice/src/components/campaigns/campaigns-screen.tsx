@@ -148,7 +148,7 @@ function CampaignTable({
                       <span className="text-2xs text-muted">
                         {t(`audience.${campaign.audience}`)}
                       </span>
-                      <CampaignStateBadge state={campaign.state} />
+                      <CampaignStateBadge campaign={campaign} />
                     </span>
                   </Td>
                   <Td label={c("dates")}>
