@@ -52,6 +52,9 @@ export default defineConfig({
       NEXT_PUBLIC_FG_MOCK_DELAY_MS: "25",
       // FE-09: the banner and the loader are built in; they stay inert until a test accepts.
       NEXT_PUBLIC_ANALYTICS: "matomo",
+      // PRO-08: the Shopify page exists and /pro/api shows its card. Fake values; App Bridge is stubbed.
+      SHOPIFY_CLIENT_ID: "fake-shopify-client-id",
+      NEXT_PUBLIC_SHOPIFY_APP_URL: "https://apps.shopify.com/fake-app",
     },
     reuseExistingServer: false,
     timeout: 300_000,

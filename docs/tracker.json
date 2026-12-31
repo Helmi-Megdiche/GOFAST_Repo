@@ -233,7 +233,7 @@
   "PRO-08": {
    "state": "partial",
    "name": "Shopify and WooCommerce modules",
-   "note": "WooCommerce is built (XC7). Shopify needs a partner account"
+   "note": "WooCommerce is built (XC7). The Shopify app is built (XC8); it waits for the app to be created at Shopify and for a try on a real shop"
   },
   "PRO-09": {
    "state": "done",
@@ -2987,8 +2987,8 @@
   },
   {
    "on": "Helmi",
-   "what": "Accounts for WhatsApp, masked calls and Shopify",
-   "why": "WhatsApp and masked calls are built on fakes and stay off until a provider is chosen (SUI-07, SUI-08). The Shopify module needs a partner account (PRO-08)."
+   "what": "Accounts for WhatsApp and masked calls, and the Shopify app",
+   "why": "WhatsApp and masked calls are built on fakes and stay off until a provider is chosen (SUI-07, SUI-08). The Shopify app is built: it needs to be created at Shopify and tried on a development store (PRO-08, packages/shopify/README.md)."
   },
   {
    "on": "GOFAST",
