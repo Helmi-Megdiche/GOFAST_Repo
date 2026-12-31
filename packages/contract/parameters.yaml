@@ -339,7 +339,7 @@ MemberAccountId:
   name: account_id
   in: path
   required: true
-  description: The account of the team member.
+  description: The `account_id` of the team list, that of a member or of an invitation.
   schema:
     type: string
     format: uuid

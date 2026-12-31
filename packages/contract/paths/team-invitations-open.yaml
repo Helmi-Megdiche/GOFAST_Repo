@@ -1,0 +1,31 @@
+post:
+  operationId: openTeamInvitations
+  summary: Read the invitations of a phone just proved by a code
+  description: >-
+    SEC2 (PRO-01, R101). The join page calls it once the person has proved the phone (`createPhoneCheck` and `verifyPhoneCheck`, purpose
+    `teamJoin`). It lists the live invitations of that phone, oldest first, and an empty list when there is none (canceled, expired, or
+    never invited). The proof is looked at, not used up: `acceptTeamInvitation` uses it. Refusals: 422 RULE_REFUSED with the field
+    `phone_check_id` and the reason `invalid` (no proof of this phone for this purpose), answered before anything about the phone; the field
+    `phone` and the reason `phoneTaken` when the phone already has an account (R101: one phone, one account). Limited per IP (429).
+  tags: [auth]
+  x-roles: [public]
+  x-replay: state
+  x-cahier: addition
+  security: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/team.yaml#/TeamInvitationsOpen" }
+  responses:
+    "200":
+      description: The live invitations.
+      content:
+        application/json:
+          schema:
+            type: array
+            items: { $ref: "../schemas/team.yaml#/TeamInvitation" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "429": { $ref: "../responses/errors.yaml#/TooManyAttempts" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

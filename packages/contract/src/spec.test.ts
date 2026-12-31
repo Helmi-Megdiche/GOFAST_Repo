@@ -189,7 +189,7 @@ describe("operations", () => {
   );
 
   // GH-192: the writes that open a session carry `x-opens-session`; the API's CSRF guard reads it (no list kept in code).
-  it("x-opens-session is true or cookie-transport, only on a public POST that answers 403 ACCESS_DENIED, and the five openers are flagged", () => {
+  it("x-opens-session is true or cookie-transport, only on a public POST that answers 403 ACCESS_DENIED, and the six openers are flagged", () => {
     const flagged = operations.filter((o) => o.op["x-opens-session"] !== undefined);
     for (const { method, op, id } of flagged) {
       expect([true, "cookie-transport"], id).toContain(op["x-opens-session"]);
@@ -208,6 +208,7 @@ describe("operations", () => {
         .map((o) => o.id)
         .sort(),
     ).toEqual([
+      "acceptTeamInvitation",
       "createAccount",
       "createGoogleSession",
       "createOrder",
@@ -5465,11 +5466,37 @@ describe("MER6 PRO-01 PRO-03 EX12: merchant team and pickup points", () => {
       expect(String(op(id).description), id).toContain("ACCESS_DENIED");
     for (const id of ["updateTeamMember", "removeTeamMember", "closeMe"])
       expect(String(op(id).description), id).toContain("lastAdmin");
-    for (const reason of ["phoneTaken", "emailTaken"])
+    for (const reason of ["phoneTaken", "alreadyInvited"])
       expect(String(op("inviteTeamMember").description)).toContain(reason);
     expect(op("inviteTeamMember")["x-replay"]).toBe("key");
     expect(String(op("inviteTeamMember").description)).toContain("brings the membership back");
     expect(Object.keys(op("inviteTeamMember").responses as Json)).toContain("429");
+  });
+
+  it("SEC2 PRO-01 R101: the join routes are public additions with their own proof, and only the acceptance opens a session", () => {
+    expect(schemas.PhoneCheckPurpose?.enum).toContain("teamJoin");
+    for (const id of ["openTeamInvitations", "acceptTeamInvitation"]) {
+      expect(op(id)["x-roles"], id).toEqual(["public"]);
+      expect(op(id)["x-cahier"], id).toBe("addition");
+      for (const text of ["phoneTaken", "phone_check_id"])
+        expect(String(op(id).description), id).toContain(text);
+    }
+    expect(op("openTeamInvitations")["x-opens-session"]).toBeUndefined();
+    expect(op("acceptTeamInvitation")["x-opens-session"]).toBe(true);
+    const accept = {
+      invitation_id: ID,
+      phone: "+21620000001",
+      phone_check_id: ID,
+      password: "x",
+      locale: "fr",
+      terms_accepted: true,
+    };
+    expect(check("TeamInvitationAccept", accept)).toEqual([]);
+    expect(
+      check("TeamInvitationAccept", { ...accept, terms_accepted: false }).length,
+    ).toBeGreaterThan(0);
+    // The invitation decides the role, never the person who joins.
+    expect(check("TeamInvitationAccept", { ...accept, role: "admin" }).length).toBeGreaterThan(0);
   });
 
   it("R102: a phone that starts with 0 or 1 is refused, no Tunisian number does; the others pass", () => {
@@ -5488,8 +5515,12 @@ describe("MER6 PRO-01 PRO-03 EX12: merchant team and pickup points", () => {
       role: "user",
       password_set: false,
       joined_at: "2026-12-21T10:00:00Z",
+      status: "invited",
+      expires_at: "2026-12-28T10:00:00Z",
     };
     expect(check("TeamMember", member)).toEqual([]);
+    expect(check("TeamMember", { ...member, status: "member", expires_at: null })).toEqual([]);
+    expect(check("TeamMember", { ...member, status: undefined }).length).toBeGreaterThan(0);
     expect(check("TeamMember", { ...member, role: "owner" }).length).toBeGreaterThan(0);
     expect(check("TeamMember", { ...member, last_seen: null }).length).toBeGreaterThan(0);
     expect(check("TeamInvite", { name: "Salma B.", phone: "+21620000001", role: "admin" })).toEqual(

@@ -220,7 +220,8 @@ PhoneCheckId:
   description: Proof that a code was verified for a phone and a purpose. Valid for a short time and used once.
 PhoneCheckPurpose:
   type: string
-  enum: [order, signUp, reset, googlePhone, appSignIn]
+  enum: [order, signUp, reset, googlePhone, appSignIn, teamJoin]
+  description: "`teamJoin` (SEC2, PRO-01): a person invited into a company proves their phone on the join page."
 PhoneCheckRequest:
   type: object
   required: [phone, purpose]
