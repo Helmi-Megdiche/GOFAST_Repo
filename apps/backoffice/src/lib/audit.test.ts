@@ -36,6 +36,17 @@ const event = (over: Partial<AuditEvent> = {}): AuditEvent => ({
   ...over,
 });
 
+describe("R805 a zone outline", () => {
+  it("is said by its number of points, not as JSON", () => {
+    const outline = [
+      { lat: 36.45, lng: 9.8 },
+      { lat: 36.5, lng: 9.9 },
+      { lat: 36.4, lng: 9.9 },
+    ];
+    expect(valueOf("outline", outline)).toEqual({ kind: "points", count: 3 });
+  });
+});
+
 describe("labels", () => {
   const catalog = (locale: string) =>
     JSON.parse(

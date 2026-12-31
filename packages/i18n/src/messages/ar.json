@@ -6068,7 +6068,8 @@
         "payment_method_check": "شيك"
       },
       "listSeparator": "، ",
-      "shift": "{day} من <start></start> إلى <end></end>، {count, plural, =0 {بلا منطقة} one {منطقة واحدة} two {منطقتان} few {# مناطق} many {# منطقة} other {# منطقة}}"
+      "shift": "{day} من <start></start> إلى <end></end>، {count, plural, =0 {بلا منطقة} one {منطقة واحدة} two {منطقتان} few {# مناطق} many {# منطقة} other {# منطقة}}",
+      "points": "{count, plural, one {نقطة واحدة} two {نقطتان} few {# نقاط} many {# نقطة} other {# نقطة}}"
     },
     "invitation": {
       "title": "تفعيل حسابك",

@@ -1149,6 +1149,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.no` | لا | Non | [ ] |
 | `backoffice.audit.noChange` | لا توجد قيمة مسجلة | Pas de valeur enregistrée | [ ] |
 | `backoffice.audit.none` | لا شيء | Aucun | [ ] |
+| `backoffice.audit.points` | {count, plural, one {نقطة واحدة} two {نقطتان} few {# نقاط} many {# نقطة} other {# نقطة}} | {count, plural, one {# point} other {# points}} | [ ] |
 | `backoffice.audit.rejected` | هذه المرشحات غير مقبولة. | Ces filtres ne sont pas acceptés. | [ ] |
 | `backoffice.audit.retry` | أعد المحاولة | Réessayer | [ ] |
 | `backoffice.audit.roles.driver` | سائق | Livreur | [ ] |

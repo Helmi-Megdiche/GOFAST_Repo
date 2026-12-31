@@ -6068,7 +6068,8 @@
         "payment_method_check": "Chèque"
       },
       "listSeparator": ", ",
-      "shift": "{day} de <start></start> à <end></end>, {count, plural, =0 {aucune zone} one {# zone} other {# zones}}"
+      "shift": "{day} de <start></start> à <end></end>, {count, plural, =0 {aucune zone} one {# zone} other {# zones}}",
+      "points": "{count, plural, one {# point} other {# points}}"
     },
     "invitation": {
       "title": "Activer votre compte",
