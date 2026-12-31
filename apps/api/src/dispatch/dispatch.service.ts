@@ -290,7 +290,6 @@ export const assignDecision =
     };
   };
 
-/** The staff moves of the incidents (26a). Every rule is the domain's; this class orders the checks and maps the refusals. */
 /** R505: why the domain's rule refused a new pickup window, for the back office to say. */
 function pickupRefusal(slot: { start_at: string; end_at: string }, at: number) {
   const start = Date.parse(slot.start_at);
@@ -300,6 +299,7 @@ function pickupRefusal(slot: { start_at: string; end_at: string }, at: number) {
   return end <= at ? "slotPast" : "slotAfterDelivery";
 }
 
+/** The staff moves of the incidents (26a). Every rule is the domain's; this class orders the checks and maps the refusals. */
 export class DispatchService {
   private readonly now: () => Date;
   constructor(private readonly d: { port: DispatchPort; now?: () => Date }) {

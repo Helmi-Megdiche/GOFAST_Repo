@@ -15,12 +15,12 @@ export type PdfFile = { fileName: string; pdf: Buffer };
 export interface InvoiceDocumentsPort {
   /** The payments of an invoice the actor may read, in the order they were paid. */
   payments(actor: Actor, invoiceId: string): Promise<PaymentRow[]>;
-  /** null when unknown, not issued, or not the caller's. */
   /** The issued credit notes of an invoice the actor reads, oldest first. */
   issuedCreditNotesOf(
     actor: Actor,
     invoiceId: string,
   ): Promise<{ number: string; issued_at: string; total_millimes: number }[]>;
+  /** null when unknown, not issued, or not the caller's. */
   issuedCreditNote(
     actor: Actor,
     id: string,
