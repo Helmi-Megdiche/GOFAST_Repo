@@ -12,7 +12,9 @@ post:
     reading slots: send again after `Retry-After`); 422 RULE_REFUSED (`captcha`, `failed`) for a captcha answer that is wrong, expired or used;
     422 RULE_REFUSED (`tracking_code`, `trackingInvalid`); then, for a form with a file only, 503 PROVIDER_UNAVAILABLE with `file`
     `storageFull` when the files received in the last 24 hours reached their ceiling (PROVISIONAL; nothing written, the captcha answer can
-    be sent again, and a form without a file is never refused). Then the file is stored and the ticket is written in one transaction; 503
+    be sent again, and a form without a file is never refused); then, for a pdf, 400 VALIDATION_FAILED
+    (`file`, `badType`) when it is encrypted, cannot be read or has more than 50 pages (SEC10, PROVISIONAL), or 429 when too many wait to be rebuilt (the
+    captcha answer can be sent again in both cases). Then the file is stored and the ticket is written in one transaction; 503
     PROVIDER_UNAVAILABLE when the file store is down (nothing written, the captcha answer can be sent again). 503
     PROVIDER_UNAVAILABLE also when the request counters cannot be read (nothing written). The route is public: it
     never links the ticket to a session. `Idempotency-Key` (R202): the same key with the same form and file answers the first 201 again and opens no

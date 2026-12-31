@@ -16,7 +16,8 @@ import { runContactReceipts } from "../contact/receipt-email.ts";
 import { contactOptions } from "../contact/wiring.ts";
 import { Db } from "../db/index.ts";
 import { type FileStore, FileStoreUnavailable, S3FileStore } from "../files/file-store.ts";
-import { SAMPLES } from "../files/samples.ts";
+import { rebuildPdf } from "../files/pdf-rebuild.ts";
+import { pdfOf, SAMPLES } from "../files/samples.ts";
 import { DbIdempotencyStore } from "../http/idempotency-db.ts";
 import { type Email, EmailSender } from "../mail/sender.ts";
 import { mergeOptions } from "../pricing/wiring.ts";
@@ -272,6 +273,32 @@ describe("GH-27 FE-06: the contact form, end to end", () => {
     const stored = await s3.send(new GetObjectCommand({ Bucket: bucket, Key: row.storage_key }));
     expect(Buffer.from(await stored.Body!.transformToByteArray()).equals(bytes)).toBe(true);
     expect(stored.ContentType).toBe("image/jpeg");
+  });
+
+  it("SEC10 FE-06: a PDF is stored as a copy that holds its pages only; one that cannot be rebuilt is 400 and the answer still works", async () => {
+    const answer = await solved();
+    const form = (bytes: Buffer) =>
+      send(multipartForm(fields(answer), [{ filename: "a.pdf", type: "application/pdf", bytes }]));
+    await refusedWithNothingStored(() => form(fileOf(SAMPLES["application/pdf"], 3_000)), 400, {
+      name: "file",
+      reason: "badType",
+    });
+    const before = await objects();
+    const bytes = pdfOf(9_000, { catalog: "/OpenAction<</S/JavaScript/JS(1)>>" });
+    const res = await form(bytes);
+    expect(res.statusCode, JSON.stringify(res.json())).toBe(201);
+    const [key] = (await objects()).filter((k) => !before.includes(k));
+    const stored = await s3.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+    const copy = Buffer.from(await stored.Body!.transformToByteArray());
+    expect(copy.equals(Buffer.from(await rebuildPdf(bytes, 50)))).toBe(true);
+    expect(copy.includes("JavaScript")).toBe(false);
+    expect(
+      (
+        await q("select size_bytes::int as size, sha256 from core.files where storage_key = $1", [
+          key,
+        ])
+      ).rows,
+    ).toEqual([{ size: copy.length, sha256: createHash("sha256").update(copy).digest("hex") }]);
   });
 
   it("R804: a contact request keeps the reopening and answer times of the day it was sent", async () => {

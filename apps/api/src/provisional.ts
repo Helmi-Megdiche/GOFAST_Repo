@@ -1,4 +1,9 @@
-import { CAMPAIGN_HOURS, MAX_DRIVER_APPLICATION_BYTES, NEW_ACCOUNT_LIMITS } from "@fastgo/domain";
+import {
+  CAMPAIGN_HOURS,
+  MAX_ATTACHMENT_BYTES,
+  MAX_DRIVER_APPLICATION_BYTES,
+  NEW_ACCOUNT_LIMITS,
+} from "@fastgo/domain";
 
 /**
  * Values GOFAST has not confirmed yet (docs/spec/reponses-gofast.md). Each one is read from the
@@ -322,6 +327,26 @@ export const PROVISIONAL = {
   driverApplicationUploadsMaxInFlightPerIp: 3,
   driverApplicationMaxStoredUploads: 30,
   driverApplicationMaxStoredBytes: MAX_DRIVER_APPLICATION_BYTES,
+  /**
+   * SEC10 (FE-05, ESP-06, FE-06), PROVISIONAL, security pass 31 Dec 2026, cahier silent: a PDF sent by somebody outside staff (driver
+   * application, claim, contact form) is stored as a rebuilt copy that holds its pages only: no action, form or annotation. What is typed in
+   * a form stays drawn on its page. Links, comments, bookmarks and tags are lost, and every layer is shown. Refused like a type that is not
+   * accepted: an encrypted PDF, one that cannot be read, one past a limit:
+   * - `maxPages`: the papers asked for are a few pages; a contract or a bank statement fits;
+   * - `maxBytes`: the copy, the same as for a file;
+   * - `timeoutMs`, `heapMb`, `partBytes` (one part once inflated): technical caps on the program that makes the copy;
+   * - `atOnce`, `waiting`, by api process: past them 429 with `retryAfterSeconds`.
+   */
+  pdfCopy: {
+    maxPages: 50,
+    maxBytes: MAX_ATTACHMENT_BYTES,
+    timeoutMs: 10_000,
+    heapMb: 128,
+    partBytes: 16 * 1024 ** 2,
+    atOnce: 2,
+    waiting: 6,
+    retryAfterSeconds: 5,
+  },
   /**
    * RB4 (BO-11), PROVISIONAL (cahier silent): a driver's paper is "to renew" this many days before its last valid day (A12 "Sous 30 jours").
    * The contract states it (`DriverPaperRenewal`).

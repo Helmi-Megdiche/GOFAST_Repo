@@ -1,0 +1,167 @@
+import { type ChildProcess, spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { Logger } from "@nestjs/common";
+import { ApiError } from "../http/errors.ts";
+import { PROVISIONAL } from "../provisional.ts";
+
+/** `PROVISIONAL.pdfCopy`. */
+export type PdfCopyLimits = {
+  maxPages: number;
+  maxBytes: number;
+  timeoutMs: number;
+  heapMb: number;
+  partBytes: number;
+  atOnce: number;
+  waiting: number;
+  retryAfterSeconds: number;
+};
+
+/** In the built API the program stands beside the bundle that starts it; the tests run it from its source, which reads its packages. */
+const fromSource = import.meta.url.endsWith(".ts");
+const PROGRAM = fileURLToPath(
+  new URL(fromSource ? "./pdf-rebuild-child.ts" : "./pdf-rebuild-child.js", import.meta.url),
+);
+const READS = fileURLToPath(new URL(fromSource ? "../../../../" : "./", import.meta.url));
+
+/** The arguments of Node for the program: a heap limit, and no file but its own code, no other process, no thread. */
+export const childArguments = (limits: PdfCopyLimits, program = PROGRAM): string[] => [
+  `--max-old-space-size=${limits.heapMb}`,
+  "--max-semi-space-size=8",
+  "--permission",
+  `--allow-fs-read=${READS}`,
+  program,
+  String(limits.maxPages),
+  String(limits.partBytes),
+];
+
+const HEAD = Buffer.from("%PDF-");
+/** A whole PDF of the program: its start and its last line. */
+const isWhole = (copy: Buffer) =>
+  copy.subarray(0, HEAD.length).equals(HEAD) && copy.subarray(-8).includes("%%EOF");
+
+type Turn = { start: () => void };
+
+/**
+ * SEC10 (FE-05, ESP-06, FE-06), PROVISIONAL: makes the copy of a PDF that is stored in its place (`pdf-rebuild.ts`). Each file is read by a
+ * process of its own, with an empty environment, a limit on its memory and one on its time: whatever a file does there, the API gets a
+ * copy or none. A few run at once, a few wait; past that the answer is 429, to send again later.
+ */
+export class PdfCopies {
+  private readonly log = new Logger("PdfCopies");
+  private readonly limits: PdfCopyLimits;
+  private readonly program: string | undefined;
+  private readonly running = new Set<ChildProcess>();
+  private readonly line: Turn[] = [];
+  private busy = 0;
+
+  /** `program`: the tests start their own. */
+  constructor(limits: PdfCopyLimits = PROVISIONAL.pdfCopy, program?: string) {
+    this.limits = limits;
+    this.program = program;
+    // The API ends its children with it. Killed itself, it cannot: its container ends them.
+    process.once("exit", () => this.running.forEach((child) => child.kill("SIGKILL")));
+  }
+
+  /** What is in work and what waits. */
+  get load(): { running: number; waiting: number } {
+    return { running: this.busy, waiting: this.line.length };
+  }
+
+  /** The copy, or null when the file is refused. `ended` stops the work: nobody waits for the answer any more. */
+  async copy(bytes: Buffer, ended?: AbortSignal): Promise<Buffer | null> {
+    await this.turn(ended);
+    try {
+      return await this.run(bytes, ended);
+    } finally {
+      this.busy -= 1;
+      this.line.shift()?.start();
+    }
+  }
+
+  private turn(ended?: AbortSignal): Promise<void> {
+    if (ended?.aborted) return Promise.reject(gone());
+    if (this.busy < this.limits.atOnce) {
+      this.busy += 1;
+      return Promise.resolve();
+    }
+    if (this.line.length >= this.limits.waiting)
+      return Promise.reject(new ApiError("TOO_MANY_ATTEMPTS", [], this.limits.retryAfterSeconds));
+    return new Promise((resolve, reject) => {
+      const leave = () => {
+        this.line.splice(this.line.indexOf(turn), 1);
+        reject(gone());
+      };
+      const turn: Turn = {
+        start: () => {
+          ended?.removeEventListener("abort", leave);
+          this.busy += 1;
+          resolve();
+        },
+      };
+      this.line.push(turn);
+      ended?.addEventListener("abort", leave, { once: true });
+    });
+  }
+
+  private run(bytes: Buffer, ended?: AbortSignal): Promise<Buffer | null> {
+    if (ended?.aborted) return Promise.reject(gone());
+    return new Promise((resolve, reject) => {
+      const child = spawn(process.execPath, childArguments(this.limits, this.program), {
+        env: {},
+        cwd: "/",
+        shell: false,
+        stdio: ["pipe", "pipe", "ignore"],
+      });
+      this.running.add(child);
+      const chunks: Buffer[] = [];
+      let size = 0;
+      /** Why the child was stopped. */
+      let stopped: "time" | "size" | "ended" | null = null;
+      const stop = (why: "time" | "size" | "ended") => {
+        stopped ??= why;
+        child.kill("SIGKILL");
+      };
+      const timer = setTimeout(() => stop("time"), this.limits.timeoutMs);
+      const leave = () => stop("ended");
+      ended?.addEventListener("abort", leave, { once: true });
+      const done = () => {
+        clearTimeout(timer);
+        ended?.removeEventListener("abort", leave);
+        this.running.delete(child);
+      };
+
+      child.stdout.on("data", (chunk: Buffer) => {
+        size += chunk.length;
+        if (size > this.limits.maxBytes) {
+          chunks.length = 0;
+          stop("size");
+        } else if (!stopped) chunks.push(chunk);
+      });
+      // A child that ends before it has read everything: its exit says the rest.
+      child.stdin.on("error", () => undefined);
+      child.stdout.on("error", () => undefined);
+      child.once("error", (error) => {
+        done();
+        // It never started: the server's fault, not the file's.
+        this.log.error(`the PDF program did not start: ${(error as NodeJS.ErrnoException).code}`);
+        reject(new ApiError("PROVIDER_UNAVAILABLE"));
+      });
+      child.once("close", (code, signal) => {
+        done();
+        if (stopped === "ended") return reject(gone());
+        if (stopped || signal)
+          this.log.warn(`a PDF is refused: the program was stopped (${stopped ?? signal})`);
+        const copy = code === 0 && !stopped ? Buffer.concat(chunks, size) : null;
+        resolve(copy && isWhole(copy) ? copy : null);
+      });
+      child.stdin.end(bytes);
+    });
+  }
+}
+
+/** Read by nobody: the request has ended. */
+const gone = () => new ApiError("PROVIDER_UNAVAILABLE");
+
+let shared: PdfCopies | undefined;
+/** The one of this process: every route shares its places. */
+export const pdfCopies = (): PdfCopies => (shared ??= new PdfCopies());

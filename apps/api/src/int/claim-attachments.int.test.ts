@@ -16,7 +16,8 @@ import { claimsOptions } from "../claims/wiring.ts";
 import { fileOf, multipartForm } from "../contact/multipart-form.ts";
 import { Db } from "../db/index.ts";
 import { MemoryFileStore } from "../files/file-store.ts";
-import { SAMPLES } from "../files/samples.ts";
+import { rebuildPdf } from "../files/pdf-rebuild.ts";
+import { pdfOf, SAMPLES } from "../files/samples.ts";
 import { EICAR, FakeScanner } from "../files/scan.ts";
 import { DbIdempotencyStore } from "../http/idempotency-db.ts";
 import { bundledSpecPath } from "../http/spec.ts";
@@ -145,7 +146,7 @@ const upload = (who: Who | undefined, parts: Part[], key: string = randomUUID())
   }) as unknown as Promise<Res>;
 };
 const pdf = (filename = "facture.pdf", size = 3_000): Part => ({
-  bytes: fileOf(SAMPLES["application/pdf"], size),
+  bytes: pdfOf(size),
   filename,
 });
 const png = (filename = "photo.png", size = 2_000): Part => ({
@@ -320,6 +321,14 @@ describe("ESP-06 GH-413: uploading an attachment", () => {
       field("file", "tooLarge"),
     ]);
     expect([scanner.scanned.length, files.objects.size]).toEqual([scans, objects]);
+    // SEC10: a PDF that cannot be rebuilt, known after the scan.
+    const broken = { bytes: fileOf(SAMPLES["application/pdf"], 3_000), filename: "a.pdf" };
+    expect(errorOf(await upload(me, [broken]))).toEqual([
+      400,
+      "VALIDATION_FAILED",
+      field("file", "badType"),
+    ]);
+    expect(files.objects.size).toBe(objects);
     expect((await upload(me, [pdf("a.pdf", MB5)])).statusCode).toBe(201);
   });
 
@@ -448,7 +457,8 @@ describe("ESP-06 BO-12 GH-413: sending and reading", () => {
 
     const file = await download(me, ref, a);
     expect(file.statusCode).toBe(200);
-    expect(file.rawPayload.equals(pdf().bytes)).toBe(true);
+    // SEC10: the copy of the PDF, not the file sent.
+    expect(file.rawPayload.equals(Buffer.from(await rebuildPdf(pdf().bytes, 50)))).toBe(true);
     expect(file.headers["content-type"]).toBe("application/pdf");
     expect(file.headers["cache-control"]).toBe("private, no-store");
     expect(file.headers["x-content-type-options"]).toBe("nosniff");

@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { createHash, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { PDFDocument } from "@cantoo/pdf-lib";
 import { DRIVER_APPLICATION_KINDS, MAX_ATTACHMENT_BYTES } from "@fastgo/domain";
 import { Logger } from "@nestjs/common";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
@@ -19,7 +20,8 @@ import { UPLOAD_TOKEN_MS } from "../driver-applications/driver-applications.serv
 import { driverApplicationsOptions } from "../driver-applications/wiring.ts";
 import { driverOptions } from "../driver/wiring.ts";
 import { MemoryFileStore } from "../files/file-store.ts";
-import { SAMPLES } from "../files/samples.ts";
+import { rebuildPdf } from "../files/pdf-rebuild.ts";
+import { pdfOf, SAMPLES } from "../files/samples.ts";
 import { EICAR, FakeScanner } from "../files/scan.ts";
 import { bundledSpecPath } from "../http/spec.ts";
 import { runDriverApplicationErasure, runProofFileErasure } from "../orders/proof-erasure.ts";
@@ -161,7 +163,9 @@ const startToken = async () => {
 };
 type Part = { bytes: Buffer; filename?: string };
 const png = (size = 2_000): Part => ({ bytes: fileOf(SAMPLES["image/png"], size) });
-const pdf = (size = 3_000): Part => ({ bytes: fileOf(SAMPLES["application/pdf"], size) });
+const pdf = (size = 3_000): Part => ({ bytes: pdfOf(size) });
+/** SEC10: what is stored of a PDF. */
+const copyOf = async (bytes: Buffer) => Buffer.from(await rebuildPdf(bytes, 50));
 const upload = (token: string, kind: string, parts: Part[] = [png()], ip?: string) => {
   const form = multipartForm(
     { upload_token: token, kind },
@@ -297,13 +301,13 @@ describe("the whole path", () => {
     const bytes: Record<string, Buffer> = {};
     for (const [i, kind] of DRIVER_APPLICATION_KINDS.entries()) {
       const part = i % 2 ? pdf(3_000 + i) : png(2_000 + i);
-      bytes[kind] = part.bytes;
+      bytes[kind] = i % 2 ? await copyOf(part.bytes) : part.bytes;
       const r = await upload(token, kind, [part]);
       expect(r.statusCode, r.body).toBe(201);
       expect(r.json()).toEqual({
         kind,
         content_type: i % 2 ? "application/pdf" : "image/png",
-        size_bytes: part.bytes.length,
+        size_bytes: bytes[kind].length,
       });
     }
     const made = await send(token, { phone: number, full_name: "  Sami Livreur  " });
@@ -566,6 +570,41 @@ describe("the public can only create", () => {
 });
 
 describe("the files", () => {
+  it("SEC10 FE-05: a PDF is stored as a copy that holds its pages only, with the size and the hash of the copy", async () => {
+    const token = await startToken();
+    const before = new Set(files.objects.keys());
+    const bytes = pdfOf(20_000, { catalog: "/OpenAction<</S/JavaScript/JS(1)>>", text: "Permis" });
+    const r = await upload(token, "licence", [{ bytes }]);
+    expect(r.statusCode, r.body).toBe(201);
+    const [key] = [...files.objects.keys()].filter((k) => !before.has(k));
+    const stored = await files.get(key!);
+    expect(stored.equals(await copyOf(bytes))).toBe(true);
+    const doc = await PDFDocument.load(stored);
+    expect(doc.catalog.keys().map(String).sort()).toEqual(["/Pages", "/Type"]);
+    expect([doc.getPageCount(), doc.getPage(0).getSize()]).toEqual([
+      1,
+      { width: 200, height: 100 },
+    ]);
+    expect(r.json().size_bytes).toBe(stored.length);
+    expect(
+      await one("select size_bytes::int as size, sha256 from core.files where storage_key = $1", [
+        key,
+      ]),
+    ).toEqual({ size: stored.length, sha256: createHash("sha256").update(stored).digest("hex") });
+  });
+
+  it("SEC10 FE-05: a PDF that cannot be rebuilt is 400 badType, nothing stored", async () => {
+    const token = await startToken();
+    const before = files.objects.size;
+    const broken = { bytes: fileOf(SAMPLES["application/pdf"], 3_000) };
+    expect(errorOf(await upload(token, "licence", [broken]))).toEqual([
+      400,
+      "VALIDATION_FAILED",
+      field("file", "badType"),
+    ]);
+    expect(files.objects.size).toBe(before);
+  });
+
   it.each(DRIVER_APPLICATION_KINDS)(
     "FE-05: %s: every refusal of a file leaves nothing stored; a replacement queues the old object",
     async (kind) => {
@@ -788,7 +827,7 @@ describe("#502: two uploads of one kind", () => {
         ]),
       ).toBe(1);
       expect(await queued()).toBe(erasures + 1);
-      expect((await cinOfSent(token)).equals(b.bytes)).toBe(true);
+      expect((await cinOfSent(token)).equals(await copyOf(b.bytes))).toBe(true);
       // Both count in the 30 stored files of an application.
       expect(
         (

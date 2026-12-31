@@ -11,13 +11,16 @@ export default defineConfig({
     "test-email": "src/mail/test-email-main.ts",
     "driver-enrol": "src/driver/enrol-main.ts",
     "driver-sim": "src/driver/sim-main.ts",
+    // SEC10: started by the API for each PDF (`src/files/pdf-copies.ts`), which looks for this name beside its own bundle.
+    "pdf-rebuild-child": "src/files/pdf-rebuild-child.ts",
   },
   format: ["esm"],
   target: "node24",
   platform: "node",
   clean: true,
   sourcemap: true,
-  noExternal: [/^@fastgo\//],
+  // The PDF library and what it uses too: the program that reads the PDFs may open no file but those of dist/.
+  noExternal: [/^@fastgo\//, "@cantoo/pdf-lib", "fflate"],
   // Nest and its optional peers stay external; Nest loads some of them lazily.
   external: ["@nestjs/microservices", "@nestjs/websockets", "class-validator", "class-transformer"],
 });

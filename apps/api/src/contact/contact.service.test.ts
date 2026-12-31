@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { CONTACT_NAME_MAX_CHARS, MAX_ATTACHMENT_BYTES } from "@fastgo/domain";
 import { Logger } from "@nestjs/common";
 import { describe, expect, it, vi } from "vitest";
@@ -39,11 +40,13 @@ function setup(
     receipts?: boolean | "down";
     /** The counter of the per-IP limit throws. */
     ipDown?: boolean;
+    /** SEC10: what the copy of a PDF gives (as it came by default). */
+    pdf?: () => Buffer | null;
   } = {},
 ) {
   const files = new MemoryFileStore();
   const captcha = new FakeCaptcha();
-  const calls = { limiter: 0, port: [] as ContactRow[] };
+  const calls = { limiter: 0, pdf: 0, port: [] as ContactRow[] };
   const keys: string[] = [];
   const port: ContactPort = {
     async create(row) {
@@ -57,6 +60,12 @@ function setup(
     files,
     captcha,
     ceiling: { check: async () => undefined },
+    pdf: {
+      async copy(bytes) {
+        calls.pdf += 1;
+        return (opts.pdf ?? (() => bytes))();
+      },
+    },
     limiter: {
       async hit(key: string) {
         calls.limiter += 1;
@@ -163,7 +172,7 @@ describe("GH-27 FE-06: the contact service", () => {
       const e = await refusal(service.create(body, [...ups], ctx));
       expect([e.status, e.code]).toEqual([400, "VALIDATION_FAILED"]);
       expect(e.fields).toContainEqual({ name, reason });
-      expect(calls).toEqual({ limiter: 0, port: [] });
+      expect(calls).toEqual({ limiter: 0, pdf: 0, port: [] });
       expect(captcha.spent.size).toBe(0);
       expect(files.objects.size).toBe(0);
     },
@@ -228,10 +237,37 @@ describe("GH-27 FE-06: the contact service", () => {
     ).resolves.toMatchObject({ reference: "T-0042" });
   });
 
+  it("SEC10 FE-06: a PDF is rebuilt after every cheaper refusal, and its copy is what is stored", async () => {
+    const pdf = [upload(SAMPLES["application/pdf"])];
+    const limited = setup({ limitAllowed: false });
+    await refusal(limited.service.create(input(), pdf, ctx));
+    const { service, calls, files } = setup({ pdf: () => Buffer.from("the copy") });
+    await refusal(service.create(input({ altcha: "bad" }), pdf, ctx));
+    await refusal(service.create(input({ tracking_code: "FG-0000" }), pdf, ctx));
+    await refusal(service.create(input({ message: " " }), pdf, ctx));
+    expect([limited.calls.pdf, calls.pdf]).toEqual([0, 0]);
+    await service.create(input(), pdf, ctx);
+    expect(calls.pdf).toBe(1);
+    const { key, ...file } = calls.port[0]!.file!;
+    expect((await files.get(key)).toString()).toBe("the copy");
+    expect(file).toEqual({
+      mimeType: "application/pdf",
+      size: 8,
+      sha256: createHash("sha256").update("the copy").digest("hex"),
+    });
+  });
+
+  it("SEC10 FE-06: a PDF with no copy is 400 badType, nothing stored, the captcha answer given back", async () => {
+    const { service, calls, files, captcha } = setup({ pdf: () => null });
+    const e = await refusal(service.create(input(), [upload(SAMPLES["application/pdf"])], ctx));
+    expect([e.status, e.fields]).toEqual([400, [{ name: "file", reason: "badType" }]]);
+    expect([calls.port, files.objects.size, captcha.spent.size]).toEqual([[], 0, 0]);
+  });
+
   it("5. a store that is down: 503, no database call, the answer given back", async () => {
     const { service, calls, files, captcha } = setup();
     files.down = true;
-    const e = await refusal(service.create(input(), [upload(SAMPLES["application/pdf"])], ctx));
+    const e = await refusal(service.create(input(), [upload(SAMPLES["image/png"])], ctx));
     expect([e.status, e.code]).toEqual([503, "PROVIDER_UNAVAILABLE"]);
     expect(calls.port).toEqual([]);
     expect(captcha.spent.size).toBe(0);

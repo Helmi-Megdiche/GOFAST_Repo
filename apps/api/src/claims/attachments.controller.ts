@@ -11,6 +11,7 @@ import {
 } from "@nestjs/common";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { Operation } from "../http/operation.ts";
+import { requestEnded } from "../http/request-ended.ts";
 import { contentDisposition } from "../files/content-disposition.ts";
 import { ClaimAttachmentsService, type TicketAttachment } from "./attachments.service.ts";
 
@@ -24,8 +25,11 @@ export class ClaimAttachmentsController {
   @Post("ticket-attachments")
   @HttpCode(201)
   @Operation("createTicketAttachment")
-  create(@Req() req: FastifyRequest): Promise<TicketAttachment> {
-    return this.attachments.create(req.actor!, req.uploads ?? []);
+  create(
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<TicketAttachment> {
+    return this.attachments.create(req.actor!, req.uploads ?? [], requestEnded(reply));
   }
 
   @Get("tickets/:id/attachments/:attachment_id")

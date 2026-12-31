@@ -1,6 +1,7 @@
-import { Body, Controller, Get, Header, HttpCode, Inject, Post, Req } from "@nestjs/common";
-import type { FastifyRequest } from "fastify";
+import { Body, Controller, Get, Header, HttpCode, Inject, Post, Req, Res } from "@nestjs/common";
+import type { FastifyReply, FastifyRequest } from "fastify";
 import { Operation } from "../http/operation.ts";
+import { requestEnded } from "../http/request-ended.ts";
 import type { CaptchaChallenge } from "./captcha.ts";
 import {
   type ContactRequestCreated,
@@ -27,7 +28,11 @@ export class ContactController {
   create(
     @Body() body: ContactRequestInput,
     @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<ContactRequestCreated> {
-    return this.contact.create(body, req.uploads ?? [], { ip: req.ip });
+    return this.contact.create(body, req.uploads ?? [], {
+      ip: req.ip,
+      ended: requestEnded(reply),
+    });
   }
 }
