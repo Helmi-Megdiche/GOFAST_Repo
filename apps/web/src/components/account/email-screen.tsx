@@ -56,11 +56,7 @@ export function EmailScreen() {
       session={session}
       current={profile.email}
       unverified={
-        profile.email
-          ? profile.emailVerified
-            ? ""
-            : profile.email
-          : typedEmail(session.accountId)
+        profile.email ? (profile.emailVerified ? "" : profile.email) : typedEmail(session.accountId)
       }
     />
   );

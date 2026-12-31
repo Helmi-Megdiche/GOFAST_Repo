@@ -103,7 +103,13 @@ export function StepActions({
         >
           {price}
           {above}
-          <Button {...action} id={id} size="lg" fullWidth aria-disabled={disabled || busy || undefined}>
+          <Button
+            {...action}
+            id={id}
+            size="lg"
+            fullWidth
+            aria-disabled={disabled || busy || undefined}
+          >
             {busyText ?? children}
           </Button>
           {announced}

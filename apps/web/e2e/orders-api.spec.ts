@@ -877,8 +877,6 @@ test("SUI-01 GH-272: a null ETA (not picked up yet) says when the time comes, no
     [`GET /v1/tracking/${CODE}`]: () => ({ status: 200, body: tracking({ eta_at: null }) }),
   });
   await page.goto(`/fr/suivi?n=${CODE}`);
-  await expect(
-    page.getByText("L'heure sera indiquée une fois le colis collecté."),
-  ).toBeVisible();
+  await expect(page.getByText("L'heure sera indiquée une fois le colis collecté.")).toBeVisible();
   await expect(page.locator("main")).not.toContainText("[HEURE]");
 });

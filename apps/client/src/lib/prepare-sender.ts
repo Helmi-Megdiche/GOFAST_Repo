@@ -56,12 +56,7 @@ export async function prepareSender(session: Session): Promise<void> {
     if (draft && !noAddress(draft)) return;
     const saved = (await addressBookPort().list(session)).addresses[0];
     if (!saved || late) return;
-    let address = await addressDraftFromSaved(
-      saved.text,
-      saved.landmark,
-      saved.pin,
-      saved.zoneId,
-    );
+    let address = await addressDraftFromSaved(saved.text, saved.landmark, saved.pin, saved.zoneId);
     // On the API a pin decides the délégation (R201), else the saved one; without that answer the
     // form runs the check.
     if (usesApi("pricing") && (address.pin || address.zoneId)) {

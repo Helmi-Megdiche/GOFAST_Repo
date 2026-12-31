@@ -32,11 +32,7 @@ import type { ListOptions } from "@/lib/data/orders-page";
 import { FINAL_ORDER_STATES } from "@/lib/data/states";
 import { inSpace, ordersQueryToParams, parseOrdersQuery } from "@/lib/account/orders-query";
 import { ORDER_SPACES, type OrderSpace } from "@/lib/account/order-space";
-import {
-  monthOf,
-  recentMonths,
-  type OrderRow as OrderRowData,
-} from "@/lib/data/orders-page";
+import { monthOf, recentMonths, type OrderRow as OrderRowData } from "@/lib/data/orders-page";
 import { useMedia } from "@/lib/use-media";
 import { LoadingRows } from "./loading-shapes";
 import { OrderRow } from "./order-row";
@@ -338,8 +334,7 @@ function Results({
       </Card>
     );
   }
-  if (page.total === 0)
-    return <Alert tone="info">{t(searched ? "noResults" : "noneHere")}</Alert>;
+  if (page.total === 0) return <Alert tone="info">{t(searched ? "noResults" : "noneHere")}</Alert>;
 
   if (phone)
     return (

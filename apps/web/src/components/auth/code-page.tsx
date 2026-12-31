@@ -135,7 +135,8 @@ export function CodePage({ next }: { next: string | null }) {
         { ...flow.account, phone, locale: locale as Locale },
         checkId,
       );
-      if (created.status === "phoneTaken") return <AccountExists fromOrder={fromOrder} signInHref={signInHref} />;
+      if (created.status === "phoneTaken")
+        return <AccountExists fromOrder={fromOrder} signInHref={signInHref} />;
       if (created.status === "companyRefused") {
         endFlow();
         return <CompanyRefused href={withNext("/inscription", next)} />;
