@@ -7893,7 +7893,7 @@ export interface components {
             on_time_delivery: components["schemas"]["DashboardRatio"] | null;
             orders_created: components["schemas"]["OrdersCreated"];
         };
-        /** @description Active driver accounts by state, with the dispatch's own presence rule: a driver is seen when a phone made a request, or a position arrived, within the presence window (the admin setting `driver_presence_seconds`). A driver on a run counts in `on_run` only. An iPhone driver on duty whose position is lost is in none of the three, since the dispatch cannot give them a mission. `available` and `offline` are null only while that setting is empty; `on_run` is always computable. */
+        /** @description Active driver accounts by state, with the dispatch's own presence rule: a driver is seen when a phone made a request (`driver_devices.last_seen_at`), or a position arrived, within the presence window (the admin setting `driver_presence_seconds`). A driver on a run counts in `on_run` only. An iPhone driver on duty whose position is lost is in none of the three, since the dispatch cannot give them a mission. `available` and `offline` are null only while that setting is empty; `on_run` is always computable. */
         DashboardDrivers: {
             /** @description On duty, seen within the presence window, not an iPhone with a lost position, and with no accepted or arrived mission. Null while the presence window setting is empty. */
             available: components["schemas"]["DashboardCount"] | null;
