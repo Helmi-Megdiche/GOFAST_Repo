@@ -11077,7 +11077,7 @@
     "alreadyOrderedLine": "Line <n></n> (<name></name>): order <code></code>",
     "contract": {
       "title": "Your contract is not approved yet",
-      "text": "Until it is approved, leave <c>cod_tnd</c> empty: a line with cash to collect is refused. The number of orders in 24 hours is limited too."
+      "text": "Until it is approved, leave <c>cod_tnd</c> empty: a line with cash to collect is refused. You can place at most {day, plural, one {# order} other {# orders}} in {hours, plural, one {# hour} other {# hours}}. Before your first delivery, at most {waiting, plural, one {# order} other {# orders}} can be waiting for confirmation."
     }
   },
   "merchantCod": {

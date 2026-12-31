@@ -11077,7 +11077,7 @@
     "alreadyOrderedLine": "Ligne <n></n> (<name></name>) : commande <code></code>",
     "contract": {
       "title": "Votre contrat n'est pas encore validé",
-      "text": "Jusqu'à sa validation, laissez <c>cod_tnd</c> vide : une ligne avec un montant à encaisser est refusée. Le nombre de commandes en 24 heures est aussi limité."
+      "text": "Jusqu'à sa validation, laissez <c>cod_tnd</c> vide : une ligne avec un montant à encaisser est refusée. Vous pouvez passer au plus {day, plural, one {# commande} other {# commandes}} en {hours, plural, one {# heure} other {# heures}}. Avant votre première livraison, au plus {waiting, plural, one {# commande peut attendre sa confirmation} other {# commandes peuvent attendre leur confirmation}}."
     }
   },
   "merchantCod": {

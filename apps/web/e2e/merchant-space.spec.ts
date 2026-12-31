@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { NEW_ACCOUNT_LIMITS } from "@fastgo/domain";
 import { LOCALES, MORNING, VIEWPORTS, checkPage, openForm } from "./helpers";
 import { expect, test } from "./texts";
 
@@ -85,6 +86,12 @@ for (const locale of LOCALES) {
     await expect(main(page)).toContainText(
       locale.code === "ar" ? "لم يُعتمد عقدك بعد" : "Votre contrat n'est pas encore validé",
     );
+    // both limits of a company not approved yet, with their figures
+    const { companyOrders, waitingOrders } = NEW_ACCOUNT_LIMITS;
+    for (const limit of locale.code === "ar"
+      ? [`${companyOrders} طلبات على الأكثر`, `أكثر من ${waitingOrders} طلبات`]
+      : [`au plus ${companyOrders} commandes`, `au plus ${waitingOrders} commandes`])
+      await expect(main(page)).toContainText(limit);
     await expect(main(page).locator('option[value="account"]')).toBeDisabled();
     await checkPage(page, locale, `p02-contract-${locale.code}`);
   });

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Button, Card, Field, Icon, Input, Ltr, Select, cn } from "@fastgo/ui";
-import type { ParcelTypeCode } from "@fastgo/domain";
+import { NEW_ACCOUNT_LIMITS, type ParcelTypeCode } from "@fastgo/domain";
 import { DelegationSelect } from "@/components/order/delegation-select";
 import { useSlotLabel } from "@/components/order/slot-label";
 import { pricingPort } from "@/lib/data";
@@ -177,7 +177,12 @@ export function ImportForm({
         <ImportNotice notice={notice} />
         {setup.contractApproved ? null : (
           <ContractNotice title={t("contract.title")}>
-            {t.rich("contract.text", { c: (chunks) => <Ltr mono>{chunks}</Ltr> })}
+            {t.rich("contract.text", {
+              c: (chunks) => <Ltr mono>{chunks}</Ltr>,
+              day: NEW_ACCOUNT_LIMITS.companyOrders,
+              hours: NEW_ACCOUNT_LIMITS.windowHours,
+              waiting: NEW_ACCOUNT_LIMITS.waitingOrders,
+            })}
           </ContractNotice>
         )}
         <div

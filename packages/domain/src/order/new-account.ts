@@ -16,6 +16,16 @@ export type NewAccountLimits = {
   waitingOrders: number;
   recipientOrders: number;
 };
+/**
+ * PROVISIONAL (SEC3, cahier silent), used by the API and named by the import page: the orders a company without an approved contract places in the
+ * window, those that may wait for their confirmation before a first delivery, and those to one recipient phone in the window.
+ */
+export const NEW_ACCOUNT_LIMITS = {
+  companyOrders: 10,
+  waitingOrders: 3,
+  recipientOrders: 5,
+  windowHours: 24,
+} as const;
 export type NewAccountProblem =
   | { name: "parcel.cod_millimes" | "account"; reason: "contractRequired" }
   | { name: "account"; reason: "tooManyUnconfirmed" }
