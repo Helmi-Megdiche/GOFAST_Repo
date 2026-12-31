@@ -925,18 +925,18 @@ describe("GH-26 B2 R7 DR10: reschedule decisions", () => {
     expect(ok.writes).toHaveLength(1);
   });
 
-  it("R7, with the stored delivery slot and the API clock: a window already over, empty or reversed is 422 slotInvalid on `slot`; a pickup that starts where a scheduled delivery slot ends is too; one minute before is written; nothing written for the refused", async () => {
+  it("R7, with the stored delivery slot and the API clock: a window already over is 422 slotPast, empty or reversed slotEndBeforeStart, a pickup that starts where a scheduled delivery slot ends slotAfterDelivery; one minute before is written; nothing written for the refused", async () => {
     const scheduled = lockedOrder({ service: "scheduled", deliverySlot: win(48, 50) });
     const refused = [
-      [lockedOrder(), win(-2, -1)],
-      [lockedOrder(), win(-1, 0)], // ends at the clock
-      [lockedOrder(), win(26, 26)],
-      [lockedOrder(), win(26, 24)],
-      [scheduled, win(50, 52)],
-      [scheduled, win(51, 52)],
+      [lockedOrder(), win(-2, -1), "slotPast"],
+      [lockedOrder(), win(-1, 0), "slotPast"], // ends at the clock
+      [lockedOrder(), win(26, 26), "slotEndBeforeStart"],
+      [lockedOrder(), win(26, 24), "slotEndBeforeStart"],
+      [scheduled, win(50, 52), "slotAfterDelivery"],
+      [scheduled, win(51, 52), "slotAfterDelivery"],
     ] as const;
-    for (const [f, slot] of refused)
-      expect(await run(f, slot)).toEqual([["RULE_REFUSED", "slot", "slotInvalid"], []]);
+    for (const [f, slot, reason] of refused)
+      expect(await run(f, slot)).toEqual([["RULE_REFUSED", "slot", reason], []]);
     const edge = {
       start_at: new Date(NOW.getTime() + 50 * 3_600_000 - 60_000).toISOString(),
       end_at: hours(52),
