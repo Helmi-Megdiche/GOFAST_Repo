@@ -5,8 +5,7 @@ import { pgCode, pgHint } from "../db/retry.ts";
 import type { Db } from "../db/index.ts";
 import { type FileReader, type FileStore, FileStoreUnavailable } from "../files/file-store.ts";
 import type { VirusScanner } from "../files/scan.ts";
-import { sniffType } from "../files/sniff.ts";
-import { fileUnavailable, forgetObject, scanOrUnavailable } from "../files/upload.ts";
+import { fileUnavailable, forgetObject, scanOrUnavailable, storableType } from "../files/upload.ts";
 import { ApiError } from "../http/errors.ts";
 import type { Upload } from "../http/multipart.ts";
 import type { Actor } from "../http/session.ts";
@@ -49,7 +48,7 @@ export class PaymentProofsService {
     if (!upload) throw new ApiError("VALIDATION_FAILED", [{ name: "file", reason: "required" }]);
     if (upload.size > MAX_ATTACHMENT_BYTES)
       throw new ApiError("VALIDATION_FAILED", [{ name: "file", reason: "tooLarge" }]);
-    const type = sniffType(upload.bytes);
+    const type = storableType(upload.bytes);
     if (type !== "application/pdf" && type !== "image/jpeg" && type !== "image/png")
       throw new ApiError("VALIDATION_FAILED", [{ name: "file", reason: "invalidType" }]);
     return { upload, type };

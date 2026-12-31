@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "../http/errors.ts";
 import type { Upload } from "../http/multipart.ts";
 import { MemoryFileStore } from "../files/file-store.ts";
-import { SAMPLES } from "../files/samples.ts";
+import { SAMPLES, SCRIPT_PDF } from "../files/samples.ts";
 import { FakeCaptcha } from "./captcha.ts";
 import {
   type ContactPort,
@@ -180,6 +180,18 @@ describe("GH-27 FE-06: the contact service", () => {
     const e = await refusal(service.create(input(), [upload(SAMPLES["image/jpeg"])], ctx));
     expect([e.status, e.code, e.retryAfterSeconds]).toEqual([429, "TOO_MANY_ATTEMPTS", 61]);
     expect(captcha.spent.size).toBe(0);
+    expect(calls.port).toEqual([]);
+    expect(files.objects.size).toBe(0);
+  });
+
+  it("SEC9 FE-06: a PDF with a script is 400 badType, like another type; nothing is stored", async () => {
+    const { service, calls, files } = setup();
+    const e = await refusal(service.create(input(), [upload(SCRIPT_PDF)], ctx));
+    expect([e.status, e.code, e.fields]).toEqual([
+      400,
+      "VALIDATION_FAILED",
+      [{ name: "file", reason: "badType" }],
+    ]);
     expect(calls.port).toEqual([]);
     expect(files.objects.size).toBe(0);
   });

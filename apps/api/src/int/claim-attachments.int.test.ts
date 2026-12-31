@@ -16,7 +16,7 @@ import { claimsOptions } from "../claims/wiring.ts";
 import { fileOf, multipartForm } from "../contact/multipart-form.ts";
 import { Db } from "../db/index.ts";
 import { MemoryFileStore } from "../files/file-store.ts";
-import { SAMPLES } from "../files/samples.ts";
+import { SAMPLES, SCRIPT_PDF } from "../files/samples.ts";
 import { EICAR, FakeScanner } from "../files/scan.ts";
 import { DbIdempotencyStore } from "../http/idempotency-db.ts";
 import { bundledSpecPath } from "../http/spec.ts";
@@ -309,11 +309,13 @@ describe("ESP-06 GH-413: uploading an attachment", () => {
       field("file", "tooMany"),
     ]);
     const html = { bytes: Buffer.from("<!doctype html><script>x</script>"), filename: "a.png" };
-    expect(errorOf(await upload(me, [html]))).toEqual([
-      400,
-      "VALIDATION_FAILED",
-      field("file", "badType"),
-    ]);
+    // SEC9: a pdf that carries a script answers like another type.
+    for (const file of [html, { bytes: SCRIPT_PDF, filename: "a.pdf" }])
+      expect(errorOf(await upload(me, [file]))).toEqual([
+        400,
+        "VALIDATION_FAILED",
+        field("file", "badType"),
+      ]);
     expect(errorOf(await upload(me, [pdf("a.pdf", MB5 + 1)]))).toEqual([
       400,
       "VALIDATION_FAILED",

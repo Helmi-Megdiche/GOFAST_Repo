@@ -323,6 +323,15 @@ export const PROVISIONAL = {
   driverApplicationMaxStoredUploads: 30,
   driverApplicationMaxStoredBytes: MAX_DRIVER_APPLICATION_BYTES,
   /**
+   * SEC9 (FE-05), PROVISIONAL (cahier silent): a PDF sent by somebody (driver application, claim, contact form, payment proof, documents
+   * library) is refused like a wrong type when it is encrypted or carries a script or launch action (`files/pdf-check.ts`). Technical caps
+   * on reading its compressed streams, images and fonts apart; a file past one of them is refused:
+   * - `streamBytes`: one stream, inflated (a page of dense drawing is a few MB);
+   * - `totalBytes`: all of them, which also bounds the time and the memory of a check;
+   * - `streamCost`: the least a stream counts in that total, so at most 8 192 streams.
+   */
+  pdfCheck: { streamBytes: 16 * 1024 ** 2, totalBytes: 32 * 1024 ** 2, streamCost: 4096 },
+  /**
    * RB4 (BO-11), PROVISIONAL (cahier silent): a driver's paper is "to renew" this many days before its last valid day (A12 "Sous 30 jours").
    * The contract states it (`DriverPaperRenewal`).
    */

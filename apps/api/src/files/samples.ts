@@ -11,3 +11,9 @@ export const SAMPLES: Record<(typeof ATTACHMENT_TYPES)[number], Buffer> = {
   ]),
   "application/pdf": Buffer.from("%PDF-1.7\n%âãÏÓ\n", "latin1"),
 };
+
+/** SEC9: a PDF that carries a script action, which no upload takes. */
+export const SCRIPT_PDF = Buffer.concat([
+  SAMPLES["application/pdf"],
+  Buffer.from("1 0 obj\n<</Type/Catalog/OpenAction<</S/JavaScript/JS(1)>>>>\nendobj\n"),
+]);

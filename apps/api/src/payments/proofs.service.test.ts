@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fileOf } from "../contact/multipart-form.ts";
-import { SAMPLES } from "../files/samples.ts";
+import { SAMPLES, SCRIPT_PDF } from "../files/samples.ts";
 import type { ApiError } from "../http/errors.ts";
 import type { Upload } from "../http/multipart.ts";
 import { PaymentProofsService } from "./proofs.service.ts";
@@ -28,8 +28,13 @@ describe("PaymentProofsService.checkFile", () => {
       expect(PaymentProofsService.checkFile([upload(fileOf(SAMPLES[type], 100))]).type).toBe(type);
   });
 
-  it("FIN-05: a webp, a text and a file that only claims to be a pdf are 400 invalidType", () => {
-    for (const bytes of [SAMPLES["image/webp"], Buffer.from("hello"), Buffer.from("x%PDF-1.7")]) {
+  it("FIN-05: a webp, a text, a file that only claims to be a pdf and a pdf with a script (SEC9) are 400 invalidType", () => {
+    for (const bytes of [
+      SAMPLES["image/webp"],
+      Buffer.from("hello"),
+      Buffer.from("x%PDF-1.7"),
+      SCRIPT_PDF,
+    ]) {
       const e = refused([upload(bytes)]);
       expect(e.code).toBe("VALIDATION_FAILED");
       expect(e.fields).toEqual([{ name: "file", reason: "invalidType" }]);

@@ -3,11 +3,22 @@ import type { Logger } from "@nestjs/common";
 import { ApiError } from "../http/errors.ts";
 import type { Upload } from "../http/multipart.ts";
 import { commitUnknown } from "../db/keyed-call.ts";
+import { PROVISIONAL } from "../provisional.ts";
 import { type FileStore, FileStoreUnavailable } from "./file-store.ts";
+import { pdfRefused } from "./pdf-check.ts";
 import { ScanUnavailable, type VirusScanner } from "./scan.ts";
 import { type AttachmentType, sniffType } from "./sniff.ts";
 
 /** The steps of an upload that the claim files (GH-413) and the files of a driver application (GH-62) share. */
+
+/**
+ * The type of a file that may be stored, read from its bytes; null when it is not one of ours, or is a PDF that is refused (SEC9,
+ * `pdfRefused`). Every route that stores a PDF somebody sends asks this, after the size and before the store.
+ */
+export function storableType(bytes: Buffer): AttachmentType | null {
+  const type = sniffType(bytes);
+  return type === "application/pdf" && pdfRefused(bytes, PROVISIONAL.pdfCheck) ? null : type;
+}
 
 /** The one file of a form and the type of its bytes, or the 400 of the contract. */
 export function checkSingleFile(uploads: Upload[]): { upload: Upload; type: AttachmentType } {
@@ -16,7 +27,7 @@ export function checkSingleFile(uploads: Upload[]): { upload: Upload; type: Atta
   const upload = uploads[0];
   if (!upload) throw bad("required");
   if (upload.size > MAX_ATTACHMENT_BYTES) throw bad("tooLarge");
-  const type = sniffType(upload.bytes);
+  const type = storableType(upload.bytes);
   if (!type) throw bad("badType");
   return { upload, type };
 }

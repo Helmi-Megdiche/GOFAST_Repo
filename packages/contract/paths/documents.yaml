@@ -94,7 +94,7 @@ post:
     merchant company (accountant, admin); `driver_document` to a driver (logistics, admin, hr); `vehicle_document` to a vehicle, in
     service or not (logistics, admin); `expense_receipt` to an expense of the fleet (logistics, accountant, admin; GES-07), several per
     expense, in a closed accounting month too; `staff_document` to an HR file, of somebody who has left or not (hr only, GES-06,
-    DR36); `purchase_document` to a supplier purchase (accountant, admin; GES-10), several per purchase, in a closed accounting month too. One jpeg, png, webp or pdf (read from the first bytes), 5 MB at most. The answer comes after the
+    DR36); `purchase_document` to a supplier purchase (accountant, admin; GES-10), several per purchase, in a closed accounting month too. One jpeg, png, webp or pdf (read from the first bytes), 5 MB at most. A pdf that is encrypted or carries a script or launch action answers like another type (`badType`, SEC9, PROVISIONAL). The answer comes after the
     scan (ClamAV). The order of the answers, the first that applies: 1. replay of the `Idempotency-Key`; 2. 400 VALIDATION_FAILED (`file`:
     `required`, `tooMany`, `tooLarge`, `badType`; `expires_on`: `invalid` for a kind without an expiry date); 3. 403 (account not active, or
     a role that may not add this kind); 422 RULE_REFUSED on `link_id`, `linkNotFound` (unknown, a

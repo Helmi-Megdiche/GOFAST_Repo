@@ -12,8 +12,7 @@ import { ApiError, type FieldError } from "../http/errors.ts";
 import type { Upload } from "../http/multipart.ts";
 import { PROVISIONAL } from "../provisional.ts";
 import { type FileStore, FileStoreUnavailable } from "../files/file-store.ts";
-import { sniffType } from "../files/sniff.ts";
-import { forgetObject } from "../files/upload.ts";
+import { forgetObject, storableType } from "../files/upload.ts";
 import type { UploadCeiling } from "../files/upload-ceiling.ts";
 import type { CaptchaChallenge, CaptchaVerifier } from "./captcha.ts";
 import { isRedisLost } from "../auth/redis.ts";
@@ -139,9 +138,9 @@ export class ContactService {
     if (message) fields.push({ name: "message", reason: message });
     if (uploads.length > 1) fields.push({ name: "file", reason: "tooMany" });
     const upload = uploads[0] ?? null;
-    const mimeType = upload ? sniffType(upload.bytes) : null;
-    if (upload && upload.size > MAX_ATTACHMENT_BYTES)
-      fields.push({ name: "file", reason: "tooLarge" });
+    const tooLarge = upload !== null && upload.size > MAX_ATTACHMENT_BYTES;
+    const mimeType = upload && !tooLarge ? storableType(upload.bytes) : null;
+    if (tooLarge) fields.push({ name: "file", reason: "tooLarge" });
     else if (upload && !mimeType) fields.push({ name: "file", reason: "badType" });
     if (fields.length > 0) throw new ApiError("VALIDATION_FAILED", fields);
 
