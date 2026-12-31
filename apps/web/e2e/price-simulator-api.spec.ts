@@ -97,6 +97,15 @@ for (const locale of ["fr", "ar", "en"] as const) {
   });
 }
 
+test("FE-10: at 360 px the shipment type and the weight are stacked", async ({ page }) => {
+  await fakeApi(page);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await open(page, "en");
+  const type = await page.locator('#simulateur select[name="parcelType"]').boundingBox();
+  const weight = await page.locator('#simulateur input[name="weight"]').boundingBox();
+  expect(weight!.y).toBeGreaterThan(type!.y + type!.height);
+});
+
 test("FE-10 the body sent: two délégations by name and id, one parcel, no pin, no code", async ({
   page,
 }) => {

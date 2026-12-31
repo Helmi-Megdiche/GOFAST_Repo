@@ -517,14 +517,6 @@ test("help: topics filter the questions, search finds across topics", async ({ p
   await expect(page.getByText("Aucune question ne correspond à votre recherche.")).toBeVisible();
 });
 
-test("FE-10: at 360 px the shipment type and the weight are stacked", async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 800 });
-  await page.goto("/en/services");
-  const type = await page.locator('#simulateur select[name="parcelType"]').boundingBox();
-  const weight = await page.locator('#simulateur input[name="weight"]').boundingBox();
-  expect(weight!.y).toBeGreaterThan(type!.y + type!.height);
-});
-
 for (const [locale, messages] of Object.entries({ fr, ar, en })) {
   test(`FE-05 help: every question has its answer in ${locale}`, async ({ page }) => {
     const { questions, topics } = messages.help;
