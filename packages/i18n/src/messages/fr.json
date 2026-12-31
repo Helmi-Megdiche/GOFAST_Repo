@@ -262,6 +262,10 @@
       "proApiShopify": {
         "title": "Application Shopify | __BRAND__",
         "description": "Installez l'application __BRAND__ sur votre boutique Shopify."
+      },
+      "joinTeam": {
+        "title": "Rejoindre une équipe | __BRAND__",
+        "description": "Acceptez l'invitation d'une entreprise sur __BRAND__."
       }
     },
     "cityPage": {
@@ -1570,7 +1574,20 @@
       "changePhone": "Changer de numéro",
       "proofInvalid": "La vérification de votre téléphone n'est plus valable. Recommencez-la pour continuer avec Google."
     },
-    "noJs": "Cette page a besoin de JavaScript. Activez-le dans votre navigateur."
+    "noJs": "Cette page a besoin de JavaScript. Activez-le dans votre navigateur.",
+    "join": {
+      "title": "Rejoindre une équipe",
+      "text": "Une entreprise vous a invité ? Indiquez le téléphone qui a reçu l'invitation.",
+      "choose": "Choisissez votre entreprise",
+      "invitedBy": "<company></company> vous invite dans son équipe.",
+      "submit": "Rejoindre l'équipe",
+      "noneTitle": "Aucune invitation pour ce numéro",
+      "none": "L'invitation a peut-être expiré ou été annulée. Demandez à l'entreprise de vous inviter à nouveau.",
+      "takenTitle": "Ce numéro a déjà un compte",
+      "taken": "Un numéro ne peut avoir qu'un seul compte. Connectez-vous, ou demandez à l'entreprise d'inviter un autre numéro.",
+      "restart": "Utiliser un autre numéro",
+      "proofExpired": "La vérification de votre numéro a expiré. Recommencez."
+    }
   },
   "orders": {
     "status": {
@@ -2369,7 +2386,8 @@
       "priceChanged": "__BRAND_SHORT__ : le prix ou les frais de votre commande récurrente du {date} ont changé. Aucune commande n'est passée sans votre accord : {url}",
       "notPlaced": "__BRAND_SHORT__ : votre commande récurrente du {date} n'a pas pu être passée. Voir : {url}"
     },
-    "orderCreated": "__BRAND_SHORT__ : commande {tracking_number} enregistrée. Suivez-la : {link}"
+    "orderCreated": "__BRAND_SHORT__ : commande {tracking_number} enregistrée. Suivez-la : {link}",
+    "teamInvitation": "__BRAND_SHORT__ : {company} vous invite à rejoindre son équipe. Pour accepter : {link}"
   },
   "apiEmail": {
     "campaignOptOut": "Ne plus recevoir nos offres : {link}",
@@ -5897,7 +5915,8 @@
         "weightPriceAsked": "Nouveau prix demandé après pesée",
         "weightPriceAccepted": "Nouveau prix après pesée accepté",
         "weightPriceRefused": "Nouveau prix après pesée refusé",
-        "weightPriceLowered": "Prix baissé après pesée"
+        "weightPriceLowered": "Prix baissé après pesée",
+        "team_member_joined": "Invitation d'équipe acceptée"
       },
       "entities": {
         "account": "Compte",
@@ -5938,7 +5957,8 @@
         "staffFile": "Dossier RH",
         "campaign": "Campagne",
         "merchantQuote": "Devis commerçant",
-        "supplierPurchase": "Achat"
+        "supplierPurchase": "Achat",
+        "teamInvitation": "Invitation d'équipe"
       },
       "fields": {
         "name": "Nom",
@@ -10789,7 +10809,6 @@
       "user": "Utilisateur"
     },
     "roleHint": "Un administrateur gère l'équipe et les points d'enlèvement, et voit les informations de l'entreprise. Un utilisateur consulte les points et passe des commandes.",
-    "pending": "Invitation en attente",
     "noName": "Sans nom",
     "noEmail": "Aucun",
     "manage": "Gérer",
@@ -10805,13 +10824,14 @@
     "invite": {
       "open": "Inviter",
       "title": "Inviter une personne",
-      "hint": "Aucun message n'est envoyé. La personne choisit son mot de passe avec « Mot de passe oublié » sur ce numéro, puis se connecte.",
+      "hint": "La personne reçoit un SMS avec un lien. Elle confirme son numéro et choisit son mot de passe, puis elle rejoint l'équipe.",
       "email": "E-mail (facultatif)",
-      "submit": "Ajouter à l'équipe",
+      "submit": "Envoyer l'invitation",
       "done": "Personne ajoutée à l'équipe.",
-      "phoneTaken": "Un compte existe déjà avec ce numéro.",
-      "emailTaken": "Un compte existe déjà avec cette adresse e-mail.",
-      "tooMany": "Trop d'invitations en peu de temps. Réessayez plus tard."
+      "phoneTaken": "Cette personne fait déjà partie de l'équipe.",
+      "tooMany": "Trop d'invitations en peu de temps. Réessayez plus tard.",
+      "sent": "Invitation envoyée.",
+      "alreadyInvited": "Ce numéro a déjà une invitation en cours. Annulez-la pour en envoyer une autre."
     },
     "role": {
       "title": "Rôle de <name></name>",
@@ -10825,9 +10845,15 @@
       "keep": "Non, garder",
       "selfTitle": "Vous retirer de l'équipe ?",
       "selfText": "C'est vous. Vous serez déconnecté tout de suite et vous ne pourrez plus vous connecter pour cette entreprise tant qu'un autre administrateur ne vous aura pas invité à nouveau.",
-      "selfConfirm": "Oui, me retirer"
+      "selfConfirm": "Oui, me retirer",
+      "inviteTitle": "Annuler cette invitation ?",
+      "inviteText": "<name></name> ne pourra plus rejoindre l'entreprise avec cette invitation.",
+      "inviteConfirm": "Oui, annuler"
     },
-    "adminOnly": "L'équipe est réservée à un administrateur de votre entreprise."
+    "adminOnly": "L'équipe est réservée à un administrateur de votre entreprise.",
+    "invited": "Invitation envoyée",
+    "invitedUntil": "Valable jusqu'au {date}",
+    "canceled": "Invitation annulée."
   },
   "parcelLabels": {
     "title": "Imprimer les étiquettes",
