@@ -45,6 +45,28 @@ class StubController {
   rename(@Body() _: unknown) {
     return {};
   }
+  @Delete("me")
+  @HttpCode(204)
+  @Operation("closeMe")
+  close(@Body() _: unknown) {}
+  @Post("me/closing-codes")
+  @HttpCode(202)
+  @Operation("createMyClosingCode")
+  closingCode() {
+    return {};
+  }
+  @Post("team-invitations/accept")
+  @HttpCode(201)
+  @Operation("acceptTeamInvitation")
+  join(@Body() _: unknown) {
+    return {};
+  }
+  @Post("sessions/google")
+  @HttpCode(201)
+  @Operation("createGoogleSession")
+  google(@Body() _: unknown) {
+    return {};
+  }
   @Delete("sessions")
   @HttpCode(204)
   @Operation("deleteSession")
@@ -164,11 +186,33 @@ const STAFF_SIGN_IN: Call = [
   { identifier: "a@b.tn", password: "password-x", code: "123456" },
 ];
 const CODE: Call = ["POST", "/v1/phone-checks", { phone: "+21620111222", purpose: "signUp" }];
+const JOIN_CODE: Call = [
+  "POST",
+  "/v1/phone-checks",
+  { phone: "+21620111222", purpose: "teamJoin" },
+];
+const JOIN: Call = [
+  "POST",
+  "/v1/team-invitations/accept",
+  {
+    invitation_id: UUID,
+    phone: "+21620111222",
+    phone_check_id: UUID,
+    password: "password-x",
+    locale: "fr",
+    terms_accepted: true,
+  },
+];
+const GOOGLE: Call = ["POST", "/v1/sessions/google", { credential: "fake" }];
+const CLOSE: Call = ["DELETE", "/v1/me", { password: "password-x" }];
+const CLOSING_CODE: Call = ["POST", "/v1/me/closing-codes"];
 const SIGN_OUT: Call = ["DELETE", "/v1/sessions"];
 
 describe("SEC5 R102 T60: one origin per door", () => {
   it.each([
     ["the website, a customer", "site", "individual", RENAME, 200],
+    ["the website, a person closing their account", "site", "individual", CLOSE, 204],
+    ["the website, the code that closes an account", "site", "merchant", CLOSING_CODE, 202],
     ["the driver web app on iPhone", "driver", "driver", ACCEPT, 200],
     ["the back office on the VPN", "vpn", "operations", PAUSE, 201],
     ["the back office by the SSH tunnel", "tunnel", "operations", PAUSE, 201],
@@ -189,6 +233,9 @@ describe("SEC5 R102 T60: one origin per door", () => {
     ["the staff sign-in on the VPN", "vpn", STAFF_SIGN_IN, 201],
     ["the staff sign-in by the tunnel", "tunnel", STAFF_SIGN_IN, 201],
     ["a phone code of the website", "site", CODE, 202],
+    ["the phone code of the join page", "site", JOIN_CODE, 202],
+    ["joining a company", "site", JOIN, 201],
+    ["the Google sign-in", "site", GOOGLE, 201],
   ] as const)("SEC5 %s, with no session yet, too", async (_name, door, call, ok) => {
     for (const from of Object.keys(DOORS) as Door[])
       expect([
@@ -207,6 +254,7 @@ describe("SEC5 R102 T60: one origin per door", () => {
     for (const door of ["vpn", "tunnel"] as const) {
       const own = at(door, { cookie: "session=individual", origin: DOORS[door] });
       expect(await send(RENAME, own)).toBe(403);
+      expect(await send(CLOSE, own)).toBe(403);
       // The back office reads who is signed in, and signs a customer out (no-role.tsx).
       expect(await send(["GET", "/v1/me"], own)).toBe(200);
       expect(await send(SIGN_OUT, own)).toBe(204);

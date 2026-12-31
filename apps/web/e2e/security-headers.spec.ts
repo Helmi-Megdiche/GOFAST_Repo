@@ -26,6 +26,7 @@ const CSP = [
 
 const PASSWORD = "fastgo-demo-2026"; // fixture password, mock only
 const CUSTOMER = "+216 98 000 001"; // fixture account Sami T.
+const MERCHANT = "+216 71 000 011"; // fixture company admin
 
 async function signIn(page: Page, phone: string) {
   await openForm(page, "/fr/connexion");
@@ -62,6 +63,19 @@ test("GH-162: an account page carries the same headers", async ({ page }) => {
   const response = await page.goto("/fr/compte");
   expect(response?.status()).toBe(200);
   expectSecurityHeaders(response!.headers());
+});
+
+test("SEC5: the join page and the e-mail page of a company carry the same headers", async ({
+  page,
+}) => {
+  const join = await page.goto("/fr/rejoindre");
+  expect(join?.status()).toBe(200);
+  expectSecurityHeaders(join!.headers());
+  await signIn(page, MERCHANT);
+  const email = await page.goto("/fr/pro/email");
+  expect(email?.status()).toBe(200);
+  expect(new URL(page.url()).pathname).toBe("/fr/pro/email");
+  expectSecurityHeaders(email!.headers());
 });
 
 // SEC5: Caddy gives an answer without a policy one that loads nothing, so a page without its own would be blank.
