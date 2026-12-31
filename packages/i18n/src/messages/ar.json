@@ -1566,7 +1566,7 @@
   },
   "orders": {
     "status": {
-      "received": "تم الاستلام",
+      "received": "تم تسجيل الطلب",
       "confirmed": "مؤكَّد",
       "assigned": "تم الإسناد",
       "pickup_failed": "تعذّر الاستلام",

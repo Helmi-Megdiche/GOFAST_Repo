@@ -8956,7 +8956,7 @@ native-speaker review before release (CLAUDE.md).
 | `orders.status.partially_delivered` | تم التسليم جزئيًا | Livrée en partie | [ ] |
 | `orders.status.picked_up` | تم التكفّل به | Prise en charge | [ ] |
 | `orders.status.pickup_failed` | تعذّر الاستلام | Collecte ratée | [ ] |
-| `orders.status.received` | تم الاستلام | Reçue | [ ] |
+| `orders.status.received` | تم تسجيل الطلب | Reçue | [ ] |
 | `orders.status.returned` | تمت الإعادة | Rendue | [ ] |
 | `parcelLabels.cap` | {max} طلبًا كحد أقصى في كل عملية طباعة. | {max} commandes au maximum par impression. | [ ] |
 | `parcelLabels.changed` | تغيّرت القائمة. تم تحديثها: تحقق من اختيارك. | La liste a changé. Elle a été mise à jour : vérifiez votre sélection. | [ ] |
