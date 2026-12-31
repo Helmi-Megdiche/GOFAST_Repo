@@ -33,8 +33,10 @@ export class SurchargesService {
         return (await this.read(tx)).find((s) => s.code === code)!;
       });
     } catch (error) {
-      if (pgCode(error) === "22023" && pgHint(error) === "surchargeIncomplete")
-        throw new ApiError("RULE_REFUSED", [{ name: "active", reason: "surchargeIncomplete" }]);
+      const hint = pgCode(error) === "22023" ? pgHint(error) : null;
+      // R207: a value of the surcharge is missing, or its amount is above its ceiling.
+      if (hint === "surchargeIncomplete" || hint === "amountAboveCeiling")
+        throw new ApiError("RULE_REFUSED", [{ name: "active", reason: hint }]);
       throw definerErrorOf(error) ?? error;
     }
   }

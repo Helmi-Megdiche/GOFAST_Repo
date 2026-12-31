@@ -62,3 +62,41 @@ begin
 end $$;
 select set_config('role', 'none', true);
 revoke create on schema core from fastgo_order_writer;
+
+-- ---- R207: a surcharge never above its ceiling ---------------------------------------------------------------------------------------------
+-- At the request (400 on `value`) and at the approval (409), the asked value is compared with the other one in force; an unset one is not
+-- checked. Run inside 0086's definers, so a refusal rolls the whole step back.
+create function gestion.surcharge_under_ceiling() returns trigger language plpgsql set search_path = pg_catalog, core, pg_temp as $$
+declare
+  v_code text := split_part(new.setting, '_', 1);
+  v_is_amount boolean := new.setting like '%\_surcharge\_millimes';
+  v_other bigint;
+begin
+  execute format('select %I from core.pricing_settings', v_code || case when v_is_amount then '_ceiling_millimes' else '_surcharge_millimes' end)
+    into v_other;
+  if (v_is_amount and new.value_after > v_other) or (not v_is_amount and v_other > new.value_after) then
+    if tg_op = 'INSERT' then
+      raise exception 'amount above the ceiling' using errcode = 'invalid_parameter_value', hint = 'amountAboveCeiling', detail = 'value';
+    end if;
+    raise exception 'amount above the ceiling' using errcode = '55000', hint = 'amountAboveCeiling';
+  end if;
+  return new;
+end $$;
+create trigger setting_changes_surcharge_ceiling before insert on gestion.setting_changes for each row
+  when (new.setting ~ '^(night|rain|demand)_(surcharge|ceiling)_millimes$') execute function gestion.surcharge_under_ceiling();
+create trigger setting_changes_surcharge_ceiling_approved before update of status on gestion.setting_changes for each row
+  when (new.status = 'approved' and new.setting ~ '^(night|rain|demand)_(surcharge|ceiling)_millimes$')
+  execute function gestion.surcharge_under_ceiling();
+
+-- Nor switched on above it.
+create function core.surcharge_switch_under_ceiling() returns trigger language plpgsql set search_path = pg_catalog, core, pg_temp as $$
+begin
+  if (new.night_active and not old.night_active and new.night_surcharge_millimes > new.night_ceiling_millimes)
+     or (new.rain_active and not old.rain_active and new.rain_surcharge_millimes > new.rain_ceiling_millimes)
+     or (new.demand_active and not old.demand_active and new.demand_surcharge_millimes > new.demand_ceiling_millimes) then
+    raise exception 'amount above the ceiling' using errcode = 'invalid_parameter_value', hint = 'amountAboveCeiling';
+  end if;
+  return new;
+end $$;
+create trigger pricing_settings_surcharge_ceiling before update of night_active, rain_active, demand_active on core.pricing_settings
+  for each row execute function core.surcharge_switch_under_ceiling();

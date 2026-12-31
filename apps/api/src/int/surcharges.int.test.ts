@@ -310,7 +310,7 @@ describe("T38 CMD-04: values, switch and roles", () => {
         /violates check/,
       );
     }
-    await value("rain_surcharge_millimes", 2000);
+    await value("rain_surcharge_millimes", 1500);
     expect(refusal(await turn("rain", true))[2]).toEqual(["active:surchargeIncomplete"]);
     await expectDbError(q("update core.pricing_settings set rain_active = true"), /violates check/);
     expect(await switches()).toEqual([]);
@@ -350,7 +350,7 @@ describe("T38 CMD-04: values, switch and roles", () => {
     expect(on).toEqual({
       code: "rain",
       active: true,
-      amount_millimes: 2000, // the raw value: above the ceiling
+      amount_millimes: 1500,
       ceiling_millimes: 1500,
       start_hour: null,
       end_hour: null,
@@ -410,6 +410,39 @@ describe("T38 CMD-04: values, switch and roles", () => {
     expect(day.surcharges).toEqual([RAIN, DEMAND]);
     expect(lineOf(day.lines)).toBe(2300);
     expect(quote.total_millimes - day.total_millimes).toBe(700);
+  });
+
+  it("R207: a surcharge above its ceiling is refused at the request, the approval and the switch", async () => {
+    for (const code of ["night", "rain", "demand"]) ok(await turn(code, false));
+    await q(
+      "update core.pricing_settings set demand_surcharge_millimes = null, demand_ceiling_millimes = null",
+    );
+    const pending = ok(await ask("demand_surcharge_millimes", 900), 201).id as string;
+    await value("demand_ceiling_millimes", 500);
+    expect(refusal(await approve(pending))).toEqual([
+      409,
+      "STATE_CONFLICT",
+      ["status:amountAboveCeiling"],
+    ]);
+    expect(refusal(await ask("demand_surcharge_millimes", 501))).toEqual([
+      400,
+      "VALIDATION_FAILED",
+      ["value:amountAboveCeiling"],
+    ]);
+    await value("demand_surcharge_millimes", 500);
+    expect(refusal(await ask("demand_ceiling_millimes", 499))[2]).toEqual([
+      "value:amountAboveCeiling",
+    ]);
+    // a row from before the rule
+    await q("update core.pricing_settings set demand_surcharge_millimes = 600");
+    expect(refusal(await turn("demand", true))).toEqual([
+      422,
+      "RULE_REFUSED",
+      ["active:amountAboveCeiling"],
+    ]);
+    await q(
+      "update core.pricing_settings set demand_surcharge_millimes = null, demand_ceiling_millimes = null",
+    );
   });
 });
 
