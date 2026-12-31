@@ -32,7 +32,7 @@ type Detail = Schemas["DriverApplication"];
 
 const PREFIX = "driverapp";
 /**
- * The life of an upload token: `core.driver_application_draft_keep()` (0220), a test compares. PROVISIONAL (SEC8, security pass 31 Dec
+ * The life of an upload token: `core.driver_application_draft_keep()` (0213), a test compares. PROVISIONAL (SEC8, security pass 31 Dec
  * 2026, cahier silent).
  */
 export const UPLOAD_TOKEN_MS = 2 * 60 * 60_000;

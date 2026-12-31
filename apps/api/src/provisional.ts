@@ -296,8 +296,8 @@ export const PROVISIONAL = {
    * - `driverApplicationUploadsMaxInFlight`: document uploads read or scanned at once by one api process, outside the shared slots;
    * - `driverApplicationUploadsMaxInFlightPerIp`: how many of them one address may hold, so that it cannot hold them all; Tunisian
    *   carriers share addresses between subscribers, so not 1;
-   * - `driverApplicationMaxStoredUploads`: files stored for one application, replaced ones included (the SQL repeats it, 0220);
-   * - `driverApplicationMaxStoredBytes`: what the files it holds now weigh in all, replaced ones not counted (SEC8, the same pass; the SQL repeats it, 0220).
+   * - `driverApplicationMaxStoredUploads`: files stored for one application, replaced ones included (the SQL repeats it, 0213);
+   * - `driverApplicationMaxStoredBytes`: what the files it holds now weigh in all, replaced ones not counted (SEC8, the same pass; the SQL repeats it, 0213).
    */
   driverApplicationStartsPerIp: { limit: 10, windowMs: 24 * 60 * 60_000 },
   driverApplicationSendsPerIp: { limit: 30, windowMs: 60 * 60_000 },
