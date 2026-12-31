@@ -5780,6 +5780,7 @@
         "priceListPrepared": "Préparation d'une grille de prix",
         "refundEntered": "Saisie d'un remboursement",
         "roleChange_approved": "Changement de rôle validé",
+        "roleChange_refused": "Changement de rôle refusé",
         "settingChangeApproved": "Changement de paramètre validé",
         "settingChangeRequested": "Changement de paramètre demandé",
         "signin_google": "Connexion avec Google",

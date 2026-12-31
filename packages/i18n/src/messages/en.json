@@ -5780,6 +5780,7 @@
         "priceListPrepared": "Price grid prepared",
         "refundEntered": "Refund entered",
         "roleChange_approved": "Role change approved",
+        "roleChange_refused": "Role change refused",
         "settingChangeApproved": "Setting change approved",
         "settingChangeRequested": "Setting change requested",
         "signin_google": "Sign-in with Google",

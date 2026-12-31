@@ -5780,6 +5780,7 @@
         "priceListPrepared": "إعداد جدول أسعار",
         "refundEntered": "تسجيل استرجاع مبلغ",
         "roleChange_approved": "المصادقة على تغيير الدور",
+        "roleChange_refused": "رفض تغيير الدور",
         "settingChangeApproved": "المصادقة على تغيير إعداد",
         "settingChangeRequested": "طلب تغيير إعداد",
         "signin_google": "دخول عبر Google",

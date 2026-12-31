@@ -120,6 +120,7 @@ const ACTIONS = [
   "recurringRoundUpdated",
   "refundEntered",
   "roleChange.approved",
+  "roleChange.refused",
   "roundAssigned",
   "roundCanceled",
   "roundCreated",

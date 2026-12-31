@@ -899,6 +899,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.recurringRoundUpdated` | تعديل جولة متكررة | Tournée récurrente modifiée | [ ] |
 | `backoffice.audit.actions.refundEntered` | تسجيل استرجاع مبلغ | Saisie d'un remboursement | [ ] |
 | `backoffice.audit.actions.roleChange_approved` | المصادقة على تغيير الدور | Changement de rôle validé | [ ] |
+| `backoffice.audit.actions.roleChange_refused` | رفض تغيير الدور | Changement de rôle refusé | [ ] |
 | `backoffice.audit.actions.roundAssigned` | إسناد جولة إلى سائق | Tournée donnée à un livreur | [ ] |
 | `backoffice.audit.actions.roundCanceled` | حذف جولة | Tournée supprimée | [ ] |
 | `backoffice.audit.actions.roundCreated` | إنشاء جولة | Tournée créée | [ ] |
