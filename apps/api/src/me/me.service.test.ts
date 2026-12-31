@@ -258,6 +258,9 @@ describe("GH-122 Q1: DELETE", () => {
   });
 });
 
+/** SEC4: the proof is the port's to run, inside its transaction. */
+const prove = async () => {};
+
 describe("GH-23 R105 M2: closeMe answers the outcome of the definer and ends the sessions after the commit", () => {
   const withSessions = (
     outcome: string,
@@ -276,8 +279,8 @@ describe("GH-23 R105 M2: closeMe answers the outcome of the definer and ends the
   it("closed: the sessions of the account (the person, not the company) are destroyed once, after the close", async () => {
     const merchant: Actor = { accountId: "company", userId: "member", role: "merchant" };
     const { p, service, destroyAll } = withSessions("closed");
-    await expect(service.closeMe(merchant)).resolves.toBeUndefined();
-    expect(p.closeAccount).toHaveBeenCalledWith(merchant);
+    await expect(service.closeMe(merchant, prove)).resolves.toBeUndefined();
+    expect(p.closeAccount).toHaveBeenCalledWith(merchant, prove);
     expect(destroyAll).toHaveBeenCalledTimes(1);
     expect(destroyAll).toHaveBeenCalledWith("member");
     expect(p.closeAccount.mock.invocationCallOrder[0]).toBeLessThan(
@@ -286,7 +289,7 @@ describe("GH-23 R105 M2: closeMe answers the outcome of the definer and ends the
   });
   it("activeOrder: 409 STATE_CONFLICT with the field `orders` and the reason `activeOrder`; no session is touched", async () => {
     const { service, destroyAll } = withSessions("activeOrder");
-    expect(await fieldsOf(service.closeMe(actor))).toEqual([
+    expect(await fieldsOf(service.closeMe(actor, prove))).toEqual([
       "STATE_CONFLICT",
       [{ name: "orders", reason: "activeOrder" }],
     ]);
@@ -294,7 +297,7 @@ describe("GH-23 R105 M2: closeMe answers the outcome of the definer and ends the
   });
   it("GH-182 amountDue: 409 STATE_CONFLICT with the field `amount_due` and the reason `amountDue`; no session is touched", async () => {
     const { service, destroyAll } = withSessions("amountDue");
-    expect(await fieldsOf(service.closeMe(actor))).toEqual([
+    expect(await fieldsOf(service.closeMe(actor, prove))).toEqual([
       "STATE_CONFLICT",
       [{ name: "amount_due", reason: "amountDue" }],
     ]);
@@ -302,7 +305,7 @@ describe("GH-23 R105 M2: closeMe answers the outcome of the definer and ends the
   });
   it("GH-24 B3 openClaim: 409 STATE_CONFLICT with the field `claims` and the reason `openClaim`; no session is touched", async () => {
     const { service, destroyAll } = withSessions("openClaim");
-    expect(await fieldsOf(service.closeMe(actor))).toEqual([
+    expect(await fieldsOf(service.closeMe(actor, prove))).toEqual([
       "STATE_CONFLICT",
       [{ name: "claims", reason: "openClaim" }],
     ]);
@@ -310,14 +313,14 @@ describe("GH-23 R105 M2: closeMe answers the outcome of the definer and ends the
   });
   it("alreadyClosed: 401, as a second call answers; no session is touched", async () => {
     const { service, destroyAll } = withSessions("alreadyClosed");
-    expect(await fieldsOf(service.closeMe(actor))).toEqual(["AUTH_REQUIRED", []]);
+    expect(await fieldsOf(service.closeMe(actor, prove))).toEqual(["AUTH_REQUIRED", []]);
     expect(destroyAll).not.toHaveBeenCalled();
   });
   it("Redis failing after the commit still answers 204: the stored status refuses the sessions, and the failure is logged without any identity", async () => {
     const { service, warn } = withSessions("closed", async () => {
       throw new Error("redis down");
     });
-    await expect(service.closeMe(actor)).resolves.toBeUndefined();
+    await expect(service.closeMe(actor, prove)).resolves.toBeUndefined();
     expect(warn).toHaveBeenCalledTimes(1);
     expect(String(warn.mock.calls[0]![0])).not.toContain("redis down");
   });
@@ -329,7 +332,7 @@ describe("GH-23 R105 M2: closeMe answers the outcome of the definer and ends the
     });
     const destroyAll = vi.fn(async () => 1);
     const service = new MeService({ port: p as unknown as MePort, sessions: { destroyAll } });
-    await expect(service.closeMe(actor)).rejects.toThrow("db");
+    await expect(service.closeMe(actor, prove)).rejects.toThrow("db");
     expect(destroyAll).not.toHaveBeenCalled();
   });
 });

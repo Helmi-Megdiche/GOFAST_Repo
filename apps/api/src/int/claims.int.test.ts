@@ -568,13 +568,16 @@ describe("GH-24 B3 over HTTP: DELETE /v1/me", () => {
     ip = "10.24.4.1";
     const me = await customer();
     const ref = await opened(me, await order(me));
-    const r = await call("DELETE", "/v1/me", { cookie: me.cookie });
+    const r = await call("DELETE", "/v1/me", { cookie: me.cookie, body: { password: PASSWORD } });
     expect(errorOf(r)).toEqual([409, "STATE_CONFLICT", [{ name: "claims", reason: "openClaim" }]]);
     expect((await rows("select status from core.accounts where id = $1", [me.id]))[0]!.status).toBe(
       "active",
     );
     await resolve(ref, 1);
-    expect((await call("DELETE", "/v1/me", { cookie: me.cookie })).statusCode).toBe(204);
+    expect(
+      (await call("DELETE", "/v1/me", { cookie: me.cookie, body: { password: PASSWORD } }))
+        .statusCode,
+    ).toBe(204);
     expect((await call("GET", "/v1/tickets", { cookie: me.cookie })).statusCode).toBe(401);
   });
 });

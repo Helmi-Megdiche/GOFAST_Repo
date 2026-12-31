@@ -13,7 +13,7 @@ import { meOptions } from "../me/wiring.ts";
 import { purgeTeamInvitations, runTeamInvitationSms } from "../merchants/team-invitation-sms.ts";
 import { merchantsOptions } from "../merchants/wiring.ts";
 import { mergeOptions } from "../pricing/wiring.ts";
-import { startRedis, startTestDb, type TestDb } from "./harness.ts";
+import { closingPassword, startRedis, startTestDb, type TestDb } from "./harness.ts";
 
 // MER6 (PRO-01, PRO-03, EX12): the team and the pickup points of a merchant company over HTTP, against a real database and Redis.
 
@@ -49,8 +49,13 @@ beforeAll(async () => {
     totpKey: Buffer.alloc(32, 6),
     passwords,
     now: () => new Date(Date.now() + later),
-    // the credential is the Google `sub` itself
-    google: { verify: async (sub: string) => ({ sub, email: `${sub}@example.test`, name: null }) },
+    // the credential is "<sub>#<n>": a token opens one session (SEC4)
+    google: {
+      verify: async (credential: string) => {
+        const sub = credential.split("#")[0]!;
+        return { sub, email: `${sub}@example.test`, name: null, expiresAt: Date.now() + 3_600_000 };
+      },
+    },
   };
   const auth = authOptions({ nodeEnv: "test", allowedOrigins: [ORIGIN] }, deps);
   const merchants = merchantsOptions({
@@ -886,7 +891,8 @@ describe("PRO-01 EX12 the team", () => {
     const { admin, user } = await team();
     const sub = `g-${randomUUID()}`;
     await q("update core.accounts set google_sub = $2 where id = $1", [user.id, sub]);
-    const google = () => call("POST", "/v1/sessions/google", undefined, { credential: sub });
+    const google = () =>
+      call("POST", "/v1/sessions/google", undefined, { credential: `${sub}#${randomUUID()}` });
     expect((await google()).statusCode).toBe(201);
     await call("DELETE", `/v1/me/team/${user.id}`, admin.cookie);
     expect(codes(await google()).slice(0, 2)).toEqual([401, "AUTH_REQUIRED"]);
@@ -991,7 +997,8 @@ describe("PRO-01 EX12 the team", () => {
     expect(await account(id)).toMatchObject({ status: "active", password_hash: "x" });
   });
 
-  const close = (who: Who) => call("DELETE", "/v1/me", who.cookie);
+  const close = async (who: Who) =>
+    call("DELETE", "/v1/me", who.cookie, await closingPassword({ query: q }, who.id));
   const activeAdmins = async (company: string) =>
     Number(
       (

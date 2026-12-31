@@ -12,6 +12,7 @@ import { MemoryFileStore } from "../files/file-store.ts";
 import { startLiveGateway, type LiveGateway } from "../live/gateway.ts";
 import { runLiveOutbox } from "../live/outbox-live.ts";
 import { purgeChatMessages } from "../orders/chat-purge.ts";
+import { closingPassword } from "./harness.ts";
 import { account, asApp, codeOf } from "./cash-seed.ts";
 import { type Env, ORIGIN, startDelivery } from "./driver-delivery-setup.ts";
 import { readyDriver } from "./driver-ready.ts";
@@ -506,7 +507,10 @@ describe("ESP-07 XC4 how long it is kept", () => {
     sent(await write(x.owner, x.order, "du compte"));
     sent(await write(colleague, x.order, "du collègue"));
     sent(await dWrite(x.d, x.mission, "du livreur"));
-    const closed = await call("DELETE", "/v1/me", { s: colleague });
+    const closed = await call("DELETE", "/v1/me", {
+      s: colleague,
+      body: await closingPassword({ query: env.q }, colleague.id),
+    });
     expect(closed.status, closed.text).toBe(204);
     expect((await rows(x.order)).map((r: any) => r.body)).toEqual(["du compte", "du livreur"]);
   });

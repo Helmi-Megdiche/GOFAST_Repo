@@ -7,6 +7,7 @@ import {
   type StartedTestContainer,
 } from "testcontainers";
 import pg from "pg";
+import { Passwords } from "../auth/password.ts";
 import type { Redis } from "../auth/redis.ts";
 import { migrate } from "../db/migrate.ts";
 
@@ -313,4 +314,17 @@ export async function stagingEnrol(
       ? `alter database "${name}" set fastgo.staging_enrol = on`
       : `alter database "${name}" reset fastgo.staging_enrol`,
   );
+}
+
+/** SEC4 (R105): gives an account written by SQL a password, and the body with which it closes. */
+export async function closingPassword(
+  superClient: { query(text: string, values: unknown[]): Promise<unknown> },
+  accountId: string,
+): Promise<{ password: string }> {
+  const password = "closing battery staple";
+  await superClient.query("update core.accounts set password_hash = $2 where id = $1", [
+    accountId,
+    await new Passwords().hash(password),
+  ]);
+  return { password };
 }

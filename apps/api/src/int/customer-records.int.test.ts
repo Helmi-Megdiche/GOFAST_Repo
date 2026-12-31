@@ -381,7 +381,7 @@ describe("BOR7 createCustomerRecord", () => {
   });
 
   it.each(["individual", "merchant"])(
-    "BO-10 R101: a taken phone or e-mail is 422 and nothing is written (%s)",
+    "SEC4 BO-10 R101: a taken phone is 422 and nothing is written; an e-mail nobody proved is not taken (%s)",
     async (kind) => {
       const make = kind === "merchant" ? merchantBody : privateBody;
       const taken = make({ email: `pris-${kind}@example.test` }) as Json;
@@ -391,12 +391,9 @@ describe("BOR7 createCustomerRecord", () => {
         422,
         ["phone:phoneTaken"],
       ]);
-      expect(problem(await post(make({ email: `PRIS-${kind}@example.test` })))).toEqual([
-        422,
-        ["email:emailTaken"],
-      ]);
-      expect(problem(await post(taken))).toEqual([422, [expect.stringMatching(/Taken$/)]]);
+      expect(problem(await post(taken))).toEqual([422, ["phone:phoneTaken"]]);
       expect(await counted()).toEqual(before);
+      expect((await post(make({ email: `PRIS-${kind}@example.test` }))).statusCode).toBe(201);
     },
   );
 });
@@ -940,7 +937,7 @@ describe("BOR7 updateCustomerRecord", () => {
     });
   });
 
-  it("BO-10 R101: a taken phone or e-mail is 422 and writes nothing, the company's name included", async () => {
+  it("SEC4 BO-10 R101: a taken phone is 422 and writes nothing, the company's name included; an e-mail nobody proved is not taken", async () => {
     const other = await created(privateBody({ email: "autre@example.test" }));
     const shop = await created(merchantBody({ name: "Intacte" }));
     const before = await counted();
@@ -948,12 +945,9 @@ describe("BOR7 updateCustomerRecord", () => {
       422,
       ["phone:phoneTaken"],
     ]);
-    expect(problem(await patch(shop.id, { name: "Change", email: "AUTRE@example.test" }))).toEqual([
-      422,
-      ["email:emailTaken"],
-    ]);
     expect((await record(shop.id)).name).toBe("Intacte");
     expect(await counted()).toEqual(before);
+    expect((await patch(shop.id, { email: "AUTRE@example.test" })).statusCode).toBe(200);
   });
 
   it("BO-10 R102: the unsent codes of the old phone are removed when the phone changes, and no other", async () => {

@@ -67,9 +67,13 @@ export interface MePort {
     },
   ): Promise<SavedRecipient | null>;
   archiveRecipient(actor: Actor, id: string, at: Date): Promise<boolean>;
-  /** R105 (GH-23): the definer erases the identity and closes the account in one transaction; a refusal of the state is an outcome, not an error. */
+  /**
+   * R105 (GH-23): the definer erases the identity and closes the account in one transaction; a refusal of the state is an outcome, not an
+   * error. `prove` (SEC4) runs once nothing holds the close back; when it throws, nothing is written.
+   */
   closeAccount(
     actor: Actor,
+    prove: () => Promise<void>,
   ): Promise<"closed" | "alreadyClosed" | "activeOrder" | "amountDue" | "openClaim" | "lastAdmin">;
   /** R605 ESP-03: the unpaid return fees (core.return_balance) and all that is owed (core.amount_due), own rows only. */
   balance(actor: Actor): Promise<Balance>;
@@ -215,8 +219,8 @@ export class MeService {
    * answer is still 204: the stored account is closed and `sessions_valid_from` moved, so every session is refused at its next request
    * (RedisSessions.resolve). A second call never gets here (401: its session is already refused); `alreadyClosed` is answered the same way.
    */
-  async closeMe(actor: Actor): Promise<void> {
-    const outcome = await this.d.port.closeAccount(actor);
+  async closeMe(actor: Actor, prove: () => Promise<void>): Promise<void> {
+    const outcome = await this.d.port.closeAccount(actor, prove);
     if (outcome === "activeOrder")
       throw new ApiError("STATE_CONFLICT", [{ name: "orders", reason: "activeOrder" }]);
     // GH-182 (R105, R605): what the person owes blocks the close (today the return balance only), nothing written.

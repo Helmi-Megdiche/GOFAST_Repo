@@ -50,6 +50,7 @@ describe("GH-212 R103: the Google ID token check", () => {
       sub: "google-sub-1",
       email: "sami@example.tn",
       name: "Sami Test",
+      expiresAt: NOW.getTime() + 3_600_000,
     });
     expect((await verifier().verify(await token({ name: undefined }))).name).toBeNull();
   });

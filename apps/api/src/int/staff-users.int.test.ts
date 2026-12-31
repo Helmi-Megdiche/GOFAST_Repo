@@ -342,16 +342,19 @@ describe("DR33 T60 creating an account and its invitation", () => {
     expect(outbox.every((r) => JSON.stringify(r.payload) === "{}")).toBe(true);
   });
 
-  it("R101: an e-mail any account has is 422 emailTaken, whatever its case, and nothing is written", async () => {
+  it("SEC4 R101: an e-mail that a staff account has or another account proved is 422 emailTaken, whatever its case, and nothing is written; one only typed is not taken", async () => {
     const admin = await make("admin");
     const customer = await make("individual");
     const user = await create(admin);
+    await q("update core.accounts set email_verified_at = now() where id = $1", [customer.id]);
     const before = await counts();
     for (const email of [customer.email, user.body.email.toUpperCase()])
       expect(
         codes(await call("POST", "/v1/users", admin.cookie, { name: "X", email, role: "agent" })),
       ).toEqual([422, "RULE_REFUSED", "email", "emailTaken"]);
     expect(await counts()).toEqual(before);
+    const typed = await make("individual");
+    expect((await create(admin, { email: typed.email })).body.email).toBe(typed.email);
   });
 
   it("DR33: a blank name is 400", async () => {

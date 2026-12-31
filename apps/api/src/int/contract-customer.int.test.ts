@@ -284,8 +284,8 @@ describe("Schemathesis against the contract: the public site and the customer", 
     ).rejects.toThrow("only answered 401 or 403");
   });
 
-  // GH-23 B3: closeMe. A customer with an active order of their own: every answer is the documented 409. The second run closes an
-  // account that has none: 204, then 401 (the session is gone), both in the contract.
+  // GH-23 B3, SEC4: closeMe, by a customer with an active order of their own, then by one with none. Neither has a password, and
+  // Schemathesis has no code: every answer is a documented refusal. The 204 is in close-account.int.test.ts.
   it("finds no difference on closeMe, signed in with an active order (409)", async () => {
     await schemathesis(
       ["closeMe"],
@@ -301,13 +301,13 @@ describe("Schemathesis against the contract: the public site and the customer", 
       ).rows[0].status,
     ).toBe("active");
   });
-  it("finds no difference on closeMe, signed in with no order (204, then 401)", async () => {
+  it("SEC4 R105 finds no difference on closeMe, signed in with no order: a made-up proof closes nothing", async () => {
     await schemathesis(
       ["closeMe"],
       ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
       [`Cookie: session=${c.closerCookie}`, `Origin: ${ORIGIN}`],
       undefined,
-      ["DELETE /v1/me"], // Schemathesis does not count the 204 of the first call
+      ["DELETE /v1/me"],
     );
     expect(
       (
@@ -315,7 +315,7 @@ describe("Schemathesis against the contract: the public site and the customer", 
           c.closerAccount,
         ])
       ).rows[0].status,
-    ).toBe("closed");
+    ).toBe("active");
   });
 
   // GH-212: the Google sign-in. A schema-valid body with a token no key signed is 401 (documented), which Schemathesis reads as

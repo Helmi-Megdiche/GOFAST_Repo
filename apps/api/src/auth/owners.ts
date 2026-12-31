@@ -12,6 +12,7 @@ const OWN_PROFILE = new Set([
   "updateMe",
   "closeMe",
   "getMyBalance",
+  "createMyClosingCode",
   "createMyEmailCheck",
   "setMyEmail",
   // FE-13: the caller's own browsers (the definers of 0135 take the account from the session).

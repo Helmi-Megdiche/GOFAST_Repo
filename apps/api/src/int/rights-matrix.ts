@@ -874,6 +874,8 @@ export const NO_ROW: Record<string, string> = {
   acceptStaffInvitation:
     'ADM5 (T60): the invited person, no session, the token is the proof; `staff-users.int.test.ts` "T60 ..."',
   updateMe: "own profile of a customer",
+  createMyClosingCode:
+    "SEC4: the code that closes the caller's own account; close-account.int.test.ts",
   createMyEmailCheck:
     "own e-mail of a customer (#213); account-email.int.test.ts covers the roles (staff, driver, no session)",
   setMyEmail: "own e-mail of a customer (#213); account-email.int.test.ts covers the roles",

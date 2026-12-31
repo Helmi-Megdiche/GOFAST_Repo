@@ -13,7 +13,7 @@ import { meOptions } from "../me/wiring.ts";
 import { ordersOptions } from "../orders/wiring.ts";
 import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
 import { account } from "./cash-seed.ts";
-import { expectDbError, startRedis, startTestDb, type TestDb } from "./harness.ts";
+import { closingPassword, expectDbError, startRedis, startTestDb, type TestDb } from "./harness.ts";
 
 // BO-18 (ZA8): when each person agreed to offers or withdrew, and where. Fake data.
 
@@ -122,7 +122,10 @@ describe("BO-18: the date of each agreement", () => {
     const never = await customer();
     await q("update core.accounts set notify_offers = true where id = $1", [agreed.id]);
     for (const c of [agreed, never])
-      expect((await call("DELETE", "/v1/me", c.cookie)).status).toBe(204);
+      expect(
+        (await call("DELETE", "/v1/me", c.cookie, await closingPassword({ query: q }, c.id)))
+          .status,
+      ).toBe(204);
     const closedAt = (
       await rows("select closed_at from core.accounts where id = $1", [agreed.id])
     )[0].closed_at;

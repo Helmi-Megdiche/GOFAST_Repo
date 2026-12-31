@@ -16,6 +16,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "deleteSession",
       "closeMe",
       "getMyBalance",
+      "createMyClosingCode",
       "createMyEmailCheck",
       "setMyEmail",
       "getMyPushDeviceSettings",
@@ -294,6 +295,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "createMissionCall", // SUI-08
       "createMissionEvent",
       "createMissionPhoto",
+      "createMyClosingCode",
       "createMyEmailCheck",
       "createMyPushDevice",
       "createMyPushSubscription",

@@ -31,7 +31,7 @@ const localeOf = (req: FastifyRequest): string => {
   return first === "ar" || first === "en" ? first : "fr";
 };
 
-const ctxOf = (req: FastifyRequest): Ctx => ({
+export const ctxOf = (req: FastifyRequest): Ctx => ({
   ip: req.ip,
   requestId: String(req.id),
   locale: localeOf(req),
@@ -199,6 +199,13 @@ export class AuthController {
   @Operation("updateMe")
   updateMe(@Body() body: Schemas["MeChange"], @Req() req: FastifyRequest): Promise<Schemas["Me"]> {
     return this.auth.updateMe(req.actor as NonNullable<FastifyRequest["actor"]>, body);
+  }
+
+  @Post("me/closing-codes")
+  @HttpCode(202)
+  @Operation("createMyClosingCode")
+  createMyClosingCode(@Req() req: FastifyRequest): Promise<Schemas["ClosingCodeSent"]> {
+    return this.auth.sendClosingCode(req.actor as NonNullable<FastifyRequest["actor"]>, ctxOf(req));
   }
 
   @Post("me/email-checks")

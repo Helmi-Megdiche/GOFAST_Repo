@@ -10,7 +10,10 @@ import {
   Post,
   Req,
 } from "@nestjs/common";
+import type { components } from "@fastgo/contract";
 import type { FastifyRequest } from "fastify";
+import { ctxOf } from "../auth/auth.controller.ts";
+import { AuthService } from "../auth/auth.service.ts";
 import { Operation } from "../http/operation.ts";
 import {
   type SavedAddress,
@@ -23,7 +26,10 @@ import {
 /** GH-122: the address book and the saved recipients. The guard has already checked the role, the id and the body against the contract. */
 @Controller("v1/me")
 export class MeController {
-  constructor(@Inject(MeService) private readonly me: MeService) {}
+  constructor(
+    @Inject(MeService) private readonly me: MeService,
+    @Inject(AuthService) private readonly auth: AuthService,
+  ) {}
 
   /** R605 ESP-03: what the signed-in private customer owes, and the return fees in it. */
   @Get("balance")
@@ -35,12 +41,16 @@ export class MeController {
     return this.me.balance(req.actor!);
   }
 
-  /** R105: closes the account of the signed-in person (the contract: individuals and merchants). */
+  /** R105: closes the account of the signed-in person (the contract: individuals and merchants), with its password or an SMS code (SEC4). */
   @Delete()
   @HttpCode(204)
   @Operation("closeMe")
-  closeMe(@Req() req: FastifyRequest): Promise<void> {
-    return this.me.closeMe(req.actor!);
+  async closeMe(
+    @Body() body: components["schemas"]["AccountClosing"],
+    @Req() req: FastifyRequest,
+  ): Promise<void> {
+    const prove = await this.auth.closingProof(req.actor!, body, ctxOf(req));
+    return this.me.closeMe(req.actor!, prove);
   }
 
   @Get("addresses")

@@ -311,25 +311,15 @@ describe("ESP-01 R101: adding and changing the e-mail with a code", () => {
   });
 });
 
-/** Holds `run` in an open transaction of the app until another call waits on a lock, then commits it. */
+/** Holds `run` in an open transaction of the app while `contender` runs to its end, then commits it. */
 async function whileUncommitted<T>(
   run: (tx: Parameters<Parameters<Db["withNoActor"]>[0]>[0]) => Promise<unknown>,
   contender: () => Promise<T>,
 ): Promise<T> {
-  let result: Promise<T> | undefined;
-  await appDb.withNoActor(async (tx) => {
+  return appDb.withNoActor(async (tx) => {
     await run(tx);
-    result = contender();
-    result.catch(() => undefined);
-    await expect
-      .poll(
-        async () =>
-          (await q("select count(*)::int as n from pg_locks where not granted")).rows[0].n,
-        { timeout: 5_000 },
-      )
-      .toBeGreaterThan(0);
+    return contender();
   });
-  return result as Promise<T>;
 }
 
 describe("R101: whose e-mail it is", () => {
@@ -375,7 +365,7 @@ describe("R101: whose e-mail it is", () => {
     }
   });
 
-  it("a sign-up that only types the address, committed during the proof, does not block it (code, Google, Google on a light account)", async () => {
+  it("SEC4 R101 a sign-up that only types the address, committed during the proof, does not even delay it (code, Google, Google on a light account)", async () => {
     const typeIt = (email: string) => (tx: Parameters<Parameters<Db["withNoActor"]>[0]>[0]) =>
       tx.execute(
         sql`select core.create_account('individual', 'Client Test', ${nextPhone()}, ${email}, ${passwordHash}, 'fr', null)`,
@@ -383,17 +373,19 @@ describe("R101: whose e-mail it is", () => {
     const holders = async (email: string) =>
       (
         await q(
-          "select id, email_verified_at is not null as proved from core.accounts where lower(email) = $1",
+          "select id, email_verified_at is not null as proved from core.accounts where lower(email) = $1 order by 2 desc",
           [email],
         )
       ).rows;
+    // the one that came too late to be released keeps it as contact data (0218)
+    const late = { id: expect.any(String), proved: false };
 
     const byCode = nextEmail("late");
     const who = await person();
     const code = await codeFor(who, byCode);
     const r = await whileUncommitted(typeIt(byCode), () => put(who, byCode, code));
     expect(r.statusCode).toBe(200);
-    expect(await holders(byCode)).toEqual([{ id: who.id, proved: true }]);
+    expect(await holders(byCode)).toEqual([{ id: who.id, proved: true }, late]);
 
     const byGoogle = nextEmail("late");
     const made = await whileUncommitted(typeIt(byGoogle), () =>
@@ -403,7 +395,7 @@ describe("R101: whose e-mail it is", () => {
         ),
       ),
     );
-    expect(await holders(byGoogle)).toEqual([{ id: made.rows[0]?.id, proved: true }]);
+    expect(await holders(byGoogle)).toEqual([{ id: made.rows[0]?.id, proved: true }, late]);
 
     const onLight = nextEmail("late");
     const light = await person({ light: true });
@@ -414,7 +406,34 @@ describe("R101: whose e-mail it is", () => {
         ),
       ),
     );
-    expect(await holders(onLight)).toEqual([{ id: light.id, proved: true }]);
+    expect(await holders(onLight)).toEqual([{ id: light.id, proved: true }, late]);
+  });
+
+  it("SEC4 R101 R103 a Google sign-up and a code that prove one address typed on several accounts at once: one gets it, no deadlock", async () => {
+    for (let round = 0; round < 15; round += 1) {
+      const email = nextEmail("crowd");
+      const typed: Who[] = [];
+      for (let i = 0; i < 4; i += 1) typed.push(await person({ email }));
+      const prover = typed[round % 4]!;
+      const results = await Promise.allSettled([
+        appDb.withNoActor((tx) =>
+          tx.execute(
+            sql`select core.create_google_account('Client Test', ${nextPhone()}, ${email}, ${`sub-${email}`}, 'fr', now())`,
+          ),
+        ),
+        appDb.withActor(
+          { userId: prover.id, accountId: prover.id, role: "individual" } as Actor,
+          (tx) => tx.execute(sql`select core.set_verified_email(${email}, now())`),
+        ),
+      ]);
+      const failed = results.flatMap((r) => (r.status === "rejected" ? [r.reason] : []));
+      expect(failed.map((e) => e.cause?.code ?? e.code)).toEqual(["23505"]);
+      const left = await q(
+        "select email_verified_at is not null as proved from core.accounts where lower(email) = $1",
+        [email],
+      );
+      expect(left.rows).toEqual([{ proved: true }]);
+    }
   });
 
   it("the same 202 for a free, a typed, a verified and a staff address; emailTaken only after the right code, the holder unchanged", async () => {
@@ -500,7 +519,10 @@ describe("R101: the proof belongs to one address", () => {
     expect(await proofOf(record.id)).toBeNull();
 
     const closing = await person({ email: nextEmail(), verified: true });
-    expect((await call("DELETE", "/v1/me", { cookie: closing.cookie })).statusCode).toBe(204);
+    expect(
+      (await call("DELETE", "/v1/me", { cookie: closing.cookie, body: { password: PASSWORD } }))
+        .statusCode,
+    ).toBe(204);
     expect(await proofOf(closing.id)).toBeNull();
   });
 
@@ -572,7 +594,10 @@ describe("R904: the code e-mail (worker)", () => {
     expect(await runEmailCodes(workerDb, mail, () => new Date(Date.now() + 86_400_000))).toBe(1);
     const gone = await person();
     await ask(gone, nextEmail());
-    expect((await call("DELETE", "/v1/me", { cookie: gone.cookie })).statusCode).toBe(204);
+    expect(
+      (await call("DELETE", "/v1/me", { cookie: gone.cookie, body: { password: PASSWORD } }))
+        .statusCode,
+    ).toBe(204);
     expect(await drain()).toBe(1);
     expect(mail.sent).toEqual([]);
     expect(await rows()).toMatchObject({ payload: {} });
@@ -596,7 +621,10 @@ describe("R904: the code e-mail (worker)", () => {
     const who = await person();
     expect((await put(who, email, await codeFor(who, email))).statusCode).toBe(200);
     await ask(who, "second-erase-me@example.tn");
-    expect((await call("DELETE", "/v1/me", { cookie: who.cookie })).statusCode).toBe(204);
+    expect(
+      (await call("DELETE", "/v1/me", { cookie: who.cookie, body: { password: PASSWORD } }))
+        .statusCode,
+    ).toBe(204);
     await drain();
     const tables = (
       await q(

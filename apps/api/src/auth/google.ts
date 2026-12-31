@@ -1,7 +1,13 @@
 import { createRemoteJWKSet, errors, type JWTVerifyGetKey, jwtVerify } from "jose";
 
 /** What the API keeps of a Google ID token (R103): the identity and its verified e-mail. */
-export type GoogleIdentity = { sub: string; email: string; name: string | null };
+export type GoogleIdentity = {
+  sub: string;
+  email: string;
+  name: string | null;
+  /** When the token stops being valid (ms): its one-use mark is kept until then (SEC4). */
+  expiresAt: number;
+};
 
 /** The token is not a valid Google ID token for this app: 401 `credential` `invalidCredentials`. */
 export class GoogleTokenInvalid extends Error {}
@@ -79,6 +85,7 @@ export class JoseGoogleVerifier extends GoogleVerifier {
       throw new GoogleTokenInvalid();
     if (payload["email_verified"] !== true) throw new GoogleTokenInvalid();
     const name = typeof payload["name"] === "string" ? payload["name"].slice(0, 200) : null;
-    return { sub, email, name };
+    // a number: `jwtVerify` requires `exp` and checked it
+    return { sub, email, name, expiresAt: Number(payload["exp"]) * 1000 };
   }
 }

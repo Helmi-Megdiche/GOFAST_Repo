@@ -666,7 +666,13 @@ describe("APP-01: the customer bearer", () => {
   it("APP-01 a closed account: the token is dead, and the phone starts a new account", async () => {
     const phone = nextPhone();
     const { token, me } = await appSession(phone);
-    expect((await call("DELETE", "/v1/me", { bearer: token })).statusCode).toBe(204);
+    // no password (the app signs in by phone): an SMS code closes it (SEC4)
+    expect(me.password_set).toBe(false);
+    await nextCodeMinute(redis);
+    expect((await call("POST", "/v1/me/closing-codes", { bearer: token })).statusCode).toBe(202);
+    await runSmsOutbox(workerDb, sms);
+    const body = { phone_code: sms.codeFor(phone) };
+    expect((await call("DELETE", "/v1/me", { bearer: token, body })).statusCode).toBe(204);
     expect((await call("GET", "/v1/me", { bearer: token })).statusCode).toBe(401);
     expect((await appSession(phone)).me.user_id).not.toBe(me.user_id);
   });
