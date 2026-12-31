@@ -36,7 +36,7 @@ export function parseTab(value: string | null, role: BackofficeRole): UsersTab |
 
 export const STATUS_VIEWS = ["all", "active", "invited", "awaiting_approval", "disabled"] as const;
 export type StatusView = (typeof STATUS_VIEWS)[number];
-export const CHANGE_VIEWS = ["pending", "approved", "canceled", "all"] as const;
+export const CHANGE_VIEWS = ["pending", "approved", "refused", "canceled", "all"] as const;
 export type ChangeView = (typeof CHANGE_VIEWS)[number];
 
 export const parseStatusView = (v: string | null): StatusView =>
@@ -197,6 +197,19 @@ export const approveRoleChange = (
   sendStep(
     () =>
       client.POST("/v1/role-changes/{id}/approve", {
+        params: { path: { id }, header: { "Idempotency-Key": key } },
+      }),
+    userRefusalOf,
+  );
+
+export const refuseRoleChange = (
+  client: ApiClient,
+  id: string,
+  key: string,
+): Promise<UserStep<RoleChange>> =>
+  sendStep(
+    () =>
+      client.POST("/v1/role-changes/{id}/refuse", {
         params: { path: { id }, header: { "Idempotency-Key": key } },
       }),
     userRefusalOf,

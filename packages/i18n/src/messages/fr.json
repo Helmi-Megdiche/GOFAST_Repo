@@ -5501,12 +5501,14 @@
           "pending": "En attente",
           "approved": "Validées",
           "canceled": "Annulées",
-          "all": "Toutes"
+          "all": "Toutes",
+          "refused": "Refusées"
         },
         "state": {
           "pending": "En attente",
           "approved": "Validée",
-          "canceled": "Annulée"
+          "canceled": "Annulée",
+          "refused": "Refusée"
         },
         "empty": "Aucune demande dans cette vue.",
         "columns": {
@@ -5533,7 +5535,13 @@
         "confirm": "Valider le rôle",
         "sending": "Envoi…",
         "done": "Rôle validé.",
-        "change": "{before} → {after}"
+        "change": "{before} → {after}",
+        "refuse": "Refuser",
+        "refuseOf": "Refuser le rôle de {name}",
+        "refuseTitle": "Refuser le rôle",
+        "refuseText": "Le compte ne change pas. La demande est close.",
+        "refuseConfirm": "Refuser le rôle",
+        "refused": "Demande refusée."
       },
       "matrix": {
         "region": "Matrice des droits par rôle",

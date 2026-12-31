@@ -110,6 +110,11 @@ export function usersApi() {
       return { status: 200, body: found };
     }
     if (path === "/v1/role-changes" && method === "GET") return page(keep(state.changes));
+    if (/^\/v1\/role-changes\/[^/]+\/refuse$/.test(path)) {
+      const found = state.changes[0]!;
+      Object.assign(found, { status: "refused" });
+      return { status: 200, body: found };
+    }
     if (/^\/v1\/role-changes\/[^/]+\/approve$/.test(path)) {
       const found = state.changes[0]!;
       Object.assign(found, {

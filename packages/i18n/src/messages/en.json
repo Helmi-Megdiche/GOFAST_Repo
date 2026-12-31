@@ -5501,12 +5501,14 @@
           "pending": "Pending",
           "approved": "Approved",
           "canceled": "Canceled",
-          "all": "All"
+          "all": "All",
+          "refused": "Refused"
         },
         "state": {
           "pending": "Pending",
           "approved": "Approved",
-          "canceled": "Canceled"
+          "canceled": "Canceled",
+          "refused": "Refused"
         },
         "empty": "No request in this view.",
         "columns": {
@@ -5533,7 +5535,13 @@
         "confirm": "Approve the role",
         "sending": "Sending…",
         "done": "Role approved.",
-        "change": "{before} → {after}"
+        "change": "{before} → {after}",
+        "refuse": "Refuse",
+        "refuseOf": "Refuse the role of {name}",
+        "refuseTitle": "Refuse the role",
+        "refuseText": "The account does not change. The request is closed.",
+        "refuseConfirm": "Refuse the role",
+        "refused": "Request refused."
       },
       "matrix": {
         "region": "Rights matrix by role",

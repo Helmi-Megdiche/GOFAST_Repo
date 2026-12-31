@@ -282,6 +282,19 @@ test("DR34 CC3: management approves after a confirmation, a retry keeps the key"
   expect(keys[0]).toBe(keys[1]);
 });
 
+test("DR34: management refuses a role request after a confirmation", async ({ page }) => {
+  const users = usersApi();
+  const api = await fakeApi(page, { me: me("management"), handlers: [users.handler] });
+  await page.goto("/fr/utilisateurs");
+  await page.getByRole("button", { name: "Refuser le rôle de Hana T." }).click();
+  const dialog = page.getByRole("dialog", { name: "Refuser le rôle" });
+  await dialog.getByRole("button", { name: "Refuser le rôle" }).click();
+  await expect(page.getByText("Demande refusée.")).toBeVisible();
+  const sent = api.calls.filter((c) => c.path.endsWith("/refuse"));
+  expect(sent).toHaveLength(1);
+  expect(sent[0]!.headers["idempotency-key"]).toBeTruthy();
+});
+
 test("DR34 CC3: the requester and the person get the reason, not a button", async ({ page }) => {
   const users = usersApi();
   users.state.changes = [

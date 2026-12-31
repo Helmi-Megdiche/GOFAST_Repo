@@ -6307,11 +6307,18 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.users.requests.opens` | يفتح الوصول | Ouvre l'accès | [ ] |
 | `backoffice.users.requests.opensText` | تفتح المصادقة أيضًا الوصول إلى هذا الحساب. | La validation ouvre aussi l'accès à ce compte. | [ ] |
 | `backoffice.users.requests.own` | طلبك: يصادق عليه شخص آخر. | Votre demande : une autre personne la valide. | [ ] |
+| `backoffice.users.requests.refuse` | رفض | Refuser | [ ] |
+| `backoffice.users.requests.refuseConfirm` | رفض الدور | Refuser le rôle | [ ] |
+| `backoffice.users.requests.refuseOf` | رفض دور {name} | Refuser le rôle de {name} | [ ] |
+| `backoffice.users.requests.refuseText` | لا يتغيّر الحساب. يُغلق الطلب. | Le compte ne change pas. La demande est close. | [ ] |
+| `backoffice.users.requests.refuseTitle` | رفض الدور | Refuser le rôle | [ ] |
+| `backoffice.users.requests.refused` | رُفض الطلب. | Demande refusée. | [ ] |
 | `backoffice.users.requests.self` | هذا الطلب يخصك: يصادق عليه شخص آخر. | Cette demande vous concerne : une autre personne la valide. | [ ] |
 | `backoffice.users.requests.sending` | جارٍ الإرسال… | Envoi… | [ ] |
 | `backoffice.users.requests.state.approved` | مصادق عليه | Validée | [ ] |
 | `backoffice.users.requests.state.canceled` | ملغى | Annulée | [ ] |
 | `backoffice.users.requests.state.pending` | في الانتظار | En attente | [ ] |
+| `backoffice.users.requests.state.refused` | مرفوض | Refusée | [ ] |
 | `backoffice.users.requests.text` | يصبح الدور ساريًا فور المصادقة. | Le rôle compte dès la validation. | [ ] |
 | `backoffice.users.requests.title` | المصادقة على الدور | Valider le rôle | [ ] |
 | `backoffice.users.requests.unknown` | الاسم غير متوفر | Nom non disponible | [ ] |
@@ -6319,6 +6326,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.users.requests.views.approved` | المصادق عليها | Validées | [ ] |
 | `backoffice.users.requests.views.canceled` | الملغاة | Annulées | [ ] |
 | `backoffice.users.requests.views.pending` | في الانتظار | En attente | [ ] |
+| `backoffice.users.requests.views.refused` | المرفوضة | Refusées | [ ] |
 | `backoffice.users.requests.viewsLabel` | تصفية الطلبات | Filtrer les demandes | [ ] |
 | `backoffice.users.resend` | إعادة الإرسال | Relancer | [ ] |
 | `backoffice.users.resendOf` | إعادة إرسال الدعوة إلى {name} | Relancer l'invitation de {name} | [ ] |

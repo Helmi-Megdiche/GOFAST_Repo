@@ -5501,12 +5501,14 @@
           "pending": "في الانتظار",
           "approved": "المصادق عليها",
           "canceled": "الملغاة",
-          "all": "الكل"
+          "all": "الكل",
+          "refused": "المرفوضة"
         },
         "state": {
           "pending": "في الانتظار",
           "approved": "مصادق عليه",
-          "canceled": "ملغى"
+          "canceled": "ملغى",
+          "refused": "مرفوض"
         },
         "empty": "لا يوجد طلب في هذا العرض.",
         "columns": {
@@ -5533,7 +5535,13 @@
         "confirm": "المصادقة على الدور",
         "sending": "جارٍ الإرسال…",
         "done": "تمت المصادقة على الدور.",
-        "change": "{before} ← {after}"
+        "change": "{before} ← {after}",
+        "refuse": "رفض",
+        "refuseOf": "رفض دور {name}",
+        "refuseTitle": "رفض الدور",
+        "refuseText": "لا يتغيّر الحساب. يُغلق الطلب.",
+        "refuseConfirm": "رفض الدور",
+        "refused": "رُفض الطلب."
       },
       "matrix": {
         "region": "مصفوفة الصلاحيات حسب الدور",
