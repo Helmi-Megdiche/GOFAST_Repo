@@ -20,6 +20,7 @@ const me = {
   google: false,
   phone_verified: true,
   email_verified: false,
+  password_set: true,
   locale: "fr",
   notifications: { sms: true, email: true, offers: false },
 };

@@ -128,8 +128,23 @@
 				SecRule REQUEST_METHOD "@streq GET" "t:none,chain"
 				SecRule &ARGS:id_token "@eq 1" "t:none,chain"
 				SecRule ARGS_GET:id_token "@rx \A[A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+\z" "t:none,ctl:ruleRemoveTargetById=930120;ARGS:id_token"
-			SecRule REQUEST_FILENAME "@rx \A/v1/(?:sessions|staff/sessions|accounts|staff/invitations/accept)\z" "id:10040,phase:2,pass,nolog,t:none,chain"
+			SecRule REQUEST_FILENAME "@rx \A/v1/(?:sessions|staff/sessions|accounts|staff/invitations/accept|team-invitations/accept)\z" "id:10040,phase:2,pass,nolog,t:none,chain"
 				SecRule REQUEST_METHOD "@streq POST" "t:none,chain"
+				SecRule REQBODY_PROCESSOR "@streq JSON" "t:none,chain"
+				SecRule &ARGS_POST:json.password "@eq 1" "t:none,chain"
+				SecRule &ARGS:json.password "@eq 1" "t:none,\
+					ctl:ruleRemoveTargetByTag=attack-sqli;ARGS:json.password,\
+					ctl:ruleRemoveTargetByTag=attack-rce;ARGS:json.password,\
+					ctl:ruleRemoveTargetByTag=attack-xss;ARGS:json.password,\
+					ctl:ruleRemoveTargetByTag=attack-lfi;ARGS:json.password,\
+					ctl:ruleRemoveTargetByTag=attack-rfi;ARGS:json.password,\
+					ctl:ruleRemoveTargetByTag=attack-ssrf;ARGS:json.password,\
+					ctl:ruleRemoveTargetByTag=attack-fixation;ARGS:json.password,\
+					ctl:ruleRemoveTargetByTag=attack-injection-php;ARGS:json.password,\
+					ctl:ruleRemoveTargetByTag=attack-protocol;ARGS:json.password,\
+					ctl:ruleRemoveTargetById=921200;ARGS:json.password"
+			SecRule REQUEST_FILENAME "@streq /v1/me" "id:10045,phase:2,pass,nolog,t:none,chain"
+				SecRule REQUEST_METHOD "@streq DELETE" "t:none,chain"
 				SecRule REQBODY_PROCESSOR "@streq JSON" "t:none,chain"
 				SecRule &ARGS_POST:json.password "@eq 1" "t:none,chain"
 				SecRule &ARGS:json.password "@eq 1" "t:none,\

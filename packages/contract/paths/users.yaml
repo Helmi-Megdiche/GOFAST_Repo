@@ -46,7 +46,7 @@ post:
     `accountant` and `management` (Helmi, 22 Dec 2026). The account is then `awaiting_approval`, no e-mail leaves, and `pending_role_change` holds the request
     until `approveRoleChange`. First setup only: while no `management` account is `active` or `invited`, nobody can approve, so an admin
     gives the role `management` (and no other) to one person without approval; the audit log marks it `first_setup`. Every step is written in the audit log (R805). Refusals, with nothing written: 422
-    RULE_REFUSED with the field `email` and the reason `emailTaken` when any account has that e-mail (R101), which also stops a call sent twice; 429 after 20 calls by one admin in a rolling hour (PROVISIONAL). 409 only when the database is
+    RULE_REFUSED with the field `email` and the reason `emailTaken` when a staff account has that e-mail or another account verified it (R101, SEC4), which also stops a call sent twice; 429 after 20 calls by one admin in a rolling hour (PROVISIONAL). 409 only when the database is
     busy.
   tags: [admin]
   x-roles: [admin]

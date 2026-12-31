@@ -155,7 +155,7 @@ export interface paths {
         put?: never;
         /**
          * Sign up
-         * @description Addition to the cahier. Creates the account and signs it in. The phone must have been verified for the purpose `signUp` (`phone_check_id`), which is checked first. A phone or e-mail that already has an account gives 422 RULE_REFUSED with the field `phone` or `email` and the reason `phoneTaken` or `emailTaken` (R101). A refused sign-up uses up its `phone_check_id`, and sign-up attempts are limited (429 TOO_MANY_ATTEMPTS, provisional value), so one verified phone cannot probe e-mails. **#181:** a customer sign-up with the phone of a light account (made by a guest order) takes that account: same orders, a password now, its old sessions ended. A merchant sign-up on such a phone is `phoneTaken`.
+         * @description Addition to the cahier. Creates the account and signs it in. The phone must have been verified for the purpose `signUp` (`phone_check_id`), which is checked first. A phone that already has an account gives 422 RULE_REFUSED with the field `phone` and the reason `phoneTaken` (R101). The e-mail is kept as typed, not verified: the answer is the same whether or not another account has it (SEC4). A refused sign-up uses up its `phone_check_id`, except a refused password, and sign-up attempts are limited (429 TOO_MANY_ATTEMPTS, provisional value). **#181:** a customer sign-up with the phone of a light account (made by a guest order) takes that account: same orders, a password now, its old sessions ended. A merchant sign-up on such a phone is `phoneTaken`.
          */
         post: operations["createAccount"];
         delete?: never;
@@ -1079,7 +1079,7 @@ export interface paths {
         put?: never;
         /**
          * Create a customer
-         * @description BOR7 (BO-10, DR13, PRO-01). Agent, Opérations and Admin. `individual` creates a private customer; `merchant` creates the company and its first person (`contact_name`, `phone`, `email`), who is `admin` of the company. The account has no password and its phone is not verified: the person verifies the phone and chooses a password (sign-up with the same phone for a private customer, `createPasswordReset` for a merchant). Nothing is sent to them by this call, and there is no staff bypass of R102: a phone order still needs a verified phone (`sendCustomerPhoneCode`). Payment on account needs a contract (R104, `createContract`). `contact_name` is required for a merchant (400 `required`); `contact_name`, `tax_number` and `billing_address` are refused for a private customer (400 `invalid`). Refusals, with nothing written: 422 RULE_REFUSED with the field `phone` and the reason `phoneTaken`, or `email` and `emailTaken`, when any account has it (R101), which also stops a call sent twice. Written in the audit log (R805).
+         * @description BOR7 (BO-10, DR13, PRO-01). Agent, Opérations and Admin. `individual` creates a private customer; `merchant` creates the company and its first person (`contact_name`, `phone`, `email`), who is `admin` of the company. The account has no password and its phone is not verified: the person verifies the phone and chooses a password (sign-up with the same phone for a private customer, `createPasswordReset` for a merchant). Nothing is sent to them by this call, and there is no staff bypass of R102: a phone order still needs a verified phone (`sendCustomerPhoneCode`). Payment on account needs a contract (R104, `createContract`). `contact_name` is required for a merchant (400 `required`); `contact_name`, `tax_number` and `billing_address` are refused for a private customer (400 `invalid`). Refusals, with nothing written: 422 RULE_REFUSED with the field `phone` and the reason `phoneTaken` when any account has it (R101), which also stops a call sent twice. The e-mail is contact data until the person verifies it: it is never refused as taken (SEC4). Written in the audit log (R805).
          */
         post: operations["createCustomerRecord"];
         delete?: never;
@@ -1107,7 +1107,7 @@ export interface paths {
         head?: never;
         /**
          * Change a customer
-         * @description BOR7 (BO-10, DR13). Agent, Opérations and Admin. Only the fields sent change. `name` is the legal name of a company or the name of a private customer. `tax_number`, `billing_address` and `contact_name` are for a company only and answer 400 `invalid` for a private customer. `phone`, `email` and `contact_name` correct a typing error on the person: the private customer, or the first `admin` of the company (the one in `phone`). They stop once the person uses the account, which is then theirs (R102, EX12): `phone` and `contact_name` once the phone is verified or a password or a Google identity is set, `email` once a password or a Google identity is set (it signs them in). The answer is then 409 STATE_CONFLICT with that field and the reason `accountActive`; sending the value already held is no change. A company with no active `admin` answers 409 `noContact` on these fields. A closed record answers 409 with the field `id` and the reason `closed`, before any other reason. 422 `phoneTaken` and `emailTaken` as in `createCustomerRecord`. A change is written in the audit log (R805); a call that changes nothing answers 200 and writes nothing. A suspended customer can still be changed; suspension has its own routes (`suspendCustomerRecord`).
+         * @description BOR7 (BO-10, DR13). Agent, Opérations and Admin. Only the fields sent change. `name` is the legal name of a company or the name of a private customer. `tax_number`, `billing_address` and `contact_name` are for a company only and answer 400 `invalid` for a private customer. `phone`, `email` and `contact_name` correct a typing error on the person: the private customer, or the first `admin` of the company (the one in `phone`). They stop once the person uses the account, which is then theirs (R102, EX12): `phone` and `contact_name` once the phone is verified or a password or a Google identity is set, `email` once a password or a Google identity is set (once verified, it signs them in). The answer is then 409 STATE_CONFLICT with that field and the reason `accountActive`; sending the value already held is no change. A company with no active `admin` answers 409 `noContact` on these fields. A closed record answers 409 with the field `id` and the reason `closed`, before any other reason. 422 `phoneTaken` as in `createCustomerRecord`. A change is written in the audit log (R805); a call that changes nothing answers 200 and writes nothing. A suspended customer can still be changed; suspension has its own routes (`suspendCustomerRecord`).
          */
         patch: operations["updateCustomerRecord"];
         trace?: never;
@@ -2633,7 +2633,7 @@ export interface paths {
         post?: never;
         /**
          * Close the account
-         * @description Addition to the cahier. R105: the person's name, phone, e-mail and sign-in are erased, and so are their own saved addresses and recipients that no order uses. Orders keep their names and addresses, except the delivery instructions of the person's own orders, which are blanked; the accounting records stay. Orders created for a company and the company's saved addresses and recipients are not changed: they are company records. The stored responses of the person's own idempotent calls are purged (RV-18), and the documents staff filed on the person (`customer_document`, GES-02) are erased. Refused with 409 STATE_CONFLICT (field `orders`, reason `activeOrder`) while an order this person created is not final, and (field `amount_due`, reason `amountDue`) while the person owes an amount (R605, GH-182). The last active member of a company who can sign in is refused with the same two reasons while any order of the company is not final, whoever created it, or an invoice of the company is not fully paid, due or not yet due (QA7; Helmi, 25 Dec 2026). A member invited who never signed in does not count as another active member (PROVISIONAL). Refused too (field `claims`, reason `openClaim`) while a claim is open or to_complete that this person opened, or that anyone opened on an order this person owns or, when they are the last active member of a company who can sign in, on an order of that company (GH-24, #416, PROVISIONAL until G-26; a contact request on an order blocks none of the two; a resolved claim does not block, and its messages are kept), and (field `role`, reason `lastAdmin`) while this person is the last `admin` of a company that still has other members (MER6, PROVISIONAL: they name another admin or remove the others first; the only person of a company can close). After it every writer scoped by the account refuses it and the sessions end. A second call answers 401.
+         * @description Addition to the cahier. R105: the person's name, phone, e-mail and sign-in are erased, and so are their own saved addresses and recipients that no order uses. Orders keep their names and addresses, except the delivery instructions of the person's own orders, which are blanked; the accounting records stay. Orders created for a company and the company's saved addresses and recipients are not changed: they are company records. The stored responses of the person's own idempotent calls are purged (RV-18), and the documents staff filed on the person (`customer_document`, GES-02) are erased. Refused with 409 STATE_CONFLICT (field `orders`, reason `activeOrder`) while an order this person created is not final, and (field `amount_due`, reason `amountDue`) while the person owes an amount (R605, GH-182). The last active member of a company who can sign in is refused with the same two reasons while any order of the company is not final, whoever created it, or an invoice of the company is not fully paid, due or not yet due (QA7; Helmi, 25 Dec 2026). A member invited who never signed in does not count as another active member (PROVISIONAL). Refused too (field `claims`, reason `openClaim`) while a claim is open or to_complete that this person opened, or that anyone opened on an order this person owns or, when they are the last active member of a company who can sign in, on an order of that company (GH-24, #416, PROVISIONAL until G-26; a contact request on an order blocks none of the two; a resolved claim does not block, and its messages are kept), and (field `role`, reason `lastAdmin`) while this person is the last `admin` of a company that still has other members (MER6, PROVISIONAL: they name another admin or remove the others first; the only person of a company can close, and its invitations not yet accepted end with the close, SEC2). After it every writer scoped by the account refuses it and the sessions end. A second call answers 401. SEC4 (PROVISIONAL, the cahier asks for no second check): the body carries the account's `password`, or, for an account with no password (`password_set` false), the `phone_code` of `createMyClosingCode`. It is read after the reasons above, so a 409 uses up neither a try nor a code. A wrong password gives 422 RULE_REFUSED with the field `password`, reason `wrong`; a wrong code the field `phone_code`, reason `wrong`, `expired` or `noCode`, with `details.attempts_left`; the proof the account does not use, the field of the other one, reason `required`. A wrong password counts with those of the sign-in (`createSession`): past those limits, 429. The code has the limits of every code (429 when it is locked) and does not count there.
          */
         delete: operations["closeMe"];
         options?: never;
@@ -2751,6 +2751,26 @@ export interface paths {
         get: operations["getMyBalance"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/closing-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the SMS code that closes an account with no password
+         * @description Addition to the cahier (ESP-02, R105, SEC4, PROVISIONAL: the cahier asks for no second check). The code goes to the phone of the signed-in account and works only for `closeMe`. An account that has a password closes with it: 422 RULE_REFUSED with the field `password`, reason `required`, and no SMS. Sends are limited as for every code (429 with `Retry-After`).
+         */
+        post: operations["createMyClosingCode"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3048,7 +3068,7 @@ export interface paths {
         put?: never;
         /**
          * Invite a person into the company
-         * @description MER6 (PRO-01, EX12), SEC2. Only a member whose team role is `admin` invites people; a `user` gets 403 ACCESS_DENIED. It makes an invitation, not an account, and holds no phone number: a normal sign-up with that phone works as if nobody had invited it. The answer is the same whether or not the phone or the e-mail has an account (`status` `invited`). The person gets one SMS, in the admin's language, with the name of the company and the address of the join page, where they prove the phone and choose a password (`openTeamInvitations`, `acceptTeamInvitation`). The invitation lasts 7 days (PROVISIONAL). One phone gets 3 of these SMS at most in 24 h, whatever the company (PROVISIONAL): past that the invitation is made and no SMS leaves. Refusals, with nothing written, all about what the admin's own list shows: 422 RULE_REFUSED with the field `phone` and the reason `phoneTaken` when the phone is that of a current member of this company, or `alreadyInvited` when it has a live invitation of this company (`removeTeamMember` cancels it). A person removed from this same company comes back at once: inviting their phone again brings the membership back with the role given (`status` `member`; their account, name, e-mail and password are kept, the `name` and `email` sent are ignored), so a wrong removal can be undone. Invites are limited per company (429 TOO_MANY_ATTEMPTS with Retry-After; PROVISIONAL value 20 per company per rolling hour). Idempotent by key (R202): a replay is not counted again.
+         * @description MER6 (PRO-01, EX12), SEC2. Only a member whose team role is `admin` invites people; a `user` gets 403 ACCESS_DENIED. It makes an invitation, not an account, and holds no phone number: a normal sign-up with that phone works as if nobody had invited it. The answer is the same whether or not the phone or the e-mail has an account (`status` `invited`). The person gets one SMS, in the admin's language, with the name of the company and the address of the join page, where they prove the phone and choose a password (`openTeamInvitations`, `acceptTeamInvitation`). The invitation lasts 7 days (PROVISIONAL). One phone gets 3 of these SMS at most in 24 h, whatever the company (PROVISIONAL): past that the invitation is made and no SMS leaves. Refusals, with nothing written, all about what the admin's own list shows: 422 RULE_REFUSED with the field `phone` and the reason `phoneTaken` when the phone is that of a current member of this company, or `alreadyInvited` when it has a live invitation of this company (`removeTeamMember` cancels it). A person removed from this same company comes back at once: inviting their phone again brings the membership back with the role given (`status` `member`; their account, name, e-mail and password are kept, the `name` and `email` sent are ignored), so a wrong removal can be undone. The e-mail is contact data until the person verifies it (SEC4). Invites are limited per company (429 TOO_MANY_ATTEMPTS with Retry-After; PROVISIONAL value 20 per company per rolling hour). Idempotent by key (R202): a replay is not counted again.
          */
         post: operations["inviteTeamMember"];
         delete?: never;
@@ -4303,7 +4323,7 @@ export interface paths {
         put?: never;
         /**
          * Set a new password after a verified phone
-         * @description Addition to the cahier. The phone must have been verified for the purpose `reset`. The answer is the same whether or not the phone has an account (so it does not tell whether one exists; a choice of this contract, not a rule of the cahier).
+         * @description Addition to the cahier. The phone must have been verified for the purpose `reset`. The answer is the same whether or not the phone has an account (so it does not tell whether one exists; a choice of this contract, not a rule of the cahier). A refused password (`passwordTooShort`, `passwordTooEasy`) does not use up the `phone_check_id`. A reset also ends the limits that wrong passwords put on the account (`createSession`, SEC4).
          */
         post: operations["createPasswordReset"];
         delete?: never;
@@ -5227,7 +5247,7 @@ export interface paths {
         put?: never;
         /**
          * Sign in with a phone or an e-mail and a password
-         * @description Sets the session cookie and answers with the signed-in person. A wrong password and an unknown account give the same 401 AUTH_REQUIRED with `fields: [{ name: identifier, reason: invalidCredentials }]`, so the answer does not tell whether an account exists (a choice of this contract, not a rule of the cahier). Attempts are limited per account and per IP. A staff account (any role of the back-office) is refused here, whatever its password: it signs in with a second factor on `POST /v1/staff/sessions` and gets the same 401 `invalidCredentials` here (T60). A driver is refused here too, and on the staff route as well: the driver signs in with a recognised device and a PIN on `POST /v1/driver/sessions` (cahier p.54, ticket #49).
+         * @description Sets the session cookie and answers with the signed-in person. A wrong password and an unknown account give the same 401 AUTH_REQUIRED with `fields: [{ name: identifier, reason: invalidCredentials }]`, so the answer does not tell whether an account exists (a choice of this contract, not a rule of the cahier). Attempts are limited per IP and, SEC4 (PROVISIONAL), per account, whichever of its phone and its e-mail is typed: 5 wrong ones from one address close the password sign-in of the account to that address for 15 minutes, and 20 wrong ones from all addresses close it for the rest of 24 hours, until a password reset (429). An identifier with no account is limited the same way. An e-mail signs in once it is verified. A staff account (any role of the back-office) is refused here, whatever its password: it signs in with a second factor on `POST /v1/staff/sessions` and gets the same 401 `invalidCredentials` here (T60). A driver is refused here too, and on the staff route as well: the driver signs in with a recognised device and a PIN on `POST /v1/driver/sessions` (cahier p.54, ticket #49).
          */
         post: operations["createSession"];
         /** Sign out */
@@ -5248,7 +5268,7 @@ export interface paths {
         put?: never;
         /**
          * Sign in with Google
-         * @description R103. Public, because the caller has no session yet; the handler refuses a driver or an internal account (403 ACCESS_DENIED), as the cahier lists Particulier and Commerçant only. A new Google account needs a verified phone (`phone_check_id`); without it the answer is 422 RULE_REFUSED with the field `phone_check_id` and the reason `phoneRequired`; the check must be for `phone` (purpose `googlePhone`), else `phone_check_id` `invalid`. A new account also needs `terms_accepted: true`, else 422 RULE_REFUSED with `terms_accepted` `termsRequired` (GH-212). A taken phone answers 422 RULE_REFUSED `phone` `phoneTaken`, as the sign-up. A new account is always an individual account (#189). The token is checked against Google's keys (`iss`, `aud`, expiry, `email_verified` true): a bad token is 401 AUTH_REQUIRED with `credential` `invalidCredentials`, and 503 PROVIDER_UNAVAILABLE when Google's keys cannot be read. A Google e-mail that already has an account joins it after a code sent by SMS to the phone stored on that account. The first call answers 422 RULE_REFUSED with `fields: [{ name: credential, reason: linkCodeRequired }]` and sends the code. The client calls again with the same `credential` and the `link_code`. A wrong code answers 422 RULE_REFUSED with `fields: [{ name: link_code, reason: wrong, details: { attempts_left } }]` (`expired` or `noCode` when the code is gone); when no attempt is left, 429 TOO_MANY_ATTEMPTS. The code is bound to the Google identity that asked for it. An e-mail whose account is already joined to another Google identity answers 422 RULE_REFUSED `credential` `otherGoogleAccount`, before any SMS (GH-212). Calls are limited per IP (429). Known risk (#213): an e-mail is not verified yet, so one set on another account blocks this e-mail's Google sign-up.
+         * @description R103. Public, because the caller has no session yet; the handler refuses a driver or an internal account (403 ACCESS_DENIED), as the cahier lists Particulier and Commerçant only. A new Google account needs a verified phone (`phone_check_id`); without it the answer is 422 RULE_REFUSED with the field `phone_check_id` and the reason `phoneRequired`; the check must be for `phone` (purpose `googlePhone`), else `phone_check_id` `invalid`. A new account also needs `terms_accepted: true`, else 422 RULE_REFUSED with `terms_accepted` `termsRequired` (GH-212). A taken phone answers 422 RULE_REFUSED `phone` `phoneTaken`, as the sign-up. A new account is always an individual account (#189). The token is checked against Google's keys (`iss`, `aud`, expiry, `email_verified` true): a bad token is 401 AUTH_REQUIRED with `credential` `invalidCredentials`, and 503 PROVIDER_UNAVAILABLE when Google's keys cannot be read. A Google e-mail that already has an account joins it after a code sent by SMS to the phone stored on that account. The first call answers 422 RULE_REFUSED with `fields: [{ name: credential, reason: linkCodeRequired }]` and sends the code. The client calls again with the same `credential` and the `link_code`. A wrong code answers 422 RULE_REFUSED with `fields: [{ name: link_code, reason: wrong, details: { attempts_left } }]` (`expired` or `noCode` when the code is gone); when no attempt is left, 429 TOO_MANY_ATTEMPTS. The code is bound to the Google identity that asked for it. An e-mail whose account is already joined to another Google identity answers 422 RULE_REFUSED `credential` `otherGoogleAccount`, before any SMS (GH-212). Calls are limited per IP (429). An e-mail that another account only typed is no match: no code is sent, and the new account takes the e-mail over (#213). SEC4: a token opens one session only; sent again after that, it is a bad token (401).
          */
         post: operations["createGoogleSession"];
         delete?: never;
@@ -5696,7 +5716,7 @@ export interface paths {
         put?: never;
         /**
          * Choose a password and link the authenticator app
-         * @description ADM5 (T60). The account becomes `active` and the link stops working. No session is opened: the person then signs in with `createStaffSession`, with a later code, since a code works once. Refusals, with nothing written: 422 RULE_REFUSED with the field `password` and the reason `passwordTooShort`, or the field `code` and the reason `invalid` (a wrong code, or `openStaffInvitation` was never called); 404 for an unknown, expired, replaced or used token. Limited per IP (429).
+         * @description ADM5 (T60). The account becomes `active` and the link stops working. No session is opened: the person then signs in with `createStaffSession`, with a later code, since a code works once. Refusals, with nothing written: 422 RULE_REFUSED with the field `password` and the reason `passwordTooShort` or `passwordTooEasy` (SEC4, the rule of `createAccount`), or the field `code` and the reason `invalid` (a wrong code, or `openStaffInvitation` was never called); 404 for an unknown, expired, replaced or used token. Limited per IP (429).
          */
         post: operations["acceptStaffInvitation"];
         delete?: never;
@@ -5868,7 +5888,7 @@ export interface paths {
         put?: never;
         /**
          * Join the company with a password
-         * @description SEC2 (PRO-01, R101). Makes the person's account inside the company, with the role and the name of the invitation, and signs them in. The phone counts as verified. The e-mail of the invitation goes on the account, not verified, unless another account has it. Refusals, with nothing written: 422 RULE_REFUSED with the field `password` and the reason `passwordTooShort`, the field `phone_check_id` and the reason `invalid`, or the field `phone` and the reason `phoneTaken` when the phone already has an account (R101); 404 when the invitation is not live for this phone. These four come before the proof is used up. Limited per IP (429).
+         * @description SEC2 (PRO-01, R101). Makes the person's account inside the company, with the role and the name of the invitation, and signs them in. The phone counts as verified. The e-mail of the invitation goes on the account, not verified: it is contact data until the person proves it (SEC4). Refusals, with nothing written: 422 RULE_REFUSED with the field `password` and the reason `passwordTooShort` or `passwordTooEasy` (SEC4, the rule of `createAccount`), the field `phone_check_id` and the reason `invalid`, or the field `phone` and the reason `phoneTaken` when the phone already has an account (R101); 404 when the invitation is not live for this phone. These four come before the proof is used up. Limited per IP (429).
          */
         post: operations["acceptTeamInvitation"];
         delete?: never;
@@ -6204,7 +6224,7 @@ export interface paths {
         put?: never;
         /**
          * Create a staff account and invite the person
-         * @description ADM5 (DR33). Admin only. The account has no password: an e-mail with a single-use link goes to the person, who chooses a password and links an authenticator app (`openStaffInvitation`, `acceptStaffInvitation`). The link lasts 72 hours (PROVISIONAL, team value). DR34, CC3: a role that carries an accounting right is asked by an admin and approved by management. These roles are `accountant` and `management` (Helmi, 22 Dec 2026). The account is then `awaiting_approval`, no e-mail leaves, and `pending_role_change` holds the request until `approveRoleChange`. First setup only: while no `management` account is `active` or `invited`, nobody can approve, so an admin gives the role `management` (and no other) to one person without approval; the audit log marks it `first_setup`. Every step is written in the audit log (R805). Refusals, with nothing written: 422 RULE_REFUSED with the field `email` and the reason `emailTaken` when any account has that e-mail (R101), which also stops a call sent twice; 429 after 20 calls by one admin in a rolling hour (PROVISIONAL). 409 only when the database is busy.
+         * @description ADM5 (DR33). Admin only. The account has no password: an e-mail with a single-use link goes to the person, who chooses a password and links an authenticator app (`openStaffInvitation`, `acceptStaffInvitation`). The link lasts 72 hours (PROVISIONAL, team value). DR34, CC3: a role that carries an accounting right is asked by an admin and approved by management. These roles are `accountant` and `management` (Helmi, 22 Dec 2026). The account is then `awaiting_approval`, no e-mail leaves, and `pending_role_change` holds the request until `approveRoleChange`. First setup only: while no `management` account is `active` or `invited`, nobody can approve, so an admin gives the role `management` (and no other) to one person without approval; the audit log marks it `first_setup`. Every step is written in the audit log (R805). Refusals, with nothing written: 422 RULE_REFUSED with the field `email` and the reason `emailTaken` when a staff account has that e-mail or another account verified it (R101, SEC4), which also stops a call sent twice; 429 after 20 calls by one admin in a rolling hour (PROVISIONAL). 409 only when the database is busy.
          */
         post: operations["createStaffUser"];
         delete?: never;
@@ -6567,6 +6587,13 @@ export interface components {
                 /** @constant */
                 code?: "ACCESS_DENIED";
             };
+        };
+        /** @description SEC4. One of the two, never both. `password` when the account has one (`Me.password_set`), else `phone_code`. */
+        AccountClosing: {
+            /** Format: password */
+            password?: string;
+            /** @description The digits of the code `createMyClosingCode` sent. Their number comes from the settings. */
+            phone_code?: string;
         };
         /** @description The two amounts of each total are always equal. */
         AccountingBalance: {
@@ -7512,6 +7539,10 @@ export interface components {
             name: string;
             /** @description The page as a template, without language, query or identifier (`/compte/commandes/:id`). */
             where: string;
+        };
+        ClosingCodeSent: {
+            expires_at: components["schemas"]["UtcTimestamp"];
+            resend_at: components["schemas"]["UtcTimestamp"];
         };
         /** @description COD figures for one Tuesday. COD is never revenue (R708). The parts do not add up to all the COD that FastGo holds: cash counted on or after that Tuesday 00:00 (Africa/Tunis), and later parcels of a company already prepared for it, are in no figure here; they are in the `to_prepare_millimes` of the next Tuesday. */
         CodBalance: {
@@ -9990,7 +10021,7 @@ export interface components {
             contract: "validated" | "pending" | null;
             /** Format: email */
             email: string | null;
-            /** @description R101, ESP-01: true once a code sent to `email` was typed back, or Google proved it. Until then the e-mail joins no Google sign-in (R103), and the person who proves it takes it over. */
+            /** @description R101, ESP-01: true once a code sent to `email` was typed back, or Google proved it. Until then the e-mail is contact data only: it does not sign in, joins no Google sign-in (R103), and the person who proves it takes it over. */
             email_verified: boolean;
             /** @description True while a Google account is linked (R103). */
             google: boolean;
@@ -9999,6 +10030,8 @@ export interface components {
             locale: components["schemas"]["Locale"];
             name: string | null;
             notifications: components["schemas"]["NotificationPrefs"];
+            /** @description SEC4: true when the account has a password. It says what closing the account asks for (`closeMe`): the password, or an SMS code. */
+            password_set: boolean;
             phone: components["schemas"]["PhoneE164"] | null;
             phone_verified: boolean;
             /** @description Staff or team role (an `x-roles` slug); null for a customer. The cahier does not detail the roles inside a company (regles.md:193), so a merchant gets `admin` or `user`. */
@@ -11416,7 +11449,10 @@ export interface components {
             url: components["schemas"]["WebhookUrl"];
         };
         PasswordResetRequest: {
-            /** Format: password */
+            /**
+             * Format: password
+             * @description The rule of `SignUpRequest.password`, with the same two reasons.
+             */
             new_password: string;
             phone: components["schemas"]["PhoneE164"];
             phone_check_id: components["schemas"]["PhoneCheckId"];
@@ -13184,7 +13220,7 @@ export interface components {
         };
         ShopReference: string;
         SignInRequest: {
-            /** @description A phone number or an e-mail address. */
+            /** @description A phone number, or an e-mail address once it is verified (`email_verified`). */
             identifier: string;
             /** Format: password */
             password: string;
@@ -13200,7 +13236,7 @@ export interface components {
             name: string;
             /**
              * Format: password
-             * @description The minimum length is checked from the settings; a short one gives RULE_REFUSED `passwordTooShort`.
+             * @description A short one gives RULE_REFUSED `passwordTooShort`. SEC4: `passwordTooEasy` for a common password, one character repeated, a plain run (`1234567890`), or the account's own phone or e-mail name.
              */
             password: string;
             phone: components["schemas"]["PhoneE164"];
@@ -13388,7 +13424,7 @@ export interface components {
             code: string;
             /**
              * Format: password
-             * @description The minimum length is checked from the settings; a short one gives RULE_REFUSED `passwordTooShort`.
+             * @description The minimum length is checked from the settings; a short one gives RULE_REFUSED `passwordTooShort`, one that is easy to guess `passwordTooEasy` (SEC4).
              */
             password: string;
             token: components["schemas"]["StaffInvitationToken"];
@@ -13838,7 +13874,7 @@ export interface components {
             locale: components["schemas"]["Locale"];
             /**
              * Format: password
-             * @description The minimum length is checked from the settings; a short one gives RULE_REFUSED `passwordTooShort`.
+             * @description The minimum length is checked from the settings; a short one gives RULE_REFUSED `passwordTooShort`, one that is easy to guess `passwordTooEasy` (SEC4).
              */
             password: string;
             phone: components["schemas"]["PhoneE164"];
@@ -19290,7 +19326,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountClosing"];
+            };
+        };
         responses: {
             /** @description The account is closed. */
             204: {
@@ -19299,9 +19339,12 @@ export interface operations {
                 };
                 content?: never;
             };
+            400: components["responses"]["ValidationFailed"];
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
+            429: components["responses"]["TooManyAttempts"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -19539,6 +19582,31 @@ export interface operations {
             };
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createMyClosingCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A code was sent. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClosingCodeSent"];
+                };
+            };
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            422: components["responses"]["RuleRefused"];
+            429: components["responses"]["TooManyAttempts"];
             500: components["responses"]["InternalError"];
         };
     };

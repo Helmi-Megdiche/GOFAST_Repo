@@ -70,6 +70,11 @@ export class RateLimiter {
     await this.redis.del(key);
   }
 
+  /** The rest of the window starts now: `windowMs` from here, whatever was left. */
+  async restart(key: string, windowMs: number): Promise<void> {
+    await this.redis.pexpire(key, windowMs);
+  }
+
   /** Takes a hit back (a successful sign-in does not count against the IP). */
   async undo(key: string): Promise<void> {
     await this.redis.eval(

@@ -58,6 +58,7 @@ export const me = (locale: Locale = "fr"): Me => ({
   google: false,
   phone_verified: true,
   email_verified: false,
+  password_set: true,
   locale,
   notifications: { sms: true, email: true, offers: false },
 });

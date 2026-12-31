@@ -753,7 +753,7 @@ describe("GH-182 R105 R605: the amount due blocks the close", () => {
     const a = await customer();
     const r = await returnedOrder(a);
     const id = await charge(a, r.order, r.parcels[0]!);
-    const res = await call("DELETE", "/v1/me", { cookie: a.cookie });
+    const res = await call("DELETE", "/v1/me", { cookie: a.cookie, body: { password: PASSWORD } });
     expect([res.statusCode, res.json().error.fields]).toEqual([
       409,
       [{ name: "amount_due", reason: "amountDue" }],
@@ -763,7 +763,10 @@ describe("GH-182 R105 R605: the amount due blocks the close", () => {
     ).toEqual([{ status: "active", phone_e164: a.phone }]);
     await settle(id, a.id);
     // INV3 (R605): the order's own invoice (freight) is an amount due too, until it is paid
-    expect((await call("DELETE", "/v1/me", { cookie: a.cookie })).statusCode).toBe(409);
+    expect(
+      (await call("DELETE", "/v1/me", { cookie: a.cookie, body: { password: PASSWORD } }))
+        .statusCode,
+    ).toBe(409);
     const order = r.order;
     await q(
       `insert into gestion.payments (invoice_id, amount_millimes, method, reference, paid_on, source, entered_by, entered_at)
@@ -774,7 +777,10 @@ describe("GH-182 R105 R605: the amount due blocks the close", () => {
     await q("select gestion.invoice_settle(id) from gestion.invoices where source_order_id = $1", [
       order,
     ]);
-    expect((await call("DELETE", "/v1/me", { cookie: a.cookie })).statusCode).toBe(204);
+    expect(
+      (await call("DELETE", "/v1/me", { cookie: a.cookie, body: { password: PASSWORD } }))
+        .statusCode,
+    ).toBe(204);
   });
 });
 
@@ -854,7 +860,7 @@ describe("INV3 T25 R605 R608: the invoice's return fee is paid by the accountant
     const inv = (
       await q("select id, total_millimes from gestion.invoices where source_order_id = $1", [order])
     ).rows[0];
-    const res = await call("DELETE", "/v1/me", { cookie: a.cookie });
+    const res = await call("DELETE", "/v1/me", { cookie: a.cookie, body: { password: PASSWORD } });
     expect([res.statusCode, res.json().error.fields]).toEqual([
       409,
       [{ name: "amount_due", reason: "amountDue" }],
@@ -863,7 +869,10 @@ describe("INV3 T25 R605 R608: the invoice's return fee is paid by the accountant
       (await payInvoice(await accountant2(), inv.id, Number(inv.total_millimes), "VIR-T25-3"))
         .statusCode,
     ).toBe(201);
-    expect((await call("DELETE", "/v1/me", { cookie: a.cookie })).statusCode).toBe(204);
+    expect(
+      (await call("DELETE", "/v1/me", { cookie: a.cookie, body: { password: PASSWORD } }))
+        .statusCode,
+    ).toBe(204);
   });
   async function accountant2(): Promise<string> {
     const id = (

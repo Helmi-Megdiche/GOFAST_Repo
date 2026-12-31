@@ -47,8 +47,8 @@ post:
     chooses a password (sign-up with the same phone for a private customer, `createPasswordReset` for a merchant). Nothing is sent to them
     by this call, and there is no staff bypass of R102: a phone order still needs a verified phone (`sendCustomerPhoneCode`). Payment on account needs a contract (R104, `createContract`).
     `contact_name` is required for a merchant (400 `required`); `contact_name`, `tax_number` and `billing_address` are refused for a private customer (400 `invalid`).
-    Refusals, with nothing written: 422 RULE_REFUSED with the field `phone` and the reason `phoneTaken`, or `email` and
-    `emailTaken`, when any account has it (R101), which also stops a call sent twice. Written in the audit log (R805).
+    Refusals, with nothing written: 422 RULE_REFUSED with the field `phone` and the reason `phoneTaken` when any account has it
+    (R101), which also stops a call sent twice. The e-mail is contact data until the person verifies it: it is never refused as taken (SEC4). Written in the audit log (R805).
   tags: [merchants]
   x-roles: [agent, operations, admin]
   x-replay: none

@@ -269,6 +269,7 @@ describe("GH-25 T60 RV-19 RV-20: every refusal is the same 401", () => {
       expect([role, refusal(res)]).toEqual([role, expect.objectContaining(SAME_401)]);
     }
     const customer = await make("individual");
+    await q("update core.accounts set email_verified_at = now() where id = $1", [customer.id]); // SEC4
     expect(
       (
         await call("POST", "/v1/sessions", {

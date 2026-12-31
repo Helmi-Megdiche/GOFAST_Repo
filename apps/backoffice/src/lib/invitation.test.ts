@@ -19,22 +19,28 @@ describe("T60 invitation", () => {
     expect(secretGroups("JBSWY3DPEHPK3PXP")).toBe("JBSW Y3DP EHPK 3PXP");
     expect(secretGroups("ABCDEF")).toBe("ABCD EF");
   });
-  it("checks the form before any call", () => {
-    expect(formProblems("", "", "")).toEqual({
+  it("checks the form before any call; SEC4 R101: a new password follows the one rule", async () => {
+    const check = (password: string, confirm = password, code = "123456") =>
+      formProblems(password, confirm, code, "salma.agent@example.tn");
+    expect(await check("", "", "")).toEqual({
       password: "required",
       confirm: undefined,
       code: "codeInvalid",
     });
-    expect(formProblems("abc", "abd", "123456")).toEqual({
+    expect(await check("un long mot de passe", "un autre")).toEqual({
       password: undefined,
       confirm: "mismatch",
       code: undefined,
     });
-    expect(formProblems("abc", "abc", "123456")).toBeNull();
+    expect(await check("un long mot de passe")).toBeNull();
+    expect(await check("abc")).toMatchObject({ password: "passwordTooShort" });
+    for (const easy of ["1234567890", "aaaaaaaaaa", "salma.agent"])
+      expect(await check(easy), easy).toMatchObject({ password: "passwordTooEasy" });
   });
   it.each([
     [answer(204), { kind: "ok" }],
     [answer(422, "passwordTooShort", "password"), { kind: "passwordTooShort" }],
+    [answer(422, "passwordTooEasy", "password"), { kind: "passwordTooEasy" }],
     [answer(422, "invalid", "code"), { kind: "codeInvalid" }],
     [answer(404), { kind: "gone" }],
     [answer(429, undefined, undefined, { "Retry-After": "30" }), { kind: "wait", seconds: 30 }],

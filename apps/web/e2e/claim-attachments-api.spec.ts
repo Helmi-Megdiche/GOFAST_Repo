@@ -185,6 +185,7 @@ async function fakeApi(
     contract: merchant ? "validated" : null,
     phone_verified: true,
     email_verified: false,
+    password_set: true,
     name: "Nour Test",
     phone: "+21620000011",
     email: null,

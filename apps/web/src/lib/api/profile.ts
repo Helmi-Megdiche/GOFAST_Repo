@@ -3,6 +3,7 @@ import type { components } from "@fastgo/contract";
 import { clearSessionCopy, getSession, isIndividual, signOut } from "../data/session";
 import type {
   CloseOutcome,
+  CloseProof,
   EmailConfirmResult,
   PortProfile,
   ProfilePort,
@@ -33,6 +34,7 @@ const profileOf = (me: Me): PortProfile => ({
   notifications: me.notifications,
   phoneVerified: me.phone_verified,
   emailVerified: me.email_verified,
+  passwordSet: me.password_set,
 });
 
 /** 401: the session is gone. Every other refusal has no message of its own; only the trace id is kept. */
@@ -62,6 +64,27 @@ function endedByServer(): CloseOutcome {
   clearSessionCopy();
   forgetPlaced();
   return { status: "signedOut" };
+}
+
+/** 422 and 429 on the closing: the proof is wrong, or there were too many tries. Null for any other answer. */
+function proofRefusal(
+  response: Response,
+  error: unknown,
+  proof: CloseProof,
+  now: () => number,
+): CloseOutcome | null {
+  if (response.status === 429) return waitAfter(response, now);
+  if (response.status !== 422) return null;
+  if (firstField(error)?.reason === "required") return { status: "otherProof" };
+  if ("password" in proof) {
+    return firstField(error)?.reason === "wrong" ? { status: "wrongPassword" } : null;
+  }
+  const refused = codeRefusal(response, error, now);
+  if (refused?.status === "wrong") {
+    return { status: "wrongCode", attemptsLeft: refused.attemptsLeft };
+  }
+  if (refused?.status === "expired") return { status: "codeExpired" };
+  return refused?.status === "noCode" ? { status: "noCode" } : null;
 }
 
 /**
@@ -171,19 +194,39 @@ export function createApiProfile(client: Client, now: () => number = Date.now): 
     // No route says what blocks the closing: DELETE /v1/me decides (409 activeOrder, amountDue, openClaim or lastAdmin).
     closeBlocker: (session) => (isIndividual(session) ? null : "notAllowed"),
 
+    async sendClosingCode() {
+      try {
+        const { data, error, response } = await client.POST("/v1/me/closing-codes");
+        if (response.status === 202 && data) {
+          return { status: "sent", expiresAt: data.expires_at, resendAt: data.resend_at };
+        }
+        if (response.status === 429) return waitAfter(response, now);
+        if (response.status === 401) throw new AuthRequiredError();
+        if (response.status === 422 && firstField(error)?.reason === "required") {
+          return { status: "otherProof" };
+        }
+        return { status: "unavailable" };
+      } catch (e) {
+        if (e instanceof NetworkError) return { status: "unavailable" };
+        throw e;
+      }
+    },
+
     /**
      * R105 (only an individual customer closes an account here), DELETE /v1/me. `x-replay: state`: no Idempotency-Key, and a second call answers 401, so this
      * is called once per confirmation and never retried. Only a 204 clears this device (the session as
      * a sign-out does, and the order draft, locked or not: it holds the person's names and phones).
      * Only the individual customer asks: any other session gets `forbidden` and no request leaves.
      */
-    async closeAccount(session): Promise<CloseOutcome> {
+    async closeAccount(session, proof): Promise<CloseOutcome> {
       if (!isIndividual(session)) return { status: "forbidden" };
-      let status: number;
+      let response: Response;
       let error: unknown;
       try {
-        const answer = await client.DELETE("/v1/me");
-        status = answer.response.status;
+        const answer = await client.DELETE("/v1/me", {
+          body: "password" in proof ? proof : { phone_code: proof.phoneCode },
+        });
+        response = answer.response;
         error = answer.error;
       } catch (lost) {
         // Nobody to ask for: the next person's session would answer.
@@ -192,6 +235,7 @@ export function createApiProfile(client: Client, now: () => number = Date.now): 
         if (lost instanceof NetworkError) return afterUnknownAnswer(client, lost);
         throw lost;
       }
+      const { status } = response;
       if (status === 204) {
         // signOut, not clearSessionCopy: no "storage" event in this tab, so the page guard does not
         // send the person to sign-in before the dialog takes them home (the same end as the mock).
@@ -219,6 +263,8 @@ export function createApiProfile(client: Client, now: () => number = Date.now): 
       }
       if (status === 403) return { status: "forbidden" };
       if (status === 401) return endedByServer();
+      const refused = proofRefusal(response, error, proof, now);
+      if (refused) return refused;
       return afterUnknownAnswer(client, new ServerError(traceIdOf(error)));
     },
 

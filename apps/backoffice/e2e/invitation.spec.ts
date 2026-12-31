@@ -142,6 +142,23 @@ test("T60: a short password and a wrong code are said on their field", async ({ 
   await expect(password(page)).toHaveValue("un long mot de passe");
 });
 
+test("SEC4 T60 R101: an easy password is refused before any call, and when only the API sees it", async ({
+  page,
+}) => {
+  const api = await open(page, { accept: [refused("password", "passwordTooEasy")] });
+  await fill(page);
+  const both = page.locator('input[autocomplete="new-password"]');
+  for (const field of await both.all()) await field.fill("1234567890");
+  await submit(page).click();
+  const said = page.getByText("Ce mot de passe est trop facile à deviner.");
+  await expect(said).toBeVisible();
+  expect(accepts(api)).toHaveLength(0);
+  for (const field of await both.all()) await field.fill("un long mot de passe");
+  await submit(page).click();
+  await expect.poll(() => accepts(api).length).toBe(1);
+  await expect(said).toBeVisible();
+});
+
 test("T60: a cut keeps the password and the retry sends it; 429 says to wait", async ({ page }) => {
   const api = await open(page, {
     accept: ["abort", { status: 429, headers: { "Retry-After": "30" } }],

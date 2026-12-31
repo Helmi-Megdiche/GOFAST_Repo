@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { parcelSchema, parcelWeightsG, parseCount, parseWeightG, signUpSchema } from "./schemas";
+import {
+  parcelSchema,
+  parcelWeightsG,
+  parseCount,
+  parseWeightG,
+  newPasswordSchema,
+  signUpSchema,
+} from "./schemas";
 
 describe("parcel count and weights (PR 1b)", () => {
   it("accepts 1 to 10 parcels, in Latin or Arabic-Indic digits, and nothing else", () => {
@@ -59,20 +66,64 @@ describe("sign-up: the merchant's invoice fields (PRO-01, FIN-01)", () => {
     taxNumber: "",
     billingAddress: "",
   };
-  const paths = (over: Record<string, unknown>) =>
-    signUpSchema.safeParse({ ...values, ...over }).error?.issues.map((i) => i.path.join(".")) ?? [];
+  const paths = async (over: Record<string, unknown>) =>
+    (await signUpSchema.safeParseAsync({ ...values, ...over })).error?.issues.map((i) =>
+      i.path.join("."),
+    ) ?? [];
 
-  it("PRO-01: both are optional, and a valid tax number passes", () => {
-    expect(paths({})).toEqual([]);
-    expect(paths({ taxNumber: " 1234567A/M/000 ", billingAddress: "5 rue Exemple" })).toEqual([]);
+  it("PRO-01: both are optional, and a valid tax number passes", async () => {
+    expect(await paths({})).toEqual([]);
+    expect(await paths({ taxNumber: " 1234567A/M/000 ", billingAddress: "5 rue Exemple" })).toEqual(
+      [],
+    );
   });
 
-  it("PRO-01: an invalid tax number is refused on its field, with the other errors", () => {
-    expect(paths({ taxNumber: "ABC" })).toEqual(["taxNumber"]);
-    expect(paths({ taxNumber: "ABC", name: "" }).sort()).toEqual(["name", "taxNumber"]);
+  it("PRO-01: an invalid tax number is refused on its field, with the other errors", async () => {
+    expect(await paths({ taxNumber: "ABC" })).toEqual(["taxNumber"]);
+    expect((await paths({ taxNumber: "ABC", name: "" })).sort()).toEqual(["name", "taxNumber"]);
   });
 
-  it("PRO-01: a customer is never blocked by a hidden merchant value", () => {
-    expect(paths({ kind: "customer", taxNumber: "ABC" })).toEqual([]);
+  it("PRO-01: a customer is never blocked by a hidden merchant value", async () => {
+    expect(await paths({ kind: "customer", taxNumber: "ABC" })).toEqual([]);
+  });
+});
+
+describe("SEC4 R101: a new password on the sign-up and reset forms", () => {
+  const values = {
+    kind: "customer",
+    name: "Test Client",
+    phone: "20 123 456",
+    email: "prenom.nomtest@example.tn",
+    password: "motdepasse-ok",
+    terms: true,
+    taxNumber: "",
+    billingAddress: "",
+  };
+  const said = async (over: Record<string, unknown>) =>
+    (await signUpSchema.safeParseAsync({ ...values, ...over })).error?.issues.map(
+      (i) => i.message,
+    ) ?? [];
+
+  it("the length first, then what is easy to guess, the own phone and e-mail name included", async () => {
+    expect(await said({})).toEqual([]);
+    expect(await said({ password: "court" })).toEqual(["passwordTooShort"]);
+    for (const password of ["1234567890", "aaaaaaaaaa", "+21620123456", "prenom.nomtest"]) {
+      expect(await said({ password }), password).toEqual(["passwordTooEasy"]);
+    }
+  });
+
+  it("the own phone is said with the other errors of the form", async () => {
+    expect((await said({ password: "+21620123456", terms: false })).sort()).toEqual([
+      "passwordTooEasy",
+      "termsRequired",
+    ]);
+  });
+
+  it("the reset form knows the password alone", async () => {
+    const message = async (password: string) =>
+      (await newPasswordSchema.safeParseAsync({ password })).error?.issues[0]?.message;
+    expect(await message("motdepasse-ok")).toBeUndefined();
+    expect(await message("court")).toBe("passwordTooShort");
+    expect(await message("1234567890")).toBe("passwordTooEasy");
   });
 });

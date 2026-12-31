@@ -20,6 +20,7 @@ import { FcmSender } from "../push/fcm.ts";
 import { type PushSenders, runPushOutbox } from "../push/run-push.ts";
 import { WebPushSender } from "../push/sender.ts";
 import { type Env, ORIGIN, startDelivery } from "./driver-delivery-setup.ts";
+import { closingPassword } from "./harness.ts";
 import { brandText } from "@fastgo/i18n/brand";
 
 // FE-13 (#177, screen IP02): web push at the departure, the arrival and the delivery. Real database, real driver events, a fake push service
@@ -170,6 +171,15 @@ async function person(role = "individual", locale = "fr") {
     return env.session(id, false);
   }
   return env.session(id);
+}
+let closings = 0;
+/** SEC4 (R105): the body that closes the account of a `person`, who has no phone until here: a real account has one. */
+async function closingProof(id: string) {
+  await env.q("update core.accounts set phone_e164 = $2 where id = $1", [
+    id,
+    `+216205571${String((closings += 1)).padStart(2, "0")}`,
+  ]);
+  return closingPassword({ query: env.q }, id);
 }
 const subscribe = async (who: { cookie: string }, b = browser()) => {
   const res = await call("POST", who.cookie, b.body);
@@ -481,6 +491,7 @@ describe("FE-13 who stops receiving", () => {
       method: "DELETE",
       url: "/v1/me",
       headers: { origin: ORIGIN, cookie: `session=${who.cookie}` },
+      payload: await closingProof(who.id),
     });
     expect(res.statusCode).toBe(204);
     expect(await subscriptions(who.id)).toEqual([]);
@@ -732,6 +743,7 @@ describe("APP-04 the Android app's devices (0160)", () => {
       method: "DELETE",
       url: "/v1/me",
       headers: { origin: ORIGIN, cookie: `session=${closing.cookie}` },
+      payload: await closingProof(closing.id),
     });
     expect(res.statusCode).toBe(204);
     expect(await rows(closing.id)).toEqual([]);

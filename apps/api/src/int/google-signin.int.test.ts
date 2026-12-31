@@ -119,6 +119,7 @@ async function idToken(
     aud: CLIENT,
     email_verified: true,
     name: "Sami Test",
+    jti: `jti-${(seq += 1)}`, // Google's: two tokens of the same second are not the same token
     ...claims,
   })
     .setProtectedHeader({ alg: "RS256", kid: "k1" })
@@ -345,6 +346,24 @@ async function lightAccount(phone: string): Promise<string> {
 }
 
 describe("GH-212 T07 R101: a new Google person on the phone of a guest's light account (claim_light_account_google)", () => {
+  it("SEC4 SEC8 R103: the name of a new account and of a claimed one is stored by the rule of a typed text", async () => {
+    for (const light of [false, true]) {
+      freshIp();
+      const phone = nextPhone();
+      if (light) await lightAccount(phone);
+      const sub = nextSub();
+      const email = `name-${sub}@example.tn`;
+      const ok = await google({
+        credential: await idToken({ sub, email, name: "\u202eSami\0 Test\u200f" }),
+        phone,
+        phone_check_id: await verifiedCheck(phone, "googlePhone"),
+        terms_accepted: true,
+      });
+      expect(ok.statusCode).toBe(201);
+      expect((await accounts(email))[0].full_name).toBe("Sami Test");
+    }
+  });
+
   it("takes the light account over: same id, name, e-mail, google_sub, locale, terms time, old sessions ended, check spent, audit, session as individual", async () => {
     freshIp();
     const phone = nextPhone();
@@ -387,7 +406,8 @@ describe("GH-212 T07 R101: a new Google person on the phone of a guest's light a
       terms_accepted: true,
     });
     expect(reuse.json().error.fields).toEqual([{ name: "phone_check_id", reason: "invalid" }]);
-    expect((await google({ credential })).statusCode).toBe(201); // now a plain sign-in by sub
+    const again = await idToken({ sub, email });
+    expect((await google({ credential: again })).statusCode).toBe(201); // now a plain sign-in by sub
     expect(
       (
         await q("select action from gestion.audit_events where entity_id = $1 order by at", [id])
@@ -725,5 +745,108 @@ describe("#213 T07 R103: an e-mail nobody proved neither blocks a Google sign-up
       q("select core.link_google($1, $2, $3, $4, now())", [acc.id, acc.phone, nextSub(), email]),
     ).rejects.toMatchObject({ code: "23514" });
     expect((await proofOf(acc.id)).google_sub).toBeNull();
+  });
+});
+
+describe("SEC4 R103 T07: a Google token opens one session", () => {
+  const refused = [401, [{ name: "credential", reason: "invalidCredentials" }]];
+  const answer = (r: Res) => [r.statusCode, r.json().error?.fields];
+  const queued = async () =>
+    (await q("select count(*)::int as n from core.outbox")).rows[0].n as number;
+
+  it("SEC4 R103 T07 a sign-up: the calls before it use the same token, none after it", async () => {
+    freshIp();
+    const [phone, sub] = [nextPhone(), nextSub()];
+    const credential = await idToken({ sub, email: `${sub}@example.tn` });
+    expect((await google({ credential })).json().error.fields[0].reason).toBe("phoneRequired");
+    const body = {
+      credential,
+      phone,
+      phone_check_id: await verifiedCheck(phone, "googlePhone"),
+      terms_accepted: true,
+    };
+    expect((await google(body)).statusCode).toBe(201);
+    expect(answer(await google(body))).toEqual(refused);
+    // the same token, its signature spelled another way (the last character holds 4 bits that say nothing): still valid, still used
+    const last = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_".indexOf(
+      credential.at(-1)!,
+    );
+    const spelled =
+      credential.slice(0, -1) +
+      "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"[last ^ 1];
+    expect((await new JoseGoogleVerifier([CLIENT], keys).verify(spelled)).sub).toBe(sub);
+    expect(answer(await google({ credential: spelled }))).toEqual(refused);
+    // kept no longer than the token
+    const ttls = await Promise.all(
+      (await redis.keys("rl:google-token:*")).map((key) => redis.pttl(key)),
+    );
+    for (const ttl of ttls) expect(ttl > 0 && ttl <= 3_600_000).toBe(true);
+    // a new token of the same person works
+    expect(
+      (await google({ credential: await idToken({ sub, email: `${sub}@example.tn` }) })).statusCode,
+    ).toBe(201);
+  });
+
+  it("SEC4 R103 T07 a known identity: of several calls at once with one token, one gets a session", async () => {
+    freshIp();
+    const [phone, sub] = [nextPhone(), nextSub()];
+    const email = `${sub}@example.tn`;
+    await q("select core.create_google_account('Sami Test', $1, $2, $3, 'fr', now())", [
+      phone,
+      email,
+      sub,
+    ]);
+    const credential = await idToken({ sub, email });
+    const all = await Promise.all(Array.from({ length: 5 }, () => google({ credential })));
+    expect(all.map((r) => r.statusCode).sort()).toEqual([201, 401, 401, 401, 401]);
+  });
+
+  it("SEC4 R103 T07 a join: a wrong code does not use the token up, the right one does, and it sends no SMS after", async () => {
+    freshIp();
+    const sub = nextSub();
+    const email = `${sub}@example.tn`;
+    const { phone } = await phoneAccount(email);
+    const credential = await idToken({ sub, email });
+    await nextCodeMinute(redis);
+    expect((await google({ credential })).json().error.fields[0].reason).toBe("linkCodeRequired");
+    for (let i = 0; i < 6; i += 1) await runSmsOutbox(workerDb, sms);
+    const code = sms.codeFor(phone);
+    const wrong = code === "000000" ? "111111" : "000000";
+    expect((await google({ credential, link_code: wrong })).json().error.fields[0].reason).toBe(
+      "wrong",
+    );
+    expect((await google({ credential, link_code: code })).statusCode).toBe(201);
+    const before = await queued();
+    expect(answer(await google({ credential }))).toEqual(refused);
+    expect(await queued()).toBe(before);
+  });
+
+  it("SEC4 R103 an e-mail that other accounts only typed: no code to their phones, and the new account takes it from all", async () => {
+    freshIp();
+    const sub = nextSub();
+    const email = `${sub}@example.tn`;
+    const typed = [
+      await phoneAccount(email, "customer", false),
+      await phoneAccount(email, "merchant", false),
+    ];
+    const credential = await idToken({ sub, email });
+    const [before, sent] = [await queued(), sms.sent.length];
+    expect((await google({ credential })).json().error.fields).toEqual([
+      { name: "phone_check_id", reason: "phoneRequired" },
+    ]);
+    expect([await queued(), sms.sent.length]).toEqual([before, sent]);
+    const phone = nextPhone();
+    const made = await google({
+      credential,
+      phone,
+      phone_check_id: await verifiedCheck(phone, "googlePhone"),
+      terms_accepted: true,
+    });
+    expect(made.json()).toMatchObject({ email, email_verified: true, password_set: false });
+    expect((await accounts(email)).map((a) => a.google_sub)).toEqual([sub]);
+    for (const t of typed)
+      expect(
+        (await q("select email, status from core.accounts where phone_e164 = $1", [t.phone])).rows,
+      ).toEqual([{ email: null, status: "active" }]);
   });
 });

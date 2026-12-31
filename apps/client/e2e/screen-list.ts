@@ -404,7 +404,9 @@ export const SCREENS: {
       await page.getByRole("button", { name: new RegExp(`^${account.close}`) }).click();
       const dialog = page.getByRole("dialog");
       await expect(dialog).toContainText(close.title);
+      await expect(dialog.getByLabel(close.password)).toBeVisible();
       if (name === "account-close-refused") {
+        await dialog.getByLabel(close.password).fill("nouveau-mdp-1");
         await dialog.getByRole("button", { name: close.confirm }).click();
         await expect(dialog).toContainText(close.refused.activeOrder);
       }

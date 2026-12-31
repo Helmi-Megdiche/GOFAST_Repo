@@ -36,6 +36,7 @@ const SENDING = [
   "createPhoneCheck",
   "sendCustomerPhoneCode",
   "createMyEmailCheck",
+  "createMyClosingCode",
   "createContactRequest",
   "inviteTeamMember",
   "createCampaign",

@@ -33,7 +33,7 @@ post:
     `phoneTaken` when the phone is that of a current member of this company, or `alreadyInvited` when it has a live invitation of this
     company (`removeTeamMember` cancels it). A person removed from this same company comes back at once: inviting their phone again brings the
     membership back with the role given (`status` `member`; their account, name, e-mail and password are kept, the `name` and `email`
-    sent are ignored), so a wrong removal can be undone. Invites are limited per company (429 TOO_MANY_ATTEMPTS with Retry-After;
+    sent are ignored), so a wrong removal can be undone. The e-mail is contact data until the person verifies it (SEC4). Invites are limited per company (429 TOO_MANY_ATTEMPTS with Retry-After;
     PROVISIONAL value 20 per company per rolling hour). Idempotent by key (R202): a replay is not counted again.
   tags: [merchants]
   x-roles: [merchant]

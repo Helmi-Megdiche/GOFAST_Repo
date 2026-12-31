@@ -3,11 +3,11 @@ post:
   summary: Sign up
   description: >-
     Addition to the cahier. Creates the account and signs it in. The phone must have been verified
-    for the purpose `signUp` (`phone_check_id`), which is checked first. A phone or e-mail that
-    already has an account gives 422 RULE_REFUSED with the field `phone` or `email` and the reason
-    `phoneTaken` or `emailTaken` (R101). A refused sign-up uses up its `phone_check_id`, and sign-up
-    attempts are limited (429 TOO_MANY_ATTEMPTS, provisional value), so one verified phone cannot
-    probe e-mails. **#181:** a customer sign-up with the phone of a light account (made by a guest order) takes that
+    for the purpose `signUp` (`phone_check_id`), which is checked first. A phone that
+    already has an account gives 422 RULE_REFUSED with the field `phone` and the reason
+    `phoneTaken` (R101). The e-mail is kept as typed, not verified: the answer is the same whether or not another account has it
+    (SEC4). A refused sign-up uses up its `phone_check_id`, except a refused password, and sign-up
+    attempts are limited (429 TOO_MANY_ATTEMPTS, provisional value). **#181:** a customer sign-up with the phone of a light account (made by a guest order) takes that
     account: same orders, a password now, its old sessions ended. A merchant sign-up on such a phone is `phoneTaken`.
   tags: [auth]
   x-roles: [public]

@@ -34,6 +34,7 @@ describe("space nav", () => {
         "/pro/api",
         "/pro/reclamations",
         ...(role === "admin" ? ["/pro/entreprise"] : []),
+        "/pro/email",
       ]);
     }
   });
@@ -65,6 +66,7 @@ describe("space nav", () => {
       "/pro/api",
       "/pro/reclamations",
       "/pro/entreprise",
+      "/pro/email",
     ]);
     const adminOnly = SPACE_NAV.merchant.filter((e) => e.roles).map((e) => e.href);
     expect(adminOnly).toEqual([

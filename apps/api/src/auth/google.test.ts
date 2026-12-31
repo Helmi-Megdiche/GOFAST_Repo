@@ -50,8 +50,20 @@ describe("GH-212 R103: the Google ID token check", () => {
       sub: "google-sub-1",
       email: "sami@example.tn",
       name: "Sami Test",
+      expiresAt: NOW.getTime() + 3_600_000,
     });
     expect((await verifier().verify(await token({ name: undefined }))).name).toBeNull();
+  });
+
+  it("SEC4 SEC8: the name follows the rule of a typed text; the identity and the e-mail stay as signed", async () => {
+    const named = async (name: string) => verifier().verify(await token({ name }));
+    expect(await named(" Sami\u202e\0 Test ")).toMatchObject({
+      sub: "google-sub-1",
+      email: "sami@example.tn",
+      name: "Sami Test",
+    });
+    expect((await named("\u202e\0 ")).name).toBeNull();
+    expect((await named("a".repeat(199) + "😀😀")).name).toBe("a".repeat(199) + "😀");
   });
 
   it.each([

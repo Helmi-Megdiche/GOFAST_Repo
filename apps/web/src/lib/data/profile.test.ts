@@ -141,6 +141,19 @@ describe("e-mail screen (R101, R102, ESP-01)", () => {
     expect(await attachEmail(lina(), "nouveau@example.tn")).toEqual({ status: "notVerified" });
   });
 
+  it("SEC4 ESP-01 R101: a member of a company attaches their own e-mail, never the company's", async () => {
+    const holder = findById("acc-merchant-validated")!;
+    const member = {
+      ...sessionFor(holder),
+      userId: "usr-walid-user",
+      role: "user" as const,
+    };
+    await verified("walid.w@example.tn");
+    expect(await attachEmail(member, "walid.w@example.tn")).toEqual({ status: "attached" });
+    expect((await getProfile(member))?.email).toBe("walid.w@example.tn");
+    expect(findById("acc-merchant-validated")?.email).toBe(holder.email);
+  });
+
   it("R101: refuses an e-mail used elsewhere, only after the right code, and changes nothing", async () => {
     // Sending a code gives the same answer whether or not the e-mail has an account.
     const known = await sendCode(target("sami.t@example.tn"), "emailConfirm");

@@ -1,7 +1,7 @@
 import { BRAND } from "@fastgo/i18n/brand";
 import { randomToken } from "../auth/random-token.ts";
 import type { components } from "@fastgo/contract";
-import { PASSWORD_MIN_LENGTH } from "@fastgo/domain";
+import { passwordProblem } from "@fastgo/domain/password";
 import {
   base32Encode,
   decryptSecret,
@@ -208,8 +208,9 @@ export class UsersService {
   async accept(body: { token: string; password: string; code: string }, ip: string): Promise<void> {
     this.tooMany(await this.d.ipLimit(ip));
     const found = await this.live(body.token);
-    if (body.password.length < PASSWORD_MIN_LENGTH)
-      throw new ApiError("RULE_REFUSED", [{ name: "password", reason: "passwordTooShort" }]);
+    // SEC4 (R101): the rule of every new password.
+    const problem = passwordProblem(body.password, { email: found.email });
+    if (problem) throw new ApiError("RULE_REFUSED", [{ name: "password", reason: problem }]);
     const badCode = () => new ApiError("RULE_REFUSED", [{ name: "code", reason: "invalid" }]);
     if (!found.secretEnc) throw badCode();
     const at = this.now();

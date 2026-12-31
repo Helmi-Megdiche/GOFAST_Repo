@@ -35,6 +35,7 @@ export const meFor = (over: Partial<Me> = {}): Me => ({
   contract: null,
   phone_verified: true,
   email_verified: false,
+  password_set: true,
   name: "Nour H.",
   phone: "+21620000000",
   email: null,

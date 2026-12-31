@@ -5460,6 +5460,33 @@ describe("MER6 PRO-01 PRO-03 EX12: merchant team and pickup points", () => {
     }
   });
 
+  it("SEC4 ESP-02 R105 closing carries one proof, and its code has its own route", () => {
+    expect(schemas.AccountClosing).toMatchObject({
+      additionalProperties: false,
+      minProperties: 1,
+      maxProperties: 1,
+    });
+    expect(Object.keys(schemas.AccountClosing?.properties ?? {})).toEqual([
+      "password",
+      "phone_code",
+    ]);
+    expect(op("createMyClosingCode")["x-roles"]).toEqual(op("closeMe")["x-roles"]);
+    expect(op("createMyClosingCode")["x-cahier"]).toBe("addition");
+    expect(schemas.PhoneCheckPurpose?.enum).not.toContain("accountClose");
+  });
+
+  it("SEC4 R101 an unproved e-mail is taken for nobody: only the routes that hold a proof, or make staff, say emailTaken", () => {
+    for (const id of [
+      "createAccount",
+      "inviteTeamMember",
+      "createCustomerRecord",
+      "updateCustomerRecord",
+    ])
+      expect(String(op(id).description), id).not.toContain("emailTaken");
+    for (const id of ["setMyEmail", "createStaffUser"])
+      expect(String(op(id).description), id).toContain("emailTaken");
+  });
+
   it("the roles are admin and user; writes name the user refusal and the lastAdmin reason", () => {
     expect(schemas.TeamRole?.enum).toEqual(["admin", "user"]);
     for (const id of ids.filter((i) => !i.startsWith("list")))
@@ -5481,6 +5508,8 @@ describe("MER6 PRO-01 PRO-03 EX12: merchant team and pickup points", () => {
       for (const text of ["phoneTaken", "phone_check_id"])
         expect(String(op(id).description), id).toContain(text);
     }
+    // SEC4: the password follows the rule of every new one
+    expect(String(op("acceptTeamInvitation").description)).toContain("passwordTooEasy");
     expect(op("openTeamInvitations")["x-opens-session"]).toBeUndefined();
     expect(op("acceptTeamInvitation")["x-opens-session"]).toBe(true);
     const accept = {

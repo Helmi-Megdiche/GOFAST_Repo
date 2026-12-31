@@ -1,5 +1,5 @@
 import type { Locale } from "@fastgo/i18n";
-import { PASSWORD_MIN_LENGTH, normalizePhone } from "@fastgo/domain";
+import { newPasswordProblem, normalizePhone } from "@fastgo/domain";
 import {
   findByEmail,
   findByPhone,
@@ -56,14 +56,15 @@ export function requestPasswordReset(phone: string): Promise<SendResult> {
 }
 
 export type NewPasswordResult =
-  { status: "ok" } | { status: "tooShort" } | { status: "notVerified" };
+  { status: "ok" } | { status: "tooShort" } | { status: "tooEasy" } | { status: "notVerified" };
 
 /** New password after W21 and W20 (proposed step, not in the mockup). */
 export async function setNewPassword(phone: string, password: string): Promise<NewPasswordResult> {
   await mockDelay();
   const target = { channel: "sms", value: phone } as const;
   if (!isTargetVerified(target, "reset")) return { status: "notVerified" };
-  if (password.length < PASSWORD_MIN_LENGTH) return { status: "tooShort" };
+  const problem = await newPasswordProblem(password, { phone });
+  if (problem) return { status: problem === "passwordTooShort" ? "tooShort" : "tooEasy" };
   consumeVerification(target);
   // The mock does not store passwords: an unknown phone gets the same answer and nothing changes.
   return { status: "ok" };

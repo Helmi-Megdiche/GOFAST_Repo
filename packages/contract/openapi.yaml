@@ -460,6 +460,8 @@ paths:
     $ref: paths/me.yaml
   /v1/me/balance:
     $ref: paths/me-balance.yaml
+  /v1/me/closing-codes:
+    $ref: paths/me-closing-codes.yaml
   /v1/me/email-checks:
     $ref: paths/me-email-checks.yaml
   /v1/me/email:

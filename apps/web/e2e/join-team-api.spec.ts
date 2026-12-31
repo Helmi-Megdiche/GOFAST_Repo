@@ -28,6 +28,7 @@ const ME = {
   contract: "pending",
   phone_verified: true,
   email_verified: false,
+  password_set: true,
   name: "Amel Ben Ali",
   phone: PHONE_E164,
   email: null,
@@ -168,6 +169,28 @@ test("SEC2 PRO-01: a failure is retried with the same proof, and an expired proo
   await submit(page).click();
   await expect(main(page).getByRole("alert")).toContainText("a expiré");
   await expect(main(page).locator('input[name="phone"]')).toBeVisible();
+});
+
+test("SEC4 R101: an easy password is refused before any call, the phone too, and when only the API sees it", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  await toJoin(page);
+  await main(page).locator('input[name="terms"]').check();
+  const said = main(page).getByText("Ce mot de passe est trop facile à deviner.");
+  for (const easy of ["1234567890", PHONE_E164]) {
+    await main(page).locator('input[name="password"]').fill(easy);
+    await submit(page).click();
+    await expect(said).toBeVisible();
+  }
+  expect(api.bodies(ACCEPT)).toEqual([]);
+  api.plan(ACCEPT, {
+    status: 422,
+    body: apiError(422, [{ name: "password", reason: "passwordTooEasy" }]),
+  });
+  await fill(page);
+  await expect.poll(() => api.bodies(ACCEPT).length).toBe(1);
+  await expect(said).toBeVisible();
 });
 
 test("SEC2 PRO-01: an invitation ended meanwhile is said, and nothing is made", async ({

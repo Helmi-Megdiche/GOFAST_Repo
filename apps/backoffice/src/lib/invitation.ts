@@ -1,4 +1,5 @@
 import type { components } from "@fastgo/contract";
+import { newPasswordProblem, type PasswordProblem } from "@fastgo/domain";
 import QRCode from "qrcode";
 import type { ApiClient } from "./api";
 import type { RawAnswer } from "./sign-in";
@@ -16,13 +17,20 @@ export function tokenFromHash(hash: string): string | null {
 export const secretGroups = (secret: string): string => (secret.match(/.{1,4}/g) ?? []).join(" ");
 
 export type FormProblems = {
-  password?: "required";
+  password?: "required" | PasswordProblem;
   confirm?: "mismatch";
   code?: "codeInvalid";
 };
-export function formProblems(password: string, confirm: string, code: string): FormProblems | null {
+/** `email`: the invited person's, which is not a password (SEC4, R101: the rule of every new password). */
+export async function formProblems(
+  password: string,
+  confirm: string,
+  code: string,
+  email: string,
+): Promise<FormProblems | null> {
   const problems: FormProblems = {
-    password: password === "" ? "required" : undefined,
+    password:
+      password === "" ? "required" : ((await newPasswordProblem(password, { email })) ?? undefined),
     confirm: confirm !== password ? "mismatch" : undefined,
     code: /^\d{6}$/.test(code) ? undefined : "codeInvalid",
   };
@@ -30,7 +38,7 @@ export function formProblems(password: string, confirm: string, code: string): F
 }
 
 export type InvitationOutcome =
-  | { kind: "ok" | "gone" | "passwordTooShort" | "codeInvalid" | "unavailable" }
+  | { kind: "ok" | "gone" | PasswordProblem | "codeInvalid" | "unavailable" }
   | { kind: "wait"; seconds: number };
 
 /** The refusals shared by the two calls; `ok` is for the caller's success status. */
@@ -46,7 +54,8 @@ export function acceptOutcome(answer: RawAnswer): InvitationOutcome {
   if (answer.status === 422) {
     const fields = (answer.body as { error?: { fields?: { reason?: string }[] } } | undefined)
       ?.error?.fields;
-    if (fields?.some((f) => f.reason === "passwordTooShort")) return { kind: "passwordTooShort" };
+    for (const kind of ["passwordTooShort", "passwordTooEasy"] as const)
+      if (fields?.some((f) => f.reason === kind)) return { kind };
     if (fields?.some((f) => f.reason === "invalid")) return { kind: "codeInvalid" };
   }
   return { kind: "unavailable" };

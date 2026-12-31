@@ -117,6 +117,7 @@ test.describe("C09: closing the account (R105)", () => {
     );
     // No retention period is promised in the dialog (D9).
     await expect(dialog(page)).not.toContainText(/\b\d+\s*(ans|an|mois|jours)\b/);
+    await dialog(page).getByLabel("Votre mot de passe").fill(PASSWORD);
     await dialog(page).getByRole("button", { name: "Oui, fermer mon compte" }).click();
     await expect(page).toHaveURL(/\/fr$/);
     expect(await table(page, "fg.mock.session")).toEqual({});

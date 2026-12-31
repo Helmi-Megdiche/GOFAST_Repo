@@ -254,7 +254,7 @@ Rule: `ProfilePort` has capability flags. A screen with no API route is hidden o
 |---|---|---|
 | C09 name, language, notifications, phone (`ProfilePort`) | on the API (`GET`/`PATCH /v1/me`) | none |
 | C09 e-mail row, ESP-01 | on the API (`POST /v1/me/email-checks`, `PUT /v1/me/email`; a lost PUT answer is settled by one `GET /v1/me`); the profile says "Vérifié" or "Non vérifié" (`Me.email_verified`) | none |
-| C09 close account | on the API (`DELETE /v1/me`, GH-160) | none |
+| C09 close account | on the API (`DELETE /v1/me`, GH-160): the dialog asks for the password, or for an SMS code (`POST /v1/me/closing-codes`) when `Me.password_set` is false | none |
 | C09 Google card | hidden | Google on the API (#9) |
 | C08 address book, saved pickers in the order flow (`addressBookPort()`) | on the API (`/v1/me/addresses`, `/v1/me/recipients`; `cache: "no-store"` on every call, no mock rows, one error screen if either GET fails) | none |
 | C06, C07 claims (`ClaimsPort`) | on the API (`/v1/tickets`, files on `/v1/ticket-attachments`: uploaded one at a time as they are picked, sent by id; no invoice, no declared value: the contract has none; the cap counts the text as sent) | none |

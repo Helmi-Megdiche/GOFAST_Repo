@@ -132,6 +132,7 @@ async function fakeApi(
         contract: merchant ? "validated" : null,
         phone_verified: true,
         email_verified: false,
+        password_set: true,
         name: merchant ? "Boutique Test" : "Nour Test",
         phone: "+21620000011",
         email: null,
@@ -334,6 +335,7 @@ test("T37: an amount due refuses the closing and leads to the invoices page", as
   await fakeApi(page, { invoices: [invoice(1)] });
   await page.goto("/fr/compte/profil");
   await main(page).getByRole("button", { name: "Fermer mon compte" }).click();
+  await page.getByRole("dialog").getByLabel("Votre mot de passe").fill("nouveau-mdp-1");
   await page.getByRole("button", { name: "Oui, fermer mon compte" }).click();
   await page.getByRole("dialog").getByRole("link", { name: "Voir mes factures" }).click();
   await expect(page).toHaveURL("/fr/compte/factures");

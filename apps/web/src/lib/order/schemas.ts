@@ -4,6 +4,7 @@ import {
   toLatinDigits,
   normalizePhone,
   PASSWORD_MIN_LENGTH,
+  newPasswordProblem,
   parseMillimes,
   MAX_PARCELS,
   isTaxNumber,
@@ -26,6 +27,7 @@ export type OrderErrorCode =
   | "paymentRequired"
   | "termsRequired"
   | "passwordTooShort"
+  | "passwordTooEasy"
   | "codeIncomplete"
   | "taxNumberInvalid";
 
@@ -135,6 +137,15 @@ export const recipientFormSchema = z.object({
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/** R101: the domain's rule, fetched when it is asked: parse with `safeParseAsync`. What it compares with the person's own phone and e-mail is checked by the form that has them. */
+const newPassword = z
+  .string()
+  .refine((value) => value.length >= PASSWORD_MIN_LENGTH, code("passwordTooShort"))
+  .refine(
+    async (value) => (await newPasswordProblem(value)) !== "passwordTooEasy",
+    code("passwordTooEasy"),
+  );
+
 export const signUpSchema = z
   .object({
     kind: z.enum(["customer", "merchant"]),
@@ -143,9 +154,7 @@ export const signUpSchema = z
     email: z
       .string()
       .refine((value) => value.trim() === "" || EMAIL.test(value.trim()), code("emailInvalid")),
-    password: z
-      .string()
-      .refine((value) => value.length >= PASSWORD_MIN_LENGTH, code("passwordTooShort")),
+    password: newPassword,
     terms: z.boolean().refine((value) => value, code("termsRequired")),
     // PRO-01, FIN-01: the merchant's, both optional.
     taxNumber: z.string(),
@@ -159,6 +168,12 @@ export const signUpSchema = z
       // Said with the other fields' errors, not only once they are all right.
       when: () => true,
     },
+  )
+  .refine(
+    async ({ password, phone, email }) =>
+      (await newPasswordProblem(password)) !== null ||
+      (await newPasswordProblem(password, { phone, email })) === null,
+    { path: ["password"], message: code("passwordTooEasy"), when: () => true },
   );
 
 export const phoneOnlySchema = z.object({ phone: orderPhone });
@@ -169,9 +184,7 @@ export const googlePhoneSchema = z.object({
 });
 
 export const newPasswordSchema = z.object({
-  password: z
-    .string()
-    .refine((value) => value.length >= PASSWORD_MIN_LENGTH, code("passwordTooShort")),
+  password: newPassword,
 });
 
 /** SEC2 (PRO-01): the last step of joining a company. */

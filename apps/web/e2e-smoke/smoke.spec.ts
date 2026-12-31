@@ -517,6 +517,7 @@ test("SMK-08 T37 R105: close the account made in SMK-01, then sign-in with it fa
     const dialog = owner.page.getByRole("dialog");
     await expect(dialog).toContainText(fr.profile.close.title);
     const closed = owner.page.waitForResponse(answered("DELETE", "/v1/me"));
+    await dialog.getByLabel(fr.profile.close.password).fill(SIGNUP_PASSWORD);
     await dialog.getByRole("button", { name: fr.profile.close.confirm }).click();
     expect((await closed).status(), "the API closes the account").toBe(204);
     await expect(owner.page).toHaveURL(/\/fr$/);

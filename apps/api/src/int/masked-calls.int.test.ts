@@ -6,6 +6,7 @@ import { MemoryFileStore } from "../files/file-store.ts";
 import { NotSentError } from "../mail/not-sent.ts";
 import { CallBridge, type CallRequest } from "../orders/call-bridge.ts";
 import { purgeMaskedCalls } from "../orders/chat-purge.ts";
+import { closingPassword } from "./harness.ts";
 import { account, asApp, codeOf } from "./cash-seed.ts";
 import { type Env, ORIGIN, startDelivery } from "./driver-delivery-setup.ts";
 import { loseAnswer } from "./flaky-store.ts";
@@ -479,7 +480,10 @@ describe("SUI-08 how long it is kept, and who reads it", () => {
     const colleague = await member(x.company!);
     expect((await ring(x.owner, x.order)).status).toBe(201);
     expect((await ring(colleague, x.order)).status).toBe(201);
-    const closed = await call("DELETE", "/v1/me", { s: colleague });
+    const closed = await call("DELETE", "/v1/me", {
+      s: colleague,
+      body: await closingPassword({ query: env.q }, colleague.id),
+    });
     expect(closed.status, closed.text).toBe(204);
     expect((await rows(x.order)).map((r: any) => r.author_id)).toEqual([x.owner.id]);
   });

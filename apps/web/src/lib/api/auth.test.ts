@@ -42,6 +42,7 @@ const me = (over: Record<string, unknown> = {}) => ({
   contract: null,
   phone_verified: true,
   email_verified: false,
+  password_set: true,
   name: "Amel Test",
   phone: PHONE,
   email: null,
@@ -308,6 +309,7 @@ describe("api auth adapter: sign-up (W19)", () => {
   it.each([
     ["phoneTaken", refused("phone", "phoneTaken"), "phoneTaken"],
     ["passwordTooShort", refused("password", "passwordTooShort"), "tooShort"],
+    ["passwordTooEasy", refused("password", "passwordTooEasy"), "tooEasy"],
     ["a lost or used proof", refused("phone_check_id", "notVerified"), "notVerified"],
   ])("422 %s maps to %s", async (_label, body, status) => {
     const { auth } = setup(() => json(422, body));
@@ -409,10 +411,14 @@ describe("api auth adapter: password reset (W21)", () => {
     });
   });
 
-  it("422 passwordTooShort gives tooShort; another 422 gives notVerified", async () => {
+  it("422 passwordTooShort gives tooShort, passwordTooEasy tooEasy (SEC4 R101); another 422 gives notVerified", async () => {
     const short = setup(() => json(422, refused("new_password", "passwordTooShort")));
     expect(await short.auth.resetPassword("20 123 456", CHECK_ID, "x")).toEqual({
       status: "tooShort",
+    });
+    const easy = setup(() => json(422, refused("new_password", "passwordTooEasy")));
+    expect(await easy.auth.resetPassword("20 123 456", CHECK_ID, "1234567890")).toEqual({
+      status: "tooEasy",
     });
     const gone = setup(() => json(422, refused("phone_check_id", "notVerified")));
     expect(await gone.auth.resetPassword("20 123 456", CHECK_ID, "motdepasse-ok")).toEqual({
@@ -830,6 +836,8 @@ describe("SEC2 PRO-01 R101: joining a company", () => {
   it("SEC2: a short password, an ended invitation and a wait have their own answers", async () => {
     const short = setup(() => json(422, refused("password", "passwordTooShort")));
     expect(await short.auth.acceptTeamInvitation(input, CHECK_ID)).toEqual({ status: "tooShort" });
+    const easy = setup(() => json(422, refused("password", "passwordTooEasy")));
+    expect(await easy.auth.acceptTeamInvitation(input, CHECK_ID)).toEqual({ status: "tooEasy" });
     const ended = setup(() => json(404, err("NOT_FOUND")));
     expect(await ended.auth.acceptTeamInvitation(input, CHECK_ID)).toEqual({ status: "gone" });
     const wait = setup(() => json(429, err("TOO_MANY_ATTEMPTS"), { "retry-after": "60" }));

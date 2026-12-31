@@ -135,6 +135,10 @@ describe("the mock auth adapter keeps today's behaviour", () => {
       mockCodeFor({ channel: "sms", value: NEW_PHONE }, "reset")!,
     );
     expect(await auth.resetPassword(NEW_PHONE, undefined, "short")).toEqual({ status: "tooShort" });
+    // SEC4 R101: nor one that is easy to guess, or the phone itself.
+    for (const easy of ["1234567890", "aaaaaaaaaa", NEW_PHONE_E164]) {
+      expect(await auth.resetPassword(NEW_PHONE, undefined, easy)).toEqual({ status: "tooEasy" });
+    }
     expect(await auth.resetPassword(NEW_PHONE, undefined, "a-long-enough-password")).toEqual({
       status: "ok",
     });

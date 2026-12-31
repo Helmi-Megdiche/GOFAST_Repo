@@ -3,6 +3,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MemoryFileStore } from "../files/file-store.ts";
+import { closingPassword } from "./harness.ts";
 import { account, asApp, codeOf } from "./cash-seed.ts";
 import { type Env, ORIGIN, startDelivery } from "./driver-delivery-setup.ts";
 import { readyDriver } from "./driver-ready.ts";
@@ -453,7 +454,16 @@ describe("ESP-07 the table and R105", () => {
   it("ESP-07 R105: closing the account empties the comment and keeps the stars", async () => {
     const o = await delivered();
     expect((await rate(o.owner, o.order, { stars: 4, comment: "Merci Karim" })).status).toBe(200);
-    const closed = await call("DELETE", "/v1/me", o.owner);
+    const { created_by: user } = await env.one("select created_by from core.orders where id = $1", [
+      o.order,
+    ]);
+    await env.q("update core.accounts set phone_e164 = '+21620559999' where id = $1", [user]);
+    const closed = await call(
+      "DELETE",
+      "/v1/me",
+      o.owner,
+      await closingPassword({ query: env.q }, user as string),
+    );
     expect(closed.status, JSON.stringify(closed.body)).toBe(204);
     expect(await rowsOf(o.order)).toMatchObject([{ stars: 4, comment: "" }]);
   });

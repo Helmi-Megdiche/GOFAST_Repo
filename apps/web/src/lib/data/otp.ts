@@ -26,7 +26,8 @@ export type CodePurpose =
   | "googleEmail"
   | "emailConfirm"
   | "appSignIn"
-  | "teamJoin";
+  | "teamJoin"
+  | "accountClose";
 
 export type SendResult =
   | { status: "sent"; expiresAt: string; resendAt: string }

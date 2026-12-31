@@ -283,7 +283,10 @@ describe("GH-23 Q1: an active order refuses the close with a 409, and nothing is
       "select full_name, phone_e164, email, status from core.accounts where id = $1",
       [who.id],
     );
-    const res = await call("DELETE", "/v1/me", { cookie: who.cookie });
+    const res = await call("DELETE", "/v1/me", {
+      cookie: who.cookie,
+      body: { password: PASSWORD },
+    });
     expect(res.statusCode).toBe(409);
     expect(res.json()).toMatchObject({
       error: { code: "STATE_CONFLICT", fields: [{ name: "orders", reason: "activeOrder" }] },
@@ -297,7 +300,69 @@ describe("GH-23 Q1: an active order refuses the close with a 409, and nothing is
     expect((await call("GET", "/v1/me/addresses", { cookie: who.cookie })).json()).toHaveLength(1);
     // CONTROL: the same call is accepted once the order is final.
     await finish(who.order);
-    expect((await call("DELETE", "/v1/me", { cookie: who.cookie })).statusCode).toBe(204);
+    expect(
+      (await call("DELETE", "/v1/me", { cookie: who.cookie, body: { password: PASSWORD } }))
+        .statusCode,
+    ).toBe(204);
+  });
+});
+
+describe("SEC4 ESP-02 R105: the proof is the last check of a close", () => {
+  it("SEC4 ESP-02 R105 while an order holds the close back, neither a try nor the SMS code is used up", async () => {
+    const who = await richCustomer("10.30.0.9");
+    const tries = async () => (await redis.keys("rl:login-day:*")).length;
+    const before = await tries();
+    // the order answers first, whatever the password is
+    for (let i = 0; i < 7; i += 1)
+      expect(
+        (
+          await call("DELETE", "/v1/me", {
+            cookie: who.cookie,
+            body: { password: "wrong horse battery" },
+          })
+        ).statusCode,
+      ).toBe(409);
+    expect(await tries()).toBe(before);
+    // the same with no password: the code is still good once the order is final
+    await q("update core.accounts set password_hash = null where id = $1", [who.id]);
+    await nextCodeMinute(redis);
+    expect((await call("POST", "/v1/me/closing-codes", { cookie: who.cookie })).statusCode).toBe(
+      202,
+    );
+    for (let i = 0; i < 6; i += 1) await runSmsOutbox(workerDb, sms);
+    const body = { phone_code: sms.codeFor(who.phone) };
+    expect((await call("DELETE", "/v1/me", { cookie: who.cookie, body })).statusCode).toBe(409);
+    await finish(who.order);
+    expect((await call("DELETE", "/v1/me", { cookie: who.cookie, body })).statusCode).toBe(204);
+  });
+  it("SEC4 ESP-02 R105 a wrong password writes nothing at all", async () => {
+    const who = await richCustomer("10.30.0.10");
+    await finish(who.order);
+    const all = () =>
+      rows("select * from core.accounts where id = $1", [who.id]).then(async (account) => ({
+        account,
+        addresses: await rows(
+          "select * from core.addresses where owner_account_id = $1 order by id",
+          [who.id],
+        ),
+        orders: await rows("select * from core.orders where owner_account_id = $1", [who.id]),
+      }));
+    const before = await all();
+    const r = await call("DELETE", "/v1/me", {
+      cookie: who.cookie,
+      body: { password: "wrong horse battery" },
+    });
+    expect([r.statusCode, r.json().error.fields]).toEqual([
+      422,
+      [{ name: "password", reason: "wrong" }],
+    ]);
+    expect(await all()).toEqual(before);
+    // its rows would show in the identity scan below
+    const closed = await call("DELETE", "/v1/me", {
+      cookie: who.cookie,
+      body: { password: PASSWORD },
+    });
+    expect(closed.statusCode).toBe(204);
   });
 });
 
@@ -305,6 +370,7 @@ describe("GH-23 S5 T37: after the close nothing signs in, a reset is skipped, an
   it("204; the session and a second call answer 401; sign-in by phone and by e-mail fails; a reset sends nothing; sign-up again sees nothing old", async () => {
     const who = await richCustomer("10.30.0.2");
     await finish(who.order);
+    await q("update core.accounts set email_verified_at = now() where id = $1", [who.id]); // SEC4: a proved e-mail signs in
     const other = sessionOf(
       await call("POST", "/v1/sessions", { body: { identifier: who.phone, password: PASSWORD } }),
     );
@@ -312,7 +378,10 @@ describe("GH-23 S5 T37: after the close nothing signs in, a reset is skipped, an
       (await call("POST", "/v1/sessions", { body: { identifier: who.email, password: PASSWORD } }))
         .statusCode,
     ).toBe(201); // CONTROL: the e-mail signs in before
-    const closed = await call("DELETE", "/v1/me", { cookie: who.cookie });
+    const closed = await call("DELETE", "/v1/me", {
+      cookie: who.cookie,
+      body: { password: PASSWORD },
+    });
     expect(closed.statusCode).toBe(204);
     // The sessions are destroyed in Redis right after the commit, before any request meets them (the stored status would refuse them anyway).
     expect(await redis.exists(sessionKeyOf(who.cookie), sessionKeyOf(other))).toBe(0);
@@ -320,7 +389,10 @@ describe("GH-23 S5 T37: after the close nothing signs in, a reset is skipped, an
     // Every session of the account ends, the one that asked and the one of another device.
     expect((await call("GET", "/v1/me", { cookie: who.cookie })).statusCode).toBe(401);
     expect((await call("GET", "/v1/me", { cookie: other })).statusCode).toBe(401);
-    expect((await call("DELETE", "/v1/me", { cookie: who.cookie })).statusCode).toBe(401); // a second call answers 401
+    expect(
+      (await call("DELETE", "/v1/me", { cookie: who.cookie, body: { password: PASSWORD } }))
+        .statusCode,
+    ).toBe(401); // a second call answers 401
     expect(
       (await call("POST", "/v1/sessions", { body: { identifier: who.phone, password: PASSWORD } }))
         .statusCode,
@@ -421,7 +493,10 @@ describe("GH-23 S6 RV-18: after a close built through the real flows, no text or
       expect(
         (await rows("select full_name, email from core.accounts where id = $1", [who.id]))[0],
       ).toEqual({ full_name: NAME, email: who.email });
-      expect((await call("DELETE", "/v1/me", { cookie: who.cookie })).statusCode).toBe(204);
+      expect(
+        (await call("DELETE", "/v1/me", { cookie: who.cookie, body: { password: PASSWORD } }))
+          .statusCode,
+      ).toBe(204);
       for (let i = 0; i < 6; i += 1) await runSmsOutbox(workerDb, sms);
 
       // 1. The database. What the plan keeps is named: an order keeps its own names and addresses (Q1), nothing else.
@@ -449,8 +524,8 @@ describe("GH-23 S6 RV-18: after a close built through the real flows, no text or
         const m = keys.mac("phone-check", `${who.phone}|${purpose}`);
         for (const prefix of ["pc:", "pcl:", "pcs:"]) mine.add(prefix + m);
       }
-      for (const scope of ["login-id"])
-        for (const subject of [who.phone, who.email])
+      for (const scope of ["login-day"])
+        for (const subject of [`none|${who.phone}`, `none|${who.email}`])
           mine.add(`rl:${scope}:${keys.mac(scope, subject)}`);
       const all: string[] = [];
       let cursor = "0";
@@ -590,7 +665,10 @@ describe("GH-23 B1: a close in flight and a writer of the account (two connectio
         [who.id],
       );
       await w.query("select status from core.accounts where id = $1 for share", [who.id]);
-      const closing = call("DELETE", "/v1/me", { cookie: who.cookie });
+      const closing = call("DELETE", "/v1/me", {
+        cookie: who.cookie,
+        body: { password: PASSWORD },
+      });
       expect(await settles(closing)).toBe(false);
       await w.query(
         "insert into core.addresses (owner_account_id, line) values ($1, 'Adresse en vol 12') returning id",

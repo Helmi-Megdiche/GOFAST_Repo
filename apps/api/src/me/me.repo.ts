@@ -173,6 +173,7 @@ export class MeRepo implements MePort {
   /** R105: closes the caller's account. The definer decides and returns the outcome; only a close leaves an audit event (no name, no phone). */
   closeAccount(
     actor: Actor,
+    prove: () => Promise<void>,
   ): Promise<"closed" | "alreadyClosed" | "activeOrder" | "amountDue" | "openClaim" | "lastAdmin"> {
     return this.runRetry("closeMe", actor, async (tx) => {
       const outcome = (
@@ -180,6 +181,8 @@ export class MeRepo implements MePort {
       ).outcome as
         "closed" | "alreadyClosed" | "activeOrder" | "amountDue" | "openClaim" | "lastAdmin";
       if (outcome === "closed") {
+        // SEC4: the last check, before the commit. It throws, and the transaction is rolled back.
+        await prove();
         await tx.execute(
           sql`insert into gestion.audit_events (actor_id, actor_role, action, entity, entity_id, details)
               values (${actor.userId}::uuid, ${actor.role}, 'account.closed', 'account', ${actor.userId}, '{}'::jsonb)`,

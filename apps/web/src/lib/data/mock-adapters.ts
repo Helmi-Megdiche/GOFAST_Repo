@@ -65,6 +65,7 @@ import { mockOrderChat, mockSendChatMessage } from "./chat";
 import { mockOrderDriver, mockRecipientDriver } from "./delivery-driver";
 import { submitContact } from "./contact";
 import { readHeadOffice } from "./head-office";
+import { FIXTURE_PASSWORD } from "./fixtures/accounts";
 import { consumeVerification, isTargetVerified, sendCode, verifyCode } from "./otp";
 import {
   addRecipient,
@@ -107,6 +108,7 @@ import type {
   HeadOfficePort,
 } from "./ports";
 import {
+  memberRow,
   getProfile,
   saveLocaleIfSignedIn,
   setAccountLocale,
@@ -301,6 +303,10 @@ const hasVerifiedEmail = (
   account: { email: string | null; emailVerified?: boolean } | null | undefined,
 ) => account?.email != null && account.emailVerified !== false;
 
+/** The mock stores no password: every account has the fixture one, except those made with Google. */
+const hasPassword = (session: Session) => !findById(session.accountId)?.google;
+const phoneOf = (session: Session) => findById(session.accountId)?.phone ?? "";
+
 /** The mock profile: everything is offered, the data is the fixture accounts (mock only). */
 export function createMockProfile(): ProfilePort {
   return {
@@ -314,7 +320,8 @@ export function createMockProfile(): ProfilePort {
     get: async (session) => ({
       ...(await getProfile(session)),
       phoneVerified: findById(session.accountId)?.phoneVerified ?? false,
-      emailVerified: hasVerifiedEmail(findById(session.accountId)),
+      emailVerified: hasVerifiedEmail(memberRow(session) ?? findById(session.accountId)),
+      passwordSet: hasPassword(session),
     }),
     sendEmailCode: (_session, email) =>
       sendCode({ channel: "email", value: email }, "emailConfirm"),
@@ -333,7 +340,29 @@ export function createMockProfile(): ProfilePort {
     setLocale: setAccountLocale,
     saveLocaleIfSignedIn,
     closeBlocker,
-    closeAccount,
+    sendClosingCode: async (session) =>
+      hasPassword(session)
+        ? { status: "otherProof" }
+        : sendCode({ channel: "sms", value: phoneOf(session) }, "accountClose"),
+    // As the api: what holds the closing back is said first, and uses up neither a try nor a code.
+    async closeAccount(session, proof) {
+      if (closeBlocker(session)) return closeAccount(session);
+      if (hasPassword(session)) {
+        if (!("password" in proof)) return { status: "otherProof" };
+        if (proof.password !== FIXTURE_PASSWORD) return { status: "wrongPassword" };
+      } else {
+        if (!("phoneCode" in proof)) return { status: "otherProof" };
+        const target = { channel: "sms", value: phoneOf(session) } as const;
+        const checked = await verifyCode(target, proof.phoneCode, "accountClose");
+        if (checked.status === "wrong") {
+          return { status: "wrongCode", attemptsLeft: checked.attemptsLeft };
+        }
+        if (checked.status === "locked") return { status: "wait", retryAt: checked.retryAt };
+        if (checked.status === "expired") return { status: "codeExpired" };
+        if (checked.status !== "ok") return { status: "noCode" };
+      }
+      return closeAccount(session);
+    },
   };
 }
 

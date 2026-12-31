@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
-import { CODE_LENGTH, CODE_VALIDITY_MS, PASSWORD_MIN_LENGTH, normalizePhone } from "@fastgo/domain";
+import { CODE_LENGTH, CODE_VALIDITY_MS, normalizePhone } from "@fastgo/domain";
+import { passwordProblem } from "@fastgo/domain/password";
 import type { components } from "@fastgo/contract";
 import { type Db, pgCode, type Tx } from "../db/index.ts";
 import { ApiError } from "../http/errors.ts";
@@ -11,7 +12,12 @@ import type { Actor } from "../http/session.ts";
 import type { Role } from "../http/spec.ts";
 import { type Keys, sixDigitCode } from "./crypto.ts";
 import { ipKey } from "./ip.ts";
-import { GoogleTokenInvalid, GoogleUnavailable, type GoogleVerifier } from "./google.ts";
+import {
+  type GoogleIdentity,
+  GoogleTokenInvalid,
+  GoogleUnavailable,
+  type GoogleVerifier,
+} from "./google.ts";
 import { EMAIL_CODE_TOPIC } from "./email-code.ts";
 import { SMS_TOPIC } from "./outbox-worker.ts";
 import type { Passwords } from "./password.ts";
@@ -28,7 +34,14 @@ export type SignedIn = { me: Me; sessionId: string; staff: boolean };
 const MIN = 60_000;
 /** PROVISIONAL (not in the cahier): the limits below, each one per IP unless said otherwise. */
 export const LIMITS = {
+  /** The back-office (T60) and the driver sign-in (GH-205). */
   signInPerIdentifier: { limit: 5, windowMs: 15 * MIN },
+  /**
+   * SEC4 (R101), PROVISIONAL, security pass 31 Dec 2026, cahier silent: the wrong passwords of one customer or merchant account, whichever
+   * of its phone and its e-mail is typed. From one address, then from all of them.
+   */
+  signInPerAccountAddress: { limit: 5, windowMs: 15 * MIN },
+  signInPerAccountDay: { limit: 20, windowMs: 24 * 60 * MIN },
   signInPerIp: { limit: 20, windowMs: 15 * MIN },
   signUpPerIp: { limit: 5, windowMs: 60 * MIN },
   resetPerIp: { limit: 10, windowMs: 60 * MIN },
@@ -53,7 +66,11 @@ type LoginRow = {
   status: string;
   company_id: string | null;
   valid_from: string;
+  email: string | null;
 };
+
+/** One counted try on the password of an account (SEC4). */
+type Try = { address: { key: string; count: number }; day: { key: string } };
 
 export type Deps = {
   db: Db;
@@ -96,10 +113,13 @@ export class AuthService {
     scope: string,
     subject: string,
     cfg: { limit: number; windowMs: number },
-  ): Promise<{ key: string; retryAfterMs: number; allowed: boolean }> {
-    const key = `rl:${scope}:${this.d.keys.mac(scope, subject)}`;
-    const r = await this.d.limiter.hit(key, cfg.limit, cfg.windowMs);
-    return { key, retryAfterMs: r.retryAfterMs, allowed: r.allowed };
+  ): Promise<{ key: string; count: number; retryAfterMs: number; allowed: boolean }> {
+    const key = this.limitKey(scope, subject);
+    return { key, ...(await this.d.limiter.hit(key, cfg.limit, cfg.windowMs)) };
+  }
+
+  private limitKey(scope: string, subject: string): string {
+    return `rl:${scope}:${this.d.keys.mac(scope, subject)}`;
   }
 
   private tooMany(retryAfterMs: number): ApiError {
@@ -258,8 +278,8 @@ export class AuthService {
     const ip = await this.limit("signup-ip", ipKey(ctx.ip), LIMITS.signUpPerIp);
     if (!ip.allowed) throw this.tooMany(ip.retryAfterMs);
     const phone = this.phoneOf(body.phone);
-    // A too-short password is refused before the proof is spent: the person can fix it and retry.
-    this.checkPassword(body.password, "password");
+    // A refused password comes before the proof is spent: the person can fix it and retry.
+    this.checkPassword(body.password, "password", { phone, email: body.email });
     // PRO-01, FIN-01: so is a wrong company field; a customer has none.
     const taxNumber = body.tax_number ?? null;
     const billingAddress = body.billing_address ?? null;
@@ -368,7 +388,7 @@ export class AuthService {
     body: components["schemas"]["TeamInvitationAccept"],
     ctx: Ctx,
   ): Promise<SignedIn> {
-    this.checkPassword(body.password, "password");
+    this.checkPassword(body.password, "password", { phone: this.phoneOf(body.phone) });
     const phone = await this.teamJoinPhone(body, ctx);
     const live = await this.liveTeamInvitations(phone);
     if (!live.some((i) => i.id === body.invitation_id)) throw new ApiError("NOT_FOUND");
@@ -456,15 +476,18 @@ export class AuthService {
     const byIp = await this.limit("google-ip", ipKey(ctx.ip), LIMITS.signInPerIp);
     if (!byIp.allowed) throw this.tooMany(byIp.retryAfterMs);
     if (!this.d.google) throw new ApiError("PROVIDER_UNAVAILABLE");
-    let who: { sub: string; email: string; name: string | null };
+    let who: GoogleIdentity;
     try {
       who = await this.d.google.verify(body.credential);
     } catch (error) {
       if (error instanceof GoogleUnavailable) throw new ApiError("PROVIDER_UNAVAILABLE");
-      if (error instanceof GoogleTokenInvalid)
-        throw new ApiError("AUTH_REQUIRED", [{ name: "credential", reason: "invalidCredentials" }]);
+      if (error instanceof GoogleTokenInvalid) throw this.badGoogleToken();
       throw error;
     }
+    // SEC4: a token that opened a session is a bad token from then on, before anything is looked up or sent.
+    const token = this.googleTokenKey(body.credential);
+    if ((await this.d.limiter.peek(token)).count > 0) throw this.badGoogleToken();
+    const spend = () => this.spendGoogleToken(token, who.expiresAt);
     const row = (
       await this.d.db.withNoActor((tx) =>
         tx.execute(
@@ -495,7 +518,8 @@ export class AuthService {
       // replace an identity; whether it should is a question for the supervisor (#212).
       if (row.matched === "email" && row.google_sub !== null)
         throw new ApiError("RULE_REFUSED", [{ name: "credential", reason: "otherGoogleAccount" }]);
-      if (row.matched === "email") await this.joinGoogle(row, who, body.link_code ?? null);
+      if (row.matched === "email") await this.joinGoogle(row, who, body.link_code ?? null, spend);
+      else await spend();
       await this.d.limiter.undo(byIp.key);
       await this.audit(
         ctx,
@@ -537,6 +561,7 @@ export class AuthService {
       )?.state === "light";
     if (taken > 0 && !light)
       throw new ApiError("RULE_REFUSED", [{ name: "phone", reason: "phoneTaken" }]);
+    await spend();
     // A lost race on the proof (two calls with the same id) is still `invalid` for the one that loses.
     if (!(await this.d.checks.consume(body.phone_check_id, phone, "googlePhone")))
       throw new ApiError("RULE_REFUSED", [{ name: "phone_check_id", reason: "invalid" }]);
@@ -585,6 +610,24 @@ export class AuthService {
     return this.open(accountId as string, "individual");
   }
 
+  private badGoogleToken(): ApiError {
+    return new ApiError("AUTH_REQUIRED", [{ name: "credential", reason: "invalidCredentials" }]);
+  }
+
+  /** What Google signed, without the signature: the same token with its signature written another way is the same token. */
+  private googleTokenKey(credential: string): string {
+    return this.limitKey("google-token", credential.split(".").slice(0, 2).join("."));
+  }
+
+  /**
+   * SEC4 (R103): a token opens one session. The mark is kept in Redis until the token expires. Set after the last refusal, so the calls
+   * that ask for the phone, the terms or the join code can use the same token.
+   */
+  private async spendGoogleToken(key: string, expiresAt: number): Promise<void> {
+    const ttl = Math.max(1000, expiresAt - this.now().getTime());
+    if (!(await this.d.limiter.hit(key, 1, ttl)).allowed) throw this.badGoogleToken();
+  }
+
   /**
    * R103: a known e-mail joins its account after a code sent by SMS to the phone stored on that account (purpose `googleLink`, kept
    * in Redis as an HMAC like every code). Without `link_code` the code is sent and the answer is 422 `linkCodeRequired`.
@@ -593,6 +636,7 @@ export class AuthService {
     row: { id: string; phone_e164: string | null; locale: string },
     who: { sub: string; email: string },
     linkCode: string | null,
+    spend: () => Promise<void>,
   ): Promise<void> {
     // R101: every active customer account has a phone; none here is a broken row, not a user error.
     if (!row.phone_e164) throw new Error("google join: the account has no phone");
@@ -628,6 +672,7 @@ export class AuthService {
     if (!r.ok) throw codeRefused(r, "link_code");
     // The verify left a one-time proof in Redis; it is not needed (the join happens now), so it is burnt.
     await this.d.checks.consume(r.checkId, row.phone_e164, "googleLink", this.linkScope(who.sub));
+    await spend();
     try {
       await this.d.db.withNoActor((tx) =>
         tx.execute(
@@ -668,18 +713,81 @@ export class AuthService {
     ]);
   }
 
-  private checkPassword(password: string, name: string): void {
-    if (password.length < PASSWORD_MIN_LENGTH) {
-      throw new ApiError("RULE_REFUSED", [{ name, reason: "passwordTooShort" }]);
-    }
+  /** SEC4: the rule of a new password (packages/domain), the one the forms show. */
+  private checkPassword(
+    password: string,
+    name: string,
+    own: Parameters<typeof passwordProblem>[1],
+  ): void {
+    const reason = passwordProblem(password, own);
+    if (reason) throw new ApiError("RULE_REFUSED", [{ name, reason }]);
   }
 
   // ---- sign-in -------------------------------------------------------------------------------
 
+  /** What was typed, as a phone or an e-mail. */
+  private identify(raw: string): { subject: string; isEmail: boolean; phone: string | null } {
+    const identifier = raw.trim();
+    const isEmail = identifier.includes("@");
+    const phone = isEmail ? null : normalizePhone(identifier);
+    return { subject: isEmail ? identifier.toLowerCase() : (phone ?? identifier), isEmail, phone };
+  }
+
+  /** One audit row per window and subject, not one per refused call (a flood would fill the table). */
+  private async auditLimited(
+    ctx: Ctx,
+    scope: "ip" | "identifier" | "day",
+    subject: string,
+    windowMs: number,
+  ): Promise<void> {
+    const first = await this.limit(`audit-${scope}`, subject, { limit: 1, windowMs });
+    if (first.allowed) await this.audit(ctx, "signin.limited", null, { scope });
+  }
+
   /**
-   * The limits of every password sign-in, the customer's and the back-office's alike (one counter per identifier and per IP, so the
-   * two routes cannot be used to double the guesses). Counted BEFORE anything is compared, and for an identifier that has no account
-   * as well as for one that has: the limit and the answer do not tell which exist.
+   * SEC4 (R101): counts one try on the password of an account, BEFORE anything is compared: 5 from one address, then 20 a day from all of
+   * them. `subject` is the account (`accountSubject`), so its phone and its e-mail share the tries, or the identifier as typed when it has
+   * no account: the limits and the answers do not tell which exist. A try refused by the first limit does not count in the second, so one
+   * address cannot use up the day of an account. `audited` false: the caller holds a transaction, and the audit needs a connection.
+   */
+  private async countTry(subject: string, ctx: Ctx, audited = true): Promise<Try> {
+    const cfg = LIMITS.signInPerAccountAddress;
+    const at = `${subject}|${ipKey(ctx.ip)}`;
+    const address = await this.limit("login-address", at, cfg);
+    if (!address.allowed) {
+      if (audited) await this.auditLimited(ctx, "identifier", at, cfg.windowMs);
+      throw this.tooMany(address.retryAfterMs);
+    }
+    const day = await this.limit("login-day", subject, LIMITS.signInPerAccountDay);
+    if (!day.allowed) {
+      await this.d.limiter.undo(address.key);
+      if (audited)
+        await this.auditLimited(ctx, "day", subject, LIMITS.signInPerAccountDay.windowMs);
+      throw this.tooMany(day.retryAfterMs);
+    }
+    return { address, day };
+  }
+
+  /** The 5th wrong one closes the address for the whole time, counted from it and not from the first. */
+  private async tryFailed(t: Try): Promise<void> {
+    const { limit, windowMs } = LIMITS.signInPerAccountAddress;
+    if (t.address.count >= limit) await this.d.limiter.restart(t.address.key, windowMs);
+  }
+
+  /** A right password is no wrong try. The day's wrong ones stay: only a reset clears them. */
+  private async tryPassed(t: Try): Promise<void> {
+    await this.d.limiter.reset(t.address.key);
+    await this.d.limiter.undo(t.day.key);
+  }
+
+  /** A password reset moves `valid_from`, so it starts both counts again, from every address. */
+  private accountSubject(row: { id: string; valid_from: string }): string {
+    return `account|${row.id}|${row.valid_from}`;
+  }
+
+  /**
+   * T60: the limits of the back-office sign-in, per identifier and per IP. Counted BEFORE anything is compared, and for an identifier that
+   * has no account as well as for one that has: the limit and the answer do not tell which exist.
    */
   private async throttle(
     body: { identifier: string },
@@ -691,20 +799,13 @@ export class AuthService {
     byId: { key: string };
     byIp: { key: string };
   }> {
-    const identifier = body.identifier.trim();
-    const isEmail = identifier.includes("@");
-    const phone = isEmail ? null : normalizePhone(identifier);
-    const subject = isEmail ? identifier.toLowerCase() : (phone ?? identifier);
+    const { subject, isEmail, phone } = this.identify(body.identifier);
     const byId = await this.limit("login-id", subject, LIMITS.signInPerIdentifier);
     const byIp = await this.limit("login-ip", ipKey(ctx.ip), LIMITS.signInPerIp);
     if (!byId.allowed || !byIp.allowed) {
-      // One audit row per window and subject, not one per refused call (a flood would fill the table).
-      const scope = byId.allowed ? "ip" : "identifier";
-      const first = await this.limit(`audit-${scope}`, scope === "ip" ? ipKey(ctx.ip) : subject, {
-        limit: 1,
-        windowMs: LIMITS.signInPerIdentifier.windowMs,
-      });
-      if (first.allowed) await this.audit(ctx, "signin.limited", null, { scope });
+      const { windowMs } = LIMITS.signInPerIdentifier;
+      if (byId.allowed) await this.auditLimited(ctx, "ip", ipKey(ctx.ip), windowMs);
+      else await this.auditLimited(ctx, "identifier", subject, windowMs);
       throw this.tooMany(
         Math.max(byId.allowed ? 0 : byId.retryAfterMs, byIp.allowed ? 0 : byIp.retryAfterMs),
       );
@@ -723,7 +824,7 @@ export class AuthService {
     return (
       await this.d.db.withNoActor((tx) =>
         tx.execute(
-          sql`select id, role, password_hash, locale, status, company_id, valid_from
+          sql`select id, role, password_hash, locale, status, company_id, valid_from, email
                 from core.login_account(${t.isEmail ? null : t.phone}, ${t.isEmail ? t.subject : null})`,
         ),
       )
@@ -731,9 +832,17 @@ export class AuthService {
   }
 
   async signIn(body: { identifier: string; password: string }, ctx: Ctx): Promise<SignedIn> {
-    const t = await this.throttle(body, ctx);
-    const { byId, byIp } = t;
-    const row = await this.loginRow(t);
+    const byIp = await this.limit("login-ip", ipKey(ctx.ip), LIMITS.signInPerIp);
+    if (!byIp.allowed) {
+      await this.auditLimited(ctx, "ip", ipKey(ctx.ip), LIMITS.signInPerIp.windowMs);
+      throw this.tooMany(byIp.retryAfterMs);
+    }
+    const typed = this.identify(body.identifier);
+    const row = await this.loginRow(typed);
+    const counted = await this.countTry(
+      row ? this.accountSubject(row) : `none|${typed.subject}`,
+      ctx,
+    );
     // T60: a staff account never signs in here, whatever its password: it uses POST /v1/staff/sessions, with a second factor.
     const usable =
       row !== undefined &&
@@ -747,10 +856,11 @@ export class AuthService {
         ? await this.d.passwords.verify(row.password_hash, body.password)
         : await this.d.passwords.verifyDummy(body.password);
     if (!ok || !row?.password_hash) {
+      await this.tryFailed(counted);
       throw new ApiError("AUTH_REQUIRED", [{ name: "identifier", reason: "invalidCredentials" }]);
     }
 
-    await this.d.limiter.reset(byId.key);
+    await this.tryPassed(counted);
     await this.d.limiter.undo(byIp.key);
     if (this.d.passwords.needsRehash(row.password_hash)) {
       const fresh = await this.d.passwords.hash(body.password);
@@ -943,8 +1053,13 @@ export class AuthService {
     const ip = await this.limit("reset-ip", ipKey(ctx.ip), LIMITS.resetPerIp);
     if (!ip.allowed) throw this.tooMany(ip.retryAfterMs);
     const phone = this.phoneOf(body.phone);
-    // A too-short password is refused before the proof is spent: the person can fix it and retry.
-    this.checkPassword(body.new_password, "new_password");
+    // A refused password comes before the proof is spent: the person can fix it and retry.
+    this.checkPassword(body.new_password, "new_password", { phone });
+    // The account's e-mail is compared for the holder of the proof only: the answer would tell that the phone has an account.
+    if (await this.d.checks.peek(body.phone_check_id, phone, "reset")) {
+      const account = await this.loginRow({ subject: phone, isEmail: false, phone });
+      this.checkPassword(body.new_password, "new_password", { email: account?.email });
+    }
     if (!(await this.d.checks.consume(body.phone_check_id, phone, "reset"))) {
       throw new ApiError("RULE_REFUSED", [{ name: "phone_check_id", reason: "invalid" }]);
     }
@@ -967,13 +1082,96 @@ export class AuthService {
     }
   }
 
+  // ---- closing the account (ESP-02, R105, SEC4) ------------------------------------------------
+
+  /** PROVISIONAL, security pass 31 Dec 2026, cahier silent: closing asks for the password, or for an SMS code when the account has none. */
+  private async ownSignIn(
+    actor: Actor,
+  ): Promise<{ phone: string; subject: string; hash: string | null; locale: string }> {
+    const row = (
+      await this.d.db.withActor(actor, (tx) =>
+        tx.execute(
+          sql`select a.phone_e164, l.id, l.password_hash, l.valid_from, l.locale
+                from core.accounts a cross join lateral core.login_account(a.phone_e164, null) l
+               where a.id = ${actor.userId}::uuid and a.status = 'active' and a.phone_e164 is not null`,
+        ),
+      )
+    ).rows[0] as (LoginRow & { phone_e164: string }) | undefined;
+    if (!row) throw new ApiError("AUTH_REQUIRED");
+    const { phone_e164: phone, password_hash: hash, locale } = row;
+    return { phone, subject: this.accountSubject(row), hash, locale };
+  }
+
+  async sendClosingCode(
+    actor: Actor,
+    ctx: Ctx,
+  ): Promise<{ expires_at: string; resend_at: string }> {
+    const ip = await this.limit("code-ip", ipKey(ctx.ip), LIMITS.codeSendPerIp);
+    if (!ip.allowed) throw this.tooMany(ip.retryAfterMs);
+    const own = await this.ownSignIn(actor);
+    if (own.hash !== null)
+      throw new ApiError("RULE_REFUSED", [{ name: "password", reason: "required" }]);
+    const code = sixDigitCode(CODE_LENGTH);
+    const sent = await this.d.checks.send(own.phone, "accountClose", code, actor.userId);
+    if (!sent.ok) throw this.tooMany(sent.retryAfterMs);
+    const payload = {
+      kind: "code",
+      purpose: "accountClose",
+      phone: own.phone,
+      code,
+      locale: own.locale,
+    };
+    await this.d.db.withNoActor((tx) =>
+      tx.execute(
+        sql`insert into core.outbox (topic, payload) values (${SMS_TOPIC}, ${JSON.stringify(payload)}::jsonb)`,
+      ),
+    );
+    return { expires_at: iso(sent.expiresAt), resend_at: iso(sent.resendAt) };
+  }
+
+  /**
+   * The check that `MeService.closeMe` runs last, inside the transaction of the close (RV-22): a close that something else holds back uses
+   * up neither a try nor a code. So it reads the account now, and the check itself takes no database connection. A second run (the
+   * transaction is run again after a deadlock) gives the first answer. A wrong password counts with those of the sign-in; the SMS code has
+   * its own limits only, so a password sign-in that is closed does not hold back an account that has no password.
+   * The code lives in Redis and is spent by the check itself, just before the commit: spent after it, one code could close twice, and a
+   * commit that fails here (the database is lost) costs a new code, nothing else.
+   */
+  async closingProof(
+    actor: Actor,
+    body: components["schemas"]["AccountClosing"],
+    ctx: Ctx,
+  ): Promise<() => Promise<void>> {
+    const own = await this.ownSignIn(actor);
+    const wanted = own.hash === null ? "phone_code" : "password";
+    const given = body[wanted];
+    if (given === undefined)
+      throw new ApiError("RULE_REFUSED", [{ name: wanted, reason: "required" }]);
+    const check = async () => {
+      if (own.hash !== null) {
+        const counted = await this.countTry(own.subject, ctx, false);
+        if (!(await this.d.passwords.verify(own.hash, given))) {
+          await this.tryFailed(counted);
+          throw new ApiError("RULE_REFUSED", [{ name: "password", reason: "wrong" }]);
+        }
+        return this.tryPassed(counted);
+      }
+      const r = await this.d.checks.verify(own.phone, "accountClose", given, actor.userId);
+      if (!r.ok) throw codeRefused(r, "phone_code");
+      // The verify left a one-time proof in Redis; it is not needed (the close happens now), so it is burnt.
+      await this.d.checks.consume(r.checkId, own.phone, "accountClose", actor.userId);
+    };
+    let done: Promise<void> | undefined;
+    return () => (done ??= check());
+  }
+
   // ---- the profile (ESP-02, R902) ------------------------------------------------------------
 
   async me(actor: Actor, tx?: Tx): Promise<Me> {
     const read = (t: Tx) =>
       t.execute(
         sql`select a.kind, a.role, a.full_name, a.phone_e164, a.phone_verified_at, a.email, a.email_verified_at,
-                   (a.google_sub is not null) as google, a.locale,
+                   (a.google_sub is not null) as google, core.has_password() as password_set, a.locale,
                    a.notify_sms, a.notify_email, a.notify_offers, m.role as member_role,
                    -- BO-10: a merchant's company is what staff suspend, never the member's own row. Never the reason.
                    case a.kind when 'merchant' then c.suspended_at is not null
@@ -997,6 +1195,7 @@ export class AuthService {
           email: string | null;
           email_verified_at: Date | null;
           google: boolean;
+          password_set: boolean;
           locale: Me["locale"];
           notify_sms: boolean;
           notify_email: boolean;
@@ -1020,6 +1219,7 @@ export class AuthService {
       email: r.email,
       email_verified: r.email_verified_at !== null,
       google: r.google,
+      password_set: r.password_set,
       locale: r.locale,
       notifications: { sms: r.notify_sms, email: r.notify_email, offers: r.notify_offers },
       suspended: r.suspended,

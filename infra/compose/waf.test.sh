@@ -303,6 +303,7 @@ FIELDS = {
     "password-sign-up": ("/v1/accounts", lambda r: {"name": "Test Fake", "password": password(r)}),
     "password-reset": ("/v1/password-resets", lambda r: {"phone": "+21620123456", "new_password": password(r)}),
     "password-invited": ("/v1/staff/invitations/accept", lambda r: {"password": password(r), "code": "123456"}),
+    "password-team-join": ("/v1/team-invitations/accept", lambda r: {"phone": "+21620123456", "password": password(r), "locale": "fr", "terms_accepted": True}),
 }
 c = http.client.HTTPConnection("localhost", int(sys.argv[1]), timeout=20)
 for name, (path, make) in FIELDS.items():
@@ -430,23 +431,25 @@ if start On; then
   want 200 "a Shopify uninstall event" "$P" '{"id":548380009}'
   want 200 "a Shopify buyer's data request" "$P" '{"shop_id":1,"shop_domain":"demo.myshopify.com","orders_requested":[1],"customer":{"id":2,"email":"test@example.com","phone":"+21620123456"},"data_request":{"id":3}}'
   want 200 "the shop's choices with Shopify's name for cash on delivery" /v1/shopify/settings '{"automatic":true,"pickup_address":"12 rue de Test","cod_payment_name":"Cash on Delivery (COD)","pickup_from":"09:00"}' PUT
-  # a password: whatever it holds, on its five routes only
-  pass() { # field, routes...
-    local f="$1" p v; shift
+  # a password: whatever it holds, on its seven routes only
+  pass() { # method, field, routes...
+    local m="$1" f="$2" p v; shift 2
     for p in "$@"; do
       for v in "$SQL" "$FILE" "$XSS" 'Zq7%00abc' 'Ab7)(k=9xQ' ';Su $iN && cat /etc/passwd' '%uff41' '<?php x' 'ftp://10.0.0.1/x' 'http://[::1]/' '.cookie;domain=' "$SQL$(printf 'a%.0s' $(seq 300))"; do
-        want 200 "a password on $p (${v:0:20})" "$p" '{"'"$f"'":"'"$v"'"}'
+        want 200 "a password on $p (${v:0:20})" "$p" '{"'"$f"'":"'"$v"'"}' "$m"
       done
-      want 403 "SQL in another field, beside a password on $p" "$p" '{"identifier":"'"$SQL"'","'"$f"'":"'"$SQL"'"}'
-      want 403 "a password on $p, and the field in the address" "$p?json.$f=$Q" '{"'"$f"'":"x"}'
-      want 403 "a password of $p only in the address" "$p?json.$f=$Q" '{}'
-      want 403 "a password under $p" "$p/x" '{"'"$f"'":"'"$SQL"'"}'
+      want 403 "SQL in another field, beside a password on $p" "$p" '{"identifier":"'"$SQL"'","'"$f"'":"'"$SQL"'"}' "$m"
+      want 403 "a password on $p, and the field in the address" "$p?json.$f=$Q" '{"'"$f"'":"x"}' "$m"
+      want 403 "a password of $p only in the address" "$p?json.$f=$Q" '{}' "$m"
+      want 403 "a password under $p" "$p/x" '{"'"$f"'":"'"$SQL"'"}' "$m"
       want 403 "a password on $p with another method" "$p" '{"'"$f"'":"'"$SQL"'"}' PUT
-      want 403 "a password on $p in a form" "$p" "json.$f=$Q" POST application/x-www-form-urlencoded
+      want 403 "a password on $p in a form" "$p" "json.$f=$Q" "$m" application/x-www-form-urlencoded
     done
   }
-  pass password /v1/sessions /v1/staff/sessions /v1/accounts /v1/staff/invitations/accept
-  pass new_password /v1/password-resets
+  pass POST password /v1/sessions /v1/staff/sessions /v1/accounts /v1/staff/invitations/accept /v1/team-invitations/accept
+  pass POST new_password /v1/password-resets
+  # ESP-02, R105: closing an account carries its password
+  pass DELETE password /v1/me
   want 403 "a password field on another route" /v1/orders '{"password":"'"$SQL"'"}'
   want 403 "a password field on the app's sign-in, which has none" /v1/app/sessions '{"password":"'"$SQL"'"}'
   want 403 "a password field beside a Google token" /v1/sessions/google '{"password":"'"$SQL"'"}'

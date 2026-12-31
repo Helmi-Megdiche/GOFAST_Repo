@@ -26,7 +26,7 @@ import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
 import { startWorkerLoops, WORKER_EVERY } from "../worker-loops.ts";
 import { approveContract } from "./approve-contract.ts";
 import { account } from "./cash-seed.ts";
-import { startRedis, startTestDb, type TestDb } from "./harness.ts";
+import { closingPassword, startRedis, startTestDb, type TestDb } from "./harness.ts";
 
 // PRO-07, EX13: the signed webhooks over HTTP, the triggers and the worker, against a real database. Only the send itself is faked
 // (merchants/webhooks/sender.test.ts has the real one).
@@ -1007,7 +1007,10 @@ describe("PRO-07 EX13 retries", () => {
     await hook(admin);
     await hook(elsewhere);
     const close = async (who: Who) =>
-      expect((await web(who, "DELETE", "/v1/me")).statusCode).toBe(204);
+      expect(
+        (await web(who, "DELETE", "/v1/me", await closingPassword({ query: q }, who.id)))
+          .statusCode,
+      ).toBe(204);
     const left = async () =>
       (await q("select company_id from core.webhooks")).rows.map((r) => r.company_id).sort();
     await close(other);

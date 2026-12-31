@@ -461,6 +461,7 @@ export type SignUpResult =
   | { status: "created"; session: Session }
   | { status: "phoneTaken" }
   | { status: "tooShort" }
+  | { status: "tooEasy" }
   | { status: "notVerified" }
   /** 400 on the tax number or the billing address: no account. */
   | { status: "companyRefused" }
@@ -497,6 +498,7 @@ export type AcceptInvitationResult =
   | { status: "gone" }
   | { status: "phoneTaken" }
   | { status: "tooShort" }
+  | { status: "tooEasy" }
   | { status: "notVerified" }
   | AuthWait
   | AuthUnavailable;
@@ -541,6 +543,7 @@ export type GoogleSessionResult =
 export type ResetResult =
   | { status: "ok" }
   | { status: "tooShort" }
+  | { status: "tooEasy" }
   | { status: "notVerified" }
   /** A retry after "unavailable" got 422: the first call may have changed the password. */
   | { status: "maybeChanged" }
@@ -657,7 +660,14 @@ export interface AddressBookPort {
 }
 
 /** GH-20 (20-d): the profile screens (C09). `phoneVerified` is `me.phone_verified` on the api (RV-28). */
-export type PortProfile = Profile & { phoneVerified: boolean; emailVerified: boolean };
+export type PortProfile = Profile & {
+  phoneVerified: boolean;
+  emailVerified: boolean;
+  /** ESP-02: false for an account made with a phone code or with Google. It says which proof the closing asks for. */
+  passwordSet: boolean;
+};
+/** ESP-02, R105: who is closing the account. The password, or the SMS code when the account has no password. */
+export type CloseProof = { password: string } | { phoneCode: string };
 /** ESP-01: "emailTaken" (R101) is said only after the right code. */
 export type EmailConfirmResult = AuthVerifyResult | { status: "emailTaken" };
 /**
@@ -679,7 +689,15 @@ export type CloseOutcome =
   | { status: "notAllowed" }
   | { status: "forbidden" }
   | { status: "signedOut" }
-  | { status: "unknown" };
+  | { status: "unknown" }
+  /** The proof was refused: nothing was closed. */
+  | { status: "wrongPassword" }
+  | { status: "wrongCode"; attemptsLeft: number }
+  | { status: "codeExpired" }
+  | { status: "noCode" }
+  /** The account got or lost its password since the page read it: the other proof is asked. */
+  | { status: "otherProof" }
+  | AuthWait;
 export type ProfileWrite = { status: "ok" } | { status: "notFound" } | { status: "forbidden" };
 
 export interface ProfilePort {
@@ -715,8 +733,10 @@ export interface ProfilePort {
   saveLocaleIfSignedIn(locale: Locale): Promise<void>;
   /** Read when the close dialog opens. The mock reads its tables; the api has none and answers null: the server decides at confirm. */
   closeBlocker(session: Session): CloseBlocker | "notAllowed" | null;
+  /** ESP-02: a code to the phone of an account without a password. 401 throws AuthRequiredError. */
+  sendClosingCode(session: Session): Promise<AuthSendResult | { status: "otherProof" }>;
   /** R105. Only `closed` clears the session and the draft. Throws NetworkError or ServerError, with nothing cleared. */
-  closeAccount(session: Session): Promise<CloseOutcome>;
+  closeAccount(session: Session, proof: CloseProof): Promise<CloseOutcome>;
 }
 
 /**

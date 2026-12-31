@@ -138,3 +138,15 @@ test("the Arabic word of the language switcher does not load the whole Arabic fo
   await page.getByRole("main").getByRole("textbox").first().fill("أمل بن صالح");
   await expect.poll(() => loadedFonts(page)).toContain("Noto Sans Arabic normal");
 });
+
+/** SEC4 R101: the common passwords are read only when a new password is typed. "1q2w3e4r5t" is one of them. */
+for (const path of ["/fr", "/fr/connexion", "/fr/inscription"])
+  test(`SEC4 R101: the first load of ${path} does not carry the common passwords`, async ({
+    page,
+    request,
+  }) => {
+    const scripts = (await firstLoad(page, path)).filter((r) => r.type === "Script");
+    expect(scripts.length).toBeGreaterThan(0);
+    for (const { url } of scripts)
+      expect((await (await request.get(url)).text()).includes("1q2w3e4r5t"), url).toBe(false);
+  });

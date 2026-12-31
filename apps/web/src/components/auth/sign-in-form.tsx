@@ -101,7 +101,13 @@ export function SignInForm({ next }: { next: string | null }) {
             </Alert>
           </div>
         ) : null}
-        <Field label={t("identifier")} error={message(errors.identifier?.message)} required>
+        {/* SEC4 (R101): said to everyone, before anything is typed, so it tells nothing about an account. */}
+        <Field
+          label={t("identifier")}
+          hint={t("identifierHint")}
+          error={message(errors.identifier?.message)}
+          required
+        >
           <Input
             {...register("identifier")}
             autoComplete="username"

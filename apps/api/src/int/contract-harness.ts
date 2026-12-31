@@ -307,7 +307,7 @@ export function startContractApi(): void {
       )
     ).rows[0].v as string;
     c.staffCookie = await new SessionStore(redis).create(agent, true, agentFrom);
-    // GH-23: a customer with no order, whose account the closeMe run closes (204, then 401 for every later call: all documented).
+    // GH-23, SEC4: a customer with no order and no password. The closeMe run has no proof, so it closes nothing.
     c.closerAccount = (
       await q(
         `insert into core.accounts (kind, role, full_name, phone_e164, phone_verified_at) values ('customer', 'individual', 'Client Fermeture', '+21620777003', now()) returning id`,

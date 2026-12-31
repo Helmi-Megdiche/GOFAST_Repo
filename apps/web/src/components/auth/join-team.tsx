@@ -5,7 +5,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useLocale, useTranslations } from "next-intl";
 import { Alert, Badge, Button, Checkbox, Field, Input, PasswordInput, RadioCard } from "@fastgo/ui";
-import { PASSWORD_MIN_LENGTH, maskPhone, normalizePhone } from "@fastgo/domain";
+import { PASSWORD_MIN_LENGTH, maskPhone, newPasswordProblem, normalizePhone } from "@fastgo/domain";
 import type { Locale } from "@fastgo/i18n";
 import { useNow } from "@/components/order/use-now";
 import { Link, useRouter } from "@/i18n/navigation";
@@ -196,6 +196,13 @@ function JoinStep({
   async function join({ password }: { password: string }) {
     if (busy.current) return;
     busy.current = true;
+    // The form's schema knows the password alone: the person's own phone is compared here (R101).
+    const problem = await newPasswordProblem(password, { phone });
+    if (problem) {
+      busy.current = false;
+      setError("password", { message: problem }, { shouldFocus: true });
+      return;
+    }
     setUnavailable(false);
     let result;
     try {
@@ -215,6 +222,7 @@ function JoinStep({
     if (result.status === "wait") setWaitUntil(Date.parse(result.retryAt));
     else if (result.status === "unavailable") setUnavailable(true);
     else if (result.status === "tooShort") setError("password", { message: "passwordTooShort" });
+    else if (result.status === "tooEasy") setError("password", { message: "passwordTooEasy" });
     else if (result.status === "phoneTaken") onStep({ name: "taken" });
     else if (result.status === "gone") onStep({ name: "none" });
     else onStep({ name: "phone", expired: true });

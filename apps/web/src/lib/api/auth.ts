@@ -204,6 +204,7 @@ export function createApiAuth(
           const field = firstField(error);
           if (field?.reason === "phoneTaken") return { status: "phoneTaken" };
           if (field?.reason === "passwordTooShort") return { status: "tooShort" };
+          if (field?.reason === "passwordTooEasy") return { status: "tooEasy" };
           return { status: "notVerified" };
         }
         return unavailable;
@@ -225,7 +226,9 @@ export function createApiAuth(
         if (response.status === 204) return { status: "ok" };
         if (response.status === 429) return wait(response);
         if (response.status === 422) {
-          if (firstField(error)?.reason === "passwordTooShort") return { status: "tooShort" };
+          const reason = firstField(error)?.reason;
+          if (reason === "passwordTooShort") return { status: "tooShort" };
+          if (reason === "passwordTooEasy") return { status: "tooEasy" };
           // The proof is used once: after an unavailable, this refusal may mean the first call worked.
           return maybeDone.has(checkId) ? { status: "maybeChanged" } : { status: "notVerified" };
         }
@@ -291,6 +294,7 @@ export function createApiAuth(
           const reason = firstField(error)?.reason;
           if (reason === "phoneTaken") return { status: "phoneTaken" };
           if (reason === "passwordTooShort") return { status: "tooShort" };
+          if (reason === "passwordTooEasy") return { status: "tooEasy" };
           return { status: "notVerified" };
         }
         return unavailable;
