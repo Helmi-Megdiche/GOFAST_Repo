@@ -13099,7 +13099,7 @@ export interface components {
         ShopifySettings: {
             /** @description `true`: an order leaves by itself once it is paid, or to be paid on delivery. `false`: somebody sends it from the page. */
             automatic: boolean;
-            /** @description The name, in Shopify, of the payment made to the driver (case and accents do not count). Shopify calls its own "Cash on Delivery (COD)"; a merchant may have made another one. */
+            /** @description The name, in Shopify, of the payment made to the driver (case, accents and direction marks do not count). Shopify calls its own "Cash on Delivery (COD)"; a merchant may have made another one. */
             cod_payment_name: string;
             /** @description The least weight of a parcel that holds an article with no weight in Shopify. */
             default_weight_g: number;
