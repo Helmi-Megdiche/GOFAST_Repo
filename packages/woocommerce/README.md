@@ -15,7 +15,7 @@ How it works:
 - What changed on the order while it was on its way (amount, address, canceled) is written in a note: GOFAST has no route to change an order. An
   order canceled at GOFAST can be sent again.
 - Every hour, an order left waiting with no try planned goes back in the queue. After 20 hours the merchant is told instead.
-- Connecting with a key adds the shop's address to the company's webhooks. `POST /wp-json/gofast/v1/events` checks the signature and the age, then
+- Connecting with a key adds the shop's address to the company's webhooks. `POST /wp-json/gofast/v1/events` checks the signature and the age, takes each `webhook-id` once in 10 minutes, then
   takes the status under a lock of the order; an event that looks older than what is known makes the shop read the status again (a proof made with no network comes late).
 - A copy of the shop at another address (staging) is not connected, so it orders nothing. After a move, paste the key again.
 - To get a new signing secret: disconnect, then connect.

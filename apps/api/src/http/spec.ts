@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { Ajv2020, type ValidateFunction } from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import { parse } from "yaml";
+import { type BodyTexts, bodyTexts } from "./clean-body.ts";
 import { UUID_PATTERN } from "./cursor.ts";
 import type { BearerKind } from "./session.ts";
 
@@ -40,6 +41,8 @@ export type Operation = {
   /** Compiled when first read (see `compileValidators`). */
   readonly body: ValidateFunction | null;
   bodyRequired: boolean;
+  /** SEC8: the texts of the body, those a person types (cleaned before the validator) and those that stay as sent. Read when first used. */
+  readonly texts: BodyTexts;
   /**
    * GH-27: set when the body is `multipart/form-data` (and then the only content type). The binary properties are the file parts
    * (read by the multipart parser into `req.uploads`); every other property is a text field, in `req.body` and checked by `body`.
@@ -107,6 +110,7 @@ export function loadOperations(path = bundledSpecPath()): Map<string, Operation>
 export function compileValidators(operations: Map<string, Operation>): void {
   for (const op of operations.values()) {
     void op.body;
+    void op.texts;
     for (const p of op.params) void p.validate;
   }
 }
@@ -152,10 +156,12 @@ function readOperations(path: string): Map<string, Operation> {
   paramAjv.addFormat("uuid", UUID_FORMAT);
   const deref = (p: Json): Json =>
     typeof p.$ref === "string"
-      ? (p.$ref
-          .split("/")
-          .slice(1)
-          .reduce((n: Json, k: string) => n[k], spec) as Json)
+      ? deref(
+          p.$ref
+            .split("/")
+            .slice(1)
+            .reduce((n: Json, k: string) => n[k], spec) as Json,
+        )
       : p;
   const ptr = (...parts: string[]) =>
     "spec#/" + parts.map((p) => p.replaceAll("~", "~0").replaceAll("/", "~1")).join("/");
@@ -210,6 +216,7 @@ function readOperations(path: string): Map<string, Operation> {
             })
           : null,
       );
+      const texts = once(() => bodyTexts(op.operationId, json as Json | undefined, deref));
       ops.set(op.operationId, {
         operationId: op.operationId,
         method: method.toUpperCase(),
@@ -222,6 +229,9 @@ function readOperations(path: string): Map<string, Operation> {
           return body();
         },
         bodyRequired: op.requestBody?.required === true,
+        get texts() {
+          return texts();
+        },
         multipart,
         bearer: bearerKinds((op.security ?? spec.security ?? []) as Json[]),
         partnerKey: ((op.security ?? spec.security ?? []) as Json[]).some((s) => "partnerKey" in s),

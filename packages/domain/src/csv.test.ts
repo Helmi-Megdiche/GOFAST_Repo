@@ -40,6 +40,42 @@ describe("csvCell", () => {
   });
 });
 
+// SEC8: some spreadsheets read the other widths of a sign as the sign.
+describe("SEC8 csvCell: the other forms of = + - @", () => {
+  const FORMS = ["＝", "＋", "－", "＠", "﹦", "﹢", "﹣", "﹫", "⁼", "⁺", "₌", "₊", "⩵"];
+
+  it.each(FORMS)("SEC8: guards a cell that starts with %s and keeps its own text", (sign) => {
+    expect(csvCell(`${sign}1+1`)).toBe(`'${sign}1+1`);
+    expect(csvCell(` \u3000${sign}1`)).toBe(`' \u3000${sign}1`);
+    expect(csvCell(`vu;${sign}1`)).toBe(`"vu;'${sign}1"`);
+    expect(csvCell(`vu, ${sign}1`)).toBe(`vu, '${sign}1`);
+    expect(csvCell(`a${sign}b`)).toBe(`a${sign}b`);
+  });
+
+  it.each(["\t", "\r", "\n"])("SEC8: a cell that starts with %j is guarded", (start) => {
+    expect(csvCell(`${start}１２`)).toBe(`"'${start}１２"`);
+  });
+
+  it.each(["\u200b", "\u2060", "\u200e", "\u202e", "\u2066", "\u061c", "\ufeff", " \u200b "])(
+    "SEC8: a sign behind %j, which shows nothing, is guarded",
+    (hidden) => {
+      for (const sign of ["=", "+", "-", "@", "＝"]) {
+        expect(csvCell(`${hidden}${sign}1`)).toBe(`'${hidden}${sign}1`);
+        expect(csvCell(`vu,${hidden}${sign}1`)).toBe(`vu,${hidden}'${sign}1`);
+      }
+      // A tab counts at the very start only, as without the hidden character.
+      if (hidden.trim() === hidden || hidden === "\ufeff")
+        expect(csvCell(`${hidden}\tx`)).toBe(`"'${hidden}\tx"`);
+      expect(csvCell(`${hidden}abc, ${hidden}d=e`)).toBe(`${hidden}abc, ${hidden}d=e`);
+    },
+  );
+
+  it("SEC8: other compatibility characters are neither guarded nor rewritten", () => {
+    for (const v of ["１２ rue", "ﬁche", "№ 5", "ﷺ", "½ kg", "ﻣﺤﻤﺪ", "é".normalize("NFD")])
+      expect(csvCell(v)).toBe(v);
+  });
+});
+
 describe("csvFile", () => {
   it("starts with the BOM, separates with `;` and ends every row with CRLF, the last one too", () => {
     expect(CSV_BOM).toBe("\uFEFF");

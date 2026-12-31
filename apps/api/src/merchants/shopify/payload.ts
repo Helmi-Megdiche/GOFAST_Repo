@@ -1,6 +1,7 @@
 import type { components } from "@fastgo/contract";
 import { normalizePhone, tunisDayOf, tunisTimeToUtc } from "@fastgo/domain";
 import { fold } from "../../text/fold.ts";
+import { storedText } from "../../text/stored.ts";
 
 export type ShopifySettings = components["schemas"]["ShopifySettings"];
 type PartnerOrderIn = components["schemas"]["PartnerOrderCreate"];
@@ -71,9 +72,8 @@ export function millimes(amount: string): number {
   return Number(m[1]) * 1000 + Number(decimals.slice(0, 3)) + (decimals[3]! >= "5" ? 1 : 0);
 }
 
-/** At most `max` characters, the limits of the API. */
-const cut = (text: string | null | undefined, max = 300): string =>
-  [...(text ?? "").replaceAll("\0", "").trim()].slice(0, max).join("");
+/** A text of the shop as the API stores it, at most `max` characters, the limits of the API. */
+const cut = (text: string | null | undefined, max = 300): string => storedText(text ?? "", max);
 
 /** The next pickup window in the two coming weeks, [start, end] in ms; the rule of `Payload::slot` (WooCommerce). */
 export function slot(
@@ -141,9 +141,12 @@ export function decide(
 
   let cod = 0;
   if (!["PAID", "AUTHORIZED", "PARTIALLY_REFUNDED"].includes(paid)) {
+    // SEC8: a name of which nothing is left (a setting saved before the rule may be one) is the name of nothing.
+    const cash = fold(s.cod_payment_name);
     const toDriver =
+      cash !== "" &&
       (paid === "PENDING" || paid === "PARTIALLY_PAID") &&
-      order.paymentGatewayNames.some((n) => fold(n) === fold(s.cod_payment_name));
+      order.paymentGatewayNames.some((n) => fold(n) === cash);
     if (!toDriver) return waiting("notPaid");
     const left = order.totalOutstandingSet.shopMoney;
     if (left.currencyCode !== "TND") return refused("codCurrency");

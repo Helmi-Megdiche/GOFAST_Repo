@@ -164,7 +164,7 @@ StaffAlertKind:
     (R302, LIV-11, PROVISIONAL (XC5): a driver said they cannot work on one or more of the next 14 days; the alert names the driver, the days are on their page) and `parcelsToRecover` (R407, PROVISIONAL (WA5): a driver who disappeared still has
     parcels; the alert names the driver, the parcels are in the tab `to_recover` of A08)
     and `pickupToCheck` (R407, PROVISIONAL (WA5): that driver had arrived at a pickup and never finished it; the sender is asked whether parcels or cash were taken; the alert names the order). Operations too: `emailsHeld` (R904, PROVISIONAL (CLX4): e-mails are waiting
-    because the day's sending limit is reached, or the provider refuses to send or is down; one alert a day for each reason, with no order and no driver)
+    because the day's sending limit is reached, or the provider refuses to send or is down; one alert a day for each reason, with no order and no driver),
     `smsHeld` (R904, PROVISIONAL (ZA8): SMS are waiting because the day's sending limit or their share of it is reached, or the provider refuses to send or is
     down; the same rule of one alert a day for each reason)
     and `accountCodesHeld` (R904, PROVISIONAL (SEC1): SMS codes for existing accounts are waiting because the day's sending limit, ours or the provider's, is

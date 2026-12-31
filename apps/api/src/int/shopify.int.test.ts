@@ -633,6 +633,13 @@ describe("PRO-08 the Shopify app", () => {
     expect(await row(1008)).toMatchObject({ state: "skipped", reason: "canceledInShop" });
   });
 
+  it("SEC8 PRO-08: the name of a shop's order is kept clean", async () => {
+    shopOrder(1040, { name: `\u202e#1040${"\u0301".repeat(6)}\0${"\u0301".repeat(6)}\u200f` });
+    await arrive(1040);
+    await pass();
+    expect((await row(1040)).name).toBe(`#1040${"\u0301".repeat(8)}`);
+  });
+
   it("PRO-08 erases a kept request once it can no longer be sent again", async () => {
     shopOrder(1023);
     await arrive(1023);

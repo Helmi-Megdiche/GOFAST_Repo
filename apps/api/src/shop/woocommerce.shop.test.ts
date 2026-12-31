@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { createHmac } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import https from "node:https";
 import type { AddressInfo } from "node:net";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
@@ -328,7 +328,7 @@ async function tell() {
   expect(left, "every event was received by the shop").toEqual([]);
 }
 const signed = (body: string, over: { secret?: string; at?: number; id?: string } = {}) => {
-  const id = over.id ?? "evt_test";
+  const id = over.id ?? randomUUID();
   const at = String(over.at ?? Math.floor(Date.now() / 1000));
   const key = Buffer.from((over.secret ?? "").replace("whsec_", ""), "base64");
   const signature = createHmac("sha256", key).update(`${id}.${at}.${body}`).digest("base64");
@@ -691,6 +691,64 @@ describe("PRO-08 a WooCommerce shop", () => {
     // an order of the company made elsewhere is received and left alone
     const other = transit.replace(order.id, "00000000-0000-4000-8000-000000000000");
     expect(await post(other, signed(other, { secret }))).toBe(200);
+  });
+
+  it("SEC8 PRO-08: an event is taken once; one that could not be taken is taken when it comes again", async () => {
+    const id = await buy();
+    await shop.runQueue();
+    await tell();
+    const order = await inShop(id);
+    const secret = await secretInShop();
+    const body = (type: string, more = {}) =>
+      JSON.stringify({
+        type,
+        timestamp: new Date().toISOString(),
+        data: { order_id: order.id, ...more },
+      });
+    const post = async (text: string, headers: Record<string, string>) => {
+      const r = await shop.request("POST", EVENTS, headers, text);
+      return [r.status, JSON.parse(r.body).taken];
+    };
+
+    const weighed = body("order.weight_price_changed");
+    const headers = signed(weighed, { secret });
+    expect(await post(weighed, headers)).toEqual([200, true]);
+    shop.calls.length = 0;
+    await shop.runQueue();
+    expect(shop.calls.length).toBeGreaterThan(0);
+    shop.calls.length = 0;
+    expect(await post(weighed, headers)).toEqual([200, false]);
+    // The id counts, whatever the time it is signed at.
+    const id2 = headers["webhook-id"];
+    const later = Math.floor(Date.now() / 1000) + 1;
+    expect(await post(weighed, signed(weighed, { secret, id: id2, at: later }))).toEqual([
+      200,
+      false,
+    ]);
+    await shop.runQueue();
+    expect(shop.calls).toEqual([]);
+    // Another event of the same content is another event.
+    expect(await post(weighed, signed(weighed, { secret }))).toEqual([200, true]);
+    // It is remembered for 10 minutes.
+    const left = Number(
+      await shop.php(
+        `echo (int) get_option('_transient_timeout_gofast_event_' . md5('${id2}')) - time();`,
+      ),
+    );
+    expect(left).toBeGreaterThan(500);
+    expect(left).toBeLessThanOrEqual(600);
+
+    // The order is busy: 503, and the same delivery is taken once it is free.
+    const transit = body("order.status_changed", { status: "in_transit" });
+    const again = signed(transit, { secret });
+    const held = shop.php(
+      `global $wpdb; $wpdb->get_var("SELECT GET_LOCK('gofast_" . substr(md5(DB_NAME . $wpdb->prefix), 0, 12) . "_${id}', 5)"); sleep(12); echo 'free';`,
+    );
+    await new Promise((r) => setTimeout(r, 4_000));
+    expect(await post(transit, again)).toEqual([503, false]);
+    expect(await held).toBe("free");
+    expect(await post(transit, again)).toEqual([200, true]);
+    expect((await inShop(id)).gofast).toBe("in_transit");
   });
 
   it("PRO-08: a delivery made with no network comes late, and is not lost after a status read by hand", async () => {

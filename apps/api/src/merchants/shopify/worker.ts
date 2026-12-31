@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { type Db, pgCode } from "../../db/index.ts";
 import { recordJobError } from "../../errors/app-errors.ts";
 import { ApiError } from "../../http/errors.ts";
+import { storedText } from "../../text/stored.ts";
 import type { PartnerOrderOut, PartnerOrdersService } from "../partner/partner-orders.service.ts";
 import { type ShopifyClient, ShopifyError } from "./client.ts";
 import { decide, DELIVERED_BY_US, type ShopifyOrderData } from "./payload.ts";
@@ -232,7 +233,7 @@ export function shopifyRunner(d: ShopifyWorkerDeps) {
           return stop(row, "refused", "shopifyAccess");
         throw error;
       }
-      name = order?.name.replaceAll("\0", "") ?? name;
+      if (order) name = storedText(order.name, 300);
       const decision = decide(order, {
         settings: shop.settings,
         asked: row.asked,

@@ -9,6 +9,7 @@ import type { Actor } from "../../http/session.ts";
 import type { Pin } from "../../me/me.repo.ts";
 import type { OrderCreate, OrdersService } from "../../orders/orders.service.ts";
 import { PROVISIONAL } from "../../provisional.ts";
+import { storedText } from "../../text/stored.ts";
 import type {
   AnnouncedFees,
   AppliedSurchargeOut,
@@ -157,15 +158,7 @@ function importIdOf(scope: string, fields: ImportFields, sha256: string): string
 }
 
 /** A cell as the report keeps it: what the database can hold, cut to 300 characters. */
-const kept = (cell: string, max = 300): string | null =>
-  Array.from(
-    cell
-      .replaceAll("\u0000", "")
-      .trim()
-      .slice(0, 2 * max),
-  )
-    .slice(0, max)
-    .join("") || null;
+const kept = (cell: string, max = 300): string | null => storedText(cell, max) || null;
 
 /** Refusals of the whole file, said on the lines that it leaves without an order. */
 const ofOrder = (fields: FieldError[]): FieldError[] =>

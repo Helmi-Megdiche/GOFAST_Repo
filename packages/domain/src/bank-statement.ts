@@ -2,6 +2,7 @@
 // API decides with them. `row` numbers are 1-based rows of the file as parsed: a line break inside quotes adds no row, an empty
 // line is a row. All limits are PROVISIONAL.
 import { toLatinDigits } from "./digits";
+import { cleanFreeText } from "./free-text";
 
 export const BANK_LIMITS = {
   /** Characters of the text sent. */
@@ -208,9 +209,9 @@ export function parseBankAmount(cell: string, decimal: BankDecimal): number | nu
   return (parentheses || sign === "-") && millimes !== 0 ? -millimes : millimes;
 }
 
-/** Control characters and lone surrogates out, spaces collapsed, cut by characters (never in the middle of one). */
+/** Control characters, lone surrogates and direction controls out (SEC8), spaces collapsed, cut by characters (never in the middle of one). */
 function clean(cell: string, max: number): string {
-  const text = cell
+  const text = cleanFreeText(cell)
     .replace(/[\p{Cc}\p{Cs}]/gu, " ")
     .replace(/\s+/g, " ")
     .trim();

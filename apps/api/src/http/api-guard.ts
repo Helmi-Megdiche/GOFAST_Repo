@@ -8,6 +8,7 @@ import {
 import { Reflector } from "@nestjs/core";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { CSRF_OPTIONS, type CsrfOptions } from "../auth/csrf.ts";
+import { cleanBody } from "./clean-body.ts";
 import { type StaffAccess, staffMayEnter, staffRefused } from "./door.ts";
 import { ApiError, type FieldError } from "./errors.ts";
 import { OPERATION } from "./operation.ts";
@@ -173,6 +174,8 @@ export class ApiGuard implements CanActivate {
         );
     }
     if (op.body) {
+      // SEC8: first, so that a text with nothing left is refused like an empty one, and the handler and the replay read one body.
+      cleanBody(req.body, op.texts);
       if (req.body === undefined || req.body === null) {
         if (op.bodyRequired) fields.push({ name: "body", reason: "required" });
       } else if (op.multipart && req.uploads === undefined) {

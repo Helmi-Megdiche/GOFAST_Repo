@@ -16,6 +16,9 @@ final class Webhook {
 	const ROUTE           = '/events';
 	const MAX_AGE         = 300;
 	const MAX_BYTES       = 65536;
+	/** PROVISIONAL: how long the id of an event is remembered, in seconds. Twice the window its signature is good for. */
+	const REMEMBER = 600;
+	const SEEN     = 'gofast_event_';
 
 	/** Registers the hooks. */
 	public static function hooks() {
@@ -66,12 +69,32 @@ final class Webhook {
 	}
 
 	/**
-	 * Takes one event. Any 2xx says it was received; another answer makes GOFAST send it again.
+	 * Takes one event, once: its id is remembered, and a second delivery of the same id is answered 200 with nothing done. An event
+	 * that could not be taken is not remembered, because GOFAST sends it again under the same id.
 	 *
 	 * @param \WP_REST_Request $request A signed request.
 	 * @return \WP_REST_Response
 	 */
 	public static function receive( \WP_REST_Request $request ) {
+		// Hashed: the name of a transient has a limited length.
+		$seen = self::SEEN . md5( (string) $request->get_header( 'webhook-id' ) );
+		if ( false !== get_transient( $seen ) ) {
+			return new \WP_REST_Response( array( 'taken' => false ), 200 );
+		}
+		$response = self::take( $request );
+		if ( 200 === $response->get_status() ) {
+			set_transient( $seen, 1, self::REMEMBER );
+		}
+		return $response;
+	}
+
+	/**
+	 * Does what an event asks. Any 2xx says it was received; another answer makes GOFAST send it again.
+	 *
+	 * @param \WP_REST_Request $request A signed request.
+	 * @return \WP_REST_Response
+	 */
+	private static function take( \WP_REST_Request $request ) {
 		$event   = json_decode( $request->get_body(), true );
 		$data    = is_array( $event ) && isset( $event['data'] ) && is_array( $event['data'] ) ? $event['data'] : array();
 		$at      = is_array( $event ) ? self::micros( $event['timestamp'] ?? null ) : 0;

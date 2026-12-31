@@ -26,6 +26,7 @@ export * from "./driver/offline-code";
 export * from "./driver/performance";
 export * from "./driver/pin";
 export * from "./fleet";
+export * from "./free-text";
 export * from "./purchases";
 export * from "./hash";
 export * from "./limits";

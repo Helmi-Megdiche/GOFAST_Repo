@@ -84,14 +84,16 @@ export class DailyCap<Kind extends string> {
       if (error instanceof ProviderRefusal && error.reason !== "busy") {
         this.pause(refusedMs);
         this.quotaPause = error.reason === "quota";
-        // SEC1: a used-up quota holds the kinds of `reserve` like our own limit does. `refused`, and `down` below, keep one alert a day for
-        // all kinds: nothing leaves at all then, so there is nothing to tell apart.
-        await this.alert(this.quotaPause ? this.fullReason(kind) : error.reason);
+        // SEC1: a used-up quota holds every kind, so `quota` is always told: the tries of the kinds of `reserve` may renew the pause so
+        // often that no other kind ever meets the refusal itself. Those kinds then have their own alert as well. `refused`, and `down`
+        // below, keep one alert a day for all kinds: nothing leaves at all then, so there is nothing to tell apart.
+        await this.alert(error.reason);
+        await this.reserveAlert(kind);
       } else if (error instanceof ProviderRefusal || !(error instanceof NotSentError)) {
-        this.quotaPause = false;
-        // the failures of one moment, or a code tried during the pause, make it no longer
+        // the failures of one moment, or a code tried during the pause, make it no longer; nor do they change its reason
         if (startedAt < this.pausedUntil) this.pause(firstMs, true);
         else {
+          this.quotaPause = false;
           const ms = Math.min(firstMs * 2 ** this.failures++, maxMs);
           this.pause(ms);
           if (ms === maxMs) await this.alert("down");
@@ -196,7 +198,7 @@ export class DailyCap<Kind extends string> {
     return this.rules.reserve?.for.includes(kind) ? "accountCodes" : "quota";
   }
 
-  /** A send of a kind of `reserve` that the provider's used-up quota holds without a try. */
+  /** A send of a kind of `reserve` that the provider's used-up quota holds, refused by it or not tried during the pause. */
   private async reserveAlert(kind: Kind): Promise<void> {
     if (this.quotaPause && this.rules.reserve?.for.includes(kind)) await this.alert("accountCodes");
   }

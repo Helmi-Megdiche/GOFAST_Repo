@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
-import { formatPhone, MAX_ATTACHMENT_BYTES } from "@fastgo/domain";
+import { formatPhone, MAX_ATTACHMENT_BYTES, MAX_DRIVER_APPLICATION_BYTES } from "@fastgo/domain";
 import { Alert, Button, Card, Field, Icon, Input, Ltr, Select } from "@fastgo/ui";
 import { Confirmation } from "@/components/confirmation";
 import { CaptchaAltcha } from "@/components/contact/captcha-altcha";
@@ -381,7 +381,10 @@ export function DriverForm() {
       </div>
       <div className="-mt-2 flex flex-col gap-1">
         <p className="text-2xs text-muted">
-          {t("form.documentsHint", { size: MAX_ATTACHMENT_BYTES / (1024 * 1024) })}
+          {t("form.documentsHint", {
+            size: MAX_ATTACHMENT_BYTES / (1024 * 1024),
+            total: MAX_DRIVER_APPLICATION_BYTES / (1024 * 1024),
+          })}
         </p>
         <p className="text-2xs">
           <Link href="/legal/confidentialite" className="text-ink underline">

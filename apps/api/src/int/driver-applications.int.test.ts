@@ -5,7 +5,7 @@ import { DRIVER_APPLICATION_KINDS, MAX_ATTACHMENT_BYTES } from "@fastgo/domain";
 import { Logger } from "@nestjs/common";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import pg from "pg";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { parse } from "yaml";
 import { createApp } from "../app.ts";
 import { createRedis, type Redis } from "../auth/redis.ts";
@@ -22,7 +22,7 @@ import { MemoryFileStore } from "../files/file-store.ts";
 import { SAMPLES } from "../files/samples.ts";
 import { EICAR, FakeScanner } from "../files/scan.ts";
 import { bundledSpecPath } from "../http/spec.ts";
-import { runProofFileErasure } from "../orders/proof-erasure.ts";
+import { runDriverApplicationErasure, runProofFileErasure } from "../orders/proof-erasure.ts";
 import { mergeOptions } from "../pricing/wiring.ts";
 import { PROVISIONAL } from "../provisional.ts";
 import { loseCommitAnswer } from "./flaky-store.ts";
@@ -282,6 +282,9 @@ describe("the lists agree", () => {
     );
     expect(src).toContain(
       `v_app.stored_uploads >= ${PROVISIONAL.driverApplicationMaxStoredUploads}`,
+    );
+    expect(src).toContain(
+      `v_held + coalesce(p_size, 0) > ${PROVISIONAL.driverApplicationMaxStoredBytes}`,
     );
   });
 });
@@ -652,6 +655,83 @@ describe("the files", () => {
   });
 });
 
+// SEC8: one file per paper, 30 MB in all for the files an application holds now.
+describe("SEC8 what one application may store", () => {
+  const FULL = 5 * 1024 * 1024;
+  const KINDS = DRIVER_APPLICATION_KINDS;
+  const row = (token: string) =>
+    one(
+      `select a.stored_uploads, count(f.file_id)::int as files, coalesce(sum(x.size_bytes), 0)::int as bytes
+         from core.driver_applications a
+         left join core.driver_application_files f on f.application_id = a.id
+         left join core.files x on x.id = f.file_id
+        where a.token_hash = $1 group by a.id`,
+      [createHash("sha256").update(token).digest("hex")],
+    );
+
+  it("SEC8 FE-05: a paper sent again replaces the file of its kind: one file each, and the old one waits for the erasing pass", async () => {
+    const token = await startToken();
+    const waiting = await queued();
+    for (const [kind, size] of [
+      ["cin", 2_000],
+      ["cin", 2_500],
+      ["licence", 3_000],
+    ] as const)
+      expect((await upload(token, kind, [png(size)])).statusCode).toBe(201);
+    expect(await row(token)).toEqual({ stored_uploads: 3, files: 2, bytes: 5_500 });
+    expect(await queued()).toBe(waiting + 1);
+  });
+
+  it("SEC8 FE-05: six papers of 5 MB fit, each one can be replaced, and the application is sent", async () => {
+    const token = await startToken();
+    for (const kind of [...KINDS, ...KINDS])
+      expect((await upload(token, kind, [png(FULL)])).statusCode, kind).toBe(201);
+    expect(PROVISIONAL.driverApplicationMaxStoredBytes).toBe(30 * 1024 * 1024);
+    expect(await row(token)).toEqual({ stored_uploads: 12, files: 6, bytes: 30 * 1024 * 1024 });
+    expect((await send(token, { phone: phone() })).statusCode).toBe(201);
+  });
+
+  it("SEC8 FE-05: a file over the total is refused before the scan and stores nothing; the one it replaces does not count", async () => {
+    const token = await startToken();
+    for (const kind of ["cin", "licence"]) expect((await upload(token, kind)).statusCode).toBe(201);
+    // Six papers of 5 MB are the total itself, so the stored size of one is made bigger here, without the check of one file.
+    await q("alter table core.files drop constraint files_size_bytes_check");
+    onTestFinished(async () => {
+      await q("update core.files set size_bytes = 5242880 where size_bytes > 5242880");
+      await q(
+        "alter table core.files add constraint files_size_bytes_check check (size_bytes between 1 and 5242880)",
+      );
+    });
+    await q(
+      `update core.files set size_bytes = $2 where id =
+         (select f.file_id from core.driver_application_files f join core.driver_applications a on a.id = f.application_id
+           where a.token_hash = $1 and f.kind = 'cin')`,
+      [
+        createHash("sha256").update(token).digest("hex"),
+        PROVISIONAL.driverApplicationMaxStoredBytes - 4_000,
+      ],
+    );
+    const before = files.objects.size;
+    const scan = vi.spyOn(scanner, "scan");
+    try {
+      expect(errorOf(await upload(token, "licence", [png(4_001)]))).toEqual([
+        422,
+        "RULE_REFUSED",
+        field("file", "tooManyUploads"),
+      ]);
+      expect(scan).not.toHaveBeenCalled();
+    } finally {
+      scan.mockRestore();
+    }
+    expect(files.objects.size).toBe(before);
+    // Exactly the total, with the first licence gone.
+    expect((await upload(token, "licence", [png(4_000)])).statusCode).toBe(201);
+    // A lighter file in place of the heavy one makes room again.
+    expect((await upload(token, "cin", [png(FULL)])).statusCode).toBe(201);
+    expect((await upload(token, "insurance", [png(FULL)])).statusCode).toBe(201);
+  });
+});
+
 // #502: the last upload RECEIVED wins, however long the scan of an earlier one takes.
 describe("#502: two uploads of one kind", () => {
   /** Holds the scan of exactly these bytes until `release()`; `reached` resolves when the scan has begun. */
@@ -844,10 +924,11 @@ describe("captcha, limits and expiry", () => {
     expect(errorOf(await start(undefined, once))).toEqual(refused);
   });
 
-  it("FE-05: 10 starts and 30 sends an hour per IP, and a limited start does not spend the captcha", async () => {
+  it("SEC8 FE-05: 10 starts in 24 hours and 30 sends an hour per IP, and a limited start does not spend the captcha", async () => {
     const ip = "10.3.0.1";
     for (let i = 0; i < PROVISIONAL.driverApplicationStartsPerIp.limit; i += 1)
       expect((await start(ip)).statusCode).toBe(201);
+    expect(PROVISIONAL.driverApplicationStartsPerIp).toEqual({ limit: 10, windowMs: 86_400_000 });
     const kept = answer();
     const over = await start(ip, kept);
     expect(over.statusCode).toBe(429);
@@ -859,9 +940,10 @@ describe("captcha, limits and expiry", () => {
     expect((await send("unknown-token", {}, sendIp)).statusCode).toBe(429);
   });
 
-  it("FE-05: the token ends 24 hours after the start, for a document and for the sending", async () => {
+  it("SEC8 FE-05: the token ends 2 hours after the start, for a document and for the sending", async () => {
     const token = await filled();
     const started = clock.now;
+    expect(UPLOAD_TOKEN_MS).toBe(2 * 60 * 60_000);
     clock.now = started + UPLOAD_TOKEN_MS - 60_000;
     expect((await upload(token, "cin")).statusCode).toBe(201);
     clock.now = started + UPLOAD_TOKEN_MS;
@@ -870,6 +952,21 @@ describe("captcha, limits and expiry", () => {
     expect(errorOf(await send(token))).toEqual(gone);
     expect(errorOf(await upload("no-such-token", "cin"))).toEqual(gone);
     expect(errorOf(await send("no-such-token"))).toEqual(gone);
+  });
+
+  it("SEC8 FE-05: a name is stored clean, and one with nothing left is refused", async () => {
+    const token = await filled();
+    expect((await send(token, { full_name: "\u202e\u200f" })).statusCode).toBe(400);
+    const r = await send(token, {
+      full_name: `\u202eأَمَل Té${"\u0301".repeat(20)}st`,
+      phone: phone(),
+    });
+    expect(r.statusCode, r.body).toBe(201);
+    const { full_name } = await one(
+      "select full_name from core.driver_applications where reference = $1",
+      [r.json().reference],
+    );
+    expect(full_name).toBe(`أَمَل Té${"\u0301".repeat(8)}st`);
   });
 
   it("FE-05: a blank or NUL name is refused before anything", async () => {
@@ -1223,7 +1320,7 @@ describe("erasure and privacy", () => {
     expect((await accept(staff, accepted.id)).statusCode).toBe(200);
 
     const cases = [
-      [draft, "started_at", "23 hours 59 minutes", "24 hours 1 minute"],
+      [draft, "started_at", "1 hour 59 minutes", "2 hours 1 minute"],
       [refused.id, "decided_at", "29 days 23 hours", "30 days 1 hour"],
       [received.id, "submitted_at", "89 days 23 hours", "90 days 1 hour"],
     ] as const;
@@ -1279,6 +1376,28 @@ describe("erasure and privacy", () => {
     // The scan sees what is there (RV-12).
     expect(await found("Voisin Test")).toContain("core.driver_applications.full_name");
   }, 120_000);
+
+  it("SEC8 BO-11: the frequent pass erases a draft of 2 hours with its files and the replaced ones, and nothing sent", async () => {
+    const token = await filled(["cin", "licence"]);
+    const id = await draftOf(token);
+    const [replaced] = await keysOf(id);
+    const kept = await sent();
+    const keptKeys = await keysOf(kept.id);
+    await upload(token, "cin", [png(2_400)]);
+    await upload(token, "licence", [png(2_400)]);
+    await runDriverApplicationErasure(workerDb, files);
+    expect(await exists(id)).toBe(true);
+    // A replaced file does not wait for the daily pass either.
+    expect(files.objects.has(replaced!)).toBe(false);
+    const keys = await keysOf(id);
+    expect(keys.every((k) => files.objects.has(k))).toBe(true);
+    await age(id, "started_at", "2 hours 1 minute");
+    await runDriverApplicationErasure(workerDb, files);
+    expect(await exists(id)).toBe(false);
+    expect(keys.filter((k) => files.objects.has(k))).toEqual([]);
+    expect(await exists(kept.id)).toBe(true);
+    expect(keptKeys.every((k) => files.objects.has(k))).toBe(true);
+  });
 
   it("BO-11: no name, phone, token, reason or IP reaches a log", async () => {
     const spies = (["log", "warn", "error", "debug", "verbose"] as const).map((level) =>

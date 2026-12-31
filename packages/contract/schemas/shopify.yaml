@@ -60,7 +60,7 @@ ShopifySettings:
       maxLength: 100
       pattern: '\S'
       description: >-
-        The name, in Shopify, of the payment made to the driver (case and accents do not count). Shopify calls its own "Cash on Delivery (COD)"; a merchant may have made
+        The name, in Shopify, of the payment made to the driver (case, accents and direction marks do not count). Shopify calls its own "Cash on Delivery (COD)"; a merchant may have made
         another one.
     notify_customer:
       type: boolean

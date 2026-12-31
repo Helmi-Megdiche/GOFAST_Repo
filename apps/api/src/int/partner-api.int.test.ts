@@ -915,6 +915,9 @@ describe("PRO-07 the shop's reference and the tracking page (QA5)", () => {
       const rest = await list(`reference=CMD%201001&limit=1&cursor=${first.next_cursor}`);
       expect([...first.items, ...rest.items]).toEqual([made[1], made[0]]);
       expect(rest.next_cursor).toBeNull();
+      // SEC8: a reference is stored without direction controls, and looked for without them.
+      const marked = await list("reference=%E2%80%8FCMD%201001&limit=1");
+      expect(marked).toEqual(first);
       for (const none of ["cmd%201001", "CMD", "CMD%201003"])
         expect((await list(`reference=${none}`)).items, none).toEqual([]);
       // another company with the same reference sees nothing of this one
