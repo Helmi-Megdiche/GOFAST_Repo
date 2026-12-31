@@ -58,6 +58,8 @@ type Fake = {
 const orders = new Map<string, Fake>();
 const made: { name: string; variables: any }[] = [];
 let listed: string[] = [];
+/** The list of orders never ends. */
+let endless = false;
 /** While set, Shopify does not answer the read of an order. */
 let held: Promise<void> | null = null;
 
@@ -120,7 +122,7 @@ function answer(name: string, v: any): unknown {
     return {
       orders: {
         nodes: listed.map((n) => ({ legacyResourceId: n, updatedAt: now().toISOString() })),
-        pageInfo: { hasNextPage: false, endCursor: null },
+        pageInfo: { hasNextPage: endless, endCursor: endless ? "next" : null },
       },
     };
   if (name === "FastgoFulfillments") {
@@ -721,6 +723,22 @@ describe("PRO-08 the Shopify app", () => {
     const next = (await page("GET", `/orders?limit=2&cursor=${first.next_cursor}`)).json();
     expect(next.items.map((o: any) => o.id)).not.toContain(first.items[0].id);
     expect((await page("GET", "/orders?cursor=zzz")).statusCode).toBe(400);
+  });
+
+  it("PRO-08 goes on from the last order seen when a look stops before the end", async () => {
+    const looks = () => made.filter((m) => m.name === "FastgoNewOrders");
+    listed = ["1009"];
+    endless = true;
+    later(3601);
+    const seen = now().toISOString();
+    made.length = 0;
+    await pass();
+    expect(looks()).toHaveLength(20);
+    listed = [];
+    endless = false;
+    later(3601);
+    await pass();
+    expect(looks().at(-1)!.variables.query).toContain(`updated_at:>='${seen}'`);
   });
 
   it("PRO-08 finds the orders placed between a revoked key and the next one of the company", async () => {

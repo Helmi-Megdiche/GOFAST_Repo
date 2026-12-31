@@ -364,7 +364,9 @@ export function shopifyRunner(d: ShopifyWorkerDeps) {
         read = at.toISOString();
         break;
       }
-      read = orders.nodes.at(-1)?.updatedAt ?? read;
+      // Not at the end: the next look starts at the last order seen, so what it takes off (an hour) is added here.
+      const last = orders.nodes.at(-1)?.updatedAt;
+      if (last) read = new Date(Date.parse(last) + 3_600_000).toISOString();
       after = orders.pageInfo.endCursor;
     }
     if (read === null) return;

@@ -109,6 +109,7 @@ type Order {
   fulfillmentOrders(after: String, before: String, displayable: Boolean, first: Int, last: Int, query: String, reverse: Boolean): FulfillmentOrderConnection!
   fulfillments(first: Int, query: String): [Fulfillment!]!
   legacyResourceId: UnsignedInt64!
+  updatedAt: DateTime!
   lineItems(after: String, before: String, first: Int, last: Int, reverse: Boolean): LineItemConnection!
   name: String!
   note: String
