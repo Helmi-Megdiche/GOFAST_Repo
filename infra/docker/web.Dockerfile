@@ -4,7 +4,7 @@
 # (build once, tag = SHA). So only a value that is identical in every environment may be NEXT_PUBLIC_
 # (the site address of production, the API_DOMAINS code switch). Anything that differs per environment
 # stays a server-side runtime variable, never NEXT_PUBLIC_.
-ARG NODE_IMAGE=node:24-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54
+ARG NODE_IMAGE=node:24-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
 
 FROM ${NODE_IMAGE} AS build
 RUN npm install -g corepack@latest && corepack enable
@@ -27,6 +27,8 @@ RUN pnpm install --frozen-lockfile --filter "@fastgo/web..." && pnpm --filter @f
 RUN node packages/ui/scripts/move-sourcemaps.mjs /sourcemaps apps/web/.next/static apps/web/.next/server apps/web/.next/standalone/apps/web/.next/server
 
 FROM ${NODE_IMAGE} AS run
+# The server needs `node` only: no package manager stays in the image (npm, corepack and yarn come with the base).
+RUN rm -rf /usr/local/lib/node_modules /opt/yarn-* /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
 COPY --from=build /app/apps/web/.next/standalone ./
