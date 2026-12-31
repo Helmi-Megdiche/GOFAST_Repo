@@ -10,18 +10,25 @@ import { codeText, type SmsKind, type SmsSender } from "./sms.ts";
 export const SMS_TOPIC = "sms.code";
 
 /**
- * SEC1: the codes that are not only for the holder of an account, and what they count as. A sign-up, a guest order and the Google phone step
- * count so whatever the phone is; the two others (`UNLESS_KNOWN`) only when it has no account. Any other code goes to the holder of an
- * account or of an open driver registration.
+ * SEC1: what each code counts as. `code` (the reserve) goes to the holder of an account or of an open driver registration. A sign-up, a guest
+ * order and the Google phone step never do, whatever the phone is. For `unlessKnown`, only when the phone has no account.
+ * Every purpose is listed: a new one does not compile until it has its place. `emailConfirm` is not an SMS.
  */
-const NOT_FOR_ACCOUNTS: Partial<Record<string, SmsKind>> = {
+const COUNTS_AS: Record<Exclude<Purpose, "emailConfirm">, SmsKind | { unlessKnown: SmsKind }> = {
   signUp: "newPhoneCode",
   order: "newPhoneCode",
   googlePhone: "newPhoneCode",
-  appSignIn: "newPhoneCode",
-  customerPhone: "callerCode",
-} satisfies Partial<Record<Purpose, SmsKind>>;
-const UNLESS_KNOWN: ReadonlySet<string> = new Set<Purpose>(["appSignIn", "customerPhone"]);
+  appSignIn: { unlessKnown: "newPhoneCode" },
+  customerPhone: { unlessKnown: "callerCode" },
+  reset: "code",
+  googleLink: "code",
+  driverRegistration: "code",
+};
+/** A purpose that is missing or not in the list never uses the reserve. */
+const countsAs = (purpose: string | undefined) =>
+  purpose !== undefined && Object.hasOwn(COUNTS_AS, purpose)
+    ? COUNTS_AS[purpose as keyof typeof COUNTS_AS]
+    : "newPhoneCode";
 
 const logger = new Logger("worker");
 
@@ -59,8 +66,9 @@ export async function runSmsOutbox(
         ).rows[0]?.stale === true,
     );
     if (stale) return null;
-    let kind = NOT_FOR_ACCOUNTS[purpose ?? ""] ?? "code";
-    if (UNLESS_KNOWN.has(purpose ?? "")) {
+    const as = countsAs(purpose);
+    let kind = typeof as === "string" ? as : as.unlessKnown;
+    if (typeof as !== "string") {
       // Read here and not by the route, whose answer and time must not depend on it.
       const known = await db.withWorker(
         async (own) =>

@@ -124,7 +124,7 @@ describe("SEC1 R102: a body is read as UTF-8 JSON only", () => {
     expect(ran).toEqual([]);
   });
 
-  it("SEC1: an unknown route is 404 whatever the body", async () => {
+  it("SEC1: an unknown route is 404 whatever the type of the body", async () => {
     for (const [type, payload] of [
       ["application/x-www-form-urlencoded", "a=1"],
       ["text/plain", "a"],
