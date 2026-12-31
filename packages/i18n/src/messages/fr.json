@@ -5835,7 +5835,14 @@
         "settingChangeWithdrawn": "Changement de paramètre retiré",
         "cashDeclaredForDriver": "Espèces déclarées à la place du livreur",
         "cashClosedUnconfirmed": "Caisse fermée sans confirmation du livreur",
-        "parcel_recovered": "Colis récupéré"
+        "parcel_recovered": "Colis récupéré",
+        "account_app_created": "Compte créé dans l'application",
+        "signin_app": "Connexion dans l'application",
+        "contact_fileRefused": "Fichier d'un message de contact refusé",
+        "weightPriceAsked": "Nouveau prix demandé après pesée",
+        "weightPriceAccepted": "Nouveau prix après pesée accepté",
+        "weightPriceRefused": "Nouveau prix après pesée refusé",
+        "weightPriceLowered": "Prix baissé après pesée"
       },
       "entities": {
         "account": "Compte",

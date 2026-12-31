@@ -1,10 +1,11 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { createApiClient } from "./api";
 import {
   ACTION_KEYS,
   ENTITY_KEYS,
+  keyOfCode,
   auditCsv,
   auditFileName,
   auditQuery,
@@ -513,5 +514,85 @@ describe("FIN-01 the billing address of a company in the log", () => {
         expect(catalog(locale).fields[field], `${locale} ${field}`).toBeTruthy();
       expect(catalog(locale).roles.merchant, locale).toBeTruthy();
     }
+  });
+});
+
+/** The arguments of a call or of a list, from just after its opening bracket: split at the top commas. */
+const argumentsAt = (source: string, from: number): string[] => {
+  const out: string[] = [];
+  let depth = 0;
+  let quoted = false;
+  let current = "";
+  for (const c of source.slice(from)) {
+    if (quoted) quoted = c !== "'";
+    else if (c === "'") quoted = true;
+    else if ("([{".includes(c)) depth += 1;
+    else if (")]}".includes(c)) {
+      if (depth === 0) break;
+      depth -= 1;
+    } else if (c === "," && depth === 0) {
+      out.push(current.trim());
+      current = "";
+      continue;
+    } else if (c === ";" && depth === 0) break;
+    current += c;
+  }
+  return [...out, current.trim()];
+};
+
+/** The codes an expression can give: the results of a `case`, else its literals. */
+const literals = (expression: string): string[] =>
+  [
+    // A value compared with is not a value written.
+    ...expression
+      .replace(/[!=]==?\s*["'][^"']*["']/g, "")
+      .matchAll(
+        /\bcase\b/i.test(expression) ? /(?:then|else)\s+'([^']+)'/gi : /['"]([A-Za-z][\w.]*)['"]/g,
+      ),
+  ].map((m) => m[1]!);
+
+/** Every action the API's migrations and sources can write in the audit log. */
+function writtenActions(): Set<string> {
+  const api = path.resolve(import.meta.dirname, "../../../api");
+  const sources = ["migrations", "src"].flatMap((folder) =>
+    readdirSync(path.join(api, folder), { recursive: true, encoding: "utf8" })
+      .filter((f) => /\.(sql|ts)$/.test(f) && !/\.test\.ts$|(^|\/)int\//.test(f))
+      .map((f) => readFileSync(path.join(api, folder, f), "utf8")),
+  );
+  const found = new Set<string>();
+  for (const source of sources) {
+    // The rows written directly: the value at the place of the `action` column.
+    for (const insert of source.matchAll(/insert\s+into\s+gestion\.audit_events\s*\(/g)) {
+      const start = insert.index + insert[0].length;
+      const column = argumentsAt(source, start).indexOf("action");
+      const rest = source.slice(source.indexOf(")", start) + 1);
+      const values = /^\s*(values\s*\(|select\s+)/.exec(rest);
+      if (column < 0 || !values) continue;
+      for (const code of literals(argumentsAt(rest, values[0].length)[column] ?? ""))
+        found.add(code);
+    }
+    // The rows written through a helper (`core.round_audit('roundCreated', ...)`, `this.audit(tx, actor, "team.role_set", ...)`),
+    // or through a variable that holds the code.
+    for (const call of source.matchAll(/(?<!function )(?:\b\w+_audit|this\.audit)\(/g)) {
+      const code = argumentsAt(source, call.index + call[0].length)
+        .slice(0, 3)
+        .map(literals)
+        .find((codes) => codes.length > 0);
+      for (const each of code ?? []) found.add(each);
+    }
+    for (const set of source.matchAll(/\bv_action\s*:=\s*([^;]+);/g))
+      for (const code of literals(set[1]!)) found.add(code);
+  }
+  return found;
+}
+
+describe("R805 the journal has a word for every action", () => {
+  it("no code the API can write is shown as it is", () => {
+    const written = writtenActions();
+    expect(written.size).toBeGreaterThan(100);
+    for (const code of ["weightPriceAsked", "roundCreated", "team.role_set", "password.reset"])
+      expect(written, code).toContain(code);
+    const unnamed = [...written].filter((code) => keyOfCode(ACTION_KEYS, code) === null);
+    expect(unnamed.sort()).toEqual([]);
   });
 });

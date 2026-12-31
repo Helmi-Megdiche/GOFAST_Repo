@@ -5835,7 +5835,14 @@
         "settingChangeWithdrawn": "Setting change withdrawn",
         "cashDeclaredForDriver": "Cash declared in the driver's place",
         "cashClosedUnconfirmed": "Cash closed without the driver's confirmation",
-        "parcel_recovered": "Parcel recovered"
+        "parcel_recovered": "Parcel recovered",
+        "account_app_created": "Account created in the app",
+        "signin_app": "Signed in on the app",
+        "contact_fileRefused": "File of a contact message refused",
+        "weightPriceAsked": "New price asked after weighing",
+        "weightPriceAccepted": "New price after weighing accepted",
+        "weightPriceRefused": "New price after weighing refused",
+        "weightPriceLowered": "Price lowered after weighing"
       },
       "entities": {
         "account": "Account",

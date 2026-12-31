@@ -798,6 +798,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.alerts.title` | التنبيهات | Alertes | [ ] |
 | `backoffice.alerts.today` | اليوم | Aujourd'hui | [ ] |
 | `backoffice.alerts.yesterday` | أمس | Hier | [ ] |
+| `backoffice.audit.actions.account_app_created` | إنشاء حساب في التطبيق | Compte créé dans l'application | [ ] |
 | `backoffice.audit.actions.account_claimLight` | استرجاع حساب مبسّط | Reprise d'un compte léger | [ ] |
 | `backoffice.audit.actions.account_closed` | إغلاق حساب | Fermeture de compte | [ ] |
 | `backoffice.audit.actions.account_createLight` | إنشاء حساب مبسّط | Création d'un compte léger | [ ] |
@@ -836,6 +837,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.codPayoutPrepared` | إعداد تحويل أموال الدفع عند الاستلام | Reversement COD préparé | [ ] |
 | `backoffice.audit.actions.codPayoutTransferred` | تنفيذ تحويل أموال الدفع عند الاستلام | Reversement COD viré | [ ] |
 | `backoffice.audit.actions.contact_created` | استلام رسالة اتصال | Message de contact reçu | [ ] |
+| `backoffice.audit.actions.contact_fileRefused` | رُفض ملف رسالة اتصال | Fichier d'un message de contact refusé | [ ] |
 | `backoffice.audit.actions.customerLookup` | بحث عن حريف | Recherche d'un client | [ ] |
 | `backoffice.audit.actions.customer_created` | إنشاء عميل | Client créé | [ ] |
 | `backoffice.audit.actions.customer_member_account_closed` | إغلاق حساب عضو سابق | Compte d'un ancien membre fermé | [ ] |
@@ -903,6 +905,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.settingChangeRefused` | رُفض تغيير إعداد | Changement de paramètre refusé | [ ] |
 | `backoffice.audit.actions.settingChangeRequested` | طلب تغيير إعداد | Changement de paramètre demandé | [ ] |
 | `backoffice.audit.actions.settingChangeWithdrawn` | سُحب طلب تغيير إعداد | Changement de paramètre retiré | [ ] |
+| `backoffice.audit.actions.signin_app` | تسجيل الدخول في التطبيق | Connexion dans l'application | [ ] |
 | `backoffice.audit.actions.signin_google` | دخول عبر Google | Connexion avec Google | [ ] |
 | `backoffice.audit.actions.signin_limited` | حجب الدخول (محاولات كثيرة) | Connexion bloquée (trop d'essais) | [ ] |
 | `backoffice.audit.actions.staffFile_changed` | تعديل ملف موظف | Dossier RH modifié | [ ] |
@@ -947,6 +950,10 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.vehicle_changed` | تعديل مركبة | Véhicule modifié | [ ] |
 | `backoffice.audit.actions.vehicle_created` | إضافة مركبة | Véhicule ajouté | [ ] |
 | `backoffice.audit.actions.weeklyControlChecked` | تمت المراقبة الأسبوعية | Contrôle hebdomadaire effectué | [ ] |
+| `backoffice.audit.actions.weightPriceAccepted` | قبول السعر الجديد بعد الوزن | Nouveau prix après pesée accepté | [ ] |
+| `backoffice.audit.actions.weightPriceAsked` | طلب سعر جديد بعد الوزن | Nouveau prix demandé après pesée | [ ] |
+| `backoffice.audit.actions.weightPriceLowered` | تخفيض السعر بعد الوزن | Prix baissé après pesée | [ ] |
+| `backoffice.audit.actions.weightPriceRefused` | رفض السعر الجديد بعد الوزن | Nouveau prix après pesée refusé | [ ] |
 | `backoffice.audit.actions.zone_create` | إنشاء منطقة | Zone créée | [ ] |
 | `backoffice.audit.actions.zone_update` | تعديل منطقة | Zone modifiée | [ ] |
 | `backoffice.audit.altered` | تم العبث بها | Altérée | [ ] |

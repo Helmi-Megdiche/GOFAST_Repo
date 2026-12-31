@@ -21,7 +21,14 @@ export const canReadAudit = (role: BackofficeRole): boolean => rightOf(role, "DR
 // ---- Codes (every one written by apps/api; next-intl keys cannot hold a dot) -----------------------------------------------------
 
 const ACTIONS = [
+  "account.app.created",
   "account.claimLight",
+  "signin.app",
+  "contact.fileRefused",
+  "weightPriceAsked",
+  "weightPriceAccepted",
+  "weightPriceRefused",
+  "weightPriceLowered",
   "account.closed",
   "account.createLight",
   "account.email.released",

@@ -5835,7 +5835,14 @@
         "settingChangeWithdrawn": "سُحب طلب تغيير إعداد",
         "cashDeclaredForDriver": "تصريح بالنقود مكان السائق",
         "cashClosedUnconfirmed": "إغلاق الصندوق دون تأكيد السائق",
-        "parcel_recovered": "استرجاع طرد"
+        "parcel_recovered": "استرجاع طرد",
+        "account_app_created": "إنشاء حساب في التطبيق",
+        "signin_app": "تسجيل الدخول في التطبيق",
+        "contact_fileRefused": "رُفض ملف رسالة اتصال",
+        "weightPriceAsked": "طلب سعر جديد بعد الوزن",
+        "weightPriceAccepted": "قبول السعر الجديد بعد الوزن",
+        "weightPriceRefused": "رفض السعر الجديد بعد الوزن",
+        "weightPriceLowered": "تخفيض السعر بعد الوزن"
       },
       "entities": {
         "account": "حساب",
