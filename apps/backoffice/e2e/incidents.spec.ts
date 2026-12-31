@@ -509,6 +509,7 @@ test("T18 BO-09 the failed delivery shows its reason, note, attempts and photo",
   await expect(row).toContainText("Destinataire absent");
   await expect(row).toContainText("Sonnette en panne");
   await expect(row).toContainText("1 sur 2");
+  await expect(page.getByText(/colis sur cette page/)).toBeVisible();
   await expect(
     row.getByRole("link", { name: "Voir la commande du colis FG-7K4M-2QXP-01" }),
   ).toHaveAttribute("href", `/fr/commandes/${ID_B}`);
