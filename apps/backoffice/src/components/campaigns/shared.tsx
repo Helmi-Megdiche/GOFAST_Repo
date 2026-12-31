@@ -31,7 +31,7 @@ const TONES: Record<CampaignState, BadgeTone> = {
 export function CampaignStateBadge({
   campaign,
 }: {
-  campaign: Pick<Campaign, "state" | "sms_counts" | "email_counts">;
+  campaign: Pick<Campaign, "state" | "sms_counts" | "email_counts" | "ends_on">;
 }) {
   const t = useTranslations("backoffice.campaigns.state");
   const { state } = campaign;

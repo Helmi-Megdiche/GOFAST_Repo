@@ -114,7 +114,7 @@ const utcDate = (year: number, month: number, day: number) =>
 const PERIOD_DAYS = 30;
 
 export type Period = {
-  /** `from` and `to` of GET /v1/orders: UTC days, both included. */
+  /** `from` and `to` of GET /v1/orders: Tunis days, both included. */
   from: string;
   to: string;
   /** The API's days are wider than the period: this says which rows belong to it. */

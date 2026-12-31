@@ -2684,7 +2684,7 @@
         "duration": "{hours, plural, =0 {<n>{minutes}</n> دق} other {<n>{hours}</n> س <n>{mm}</n>}}",
         "delay": {
           "left": "بقي <time></time>",
-          "late": "−<time></time>"
+          "late": "متأخرة <time></time>"
         }
       },
       "detail": {

@@ -4435,7 +4435,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.list.datesFrom` | منذ <date></date> | Depuis le <date></date> | [ ] |
 | `backoffice.orders.list.datesRange` | <from></from> – <to></to> | <from></from> – <to></to> | [ ] |
 | `backoffice.orders.list.datesTo` | إلى <date></date> | Jusqu'au <date></date> | [ ] |
-| `backoffice.orders.list.delay.late` | −<time></time> | −<time></time> | [ ] |
+| `backoffice.orders.list.delay.late` | متأخرة <time></time> | −<time></time> | [ ] |
 | `backoffice.orders.list.delay.left` | بقي <time></time> | <time></time> restantes | [ ] |
 | `backoffice.orders.list.duration` | {hours, plural, =0 {<n>{minutes}</n> دق} other {<n>{hours}</n> س <n>{mm}</n>}} | {hours, plural, =0 {<n>{minutes}</n> min} other {<n>{hours}</n> h <n>{mm}</n>}} | [ ] |
 | `backoffice.orders.list.empty` | لا يوجد أي طلب يطابق هذه المعايير. | Aucune commande ne correspond à ces filtres. | [ ] |
