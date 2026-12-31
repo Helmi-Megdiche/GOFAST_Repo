@@ -15,8 +15,9 @@
 #   CADDY_TLS     acme (default: Let's Encrypt for a real domain) or internal (Caddy's own CA: the laptop,
 #                 or the staging override run locally with a fake domain).
 # X-Gofast-Door tells the api which way a request came in: public (website, driver app), tunnel or vpn. Caddy always writes it, over
-# whatever the client sent; with STAFF_ACCESS=backoffice the api takes staff from tunnel and vpn only.
-# Website routes: /v1/live -> ws:4001 (the live WebSocket, LIVE1), /v1/* -> api:4000, /ws/* -> ws:4001 (the /ws prefix is removed), everything else -> web:3000.
+# whatever the client sent; with STAFF_ACCESS=backoffice the api takes staff from tunnel and vpn only. It also passes on the Host the
+# client asked for, unchanged: with the door, the api and ws take a write only from that host's own origin (SEC5, apps/api/src/http/door.ts).
+# Website routes: /v1/live -> ws:4001 (the live WebSocket, LIVE1), /v1/* -> api:4000, /ws/* -> ws:4001 (the /ws prefix is removed; /ws/health is 404, SEC5), everything else -> web:3000.
 # FE-09: /stats/matomo.js and /stats/matomo.php -> matomo:80 (/stats removed; the container exists only with compose.analytics.yaml,
 # without it these two paths answer 502). Everything else under /stats is 404: the Matomo admin is never public.
 # Next never sees /v1.
@@ -196,18 +197,25 @@
 	}
 }
 
-# Every answer: no Server header, no sniffing, no referrer leak. HSTS is added by `secure`.
+# Every answer: no Server header, no sniffing, no referrer leak, a policy. HSTS is added by `secure`.
+# SEC5: an answer whose app sent no Content-Security-Policy loads nothing and is not framed: files, plain answers, errors. The pages, the
+# api, the driver app and what runs as a worker (/_next/static, /sw.js) send their own, which stays, Shopify's page included.
 (common) {
 	header {
 		-Server
 		X-Content-Type-Options nosniff
 		# `?` = only when the app set none: the recipient link page (SUI-02, /{locale}/d/{token}) sends no-referrer.
 		?Referrer-Policy strict-origin-when-cross-origin
+		?Content-Security-Policy "default-src 'none'; frame-ancestors 'none'" # MUT-policy
 	}
 	# Errors raised inside Caddy (the staging 401 from basic_auth) take the error route and skip the
 	# header block above, so Caddy's own `Server: Caddy` would survive on exactly those answers.
 	handle_errors {
-		header -Server
+		header {
+			-Server
+			X-Content-Type-Options nosniff
+			Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
+		}
 		respond "{err.status_code} {err.status_text}"
 	}
 }
@@ -342,7 +350,14 @@ Disallow: /
 	header_up X-Real-IP {remote_host}
 }
 
-# The `route` of each site is: hide_secret, the waf, restore_secret.
+# SEC5: the methods of the contract and the pages. TRACE and any other word is 405 here: no app, no password and no WAF reads it.
+(known_methods) {
+	@unknown_method not method GET HEAD POST PUT PATCH DELETE OPTIONS
+	header @unknown_method Allow "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS"
+	error @unknown_method 405 # MUT-methods
+}
+
+# The `route` of each site is: known_methods, hide_secret, the waf, restore_secret. The back office's gate (door_*) comes before all.
 # #185: Coraza writes the whole address in its lines, and many of its rules log on their own, so the secret never reaches it: it
 # reads `hidden` in its place, and restore_secret puts the secret back for the app. Only a segment of plain letters, digits, `-` and
 # `_` is taken out, as a device id, a link token and a way-out token are; anything else there is an attack or a mistake, and the WAF reads it whole.
@@ -407,6 +422,7 @@ Disallow: /
 	import {$CADDY_TLS:acme}
 	import {$CADDY_MODE:open} client
 	route {
+		import known_methods
 		import hide_secret
 		@order_import path /v1/order-imports
 		@not_order_import not path /v1/order-imports
@@ -423,6 +439,10 @@ Disallow: /
 		import api public
 	}
 	import v1 public
+	# SEC5: the health of the ws process is for the checks inside the stack.
+	handle /ws/health {
+		respond "Not Found" 404 # MUT-wshealth
+	}
 	handle_path /ws/* {
 		reverse_proxy ws:4001 {
 			import upstream public
@@ -473,6 +493,7 @@ Disallow: /
 	import {$CADDY_TLS:acme}
 	import {$CADDY_MODE:open} {$STAGING_DRIVER_APP:closed}
 	route {
+		import known_methods
 		import hide_secret
 		import waf * 5767168
 		import restore_secret
@@ -494,6 +515,7 @@ Disallow: /
 	route {
 		# First, before the WAF and every proxy.
 		import door_{args[0]}
+		import known_methods
 		import hide_secret
 		import waf * 5767168
 		import restore_secret

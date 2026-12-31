@@ -142,7 +142,8 @@ if [ "$MODE" = staging ]; then
   for p in /fr /v1/health /ws/health; do
     c=$(sc "$SB$p");              [ "$c" = 401 ] && ok "staging $p without credentials: 401" || bad "staging $p without credentials: $c, expected 401"
     c=$(sc "${BADAUTH[@]}" "$SB$p"); [ "$c" = 401 ] && ok "staging $p with a wrong password: 401" || bad "staging $p with a wrong password: $c, expected 401"
-    c=$(sc "${AUTH[@]}" "$SB$p"); [ "$c" = 200 ] && ok "staging $p with the right credentials: 200" || bad "staging $p with the right credentials: $c, expected 200"
+    want=200; [ "$p" != /ws/health ] || want=404 # SEC5: never served by a public host
+    c=$(sc "${AUTH[@]}" "$SB$p"); [ "$c" = "$want" ] && ok "staging $p with the right credentials: $want" || bad "staging $p with the right credentials: $c, expected $want"
   done
   # WA9 (APP-01): the Android customer app sends its staging pass in place of the password, on the website host only. The wall's 401 asks
   # for the password (WWW-Authenticate).
@@ -377,10 +378,11 @@ r=$(curl -sk "$BASE/v1/no-such-route"); c=$(code "$BASE/v1/no-such-route")   # t
 { [ "$c" = 404 ] && case "$r" in *'"code"'*) true ;; *) false ;; esac; } && ok "Caddy: /v1/* never reaches web (the 404 is the api's JSON)" || bad "Caddy /v1/no-such-route: $c $r"
 r=$(curl -sk "$BASE/fr"); c=$(code "$BASE/fr")
 { [ "$c" = 200 ] && case "$r" in *'<html'*) true ;; *) false ;; esac; } && ok "Caddy: /fr reaches web (200, HTML)" || bad "Caddy /fr: $c"
+# SEC5: the health of the ws process is for the checks inside the stack (compose), not for the public host.
 r=$(curl -sk "$BASE/ws/health"); c=$(code "$BASE/ws/health")
-{ [ "$c" = 200 ] && case "$r" in *'"process":"ws"'*) true ;; *) false ;; esac; } && ok "Caddy: /ws/health reaches the ws process (prefix removed)" || bad "Caddy /ws/health: $c $r"
-c=$(code "$BASE/ws/no-such-route")   # twin: the ws process answers its own 404, so /ws is not routed to web
-[ "$c" = 404 ] && ok "Caddy: /ws/* unknown path is the ws process's 404" || bad "Caddy /ws/no-such-route: $c"
+{ [ "$c" = 404 ] && case "$r" in *'"process"'*) false ;; *) true ;; esac; } && ok "Caddy: /ws/health is 404" || bad "Caddy /ws/health: $c $r"
+r=$(curl -sk "$BASE/ws/no-such-route"); c=$(code "$BASE/ws/no-such-route")   # the ws process answers its own 404 (JSON), so /ws is not routed to web
+{ [ "$c" = 404 ] && [ "$r" = '{"error":"not_found"}' ]; } && ok "Caddy: /ws/* unknown path is the ws process's 404" || bad "Caddy /ws/no-such-route: $c $r"
 no_hdr server "$BASE/fr" && ok "Caddy sends no Server header" || bad "Caddy leaks a Server header (or gave no answer)"
 has_hdr x-content-type-options "$BASE/fr" && ok "Caddy sets X-Content-Type-Options" || bad "Caddy: no X-Content-Type-Options"
 no_hdr x-robots-tag "$BASE/fr" && ok "laptop (open mode) has no X-Robots-Tag: the header check can fail" || bad "laptop answers carry X-Robots-Tag (it is staging only)"
