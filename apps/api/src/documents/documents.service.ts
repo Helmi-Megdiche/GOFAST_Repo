@@ -192,7 +192,7 @@ export class DocumentsService {
   }
 
   async create(actor: Actor, body: Schemas["DocumentInput"], uploads: Upload[]): Promise<Document> {
-    const { upload, type } = await checkSingleFile(uploads);
+    const { upload, type } = checkSingleFile(uploads);
     const expiresOn = body.expires_on ?? null;
     const kind = body.kind as DocumentUploadKind;
     // The year 0000 is a date of the format and none of the database.

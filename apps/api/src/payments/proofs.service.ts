@@ -5,7 +5,8 @@ import { pgCode, pgHint } from "../db/retry.ts";
 import type { Db } from "../db/index.ts";
 import { type FileReader, type FileStore, FileStoreUnavailable } from "../files/file-store.ts";
 import type { VirusScanner } from "../files/scan.ts";
-import { fileUnavailable, forgetObject, scanOrUnavailable, storableType } from "../files/upload.ts";
+import { sniffType } from "../files/sniff.ts";
+import { fileUnavailable, forgetObject, scanOrUnavailable } from "../files/upload.ts";
 import { ApiError } from "../http/errors.ts";
 import type { Upload } from "../http/multipart.ts";
 import type { Actor } from "../http/session.ts";
@@ -41,14 +42,14 @@ export class PaymentProofsService {
   }
 
   /** The type read from the bytes, or the 400 of the contract. Exported for the unit tests: no database, no store, no scan. */
-  static async checkFile(uploads: Upload[]): Promise<{ upload: Upload; type: ProofType }> {
+  static checkFile(uploads: Upload[]): { upload: Upload; type: ProofType } {
     if (uploads.length > 1)
       throw new ApiError("VALIDATION_FAILED", [{ name: "file", reason: "tooMany" }]);
     const upload = uploads[0];
     if (!upload) throw new ApiError("VALIDATION_FAILED", [{ name: "file", reason: "required" }]);
     if (upload.size > MAX_ATTACHMENT_BYTES)
       throw new ApiError("VALIDATION_FAILED", [{ name: "file", reason: "tooLarge" }]);
-    const type = await storableType(upload.bytes);
+    const type = sniffType(upload.bytes);
     if (type !== "application/pdf" && type !== "image/jpeg" && type !== "image/png")
       throw new ApiError("VALIDATION_FAILED", [{ name: "file", reason: "invalidType" }]);
     return { upload, type };
@@ -90,7 +91,7 @@ export class PaymentProofsService {
   }
 
   async create(actor: Actor, paymentId: string, uploads: Upload[]): Promise<PaymentOut> {
-    const { upload, type } = await PaymentProofsService.checkFile(uploads);
+    const { upload, type } = PaymentProofsService.checkFile(uploads);
 
     // 3. dry run: nothing written, nothing scanned, nothing stored for a payment that cannot take the proof.
     await this.run(actor, paymentId, null, this.now());

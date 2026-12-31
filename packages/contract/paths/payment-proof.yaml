@@ -4,7 +4,7 @@ post:
   description: >-
     Addition to the cahier (INV5, FIN-05 "justificatif", DR26). The accountant attaches the document that backs a payment (the transfer slip, the
     cheque image, the cash receipt). The file goes through the API, not by a presigned upload, because it is scanned (ClamAV) before it is stored,
-    as for `POST /v1/missions/{id}/photos`; the answer comes after the scan. One pdf, jpeg or png, 5 MB at most (GOFAST answers, "Pièces jointes"). A pdf that is encrypted, carries a script or launch action or declares an XFA form answers like another type (`invalidType`, SEC9, PROVISIONAL). PROVISIONAL (INV5):
+    as for `POST /v1/missions/{id}/photos`; the answer comes after the scan. One pdf, jpeg or png, 5 MB at most (GOFAST answers, "Pièces jointes"). PROVISIONAL (INV5):
     one proof per payment, never replaced, so the trace of R608 stays; a wrong proof means cancel the payment and enter it again; a canceled
     payment still takes a proof; a `cashSession` payment takes none (cahier silent on all three). Idempotent by key (R202): the same key with the same file answers the first 201 again and stores nothing more.
     Refusals, with nothing stored: 400 VALIDATION_FAILED on `file` with the reason `invalidType` or `tooLarge`; 404 for an unknown payment;

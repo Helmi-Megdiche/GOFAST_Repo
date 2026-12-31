@@ -19,7 +19,7 @@ import { UPLOAD_TOKEN_MS } from "../driver-applications/driver-applications.serv
 import { driverApplicationsOptions } from "../driver-applications/wiring.ts";
 import { driverOptions } from "../driver/wiring.ts";
 import { MemoryFileStore } from "../files/file-store.ts";
-import { SAMPLES, SCRIPT_PDF } from "../files/samples.ts";
+import { SAMPLES } from "../files/samples.ts";
 import { EICAR, FakeScanner } from "../files/scan.ts";
 import { bundledSpecPath } from "../http/spec.ts";
 import { runDriverApplicationErasure, runProofFileErasure } from "../orders/proof-erasure.ts";
@@ -577,9 +577,6 @@ describe("the files", () => {
       const html = { bytes: Buffer.from("<html><script></script></html>"), filename: "x.png" };
       expect(errorOf(await upload(token, kind, []))).toEqual(bad("required"));
       expect(errorOf(await upload(token, kind, [html]))).toEqual(bad("badType"));
-      // SEC9: a pdf that carries a script answers like another type.
-      const script = { bytes: SCRIPT_PDF, filename: "x.pdf" };
-      expect(errorOf(await upload(token, kind, [script]))).toEqual(bad("badType"));
       expect(errorOf(await upload(token, kind, [png(MAX_ATTACHMENT_BYTES + 1)]))).toEqual(
         bad("tooLarge"),
       );
