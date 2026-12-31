@@ -89,7 +89,7 @@ export function StepActions({
   const action = onNext ? { onClick: onNext } : { type: "submit" as const };
   const busy = busyText !== undefined;
   const announced = (
-    <span role="status" className="sr-only">
+    <span aria-live="polite" className="sr-only">
       {busyText}
     </span>
   );
