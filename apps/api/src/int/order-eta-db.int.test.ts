@@ -206,3 +206,115 @@ describe("SUI-01 GH-272: eta_at in the order list and detail, and the late filte
     expect((await orders.get(staff, noEta.id))?.eta_at).toBeNull();
   });
 });
+
+describe("SUI-01 R503 fault 52: the expected time after a failed delivery (core.expected_at, 0210)", () => {
+  const FIRST = "2026-12-15T14:00:00.000Z";
+  const WINDOW = "2026-12-16T09:00:00.000Z"; // 10:00 in Tunis, the day after
+  const PROMISE = "2026-12-15T23:00:00.000Z";
+  // The rows a failure points at (mission, photo, driver) say nothing here: the keys are left unchecked.
+  const unchecked = async (text: string, values: unknown[]) => {
+    await q("begin");
+    await q("set local session_replication_role = replica");
+    await q(text, values);
+    await q("commit");
+  };
+  async function parcel(order: string, position: number, status: string): Promise<string> {
+    const id = randomUUID();
+    await unchecked(
+      `insert into core.parcels (id, order_id, position, size, weight_declared_g, proof_level, cod_millimes, status, attempts)
+       values ($1, $2, $3, 'small', 800, 'codeOrPhotoWithPosition', 0, $4, 1)`,
+      [id, order, position, status],
+    );
+    return id;
+  }
+  async function fail(order: string, parcelId: string, at: string): Promise<string> {
+    const id = randomUUID();
+    await unchecked(
+      `insert into core.mission_failures (id, order_id, mission_id, parcel_id, driver_id, client_event_id, reason_code, photo_id, occurred_at, received_at)
+       values ($1, $2, gen_random_uuid(), $3, gen_random_uuid(), gen_random_uuid(), 'recipientAbsent', gen_random_uuid(), $4, $4)`,
+      [id, order, parcelId, at],
+    );
+    return id;
+  }
+  const pick = (parcelId: string, failure: string, end: string) =>
+    q(
+      `insert into core.recipient_slot_choices (parcel_id, failure_id, start_at, end_at, chosen_at)
+       values ($1, $2, $3::timestamptz - interval '2 hours', $3::timestamptz, now())
+       on conflict (parcel_id) do update set failure_id = excluded.failure_id, start_at = excluded.start_at, end_at = excluded.end_at`,
+      [parcelId, failure, end],
+    );
+  const standard = () =>
+    newOrder({ service: "standard", status: "in_transit", pickedUpAt: PICKED_UP });
+  /** What each reader gets: the public page, the owner's detail, the staff's detail and list. */
+  const read = async (o: { id: string; tracking: string }) => ({
+    tracking: (await tracking(o.tracking)).eta_at,
+    owner: (await orders.get(merchantA, o.id))?.eta_at,
+    staff: (await orders.get(staff, o.id))?.eta_at,
+    list: (await listed()).find((i) => i.tracking_number === o.tracking)?.eta_at,
+  });
+  const all = (eta: string | null) => ({ tracking: eta, owner: eta, staff: eta, list: eta });
+  const unknown = { tracking: null, owner: null, staff: PROMISE, list: PROMISE };
+
+  it("SUI-01 R503 the window the recipient picked replaces the promise, before and after the new try", async () => {
+    const o = await standard();
+    const p = await parcel(o.id, 1, "delivery_failed");
+    await pick(p, await fail(o.id, p, FIRST), WINDOW);
+    expect(await read(o)).toEqual(all(WINDOW));
+    await q("update core.parcels set status = 'at_depot' where id = $1", [p]);
+    expect(await read(o)).toEqual(all(WINDOW));
+  });
+
+  it("SUI-01 R503 no window picked: no time for the customer, the promise for staff", async () => {
+    const o = await standard();
+    await fail(o.id, await parcel(o.id, 1, "at_depot"), FIRST);
+    expect(await read(o)).toEqual(unknown);
+  });
+
+  it("SUI-01 R503 a window picked for an earlier failure no longer counts", async () => {
+    const o = await standard();
+    const p = await parcel(o.id, 1, "delivery_failed");
+    await pick(p, await fail(o.id, p, FIRST), WINDOW);
+    await fail(o.id, p, WINDOW);
+    expect(await read(o)).toEqual(unknown);
+  });
+
+  it("SUI-01 R503 two failed parcels: the latest window once both have one", async () => {
+    const o = await standard();
+    const [a, b] = [await parcel(o.id, 1, "at_depot"), await parcel(o.id, 2, "at_depot")];
+    const [fa, fb] = [await fail(o.id, a, FIRST), await fail(o.id, b, FIRST)];
+    await pick(a, fa, WINDOW);
+    expect(await read(o)).toEqual(unknown);
+    await pick(b, fb, "2026-12-17T11:00:00.000Z");
+    expect(await read(o)).toEqual(all("2026-12-17T11:00:00.000Z"));
+  });
+
+  it("SUI-01 R503 a parcel that no longer comes says nothing: the promise stays", async () => {
+    for (const status of ["returning", "returned", "lost", "handed_over"]) {
+      const o = await standard();
+      await fail(o.id, await parcel(o.id, 1, status), FIRST);
+      expect(await read(o), status).toEqual(all(PROMISE));
+    }
+  });
+
+  it("SUI-01 R503 late: not before the picked window ends; still late with no window", async () => {
+    const past = { service: "express", status: "in_transit" } as const;
+    const picked = await newOrder({ ...past, pickedUpAt: "2026-12-10T08:00:00.000Z" });
+    const p = await parcel(picked.id, 1, "at_depot");
+    await pick(p, await fail(picked.id, p, "2026-12-10T12:00:00.000Z"), WINDOW);
+    const silent = await newOrder({ ...past, pickedUpAt: "2026-12-10T08:00:00.000Z" });
+    await fail(silent.id, await parcel(silent.id, 1, "at_depot"), "2026-12-10T12:00:00.000Z");
+    const late = (await listed(true)).map((i) => i.tracking_number);
+    expect(late).not.toContain(picked.tracking);
+    expect(late).toContain(silent.tracking);
+    // The dashboard counts and names the same orders.
+    const board = (
+      await appDb.withActor(staff, (tx) =>
+        tx.execute(sql`select core.dashboard('today', ${AT.toISOString()}::timestamptz) as d`),
+      )
+    ).rows[0] as { d: { counts: { late: number }; at_risk: { tracking_number: string }[] } };
+    const risk = board.d.at_risk.map((r) => r.tracking_number);
+    expect(risk).not.toContain(picked.tracking);
+    expect(risk).toContain(silent.tracking);
+    expect(board.d.counts.late).toBe(late.length);
+  });
+});
