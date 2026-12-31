@@ -8122,7 +8122,7 @@ export interface components {
             /** @description What the mission of this order would collect. */
             to_collect_millimes: components["schemas"]["Money"];
         };
-        /** @description All active driver accounts, ranked. Order: `eligible` first, then `free` before `busy`, then the fewest `active_missions`, then the nearest (`distance_m`, null last), then `name`. Automatic dispatch (BO-15) uses the same order. Not paged: the fleet is small and the screen ranks it whole. */
+        /** @description All active driver accounts, ranked. Order: `eligible` first, then those on duty, then those off duty; inside each group `free` before `busy`, then the fewest `active_missions`, then the nearest (`distance_m`, null last), then `name`. Automatic dispatch (BO-15) ranks the eligible drivers in the same order. Not paged: the fleet is small and the screen ranks it whole. */
         DispatchDriverList: {
             items: components["schemas"]["DispatchDriver"][];
         };
