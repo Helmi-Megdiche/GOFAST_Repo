@@ -863,6 +863,10 @@ export const NO_ROW: Record<string, string> = {
   createPhoneCheck: "phone proof before an account or an order (R102); public by design",
   verifyPhoneCheck: "phone proof; public by design",
   createAccount: "account creation by the person; public by design",
+  openTeamInvitations:
+    'SEC2 (PRO-01): the invited person, no session, the phone code is the proof; `team.int.test.ts` "SEC2 ..."',
+  acceptTeamInvitation:
+    'SEC2 (PRO-01): the invited person, no session, the phone code is the proof; `team.int.test.ts` "SEC2 ..."',
   createPasswordReset: "password reset by the person; public by design",
   getMe: "own profile of whoever is signed in",
   openStaffInvitation:

@@ -38,6 +38,7 @@ import {
   WEBHOOKS_EVERY_MS,
 } from "./merchants/webhooks/run-webhooks.ts";
 import type { WebhookSender } from "./merchants/webhooks/sender.ts";
+import { purgeTeamInvitations, runTeamInvitationSms } from "./merchants/team-invitation-sms.ts";
 import { SHOPIFY_EVERY_MS, type ShopifyRunner } from "./merchants/shopify/worker.ts";
 import { runStaffAlerts, STAFF_ALERTS_EVERY_MS } from "./alerts/staff-alerts.ts";
 import { PUSH_EVERY_MS, type PushSenders, runPushOutbox } from "./push/run-push.ts";
@@ -285,6 +286,10 @@ export function startWorkerLoops(
       // CMD-11: a recurring day with no order, to the person who agreed
       .then(() =>
         deps.publicWebUrl ? runRecurringSms(db, deps.sender, deps.publicWebUrl) : undefined,
+      )
+      // SEC2 (PRO-01): an invited person hears which company invites them, and where to join it
+      .then(() =>
+        deps.publicWebUrl ? runTeamInvitationSms(db, deps.sender, deps.publicWebUrl) : undefined,
       ),
   );
   // FE-13: the notifications, in their own loop: a slow push service never holds an SMS.
@@ -356,6 +361,8 @@ export function startWorkerLoops(
   }
   loop("quotes", every.quotesMs, () => purgeExpiredQuotes(db));
   loop("idempotency", every.idempotencyMs, () => purgeExpiredIdempotency(db));
+  // SEC2 (PRO-01): the team invitations past their date, with the name and the phone they hold.
+  loop("team_invitations", every.idempotencyMs, () => purgeTeamInvitations(db));
   // XA3 (PRO-07): the old test orders of the partner API, at the same pace.
   loop("test_orders", every.idempotencyMs, () => purgeTestOrders(db));
   // XA4 (PRO-07): the old sent and dropped webhook events, at the same pace.

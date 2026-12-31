@@ -5,33 +5,45 @@ import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 import { newLocation, PIN_COLUMNS, pinOut, pointOf } from "../me/me.repo.ts";
 import { definerErrorOf } from "../orders/orders.repo.ts";
+import { TEAM_INVITATION_SMS_TOPIC } from "./team-invitation-sms.ts";
 import type { PickupPoint, PointValue, TeamMember, TeamPort, TeamRole } from "./team.service.ts";
 
 type Raw = Record<string, unknown>;
 
-/** What 0076 raises, as the API's own error: the last admin (409), a taken phone or e-mail (R101), P0002 and 42501. */
+/** What 0076 and 0214 raise, as the API's own error: the last admin (409), a current member or a live invitation (422), P0002 and 42501. */
 const teamErrorOf = (error: unknown): ApiError | undefined => {
   const code = pgCode(error);
   if (code === "55000" && pgHint(error) === "lastAdmin")
     return new ApiError("STATE_CONFLICT", [{ name: "role", reason: "lastAdmin" }]);
-  if (code === "23505") {
-    const e = error as { cause?: { constraint?: string; detail?: string } };
-    const email = /email/i.test(`${e.cause?.constraint ?? ""} ${e.cause?.detail ?? ""}`);
-    return new ApiError("RULE_REFUSED", [
-      { name: email ? "email" : "phone", reason: email ? "emailTaken" : "phoneTaken" },
-    ]);
-  }
+  // SEC2: both are about what the admin's own list shows, never about other accounts.
+  if (code === "55000" && pgHint(error) === "alreadyInvited")
+    return new ApiError("RULE_REFUSED", [{ name: "phone", reason: "alreadyInvited" }]);
+  if (code === "23505")
+    return new ApiError("RULE_REFUSED", [{ name: "phone", reason: "phoneTaken" }]);
   return definerErrorOf(error);
 };
 
 const member = (r: Raw): TeamMember => ({
   account_id: r.account_id as string,
+  status: "member",
   name: r.name as string | null,
   phone: r.phone as string,
   email: r.email as string | null,
   role: r.role as TeamRole,
   password_set: r.password_set as boolean,
   joined_at: new Date(r.joined_at as string).toISOString(),
+  expires_at: null,
+});
+const invitation = (r: Raw): TeamMember => ({
+  account_id: r.id as string,
+  status: "invited",
+  name: r.name as string,
+  phone: r.phone as string,
+  email: r.email as string | null,
+  role: r.role as TeamRole,
+  password_set: false,
+  joined_at: new Date(r.created_at as string).toISOString(),
+  expires_at: new Date(r.expires_at as string).toISOString(),
 });
 const point = (r: Raw): PickupPoint => ({
   id: r.id as string,
@@ -46,6 +58,14 @@ const members = async (tx: Tx, accountId: string | null): Promise<TeamMember[]> 
   (await tx.execute(sql`select * from core.team_members(${accountId}::uuid)`)).rows.map((r) =>
     member(r as Raw),
   );
+
+/** SEC2: the live invitations of the actor's company, one of them when `id` is given. */
+const invitations = async (tx: Tx, id: string | null, at: Date): Promise<TeamMember[]> =>
+  (
+    await tx.execute(
+      sql`select * from core.company_team_invitations(${id}::uuid, ${at.toISOString()}::timestamptz)`,
+    )
+  ).rows.map((r) => invitation(r as Raw));
 
 /** A pickup point of the actor's company that is not deleted (the RLS is the second line). */
 export const ownPoint = (actor: Actor) =>
@@ -70,10 +90,16 @@ export class TeamRepo implements TeamPort {
     });
   }
 
-  private audit(tx: Tx, actor: Actor, action: string, accountId: string) {
+  private audit(
+    tx: Tx,
+    actor: Actor,
+    action: string,
+    id: string,
+    entity: "account" | "teamInvitation" = "account",
+  ) {
     return tx.execute(
       sql`insert into gestion.audit_events (actor_id, actor_role, action, entity, entity_id, details)
-          values (${actor.userId}::uuid, ${actor.role}, ${action}, 'account', ${accountId}, '{}'::jsonb)`,
+          values (${actor.userId}::uuid, ${actor.role}, ${action}, ${entity}, ${id}, '{}'::jsonb)`,
     );
   }
 
@@ -81,30 +107,50 @@ export class TeamRepo implements TeamPort {
     await this.asAdmin(actor, async () => undefined);
   }
 
-  list(actor: Actor): Promise<TeamMember[]> {
-    return this.run(actor, (tx) => members(tx, null));
+  list(actor: Actor, at: Date): Promise<TeamMember[]> {
+    return this.run(actor, async (tx) => [
+      ...(await members(tx, null)),
+      ...(await invitations(tx, null, at)),
+    ]);
   }
 
   invite(
     actor: Actor,
     v: { name: string; phone: string; email: string | null; role: TeamRole },
     at: Date,
+    expiresAt: Date,
+    maySend: () => Promise<boolean>,
   ): Promise<TeamMember> {
     return this.run(actor, async (tx) => {
-      const id = (
-        (
-          await tx.execute(
-            sql`select core.invite_member(${v.name}, ${v.phone}, ${v.email}, ${v.role}, ${at.toISOString()}::timestamptz) as id`,
-          )
-        ).rows[0] as { id: string }
-      ).id;
-      await this.audit(tx, actor, "team.member_invited", id);
-      return (await members(tx, id))[0]!;
+      const { id, invited } = (
+        await tx.execute(
+          sql`select id, invited from core.invite_member(${v.name}, ${v.phone}, ${v.email}, ${v.role},
+                ${at.toISOString()}::timestamptz, ${expiresAt.toISOString()}::timestamptz)`,
+        )
+      ).rows[0] as { id: string; invited: boolean };
+      if (!invited) {
+        await this.audit(tx, actor, "team.member_invited", id);
+        return (await members(tx, id))[0]!;
+      }
+      await this.audit(tx, actor, "team.member_invited", id, "teamInvitation");
+      if (await maySend())
+        await tx.execute(
+          sql`insert into core.outbox (topic, payload)
+              values (${TEAM_INVITATION_SMS_TOPIC}, ${JSON.stringify({ invitation_id: id })}::jsonb)`,
+        );
+      return (await invitations(tx, id, at))[0]!;
     });
   }
 
-  setRole(actor: Actor, accountId: string, role: TeamRole): Promise<TeamMember> {
+  setRole(actor: Actor, accountId: string, role: TeamRole, at: Date): Promise<TeamMember> {
     return this.run(actor, async (tx) => {
+      const invited = await tx.execute(
+        sql`select core.set_team_invitation_role(${accountId}::uuid, ${role}, ${at.toISOString()}::timestamptz) as done`,
+      );
+      if ((invited.rows[0] as { done: boolean }).done) {
+        await this.audit(tx, actor, "team.role_set", accountId, "teamInvitation");
+        return (await invitations(tx, accountId, at))[0]!;
+      }
       await tx.execute(sql`select core.set_member_role(${accountId}::uuid, ${role})`);
       await this.audit(tx, actor, "team.role_set", accountId);
       return (await members(tx, accountId))[0]!;
@@ -113,6 +159,14 @@ export class TeamRepo implements TeamPort {
 
   async remove(actor: Actor, accountId: string, at: Date): Promise<void> {
     await this.run(actor, async (tx) => {
+      const { outcome } = (
+        await tx.execute(
+          sql`select core.cancel_team_invitation(${accountId}::uuid, ${at.toISOString()}::timestamptz) as outcome`,
+        )
+      ).rows[0] as { outcome: "canceled" | "already" | null };
+      if (outcome === "canceled")
+        await this.audit(tx, actor, "team.member_removed", accountId, "teamInvitation");
+      if (outcome) return;
       const r = await tx.execute(
         sql`select core.remove_member(${accountId}::uuid, ${at.toISOString()}::timestamptz) as removed`,
       );

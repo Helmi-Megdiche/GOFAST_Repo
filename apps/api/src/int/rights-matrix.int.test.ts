@@ -4791,7 +4791,7 @@ const DEFS: Record<string, Def> = {
         body: { name: "Invite Test", phone: `+2162056${String(1000 + seq)}`, role: "user" },
         key: randomUUID(),
         snapshot: async () =>
-          String((await q("select count(*) as n from core.company_members")).rows[0].n),
+          String((await q("select count(*) as n from core.team_invitations")).rows[0].n),
       };
     },
   },

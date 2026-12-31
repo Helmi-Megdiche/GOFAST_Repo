@@ -10,6 +10,7 @@ import { authOptions } from "../auth/wiring.ts";
 import { Db } from "../db/index.ts";
 import { DbIdempotencyStore } from "../http/idempotency-db.ts";
 import { meOptions } from "../me/wiring.ts";
+import { purgeTeamInvitations, runTeamInvitationSms } from "../merchants/team-invitation-sms.ts";
 import { merchantsOptions } from "../merchants/wiring.ts";
 import { mergeOptions } from "../pricing/wiring.ts";
 import { startRedis, startTestDb, type TestDb } from "./harness.ts";
@@ -27,7 +28,8 @@ let redis: Redis;
 let appDb: Db;
 let app: NestFastifyApplication;
 let hash: string;
-/** Moved forward by the tests of the hourly invite cap. */
+let workerDb: Db;
+/** Moved forward by the tests of the hourly invite cap and of the end of an invitation. */
 let later = 0;
 const q = (text: string, values: unknown[] = []) => testDb.superClient.query(text, values);
 
@@ -37,6 +39,7 @@ beforeAll(async () => {
   stopRedis = r.stop;
   redis = createRedis(r.url);
   appDb = new Db(testDb.url("fastgo_app"), 8);
+  workerDb = new Db(testDb.url("fastgo_worker"), 2);
   await passwords.ready();
   hash = await passwords.hash(PASSWORD);
   const deps = {
@@ -45,6 +48,7 @@ beforeAll(async () => {
     authSecret: SECRET,
     totpKey: Buffer.alloc(32, 6),
     passwords,
+    now: () => new Date(Date.now() + later),
     // the credential is the Google `sub` itself
     google: { verify: async (sub: string) => ({ sub, email: `${sub}@example.test`, name: null }) },
   };
@@ -53,6 +57,7 @@ beforeAll(async () => {
     db: appDb,
     redis,
     now: () => new Date(Date.now() + later),
+    imports: { redis, authSecret: SECRET },
   });
   const merged = mergeOptions(auth, merchants, meOptions(deps));
   app = await createApp(
@@ -68,6 +73,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await app?.close();
   await appDb?.close();
+  await workerDb?.close();
   redis?.disconnect();
   await stopRedis?.();
   await testDb?.stop();
@@ -159,8 +165,406 @@ const invitation = (over: Json = {}) => ({
   role: "user",
   ...over,
 });
+const invitationRows = async (company: string) =>
+  (await q("select * from core.team_invitations where company_id = $1 order by id", [company]))
+    .rows as Json[];
+/** An account made for a person who has not used it yet, as staff make them (0095). */
+async function unused(company: string, over: Json = {}) {
+  const phone = nextPhone();
+  const id = (
+    await q(
+      "insert into core.accounts (kind, role, full_name, phone_e164, email) values ('merchant', 'merchant', $1, $2, $3) returning id",
+      [over.name ?? "Jamais Venu", phone, over.email ?? null],
+    )
+  ).rows[0].id as string;
+  await q(
+    "insert into core.company_members (company_id, account_id, role) values ($1, $2, 'user')",
+    [company, id],
+  );
+  return { id, phone };
+}
 const accountsCount = async () =>
   Number((await q("select count(*) as n from core.accounts")).rows[0].n);
+
+const listed = async (who: Who) => (await call("GET", "/v1/me/team", who.cookie)).json() as Json[];
+
+describe("SEC2 PRO-01 R101: a person joins a company by their own yes", () => {
+  const DAY = 24 * 3_600_000;
+  const WEB = "https://site.example";
+  const outbox = async (topic: string) =>
+    (
+      await q("select payload from core.outbox where topic = $1 and processed_at is null", [topic])
+    ).rows.map((r) => r.payload as Json);
+  const invite = async (who: Who, over: Json = {}) => {
+    const body = invitation(over);
+    const r = await call("POST", "/v1/me/team", who.cookie, body);
+    expect(r.statusCode, r.body).toBe(201);
+    return { ...r.json(), phone: body.phone } as Json;
+  };
+  /** The proof of a phone, by the public phone check. */
+  const prove = async (phone: string, purpose = "teamJoin") => {
+    expect((await call("POST", "/v1/phone-checks", undefined, { phone, purpose })).statusCode).toBe(
+      202,
+    );
+    const code = (await outbox("sms.code")).find((p) => p.phone === phone && p.purpose === purpose);
+    const r = await call("POST", "/v1/phone-checks/verify", undefined, {
+      phone,
+      purpose,
+      code: code!.code,
+    });
+    expect(r.statusCode, r.body).toBe(200);
+    return r.json().phone_check_id as string;
+  };
+  const openInvitations = (phone: string, phone_check_id: string) =>
+    call("POST", "/v1/team-invitations/open", undefined, { phone, phone_check_id });
+  const accept = (invitation_id: string, phone: string, phone_check_id: string, over: Json = {}) =>
+    call("POST", "/v1/team-invitations/accept", undefined, {
+      invitation_id,
+      phone,
+      phone_check_id,
+      password: PASSWORD,
+      locale: "en",
+      terms_accepted: true,
+      ...over,
+    });
+  const accountOf = async (phone: string) =>
+    (await q("select * from core.accounts where phone_e164 = $1", [phone])).rows[0] as
+      Json | undefined;
+  /** What the worker sends, in one or more passes. */
+  const smsSent = async () => {
+    const sent: { phone: string; text: string; kind: string }[] = [];
+    const sender = {
+      send: async (phone: string, text: string, _ref: string, kind: string) => {
+        sent.push({ phone, text, kind });
+      },
+    };
+    while (
+      (await runTeamInvitationSms(
+        workerDb,
+        sender as never,
+        WEB,
+        () => new Date(Date.now() + later),
+      )) > 0
+    );
+    return sent;
+  };
+
+  it("SEC2 PRO-01: an invitation makes no account and is listed after the members for 7 days", async () => {
+    const { company, admin } = await team();
+    const before = await accountsCount();
+    const body = invitation({ email: "invite@example.test", role: "admin", name: "  Sami Test  " });
+    const r = await call("POST", "/v1/me/team", admin.cookie, body);
+    expect(r.statusCode, r.body).toBe(201);
+    expect(r.json()).toMatchObject({
+      status: "invited",
+      name: "Sami Test",
+      phone: body.phone,
+      email: "invite@example.test",
+      role: "admin",
+      password_set: false,
+    });
+    expect(Date.parse(r.json().expires_at) - Date.parse(r.json().joined_at)).toBe(7 * DAY);
+    expect(await accountsCount()).toBe(before);
+    expect(await memberRow(company, r.json().account_id)).toBeUndefined();
+    const list = await listed(admin);
+    expect(list.map((m) => m.status)).toEqual(["member", "member", "invited"]);
+    expect(list[2]).toEqual(r.json());
+    expect(list[0]!.expires_at).toBeNull();
+    later = 7 * DAY + 1000;
+    try {
+      expect(await listed(admin)).toHaveLength(2);
+      // past its date the same phone is invited again
+      expect((await call("POST", "/v1/me/team", admin.cookie, body)).statusCode).toBe(201);
+    } finally {
+      later = 0;
+    }
+  });
+
+  it("SEC2 PRO-01: the answer is the same for a phone or an e-mail with an account and without", async () => {
+    const { admin } = await team();
+    const other = await team();
+    const gone = await member(other.company, "user");
+    await call("DELETE", `/v1/me/team/${gone.id}`, other.admin.cookie);
+    await q("update core.accounts set email = 'connu@example.test' where id = $1", [other.user.id]);
+    const customer = nextPhone();
+    await q(
+      "insert into core.accounts (kind, role, full_name, phone_e164) values ('customer', 'individual', 'Client Fictif', $1)",
+      [customer],
+    );
+    const shape = (r: { statusCode: number; json: () => any }, phone: string) => {
+      const { account_id, joined_at, expires_at, ...rest } = r.json();
+      expect([account_id, joined_at, expires_at].every((v) => typeof v === "string")).toBe(true);
+      expect(rest.phone).toBe(phone);
+      return [r.statusCode, { ...rest, phone: "" }];
+    };
+    const answers = [];
+    for (const phone of [nextPhone(), other.user.phone, gone.phone, customer])
+      answers.push(
+        shape(
+          await call(
+            "POST",
+            "/v1/me/team",
+            admin.cookie,
+            invitation({ phone, email: "connu@example.test" }),
+          ),
+          phone,
+        ),
+      );
+    for (const answer of answers) expect(answer).toEqual(answers[0]);
+    expect(new Set((await listed(admin)).slice(2).map((m) => m.status))).toEqual(
+      new Set(["invited"]),
+    );
+  });
+
+  it("SEC2 R101 R102: an invited phone signs up as if nobody had invited it, and a reset is that of an unknown phone", async () => {
+    const { admin } = await team();
+    const { phone, account_id } = await invite(admin);
+    const reset = (p: string) =>
+      call("POST", "/v1/phone-checks", undefined, { phone: p, purpose: "reset" });
+    await q("delete from core.outbox");
+    const answers = [await reset(phone), await reset(nextPhone())];
+    expect(answers.map((r) => [r.statusCode, Object.keys(r.json())])).toEqual([
+      [202, ["expires_at", "resend_at"]],
+      [202, ["expires_at", "resend_at"]],
+    ]);
+    // no code leaves for either
+    expect(await outbox("sms.code")).toEqual(
+      Array(2).fill({ kind: "code", purpose: "reset", skip: true }),
+    );
+    const proof = await prove(phone, "signUp");
+    const r = await call("POST", "/v1/accounts", undefined, {
+      kind: "customer",
+      name: "Cliente Fictive",
+      phone,
+      phone_check_id: proof,
+      password: PASSWORD,
+      locale: "fr",
+      terms_accepted: true,
+    });
+    expect(r.statusCode, r.body).toBe(201);
+    expect(r.json()).toMatchObject({ kind: "customer", role: null });
+    // a later acceptance finds the account: said once the phone is proved, nothing made
+    const join = await prove(phone);
+    const before = await accountsCount();
+    for (const answer of [
+      await openInvitations(phone, join),
+      await accept(account_id, phone, join),
+    ])
+      expect(codes(answer)).toEqual([422, "RULE_REFUSED", "phone", "phoneTaken"]);
+    expect(await accountsCount()).toBe(before);
+    expect((await accountOf(phone))!.kind).toBe("customer");
+    // and the admin's list does not tell
+    expect((await listed(admin)).map((m) => m.status)).toContain("invited");
+  });
+
+  it("SEC2 PRO-01: a proved phone reads its invitations, chooses a password and is in the company with the role of the invitation", async () => {
+    const { company, admin } = await team();
+    const elsewhere = await team();
+    const { phone, account_id } = await invite(admin, {
+      name: "Salma Test",
+      email: "salma@example.test",
+      role: "admin",
+    });
+    await invite(elsewhere.admin, { phone });
+    const proof = await prove(phone);
+    const list = await openInvitations(phone, proof);
+    expect(list.statusCode, list.body).toBe(200);
+    expect(list.json()).toHaveLength(2);
+    expect(list.json()[0]).toEqual({
+      id: account_id,
+      company_name: "Societe Fictive",
+      role: "admin",
+      expires_at: expect.any(String),
+    });
+    // refused before the proof is spent
+    expect(codes(await accept(account_id, phone, proof, { password: "court" }))).toEqual([
+      422,
+      "RULE_REFUSED",
+      "password",
+      "passwordTooShort",
+    ]);
+    expect((await accept(randomUUID(), phone, proof)).statusCode).toBe(404);
+    expect(await accountOf(phone)).toBeUndefined();
+
+    const r = await accept(account_id, phone, proof);
+    expect(r.statusCode, r.body).toBe(201);
+    expect(r.json()).toMatchObject({
+      account_id: company,
+      kind: "merchant",
+      role: "admin",
+      phone_verified: true,
+      name: "Salma Test",
+      email: "salma@example.test",
+      email_verified: false,
+      locale: "en",
+    });
+    expect(String(r.headers["set-cookie"])).toContain("session=");
+    const made = (await accountOf(phone))!;
+    expect(made.terms_accepted_at).not.toBeNull();
+    expect((await memberRow(company, made.id)).role).toBe("admin");
+    expect((await listed(admin)).map((m) => [m.account_id, m.status]).at(-1)).toEqual([
+      made.id,
+      "member",
+    ]);
+    // the invitation is gone: canceling it does not look done, and the proof works once
+    expect((await call("DELETE", `/v1/me/team/${account_id}`, admin.cookie)).statusCode).toBe(404);
+    expect(codes(await accept(account_id, phone, proof))[3]).toBe("invalid");
+    expect(
+      (await call("POST", "/v1/sessions", undefined, { identifier: phone, password: PASSWORD }))
+        .statusCode,
+    ).toBe(201);
+    expect(
+      (
+        await q(
+          "select count(*)::int as n from gestion.audit_events where action = 'team.member_joined' and entity_id = $1",
+          [made.id],
+        )
+      ).rows[0].n,
+    ).toBe(1);
+  });
+
+  it("SEC2 R101 R102: no answer about a phone without its own proof for this purpose", async () => {
+    const { admin, user } = await team();
+    const { phone, account_id } = await invite(admin);
+    const other = await prove(nextPhone());
+    const signUp = await prove(phone, "signUp");
+    for (const proof of [randomUUID(), other, signUp])
+      for (const p of [phone, user.phone, nextPhone()])
+        for (const r of [await openInvitations(p, proof), await accept(account_id, p, proof)])
+          expect(codes(r)).toEqual([422, "RULE_REFUSED", "phone_check_id", "invalid"]);
+    expect(await accountOf(phone)).toBeUndefined();
+    // a proof to join is no proof to sign up or to reset
+    const join = await prove(phone);
+    const signup = await call("POST", "/v1/accounts", undefined, {
+      kind: "customer",
+      name: "X",
+      phone,
+      phone_check_id: join,
+      password: PASSWORD,
+      locale: "fr",
+      terms_accepted: true,
+    });
+    expect(codes(signup)[2]).toBe("phone_check_id");
+  });
+
+  it("SEC2 PRO-01: another phone's invitation, a canceled one, an expired one and one of a closed company cannot be accepted", async () => {
+    const { company, admin } = await team();
+    const mine = await invite(admin);
+    const theirs = await invite(admin);
+    const proof = await prove(mine.phone);
+    const nothing = async () => {
+      expect((await accept(mine.account_id, mine.phone, proof)).statusCode).toBe(404);
+      expect((await openInvitations(mine.phone, proof)).json()).toEqual([]);
+    };
+    expect((await accept(theirs.account_id, mine.phone, proof)).statusCode).toBe(404);
+    later = 7 * DAY + 1000;
+    try {
+      await nothing();
+    } finally {
+      later = 0;
+    }
+    await q("update core.companies set status = 'closed' where id = $1", [company]);
+    await nothing();
+    await q("update core.companies set status = 'active' where id = $1", [company]);
+    await call("DELETE", `/v1/me/team/${mine.account_id}`, admin.cookie);
+    await nothing();
+    expect(await accountOf(mine.phone)).toBeUndefined();
+  });
+
+  it("SEC2 PRO-01: accepting twice at once makes one account; an e-mail another account has is left out", async () => {
+    const { company, admin, user } = await team();
+    await q("update core.accounts set email = 'deja@example.test' where id = $1", [user.id]);
+    const { phone, account_id } = await invite(admin, { email: "Deja@example.test" });
+    const proofs = [await prove(phone)];
+    later = 2 * 60_000;
+    try {
+      const [a, b] = await Promise.all([
+        accept(account_id, phone, proofs[0]!),
+        accept(account_id, phone, proofs[0]!),
+      ]);
+      const [first, second] = [a.statusCode, b.statusCode].sort();
+      expect(first, `${a.body} ${b.body}`).toBe(201);
+      // The other call finds the proof spent, or the invitation already gone: it depends on who reads when.
+      expect([404, 422], `${a.body} ${b.body}`).toContain(second);
+    } finally {
+      later = 0;
+    }
+    expect(
+      (await q("select id from core.accounts where phone_e164 = $1", [phone])).rows,
+    ).toHaveLength(1);
+    const made = (await accountOf(phone))!;
+    expect(made.email).toBeNull();
+    expect(await memberRow(company, made.id)).toEqual({ role: "user", removed_at: null });
+  });
+
+  it("SEC2 EX12: an admin changes the role of an invitation; a user and another company do not", async () => {
+    const { admin, user } = await team();
+    const other = await team();
+    const { account_id } = await invite(admin);
+    const patch = (who: Who) =>
+      call("PATCH", `/v1/me/team/${account_id}`, who.cookie, { role: "admin" });
+    expect((await patch(user)).statusCode).toBe(403);
+    expect((await patch(other.admin)).statusCode).toBe(404);
+    const r = await patch(admin);
+    expect([r.statusCode, r.json().role, r.json().status]).toEqual([200, "admin", "invited"]);
+    expect((await call("DELETE", `/v1/me/team/${account_id}`, user.cookie)).statusCode).toBe(403);
+  });
+
+  it("SEC2 PRO-01: one SMS per invitation, a notice in the admin's language with the company and the join page, and no token", async () => {
+    await q("delete from core.outbox");
+    const { company, admin } = await team();
+    await q("update core.companies set legal_name = $2 where id = $1", [
+      company,
+      "Atelier $& www.site.example/a",
+    ]);
+    const canceled = await invite(admin);
+    await call("DELETE", `/v1/me/team/${canceled.account_id}`, admin.cookie);
+    const phones: string[] = [];
+    for (const locale of ["fr", "ar", "en"]) {
+      await q("update core.accounts set locale = $2 where id = $1", [admin.id, locale]);
+      phones.push((await invite(admin)).phone);
+    }
+    for (const p of await outbox("sms.teamInvitation"))
+      expect(Object.keys(p)).toEqual(["invitation_id"]);
+    const sent = await smsSent();
+    expect(sent.map((s) => [s.phone, s.kind])).toEqual(phones.map((p) => [p, "notice"]));
+    ["fr", "ar", "en"].forEach((locale, i) => {
+      expect(sent[i]!.text).toContain("Atelier $& www. site. example a");
+      expect(sent[i]!.text.endsWith(`${WEB}/${locale}/rejoindre`)).toBe(true);
+      expect(sent[i]!.text).not.toMatch(/[{}]|__/);
+    });
+    expect(await smsSent()).toEqual([]);
+  });
+
+  it("SEC2 PRO-01: one phone gets 3 invitation SMS in 24 h whatever the company; the invitations and the answers do not change", async () => {
+    await q("delete from core.outbox");
+    const phone = nextPhone();
+    const admins = [];
+    for (let i = 0; i < 5; i++) admins.push((await team()).admin);
+    for (const admin of admins.slice(0, 4))
+      expect((await invite(admin, { phone })).status).toBe("invited");
+    expect(await smsSent()).toHaveLength(3);
+    later = DAY + 60_000;
+    try {
+      await invite(admins[4]!, { phone });
+      expect(await smsSent()).toHaveLength(1);
+    } finally {
+      later = 0;
+    }
+  });
+
+  it("SEC2 PRO-01 R105: the worker deletes an invitation past its date, and only that one", async () => {
+    const { company, admin } = await team();
+    const { account_id } = await invite(admin);
+    const kept = await invite(admin);
+    await q(
+      "update core.team_invitations set created_at = now() - interval '8 days', expires_at = now() - interval '1 minute' where id = $1",
+      [account_id],
+    );
+    expect(await purgeTeamInvitations(workerDb)).toBeGreaterThan(0);
+    expect((await invitationRows(company)).map((r) => r.id)).toEqual([kept.account_id]);
+  });
+});
 
 describe("PRO-01 EX12 the team", () => {
   it("H5: an admin lists the current members, oldest first; a user is refused; no session is 401", async () => {
@@ -176,34 +580,6 @@ describe("PRO-01 EX12 the team", () => {
     // The points stay open to every member: they are needed to order.
     expect((await call("GET", "/v1/me/pickup-points", user.cookie)).statusCode).toBe(200);
     expect((await call("GET", "/v1/me/team")).statusCode).toBe(401);
-  });
-
-  it("an admin invites: a merchant account with no password, not verified, a member of the company", async () => {
-    const { company, admin } = await team();
-    const body = invitation({ email: "invite@example.test", role: "admin", name: "  Sami Test  " });
-    const r = await call("POST", "/v1/me/team", admin.cookie, body);
-    expect(r.statusCode, r.body).toBe(201);
-    expect(r.json()).toMatchObject({
-      name: "Sami Test",
-      phone: body.phone,
-      email: "invite@example.test",
-      role: "admin",
-      password_set: false,
-    });
-    const a = (
-      await q(
-        "select kind, role, status, password_hash, phone_verified_at from core.accounts where id = $1",
-        [r.json().account_id],
-      )
-    ).rows[0];
-    expect(a).toEqual({
-      kind: "merchant",
-      role: "merchant",
-      status: "active",
-      password_hash: null,
-      phone_verified_at: null,
-    });
-    expect((await memberRow(company, r.json().account_id)).role).toBe("admin");
   });
 
   it("EX12: a user writes nothing (403), neither invite, role nor removal", async () => {
@@ -243,19 +619,21 @@ describe("PRO-01 EX12 the team", () => {
     expect(await memberRow(b.company, b.user.id)).toEqual({ role: "user", removed_at: null });
   });
 
-  it("R101: a taken phone or e-mail is 422, nothing written", async () => {
-    const { admin, user } = await team();
-    await q("update core.accounts set email = 'pris@example.test' where id = $1", [user.id]);
-    const before = await accountsCount();
+  it("SEC2 R101: a current member's phone is 422 phoneTaken, a live invitation alreadyInvited, nothing written", async () => {
+    const { company, admin, user } = await team();
+    const body = invitation();
+    expect((await call("POST", "/v1/me/team", admin.cookie, body)).statusCode).toBe(201);
+    const before = await invitationRows(company);
     expect(
       codes(await call("POST", "/v1/me/team", admin.cookie, invitation({ phone: user.phone }))),
     ).toEqual([422, "RULE_REFUSED", "phone", "phoneTaken"]);
-    expect(
-      codes(
-        await call("POST", "/v1/me/team", admin.cookie, invitation({ email: "PRIS@example.test" })),
-      ),
-    ).toEqual([422, "RULE_REFUSED", "email", "emailTaken"]);
-    expect(await accountsCount()).toBe(before);
+    expect(codes(await call("POST", "/v1/me/team", admin.cookie, body))).toEqual([
+      422,
+      "RULE_REFUSED",
+      "phone",
+      "alreadyInvited",
+    ]);
+    expect(await invitationRows(company)).toEqual(before);
   });
 
   it("a blank name is 400", async () => {
@@ -265,15 +643,14 @@ describe("PRO-01 EX12 the team", () => {
     ).toEqual([400, "VALIDATION_FAILED", "name", "minLength"]);
   });
 
-  it("R202: the same key replays the first answer, one account; another body is KEY_REUSED", async () => {
-    const { admin } = await team();
+  it("R202: the same key replays the first answer, one invitation; another body is KEY_REUSED", async () => {
+    const { company, admin } = await team();
     const body = invitation();
     const key = randomUUID();
     const first = await call("POST", "/v1/me/team", admin.cookie, body, key);
-    const before = await accountsCount();
     const again = await call("POST", "/v1/me/team", admin.cookie, body, key);
     expect([again.statusCode, again.json()]).toEqual([201, first.json()]);
-    expect(await accountsCount()).toBe(before);
+    expect(await invitationRows(company)).toHaveLength(1);
     expect(
       codes(await call("POST", "/v1/me/team", admin.cookie, invitation(), key)).slice(0, 2),
     ).toEqual([409, "KEY_REUSED"]);
@@ -393,16 +770,12 @@ describe("PRO-01 EX12 the team", () => {
     return found;
   };
 
-  it("EX12 PRO-01 R105: removing a never-used invite erases the person; phone and e-mail are free again", async () => {
+  it("EX12 PRO-01 R105: removing a person who never used their account erases them; phone and e-mail are free again", async () => {
     const { company, admin } = await team();
-    const other = await team();
-    const body = { ...invitation({ name: "Jamais Venu" }), email: "jamais.venu@example.test" };
-    const key = randomUUID();
-    const first = (await call("POST", "/v1/me/team", admin.cookie, body, key)).json();
-    const id = first.account_id as string;
+    const { id, phone } = await unused(company, { email: "jamais.venu@example.test" });
     await q(
       "insert into core.outbox (topic, payload) values ('sms.code', jsonb_build_object('phone', $1::text, 'code', '000000'))",
-      [body.phone],
+      [phone],
     );
     for (let i = 0; i < 2; i++)
       expect((await call("DELETE", `/v1/me/team/${id}`, admin.cookie)).statusCode).toBe(204);
@@ -417,38 +790,40 @@ describe("PRO-01 EX12 the team", () => {
       closed: true,
     });
     expect((await memberRow(company, id)).removed_at).not.toBeNull();
-    for (const value of [body.phone, "Jamais Venu", "jamais.venu@example.test"])
+    for (const value of [phone, "Jamais Venu", "jamais.venu@example.test"])
       expect(await holding(value), value).toEqual([]);
+  });
 
-    // the same invite, with the same key and body, is made again: a NEW account with what is sent now
+  it("SEC2 PRO-01 R105: a canceled invitation keeps nothing of the person, answers 204 again, and the phone can be invited anew", async () => {
+    const { company, admin } = await team();
+    const body = invitation({ name: "Jamais Invite", email: "jamais.invite@example.test" });
+    const key = randomUUID();
+    const id = (await call("POST", "/v1/me/team", admin.cookie, body, key)).json().account_id;
+    const other = await team();
+    expect((await call("DELETE", `/v1/me/team/${id}`, other.admin.cookie)).statusCode).toBe(404);
+    for (let i = 0; i < 2; i++)
+      expect((await call("DELETE", `/v1/me/team/${id}`, admin.cookie)).statusCode).toBe(204);
+    for (const value of [body.phone, "Jamais Invite", "jamais.invite@example.test"])
+      expect(await holding(value), value).toEqual([]);
+    expect(await listed(admin)).toHaveLength(2);
+    expect(
+      (await call("PATCH", `/v1/me/team/${id}`, admin.cookie, { role: "admin" })).statusCode,
+    ).toBe(404);
+    // the same call, with the same key and body, is made again
     const again = await call("POST", "/v1/me/team", admin.cookie, body, key);
     expect(again.statusCode, again.body).toBe(201);
     expect(again.json().account_id).not.toBe(id);
-    expect(again.json()).toMatchObject({ name: "Jamais Venu", email: body.email });
-
-    // removed again: another company can invite them, and they can sign up
-    const second = again.json().account_id as string;
-    expect((await call("DELETE", `/v1/me/team/${second}`, admin.cookie)).statusCode).toBe(204);
-    const elsewhere = await call("POST", "/v1/me/team", other.admin.cookie, body);
-    expect(elsewhere.statusCode, elsewhere.body).toBe(201);
-    const third = elsewhere.json().account_id as string;
-    expect((await call("DELETE", `/v1/me/team/${third}`, other.admin.cookie)).statusCode).toBe(204);
-    await expect(
-      q("select * from core.create_account('individual', 'Jamais Venu', $1, $2, 'x', 'fr', null)", [
-        body.phone,
-        body.email,
-      ]),
-    ).resolves.toMatchObject({ rowCount: 1 });
+    expect(await invitationRows(company)).toHaveLength(2);
   });
 
-  it("EX12 PRO-01: an invited person who used the account (password, Google or a verified phone) keeps it", async () => {
+  it("EX12 PRO-01: a removed person who used the account (password, Google or a verified phone) keeps it", async () => {
     const { admin } = await team();
     for (const used of [
       "password_hash = 'x'",
       "google_sub = 'g-' || id::text",
       "phone_verified_at = now()",
     ]) {
-      const id = (await call("POST", "/v1/me/team", admin.cookie, invitation())).json().account_id;
+      const { id } = await unused(admin.company);
       await q(`update core.accounts set ${used} where id = $1`, [id]);
       const before = await account(id);
       expect((await call("DELETE", `/v1/me/team/${id}`, admin.cookie)).statusCode).toBe(204);
@@ -458,7 +833,7 @@ describe("PRO-01 EX12 the team", () => {
 
   it("EX12 PRO-01: a password reset that commits during the removal keeps the account", async () => {
     const { admin } = await team();
-    const id = (await call("POST", "/v1/me/team", admin.cookie, invitation())).json().account_id;
+    const { id } = await unused(admin.company);
     await q("begin");
     let removal: Promise<{ statusCode: number }>;
     try {
@@ -656,16 +1031,6 @@ describe("PRO-01 EX12 the team", () => {
     ).toEqual([422, "RULE_REFUSED", "phone", "phoneTaken"]);
   });
 
-  it("EX12 PRO-01: a member removed from another company stays phoneTaken", async () => {
-    const a = await team();
-    const b = await team();
-    expect((await call("DELETE", `/v1/me/team/${b.user.id}`, b.admin.cookie)).statusCode).toBe(204);
-    expect(
-      codes(await call("POST", "/v1/me/team", a.admin.cookie, invitation({ phone: b.user.phone }))),
-    ).toEqual([422, "RULE_REFUSED", "phone", "phoneTaken"]);
-    expect((await memberRow(b.company, b.user.id)).removed_at).not.toBeNull();
-  });
-
   it("EX12 PRO-01: 20 invites per company per rolling hour, then 429 with Retry-After; a replay is not counted", async () => {
     const { admin, user } = await team();
     const other = await team();
@@ -675,18 +1040,18 @@ describe("PRO-01 EX12 the team", () => {
     const body = invitation();
     later = 0;
     expect((await call("POST", "/v1/me/team", admin.cookie, body, key)).statusCode).toBe(201);
-    // a refused invite counts (it tells that a phone has an account); a `user` (403) counts for nothing
+    // a refused invite counts; a `user` (403) counts for nothing
     expect((await invite(admin, { phone: user.phone })).statusCode).toBe(422);
     expect((await invite(user)).statusCode).toBe(403);
     later = 30 * 60_000;
     for (let i = 0; i < 18; i++) expect((await invite(admin)).statusCode, `${i}`).toBe(201);
-    const before = await accountsCount();
+    const before = await invitationRows(admin.company);
     const over = await invite(admin);
     expect(codes(over).slice(0, 2)).toEqual([429, "TOO_MANY_ATTEMPTS"]);
     const wait = Number(over.headers["retry-after"]);
     expect(wait).toBeGreaterThan(29 * 60);
     expect(wait).toBeLessThanOrEqual(30 * 60);
-    expect(await accountsCount()).toBe(before);
+    expect(await invitationRows(admin.company)).toEqual(before);
     expect((await call("POST", "/v1/me/team", admin.cookie, body, key)).statusCode).toBe(201);
     expect((await invite(other.admin)).statusCode).toBe(201);
     // the two of the first minute leave the window, not the eighteen of half an hour later
@@ -708,7 +1073,7 @@ describe("PRO-01 EX12 the team", () => {
       422,
       "RULE_REFUSED",
       "phone",
-      "phoneTaken",
+      "alreadyInvited",
     ]);
   });
 

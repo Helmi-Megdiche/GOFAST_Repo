@@ -247,6 +247,20 @@ export function merchantsOptions(deps: {
               at.getTime(),
             );
           },
+          // SEC2: a phone is personal data, so its key needs the secret (RV-18). Without the secret no invitation SMS leaves.
+          smsLimit: async (phone, at) => {
+            if (!deps.imports) return false;
+            const { limit, windowMs } = PROVISIONAL.teamInvitationSmsPerPhone;
+            const key = new Keys(deps.imports.authSecret).mac("team-invite-sms", phone);
+            return (
+              await new RateLimiter(deps.redis).slide(
+                `rl:team-invite-sms:${key}`,
+                limit,
+                windowMs,
+                at.getTime(),
+              )
+            ).allowed;
+          },
           now: deps.now,
         }),
       },

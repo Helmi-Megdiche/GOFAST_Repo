@@ -414,6 +414,24 @@ export const companyMembers = core.table(
   (t) => [primaryKey({ columns: [t.companyId, t.accountId] })],
 );
 
+/** SEC2 (0214): a person invited into a company, who has no account from it. The definers write it; the worker deletes the old ones. */
+export const teamInvitations = core.table("team_invitations", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  companyId: uuid("company_id")
+    .notNull()
+    .references(() => companies.id),
+  // null once canceled, with the e-mail (CHECK team_invitations_person)
+  name: text("name"),
+  phoneE164: text("phone_e164"),
+  email: text("email"),
+  role: text("role").notNull(),
+  invitedBy: uuid("invited_by").references(() => accounts.id),
+  locale: text("locale").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  canceledAt: timestamp("canceled_at", { withTimezone: true }),
+});
+
 export const addresses = core.table(
   "addresses",
   {

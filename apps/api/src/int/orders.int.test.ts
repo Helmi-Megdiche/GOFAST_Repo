@@ -290,6 +290,7 @@ describe("definer functions", () => {
       "accept_driver_application", // GH-62 (0121)
       "accept_mission",
       "accept_staff_invitation", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
+      "accept_team_invitation", // SEC2 (0214): the team invitations, owned by fastgo_account_writer
       "account_credit_check", // MER3 (0074): R211, the credit stop of the order path, owned by fastgo_invoice_writer
       "account_for_login",
       "account_is_active", // 0103 (#213): the worker asks before it sends an e-mail code, owned by fastgo_account_writer
@@ -327,6 +328,7 @@ describe("definer functions", () => {
       "can_reset_password",
       "cancel_driver_registration", // ZB3 (0185), as the six others of the end of a driver
       "cancel_order",
+      "cancel_team_invitation", // SEC2 (0214)
       "cash_weight_price_moved", // R208 (0129): a trigger function
       "change_driver_pin", // LIV-01 (0197): the driver's own, owned by fastgo_driver_writer
       "claim_actor",
@@ -353,6 +355,7 @@ describe("definer functions", () => {
       "close_merchant_quote", // GES-10 (0179)
       "close_unreachable_driver", // WA5 (0202)
       "company_has_approved_contract", // MER1 (0068): the R104 question of the order path
+      "company_team_invitations", // SEC2 (0214)
       "confirm_order",
       "contact_file_verdict", // GH-413 (0110)
       "contact_order_id",
@@ -561,6 +564,7 @@ describe("definer functions", () => {
       "phone_order_caller", // BO-04 (0171): owned by fastgo_account_writer
       "phone_order_customer",
       "phone_order_phone_state", // BO-04 (0171): the same
+      "phone_team_invitations", // SEC2 (0214)
       "photo_file",
       "pickup_arrivals",
       "price_grid_at", // ADM2 (0083): the one place that picks the price grid
@@ -686,6 +690,7 @@ describe("definer functions", () => {
       "set_member_role",
       "set_password",
       "set_staff_alert_handled", // RA7 (0113): PATCH /v1/alerts/{id}, owned by fastgo_order_writer
+      "set_team_invitation_role", // SEC2 (0214)
       "set_unavailable_days", // LIV-11 (0154)
       "set_verified_email", // 0103 (#213): owned by fastgo_account_writer, called by the app
       "shopify_actor", // XC8 (0208): owned by fastgo_account_writer
@@ -693,6 +698,7 @@ describe("definer functions", () => {
       "sms_order_payload", // CMD-06 (0209): the confirmation SMS, read by the worker
       "sms_recurring_payload", // CMD-11 (0181): read by the worker
       "sms_slot_payload", // GH-38 SUI-03 (0057): the sender's SMS, read by the worker
+      "sms_team_invitation_payload", // SEC2 (0214): read by the worker
       "sms_tracking_payload",
       "sms_weight_payload",
       "sole_member_companies", // #416 (0169): owned by fastgo_account_writer, called by close_account's owner only
@@ -827,6 +833,17 @@ describe("definer functions", () => {
           app: false,
           ro: false,
           worker: f.proname === "purge_delivery_messages",
+        });
+        expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
+        continue;
+      }
+      // SEC2 (0214): the invitation SMS, read by the worker only.
+      if (f.proname === "sms_team_invitation_payload") {
+        expect(f, f.proname).toMatchObject({
+          owner: "fastgo_account_writer",
+          app: false,
+          ro: false,
+          worker: true,
         });
         expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
         continue;
@@ -1102,6 +1119,12 @@ describe("definer functions", () => {
           "set_member_role",
           "team_actor",
           "team_members",
+          // SEC2 (0214): the team invitations
+          "accept_team_invitation",
+          "cancel_team_invitation",
+          "company_team_invitations",
+          "phone_team_invitations",
+          "set_team_invitation_role",
           "app_money_company_id", // GH-600 (0173): called by the app and by its two money policies
           "create_customer", // BOR7 (0095)
           "customer_person",

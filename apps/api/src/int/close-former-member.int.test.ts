@@ -158,16 +158,27 @@ async function company(): Promise<Company> {
 }
 
 type Member = { id: string; name: string; phone: string; email: string };
-/** Invited through the route, so the stored answer of the invite is there. */
+/** An account nobody has signed in to, brought back into the company through the route (0076), so the stored answer of the invite is there. */
 async function invited(c: Company): Promise<Member> {
   const phone = nextPhone();
   const name = `Membre Efface${phoneSeq}`;
   const email = `efface${phoneSeq}@example.test`;
+  const id = (
+    await one(
+      "insert into core.accounts (kind, role, full_name, phone_e164, email) values ('merchant', 'merchant', $1, $2, $3) returning id",
+      [name, phone, email],
+    )
+  ).id as string;
+  await q(
+    "insert into core.company_members (company_id, account_id, role, removed_at) values ($1, $2, 'user', now())",
+    [c.id, id],
+  );
   const res = await call("POST", "/v1/me/team", {
     cookie: c.cookie,
     body: { name, phone, email, role: "user" },
   });
   expect(res.statusCode, res.body).toBe(201);
+  expect(res.json().account_id).toBe(id);
   return { id: res.json().account_id as string, name, phone, email };
 }
 /** An invited person who then used the account (a password and a proved phone). */
