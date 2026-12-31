@@ -422,6 +422,7 @@ native-speaker review before release (CLAUDE.md).
 | `apiPdf.title.creditNote` | إشعار دائن | Avoir | [ ] |
 | `apiPdf.title.invoice` | فاتورة | Facture | [ ] |
 | `apiPdf.title.receipt` | وصل خلاص | Reçu de paiement | [ ] |
+| `apiPdf.totals.creditNote` | إشعار دائن {number} بتاريخ {date} | Avoir {number} du {date} | [ ] |
 | `apiPdf.totals.credited` | مبلغ الإشعار (باحتساب الأداءات) | Montant de l'avoir (TTC) | [ ] |
 | `apiPdf.totals.due` | المبلغ المتبقي | Reste à régler | [ ] |
 | `apiPdf.totals.paid` | المبلغ المدفوع | Total réglé | [ ] |

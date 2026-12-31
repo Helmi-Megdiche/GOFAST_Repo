@@ -10554,7 +10554,8 @@
       "total": "Total incl. tax",
       "paid": "Total paid",
       "due": "Amount due",
-      "credited": "Credited amount (incl. tax)"
+      "credited": "Credited amount (incl. tax)",
+      "creditNote": "Credit note {number} of {date}"
     },
     "statusLabel": "Payment status",
     "status": {

@@ -10554,7 +10554,8 @@
       "total": "Total TTC",
       "paid": "Total réglé",
       "due": "Reste à régler",
-      "credited": "Montant de l'avoir (TTC)"
+      "credited": "Montant de l'avoir (TTC)",
+      "creditNote": "Avoir {number} du {date}"
     },
     "statusLabel": "Statut de règlement",
     "status": {

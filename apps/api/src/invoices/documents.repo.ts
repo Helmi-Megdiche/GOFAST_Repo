@@ -30,6 +30,20 @@ export class InvoiceDocumentsRepo implements InvoiceDocumentsPort {
     });
   }
 
+  async issuedCreditNotesOf(actor: Actor, invoiceId: string) {
+    const r = await this.db.withActor(actor, (tx) =>
+      tx.execute(
+        sql`select number, issued_at, total_millimes from gestion.credit_notes
+             where invoice_id = ${invoiceId}::uuid and status = 'issued' order by issued_at, number`,
+      ),
+    );
+    return (r.rows as Record<string, unknown>[]).map((n) => ({
+      number: n.number as string,
+      issued_at: new Date(n.issued_at as string).toISOString(),
+      total_millimes: Number(n.total_millimes),
+    }));
+  }
+
   async issuedCreditNote(actor: Actor, id: string) {
     return this.db.withActor(actor, async (tx) => {
       const r = (
