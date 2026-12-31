@@ -473,7 +473,9 @@ export async function getOrderConfirmation(code: string): Promise<{
   await mockDelay(0);
   if (!isValidTrackingCode(code)) return null;
   const order = readTable<StoredOrder>(ORDERS)[normalizeTrackingCode(code)];
-  return order ? { code: order.code, pickup: order.pickup } : null;
+  return order
+    ? { code: order.code, pickup: order.pickup }
+    : null;
 }
 
 /** "Bon de commande" (W16): a small static sample PDF marked as an example (decision 20). */
