@@ -2265,6 +2265,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dashboard.counts.failedPickups` | عمليات جمع فاشلة | Collectes ratées | [ ] |
 | `backoffice.dashboard.counts.late` | متأخرة | En retard | [ ] |
 | `backoffice.dashboard.counts.lateDetail` | من أصل <n>{count}</n> قيد التنفيذ | Sur <n>{count}</n> en cours | [ ] |
+| `backoffice.dashboard.counts.noDelivery` | لا يوجد توصيل منتهٍ | Aucune livraison terminée | [ ] |
 | `backoffice.dashboard.counts.onTime` | في الأجل الموعود | Dans le délai promis | [ ] |
 | `backoffice.dashboard.counts.percent` | <n>{percent} %</n> | <n>{percent} %</n> | [ ] |
 | `backoffice.dashboard.counts.ratio` | <n>{part}</n> من <n>{whole}</n> | <n>{part}</n> sur <n>{whole}</n> | [ ] |

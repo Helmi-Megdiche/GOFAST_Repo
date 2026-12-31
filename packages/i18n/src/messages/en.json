@@ -4094,7 +4094,8 @@
         "late": "Late",
         "lateDetail": "Out of <n>{count}</n> in progress",
         "failedPickups": "Failed pickups",
-        "failedDeliveries": "Failed deliveries"
+        "failedDeliveries": "Failed deliveries",
+        "noDelivery": "No finished delivery"
       },
       "hours": {
         "title": "Orders per hour",

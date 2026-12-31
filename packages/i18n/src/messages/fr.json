@@ -4094,7 +4094,8 @@
         "late": "En retard",
         "lateDetail": "Sur <n>{count}</n> en cours",
         "failedPickups": "Collectes ratées",
-        "failedDeliveries": "Livraisons ratées"
+        "failedDeliveries": "Livraisons ratées",
+        "noDelivery": "Aucune livraison terminée"
       },
       "hours": {
         "title": "Commandes par heure",

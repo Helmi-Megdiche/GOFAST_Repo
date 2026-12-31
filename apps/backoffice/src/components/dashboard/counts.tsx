@@ -15,7 +15,13 @@ export function Counts({ data, period }: { data: Dashboard; period: Period }) {
     };
   };
   const onTime = ratio(c.on_time_delivery, true);
-  const success = ratio(c.delivery_success, true);
+  // Null only when no delivery is finished (the contract): said so, not "not available yet".
+  const success = c.delivery_success
+    ? ratio(c.delivery_success, true)
+    : {
+        value: <span className="text-base font-medium text-muted">{t("noDelivery")}</span>,
+        detail: undefined,
+      };
   return (
     <section aria-label={t("title")} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       <KpiTile

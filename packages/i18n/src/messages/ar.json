@@ -4094,7 +4094,8 @@
         "late": "متأخرة",
         "lateDetail": "من أصل <n>{count}</n> قيد التنفيذ",
         "failedPickups": "عمليات جمع فاشلة",
-        "failedDeliveries": "عمليات تسليم فاشلة"
+        "failedDeliveries": "عمليات تسليم فاشلة",
+        "noDelivery": "لا يوجد توصيل منتهٍ"
       },
       "hours": {
         "title": "الطلبات حسب الساعة",
