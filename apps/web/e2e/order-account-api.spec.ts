@@ -897,6 +897,7 @@ test("GH-141: a canceled order shows the notice and no step", async ({ page }) =
   for (const reload of [false, true]) {
     if (reload) await page.reload();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Commande annulée");
+    await expect(page).toHaveTitle(/^Commande annulée \|/);
     await expect(card(page).getByText("Votre commande est enregistrée")).toHaveCount(0);
     await expect(card(page).getByRole("link", { name: "Suivre ma livraison" })).toHaveCount(0);
   }
