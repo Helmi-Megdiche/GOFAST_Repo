@@ -303,6 +303,7 @@ FIELDS = {
     "password-sign-up": ("/v1/accounts", lambda r: {"name": "Test Fake", "password": password(r)}),
     "password-reset": ("/v1/password-resets", lambda r: {"phone": "+21620123456", "new_password": password(r)}),
     "password-invited": ("/v1/staff/invitations/accept", lambda r: {"password": password(r), "code": "123456"}),
+    "password-team-join": ("/v1/team-invitations/accept", lambda r: {"phone": "+21620123456", "password": password(r), "locale": "fr", "terms_accepted": True}),
 }
 c = http.client.HTTPConnection("localhost", int(sys.argv[1]), timeout=20)
 for name, (path, make) in FIELDS.items():
@@ -430,7 +431,7 @@ if start On; then
   want 200 "a Shopify uninstall event" "$P" '{"id":548380009}'
   want 200 "a Shopify buyer's data request" "$P" '{"shop_id":1,"shop_domain":"demo.myshopify.com","orders_requested":[1],"customer":{"id":2,"email":"test@example.com","phone":"+21620123456"},"data_request":{"id":3}}'
   want 200 "the shop's choices with Shopify's name for cash on delivery" /v1/shopify/settings '{"automatic":true,"pickup_address":"12 rue de Test","cod_payment_name":"Cash on Delivery (COD)","pickup_from":"09:00"}' PUT
-  # a password: whatever it holds, on its six routes only
+  # a password: whatever it holds, on its seven routes only
   pass() { # method, field, routes...
     local m="$1" f="$2" p v; shift 2
     for p in "$@"; do
@@ -445,7 +446,7 @@ if start On; then
       want 403 "a password on $p in a form" "$p" "json.$f=$Q" "$m" application/x-www-form-urlencoded
     done
   }
-  pass POST password /v1/sessions /v1/staff/sessions /v1/accounts /v1/staff/invitations/accept
+  pass POST password /v1/sessions /v1/staff/sessions /v1/accounts /v1/staff/invitations/accept /v1/team-invitations/accept
   pass POST new_password /v1/password-resets
   # ESP-02, R105: closing an account carries its password
   pass DELETE password /v1/me
