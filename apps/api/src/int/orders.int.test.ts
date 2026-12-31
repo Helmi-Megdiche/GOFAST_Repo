@@ -480,7 +480,7 @@ describe("definer functions", () => {
       "google_account",
       "guest_order_owner",
       "hand_back_parcel", // INV4 (0069): the hand-back of a returning parcel, owned by fastgo_order_writer
-      "has_password", // SEC4 (0218): yes or no, the caller's own
+      "has_password", // SEC4 (0216): yes or no, the caller's own
       "history_months", // LIV-11 (0154): internal
       "hold_order", // RA6 (0112): R209, owned by fastgo_order_writer
       "invite_member", // MER6 (0076): the team definers, owned by fastgo_account_writer
@@ -1891,7 +1891,7 @@ describe("definer functions", () => {
       a.withActor(nobody, (tx) =>
         tx.execute(sql`select * from core.login_account(null, 'c@example.test')`),
       );
-    // SEC4 (0218): an e-mail finds the account once it is proved
+    // SEC4 (0216): an e-mail finds the account once it is proved
     expect((await byEmail()).rows).toEqual([]);
     await q("update core.accounts set email_verified_at = now() where id = $1", [
       row.new_account_id,

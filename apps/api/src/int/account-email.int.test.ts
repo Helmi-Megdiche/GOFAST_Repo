@@ -377,7 +377,7 @@ describe("R101: whose e-mail it is", () => {
           [email],
         )
       ).rows;
-    // the one that came too late to be released keeps it as contact data (0218)
+    // the one that came too late to be released keeps it as contact data (0216)
     const late = { id: expect.any(String), proved: false };
 
     const byCode = nextEmail("late");
