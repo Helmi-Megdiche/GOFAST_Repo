@@ -17,7 +17,7 @@ import {
 } from "@/lib/drivers";
 import { sameId } from "@/lib/live";
 import { canOpen, pathOf } from "@/lib/nav";
-import { DateTime } from "../format";
+import { DateTime, useIsolated } from "../format";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { useSession } from "../session";
@@ -145,6 +145,7 @@ function Found({
   notice: Notice;
   onChanged: (what: Notice) => void;
 }) {
+  const isolated = useIsolated();
   const t = useTranslations("backoffice.drivers.detail");
   const zoneText = useTranslations("backoffice.drivers.zone");
   const list = useTranslations("backoffice.drivers.list");
@@ -168,7 +169,7 @@ function Found({
   return (
     <>
       <PageHeader
-        title={item.name}
+        title={isolated(item.name)}
         // A Latin name keeps its own order (its final dot) on the Arabic page.
         className="[&_h1]:[unicode-bidi:plaintext]"
         actions={

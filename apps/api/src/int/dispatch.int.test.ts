@@ -1072,25 +1072,25 @@ describe("GH-26 B2 R7 DR10: reschedule a failed pickup (HTTP)", () => {
     expect(await row(order)).toEqual(before);
   });
 
-  it("R7: a window already over, empty or reversed is 422 slotInvalid on `slot`, zero rows changed; a scheduled order whose pickup starts where the delivery slot ends too; one minute before the end is 200", async () => {
+  it("R7: a window already over is 422 slotPast, empty or reversed slotEndBeforeStart, a scheduled order whose pickup starts where the delivery slot ends slotAfterDelivery, zero rows changed; one minute before the end is 200", async () => {
     const delivery = slot(48, 50);
     const scheduled = await failedPickup(delivery);
     const plain = await failedPickup();
     const ops = await person("operations");
-    const refused: [string, ReturnType<typeof slot>][] = [
-      [plain, slot(-2, -1)],
-      [plain, slot(24, 24)],
-      [plain, slot(26, 24)],
-      [scheduled, { start_at: delivery.end_at, end_at: hours(52) }],
-      [scheduled, slot(51, 52)],
+    const refused: [string, ReturnType<typeof slot>, string][] = [
+      [plain, slot(-2, -1), "slotPast"],
+      [plain, slot(24, 24), "slotEndBeforeStart"],
+      [plain, slot(26, 24), "slotEndBeforeStart"],
+      [scheduled, { start_at: delivery.end_at, end_at: hours(52) }, "slotAfterDelivery"],
+      [scheduled, slot(51, 52), "slotAfterDelivery"],
     ];
-    for (const [order, w] of refused) {
+    for (const [order, w, reason] of refused) {
       const before = await row(order);
       const res = await resched(ops.cookie, order, { from: FAILED, slot: w });
       expect([res.statusCode, res.json().error.code, res.json().error.fields]).toEqual([
         422,
         "RULE_REFUSED",
-        [{ name: "slot", reason: "slotInvalid" }],
+        [{ name: "slot", reason }],
       ]);
       expect(await row(order)).toEqual(before);
     }

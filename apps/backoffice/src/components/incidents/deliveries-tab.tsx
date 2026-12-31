@@ -339,7 +339,7 @@ export function DeliveriesTab({ tabs }: { tabs: ReactNode }) {
                         <Link
                           href={`/commandes/${parcel.order_id}`}
                           aria-label={t("openLabel", { code: parcel.barcode })}
-                          className="font-semibold text-orange-dark underline"
+                          className="font-semibold whitespace-nowrap text-orange-dark underline"
                         >
                           <Ltr mono>{parcel.barcode}</Ltr>
                         </Link>
@@ -367,11 +367,14 @@ export function DeliveriesTab({ tabs }: { tabs: ReactNode }) {
                         {failure ? <DateTime value={failure.at} /> : "–"}
                       </Td>
                       <Td label={t("columns.attempt")}>
-                        {t.rich("attempt", {
-                          count: parcel.attempts,
-                          max: parcel.attempts_max,
-                          n: (chunks) => <Ltr>{chunks}</Ltr>,
-                        })}
+                        {/* One piece in the card of a phone, where each child of the cell is pushed apart. */}
+                        <span className="whitespace-nowrap">
+                          {t.rich("attempt", {
+                            count: parcel.attempts,
+                            max: parcel.attempts_max,
+                            n: (chunks) => <Ltr>{chunks}</Ltr>,
+                          })}
+                        </span>
                       </Td>
                       <Td label={t("columns.actions")}>
                         <span className="flex flex-wrap items-center gap-2">
@@ -418,7 +421,7 @@ export function DeliveriesTab({ tabs }: { tabs: ReactNode }) {
           )}
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3">
             <p className="text-sm text-muted">
-              {list("summary", { count: answer.items.length, page: cursors.length + 1 })}
+              {parcels("list.summary", { count: answer.items.length, page: cursors.length + 1 })}
             </p>
             <nav aria-label={list("pagination")} className="flex gap-2">
               <Button

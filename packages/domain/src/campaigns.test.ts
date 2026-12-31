@@ -4,6 +4,7 @@ import {
   CAMPAIGN_READERS,
   CAMPAIGN_WRITERS,
   campaignSms,
+  isCampaignSendingHour,
   smsParts,
 } from "./campaigns";
 
@@ -71,5 +72,17 @@ describe("BO-18 campaignSms: the text as it leaves", () => {
     expect(campaignSms("Bonjour", "Stop : {link}", "https://x.example/fr/stop/abc")).toBe(
       "Bonjour\nStop : https://x.example/fr/stop/abc",
     );
+  });
+});
+
+describe("YB1 the sending hours", () => {
+  it("opens at 09:00 and closes at 18:00 in Tunis", () => {
+    const at = (utc: string) => isCampaignSendingHour(new Date(`2026-12-10T${utc}:00Z`));
+    expect([at("07:59"), at("08:00"), at("16:59"), at("17:00")]).toEqual([
+      false,
+      true,
+      true,
+      false,
+    ]);
   });
 });

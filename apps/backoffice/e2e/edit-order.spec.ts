@@ -187,7 +187,7 @@ test("BO-04 DR06 an agent changes the address and a weight, sees the new price, 
   // The form starts as the order is stored.
   await expect(label(region(page, "Livraison"), "Nom du destinataire")).toHaveValue("Rim A.");
   await expect(label(region(page, "Colis et service"), "Poids du colis 1 (kg)")).toHaveValue("2");
-  await expect(label(region(page, "Colis et service"), "Poids du colis 2 (kg)")).toHaveValue("0.5");
+  await expect(label(region(page, "Colis et service"), "Poids du colis 2 (kg)")).toHaveValue("0,5");
   await expect(label(region(page, "Livraison"), "Délégation")).toHaveValue(ZONE_BARDO);
   await expect(label(region(page, "Collecte"), "Délégation")).toHaveValue(ZONE_LAC);
   await expect(label(region(page, "Colis et service"), "Nombre de colis")).not.toBeEditable();

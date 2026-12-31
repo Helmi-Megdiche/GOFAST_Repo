@@ -77,7 +77,7 @@ describe("FIN-03 FIN-07 DR25 RA17 invoices CSV", () => {
   });
   it("names the file with the Tunis day", () => {
     expect(invoicesCsvFileName(new Date("2026-12-03T23:30:00Z"))).toBe(
-      "gofast-factures-2026-12-04.csv",
+      "apex-delivery-factures-2026-12-04.csv",
     );
   });
 });

@@ -468,6 +468,7 @@ test("BO-12: a contact request takes internal notes only", async ({ page }) => {
   await page.goto("/fr/reclamations/T-2030");
   const contact = page.getByRole("region", { name: "Demande de contact" });
   await expect(contact).toContainText("Hedi K.");
+  await expect(contact).toContainText("Réclamation");
   await expect(contact).toContainText("hedi@fastgo.example");
   await expect(contact).toContainText("FG-7K4M-2QXP");
   await expect(contact.getByRole("button", { name: /recu-envoi\.pdf/ })).toBeVisible();

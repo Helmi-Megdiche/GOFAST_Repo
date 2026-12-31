@@ -1,0 +1,39 @@
+post:
+  operationId: receiveShopifyWebhook
+  summary: Receive an event from Shopify
+  description: >-
+    XC8 addition (PRO-08). Called by Shopify only. The signature `X-Shopify-Hmac-Sha256` (HMAC-SHA256 of the raw body with the app's secret, in base64) is
+    checked before anything is read: 401 when it is missing or wrong. Topics: `orders/create`, `orders/paid`, `orders/cancelled`, `app/uninstalled`
+    and the three privacy topics Shopify asks of every app, `customers/data_request`, `customers/redact`, `shop/redact`. Another topic, or a shop
+    that is not connected, answers 200 and does nothing. The order itself is read from Shopify later, by the worker. The same event twice changes
+    nothing more.
+  tags: [shopify]
+  security: []
+  x-roles: [public]
+  x-replay: state
+  x-cahier: addition
+  parameters:
+    - name: X-Shopify-Hmac-Sha256
+      in: header
+      required: false
+      schema: { type: string, maxLength: 100 }
+    - name: X-Shopify-Topic
+      in: header
+      required: false
+      schema: { type: string, maxLength: 100 }
+    - name: X-Shopify-Shop-Domain
+      in: header
+      required: false
+      schema: { type: string, maxLength: 255 }
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/shopify.yaml#/ShopifyWebhook" }
+  responses:
+    "200":
+      description: Taken.
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+    "503": { $ref: "../responses/errors.yaml#/ProviderUnavailable" }

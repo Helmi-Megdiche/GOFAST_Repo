@@ -368,7 +368,8 @@ test("BO-01 nulls are labelled 'not available yet', never 0", async ({ page }) =
   await expect(drivers.getByText("Pas encore disponible")).toHaveCount(2);
   await expect(drivers).toContainText("2");
   const tiles = page.locator("section[aria-label='Activité']");
-  await expect(tiles.getByText("Pas encore disponible")).toHaveCount(2);
+  await expect(tiles.getByText("Pas encore disponible")).toHaveCount(1);
+  await expect(tiles.getByText("Aucune livraison terminée")).toBeVisible();
   await expect(page.getByText("Aucune commande à risque.")).toBeVisible();
 });
 

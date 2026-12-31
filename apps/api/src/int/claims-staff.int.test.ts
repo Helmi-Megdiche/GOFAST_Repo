@@ -860,7 +860,11 @@ describe("BO-12: claims opened by staff, contact requests and the order's facts"
       ).toEqual([404, "NOT_FOUND", []]);
     const view = await staffView(sc, ref);
     expect([view.customer, view.order, view.category]).toEqual([null, null, "contact"]);
-    expect(view.contact).toMatchObject({ name: "Visiteur Test", has_file: false });
+    expect(view.contact).toMatchObject({
+      request_type: "question",
+      name: "Visiteur Test",
+      has_file: false,
+    });
     expect(view.messages.map((m: Json) => [m.author, m.author_name])).toEqual([
       ["contact", "Visiteur Test"],
     ]);

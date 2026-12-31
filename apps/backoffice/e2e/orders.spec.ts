@@ -1721,3 +1721,31 @@ for (const locale of LOCALES) {
     });
   }
 }
+
+test("BO-03 A02 shows the driver and the time left or the lateness", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-10T12:00:00Z"));
+  const items = [
+    listItem({
+      id: ID_A,
+      tracking_number: "FG-R9XT-4MLA",
+      status: "in_transit",
+      eta_at: "2026-12-10T11:52:00Z",
+      staff_summary: { driver_name: "Mehdi B.", hold_reasons: [] },
+    }),
+    listItem({
+      id: ID_B,
+      tracking_number: "FG-7K4M-2QXP",
+      status: "confirmed",
+      eta_at: "2026-12-10T12:22:00Z",
+    }),
+  ];
+  await fakeApi(page, {
+    me: me("agent"),
+    orders: { status: 200, body: { items, next_cursor: null } },
+  });
+  await page.goto("/fr/commandes");
+  const first = page.getByRole("row", { name: /FG-R9XT-4MLA/ });
+  await expect(first).toContainText("Mehdi B.");
+  await expect(first).toContainText(/−8\smin/);
+  await expect(page.getByRole("row", { name: /FG-7K4M-2QXP/ })).toContainText(/22\smin restantes/);
+});

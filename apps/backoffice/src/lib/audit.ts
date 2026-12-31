@@ -7,6 +7,7 @@ import { dayNumber } from "./dates";
 import { TEXT_LANGS, formatTime, type TextLang } from "./settings";
 import type { WeeklyShift } from "./planning";
 import { tunisStamp } from "./orders-csv";
+import { FILE_PREFIX } from "./file-name";
 
 // ADM7 (A32, DR35, R805, T49): the audit log, its filters, what an entry changed, and the CSV.
 
@@ -20,7 +21,14 @@ export const canReadAudit = (role: BackofficeRole): boolean => rightOf(role, "DR
 // ---- Codes (every one written by apps/api; next-intl keys cannot hold a dot) -----------------------------------------------------
 
 const ACTIONS = [
+  "account.app.created",
   "account.claimLight",
+  "signin.app",
+  "contact.fileRefused",
+  "weightPriceAsked",
+  "weightPriceAccepted",
+  "weightPriceRefused",
+  "weightPriceLowered",
   "account.closed",
   "account.createLight",
   "account.email.released",
@@ -112,6 +120,7 @@ const ACTIONS = [
   "recurringRoundUpdated",
   "refundEntered",
   "roleChange.approved",
+  "roleChange.refused",
   "roundAssigned",
   "roundCanceled",
   "roundCreated",
@@ -320,6 +329,7 @@ export type Value =
   | { kind: "weight"; grams: number }
   | { kind: "length"; cm: number }
   | { kind: "json"; text: string }
+  | { kind: "points"; count: number }
   /** The weekly hours of a driver (LIV-11), one entry per worked day. The log holds zone ids, so the zones are only counted. */
   | { kind: "shifts"; shifts: { weekday: number; start: string; end: string; zones: number }[] }
   /** The names of the fields a change touched (details of a person, without their values). */
@@ -393,6 +403,12 @@ const isShift = (v: unknown): v is WeeklyShift =>
 const isShiftList = (v: unknown): v is WeeklyShift[] =>
   Array.isArray(v) && v.length > 0 && v.every(isShift);
 
+/** A drawn shape (a zone outline): its points say nothing to read, their number does. */
+const isOutline = (v: unknown): v is unknown[] =>
+  Array.isArray(v) &&
+  v.length > 0 &&
+  v.every((p) => isObject(p) && typeof p.lat === "number" && typeof p.lng === "number");
+
 export function valueOf(key: string | null, value: unknown): Value {
   if (value === null || value === undefined || value === "") return { kind: "none" };
   if (key === "fields" && Array.isArray(value) && value.every((v) => typeof v === "string"))
@@ -407,6 +423,7 @@ export function valueOf(key: string | null, value: unknown): Value {
         zones: s.zone_ids.length,
       })),
     };
+  if (isOutline(value)) return { kind: "points", count: value.length };
   if (typeof value === "object") return { kind: "json", text: JSON.stringify(value) };
   if (typeof value === "boolean") return { kind: "bool", value };
   if (typeof value === "number" && key?.endsWith("_millimes") && Number.isSafeInteger(value))
@@ -576,4 +593,4 @@ export function auditCsv(events: readonly AuditEvent[], labels: AuditCsvLabels):
 }
 
 export const auditFileName = (from: string, to: string): string =>
-  `gofast-journal-${from}-${to}.csv`;
+  `${FILE_PREFIX}-journal-${from}-${to}.csv`;

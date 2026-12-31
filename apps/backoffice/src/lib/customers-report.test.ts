@@ -49,7 +49,7 @@ describe("BO-17 T31 the lines of the customers report", () => {
   });
   it("T31 the file is named after the report and its period", () => {
     expect(customersReportFileName(CUSTOMERS)).toBe(
-      "gofast-rapport-clients-2026-12-01-2026-12-22.csv",
+      "apex-delivery-rapport-clients-2026-12-01-2026-12-22.csv",
     );
   });
   it("BO-17 reads GET /v1/reports/customers", async () => {

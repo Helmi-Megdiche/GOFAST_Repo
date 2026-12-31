@@ -304,6 +304,29 @@ for name, (path, make) in FIELDS.items():
         c.request("POST", path, json.dumps(make(r)), {"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"})
         a = c.getresponse(); a.read(); refused += a.status != 200
     print(name, refused, n)
+# PRO-08: what the Shopify admin sends. Its ID token is in the address of the page (and so in the Referer of what the page loads
+# from here) and in the Authorization header of the page's calls.
+def shopify(r):
+    head = part({"alg": "HS256", "typ": "JWT"})
+    body = part({"iss": "https://demo.myshopify.com/admin", "dest": "https://demo.myshopify.com", "aud": text(r, 32, "0123456789abcdef"), "sub": "42", "jti": text(r, 36, "0123456789abcdef-"), "sid": text(r, 64, "0123456789abcdef"), "iat": r.randrange(2**31)})
+    return head + "." + body + "." + r.choice(["nsr", "NsR", "CVS", "cVs", text(r, 3)]) + hyphens(r, text(r, 40))
+def opened(r):
+    host = base64.b64encode(b"admin.shopify.com/store/demo-" + text(r, r.randrange(1, 12), string.ascii_lowercase).encode()).decode().rstrip("=")
+    return "?embedded=1&hmac=%s&host=%s&id_token=%s&locale=fr&session=%s&shop=demo.myshopify.com&timestamp=1798000000" % (text(r, 64, "0123456789abcdef"), host, shopify(r), text(r, 64, "0123456789abcdef"))
+SHOPIFY = {
+    "next-rsc": lambda r: ("/ar/mot-de-passe?_rsc=" + hyphens(r, text(r, 16)), {}),
+    "shopify-page": lambda r: ("/fr/shopify" + opened(r), {}),
+    "shopify-entry": lambda r: ("/shopify" + opened(r), {}),
+    "shopify-referer": lambda r: ("/_next/static/chunks/app.js", {"Referer": "https://example.com/fr/shopify" + opened(r)}),
+    "shopify-call": lambda r: ("/v1/shopify/shop", {"Authorization": "Bearer " + shopify(r), "Referer": "https://example.com/fr/shopify" + opened(r)}),
+}
+for name, make in SHOPIFY.items():
+    r = random.Random("PRO-08 " + name); refused = 0; n = int(sys.argv[2])
+    for _ in range(n):
+        path, headers = make(r)
+        c.request("GET", path, headers={"User-Agent": "Mozilla/5.0", **headers})
+        a = c.getresponse(); a.read(); refused += a.status != 200
+    print(name, refused, n)
 PY
 if start On; then
   while read -r f refused n; do
@@ -330,6 +353,29 @@ if start On; then
   want 403 "a script as a push secret" "$P" '{"keys":{"auth":"'"$XSS"'"}}'
   want 403 "SQL as the endpoint, beside a push secret" "$P" '{"endpoint":"'"$SQL"'","keys":{"auth":"'"$A"'"}}'
   want 403 "a push secret, and the field in the address" "$P?json.keys.auth=$Q" '{"keys":{"auth":"'"$A"'"}}'
+  # The page loaded in advance: `_rsc`, 16 characters, on any page.
+  page() { local c; c=$(code "${@:3}"); [ "$c" = "$1" ] && ok "On: $2 -> $1" || bad "On: $2 gave $c"; }
+  R=8--AkCAGeniWMF4U
+  page 200 "a page loaded in advance, two hyphens" "$(U "/ar/connexion?_rsc=$R")"
+  page 200 "the same with another field" "$(U "/fr/suivi?n=FG-ABCD-1234&_rsc=$R")"
+  page 403 "the same value in another field" "$(U "/ar/connexion?q=$R")"
+  page 403 "17 characters" "$(U "/ar/connexion?_rsc=${R}x")"
+  page 403 "the field twice" "$(U "/ar/connexion?_rsc=$R&_rsc=$Q")"
+  page 403 "SQL in the field" "$(U "/ar/connexion?_rsc=$Q")"
+  page 403 "SQL beside the field" "$(U "/ar/connexion?_rsc=$R&q=$Q")"
+  page 403 "the field with another method" -X POST "$(U "/ar/connexion?_rsc=$R")"
+  # PRO-07: the api, not the firewall, answers for an address it does not accept.
+  P=/v1/me/webhooks
+  for u in https://127.0.0.1/x https://10.0.0.5/x https://169.254.169.254/latest/meta-data/ https://boutique.example/x; do
+    want 200 "the webhook address $u" "$P" '{"url":"'"$u"'","mode":"live"}'
+  done
+  want 200 "the same from a shop's program" /v1/partner/webhooks '{"url":"https://127.0.0.1/x"}'
+  want 403 "a webhook address on another route" /v1/orders '{"url":"https://127.0.0.1/x"}'
+  want 403 "a webhook address in another field" "$P" '{"other":"https://127.0.0.1/x"}'
+  want 403 "a webhook address with another method" "$P" '{"url":"https://127.0.0.1/x"}' PUT
+  want 403 "SQL as a webhook address" "$P" '{"url":"'"$SQL"'"}'
+  want 403 "a script as a webhook address" "$P" '{"url":"'"$XSS"'"}'
+  want 403 "a file as a webhook address" "$P" '{"url":"'"$FILE"'"}'
   P=/v1/me/push-devices
   want 200 "an app's push token with two hyphens" "$P" '{"token":"'"$A"'"}'
   want 200 "the same token when notifications are turned off" "$P" '{"token":"'"$A"'"}' DELETE
@@ -357,6 +403,26 @@ if start On; then
   want 403 "a value of another rule, in the shape of a Google token" "$P" '{"credential":"1--a.b.c"}'
   want 403 "a file path in another field, beside a Google token" "$P" '{"credential":"'"$G"'","other":"'"$FILE"'"}'
   want 403 "a Google token, and the field in the address" "$P?json.credential=.htaccess" '{"credential":"'"$G"'"}'
+  # PRO-08: the page's ID token, with a signature that reads as a listed file name, on the page only
+  T=eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.NsRabc-_d
+  for p in /fr/shopify /ar/shopify /en/shopify /shopify; do
+    want 200 "a Shopify ID token in the address of $p" "$p?embedded=1&id_token=$T" '' GET
+  done
+  want 403 "a Shopify ID token on another page" "/fr/suivi?id_token=$T" '' GET
+  want 403 "a Shopify ID token under the page" "/fr/shopify/x?id_token=$T" '' GET
+  want 403 "a Shopify ID token with another method" "/fr/shopify?id_token=$T" '' POST
+  want 403 "a file path as a Shopify ID token" "/fr/shopify?id_token=$FILE" '' GET
+  want 403 "a file name as a Shopify ID token" "/fr/shopify?id_token=.htaccess" '' GET
+  want 403 "a file path in another field, beside a Shopify ID token" "/fr/shopify?id_token=$T&x=$FILE" '' GET
+  want 403 "SQL beside a Shopify ID token" "/fr/shopify?id_token=$T&shop=$Q" '' GET
+  curl -s -D - -o /dev/null "$(U "/fr/shopify?shop=demo.myshopify.com&id_token=$T")" | grep -qi '^x-frame-options' && bad "On: Caddy sets X-Frame-Options on the Shopify page" || ok "On: no X-Frame-Options from Caddy on the Shopify page"
+  want 403 "a second Shopify ID token" "/fr/shopify?id_token=$T&id_token=.htaccess" '' GET
+  # its events: an order as include_fields leaves it, and the privacy ones
+  P=/v1/shopify/webhooks
+  want 200 "a Shopify order event" "$P" '{"id":5551234567,"admin_graphql_api_id":"gid://shopify/Order/5551234567"}'
+  want 200 "a Shopify uninstall event" "$P" '{"id":548380009}'
+  want 200 "a Shopify buyer's data request" "$P" '{"shop_id":1,"shop_domain":"demo.myshopify.com","orders_requested":[1],"customer":{"id":2,"email":"test@example.com","phone":"+21620123456"},"data_request":{"id":3}}'
+  want 200 "the shop's choices with Shopify's name for cash on delivery" /v1/shopify/settings '{"automatic":true,"pickup_address":"12 rue de Test","cod_payment_name":"Cash on Delivery (COD)","pickup_from":"09:00"}' PUT
   # a password: whatever it holds, on its five routes only
   pass() { # field, routes...
     local f="$1" p v; shift

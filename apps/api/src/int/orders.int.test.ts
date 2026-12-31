@@ -616,6 +616,7 @@ describe("definer functions", () => {
       "refresh_weight_price", // RA9 (0126): internal
       "refuse_driver_application", // GH-62 (0121)
       "refuse_mission",
+      "refuse_role_change",
       "rehash_password",
       "release_driver_work", // WA5 (0202)
       "release_unproved_email", // 0103 (#213): internal, owned by fastgo_account_writer, called by definers only
@@ -684,6 +685,7 @@ describe("definer functions", () => {
       "set_staff_alert_handled", // RA7 (0113): PATCH /v1/alerts/{id}, owned by fastgo_order_writer
       "set_unavailable_days", // LIV-11 (0154)
       "set_verified_email", // 0103 (#213): owned by fastgo_account_writer, called by the app
+      "shopify_actor", // XC8 (0208): owned by fastgo_account_writer
       "sms_held_alert", // ZA8 (0195): the worker only
       "sms_order_payload", // CMD-06 (0209): the confirmation SMS, read by the worker
       "sms_recurring_payload", // CMD-11 (0181): read by the worker
@@ -1028,6 +1030,7 @@ describe("definer functions", () => {
           "delete_webhook",
           "webhooks_of",
           "partner_key_actor",
+          "shopify_actor", // XC8 (0208)
           "record_test_order",
           "revoke_api_key",
           "revoke_member_api_keys",
@@ -1292,6 +1295,7 @@ describe("definer functions", () => {
           "accept_staff_invitation",
           "approve_role_change",
           "create_staff_user",
+          "refuse_role_change",
           "resend_staff_invitation",
           "staff_invitation_open",
           "staff_invitation_sendable",

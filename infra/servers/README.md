@@ -177,6 +177,10 @@ The gateway phone must be on, with the textbee app allowed to send SMS. The free
 
 `WEBHOOK_SECRET_KEY` (32 bytes, base64) goes in the server env file; compose gives it to the api and the worker. It seals the signing secrets of the merchants' webhooks. Generate it on the host (`openssl rand -base64 32`), never reuse the fake value of the example files (production refuses it). Without it no webhook is created (503) or sent. When it changes, the stored secrets cannot be opened and every send fails: the merchants must delete their webhooks and add them again. The worker needs outbound HTTPS (port 443) to the merchants' addresses; it refuses every address that is not public. GOFAST's own public addresses are not refused: a merchant can make the worker send a POST to them, so never open a service to a source address just because it is one of our servers.
 
+## Shopify app (XC8, PRO-08)
+
+`SHOPIFY_CLIENT_ID`, `SHOPIFY_CLIENT_SECRET`, `SHOPIFY_KEY_ID` and `SHOPIFY_PRIVATE_KEY` go in the server env file, all four or none; compose gives them to the api and the worker. Without them the `/v1/shopify` routes answer 503 and the worker sends nothing for Shopify. The private key is an RSA key made on the host (`openssl genrsa 2048`), kept there only, written in base64 on one line (`base64 -w0 key.pem`); its public half is registered with the app at Shopify, which gives `SHOPIFY_KEY_ID`. No Shopify access token is stored: the worker asks one when it needs it. It needs outbound HTTPS to `*.myshopify.com`, and Shopify reaches `POST /v1/shopify/webhooks` from outside, so no password wall may stand in front of that route or of the other `/v1/shopify` routes (they carry their own `Authorization`).
+
 ## Recurring orders (CMD-11)
 
 The worker makes the recurring orders as the customers, so compose also gives it the app login (`APP_DATABASE_URL`, `fastgo_app` through PgBouncer, built from `FASTGO_APP_PASSWORD`) and the api's `AUTH_SECRET`. Nothing new goes in the server env file. A worker without them (or without `REDIS_URL`) makes no recurring order and logs one warning at start.

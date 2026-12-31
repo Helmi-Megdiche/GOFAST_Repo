@@ -7,13 +7,13 @@ import { clientMessages, SERVER_ONLY_GROUPS } from "./client-messages";
 const WEB = path.resolve(import.meta.dirname, "..");
 /** Its shared address fields read the catalog too. */
 const UI = path.resolve(WEB, "../../../packages/ui/src");
-/** /dev/ui has its own provider with the whole catalogue. */
-const OWN_PROVIDER = path.join("components", "dev");
+/** /dev/ui has its own provider with the whole catalogue, the Shopify page (PRO-08) one with its texts. */
+const OWN_PROVIDERS = [path.join("components", "dev"), path.join("components", "shopify")];
 
 const read = (root: string) =>
   readdirSync(root, { recursive: true, encoding: "utf8" })
     .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file))
-    .filter((file) => !file.startsWith(OWN_PROVIDER))
+    .filter((file) => !OWN_PROVIDERS.some((own) => file.startsWith(own)))
     .map((file) => ({ file, code: readFileSync(path.join(root, file), "utf8") }));
 
 const sources = [...read(WEB), ...read(UI)];

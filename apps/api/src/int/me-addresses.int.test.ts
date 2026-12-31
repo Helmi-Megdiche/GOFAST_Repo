@@ -287,7 +287,8 @@ describe("GH-122 Q2 Q7: an order's own rows are all archived; a saved recipient 
       locale: "ar",
       line: "34 Avenue Confidentielle",
       landmark: "Près de la mosquée",
-      zone_id: null,
+      // CMD-02: the saved copy keeps the délégation of the order
+      zone_id: ZONES.bravo,
       address_archived: null,
     });
     // CMD-02: the saved copy keeps the pin of the order
@@ -357,9 +358,10 @@ describe("GH-122 ESP-02: /v1/me/addresses", () => {
       text: "12 Rue des Jasmins",
       landmark: "près du café",
       pin: null,
+      zone_id: null,
     });
     expect((await call("GET", AD, { cookie: who.cookie })).json()).toEqual([a]);
-    // POST keeps the text only: no zone, no pin (R201), and the row belongs to the person, not to a company
+    // POST with no zone and no pin keeps the text only (R201), and the row belongs to the person, not to a company
     expect(
       (
         await q(
@@ -379,6 +381,7 @@ describe("GH-122 ESP-02: /v1/me/addresses", () => {
       text: "3 Rue Neuve",
       landmark: "",
       pin: null,
+      zone_id: null,
     });
     expect((await call("DELETE", `${AD}/${a.id}`, { cookie: who.cookie })).statusCode).toBe(204);
     expect((await call("DELETE", `${AD}/${a.id}`, { cookie: who.cookie })).statusCode).toBe(204);
@@ -438,6 +441,7 @@ describe("GH-122 ESP-02: /v1/me/recipients", () => {
       landmark: "2e étage",
       locale: "ar",
       pin: null,
+      zone_id: null,
     });
     const stored = (
       await q(
@@ -477,6 +481,7 @@ describe("GH-122 ESP-02: /v1/me/recipients", () => {
       landmark: "",
       locale: "ar",
       pin: null,
+      zone_id: null,
     });
 
     expect((await call("DELETE", `${RC}/${r.id}`, { cookie: who.cookie })).statusCode).toBe(204);
@@ -885,6 +890,41 @@ describe("CMD-02: a saved address and a saved recipient keep their map pin", () 
       // omitted with another text: the pin of another street is never kept (R209)
       expect(await patch({ [line]: "8 Rue Ailleurs" })).toBeNull();
       expect(await patch({ [line]: "8 Rue Ailleurs" })).toBeNull();
+    },
+  );
+
+  it.each(kinds)(
+    "CMD-02 %s: the délégation is chosen, kept with the same text, else taken from the pin",
+    async (kind, url, make, line) => {
+      ip = kind === "address" ? "10.22.7.5" : "10.22.7.6";
+      const who = await customer();
+      const inAlpha = { x: 10.05, y: 36.05 };
+      const created = await call("POST", url, {
+        cookie: who.cookie,
+        body: make({ zone_id: ZONES.bravo }),
+      });
+      expect(created.statusCode, JSON.stringify(created.json())).toBe(201);
+      expect(created.json().zone_id).toBe(ZONES.bravo);
+      const id = created.json().id as string;
+      const patch = async (over: Record<string, unknown>) => {
+        const res = await call("PATCH", `${url}/${id}`, { cookie: who.cookie, body: make(over) });
+        expect(res.statusCode, JSON.stringify(res.json())).toBe(200);
+        const [row] = (await call("GET", url, { cookie: who.cookie })).json();
+        expect(row.zone_id).toBe(res.json().zone_id);
+        return res.json().zone_id;
+      };
+      expect(await patch({ landmark: "autre" })).toBe(ZONES.bravo);
+      expect(await patch({ [line]: "7 Rue Changée" })).toBeNull();
+      expect(await patch({ [line]: "8 Rue Ailleurs", pin: inAlpha })).toBe(ZONES.alpha);
+      expect(await patch({ [line]: "8 Rue Ailleurs", zone_id: null })).toBeNull();
+      const bad = await call("PATCH", `${url}/${id}`, {
+        cookie: who.cookie,
+        body: make({ zone_id: randomUUID() }),
+      });
+      expect([bad.statusCode, bad.json().error.fields]).toEqual([
+        422,
+        [{ name: "zone_id", reason: "outOfZone" }],
+      ]);
     },
   );
 

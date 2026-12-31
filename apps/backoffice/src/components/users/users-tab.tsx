@@ -153,8 +153,13 @@ function UsersTable({
                   <Td label={t("columns.name")} className="font-semibold">
                     <Name>{name}</Name>
                   </Td>
-                  <Td label={t("columns.email")} className="break-all">
-                    {user.email ? <Ltr>{user.email}</Ltr> : null}
+                  <Td label={t("columns.email")}>
+                    {/* The long address may wrap anywhere; the label of the card must not. */}
+                    {user.email ? (
+                      <span className="min-w-0 break-all">
+                        <Ltr>{user.email}</Ltr>
+                      </span>
+                    ) : null}
                   </Td>
                   <Td label={t("columns.role")}>
                     <span className="flex flex-col items-start gap-1">

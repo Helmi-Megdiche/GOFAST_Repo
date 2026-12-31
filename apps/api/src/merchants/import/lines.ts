@@ -53,6 +53,9 @@ export function zoneIndex(zones: Zone[]): Map<string, string | null> {
   return out;
 }
 
+/** The name cell of the example line of the downloaded template (apps/web/public/templates). */
+const EXAMPLE_NAME = fold("EXEMPLE - à supprimer");
+
 /**
  * A decimal with at most 3 decimals (dot or comma) as an integer of thousandths: kilograms to grams, dinars to millimes.
  * Read from the digits, never through a float. Null when it is not such a number.
@@ -95,6 +98,8 @@ export function readLine(
     return "";
   };
   const name = text("name", true);
+  if (fold(name) === EXAMPLE_NAME)
+    return { value: null, errors: [{ name: "name", reason: "exampleLine" }] };
   const typed = text("phone", true);
   const phone = typed ? normalizePhone(typed) : null;
   if (typed && !phone) bad("phone", "invalid");

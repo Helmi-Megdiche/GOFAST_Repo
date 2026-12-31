@@ -1,3 +1,4 @@
+import { Name } from "../format";
 import { useTranslations } from "next-intl";
 import { Button, Card, Ltr, Table, TBody, Td, Th, THead, Tr } from "@fastgo/ui";
 import { hasAccess, isBackofficeRole } from "@fastgo/domain";
@@ -113,7 +114,9 @@ export function AtRisk({ orders }: { orders: AtRiskOrder[] }) {
                         })}
                   </span>
                 </Td>
-                <Td label={t("driver")}>{o.driver_name ?? t("noDriver")}</Td>
+                <Td label={t("driver")}>
+                  <Name>{o.driver_name ?? t("noDriver")}</Name>
+                </Td>
                 {acts ? <Td label={t("action")}>{action(o)}</Td> : null}
               </Tr>
             ))}

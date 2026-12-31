@@ -25,6 +25,7 @@ import {
   settingRefusalOf,
   type Setting,
   type SettingChange,
+  aboveCeiling,
 } from "./settings";
 
 const setting = (name: string, over: Partial<Setting> = {}): Setting => ({
@@ -525,5 +526,19 @@ describe("FE-12: the head office, an address and a point", () => {
       "office",
     ]);
     expect(displayValue(null, "place")).toEqual({ kind: "toSet" });
+  });
+});
+
+describe("R207 a surcharge amount and its ceiling", () => {
+  it("is refused above the ceiling, from either side, when both are known", () => {
+    expect(aboveCeiling({ side: "amount", other: 2000 }, 5000)).toBe(true);
+    expect(aboveCeiling({ side: "amount", other: 2000 }, 2000)).toBe(false);
+    expect(aboveCeiling({ side: "ceiling", other: 5000 }, 2000)).toBe(true);
+    expect(aboveCeiling({ side: "amount", other: null }, 5000)).toBe(false);
+  });
+
+  it("has its own words for the API's reason, on a request and on an approval", () => {
+    const body = { error: { code: "RULE_REFUSED", fields: [{ reason: "amountAboveCeiling" }] } };
+    expect(settingRefusalOf(422, body)).toBe("amountAboveCeiling");
   });
 });

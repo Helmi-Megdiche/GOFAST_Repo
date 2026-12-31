@@ -146,7 +146,8 @@ export function PaymentsScreen() {
                 : t("cancel.done")}
         </Alert>
       ) : null}
-      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+      {/* The form stands beside the table only where the table keeps its nine columns: under it below that. */}
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 min-[1600px]:grid-cols-[minmax(0,1fr)_320px]">
         <Card flush className="flex min-w-0 flex-col">
           <div className="flex flex-wrap items-end justify-between gap-3 px-5 pt-5 pb-3">
             <h2 ref={listTitle} tabIndex={-1} className="text-h4">
@@ -619,7 +620,7 @@ function PaymentForm({
           hint={t("invoiceHint")}
           required
           error={
-            problem === "invoice" || (typed !== "" && !isInvoiceNumber(typed))
+            !isInvoiceNumber(typed) && (typed !== "" || problem === "invoice")
               ? t("invoiceInvalid")
               : found.state === "none"
                 ? errors("invoiceNotFound")

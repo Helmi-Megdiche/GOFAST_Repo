@@ -31,12 +31,14 @@
 	# The Android driver app sends its session token in this header on /v1/live (live.md). Caddy hides Authorization and cookies in its
 	# own logs, not this one: remove it, whatever is logged. Both spellings: the names are case-sensitive here, and reverse_proxy
 	# rewrites the header of an upgrade to the second one. Tested in waf.test.sh.
-	# A secret in a path is masked (#185): the driver phone's device id, the recipient link's token and the token of a campaign's way out (BO-18). This covers Caddy's own lines (a
+	# A secret in a path is masked (#185): the driver phone's device id, the recipient link's token and the token of a campaign's way out (BO-18); and in a query, Shopify's ID token (PRO-08). This covers Caddy's own lines (a
 	# 502; `uri` is only in debug lines); Next repeats the page's address in its two headers. The WAF's lines are covered by the `route` of each site.
 	log {
 		format filter {
-			request>uri regexp "(?i)(/driver/devices/+|/recipient-links/+|/offer-opt-outs/+|^/+(?:(?:fr|ar|en)/+)?(?:d|stop)/+)[^/?#]+" "${1}***"
-			uri regexp "(?i)(/driver/devices/+|/recipient-links/+|/offer-opt-outs/+|^/+(?:(?:fr|ar|en)/+)?(?:d|stop)/+)[^/?#]+" "${1}***"
+			request>uri regexp "(?i)(/driver/devices/+|/recipient-links/+|/offer-opt-outs/+|^/+(?:(?:fr|ar|en)/+)?(?:d|stop)/+|[?&]id_token=)[^/?#]+" "${1}***"
+			uri regexp "(?i)(/driver/devices/+|/recipient-links/+|/offer-opt-outs/+|^/+(?:(?:fr|ar|en)/+)?(?:d|stop)/+|[?&]id_token=)[^/?#]+" "${1}***"
+			# The page Shopify opens has its ID token in its address, which its own requests repeat here (PRO-08).
+			request>headers>Referer delete
 			request>headers>Next-Url delete
 			request>headers>Next-Router-State-Tree delete
 			# WA9: the customer app's staging pass (snippet `wall_client`), in Go's spelling of the name.
@@ -82,6 +84,12 @@
 #       hashes it, and never stores, prints or runs it.
 #     - the message and the places of an error report (#32): they quote code ("reading 'select'", `document.cookie`), which reads as an attack,
 #       so a real error got a 403. The api keeps a message only when it is one of its fixed sentences, and a place only as function@file.js:line:col.
+#     - PRO-08: Shopify's ID token in the address of the page its admin opens (`id_token`, as Google's: a signature may read as a file
+#       name). The same token in the Authorization header and in the Referer trips no rule, and the events of Shopify pass as they are.
+#     - `_rsc`: 16 random letters, digits, `-` and `_` that Next.js adds to the address of a page it loads in advance. Two hyphens in a row
+#       read as an SQL comment (942100): about one page in 300 got a 403. Left out only when the whole value has that shape;
+#     - the address of a webhook (PRO-07): `https://127.0.0.1/x` got the firewall's 403 instead of the api's sentence. The api refuses
+#       every private or literal address itself, at the form and again at each send. Only the two rules on addresses (931100, 934110).
 (waf) {
 	coraza_waf {args[0]} {
 		load_owasp_crs
@@ -116,6 +124,10 @@
 				SecRule &ARGS_POST:json.credential "@eq 1" "t:none,chain"
 				SecRule &ARGS:json.credential "@eq 1" "t:none,chain"
 				SecRule ARGS:json.credential "@rx \A[A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+\z" "t:none,ctl:ruleRemoveTargetById=930120;ARGS:json.credential"
+			SecRule REQUEST_FILENAME "@rx \A(?:/(?:fr|ar|en))?/shopify\z" "id:10070,phase:2,pass,nolog,t:none,chain"
+				SecRule REQUEST_METHOD "@streq GET" "t:none,chain"
+				SecRule &ARGS:id_token "@eq 1" "t:none,chain"
+				SecRule ARGS_GET:id_token "@rx \A[A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+\z" "t:none,ctl:ruleRemoveTargetById=930120;ARGS:id_token"
 			SecRule REQUEST_FILENAME "@rx \A/v1/(?:sessions|staff/sessions|accounts|staff/invitations/accept)\z" "id:10040,phase:2,pass,nolog,t:none,chain"
 				SecRule REQUEST_METHOD "@streq POST" "t:none,chain"
 				SecRule REQBODY_PROCESSOR "@streq JSON" "t:none,chain"
@@ -152,6 +164,16 @@
 				SecRule &ARGS_GET "@eq 0" "t:none,\
 					ctl:ruleRemoveTargetByTag=OWASP_CRS;ARGS:json.message,\
 					ctl:ruleRemoveTargetByTag=OWASP_CRS;ARGS:/^json\.frames\.[0-9]+$/"
+			SecRule REQUEST_METHOD "@streq GET" "id:10080,phase:2,pass,nolog,t:none,chain"
+				SecRule &ARGS:_rsc "@eq 1" "t:none,chain"
+				SecRule ARGS_GET:_rsc "@rx \A[A-Za-z0-9_-]{16}\z" "t:none,ctl:ruleRemoveTargetById=942100;ARGS:_rsc"
+			SecRule REQUEST_FILENAME "@rx \A/v1/(?:me|partner)/webhooks\z" "id:10090,phase:2,pass,nolog,t:none,chain"
+				SecRule REQUEST_METHOD "@streq POST" "t:none,chain"
+				SecRule REQBODY_PROCESSOR "@streq JSON" "t:none,chain"
+				SecRule &ARGS_POST:json.url "@eq 1" "t:none,chain"
+				SecRule &ARGS:json.url "@eq 1" "t:none,\
+					ctl:ruleRemoveTargetById=931100;ARGS:json.url,\
+					ctl:ruleRemoveTargetById=934110;ARGS:json.url"
 			Include @owasp_crs/*.conf
 			SecAuditLogRelevantStatus "^(403|413)$"
 			SecResponseBodyAccess Off

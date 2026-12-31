@@ -4,15 +4,17 @@ import { FINAL_ORDER_STATES } from "@fastgo/domain";
 
 // BO10 (A03): the five steps under the title of an order, from its own history (`events`), its state and its promised time. Nothing else.
 
-export type StepKey = "created" | "confirmed" | "collected" | "delivering" | "delivered";
+/** `canceled` is its own end, after the last step really reached: the steps that never happened are not listed. */
+export type StepKey =
+  "created" | "confirmed" | "collected" | "delivering" | "delivered" | "canceled";
 /** `late`: the step going on, past the promised time. `skipped`: a finished order never reached it. */
 export type StepState = "done" | "current" | "late" | "failed" | "todo" | "skipped";
-type StopKind = "pickupFailed" | "deliveryFailed" | "canceled" | "returned" | "lost" | "partial";
+type StopKind = "pickupFailed" | "deliveryFailed" | "returned" | "lost" | "partial";
 export type StepNote =
   { kind: StopKind } | { kind: "late"; minutes: number } | { kind: "promised"; at: string };
 export type Step = { key: StepKey; state: StepState; at: string | null; notes: StepNote[] };
 
-const REACHED: Record<Exclude<StepKey, "created">, OrderStatus[]> = {
+const REACHED: Record<Exclude<StepKey, "created" | "canceled">, OrderStatus[]> = {
   confirmed: ["confirmed"],
   collected: ["picked_up"],
   delivering: ["in_transit"],
@@ -47,9 +49,12 @@ export function orderSteps(order: OrderDetail, now: Date): Step[] {
   const latest = (status: OrderStatus) =>
     order.events.findLast((e) => e.status === status)?.at ?? null;
 
-  if (order.status === "canceled" && next)
-    stop(next, "canceled", order.cancel?.at ?? latest("canceled"));
-  else if (order.status === "lost" && next) stop(next, "lost", latest("lost"));
+  if (order.status === "canceled")
+    return [
+      ...steps.slice(0, last + 1),
+      { key: "canceled", state: "failed", at: order.cancel?.at ?? latest("canceled"), notes: [] },
+    ];
+  if (order.status === "lost" && next) stop(next, "lost", latest("lost"));
   else if (order.status === "returned") stop(delivered, "returned", latest("returned"));
   else if (order.status === "partially_delivered") stop(delivered, "partial", delivered.at);
   else if (!final && next) {

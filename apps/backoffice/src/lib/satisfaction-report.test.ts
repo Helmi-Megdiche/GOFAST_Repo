@@ -44,7 +44,7 @@ describe("BO-17 T31 the lines of the satisfaction report", () => {
     // Header, total, 2 weeks, 5 stars, 4 words, 5 subjects, 2 drivers.
     expect(text.slice(BOM.length, -2).split("\r\n")).toHaveLength(20);
     expect(satisfactionReportFileName(SATISFACTION)).toBe(
-      "gofast-rapport-satisfaction-2026-12-01-2026-12-13.csv",
+      "apex-delivery-rapport-satisfaction-2026-12-01-2026-12-13.csv",
     );
   });
   it("BO-17 reads GET /v1/reports/satisfaction", async () => {

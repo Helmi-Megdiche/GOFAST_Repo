@@ -857,7 +857,7 @@ test(`${ZB5} the accountant downloads every page of the address filters, with wh
   );
   await expect(exportButton(page)).toHaveAttribute("aria-disabled", "false");
   const { name, text } = await csvOf(page);
-  expect(name).toBe("gofast-caisses-2026-12-23.csv");
+  expect(name).toBe("apex-delivery-caisses-2026-12-23.csv");
   expect(text.startsWith("\uFEFF")).toBe(true);
   const asked = api.calls
     .filter((c) => c.path === "/v1/cash-sessions" && c.search.includes("limit=100"))

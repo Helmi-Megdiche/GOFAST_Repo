@@ -149,7 +149,7 @@ function EditFormScreen({ order, catalog }: { order: OrderDetail; catalog: Catal
   const { client, reload: reloadSession } = useSession();
   const slotLabelOf = useSlotLabel();
 
-  const [form, setForm] = useState<EditForm>(() => initialForm(order));
+  const [form, setForm] = useState<EditForm>(() => initialForm(order, locale));
   const [now, setNow] = useState(() => Date.now());
   const [shown, setShown] = useState(false);
   const [preview, setPreview] = useState<Preview | null>(null);

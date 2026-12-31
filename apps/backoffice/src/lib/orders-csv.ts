@@ -1,6 +1,7 @@
 import { csvFile } from "@fastgo/domain";
 import { DISPLAY_TIME_ZONE, formatMillimes, type Locale } from "@fastgo/i18n";
 import type { Order } from "./orders";
+import { FILE_PREFIX } from "./file-name";
 
 // BO-03: the CSV export of A02. Pure: Order[] and the labels of the current language in, text out. The file rules (separator, BOM,
 // quoting, formula guard) are those of packages/domain `csvFile`.
@@ -88,8 +89,8 @@ export function ordersToCsv(orders: readonly CsvOrder[], labels: CsvLabels): str
   return csvFile(rows);
 }
 
-/** `gofast-commandes-YYYY-MM-DD.csv`, the date being the Tunis one. */
+/** `apex-delivery-commandes-YYYY-MM-DD.csv`, the date being the Tunis one. */
 export function csvFileName(now: Date): string {
   const p = tunisParts(now);
-  return `gofast-commandes-${p.year}-${p.month}-${p.day}.csv`;
+  return `${FILE_PREFIX}-commandes-${p.year}-${p.month}-${p.day}.csv`;
 }

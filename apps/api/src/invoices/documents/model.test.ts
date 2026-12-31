@@ -176,6 +176,27 @@ describe("ESP-05 R608: the receipt", () => {
   });
 });
 
+describe("ESP-05: the invoice lists its issued credit notes", () => {
+  const notes = [
+    { number: "AV-2026-0000001", issued_at: "2026-11-02T23:30:00.000Z", total_millimes: 500 },
+  ];
+  it.each(["fr", "ar", "en"] as const)(
+    "%s: number, Tunis day and amount after the total, before what is left",
+    (lang) => {
+      const m = invoiceModel(detail({ due_millimes: 7500 }), lang, notes);
+      const last = m.totals.at(-1)!;
+      expect(last.label).toContain("AV-2026-0000001");
+      expect(last.label).toContain(formatDate(notes[0]!.issued_at, lang));
+      expect(last.value).toEqual({ text: formatMillimes(-500, lang), ltr: true });
+      expect(m.totals.at(-2)!.value.text).toBe(formatMillimes(8000, lang));
+    },
+  );
+  it("nothing without a credit note", () => {
+    expect(invoiceModel(detail(), "fr", []).totals).toEqual(invoiceModel(detail(), "fr").totals);
+    expect(invoiceModel(detail(), "fr").totals).toHaveLength(4);
+  });
+});
+
 describe("ESP-05 R603: the credit note", () => {
   it("R603: its number and day, the invoice it corrects, the buyer, the amount; never the reason", () => {
     const note = {

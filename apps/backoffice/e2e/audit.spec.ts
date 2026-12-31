@@ -313,7 +313,7 @@ test("DR35: the export writes a CSV of the period, in the language of the screen
     page.waitForEvent("download"),
     page.getByRole("button", { name: "Exporter" }).click(),
   ]);
-  expect(file.suggestedFilename()).toBe("gofast-journal-2026-11-01-2026-11-05.csv");
+  expect(file.suggestedFilename()).toBe("apex-delivery-journal-2026-11-01-2026-11-05.csv");
   const csv = readFileSync(await file.path(), "utf8");
   expect(csv.startsWith("\uFEFFDate;Utilisateur;Rôle")).toBe(true);
   expect(csv).toContain("Annulation de règlement;paymentCanceled");

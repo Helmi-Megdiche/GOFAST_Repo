@@ -42,8 +42,8 @@ export function rescheduleProblems(date: string, start: string, end: string): Wi
 }
 
 /**
- * The window typed on the screen (a Tunis date and two Tunis times) as two UTC instants. Only the shape is checked here: whether the window
- * is valid (ends after it starts, not over, before the delivery slot) is the server's rule, and its 422 is shown.
+ * The window typed on the screen (a Tunis date and two Tunis times) as two UTC instants. The shape is checked here and the two
+ * faults of `windowFault`; the rest (the delivery slot) is the server's rule, and its 422 is shown.
  */
 export function rescheduleWindow(
   date: string,
@@ -55,6 +55,15 @@ export function rescheduleWindow(
   const noon = new Date(Date.UTC(Number(d[1]), Number(d[2]) - 1, Number(d[3]), 12));
   const at = (time: string) => new Date(tunisTimeToUtc(noon.getTime(), 0, time)).toISOString();
   return { start_at: at(start), end_at: at(end) };
+}
+
+/** R505: why a window of the right shape cannot do, as the API would say; the delivery slot of the order is the server's to judge. */
+export function windowFault(
+  slot: { start_at: string; end_at: string },
+  now: Date,
+): "slotEndBeforeStart" | "slotPast" | null {
+  if (slot.end_at <= slot.start_at) return "slotEndBeforeStart";
+  return new Date(slot.end_at) <= now ? "slotPast" : null;
 }
 
 export type FailedParcel = components["schemas"]["ParcelQueueItem"];

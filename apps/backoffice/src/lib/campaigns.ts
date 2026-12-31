@@ -8,6 +8,7 @@ import {
   CAMPAIGN_SUBJECT_MAX,
   CAMPAIGN_WRITERS,
   type BackofficeRole,
+  isCampaignSendingHour,
 } from "@fastgo/domain";
 import { listAnswer, readOne, sendStep, type ListAnswer, type StepAnswerOf } from "./answers";
 import type { ApiClient } from "./api";
@@ -35,6 +36,16 @@ export const canStopCampaign = (role: BackofficeRole) => may(CAMPAIGN_READERS, r
 /** A campaign that may still send something can be stopped. */
 export const isStoppable = (state: CampaignState): boolean =>
   state === "draft" || state === "scheduled" || state === "sending";
+
+/** A campaign that says it is sending while nothing left yet and nothing can, outside the sending hours. */
+export const waitsForHours = (
+  campaign: Pick<Campaign, "state" | "sms_counts" | "email_counts">,
+  now: Date,
+): boolean =>
+  campaign.state === "sending" &&
+  campaign.sms_counts.sent === 0 &&
+  campaign.email_counts.sent === 0 &&
+  !isCampaignSendingHour(now);
 
 // ---- The new campaign form ------------------------------------------------------------------------------------------------------
 

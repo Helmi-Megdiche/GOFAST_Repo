@@ -61,6 +61,13 @@ let db: Db;
 let redis: Redis;
 let stopRedis: () => Promise<void>;
 export const ORIGIN = "https://gofast.example";
+/** PRO-08: the Shopify app of the runs, its shop (connected by the key `partnerKey`) and one refused order of it. */
+export const SHOPIFY_APP = {
+  clientId: "contract-client",
+  clientSecret: "contract-secret-of-32-characters-at-least",
+};
+export const SHOPIFY_SHOP = "contrat.myshopify.com";
+export const SHOPIFY_ORDER = "5b0b3c52-0c56-4a8e-9a57-1c9f3a0d7e11";
 // The tracking number the contract gives as an example (common.yaml): Schemathesis tries examples first, so with this order in
 // the database the 200 answer is tested too, not only the 404.
 const EXAMPLE_TRACKING = "FG-7K4M-2QXP";
@@ -262,6 +269,7 @@ export function startContractApi(): void {
         ...deps,
         imports: { redis, authSecret: deps.authSecret },
         webhookSecretKey: Buffer.alloc(32, 9),
+        shopify: SHOPIFY_APP,
       }),
       customersOptions(deps),
       clientErrorsOptions(deps),
@@ -389,6 +397,16 @@ export function startContractApi(): void {
         `insert into core.api_keys (company_id, created_by, name, mode, key_hash, last4, created_at)
          values ($1, $2, 'Contrat', 'live', $3, 'c0c0', now())`,
         [company, merchant, apiKeyHash(c.partnerKey)],
+      );
+      await q(
+        `insert into core.shopify_shops (shop, key_id, company_id, mode, connected_at, created_at)
+         select $1, id, company_id, mode, now(), now() from core.api_keys where key_hash = $2`,
+        [SHOPIFY_SHOP, apiKeyHash(c.partnerKey)],
+      );
+      await q(
+        `insert into core.shopify_orders (id, shop, shopify_id, name, state, reason, next_attempt_at, created_at, changed_at)
+         values ($1, $2, 1001, '#1001', 'refused', 'phone', now(), now(), now())`,
+        [SHOPIFY_ORDER, SHOPIFY_SHOP],
       );
     }
     await stagingEnrol(testDb.superClient);

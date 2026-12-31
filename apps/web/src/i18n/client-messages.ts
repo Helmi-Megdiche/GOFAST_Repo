@@ -16,6 +16,7 @@ export const SERVER_ONLY_GROUPS = [
   "clientApp",
   "devUi",
   "driverApp",
+  "shopifyApp",
   "woocommercePlugin",
 ] as const satisfies readonly (keyof Messages)[];
 

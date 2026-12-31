@@ -49,11 +49,14 @@ export function ContactCard({
   onChanged: () => void;
 }) {
   const t = useTranslations("backoffice.claims.contact");
+  // FE-06: what the visitor chose in the website's form, in the form's own words.
+  const types = useTranslations("backoffice.claims.contact.types");
   const file = contact.file;
   return (
     <SideCard title={t("title")}>
       <KeyValue
         items={[
+          { term: t("request"), value: types(contact.request_type) },
           { term: t("name"), value: <Name>{contact.name}</Name> },
           { term: t("phone"), value: <Phone phone={contact.phone} /> },
           {
