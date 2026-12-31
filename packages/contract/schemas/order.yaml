@@ -466,7 +466,16 @@ OrderHoldReasons:
   type: array
   items:
     type: string
-    enum: [latePayment, repeatedRefusals, phoneUnverified, addressUnpinned, amountAboveLimit, autoConfirmOff, priceMissing]
+    enum:
+      [
+        latePayment,
+        repeatedRefusals,
+        phoneUnverified,
+        addressUnpinned,
+        amountAboveLimit,
+        autoConfirmOff,
+        priceMissing,
+      ]
 OrderStaffSummary:
   type: object
   x-cahier: addition

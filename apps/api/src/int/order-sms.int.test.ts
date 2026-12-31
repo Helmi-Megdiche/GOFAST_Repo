@@ -47,7 +47,11 @@ describe("CMD-06: the order confirmation SMS", () => {
   });
 
   it.each([
-    ["a canceled order", "update core.orders set status = 'canceled', canceled_at = now(), cancel_fee = 'none' where id = $1", "order"],
+    [
+      "a canceled order",
+      "update core.orders set status = 'canceled', canceled_at = now(), cancel_fee = 'none' where id = $1",
+      "order",
+    ],
     [
       "a closed account",
       "update core.accounts set status = 'closed', closed_at = now(), full_name = null, phone_e164 = null, email = null, phone_verified_at = null where id = $1",

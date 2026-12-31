@@ -4,7 +4,13 @@ import { RateLimiter } from "../auth/rate-limit.ts";
 import type { Redis } from "../auth/redis.ts";
 import { SessionStore } from "../auth/sessions.ts";
 import type { Db } from "../db/index.ts";
-import { PartnerKeys } from "../http/session.ts";
+import { PartnerKeys, ShopifyTokens } from "../http/session.ts";
+import type { OrdersService } from "../orders/orders.service.ts";
+import type { PricingService } from "../pricing/pricing.service.ts";
+import { ShopifyTokenResolver } from "./shopify/auth.ts";
+import { ShopifyController, ShopifySecret } from "./shopify/controller.ts";
+import { ShopifyRepo } from "./shopify/repo.ts";
+import { ShopifyService } from "./shopify/service.ts";
 import { orderServices } from "../orders/wiring.ts";
 import { PROVISIONAL } from "../provisional.ts";
 import { CodBalanceController } from "./cod-balance.controller.ts";
@@ -61,6 +67,26 @@ import { TeamRepo } from "./team.repo.ts";
 import { TeamService } from "./team.service.ts";
 import { CompanyMoneyRepo } from "./company-money.ts";
 
+/** The orders of a merchant's software (PRO-07), also those of the Shopify app (PRO-08), here and in the worker. */
+export function partnerOrdersService(deps: {
+  db: Db;
+  orders: OrdersService;
+  pricing: PricingService;
+  webUrl?: string;
+  now?: () => Date;
+}): PartnerOrdersService {
+  const partnerOrders = new PartnerOrdersRepo(deps.db);
+  return new PartnerOrdersService({
+    senders: new OrderImportsRepo(deps.db),
+    orders: deps.orders,
+    pricing: deps.pricing,
+    tests: partnerOrders,
+    announced: (actor, ids) => partnerOrders.announced(actor, ids),
+    webUrl: deps.webUrl,
+    now: deps.now,
+  });
+}
+
 /**
  * The merchants of the HTTP app: the contracts (MER1, R104), the outstanding balance (MER3, PRO-05, R211), the weekly COD payouts
  * (MER4, FIN-08), the order import (MER5, PRO-02), the team and the pickup points (MER6, PRO-01, PRO-03), the
@@ -77,6 +103,8 @@ export function merchantsOptions(deps: {
   webUrl?: string;
   /** XA4: WEBHOOK_SECRET_KEY, which seals the secrets; without it no webhook is created (503). */
   webhookSecretKey?: Buffer;
+  /** XC8 (PRO-08): the Shopify app; without it its routes answer 503. */
+  shopify?: { clientId: string; clientSecret: string };
   /**
    * MER5: the import creates orders like createOrder, so it needs what they need; without it its two routes are not mounted, nor the
    * partner routes (PRO-07), which create orders too and count their keys in this Redis.
@@ -107,23 +135,27 @@ export function merchantsOptions(deps: {
           pricing,
           now: deps.now,
         });
-        const partnerOrders = new PartnerOrdersRepo(deps.db);
-        const partner = new PartnerOrdersService({
-          senders: port,
-          orders: service,
-          pricing,
-          tests: partnerOrders,
-          announced: (actor, ids) => partnerOrders.announced(actor, ids),
-          webUrl: deps.webUrl,
-          now: deps.now,
-        });
+        const partner = partnerOrdersService({ ...deps, orders: service, pricing });
+        const app = deps.shopify;
+        const shopify = {
+          service: new ShopifyService({
+            repo: new ShopifyRepo(deps.db),
+            partner,
+            pricing,
+            limiter,
+            keys,
+            now: deps.now,
+          }),
+          tokens: new ShopifyTokenResolver({ app, limiter, keys, now: deps.now }),
+          secret: new ShopifySecret(app?.clientSecret ?? null),
+        };
         const partnerKeys = new ApiKeyResolver({
           port: new ApiKeysRepo(deps.db),
           limiter,
           keys,
           now: deps.now,
         });
-        return { service: importsService, partner, partnerKeys };
+        return { service: importsService, partner, partnerKeys, shopify };
       })()
     : null;
   return {
@@ -144,7 +176,12 @@ export function merchantsOptions(deps: {
       ApiKeysController,
       WebhooksController,
       ...(imports
-        ? [OrderImportsController, PartnerOrdersController, PartnerWebhooksController]
+        ? [
+            OrderImportsController,
+            PartnerOrdersController,
+            PartnerWebhooksController,
+            ShopifyController,
+          ]
         : []),
     ],
     providers: [
@@ -255,6 +292,9 @@ export function merchantsOptions(deps: {
             { provide: OrderImportsService, useValue: imports.service },
             { provide: PartnerOrdersService, useValue: imports.partner },
             { provide: PartnerKeys, useValue: imports.partnerKeys },
+            { provide: ShopifyService, useValue: imports.shopify.service },
+            { provide: ShopifyTokens, useValue: imports.shopify.tokens },
+            { provide: ShopifySecret, useValue: imports.shopify.secret },
           ]
         : []),
     ],

@@ -1,3 +1,4 @@
+import { generateKeyPairSync } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
   EXAMPLE_ALTCHA_HMAC_KEY,
@@ -556,5 +557,33 @@ describe("GH-736: production and a missing or example setting", () => {
     // CONTROL: another secret passes, and development takes the example
     expect(() => loadConfig({ ...prod, AUTH_SECRET: "s".repeat(40) })).toThrow(/SMS_PROVIDER/);
     expect(loadConfig({ AUTH_SECRET: secret }).authSecret).toBe(secret);
+  });
+});
+
+describe("PRO-08 the settings of the Shopify app", () => {
+  const pem = generateKeyPairSync("rsa", { modulusLength: 2048 })
+    .privateKey.export({ type: "pkcs8", format: "pem" })
+    .toString();
+  const all = {
+    SHOPIFY_CLIENT_ID: "client-fake",
+    SHOPIFY_CLIENT_SECRET: "secret-fake",
+    SHOPIFY_KEY_ID: "kid-fake",
+    SHOPIFY_PRIVATE_KEY: Buffer.from(pem).toString("base64"),
+  };
+
+  it("PRO-08 takes all four, and none is off (empty as unset)", () => {
+    expect(loadConfig(all).shopify).toMatchObject({ clientId: "client-fake", privateKey: pem });
+    expect(loadConfig({}).shopify).toBeUndefined();
+    expect(loadConfig({ SHOPIFY_CLIENT_ID: "" }).shopify).toBeUndefined();
+  });
+
+  it.each(Object.keys(all))("PRO-08 refuses a set without %s", (name) => {
+    expect(() => loadConfig({ ...all, [name]: "" })).toThrow(/go together/);
+  });
+
+  it("PRO-08 refuses a key that is no RSA private key, without saying it", () => {
+    const bad = Buffer.from("not-a-key").toString("base64");
+    expect(() => loadConfig({ ...all, SHOPIFY_PRIVATE_KEY: bad })).toThrow(/RSA private key/);
+    expect(() => loadConfig({ ...all, SHOPIFY_PRIVATE_KEY: bad })).not.toThrow(new RegExp(bad));
   });
 });

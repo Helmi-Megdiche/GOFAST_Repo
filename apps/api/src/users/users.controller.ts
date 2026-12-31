@@ -105,6 +105,13 @@ export class UsersController {
     return this.users.approve(req.actor!, id);
   }
 
+  @Post("role-changes/:id/refuse")
+  @HttpCode(200)
+  @Operation("refuseRoleChange")
+  refuseRoleChange(@Param("id") id: string, @Req() req: FastifyRequest): Promise<RoleChange> {
+    return this.users.refuse(req.actor!, id);
+  }
+
   @Post("staff/invitations/open")
   @HttpCode(200)
   @Operation("openStaffInvitation")

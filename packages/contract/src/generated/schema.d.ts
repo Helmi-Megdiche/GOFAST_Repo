@@ -5360,6 +5360,150 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/shopify/connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Connect the shop to a company with an API key
+         * @description XC8 addition (PRO-08). Called by the page of the app inside the Shopify admin, with a fresh App Bridge ID token; the shop is the one of the token. The orders placed in Shopify from now on go to the company of the key; a `test` key makes test orders. The same key again changes nothing. 422 RULE_REFUSED on `api_key` `unknownKey`: no such working key. 429 after 20 wrong keys from one shop in 15 minutes (PROVISIONAL).
+         */
+        put: operations["connectShopifyShop"];
+        post?: never;
+        /**
+         * Disconnect the shop
+         * @description XC8 addition (PRO-08). Called by the page of the app inside the Shopify admin, with a fresh App Bridge ID token; the shop is the one of the token. Nothing more is sent, not even what was waiting; the deliveries already made go on. A shop that is not connected answers the same.
+         */
+        delete: operations["disconnectShopifyShop"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shopify/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the orders of the shop and their deliveries
+         * @description XC8 addition (PRO-08). Called by the page of the app inside the Shopify admin, with a fresh App Bridge ID token; the shop is the one of the token. Last changed first. Only the orders the app knows of: placed since the shop was connected.
+         */
+        get: operations["listShopifyOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shopify/orders/{id}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send an order, or send it again
+         * @description XC8 addition (PRO-08). Called by the page of the app inside the Shopify admin, with a fresh App Bridge ID token; the shop is the one of the token. Puts the order in `queued`; the worker sends it. One order of the shop never has two deliveries: 409 STATE_CONFLICT on `state` `alreadySent` when it was sent, unless that was a test and the key is now live, or its delivery was canceled. 409 `notChecked` for an order in `unknown` without `checked`. 409 on `connection` `notConnected`. An order already `queued` answers as it is. 422 RULE_REFUSED on `city` `outOfZone`.
+         */
+        post: operations["sendShopifyOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shopify/orders/{id}/weight-price": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept or refuse the price of a heavier parcel from Shopify
+         * @description XC8 addition (PRO-08, R208). Called by the page of the app inside the Shopify admin, with a fresh App Bridge ID token; the shop is the one of the token. `answerPartnerWeightPrice` for the delivery of this order: the same body, answer, rules and refusals. 409 `notWaiting` also for an order that was not sent.
+         */
+        post: operations["answerShopifyWeightPrice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shopify/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save the choices of the shop
+         * @description XC8 addition (PRO-08). Called by the page of the app inside the Shopify admin, with a fresh App Bridge ID token; the shop is the one of the token. Replaces them all. They hold for the orders sent from now on. 409 STATE_CONFLICT on `connection` `notConnected`. 422 RULE_REFUSED on `pickup_city` `outOfZone`, or on `pickup_to` `slotInvalid` when it is not after `pickup_from`.
+         */
+        put: operations["saveShopifySettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shopify/shop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the shop, its connection and its choices
+         * @description XC8 addition (PRO-08). Called by the page of the app inside the Shopify admin, with a fresh App Bridge ID token; the shop is the one of the token. 503 PROVIDER_UNAVAILABLE when the app is not set up on this server.
+         */
+        get: operations["getShopifyShop"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shopify/webhooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive an event from Shopify
+         * @description XC8 addition (PRO-08). Called by Shopify only. The signature `X-Shopify-Hmac-Sha256` (HMAC-SHA256 of the raw body with the app's secret, in base64) is checked before anything is read: 401 when it is missing or wrong. Topics: `orders/create`, `orders/paid`, `orders/cancelled`, `app/uninstalled` and the three privacy topics Shopify asks of every app, `customers/data_request`, `customers/redact`, `shop/redact`. Another topic, or a shop that is not connected, answers 200 and does nothing. The order itself is read from Shopify later, by the worker. The same event twice changes nothing more.
+         */
+        post: operations["receiveShopifyWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/staff-file-accounts": {
         parameters: {
             query?: never;
@@ -7893,11 +8037,11 @@ export interface components {
             on_time_delivery: components["schemas"]["DashboardRatio"] | null;
             orders_created: components["schemas"]["OrdersCreated"];
         };
-        /** @description Active driver accounts by state. A driver counts as available when on duty and last seen (`driver_devices.last_seen_at`) within the presence window, the admin setting the dispatch uses (`presence_window_minutes`); the dispatch's own rule says what counts as seen. `available` and `offline` are null only while that setting is empty; `on_run` is always computable. */
+        /** @description Active driver accounts by state, with the dispatch's own presence rule: a driver is seen when a phone made a request (`driver_devices.last_seen_at`), or a position arrived, within the presence window (the admin setting `driver_presence_seconds`). A driver on a run counts in `on_run` only. An iPhone driver on duty whose position is lost is in none of the three, since the dispatch cannot give them a mission. `available` and `offline` are null only while that setting is empty; `on_run` is always computable. */
         DashboardDrivers: {
-            /** @description On duty, seen within the presence window and with no accepted or arrived mission. Null while the presence window setting is empty. */
+            /** @description On duty, seen within the presence window, not an iPhone with a lost position, and with no accepted or arrived mission. Null while the presence window setting is empty. */
             available: components["schemas"]["DashboardCount"] | null;
-            /** @description Off duty, or not seen within the presence window. Null while the presence window setting is empty. */
+            /** @description Off duty, or not seen within the presence window, and not on a run. Null while the presence window setting is empty. */
             offline: components["schemas"]["DashboardCount"] | null;
             /** @description Distinct drivers with a mission in `accepted` or `arrived`, whatever their duty or last-seen state (on_run even if off duty). Always computable, never null. */
             on_run: components["schemas"]["DashboardCount"];
@@ -8122,7 +8266,7 @@ export interface components {
             /** @description What the mission of this order would collect. */
             to_collect_millimes: components["schemas"]["Money"];
         };
-        /** @description All active driver accounts, ranked. Order: `eligible` first, then `free` before `busy`, then the fewest `active_missions`, then the nearest (`distance_m`, null last), then `name`. Automatic dispatch (BO-15) uses the same order. Not paged: the fleet is small and the screen ranks it whole. */
+        /** @description All active driver accounts, ranked. Order: `eligible` first, then those on duty, then those off duty; inside each group `free` before `busy`, then the fewest `active_missions`, then the nearest (`distance_m`, null last), then `name`. Automatic dispatch (BO-15) ranks the eligible drivers in the same order. Not paged: the fleet is small and the screen ranks it whole. */
         DispatchDriverList: {
             items: components["schemas"]["DispatchDriver"][];
         };
@@ -12886,6 +13030,102 @@ export interface components {
         SettingUnit: "millimes" | "percent" | "hour" | "seconds" | "count" | "meters" | "hours" | "days" | "minutes" | "months" | "time" | "grams" | "centimeters" | "phone" | "texts" | "place";
         /** @description A whole number in the unit of the setting. Money is in millimes. Null switches the rule off, for a `nullable` setting only. */
         SettingValue: number | null;
+        /** @description An hour in Africa/Tunis. */
+        ShopifyClock: string;
+        ShopifyConnect: {
+            /** @description A key made in the merchant space (`createApiKey`). The server keeps which key it is, never the key. */
+            api_key: string;
+        };
+        /** @description XC8 (PRO-08). An order of the shop and its delivery. No name, phone or address of the buyer. */
+        ShopifyOrder: {
+            /** @description The order was canceled in Shopify after it was sent. The delivery goes on until the merchant cancels it in their space. */
+            canceled_in_shop: boolean;
+            changed_at: components["schemas"]["UtcTimestamp"];
+            /** @description The délégation somebody chose for this order in place of the city the buyer wrote. Null when nobody did. */
+            city: string | null;
+            /** @description What the driver collects. */
+            cod_millimes: components["schemas"]["Money"] | null;
+            /** @description Shopify passed on the buyer's request to see their data. The merchant answers it from their space. */
+            data_requested_at: components["schemas"]["UtcTimestamp"] | null;
+            id: components["schemas"]["ResourceId"];
+            /** @description The number the shop shows, such as `#1001`; empty before the order is read. */
+            name: string;
+            /** @description Of `waiting`, `refused` and `skipped`; null otherwise. Ours: `notPaid`, `manual`, `notConnected`, `notReady`, `phone`, `address`, `codCurrency`, `noSlot`, `onHold`, `unknown` (it may have been sent: a person looks first), `interrupted`, `shopifyAccess`, `nothingToShip`, `localPickup`, `country`, `canceledInShop`, `alreadyFulfilled`, `refunded`, `tooOld`. Else the refusal of `createPartnerOrder`, `<field>:<reason>`, such as `recipient.city:outOfZone`. */
+            reason: string | null;
+            state: components["schemas"]["ShopifyOrderState"];
+            /** @description Of the delivery; null when the order was not sent. */
+            status: components["schemas"]["OrderStatus"] | null;
+            /** @description Sent with a test key: no delivery exists. */
+            test: boolean;
+            /** @description The price of the delivery. */
+            total_millimes: components["schemas"]["Money"] | null;
+            tracking_number: string | null;
+            /** Format: uri */
+            tracking_url: string | null;
+            /** @description R208, as on `PartnerOrder`. */
+            weight_price: components["schemas"]["WeightPrice"] | null;
+        };
+        ShopifyOrderList: {
+            items: components["schemas"]["ShopifyOrder"][];
+            next_cursor: string | null;
+        };
+        /**
+         * @description `queued`: it leaves in a moment. `waiting`: for its payment (`notPaid`) or for somebody to send it (`manual`). `sent`: a delivery exists. `refused`: somebody must act, `reason` says why. `skipped`: not an order to deliver here.
+         * @enum {string}
+         */
+        ShopifyOrderState: "queued" | "waiting" | "sent" | "refused" | "skipped";
+        ShopifySend: {
+            /**
+             * @description Needed for an order in `unknown`. The person looked in the merchant space and no delivery exists.
+             * @default false
+             */
+            checked: boolean;
+            /** @description The délégation of the buyer, when the city they wrote is not one. */
+            city?: string;
+        };
+        /** @description XC8 (PRO-08). What the merchant chooses once for all the orders of a shop, on the page of the app inside the Shopify admin. Defaults proposed by the page, PROVISIONAL (cahier silent), are those of the WooCommerce extension. */
+        ShopifySettings: {
+            /** @description `true`: an order leaves by itself once it is paid, or to be paid on delivery. `false`: somebody sends it from the page. */
+            automatic: boolean;
+            /** @description The name, in Shopify, of the payment made to the driver (case and accents do not count). Shopify calls its own "Cash on Delivery (COD)"; a merchant may have made another one. */
+            cod_payment_name: string;
+            /** @description The least weight of a parcel that holds an article with no weight in Shopify. */
+            default_weight_g: number;
+            /** @description The time the merchant needs to prepare a parcel. */
+            lead_hours: number;
+            /** @description Whether Shopify e-mails the buyer when the parcel leaves. */
+            notify_customer: boolean;
+            parcel_type: components["schemas"]["ParcelTypeCode"];
+            /** @enum {string} */
+            payment_mode: "account" | "cashPickup";
+            pickup_address: string;
+            /** @description The name of an active délégation, as `pickup.city` of `PartnerOrderCreate`. */
+            pickup_city: string;
+            /** @description The days a driver may come, 1 for Monday to 7 for Sunday. */
+            pickup_days: number[];
+            pickup_from: components["schemas"]["ShopifyClock"];
+            pickup_landmark: string;
+            pickup_to: components["schemas"]["ShopifyClock"];
+            /** @enum {string} */
+            service: "express" | "standard";
+        };
+        /** @description XC8 (PRO-08). The shop the page was opened from. */
+        ShopifyShop: {
+            /** @description The company the orders go to. Null when no API key was given, or when the key no longer works (revoked, or its creator left the company). */
+            connection: {
+                company_name: string;
+                key_last4: string;
+                mode: components["schemas"]["ApiKeyMode"];
+            } | null;
+            /** @description Null until they are saved once; no order leaves before. */
+            settings: components["schemas"]["ShopifySettings"] | null;
+            /** @description The permanent address, `<name>.myshopify.com`. */
+            shop: string;
+        };
+        /** @description What Shopify sends, whatever the topic. The app subscribes with `include_fields`, so an order comes with its ids only; other fields are ignored and never stored. */
+        ShopifyWebhook: {
+            [key: string]: unknown;
+        };
         ShopReference: string;
         SignInRequest: {
             /** @description A phone number or an e-mail address. */
@@ -14473,6 +14713,8 @@ export interface components {
         /** @description The round. */
         RoundId: string;
         SettingChangeId: string;
+        /** @description The order of the shop as `listShopifyOrders` gives it, not Shopify's own number. */
+        ShopifyOrderId: components["schemas"]["ResourceId"];
         /** @description QA5 addition (PRO-07). Only the orders with exactly this `reference`: how a shop finds an order whose answer was lost. */
         ShopReference: string;
         /** @description The id of an HR file. */
@@ -19042,6 +19284,7 @@ export interface operations {
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
+            422: components["responses"]["RuleRefused"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -19098,6 +19341,7 @@ export interface operations {
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["RuleRefused"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -19670,6 +19914,7 @@ export interface operations {
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
+            422: components["responses"]["RuleRefused"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -19726,6 +19971,7 @@ export interface operations {
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["RuleRefused"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -23932,6 +24178,245 @@ export interface operations {
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             500: components["responses"]["InternalError"];
+        };
+    };
+    connectShopifyShop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShopifyConnect"];
+            };
+        };
+        responses: {
+            /** @description The shop. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopifyShop"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            422: components["responses"]["RuleRefused"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ProviderUnavailable"];
+        };
+    };
+    disconnectShopifyShop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The shop. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopifyShop"];
+                };
+            };
+            401: components["responses"]["AuthRequired"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ProviderUnavailable"];
+        };
+    };
+    listShopifyOrders: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of orders. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopifyOrderList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ProviderUnavailable"];
+        };
+    };
+    sendShopifyOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The order of the shop as `listShopifyOrders` gives it, not Shopify's own number. */
+                id: components["parameters"]["ShopifyOrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShopifySend"];
+            };
+        };
+        responses: {
+            /** @description The order, as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopifyOrder"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ProviderUnavailable"];
+        };
+    };
+    answerShopifyWeightPrice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The order of the shop as `listShopifyOrders` gives it, not Shopify's own number. */
+                id: components["parameters"]["ShopifyOrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WeightPriceAnswer"];
+            };
+        };
+        responses: {
+            /** @description The answer is stored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeightPrice"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ProviderUnavailable"];
+        };
+    };
+    saveShopifySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShopifySettings"];
+            };
+        };
+        responses: {
+            /** @description The shop. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopifyShop"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ProviderUnavailable"];
+        };
+    };
+    getShopifyShop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The shop. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopifyShop"];
+                };
+            };
+            401: components["responses"]["AuthRequired"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ProviderUnavailable"];
+        };
+    };
+    receiveShopifyWebhook: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Shopify-Hmac-Sha256"?: string;
+                "X-Shopify-Shop-Domain"?: string;
+                "X-Shopify-Topic"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShopifyWebhook"];
+            };
+        };
+        responses: {
+            /** @description Taken. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ProviderUnavailable"];
         };
     };
     listStaffFileAccounts: {

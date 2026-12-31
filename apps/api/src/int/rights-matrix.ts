@@ -547,6 +547,7 @@ export const ROWS: Row[] = [
       read("listSettingChanges"),
       read("listRoleChanges"),
       write("approveRoleChange", ["D"]),
+      write("refuseRoleChange", ["D"]),
     ],
     missing: {
       what: "change the VAT or stamp rate",

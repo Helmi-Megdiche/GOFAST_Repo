@@ -530,6 +530,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "receiveParcel",
       "refuseDriverApplication",
       "refuseMission",
+      "refuseRoleChange",
       "refuseSettingChange",
       "removeBankStatement",
       "removeDocument",

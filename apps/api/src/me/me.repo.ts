@@ -51,12 +51,33 @@ export const pinOut = (r: Raw): Pin | null =>
 export const newLocation = (pin: Pin | null | undefined, text: string) =>
   pin === undefined ? sql`case when a.line = ${text} then a.location end` : pointOf(pin);
 
+/**
+ * CMD-02: the délégation of an edited row. A value or null is stored; omitted keeps it for the same address text, else it is the one
+ * of the map pin, else none (`a.line` and `a.zone_id` are the old ones).
+ */
+const zoneOfPin = (pin: Pin | null | undefined) =>
+  pin ? sql`core.zone_at(${pin.x}, ${pin.y})` : sql`null::uuid`;
+const newZone = (zoneId: string | null | undefined, pin: Pin | null | undefined, text: string) =>
+  zoneId === undefined
+    ? sql`coalesce(case when a.line = ${text} then a.zone_id end, ${zoneOfPin(pin)})`
+    : sql`${zoneId}::uuid`;
+const createdZone = (zoneId: string | null | undefined, pin: Pin | null | undefined) =>
+  zoneId === undefined ? zoneOfPin(pin) : sql`${zoneId}::uuid`;
+/** A chosen délégation must be an active one: 422 before anything is written. */
+async function activeZoneOnly(tx: Tx, zoneId: string | null | undefined): Promise<void> {
+  if (!zoneId) return;
+  const r = await tx.execute(sql`select 1 from core.zones where id = ${zoneId}::uuid and active`);
+  if (r.rows.length === 0)
+    throw new ApiError("RULE_REFUSED", [{ name: "zone_id", reason: "outOfZone" }]);
+}
+
 const addressOut = (r: Raw): SavedAddress => ({
   id: r.id as string,
   label: (r.label as string | null) ?? "",
   text: r.line as string,
   landmark: r.landmark as string,
   pin: pinOut(r),
+  zone_id: (r.zone_id as string | null) ?? null,
 });
 const recipientOut = (r: Raw): SavedRecipient => ({
   id: r.id as string,
@@ -66,14 +87,15 @@ const recipientOut = (r: Raw): SavedRecipient => ({
   landmark: r.landmark as string,
   locale: r.locale as Locale,
   pin: pinOut(r),
+  zone_id: (r.zone_id as string | null) ?? null,
 });
 
-const RECIPIENT_COLUMNS = sql`r.id, r.name, r.phone_e164 as phone, a.line as address, a.landmark, r.locale, ${PIN_COLUMNS}`;
+const RECIPIENT_COLUMNS = sql`r.id, r.name, r.phone_e164 as phone, a.line as address, a.landmark, r.locale, a.zone_id, ${PIN_COLUMNS}`;
 
 /** The two list statements, exported so that the plan test explains exactly what the routes run. */
 export const listAddressesQuery = (
   actor: Actor,
-) => sql`select a.id, a.label, a.line, a.landmark, ${PIN_COLUMNS} from core.addresses a
+) => sql`select a.id, a.label, a.line, a.landmark, a.zone_id, ${PIN_COLUMNS} from core.addresses a
   where ${ownedBy("a", actor)} and a.archived_at is null and ${notARecipientsAddress}
   order by a.created_at, a.id`;
 export const listRecipientsQuery = (
@@ -186,36 +208,47 @@ export class MeRepo implements MePort {
 
   createAddress(
     actor: Actor,
-    v: { label: string; text: string; landmark: string; pin?: Pin | null },
+    v: {
+      label: string;
+      text: string;
+      landmark: string;
+      pin?: Pin | null;
+      zoneId?: string | null;
+    },
     at: Date,
   ): Promise<SavedAddress> {
     const owner = ownerOf(actor);
-    return this.runWrite(actor, async (tx) =>
-      addressOut(
-        (
-          await tx.execute(
-            sql`insert into core.addresses as a (owner_account_id, owner_company_id, label, line, landmark, location, created_at)
-                values (${owner.account}::uuid, ${owner.company}::uuid, ${v.label}, ${v.text}, ${v.landmark}, ${pointOf(v.pin)},
-                        ${at.toISOString()}::timestamptz)
-                returning a.id, a.label, a.line, a.landmark, ${PIN_COLUMNS}`,
-          )
-        ).rows[0] as Raw,
-      ),
-    );
+    return this.runWrite(actor, async (tx) => {
+      await activeZoneOnly(tx, v.zoneId);
+      const r = await tx.execute(
+        sql`insert into core.addresses as a (owner_account_id, owner_company_id, label, line, landmark, location, zone_id, created_at)
+              values (${owner.account}::uuid, ${owner.company}::uuid, ${v.label}, ${v.text}, ${v.landmark}, ${pointOf(v.pin)},
+                      ${createdZone(v.zoneId, v.pin)}, ${at.toISOString()}::timestamptz)
+              returning a.id, a.label, a.line, a.landmark, a.zone_id, ${PIN_COLUMNS}`,
+      );
+      return addressOut(r.rows[0] as Raw);
+    });
   }
 
   updateAddress(
     actor: Actor,
     id: string,
-    v: { label: string; text: string; landmark: string; pin?: Pin | null },
+    v: {
+      label: string;
+      text: string;
+      landmark: string;
+      pin?: Pin | null;
+      zoneId?: string | null;
+    },
   ): Promise<SavedAddress | null> {
     return this.runWrite(actor, async (tx) => {
+      await activeZoneOnly(tx, v.zoneId);
       const r = (
         await tx.execute(
           sql`update core.addresses a set label = ${v.label}, line = ${v.text}, landmark = ${v.landmark},
-                     location = ${newLocation(v.pin, v.text)}
+                     location = ${newLocation(v.pin, v.text)}, zone_id = ${newZone(v.zoneId, v.pin, v.text)}
               where a.id = ${id}::uuid and a.archived_at is null and ${notARecipientsAddress}
-              returning a.id, a.label, a.line, a.landmark, ${PIN_COLUMNS}`,
+              returning a.id, a.label, a.line, a.landmark, a.zone_id, ${PIN_COLUMNS}`,
         )
       ).rows[0] as Raw | undefined;
       return r ? addressOut(r) : null;
@@ -255,17 +288,20 @@ export class MeRepo implements MePort {
       landmark: string;
       locale: Locale;
       pin?: Pin | null;
+      zoneId?: string | null;
     },
     at: Date,
   ): Promise<SavedRecipient> {
     const owner = ownerOf(actor);
     const when = sql`${at.toISOString()}::timestamptz`;
     return this.runWrite(actor, async (tx) => {
+      await activeZoneOnly(tx, v.zoneId);
       // The recipient has its OWN address row (never null, Q8): text, landmark and pin, like the address book (R201).
       const address = (
         await tx.execute(
-          sql`insert into core.addresses (owner_account_id, owner_company_id, line, landmark, location, created_at)
-              values (${owner.account}::uuid, ${owner.company}::uuid, ${v.address}, ${v.landmark}, ${pointOf(v.pin)}, ${when})
+          sql`insert into core.addresses (owner_account_id, owner_company_id, line, landmark, location, zone_id, created_at)
+              values (${owner.account}::uuid, ${owner.company}::uuid, ${v.address}, ${v.landmark}, ${pointOf(v.pin)},
+                      ${createdZone(v.zoneId, v.pin)}, ${when})
               returning id`,
         )
       ).rows[0] as Raw;
@@ -301,11 +337,13 @@ export class MeRepo implements MePort {
       landmark: string;
       locale: Locale | null;
       pin?: Pin | null;
+      zoneId?: string | null;
     },
   ): Promise<SavedRecipient | null> {
     // A saved recipient always has its own address row. One that has none (a row of the old shape) is not editable: throwing inside the
     // transaction rolls back the name and phone written just before, so the 404 leaves nothing behind.
     return this.runWrite(actor, async (tx) => {
+      await activeZoneOnly(tx, v.zoneId);
       const r = (
         await tx.execute(
           sql`update core.recipients r set name = ${v.name}, phone_e164 = ${v.phone}, locale = coalesce(${v.locale}::text, r.locale)
@@ -317,7 +355,7 @@ export class MeRepo implements MePort {
       if (r.address_id == null) throw new NothingToKeep();
       await tx.execute(
         sql`update core.addresses a set line = ${v.address}, landmark = ${v.landmark},
-                   location = ${newLocation(v.pin, v.address)}
+                   location = ${newLocation(v.pin, v.address)}, zone_id = ${newZone(v.zoneId, v.pin, v.address)}
             where a.id = ${r.address_id as string}::uuid and a.archived_at is null`,
       );
       return this.read(tx, id);

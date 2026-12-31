@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
+import { createHmac } from "node:crypto";
+import { SignJWT } from "jose";
 import { apiKeyHash } from "../merchants/partner/partner-keys.ts";
-import { c, contractUrl, ORIGIN, schemathesis, startContractApi } from "./contract-harness.ts";
+import {
+  c,
+  contractUrl,
+  ORIGIN,
+  schemathesis,
+  SHOPIFY_APP,
+  SHOPIFY_ORDER,
+  SHOPIFY_SHOP,
+  startContractApi,
+} from "./contract-harness.ts";
 
 startContractApi();
 
@@ -379,5 +390,62 @@ describe("Schemathesis against the contract: the public site and the customer", 
   it("finds no difference on the partner reads of an order", async () => {
     const { key, order } = await weighedOrder("c2");
     await asPartner(["getPartnerOrder", "listPartnerOrders"], key, order);
+  });
+
+  // PRO-08: the page of the Shopify app, with a token good for the whole run (Shopify's live a minute). The 200 of the reads and of
+  // a send is asked for first; then Schemathesis sends its own bodies. The disconnect comes last.
+  it("finds no difference on the routes of the Shopify page", async () => {
+    const token = await new SignJWT({
+      iss: `https://${SHOPIFY_SHOP}/admin`,
+      dest: `https://${SHOPIFY_SHOP}`,
+      aud: SHOPIFY_APP.clientId,
+    })
+      .setProtectedHeader({ alg: "HS256" })
+      .setNotBefore("0s")
+      .setExpirationTime("1h")
+      .sign(new TextEncoder().encode(SHOPIFY_APP.clientSecret));
+    const authorization = `Bearer ${token}`;
+    const ask = async (path: string, init: RequestInit = {}) =>
+      (
+        await fetch(contractUrl(`/v1/shopify${path}`), {
+          ...init,
+          headers: { authorization, "content-type": "application/json" },
+        })
+      ).status;
+    expect(await ask("/shop")).toBe(200);
+    expect(await ask("/orders")).toBe(200);
+    expect(await ask(`/orders/${SHOPIFY_ORDER}/send`, { method: "POST", body: "{}" })).toBe(200);
+    const run = (ids: string[], pathId?: string) =>
+      schemathesis(
+        ids,
+        ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+        [`Authorization: ${authorization}`],
+        pathId,
+      );
+    await run(["getShopifyShop", "listShopifyOrders", "saveShopifySettings", "connectShopifyShop"]);
+    await run(["sendShopifyOrder", "answerShopifyWeightPrice"], SHOPIFY_ORDER);
+    await run(["disconnectShopifyShop"]);
+  });
+
+  // A signed event answers 200; Schemathesis cannot sign, so what it sends is refused (400 or 401).
+  it("finds no difference on the webhook of Shopify", async () => {
+    const body = JSON.stringify({ id: 1002 });
+    const res = await fetch(contractUrl("/v1/shopify/webhooks"), {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-shopify-topic": "orders/create",
+        "x-shopify-shop-domain": SHOPIFY_SHOP,
+        "x-shopify-hmac-sha256": createHmac("sha256", SHOPIFY_APP.clientSecret)
+          .update(body)
+          .digest("base64"),
+      },
+      body,
+    });
+    expect(res.status).toBe(200);
+    await schemathesis(
+      ["receiveShopifyWebhook"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+    );
   });
 });

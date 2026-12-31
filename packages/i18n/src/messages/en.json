@@ -254,6 +254,14 @@
       "proMenu": {
         "title": "Menu | __BRAND__",
         "description": "Every page of your merchant space."
+      },
+      "shopify": {
+        "title": "Shopify app | __BRAND__",
+        "description": "Your Shopify orders delivered by __BRAND__."
+      },
+      "proApiShopify": {
+        "title": "Shopify app | __BRAND__",
+        "description": "Install the __BRAND__ app on your Shopify shop."
       }
     },
     "cityPage": {
@@ -10610,7 +10618,8 @@
       "total": "Total incl. tax",
       "paid": "Total paid",
       "due": "Amount due",
-      "credited": "Credited amount (incl. tax)"
+      "credited": "Credited amount (incl. tax)",
+      "creditNote": "Credit note {number} of {date}"
     },
     "statusLabel": "Payment status",
     "status": {
@@ -11302,6 +11311,230 @@
       "heavy": "The parcel is too heavy for __BRAND_SHORT__.",
       "codTooHigh": "The amount to collect is above the __BRAND_SHORT__ limit.",
       "other": "__BRAND_SHORT__ refused the order ({reason})."
+    }
+  },
+  "shopifyConnect": {
+    "card": {
+      "title": "Shopify",
+      "text": "An app to install, then a key to paste.",
+      "action": "Connect Shopify"
+    },
+    "back": "Back to the keys",
+    "title": "Connect Shopify",
+    "intro": "Your Shopify orders go to __BRAND_SHORT__ and their status comes back to your shop.",
+    "open": "Open the Shopify App Store",
+    "stepsTitle": "Installation",
+    "steps": {
+      "install": {
+        "title": "Install the app",
+        "text": "Open the page of the app in the Shopify App Store, choose your shop, then accept the access it asks for."
+      },
+      "key": {
+        "title": "Create a key",
+        "text": "An administrator of the company creates the key on the <keys>API and webhooks</keys> page. Start with a test key: orders are priced but not delivered."
+      },
+      "settings": {
+        "title": "Set up the app",
+        "text": "In the app, inside your Shopify admin, paste the key, then fill in the pickup address, the pickup days and hours, the offer and the payment."
+      },
+      "orders": {
+        "title": "Your orders are sent",
+        "text": "Each order that is paid, or to be paid on delivery, is sent to __BRAND_SHORT__. The delivery and its statuses show on the order in Shopify."
+      }
+    },
+    "knowTitle": "Good to know",
+    "know": {
+      "changes": "An order already sent does not change when you edit it in Shopify. To cancel it, open it in your __BRAND_SHORT__ space.",
+      "refused": "A refused order says why in the app and can be sent again.",
+      "addresses": "Only Tunisian addresses in served délégations are accepted.",
+      "currency": "For cash on delivery, amounts must be in Tunisian dinars."
+    }
+  },
+  "shopifyApp": {
+    "title": "__BRAND__ deliveries",
+    "loading": "Loading…",
+    "retry": "Try again",
+    "refresh": "Refresh",
+    "refreshFailed": "The page could not be refreshed. Try again.",
+    "error": {
+      "network": "__BRAND_SHORT__ does not answer. Check your connection, then try again.",
+      "session": "Shopify could not identify you. Reload the page from your Shopify admin.",
+      "off": "The app is not available at the moment. Try again later.",
+      "tooMany": "Too many requests. Try again in a few minutes.",
+      "failed": "That did not work. Try again in a few minutes."
+    },
+    "outside": {
+      "title": "Open this page from Shopify",
+      "text": "It works inside your Shopify admin: open Apps, then choose the __BRAND__ app."
+    },
+    "blocked": {
+      "title": "Shopify could not load the page",
+      "text": "An ad blocker or a browser extension may be blocking cdn.shopify.com. Turn it off for this page, then reload."
+    },
+    "connect": {
+      "title": "Connect your shop",
+      "intro": "Your orders go to __BRAND_SHORT__ and their status comes back to your shop.",
+      "how": "Create a key in your __BRAND_SHORT__ space (<keys>API and webhooks</keys>), then paste it here. Start with a test key.",
+      "key": "__BRAND_SHORT__ key",
+      "submit": "Connect",
+      "empty": "Paste the key.",
+      "unknownKey": "__BRAND_SHORT__ refuses the key. It was revoked, or it is not the right one.",
+      "tooMany": "Too many refused keys. Try again in 15 minutes.",
+      "done": "The shop is connected to __BRAND_SHORT__.",
+      "showKey": "Show the key",
+      "hideKey": "Hide the key"
+    },
+    "connection": {
+      "title": "Connection",
+      "live": "Live",
+      "test": "Test",
+      "liveText": "The orders are real deliveries.",
+      "testText": "Connected with a test key. No order is delivered or invoiced.",
+      "key": "Key: <key></key>"
+    },
+    "disconnect": {
+      "button": "Disconnect the shop",
+      "title": "Disconnect the shop?",
+      "text": "No more orders will be sent, not even the waiting ones. Deliveries already created go on.",
+      "confirm": "Disconnect",
+      "back": "Go back",
+      "done": "The shop is no longer connected to __BRAND_SHORT__."
+    },
+    "settings": {
+      "title": "Settings",
+      "first": "No order is sent yet: fill in these settings first.",
+      "pickup": "Pickup and offer",
+      "pickupAddress": "Pickup address",
+      "pickupArea": "Pickup area (délégation)",
+      "chooseArea": "Choose an area",
+      "landmark": "Landmark (optional)",
+      "days": "Pickup days",
+      "from": "Pickup from",
+      "to": "Pickup until",
+      "lead": "Hours you need to prepare an order",
+      "service": "Offer",
+      "standard": "Standard",
+      "express": "Express",
+      "payment": "How you pay the delivery",
+      "cashPickup": "Cash at pickup",
+      "account": "On account (approved contract)",
+      "parcel": "Usual parcel",
+      "document": "Document",
+      "small": "Small parcel",
+      "medium": "Medium parcel",
+      "large": "Large parcel",
+      "weight": "Weight in grams when a product has none",
+      "codName": "Name of cash on delivery in Shopify",
+      "codHint": "The exact name of the payment method, as Shopify shows it.",
+      "automatic": "Send each order by itself once it is paid or to be paid on delivery",
+      "automaticHint": "Otherwise send each order from the list above.",
+      "notify": "Shopify e-mails the buyer when the parcel leaves",
+      "save": "Save",
+      "saved": "Settings saved.",
+      "needAddress": "Not saved: the pickup address and its area are needed.",
+      "badHours": "Not saved: choose at least one day, and an end time after the start time.",
+      "badWeight": "Not saved: the usual weight must be at least 1 gram.",
+      "badLead": "Not saved: the preparation hours go from 0 to 72.",
+      "needCodName": "Not saved: give the name of cash on delivery.",
+      "areaRefused": "Not saved: __BRAND_SHORT__ does not pick up in this area.",
+      "areasFailed": "The list of areas could not be read."
+    },
+    "orders": {
+      "title": "Orders",
+      "empty": "No order yet. Orders placed since the shop was connected appear here.",
+      "more": "Show more",
+      "unnamed": "Order being read"
+    },
+    "order": {
+      "queued": "Waiting to be sent",
+      "waiting": "Waiting",
+      "refused": "Not sent",
+      "unknown": "To check at __BRAND_SHORT__",
+      "skipped": "Left out",
+      "sent": "Sent",
+      "testStatus": "Test: {status}",
+      "queuedText": "It leaves in a moment.",
+      "trackingNumber": "Tracking number",
+      "price": "Price of the delivery",
+      "toCollect": "To collect from the customer",
+      "area": "Delivery area",
+      "chooseArea": "Choose an area",
+      "send": "Send to __BRAND_SHORT__",
+      "sendAgain": "Send again",
+      "checkedSend": "I checked, send again",
+      "checkSpace": "Look in my __BRAND_SHORT__ space",
+      "needArea": "Choose the area first.",
+      "canceledInShop": "Canceled in Shopify, but the delivery goes on. Cancel it in your __BRAND_SHORT__ space.",
+      "cancelLink": "Cancel in my __BRAND_SHORT__ space",
+      "dataRequest": "The buyer asks to see their data (<date></date>). Answer them from your __BRAND_SHORT__ space.",
+      "openSpace": "Open my __BRAND_SHORT__ space",
+      "alreadySent": "This order is already sent.",
+      "notChecked": "Look in your __BRAND_SHORT__ space first.",
+      "areaRefused": "__BRAND_SHORT__ does not deliver in this area."
+    },
+    "weight": {
+      "title": "New price to accept",
+      "refusedTitle": "New price refused",
+      "text": "__BRAND_SHORT__ weighed the parcel. The delivery waits until you answer.",
+      "refusedText": "Nothing more is charged, the parcel stays at __BRAND_SHORT__ and __BRAND_SHORT__ will contact you.",
+      "old": "Old price",
+      "new": "New price",
+      "accept": "Accept <amount></amount>",
+      "refuse": "Refuse",
+      "confirmTitle": "Refuse the new price?",
+      "confirmText": "The parcel does not go out and the price stays <amount></amount>.",
+      "confirmBack": "Go back",
+      "confirm": "Refuse the price",
+      "accepted": "The new price is accepted.",
+      "refusedDone": "Your refusal is recorded.",
+      "changed": "The price changed. Your answer was not taken: check the new price, then choose again.",
+      "running": "A driver is on the way with this order. Accept the new price once this delivery is over.",
+      "notWaiting": "__BRAND_SHORT__ no longer waits for an answer on this price."
+    },
+    "status": {
+      "received": "Received by __BRAND_SHORT__",
+      "confirmed": "Confirmed",
+      "assigned": "Driver assigned",
+      "pickup_failed": "Pickup failed",
+      "picked_up": "Picked up",
+      "in_transit": "On the way",
+      "delivered": "Delivered",
+      "partially_delivered": "Partially delivered",
+      "returned": "Returned",
+      "lost": "Lost",
+      "canceled": "Canceled at __BRAND_SHORT__"
+    },
+    "reason": {
+      "notPaid": "Waiting for the payment in Shopify.",
+      "manual": "Waiting for you to send it.",
+      "notConnected": "The shop is not connected to __BRAND_SHORT__. Paste your key on this page.",
+      "notReady": "Fill in the pickup address in the settings, then send the order again.",
+      "phone": "The phone number is not a Tunisian number of 8 digits. Correct it in Shopify, then send the order again.",
+      "address": "The name, the address or the city of the recipient is missing. Complete the order in Shopify, then send it again.",
+      "codCurrency": "The amount to collect must be in Tunisian dinars.",
+      "noSlot": "No pickup time is open in the next two weeks. Check the pickup days and hours.",
+      "onHold": "The order is on hold in Shopify. Release it, then send it again.",
+      "unknown": "__BRAND_SHORT__ did not answer clearly: the delivery may exist already. Look in your __BRAND_SHORT__ space before you send it again.",
+      "interrupted": "The sending was interrupted. Send the order again.",
+      "shopifyAccess": "The order could not be read from Shopify. Open the app again from Shopify and accept the access it asks for, then send the order again.",
+      "nothingToShip": "This order has nothing to deliver.",
+      "localPickup": "The customer collects this order in the shop.",
+      "country": "__BRAND_SHORT__ delivers in Tunisia only.",
+      "canceledInShop": "The order was canceled in Shopify.",
+      "alreadyFulfilled": "The order is already fulfilled in Shopify.",
+      "refunded": "The order was refunded.",
+      "tooOld": "The order is too old to be sent.",
+      "cityUnknown": "__BRAND_SHORT__ does not know this city or does not deliver there. Choose the area, then send the order again.",
+      "pickupCity": "__BRAND_SHORT__ does not pick up in this city. Correct it in the settings.",
+      "phoneNotVerified": "The person who created the key must verify their phone in the __BRAND_SHORT__ space.",
+      "suspended": "Your __BRAND_SHORT__ account is suspended.",
+      "contract": "Payment on account needs a contract approved by __BRAND_SHORT__.",
+      "overdue": "An __BRAND_SHORT__ invoice is overdue: payment on account is stopped.",
+      "credit": "Your __BRAND_SHORT__ credit limit is reached.",
+      "slot": "The pickup time is not possible. Check the pickup days and hours.",
+      "heavy": "The parcel is too heavy for __BRAND_SHORT__.",
+      "codTooHigh": "The amount to collect is above the __BRAND_SHORT__ limit.",
+      "other": "__BRAND_SHORT__ refused the order. Check the order and the settings, then send it again."
     }
   },
   "merchantCompany": {

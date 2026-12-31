@@ -453,3 +453,9 @@ BankLineId:
   schema:
     type: string
     format: uuid
+ShopifyOrderId:
+  name: id
+  in: path
+  required: true
+  description: The order of the shop as `listShopifyOrders` gives it, not Shopify's own number.
+  schema: { $ref: "schemas/common.yaml#/ResourceId" }

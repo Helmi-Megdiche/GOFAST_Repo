@@ -1,0 +1,23 @@
+get:
+  operationId: getShopifyShop
+  summary: Read the shop, its connection and its choices
+  description: >-
+    XC8 addition (PRO-08).
+    Called by the page of the app inside the Shopify admin, with a fresh App Bridge ID token; the shop is the one of the token.
+    503 PROVIDER_UNAVAILABLE when the app is not set up on this server.
+  tags: [shopify]
+  security:
+    - shopifyToken: []
+  x-roles: [merchant]
+  x-replay: none
+  x-cahier: addition
+  responses:
+    "200":
+      description: The shop.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/shopify.yaml#/ShopifyShop" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "429": { $ref: "../responses/errors.yaml#/TooManyAttempts" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+    "503": { $ref: "../responses/errors.yaml#/ProviderUnavailable" }

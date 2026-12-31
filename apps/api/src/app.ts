@@ -9,6 +9,7 @@ import { MAX_ATTACHMENT_BYTES } from "@fastgo/domain";
 import { errorMessage } from "./http/messages.ts";
 import { requestLogHook } from "./http/request-log.ts";
 import { registerMultipart } from "./http/multipart.ts";
+import { keepRawBody } from "./merchants/shopify/raw-body.ts";
 import {
   MULTIPART_IP_GATE,
   type MultipartIpGate,
@@ -68,6 +69,9 @@ export async function createApp(
     .addHook("onRoute", (route) => {
       if (route.method === "POST" && route.url === "/v1/bank-statements")
         route.bodyLimit = 4 * 1_048_576;
+      // XC8 (PRO-08): Shopify signs the raw bytes of its events; kept on this one route only.
+      if (route.method === "POST" && route.url === "/v1/shopify/webhooks")
+        route.preParsing = keepRawBody;
     });
   // GH-27: multipart bodies, only on the operations whose contract body is multipart; one file of at most MAX_ATTACHMENT_BYTES
   // (5 MB, FE-06), enforced while reading. A text field: 16 KiB (the longest, a 2 000-character message, is 8 000 bytes of UTF-8).

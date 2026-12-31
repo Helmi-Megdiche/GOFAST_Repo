@@ -11,7 +11,14 @@ import { CSRF_OPTIONS, type CsrfOptions } from "../auth/csrf.ts";
 import { type StaffAccess, staffMayEnter, staffRefused } from "./door.ts";
 import { ApiError, type FieldError } from "./errors.ts";
 import { OPERATION } from "./operation.ts";
-import { bearerOf, OwnerCheck, PartnerKeys, SessionResolver, type Actor } from "./session.ts";
+import {
+  bearerOf,
+  OwnerCheck,
+  PartnerKeys,
+  SessionResolver,
+  ShopifyTokens,
+  type Actor,
+} from "./session.ts";
 import {
   type InvalidInputHooks,
   ON_INVALID_INPUT,
@@ -28,6 +35,8 @@ declare module "fastify" {
     operation?: Op;
     /** GH-205: the session id the request came with as `Authorization: Bearer` (where the operation takes one), for the sign-out. */
     bearerSession?: string;
+    /** XC8 (PRO-08): the shop of the Shopify ID token, on the routes that take one. */
+    shopifyShop?: string;
   }
 }
 
@@ -92,6 +101,7 @@ export class ApiGuard implements CanActivate {
     @Optional() @Inject(CSRF_OPTIONS) private readonly csrf?: CsrfOptions,
     @Optional() @Inject(PartnerKeys) private readonly partnerKeys?: PartnerKeys,
     @Optional() @Inject(STAFF_ACCESS) private readonly staffAccess: StaffAccess = "any",
+    @Optional() @Inject(ShopifyTokens) private readonly shopifyTokens?: ShopifyTokens,
   ) {}
 
   /** The role (403), then whether this actor may see what the path names (404). */
@@ -118,6 +128,11 @@ export class ApiGuard implements CanActivate {
       req.actor = (await this.partnerKeys?.resolve(req.headers.authorization, req.ip)) ?? null;
       if (!req.actor) throw new ApiError("AUTH_REQUIRED");
       await this.authorize(req, op, req.actor);
+    } else if (op.shopify) {
+      // XC8 (PRO-08): the Shopify ID token only. No cookie, no role and no owner check: the shop is all the request may reach.
+      const found = await this.shopifyTokens?.resolve(req.headers.authorization);
+      if (!found) throw new ApiError("AUTH_REQUIRED");
+      req.shopifyShop = found.shop;
     } else if (!op.roles.includes("public")) {
       const bearer = op.bearer.length > 0 ? sessionHeader(req.headers.authorization) : null;
       if (bearer) req.bearerSession = bearer;

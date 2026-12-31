@@ -599,6 +599,7 @@ const STAFF_USERS = new Set([
   "resendStaffInvitation",
   "listRoleChanges",
   "approveRoleChange",
+  "refuseRoleChange",
   "openStaffInvitation",
   "acceptStaffInvitation",
 ]);
