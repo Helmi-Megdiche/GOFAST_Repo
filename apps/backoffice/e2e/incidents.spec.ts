@@ -29,6 +29,8 @@ const VIEW_ONLY = ["customer_service"] as const;
 const NO_ACCESS = ["management", "accountant", "cashier"] as const;
 
 const dialog = (page: Page) => page.getByRole("dialog");
+// The windows typed here are judged against this day, never the real one.
+test.beforeEach(({ page }) => page.clock.setFixedTime(new Date("2026-12-10T12:00:00Z")));
 const fill = async (page: Page, date = "2026-12-15", start = "09:00", end = "11:00") => {
   await dialog(page).getByLabel("Date de collecte (heure de Tunis)").fill(date);
   await dialog(page).getByLabel("Début de la fenêtre").fill(start);
@@ -205,7 +207,7 @@ test("DR10 422 slotInvalid: the server's reason is said in the step, the window 
   });
   await page.goto("/fr/incidents");
   await open(page);
-  await fill(page, "2026-12-15", "11:00", "09:00");
+  await fill(page);
   await send(page).click();
   await expect(dialog(page)).toContainText("Le serveur refuse cette fenêtre");
   await expect(dialog(page).getByLabel("Fin de la fenêtre")).toHaveAttribute(
@@ -226,6 +228,21 @@ test("DR10 422 slotInvalid: the server's reason is said in the step, the window 
   const posts = api.calls.filter((c) => c.method === "POST");
   expect(posts).toHaveLength(2);
   expect(posts[1]!.body).not.toEqual(posts[0]!.body);
+});
+
+test("R505 a window that is over or ends before it starts says why, and nothing is sent", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, { me: me("agent"), orders: queue });
+  await page.goto("/fr/incidents");
+  await open(page);
+  await fill(page, "2026-12-15", "11:00", "09:00");
+  await send(page).click();
+  await expect(dialog(page)).toContainText("La fin doit être après le début");
+  await fill(page, "2026-12-09");
+  await send(page).click();
+  await expect(dialog(page)).toContainText("Cette fenêtre est déjà passée");
+  expect(api.calls.filter((c) => c.method === "POST")).toEqual([]);
 });
 
 test("DR10 422 on service.slot: the delivery slot is over, the step says to cancel", async ({

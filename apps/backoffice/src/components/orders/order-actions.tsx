@@ -9,10 +9,12 @@ import {
   cancelOrder,
   confirmOrder,
   rescheduleOrder,
+  SLOT_REFUSALS,
+  type SlotRefusal,
   type CancelChoice,
   type Refusal,
 } from "@/lib/order-actions";
-import { rescheduleProblems, rescheduleWindow } from "@/lib/incidents";
+import { rescheduleProblems, rescheduleWindow, windowFault } from "@/lib/incidents";
 import type { OrderDetail } from "@/lib/orders";
 import { Money } from "../format";
 import { useSession } from "../session";
@@ -22,7 +24,10 @@ import { useSession } from "../session";
 
 export type Outcome =
   | { kind: "confirmed" | "canceled" | "rescheduled" | "forbidden" | "notFound" | "rejected" }
-  | { kind: "refused"; reason: Exclude<Refusal, "slotInvalid" | "deliverySlotOver"> };
+  | { kind: "refused"; reason: Exclude<Refusal, SlotRefusal | "deliverySlotOver"> };
+
+const isSlotRefusal = (reason: string): reason is SlotRefusal | "deliverySlotOver" =>
+  reason === "deliverySlotOver" || (SLOT_REFUSALS as readonly string[]).includes(reason);
 
 /** The role of the signed-in person, null while the session is not read. */
 export function useRole(): BackofficeRole | null {
@@ -91,7 +96,7 @@ function useRun(
           return onOutcome({ kind: done });
         case "refused":
           // The slot refusals are kept by the reschedule dialog (`keep`); they never reach here.
-          return answer.reason === "slotInvalid" || answer.reason === "deliverySlotOver"
+          return isSlotRefusal(answer.reason)
             ? onOutcome({ kind: "rejected" })
             : onOutcome({ kind: "refused", reason: answer.reason });
         case "forbidden":
@@ -278,7 +283,7 @@ export function RescheduleDialog({
   const [end, setEnd] = useState("");
   const [reason, setReason] = useState("");
   const [tried, setTried] = useState(false);
-  const [slotRefusal, setSlotRefusal] = useState<"slotInvalid" | "deliverySlotOver" | null>(null);
+  const [slotRefusal, setSlotRefusal] = useState<SlotRefusal | "deliverySlotOver" | null>(null);
   const slot = rescheduleWindow(date, start, end);
   const run = useRun(
     () =>
@@ -294,7 +299,7 @@ export function RescheduleDialog({
     (answer) => {
       if (answer.status === "refused" && answer.reason !== "staleFrom") {
         const why = answer.reason;
-        if (why === "slotInvalid" || why === "deliverySlotOver") {
+        if (isSlotRefusal(why)) {
           setSlotRefusal(why);
           return true;
         }
@@ -304,8 +309,10 @@ export function RescheduleDialog({
   );
   const submit = () => {
     setTried(true);
-    setSlotRefusal(null);
-    if (slot) run.start();
+    // The two faults the screen can see are said before anything is sent.
+    const fault = slot ? windowFault(slot, new Date()) : null;
+    setSlotRefusal(fault);
+    if (slot && !fault) run.start();
   };
   const problems = tried ? rescheduleProblems(date, start, end) : [];
   const incomplete = (field: "date" | "start" | "end") =>

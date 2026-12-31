@@ -72,13 +72,22 @@ export function cancelBody(choice: CancelChoice): CancelRequest {
     : { accepted_fee: choice.fee };
 }
 
+/** Why a new pickup window is refused (R505); `slotInvalid` says no more. */
+export const SLOT_REFUSALS = [
+  "slotPast",
+  "slotEndBeforeStart",
+  "slotAfterDelivery",
+  "slotInvalid",
+] as const;
+export type SlotRefusal = (typeof SLOT_REFUSALS)[number];
+
 /** A refusal of the server: shown as text, then the order is read again. */
 export type Refusal =
   | "notWaitingForConfirmation"
   | "claimOnly"
   | "notCancellable"
   | "feeRequired"
-  | "slotInvalid"
+  | SlotRefusal
   | "deliverySlotOver"
   | "staleFrom";
 /** `rejected` is a 400: the request itself was refused, so sending it again changes nothing (the screen says to reload). */
@@ -173,7 +182,7 @@ export function rescheduleBody(
 
 /**
  * POST /v1/orders/{id}/reschedule (26a, DR10). x-replay is `state`: an order already `confirmed` with this window answers 200 again, so a
- * retry after a cut sends the same body and no Idempotency-Key. 422 `slotInvalid` on `slot` is the window; on `service.slot` the stored
+ * retry after a cut sends the same body and no Idempotency-Key. 422 on `slot` names why the window is refused; `slotInvalid` on `service.slot` says the stored
  * delivery slot is over (cancel instead). 409 `staleFrom` is an order that is no longer a failed pickup. The window rules are the server's.
  */
 export async function rescheduleOrder(
@@ -192,11 +201,14 @@ export async function rescheduleOrder(
     const fields = fieldsOf(error);
     if (response.status === 409 && isBusy(fields)) return { status: "unavailable" };
     if (response.status === 409) return { status: "refused", reason: "staleFrom" };
-    if (response.status === 422 && fields.some((f) => f.reason === "slotInvalid"))
-      return {
-        status: "refused",
-        reason: fields.some((f) => f.name === "service.slot") ? "deliverySlotOver" : "slotInvalid",
-      };
+    if (response.status === 422) {
+      const slotReason = SLOT_REFUSALS.find((r) => fields.some((f) => f.reason === r));
+      if (slotReason)
+        return {
+          status: "refused",
+          reason: fields.some((f) => f.name === "service.slot") ? "deliverySlotOver" : slotReason,
+        };
+    }
     if (response.status === 422) return { status: "rejected" };
     return { status: failure(response.status) };
   } catch {

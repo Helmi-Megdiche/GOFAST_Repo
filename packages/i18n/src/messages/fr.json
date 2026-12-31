@@ -2870,7 +2870,10 @@
           "deliverySlotOver": "Le créneau de livraison de cette commande est déjà passé. Une nouvelle fenêtre n'est pas possible : annulez la commande.",
           "submit": "Donner cette fenêtre",
           "busy": "Envoi…",
-          "keep": "Retour"
+          "keep": "Retour",
+          "slotPast": "Cette fenêtre est déjà passée. Choisissez une date et des heures à venir.",
+          "slotEndBeforeStart": "La fin doit être après le début.",
+          "slotAfterDelivery": "La collecte commencerait après la fin du créneau de livraison. Choisissez une fenêtre plus tôt."
         },
         "assign": "Affecter",
         "decide": "Traiter l'échec"

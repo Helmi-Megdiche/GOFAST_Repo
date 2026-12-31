@@ -4217,7 +4217,10 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.actions.rescheduleDialog.keep` | رجوع | Retour | [ ] |
 | `backoffice.orders.actions.rescheduleDialog.reason` | السبب (اختياري، داخلي) | Motif (facultatif, interne) | [ ] |
 | `backoffice.orders.actions.rescheduleDialog.reasonHint` | لا يظهر للعميل ولا للمستلم. | Jamais montré au client ni au destinataire. | [ ] |
+| `backoffice.orders.actions.rescheduleDialog.slotAfterDelivery` | سيبدأ الاستلام بعد انتهاء فترة التوصيل. اختر فترة أبكر. | La collecte commencerait après la fin du créneau de livraison. Choisissez une fenêtre plus tôt. | [ ] |
+| `backoffice.orders.actions.rescheduleDialog.slotEndBeforeStart` | يجب أن تكون النهاية بعد البداية. | La fin doit être après le début. | [ ] |
 | `backoffice.orders.actions.rescheduleDialog.slotInvalid` | رفض الخادم هذه النافذة. اختر نافذة أخرى. | Le serveur refuse cette fenêtre. Choisissez-en une autre. | [ ] |
+| `backoffice.orders.actions.rescheduleDialog.slotPast` | انتهت هذه الفترة. اختر تاريخًا وساعات قادمة. | Cette fenêtre est déjà passée. Choisissez une date et des heures à venir. | [ ] |
 | `backoffice.orders.actions.rescheduleDialog.start` | بداية النافذة | Début de la fenêtre | [ ] |
 | `backoffice.orders.actions.rescheduleDialog.submit` | تحديد هذه النافذة | Donner cette fenêtre | [ ] |
 | `backoffice.orders.actions.rescheduleDialog.text` | يعود الطلب إلى حالة «مؤكد» بهذه النافذة للاستلام ويرجع إلى قائمة التوزيع. | La commande repasse à « Confirmée » avec cette fenêtre de collecte et retourne dans la file du dispatch. | [ ] |

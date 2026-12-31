@@ -10,6 +10,7 @@ import {
   incidentTab,
   rescheduleProblems,
   rescheduleWindow,
+  windowFault,
   retryParcel,
   returnParcel,
   returnProposed,
@@ -350,5 +351,17 @@ describe("T43 R505 decidePickupFee", () => {
     const { client, seen } = answering(200, {});
     expect((await decidePickupFee(client, "x", "waive")).status).toBe("notFound");
     expect(seen).toEqual([]);
+  });
+});
+
+describe("R505 why a window cannot do", () => {
+  const now = new Date("2026-12-15T09:00:00Z");
+  const fault = (date: string, start: string, end: string) =>
+    windowFault(rescheduleWindow(date, start, end)!, now);
+  it("says the end before the start, then a window already over", () => {
+    expect(fault("2026-12-16", "11:00", "09:00")).toBe("slotEndBeforeStart");
+    expect(fault("2026-12-16", "11:00", "11:00")).toBe("slotEndBeforeStart");
+    expect(fault("2026-12-15", "08:00", "10:00")).toBe("slotPast");
+    expect(fault("2026-12-15", "09:00", "11:00")).toBeNull();
   });
 });

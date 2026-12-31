@@ -2870,7 +2870,10 @@
           "deliverySlotOver": "This order's delivery slot is already over. A new window is not possible: cancel the order.",
           "submit": "Give this window",
           "busy": "Sending…",
-          "keep": "Back"
+          "keep": "Back",
+          "slotPast": "This window is already over. Choose a date and times to come.",
+          "slotEndBeforeStart": "The end must be after the start.",
+          "slotAfterDelivery": "The pickup would start after the delivery slot ends. Choose an earlier window."
         },
         "assign": "Assign",
         "decide": "Handle the failure"
