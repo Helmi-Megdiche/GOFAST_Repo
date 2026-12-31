@@ -2963,8 +2963,8 @@
   },
   {
    "on": "Helmi",
-   "what": "Decide what closes row T57 (locked backup)",
-   "why": "The restore passes. The cahier wants the deletion refused; the storage in use undoes it from its own snapshot instead."
+   "what": "Choose the storage of the live server's backups",
+   "why": "To decide before launch. The cahier wants a backup that nobody can delete (row T57). The method used on staging, which undoes a deletion, was accepted for staging only."
   },
   {
    "on": "Helmi",
