@@ -205,7 +205,8 @@ export function PriceSimulator() {
               />
             </Field>
           ))}
-          <div className="grid grid-cols-2 items-start gap-3">
+          {/* Stacked on a phone: side by side, "Small parcel" is cut at 360 px. */}
+          <div className="grid items-start gap-3 min-[420px]:grid-cols-2">
             <Field label={parcel("typeLegend")}>
               <Select
                 name="parcelType"
