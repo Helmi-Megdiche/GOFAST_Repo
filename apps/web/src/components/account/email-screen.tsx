@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Alert, Button, Card, Field, Input, Ltr } from "@fastgo/ui";
 import { CodeVerification } from "@/components/auth/code-verification";
 import { Link } from "@/i18n/navigation";
+import { typedEmail } from "@/lib/auth/flow";
 import { profilePort } from "@/lib/data";
 import type { AuthPort } from "@/lib/data/ports";
 import type { Session } from "@/lib/data/session";
@@ -54,7 +55,13 @@ export function EmailScreen() {
     <Steps
       session={session}
       current={profile.email}
-      unverified={profile.email && !profile.emailVerified ? profile.email : ""}
+      unverified={
+        profile.email
+          ? profile.emailVerified
+            ? ""
+            : profile.email
+          : typedEmail(session.accountId)
+      }
     />
   );
 }
@@ -68,7 +75,7 @@ function Steps({
 }: {
   session: Session;
   current: string | null;
-  /** The e-mail of the account that was never checked: offered in the field. */
+  /** An e-mail never checked (the account's, or the one typed at sign-up): offered in the field. */
   unverified: string;
 }) {
   const t = useTranslations("emailScreen");

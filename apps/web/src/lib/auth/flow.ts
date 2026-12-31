@@ -107,3 +107,14 @@ export function patchGoogleFlow(patch: {
 }): void {
   if (current?.kind === "googleToken") current = { ...current, ...patch };
 }
+
+/**
+ * The e-mail typed at sign-up, which no code has confirmed yet, so no account has it: kept for the
+ * e-mail screen. In memory only (never storage or the URL), for that account.
+ */
+let typed: { accountId: string; email: string } | null = null;
+export const holdTypedEmail = (accountId: string, email: string): void => {
+  typed = { accountId, email: email.trim() };
+};
+export const typedEmail = (accountId: string): string =>
+  typed?.accountId === accountId ? typed.email : "";

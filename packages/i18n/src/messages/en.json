@@ -1375,7 +1375,8 @@
         "title": "This number already has an account.",
         "text": "Sign in to finish the order. Your draft is kept.",
         "signIn": "Sign in",
-        "googleText": "Sign in with your password, then verify your e-mail in your profile. You can use Google after that."
+        "googleText": "Sign in with your password, then verify your e-mail in your profile. You can use Google after that.",
+        "signInText": "Sign in."
       }
     },
     "confirmation": {
@@ -1503,7 +1504,8 @@
       "billingAddress": "Billing address (optional)",
       "invoiceHint": "The tax number and the address are printed on your invoices. You can fill them in later on your company page.",
       "companyRefused": "The tax number or the billing address was refused, so the account was not created. Start the sign-up again. Both fields are optional: you can fill them in later on your company page.",
-      "backToForm": "Back to sign-up"
+      "backToForm": "Back to sign-up",
+      "createdTitle": "Account created"
     },
     "code": {
       "title": "Enter the code you received",

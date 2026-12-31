@@ -1375,7 +1375,8 @@
         "title": "Ce numéro a déjà un compte.",
         "text": "Connectez-vous pour terminer la commande. Votre brouillon est gardé.",
         "signIn": "Se connecter",
-        "googleText": "Connectez-vous avec votre mot de passe, puis vérifiez votre e-mail dans votre profil. Vous pourrez ensuite utiliser Google."
+        "googleText": "Connectez-vous avec votre mot de passe, puis vérifiez votre e-mail dans votre profil. Vous pourrez ensuite utiliser Google.",
+        "signInText": "Connectez-vous."
       }
     },
     "confirmation": {
@@ -1503,7 +1504,8 @@
       "billingAddress": "Adresse de facturation (facultatif)",
       "invoiceHint": "Le matricule et l'adresse sont imprimés sur vos factures. Vous pourrez les remplir plus tard sur la page de votre entreprise.",
       "companyRefused": "Le matricule fiscal ou l'adresse de facturation a été refusé : le compte n'est pas créé. Recommencez l'inscription. Ces deux champs sont facultatifs, vous pourrez les remplir plus tard sur la page de votre entreprise.",
-      "backToForm": "Revenir à l'inscription"
+      "backToForm": "Revenir à l'inscription",
+      "createdTitle": "Compte créé"
     },
     "code": {
       "title": "Saisissez le code reçu",

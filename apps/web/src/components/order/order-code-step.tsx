@@ -84,6 +84,7 @@ export function OrderCodeStep({ heading }: { heading: ReactNode }) {
   const accountExists = (
     <div role="alert">
       <AccountExists
+        fromOrder
         signInHref={`/${locale}/connexion?next=${encodeURIComponent(STEP_PATHS.review)}`}
       />
     </div>

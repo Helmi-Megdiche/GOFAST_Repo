@@ -266,6 +266,26 @@ test("sign-up with a phone that has an account: 'sign in instead', only after th
   expect(await session(page)).toBeNull();
 });
 
+test("after sign-up with an e-mail: 'Compte créé', and the address is already in the field", async ({
+  page,
+}) => {
+  await page.clock.install({ time: MORNING });
+  await openForm(page, "/fr/inscription");
+  await input(page, "name").fill("Nour H.");
+  await input(page, "phone").fill(NEW_PHONE);
+  await input(page, "email").fill("nouveau@example.tn");
+  await input(page, "password").fill("long-enough-pass");
+  await input(page, "terms").check();
+  await submit(page).click();
+  await codeBox(page).fill(FIRST_CODE);
+  await submit(page).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Compte créé" })).toBeFocused();
+  await expect(page).toHaveTitle(/^Compte créé/);
+  await page.getByRole("link", { name: "Confirmer mon e-mail" }).click();
+  await expect(page).toHaveURL(/\/fr\/compte\/email$/);
+  await expect(page.locator("main input[type=email]")).toHaveValue("nouveau@example.tn");
+});
+
 test("a reload on /code forgets the sign-up (the password is never stored) and goes back to W19", async ({
   page,
 }) => {

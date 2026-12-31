@@ -531,6 +531,7 @@ native-speaker review before release (CLAUDE.md).
 | `auth.signUp.billingAddress` | عنوان الفوترة (اختياري) | Adresse de facturation (facultatif) | [ ] |
 | `auth.signUp.companyRefused` | رُفض المعرّف الجبائي أو عنوان الفوترة، فلم يُنشأ الحساب. أعيدوا التسجيل. هذان الحقلان اختياريان، ويمكنكم ملؤهما لاحقًا في صفحة مؤسستكم. | Le matricule fiscal ou l'adresse de facturation a été refusé : le compte n'est pas créé. Recommencez l'inscription. Ces deux champs sont facultatifs, vous pourrez les remplir plus tard sur la page de votre entreprise. | [ ] |
 | `auth.signUp.created` | تم إنشاء الحساب. | Compte créé. | [ ] |
+| `auth.signUp.createdTitle` | تم إنشاء الحساب | Compte créé | [ ] |
 | `auth.signUp.email` | البريد الإلكتروني (اختياري) | E-mail (facultatif) | [ ] |
 | `auth.signUp.emailLater` | تم إنشاء الحساب. لم تتم إضافة بريدك الإلكتروني بعد: يمكنك تأكيده لاحقًا برمز يُرسل إلى هذا العنوان. | Compte créé. Votre e-mail n'est pas encore ajouté : vous pourrez le confirmer plus tard, avec un code envoyé à cette adresse. | [ ] |
 | `auth.signUp.emailLaterConfirm` | تأكيد بريدي الإلكتروني | Confirmer mon e-mail | [ ] |
@@ -8579,6 +8580,7 @@ native-speaker review before release (CLAUDE.md).
 | `order.address.unknown` | لم نتعرّف على العنوان. اختر اقتراحًا أو ضع علامة. | Adresse non reconnue. Choisissez une suggestion ou placez un repère. | [ ] |
 | `order.code.accountExists.googleText` | سجّل الدخول بكلمة المرور ثم تحقق من بريدك الإلكتروني في ملفك الشخصي. بعد ذلك يمكنك استخدام Google. | Connectez-vous avec votre mot de passe, puis vérifiez votre e-mail dans votre profil. Vous pourrez ensuite utiliser Google. | [ ] |
 | `order.code.accountExists.signIn` | تسجيل الدخول | Se connecter | [ ] |
+| `order.code.accountExists.signInText` | سجّل الدخول. | Connectez-vous. | [ ] |
 | `order.code.accountExists.text` | سجّل الدخول لإتمام الطلب. مسودتك محفوظة. | Connectez-vous pour terminer la commande. Votre brouillon est gardé. | [ ] |
 | `order.code.accountExists.title` | لهذا الرقم حساب بالفعل. | Ce numéro a déjà un compte. | [ ] |
 | `order.confirmation.guest.password` | اختيار كلمة مرور | Choisir un mot de passe | [ ] |
