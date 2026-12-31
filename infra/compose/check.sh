@@ -136,6 +136,9 @@ if [ "$MODE" = staging ]; then
   SB="https://$STAGING_DOMAIN:$HTTPS_PORT"
   sc()  { code "${S[@]}" "$@"; }
   sh_() { hdrs "${S[@]}" "$@"; }
+  # SEC5: a write is judged on the address asked for, and ALLOWED_ORIGINS holds the hosts without a port, as on the server (443). So the
+  # sign-ins below ask for that address, and curl connects to the port published here.
+  P443=(--connect-to "$STAGING_DOMAIN:443:127.0.0.1:$HTTPS_PORT" --connect-to "$DRIVER_DOMAIN:443:127.0.0.1:$HTTPS_PORT")
   AUTH=(-u "$STAGING_USER:$FAKE_PW")
   BADAUTH=(-u "$STAGING_USER:wrong-password")
 
@@ -194,8 +197,8 @@ if [ "$MODE" = staging ]; then
   r=$("${DC[@]}" exec -T -e DRIVER_PIN="$pin" -e DATABASE_MIGRATOR_URL="postgres://fastgo_migrator:$FASTGO_MIGRATOR_PASSWORD@postgres:5432/fastgo" \
     api node dist/driver-enrol.js --name "Chauffeur Check" --phone "+216217$(printf '%05d' $(($(date +%s) % 100000)))" | tr -d '\r' | tail -n 1)
   enrol_back
-  c=$(code "${D[@]}" "${AUTH[@]}" -c "$jar" -H 'content-type: application/json' -H "Origin: https://$DRIVER_DOMAIN" \
-    -d "{\"device_id\":\"$r\",\"pin\":\"$pin\"}" "$DRIVER_BASE/v1/driver/sessions")
+  c=$(code "${P443[@]}" "${AUTH[@]}" -c "$jar" -H 'content-type: application/json' -H "Origin: https://$DRIVER_DOMAIN" \
+    -d "{\"device_id\":\"$r\",\"pin\":\"$pin\"}" "https://$DRIVER_DOMAIN/v1/driver/sessions")
   [ "$c" = 201 ] && ok "staging driver host: a driver signs in with the password on the wall" || bad "staging driver sign-in: $c, expected 201"
   c=$(code "${D[@]}" "${AUTH[@]}" -b "$jar" "$DRIVER_BASE/v1/missions")
   [ "$c" = 200 ] && ok "staging driver host: the driver reads the missions with the cookie and the password (200)" || bad "staging driver missions with the cookie and the password: $c, expected 200"
@@ -260,7 +263,10 @@ if [ "$MODE" = staging ]; then
     r=$("${DC[@]}" exec -T "$s" printenv STAFF_ACCESS | tr -d '\r'); [ "$r" = backoffice ] && ok "staging $s: STAFF_ACCESS=backoffice" || bad "staging $s STAFF_ACCESS is '$r', expected backoffice"
   done
   STAFF_BODY='{"identifier":"x@example.invalid","password":"x","code":"000000"}'
-  c=$(sc "${AUTH[@]}" -H 'content-type: application/json' -H "Origin: https://$STAGING_DOMAIN" -d "$STAFF_BODY" "$SB/v1/staff/sessions")
+  # a customer's sign-in with the same address and Origin is judged (401), so the 403 is the staff door's, not the Origin's
+  c=$(code "${P443[@]}" "${AUTH[@]}" -H 'content-type: application/json' -H "Origin: https://$STAGING_DOMAIN" -d '{"identifier":"x@example.invalid","password":"x"}' "https://$STAGING_DOMAIN/v1/sessions")
+  [ "$c" = 401 ] && ok "twin: a customer's sign-in through the public host is judged (401)" || bad "twin: a customer's sign-in on the public host: $c, expected 401"
+  c=$(code "${P443[@]}" "${AUTH[@]}" -H 'content-type: application/json' -H "Origin: https://$STAGING_DOMAIN" -d "$STAFF_BODY" "https://$STAGING_DOMAIN/v1/staff/sessions")
   [ "$c" = 403 ] && ok "staging: a staff sign-in through the public host is refused (403)" || bad "staging: staff sign-in on the public host: $c, expected 403"
   c=$(code -H 'content-type: application/json' -H "Origin: https://localhost:${BACKOFFICE_PORT:-18444}" -d "$STAFF_BODY" "$BO_BASE/v1/staff/sessions")
   [ "$c" = 401 ] && ok "staging: the same sign-in through the tunnel is judged (401)" || bad "staging: staff sign-in through the tunnel: $c, expected 401"

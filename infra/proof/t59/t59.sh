@@ -164,7 +164,7 @@ stop_here() { # a step that later steps depend on has failed: say so, the trap r
 curlcfg() { local p=${PW//\\/\\\\}; p=${p//\"/\\\"}; printf 'user = "%s:%s"\n' "$BASIC_USER" "$p"; }
 api() { # method path [json-file] [idempotency-key]
   local args=(-s -o "$WORK/body" -w '%{http_code}' --max-time 20 -K - -b "$JAR" -c "$JAR" -X "$1"
-    -H "Origin: https://$STAGING_DOMAIN" -H 'Accept: application/json')
+    -H "Origin: ${BASE%:443}" -H 'Accept: application/json')
   [ -z "${3:-}" ] || args+=(-H 'Content-Type: application/json' --data-binary "@$3")
   [ -z "${4:-}" ] || args+=(-H "Idempotency-Key: $4")
   : > "$WORK/body"
