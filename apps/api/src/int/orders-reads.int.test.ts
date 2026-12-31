@@ -662,3 +662,81 @@ describe("R503 P01: parcel_status=delivery_failed, the orders whose parcel waits
     expect(bad.statusCode).toBe(400);
   });
 });
+
+describe("faults of 31 Dec: Tunis days, delivery_failed and staff_summary on the list", () => {
+  type Listed = {
+    id: string;
+    delivery_failed?: boolean;
+    staff_summary?: { driver_name: string | null; hold_reasons: string[] };
+  };
+  const list = async (who: { cookie: string }, query: string) => {
+    const res = await call("GET", `/v1/orders?${query}`, { cookie: who.cookie });
+    expect(res.statusCode, JSON.stringify(res.json())).toBe(200);
+    return res.json().items as Listed[];
+  };
+
+  it("`from` and `to` are Africa/Tunis days: 23:30Z on the 30th is on the 31st", async () => {
+    ip = freshIp();
+    const who = await customer();
+    const order = await placed(who);
+    await q("set session_replication_role = replica");
+    await q("update core.orders set created_at = '2026-12-30T23:30:00Z' where id = $1", [order.id]);
+    await q("set session_replication_role = origin");
+    const ids = async (query: string) => (await list(who, query)).map((o) => o.id);
+    expect(await ids("from=2026-12-31&to=2026-12-31")).toEqual([order.id]);
+    expect(await ids("to=2026-12-30")).toEqual([]);
+  });
+
+  it("SUI-02: `delivery_failed` on the order, and include_delivery_failed beside the status filter", async () => {
+    ip = freshIp();
+    const who = await customer();
+    const [failed, fine] = [await placed(who), await placed(who)];
+    await setStatus(failed.id, "in_transit");
+    await q("update core.parcels set status = 'delivery_failed' where id = $1", [
+      failed.parcels[0].id,
+    ]);
+    await setStatus(fine.id, "received");
+    const all = await list(who, "limit=10");
+    expect(all.map((o) => [o.id, o.delivery_failed])).toEqual([
+      [fine.id, false],
+      [failed.id, true],
+    ]);
+    const ids = async (query: string) => (await list(who, query)).map((o) => o.id);
+    expect(await ids("status=delivered")).toEqual([]);
+    expect(await ids("status=delivered&include_delivery_failed=true")).toEqual([failed.id]);
+    expect(await ids("status=delivered&include_delivery_failed=false")).toEqual([]);
+    expect(await ids("status=received&include_delivery_failed=true")).toEqual([fine.id, failed.id]);
+    expect((await getOrder(who, failed.id)).json().delivery_failed).toBe(true);
+    expect(all[0]).not.toHaveProperty("staff_summary");
+  });
+
+  it("BO-03: staff_summary carries the driver of the active mission and, for who confirms, why the order waits", async () => {
+    ip = freshIp();
+    const who = await customer();
+    const [held, assigned] = [await placed(who), await placed(who)];
+    await q("update core.orders set hold_reasons = '{latePayment}' where id = any($1)", [
+      [held.id, assigned.id],
+    ]);
+    await setStatus(held.id, "received");
+    await setStatus(assigned.id, "assigned");
+    const driver = (
+      await q(
+        `insert into core.accounts (kind, role, full_name, phone_e164) values ('staff', 'driver', 'Chauffeur Fictif', '+21655000111') returning id`,
+      )
+    ).rows[0].id as string;
+    await arrive(assigned.id, { driver });
+    const summary = async (role: string, id: string) =>
+      (await list(await staffSession(role), "limit=100")).find((o) => o.id === id)!.staff_summary;
+    expect(await summary("agent", held.id)).toEqual({
+      driver_name: null,
+      hold_reasons: ["latePayment"],
+    });
+    // not `received` any more: nothing holds it
+    expect(await summary("agent", assigned.id)).toEqual({
+      driver_name: "Chauffeur Fictif",
+      hold_reasons: [],
+    });
+    // DR05: the reasons are for who confirms
+    expect(await summary("logistics", held.id)).toEqual({ driver_name: null, hold_reasons: [] });
+  });
+});
