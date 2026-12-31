@@ -498,6 +498,7 @@ export type AcceptInvitationResult =
   | { status: "gone" }
   | { status: "phoneTaken" }
   | { status: "tooShort" }
+  | { status: "tooEasy" }
   | { status: "notVerified" }
   | AuthWait
   | AuthUnavailable;

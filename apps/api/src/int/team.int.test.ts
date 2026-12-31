@@ -398,6 +398,14 @@ describe("SEC2 PRO-01 R101: a person joins a company by their own yes", () => {
       "password",
       "passwordTooShort",
     ]);
+    // SEC4 (R101): the rule of every new password, the phone of the invitation included
+    for (const easy of ["1234567890", phone])
+      expect(codes(await accept(account_id, phone, proof, { password: easy })), easy).toEqual([
+        422,
+        "RULE_REFUSED",
+        "password",
+        "passwordTooEasy",
+      ]);
     expect((await accept(randomUUID(), phone, proof)).statusCode).toBe(404);
     expect(await accountOf(phone)).toBeUndefined();
 
@@ -486,7 +494,7 @@ describe("SEC2 PRO-01 R101: a person joins a company by their own yes", () => {
     expect(await accountOf(mine.phone)).toBeUndefined();
   });
 
-  it("SEC2 PRO-01: accepting twice at once makes one account; an e-mail another account has is left out", async () => {
+  it("SEC2 PRO-01: accepting twice at once makes one account; SEC4: its e-mail is contact data, also when another account has it", async () => {
     const { company, admin, user } = await team();
     await q("update core.accounts set email = 'deja@example.test' where id = $1", [user.id]);
     const { phone, account_id } = await invite(admin, { email: "Deja@example.test" });
@@ -508,7 +516,7 @@ describe("SEC2 PRO-01 R101: a person joins a company by their own yes", () => {
       (await q("select id from core.accounts where phone_e164 = $1", [phone])).rows,
     ).toHaveLength(1);
     const made = (await accountOf(phone))!;
-    expect(made.email).toBeNull();
+    expect(made).toMatchObject({ email: "Deja@example.test", email_verified_at: null });
     expect(await memberRow(company, made.id)).toEqual({ role: "user", removed_at: null });
   });
 
@@ -620,63 +628,88 @@ describe("SEC2 PRO-01 R101: a person joins a company by their own yes", () => {
       )
     ).rows.map((r) => r.role as string);
 
-  it("SEC2 PRO-01 EX12 R105: the last member's close ends the invitations of the company and erases the invited people", async () => {
-    const company = await newCompany();
-    const admin = await member(company, "admin");
-    const person = { name: "Invitee Unique", email: "invitee.unique@example.test" };
-    const { phone, account_id } = await invite(admin, person);
-    const second = await invite(admin);
-    // canceled before the close: it has its own line already
-    const canceled = await invite(admin);
-    await q(
-      "update core.team_invitations set name = null, phone_e164 = null, email = null, canceled_at = now() where id = $1",
-      [canceled.account_id],
-    );
-    const other = (await team()).admin;
-    const elsewhere = await invite(other);
-    const proof = await prove(phone);
-    const r = await call("DELETE", "/v1/me", admin.cookie);
-    expect(r.statusCode, r.body).toBe(204);
-    const rows = await invitationRows(company);
-    expect(rows).toHaveLength(3);
-    for (const row of rows) {
-      expect(row).toMatchObject({ name: null, phone_e164: null, email: null });
-      expect(row.canceled_at).not.toBeNull();
-    }
-    // the stored answer of the invite goes too (RV-18)
-    for (const value of [phone, person.name, person.email])
+  it.each([
+    ["a password", true],
+    ["an SMS code", false],
+  ])(
+    "SEC2 SEC4 PRO-01 EX12 R105: the last member's close with %s ends the invitations of the company and erases the invited people",
+    async (_, withPassword) => {
+      const company = await newCompany();
+      const admin = await member(company, "admin");
+      const person = { name: "Invitee Unique", email: "invitee.unique@example.test" };
+      const { phone, account_id } = await invite(admin, person);
+      const second = await invite(admin);
+      // canceled before the close: it has its own line already
+      const canceled = await invite(admin);
+      await q(
+        "update core.team_invitations set name = null, phone_e164 = null, email = null, canceled_at = now() where id = $1",
+        [canceled.account_id],
+      );
+      const other = (await team()).admin;
+      const elsewhere = await invite(other);
+      const proof = await prove(phone);
+      let right: Json = { password: PASSWORD };
+      if (!withPassword) {
+        await q("update core.accounts set password_hash = null where id = $1", [admin.id]);
+        expect((await call("POST", "/v1/me/closing-codes", admin.cookie)).statusCode).toBe(202);
+        const sent = (await outbox("sms.code")).find(
+          (p) => p.phone === admin.phone && p.purpose === "accountClose",
+        );
+        right = { phone_code: sent!.code };
+      }
+      // a wrong proof rolls the whole close back: the invitations live on
+      const wrong = withPassword ? { password: "not the password" } : { phone_code: "000000" };
+      expect((await call("DELETE", "/v1/me", admin.cookie, wrong)).statusCode).toBe(422);
       expect(
-        (await q("select 1 from core.idempotency_keys where body::text like $1", [`%${value}%`]))
-          .rowCount,
-        value,
-      ).toBe(0);
-    expect((await openInvitations(phone, proof)).json()).toEqual([]);
-    expect((await accept(account_id, phone, proof)).statusCode).toBe(404);
-    expect(await accountOf(phone)).toBeUndefined();
-    expect(await activeRoles(company)).toEqual([]);
-    // another company's stay
-    expect((await listed(other)).map((m) => m.account_id)).toContain(elsewhere.account_id);
-    // one audit line per ended invitation, by the person who closed, without the invited person's data (R805)
-    const lines = await q(
-      `select actor_id, actor_role, entity_id, details from gestion.audit_events
+        (await invitationRows(company)).filter((row) => row.canceled_at === null),
+      ).toHaveLength(2);
+      const r = await call("DELETE", "/v1/me", admin.cookie, right);
+      expect(r.statusCode, r.body).toBe(204);
+      const rows = await invitationRows(company);
+      expect(rows).toHaveLength(3);
+      for (const row of rows) {
+        expect(row).toMatchObject({ name: null, phone_e164: null, email: null });
+        expect(row.canceled_at).not.toBeNull();
+      }
+      // the stored answer of the invite goes too (RV-18)
+      for (const value of [phone, person.name, person.email])
+        expect(
+          (await q("select 1 from core.idempotency_keys where body::text like $1", [`%${value}%`]))
+            .rowCount,
+          value,
+        ).toBe(0);
+      expect((await openInvitations(phone, proof)).json()).toEqual([]);
+      expect((await accept(account_id, phone, proof)).statusCode).toBe(404);
+      expect(await accountOf(phone)).toBeUndefined();
+      expect(await activeRoles(company)).toEqual([]);
+      // another company's stay
+      expect((await listed(other)).map((m) => m.account_id)).toContain(elsewhere.account_id);
+      // one audit line per ended invitation, by the person who closed, without the invited person's data (R805)
+      const lines = await q(
+        `select actor_id, actor_role, entity_id, details from gestion.audit_events
         where action = 'team.member_removed' and entity = 'teamInvitation' and actor_id = $1 order by entity_id`,
-      [admin.id],
-    );
-    expect(lines.rows).toEqual(
-      [account_id, second.account_id].sort().map((id) => ({
-        actor_id: admin.id,
-        actor_role: "merchant",
-        entity_id: id,
-        details: { company_id: company },
-      })),
-    );
-  });
+        [admin.id],
+      );
+      expect(lines.rows).toEqual(
+        [account_id, second.account_id].sort().map((id) => ({
+          actor_id: admin.id,
+          actor_role: "merchant",
+          entity_id: id,
+          details: { company_id: company },
+        })),
+      );
+    },
+  );
 
   it("SEC2 PRO-01: a close that is refused, or that leaves an admin, ends no invitation", async () => {
     const { company, admin, user } = await team();
     const { account_id } = await invite(admin);
-    expect((await call("DELETE", "/v1/me", admin.cookie)).statusCode).toBe(409);
-    expect((await call("DELETE", "/v1/me", user.cookie)).statusCode).toBe(204);
+    expect((await call("DELETE", "/v1/me", admin.cookie, { password: PASSWORD })).statusCode).toBe(
+      409,
+    );
+    expect((await call("DELETE", "/v1/me", user.cookie, { password: PASSWORD })).statusCode).toBe(
+      204,
+    );
     expect(await invitationRows(company)).toMatchObject([{ id: account_id, canceled_at: null }]);
   });
 
@@ -687,7 +720,7 @@ describe("SEC2 PRO-01 R101: a person joins a company by their own yes", () => {
       const { phone, account_id } = await invite(admin);
       const proof = await prove(phone);
       const [closed, joined] = await Promise.all([
-        call("DELETE", "/v1/me", admin.cookie),
+        call("DELETE", "/v1/me", admin.cookie, { password: PASSWORD }),
         accept(account_id, phone, proof),
       ]);
       const outcome = [closed.statusCode, joined.statusCode];

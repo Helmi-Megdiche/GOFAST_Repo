@@ -1,4 +1,4 @@
-import { PASSWORD_MIN_LENGTH, normalizePhone, type Pin } from "@fastgo/domain";
+import { newPasswordProblem, normalizePhone, type Pin } from "@fastgo/domain";
 import {
   allTeamRows,
   findById,
@@ -199,11 +199,14 @@ export function openInvitations(rawPhone: string): OpenInvitationsResult {
 }
 
 /** SEC2 (PRO-01, R101): only now is there a person in the company. */
-export function acceptInvitation(input: AcceptInvitationInput): AcceptInvitationResult {
+export async function acceptInvitation(
+  input: AcceptInvitationInput,
+): Promise<AcceptInvitationResult> {
   const phone = normalizePhone(input.phone);
   const target = { channel: "sms", value: phone ?? input.phone } as const;
   if (!phone || !isTargetVerified(target, "teamJoin")) return { status: "notVerified" };
-  if (input.password.length < PASSWORD_MIN_LENGTH) return { status: "tooShort" };
+  const problem = await newPasswordProblem(input.password, { phone });
+  if (problem) return { status: problem === "passwordTooShort" ? "tooShort" : "tooEasy" };
   if (phoneHasAccount(phone)) return { status: "phoneTaken" };
   const invitation = liveInvitations().find(
     (row) => row.id === input.invitationId && row.phone === phone,

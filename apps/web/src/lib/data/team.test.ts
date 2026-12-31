@@ -204,6 +204,8 @@ describe("mock join page", () => {
       invitations: [{ id, companyName: "Boutique Yasmine", role: "admin" }],
     });
     expect(await accept(id, "short")).toEqual({ status: "tooShort" });
+    for (const easy of ["1234567890", PHONE])
+      expect(await accept(id, easy), "SEC4 R101").toEqual({ status: "tooEasy" });
     expect((await accept(id)).status).toBe("created");
     expect(getSession()).toMatchObject({ accountId: admin.accountId, role: "admin" });
     expect(

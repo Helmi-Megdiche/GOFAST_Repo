@@ -73,7 +73,7 @@ TeamInvitationAccept:
     password:
       type: string
       format: password
-      description: The minimum length is checked from the settings; a short one gives RULE_REFUSED `passwordTooShort`.
+      description: The minimum length is checked from the settings; a short one gives RULE_REFUSED `passwordTooShort`, one that is easy to guess `passwordTooEasy` (SEC4).
     locale: { $ref: "common.yaml#/Locale" }
     terms_accepted:
       type: boolean

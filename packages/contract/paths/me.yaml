@@ -73,7 +73,7 @@ delete:
     a company who can sign in, on an order of that company (GH-24, #416, PROVISIONAL until G-26; a contact request on an order blocks none of the two; a resolved
     claim does not block, and its messages are kept), and (field `role`,
     reason `lastAdmin`) while this person is the last `admin` of a company that still has other members (MER6, PROVISIONAL: they name another
-    admin or remove the others first; the only person of a company can close). After it every writer scoped by the account refuses it and the
+    admin or remove the others first; the only person of a company can close, and its invitations not yet accepted end with the close, SEC2). After it every writer scoped by the account refuses it and the
     sessions end. A second call answers 401.
     SEC4 (PROVISIONAL, the cahier asks for no second check): the body carries the account's `password`, or, for an account with no password
     (`password_set` false), the `phone_code` of `createMyClosingCode`. It is read after the reasons above, so a 409 uses up neither a try

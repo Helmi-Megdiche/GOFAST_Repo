@@ -5508,6 +5508,8 @@ describe("MER6 PRO-01 PRO-03 EX12: merchant team and pickup points", () => {
       for (const text of ["phoneTaken", "phone_check_id"])
         expect(String(op(id).description), id).toContain(text);
     }
+    // SEC4: the password follows the rule of every new one
+    expect(String(op("acceptTeamInvitation").description)).toContain("passwordTooEasy");
     expect(op("openTeamInvitations")["x-opens-session"]).toBeUndefined();
     expect(op("acceptTeamInvitation")["x-opens-session"]).toBe(true);
     const accept = {

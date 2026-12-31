@@ -388,7 +388,7 @@ export class AuthService {
     body: components["schemas"]["TeamInvitationAccept"],
     ctx: Ctx,
   ): Promise<SignedIn> {
-    this.checkPassword(body.password, "password");
+    this.checkPassword(body.password, "password", { phone: this.phoneOf(body.phone) });
     const phone = await this.teamJoinPhone(body, ctx);
     const live = await this.liveTeamInvitations(phone);
     if (!live.some((i) => i.id === body.invitation_id)) throw new ApiError("NOT_FOUND");

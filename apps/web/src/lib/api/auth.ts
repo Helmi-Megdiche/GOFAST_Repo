@@ -294,6 +294,7 @@ export function createApiAuth(
           const reason = firstField(error)?.reason;
           if (reason === "phoneTaken") return { status: "phoneTaken" };
           if (reason === "passwordTooShort") return { status: "tooShort" };
+          if (reason === "passwordTooEasy") return { status: "tooEasy" };
           return { status: "notVerified" };
         }
         return unavailable;

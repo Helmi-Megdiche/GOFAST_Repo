@@ -836,6 +836,8 @@ describe("SEC2 PRO-01 R101: joining a company", () => {
   it("SEC2: a short password, an ended invitation and a wait have their own answers", async () => {
     const short = setup(() => json(422, refused("password", "passwordTooShort")));
     expect(await short.auth.acceptTeamInvitation(input, CHECK_ID)).toEqual({ status: "tooShort" });
+    const easy = setup(() => json(422, refused("password", "passwordTooEasy")));
+    expect(await easy.auth.acceptTeamInvitation(input, CHECK_ID)).toEqual({ status: "tooEasy" });
     const ended = setup(() => json(404, err("NOT_FOUND")));
     expect(await ended.auth.acceptTeamInvitation(input, CHECK_ID)).toEqual({ status: "gone" });
     const wait = setup(() => json(429, err("TOO_MANY_ATTEMPTS"), { "retry-after": "60" }));
