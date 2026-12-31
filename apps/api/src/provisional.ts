@@ -290,16 +290,16 @@ export const PROVISIONAL = {
   smsPause: { refusedMs: 5 * 60_000, firstMs: 30_000, maxMs: 15 * 60_000 },
   /**
    * GH-62 (BO-11, FE-05): the public driver application. Provisional, admin-editable: no figure in the cahier or in GOFAST's answers.
-   * - `driverApplicationStartsPerIp`: captcha answers turned into an upload token, per IP (5 in 24 hours, SEC8: security pass 31 Dec
+   * - `driverApplicationStartsPerIp`: captcha answers turned into an upload token, per IP (10 in 24 hours, SEC8: security pass 31 Dec
    *   2026, cahier silent);
    * - `driverApplicationSendsPerIp`: applications sent, per IP;
    * - `driverApplicationUploadsMaxInFlight`: document uploads read or scanned at once by one api process, outside the shared slots;
    * - `driverApplicationUploadsMaxInFlightPerIp`: how many of them one address may hold, so that it cannot hold them all; Tunisian
    *   carriers share addresses between subscribers, so not 1;
    * - `driverApplicationMaxStoredUploads`: files stored for one application, replaced ones included (the SQL repeats it, 0220);
-   * - `driverApplicationMaxStoredBytes`: what these files weigh in all, replaced ones included (SEC8, the same pass; the SQL repeats it, 0220).
+   * - `driverApplicationMaxStoredBytes`: what the files it holds now weigh in all, replaced ones not counted (SEC8, the same pass; the SQL repeats it, 0220).
    */
-  driverApplicationStartsPerIp: { limit: 5, windowMs: 24 * 60 * 60_000 },
+  driverApplicationStartsPerIp: { limit: 10, windowMs: 24 * 60 * 60_000 },
   driverApplicationSendsPerIp: { limit: 30, windowMs: 60 * 60_000 },
   driverApplicationUploadsMaxInFlight: 8,
   driverApplicationUploadsMaxInFlightPerIp: 3,

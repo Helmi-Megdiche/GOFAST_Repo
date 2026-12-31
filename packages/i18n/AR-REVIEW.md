@@ -7023,7 +7023,7 @@ native-speaker review before release (CLAUDE.md).
 | `driver.form.documents.registration` | البطاقة الرمادية | Carte grise | [ ] |
 | `driver.form.documents.vehiclePhoto` | صورة المركبة | Photo du véhicule | [ ] |
 | `driver.form.documentsCount` | {count} من {total} | {count} sur {total} | [ ] |
-| `driver.form.documentsHint` | صور أو ملفات PDF، بحد أقصى {size} ميغابايت للملف. | Images ou PDF, {size} Mo au maximum par fichier. | [ ] |
+| `driver.form.documentsHint` | صور أو ملفات PDF، بحد أقصى {size} ميغابايت للملف و{total} ميغابايت لمجموع الملفات. | Images ou PDF, {size} Mo au maximum par fichier, {total} Mo en tout. | [ ] |
 | `driver.form.documentsTitle` | وثائقك | Vos documents | [ ] |
 | `driver.form.errors.infected` | لم يجتز هذا الملف فحص الأمان. اختر ملفًا آخر. | Ce fichier n'a pas passé le contrôle de sécurité. Choisissez-en un autre. | [ ] |
 | `driver.form.errors.tooManyUploads` | أُرسلت ملفات كثيرة لهذا الترشح، أو تجاوز مجموعها {size} ميغابايت. ابدأ من جديد بملفات أصغر حجمًا. | Trop de fichiers envoyés pour cette candidature, ou plus de {size} Mo en tout. Recommencez à zéro avec des fichiers plus légers. | [ ] |

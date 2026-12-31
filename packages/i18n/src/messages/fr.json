@@ -840,7 +840,7 @@
       "submit": "Envoyer ma candidature",
       "sending": "Envoi…",
       "documentsTitle": "Vos documents",
-      "documentsHint": "Images ou PDF, {size} Mo au maximum par fichier.",
+      "documentsHint": "Images ou PDF, {size} Mo au maximum par fichier, {total} Mo en tout.",
       "documents": {
         "cin": "Carte d'identité nationale (CIN)",
         "licence": "Permis de conduire adapté",

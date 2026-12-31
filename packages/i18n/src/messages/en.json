@@ -840,7 +840,7 @@
       "submit": "Send my application",
       "sending": "Sending…",
       "documentsTitle": "Your documents",
-      "documentsHint": "Images or PDF, {size} MB at most per file.",
+      "documentsHint": "Images or PDF, {size} MB at most per file, {total} MB in all.",
       "documents": {
         "cin": "National ID card (CIN)",
         "licence": "Driving licence for your vehicle",

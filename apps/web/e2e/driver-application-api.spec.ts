@@ -642,6 +642,13 @@ test("FE-05 an application that expires at the send keeps the text and the files
   expect(api.uploads).toHaveLength(12);
 });
 
+test("SEC8 FE-05 the hint says the limit of a file and of all of them", async ({ page }) => {
+  await open(page);
+  await expect(
+    page.getByText("Images ou PDF, 5 Mo au maximum par fichier, 30 Mo en tout."),
+  ).toBeVisible();
+});
+
 test("FE-05 a 429 or a 413 on an upload says so on that paper", async ({ page }) => {
   const api = await open(page);
   await solve(page);
@@ -652,7 +659,7 @@ test("FE-05 a 429 or a 413 on an upload says so on that paper", async ({ page })
   await expect(state(page, "licence")).toHaveText(COPY.fr.tooLarge);
   await picker(page, "registration").setInputFiles(pdf());
   await expect(state(page, "registration")).toContainText(
-    "plus de 25 Mo en tout. Recommencez à zéro",
+    "plus de 30 Mo en tout. Recommencez à zéro",
   );
   await expect(page.getByRole("button", { name: "Recommencer à zéro" })).toBeVisible();
 });

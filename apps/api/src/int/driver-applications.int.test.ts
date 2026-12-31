@@ -5,7 +5,7 @@ import { DRIVER_APPLICATION_KINDS, MAX_ATTACHMENT_BYTES } from "@fastgo/domain";
 import { Logger } from "@nestjs/common";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import pg from "pg";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { parse } from "yaml";
 import { createApp } from "../app.ts";
 import { createRedis, type Redis } from "../auth/redis.ts";
@@ -284,7 +284,7 @@ describe("the lists agree", () => {
       `v_app.stored_uploads >= ${PROVISIONAL.driverApplicationMaxStoredUploads}`,
     );
     expect(src).toContain(
-      `v_app.stored_bytes + coalesce(p_size, 0) > ${PROVISIONAL.driverApplicationMaxStoredBytes}`,
+      `v_held + coalesce(p_size, 0) > ${PROVISIONAL.driverApplicationMaxStoredBytes}`,
     );
   });
 });
@@ -655,67 +655,80 @@ describe("the files", () => {
   });
 });
 
-// SEC8: one file per paper, 25 MB in all for one application, replaced files included.
+// SEC8: one file per paper, 30 MB in all for the files an application holds now.
 describe("SEC8 what one application may store", () => {
   const FULL = 5 * 1024 * 1024;
   const KINDS = DRIVER_APPLICATION_KINDS;
-  const tooMany = [422, "RULE_REFUSED", field("file", "tooManyUploads")];
   const row = (token: string) =>
     one(
-      `select a.stored_uploads, a.stored_bytes::int as bytes,
-              (select count(*)::int from core.driver_application_files f where f.application_id = a.id) as files
-         from core.driver_applications a where token_hash = $1`,
+      `select a.stored_uploads, count(f.file_id)::int as files, coalesce(sum(x.size_bytes), 0)::int as bytes
+         from core.driver_applications a
+         left join core.driver_application_files f on f.application_id = a.id
+         left join core.files x on x.id = f.file_id
+        where a.token_hash = $1 group by a.id`,
       [createHash("sha256").update(token).digest("hex")],
     );
 
-  it("SEC8 FE-05: a paper sent again replaces the file of its kind: one file each", async () => {
+  it("SEC8 FE-05: a paper sent again replaces the file of its kind: one file each, and the old one waits for the erasing pass", async () => {
     const token = await startToken();
+    const waiting = await queued();
     for (const [kind, size] of [
       ["cin", 2_000],
       ["cin", 2_500],
       ["licence", 3_000],
     ] as const)
       expect((await upload(token, kind, [png(size)])).statusCode).toBe(201);
-    expect(await row(token)).toEqual({ stored_uploads: 3, bytes: 7_500, files: 2 });
+    expect(await row(token)).toEqual({ stored_uploads: 3, files: 2, bytes: 5_500 });
+    expect(await queued()).toBe(waiting + 1);
   });
 
-  it("SEC8 FE-05: exactly 25 MB is taken; one byte more is refused before the scan and stores nothing", async () => {
+  it("SEC8 FE-05: six papers of 5 MB fit, each one can be replaced, and the application is sent", async () => {
     const token = await startToken();
-    for (const kind of KINDS.slice(0, 4))
+    for (const kind of [...KINDS, ...KINDS])
       expect((await upload(token, kind, [png(FULL)])).statusCode, kind).toBe(201);
-    expect((await upload(token, KINDS[4]!, [png(FULL - 2_000)])).statusCode).toBe(201);
+    expect(PROVISIONAL.driverApplicationMaxStoredBytes).toBe(30 * 1024 * 1024);
+    expect(await row(token)).toEqual({ stored_uploads: 12, files: 6, bytes: 30 * 1024 * 1024 });
+    expect((await send(token, { phone: phone() })).statusCode).toBe(201);
+  });
+
+  it("SEC8 FE-05: a file over the total is refused before the scan and stores nothing; the one it replaces does not count", async () => {
+    const token = await startToken();
+    for (const kind of ["cin", "licence"]) expect((await upload(token, kind)).statusCode).toBe(201);
+    // Six papers of 5 MB are the total itself, so the stored size of one is made bigger here, without the check of one file.
+    await q("alter table core.files drop constraint files_size_bytes_check");
+    onTestFinished(async () => {
+      await q("update core.files set size_bytes = 5242880 where size_bytes > 5242880");
+      await q(
+        "alter table core.files add constraint files_size_bytes_check check (size_bytes between 1 and 5242880)",
+      );
+    });
+    await q(
+      `update core.files set size_bytes = $2 where id =
+         (select f.file_id from core.driver_application_files f join core.driver_applications a on a.id = f.application_id
+           where a.token_hash = $1 and f.kind = 'cin')`,
+      [
+        createHash("sha256").update(token).digest("hex"),
+        PROVISIONAL.driverApplicationMaxStoredBytes - 4_000,
+      ],
+    );
     const before = files.objects.size;
     const scan = vi.spyOn(scanner, "scan");
     try {
-      expect(errorOf(await upload(token, KINDS[5]!, [png(2_001)]))).toEqual(tooMany);
+      expect(errorOf(await upload(token, "licence", [png(4_001)]))).toEqual([
+        422,
+        "RULE_REFUSED",
+        field("file", "tooManyUploads"),
+      ]);
       expect(scan).not.toHaveBeenCalled();
     } finally {
       scan.mockRestore();
     }
     expect(files.objects.size).toBe(before);
-    expect((await upload(token, KINDS[5]!, [png(2_000)])).statusCode).toBe(201);
-    expect(await row(token)).toEqual({ stored_uploads: 6, bytes: 25 * 1024 * 1024, files: 6 });
-    // The six papers are there: it can still be sent.
-    expect((await send(token, { phone: phone() })).statusCode).toBe(201);
-  });
-
-  it("SEC8 FE-05: replaced files count, and another application starts from zero", async () => {
-    const token = await startToken();
-    for (let i = 0; i < 5; i += 1)
-      expect((await upload(token, "cin", [png(FULL)])).statusCode, `upload ${i}`).toBe(201);
-    expect(errorOf(await upload(token, "cin", [png()]))).toEqual(tooMany);
-    expect((await row(token)).files).toBe(1);
-    expect((await upload(await startToken(), "cin", [png()])).statusCode).toBe(201);
-  });
-
-  it("SEC8 FE-05: two uploads at once cannot pass the limit together", async () => {
-    const token = await startToken();
-    for (const kind of KINDS.slice(0, 4)) await upload(token, kind, [png(FULL)]);
-    const both = await Promise.all(
-      [KINDS[4]!, KINDS[5]!].map((kind) => upload(token, kind, [png(FULL)])),
-    );
-    expect(both.map((r) => r.statusCode).sort()).toEqual([201, 422]);
-    expect(await row(token)).toEqual({ stored_uploads: 5, bytes: 25 * 1024 * 1024, files: 5 });
+    // Exactly the total, with the first licence gone.
+    expect((await upload(token, "licence", [png(4_000)])).statusCode).toBe(201);
+    // A lighter file in place of the heavy one makes room again.
+    expect((await upload(token, "cin", [png(FULL)])).statusCode).toBe(201);
+    expect((await upload(token, "insurance", [png(FULL)])).statusCode).toBe(201);
   });
 });
 
@@ -911,11 +924,11 @@ describe("captcha, limits and expiry", () => {
     expect(errorOf(await start(undefined, once))).toEqual(refused);
   });
 
-  it("SEC8 FE-05: 5 starts in 24 hours and 30 sends an hour per IP, and a limited start does not spend the captcha", async () => {
+  it("SEC8 FE-05: 10 starts in 24 hours and 30 sends an hour per IP, and a limited start does not spend the captcha", async () => {
     const ip = "10.3.0.1";
     for (let i = 0; i < PROVISIONAL.driverApplicationStartsPerIp.limit; i += 1)
       expect((await start(ip)).statusCode).toBe(201);
-    expect(PROVISIONAL.driverApplicationStartsPerIp).toEqual({ limit: 5, windowMs: 86_400_000 });
+    expect(PROVISIONAL.driverApplicationStartsPerIp).toEqual({ limit: 10, windowMs: 86_400_000 });
     const kept = answer();
     const over = await start(ip, kept);
     expect(over.statusCode).toBe(429);

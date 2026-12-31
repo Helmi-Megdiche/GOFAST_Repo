@@ -5,7 +5,7 @@
 export const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
 
 /**
- * SEC8 (FE-05), PROVISIONAL (security pass 31 Dec 2026, cahier silent): what the files of one driver application may weigh in all,
- * replaced ones included. The SQL repeats it (0220).
+ * SEC8 (FE-05), PROVISIONAL (security pass 31 Dec 2026, cahier silent): what the files one driver application holds may weigh in
+ * all, a replaced one no longer counting: six papers of MAX_ATTACHMENT_BYTES. The SQL repeats it (0220).
  */
-export const MAX_DRIVER_APPLICATION_BYTES = 25 * 1024 * 1024;
+export const MAX_DRIVER_APPLICATION_BYTES = 30 * 1024 * 1024;

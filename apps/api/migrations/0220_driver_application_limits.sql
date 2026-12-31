@@ -1,12 +1,8 @@
 -- SEC8 (FE-05, BO-11), PROVISIONAL (security pass 31 Dec 2026, cahier silent): an application never sent lives 2 hours instead of 24, and
--- stores 25 MB in all, replaced files included, beside the 30 files of 0125.
+-- holds 30 MB in all: the files it has now, one for each kind, so six papers of 5 MB fit. A replaced file no longer counts: its object
+-- waits in the outbox for the erasing pass. The 30 stored files of 0125, replaced ones included, still limit how often a file is replaced.
 create or replace function core.driver_application_draft_keep() returns interval
   language sql immutable set search_path = pg_catalog as $$ select interval '2 hours' $$;
-
--- A draft open during the deploy starts at 0: it has 2 hours to live.
-alter table core.driver_applications add column stored_bytes bigint not null default 0
-  constraint driver_applications_stored_bytes check (stored_bytes >= 0);
-grant update (stored_bytes) on core.driver_applications to fastgo_driver_writer;
 
 grant create on schema core to fastgo_driver_writer;
 select set_config('role', 'fastgo_driver_writer', true);
@@ -23,6 +19,7 @@ declare
   v_old uuid;
   v_key text;
   v_size integer;
+  v_held bigint;
 begin
   if p_hash is null or p_kind is null or p_at is null or (p_key is not null and p_turn is null) then
     raise exception 'token, kind, time and the turn of a file are required' using errcode = 'null_value_not_allowed';
@@ -36,7 +33,10 @@ begin
     return;
   end if;
   -- PROVISIONAL (PROVISIONAL.driverApplicationMaxStoredUploads, PROVISIONAL.driverApplicationMaxStoredBytes).
-  if v_app.stored_uploads >= 30 or v_app.stored_bytes + coalesce(p_size, 0) > 26214400 then
+  select coalesce(sum(x.size_bytes), 0) into v_held
+    from core.driver_application_files f join core.files x on x.id = f.file_id
+   where f.application_id = v_app.id and f.kind <> p_kind;
+  if v_app.stored_uploads >= 30 or v_held + coalesce(p_size, 0) > 31457280 then
     return query select 'tooManyUploads'::text, null::bigint;
     return;
   end if;
@@ -64,7 +64,7 @@ begin
     insert into core.driver_application_files (application_id, kind, file_id, created_at, turn)
       values (v_app.id, p_kind, v_file, p_at, p_turn);
   end if;
-  update core.driver_applications set stored_uploads = stored_uploads + 1, stored_bytes = v_app.stored_bytes + p_size where id = v_app.id;
+  update core.driver_applications set stored_uploads = stored_uploads + 1 where id = v_app.id;
   return query select 'stored'::text, p_turn;
 end $$;
 
