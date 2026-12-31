@@ -61,7 +61,8 @@ test("EX12: the last admin cannot leave; removing oneself signs out", async ({ p
   await dialog(page).getByRole("button", { name: "Oui, retirer" }).click();
   await expect(row(page, "Boutique Yasmine")).toHaveCount(0);
   await main(page).getByRole("button", { name: "Retirer Yasmine K." }).click();
-  await dialog(page).getByRole("button", { name: "Oui, retirer" }).click();
+  await expect(dialog(page)).toContainText("C'est vous");
+  await dialog(page).getByRole("button", { name: "Oui, me retirer" }).click();
   await expect(main(page).getByText("doit garder au moins un administrateur")).toBeVisible();
 
   await main(page).getByRole("button", { name: "Gérer Walid H." }).click();
@@ -69,7 +70,7 @@ test("EX12: the last admin cannot leave; removing oneself signs out", async ({ p
   await main(page).getByRole("button", { name: "Enregistrer" }).click();
   await expect(row(page, "Walid H.")).toContainText("Administrateur");
   await main(page).getByRole("button", { name: "Retirer Yasmine K." }).click();
-  await dialog(page).getByRole("button", { name: "Oui, retirer" }).click();
+  await dialog(page).getByRole("button", { name: "Oui, me retirer" }).click();
   await expect(page).toHaveURL(/\/fr\/connexion/);
   expect(await page.evaluate(() => localStorage.getItem("fg.mock.session"))).toBeNull();
 });

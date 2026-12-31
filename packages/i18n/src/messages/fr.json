@@ -10735,7 +10735,10 @@
       "title": "Retirer cette personne ?",
       "text": "<name></name> ne pourra plus agir pour l'entreprise. Les commandes passées restent à l'entreprise.",
       "confirm": "Oui, retirer",
-      "keep": "Non, garder"
+      "keep": "Non, garder",
+      "selfTitle": "Vous retirer de l'équipe ?",
+      "selfText": "C'est vous. Vous serez déconnecté tout de suite et vous ne pourrez plus vous connecter pour cette entreprise tant qu'un autre administrateur ne vous aura pas invité à nouveau.",
+      "selfConfirm": "Oui, me retirer"
     },
     "adminOnly": "L'équipe est réservée à un administrateur de votre entreprise."
   },

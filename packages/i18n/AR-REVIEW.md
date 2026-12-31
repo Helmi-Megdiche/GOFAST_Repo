@@ -9390,6 +9390,9 @@ native-speaker review before release (CLAUDE.md).
 | `team.remove` | إزالة | Retirer | [ ] |
 | `team.removeDialog.confirm` | نعم، أزِل | Oui, retirer | [ ] |
 | `team.removeDialog.keep` | لا، أبقِ | Non, garder | [ ] |
+| `team.removeDialog.selfConfirm` | نعم، أزلني | Oui, me retirer | [ ] |
+| `team.removeDialog.selfText` | هذا حسابك. سيتم تسجيل خروجك فورًا ولن تتمكن من تسجيل الدخول لهذه الشركة إلى أن يدعوك مسؤول آخر من جديد. | C'est vous. Vous serez déconnecté tout de suite et vous ne pourrez plus vous connecter pour cette entreprise tant qu'un autre administrateur ne vous aura pas invité à nouveau. | [ ] |
+| `team.removeDialog.selfTitle` | هل تريد إزالة نفسك من الفريق؟ | Vous retirer de l'équipe ? | [ ] |
 | `team.removeDialog.text` | لن يتمكن <name></name> من التصرف باسم المؤسسة. تبقى الطلبات السابقة للمؤسسة. | <name></name> ne pourra plus agir pour l'entreprise. Les commandes passées restent à l'entreprise. | [ ] |
 | `team.removeDialog.title` | إزالة هذا الشخص؟ | Retirer cette personne ? | [ ] |
 | `team.removeFailed` | فشلت الإزالة. أعد المحاولة. | Le retrait a échoué. Réessayez. | [ ] |

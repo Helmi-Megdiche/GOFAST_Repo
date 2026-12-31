@@ -10735,7 +10735,10 @@
       "title": "Remove this person?",
       "text": "<name></name> will no longer act for the company. Orders already placed stay with the company.",
       "confirm": "Yes, remove",
-      "keep": "No, keep"
+      "keep": "No, keep",
+      "selfTitle": "Remove yourself from the team?",
+      "selfText": "This is you. You will be signed out at once and will not be able to sign in for this company until another admin invites you again.",
+      "selfConfirm": "Yes, remove me"
     },
     "adminOnly": "Only an administrator of your company can see the team."
   },

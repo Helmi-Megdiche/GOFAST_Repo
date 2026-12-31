@@ -77,6 +77,8 @@ function Team({
   const [problem, setProblem] = useState<string | null>(null);
   const focusTitle = () => document.getElementById("team-title")?.focus();
   const nameOf = (member: TeamMember) => member.name ?? t("noName");
+  // Removing yourself signs you out at once: the dialog and its button say so.
+  const self = removing?.accountId === session.userId;
   const managed =
     editing !== null && editing !== "invite"
       ? (members.find((member) => member.accountId === editing.id) ?? null)
@@ -236,22 +238,24 @@ function Team({
       <Dialog
         open={removing !== null}
         onClose={() => setRemoving(null)}
-        title={t("removeDialog.title")}
+        title={t(self ? "removeDialog.selfTitle" : "removeDialog.title")}
         actions={
           <>
             <Button type="submit" variant="ghost" autoFocus>
               {t("removeDialog.keep")}
             </Button>
             <Button type="submit" variant="danger" onClick={confirmRemove}>
-              {t("removeDialog.confirm")}
+              {t(self ? "removeDialog.selfConfirm" : "removeDialog.confirm")}
             </Button>
           </>
         }
       >
         <p>
-          {t.rich("removeDialog.text", {
-            name: () => <bdi>{removing ? nameOf(removing) : ""}</bdi>,
-          })}
+          {self
+            ? t("removeDialog.selfText")
+            : t.rich("removeDialog.text", {
+                name: () => <bdi>{removing ? nameOf(removing) : ""}</bdi>,
+              })}
         </p>
       </Dialog>
     </div>
