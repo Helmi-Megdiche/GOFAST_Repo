@@ -66,3 +66,9 @@ describe("CSV downloads", () => {
     expect(payoutsCsv(all, ["h"], (s) => s, "fr").split("\r\n")).toHaveLength(4);
   });
 });
+
+describe("PRO-02: the template's example line", () => {
+  it("has its own words", () => {
+    expect(lineErrorKeys({ name: "name", reason: "exampleLine" }).reason).toBe("exampleLine");
+  });
+});

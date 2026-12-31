@@ -10949,10 +10949,13 @@
       "quoteChanged": "تغيّر السعر أو الرسوم، يجب التحقّق من جديد",
       "unknown": "السطر مرفوض",
       "accountSuspended": "الحساب موقوف: اتصل بـ __BRAND_SHORT__",
-      "dailyLimit": "بلغت الحد الأقصى للطلبات خلال 24 ساعة"
+      "dailyLimit": "بلغت الحد الأقصى للطلبات خلال 24 ساعة",
+      "exampleLine": "سطر المثال: احذفه."
     },
     "required": "(إجباري)",
-    "surcharge": "رسوم إضافية ({name}) بقيمة <amount></amount> لكل طلبية، بحد أقصى <ceiling></ceiling>."
+    "surcharge": "رسوم إضافية ({name}) بقيمة <amount></amount> لكل طلبية، بحد أقصى <ceiling></ceiling>.",
+    "alreadyOrdered": "{count, plural, one {سطر واحد يشبه طلبًا أُنشئ منذ أقل من 24 ساعة.} two {سطران يشبهان طلبين أُنشئا منذ أقل من 24 ساعة.} few {# أسطر تشبه طلبات أُنشئت منذ أقل من 24 ساعة.} many {# سطرًا يشبه طلبات أُنشئت منذ أقل من 24 ساعة.} other {# سطر يشبه طلبات أُنشئت منذ أقل من 24 ساعة.}}",
+    "alreadyOrderedLine": "السطر <n></n> (<name></name>): الطلب <code></code>"
   },
   "merchantCod": {
     "title": "أموالك، طردًا بطرد",

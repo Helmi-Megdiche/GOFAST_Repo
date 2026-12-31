@@ -31,6 +31,7 @@ const REASONS = [
   "quoteChanged",
   "accountSuspended",
   "dailyLimit",
+  "exampleLine",
 ] as const;
 
 type LineError = OrderImportLine["errors"][number];

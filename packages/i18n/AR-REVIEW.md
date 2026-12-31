@@ -8106,6 +8106,8 @@ native-speaker review before release (CLAUDE.md).
 | `merchantImport.accountBlocked.creditLimitReached` | تم بلوغ الرصيد المسموح به. | L'encours autorisé est atteint. | [ ] |
 | `merchantImport.accountBlocked.invoiceOverdue` | توجد فاتورة متأخرة: الدفع على الحساب معلّق. | Une facture est en retard : le paiement sur compte est suspendu. | [ ] |
 | `merchantImport.address` | عنوان الاستلام | Adresse d'enlèvement | [ ] |
+| `merchantImport.alreadyOrdered` | {count, plural, one {سطر واحد يشبه طلبًا أُنشئ منذ أقل من 24 ساعة.} two {سطران يشبهان طلبين أُنشئا منذ أقل من 24 ساعة.} few {# أسطر تشبه طلبات أُنشئت منذ أقل من 24 ساعة.} many {# سطرًا يشبه طلبات أُنشئت منذ أقل من 24 ساعة.} other {# سطر يشبه طلبات أُنشئت منذ أقل من 24 ساعة.}} | {count, plural, one {# ligne ressemble à une commande créée depuis moins de 24 h.} other {# lignes ressemblent à des commandes créées depuis moins de 24 h.}} | [ ] |
+| `merchantImport.alreadyOrderedLine` | السطر <n></n> (<name></name>): الطلب <code></code> | Ligne <n></n> (<name></name>) : commande <code></code> | [ ] |
 | `merchantImport.another` | استيراد ملف آخر | Importer un autre fichier | [ ] |
 | `merchantImport.changeFile` | تغيير الملف | Changer de fichier | [ ] |
 | `merchantImport.choose` | اختيار ملف | Choisir un fichier | [ ] |
@@ -8190,6 +8192,7 @@ native-speaker review before release (CLAUDE.md).
 | `merchantImport.reason.contractRequired` | يلزم عقد معتمد | contrat validé nécessaire | [ ] |
 | `merchantImport.reason.creditLimitExceeded` | يتجاوز الرصيد المسموح به | dépasse l'encours autorisé | [ ] |
 | `merchantImport.reason.dailyLimit` | بلغت الحد الأقصى للطلبات خلال 24 ساعة | limite de commandes en 24 heures atteinte | [ ] |
+| `merchantImport.reason.exampleLine` | سطر المثال: احذفه. | Ligne d'exemple : supprimez-la. | [ ] |
 | `merchantImport.reason.invalid` | قيمة غير صالحة | valeur non valide | [ ] |
 | `merchantImport.reason.invoiceOverdue` | فاتورة متأخرة: الدفع على الحساب معلّق | facture en retard : paiement sur compte suspendu | [ ] |
 | `merchantImport.reason.notNumber` | ليست عددًا (3 أرقام عشرية على الأكثر) | ce n'est pas un nombre (3 décimales au maximum) | [ ] |

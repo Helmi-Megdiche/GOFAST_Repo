@@ -10949,10 +10949,13 @@
       "quoteChanged": "prix ou frais changés, à vérifier à nouveau",
       "unknown": "ligne refusée",
       "accountSuspended": "compte suspendu : contactez __BRAND_SHORT__",
-      "dailyLimit": "limite de commandes en 24 heures atteinte"
+      "dailyLimit": "limite de commandes en 24 heures atteinte",
+      "exampleLine": "Ligne d'exemple : supprimez-la."
     },
     "required": "(obligatoire)",
-    "surcharge": "Majoration {name} de <amount></amount> par commande, plafonnée à <ceiling></ceiling>."
+    "surcharge": "Majoration {name} de <amount></amount> par commande, plafonnée à <ceiling></ceiling>.",
+    "alreadyOrdered": "{count, plural, one {# ligne ressemble à une commande créée depuis moins de 24 h.} other {# lignes ressemblent à des commandes créées depuis moins de 24 h.}}",
+    "alreadyOrderedLine": "Ligne <n></n> (<name></name>) : commande <code></code>"
   },
   "merchantCod": {
     "title": "Votre argent, colis par colis",

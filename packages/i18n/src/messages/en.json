@@ -10949,10 +10949,13 @@
       "quoteChanged": "price or fees changed, check it again",
       "unknown": "line refused",
       "accountSuspended": "account suspended: contact __BRAND_SHORT__",
-      "dailyLimit": "limit of orders in 24 hours reached"
+      "dailyLimit": "limit of orders in 24 hours reached",
+      "exampleLine": "Example line: delete it."
     },
     "required": "(required)",
-    "surcharge": "{name} surcharge of <amount></amount> per order, capped at <ceiling></ceiling>."
+    "surcharge": "{name} surcharge of <amount></amount> per order, capped at <ceiling></ceiling>.",
+    "alreadyOrdered": "{count, plural, one {# line looks like an order created less than 24 h ago.} other {# lines look like orders created less than 24 h ago.}}",
+    "alreadyOrderedLine": "Line <n></n> (<name></name>): order <code></code>"
   },
   "merchantCod": {
     "title": "Your money, parcel by parcel",
