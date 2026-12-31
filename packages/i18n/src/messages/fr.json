@@ -6685,7 +6685,8 @@
           "incomplete": "Une valeur manque : la majoration ne peut pas être activée.",
           "forbidden": "Votre rôle n'a pas le droit d'effectuer cette action.",
           "invalid": "Les informations envoyées ne sont pas valides.",
-          "unavailable": "Le service ne répond pas. Réessayez."
+          "unavailable": "Le service ne répond pas. Réessayez.",
+          "amountAboveCeiling": "Le montant dépasse le plafond. Demandez d'abord un changement."
         },
         "ask": "Demander un changement"
       },
@@ -6949,7 +6950,9 @@
           "mapHelp": "Touchez la carte pour placer le repère sur le siège, puis faites-le glisser.",
           "mapLabel": "Carte : siège",
           "pin": "Repère du siège. Les flèches le déplacent, avec Maj pour aller plus vite."
-        }
+        },
+        "amountAboveCeiling": "Le montant ne peut pas dépasser le plafond en vigueur.",
+        "ceilingBelowAmount": "Le plafond ne peut pas être inférieur au montant en vigueur."
       },
       "requests": {
         "viewsLabel": "Filtrer les demandes",
@@ -7019,7 +7022,8 @@
         "notFound": "Élément introuvable. Actualisez la page.",
         "keyReused": "Cette demande a déjà été envoyée avec un autre contenu. Rechargez la page.",
         "busy": "La demande est encore en cours. Réessayez dans un instant.",
-        "unavailable": "Le service ne répond pas. Réessayez."
+        "unavailable": "Le service ne répond pas. Réessayez.",
+        "amountAboveCeiling": "Le montant dépasserait son plafond."
       },
       "feesNote": "Les commandes et les devis déjà faits gardent les montants annoncés. Les frais d'annulation s'appliquent aux prochaines annulations.",
       "autoDispatchNote": "Une valeur vide désactive le dispatch automatique : vous proposez chaque commande.",

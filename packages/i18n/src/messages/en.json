@@ -6685,7 +6685,8 @@
           "incomplete": "A value is missing: the surcharge cannot be switched on.",
           "forbidden": "Your role is not allowed to do this.",
           "invalid": "The information sent is not valid.",
-          "unavailable": "The service is not responding. Try again."
+          "unavailable": "The service is not responding. Try again.",
+          "amountAboveCeiling": "The amount is above the ceiling. Ask for a change first."
         },
         "ask": "Ask for a change"
       },
@@ -6949,7 +6950,9 @@
           "mapHelp": "Tap the map to place the marker on the head office, then drag it.",
           "mapLabel": "Map: head office",
           "pin": "Head office marker. The arrow keys move it, with Shift to go faster."
-        }
+        },
+        "amountAboveCeiling": "The amount cannot be above the ceiling in force.",
+        "ceilingBelowAmount": "The ceiling cannot be below the amount in force."
       },
       "requests": {
         "viewsLabel": "Filter the requests",
@@ -7019,7 +7022,8 @@
         "notFound": "Not found. Reload the page.",
         "keyReused": "This request was already sent with other content. Reload the page.",
         "busy": "The request is still running. Try again in a moment.",
-        "unavailable": "The service is not responding. Try again."
+        "unavailable": "The service is not responding. Try again.",
+        "amountAboveCeiling": "The amount would be above its ceiling."
       },
       "feesNote": "Orders and quotes already made keep the amounts they announced. The cancellation fee applies to the next cancellations.",
       "autoDispatchNote": "An empty value switches automatic dispatch off: you offer each order yourself.",

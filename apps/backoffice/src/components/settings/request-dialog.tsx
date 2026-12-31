@@ -24,6 +24,8 @@ import {
   type SettingRefusal,
   type SettingTexts,
   type TextLang,
+  aboveCeiling,
+  type CeilingPair,
 } from "@/lib/settings";
 import { Money, Name } from "../format";
 import { useRead } from "../orders/use-read";
@@ -52,6 +54,8 @@ export type RequestTarget = {
   maximum: number;
   /** The credit ceiling of one contract (R211). */
   contract?: { id: string; company: string };
+  /** R207: for a surcharge amount or ceiling, the other one in force. */
+  pair?: CeilingPair;
 };
 
 type FieldProblem =
@@ -60,6 +64,8 @@ type FieldProblem =
   | "invalidTime"
   | "invalidPhone"
   | "outOfBounds"
+  | "amountAboveCeiling"
+  | "ceilingBelowAmount"
   | "unchanged"
   | "textsRequired"
   | "textsTooLong"
@@ -172,8 +178,11 @@ export function RequestDialog({
   }
   function readValue(to: RequestTarget) {
     const parsed = parseSettingValue(text, off, { ...to, current: to.value }, locale);
-    if (parsed.ok) return { value: parsed.value };
-    setProblem(parsed.error === "bounds" ? "outOfBounds" : parsed.error);
+    if (parsed.ok && !(to.pair && aboveCeiling(to.pair, parsed.value)))
+      return { value: parsed.value };
+    if (parsed.ok)
+      setProblem(to.pair?.side === "ceiling" ? "ceilingBelowAmount" : "amountAboveCeiling");
+    else setProblem(parsed.error === "bounds" ? "outOfBounds" : parsed.error);
     (off ? box : input).current?.focus();
     return null;
   }

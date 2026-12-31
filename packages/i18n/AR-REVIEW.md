@@ -5233,6 +5233,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.pricing.surcharges.doneOn` | تم تفعيل الزيادة. | Majoration activée. | [ ] |
 | `backoffice.pricing.surcharges.end` | نهاية الليل | Fin de la nuit | [ ] |
 | `backoffice.pricing.surcharges.error` | تعذّر تحميل الزيادات. | Impossible de charger les majorations. | [ ] |
+| `backoffice.pricing.surcharges.errors.amountAboveCeiling` | المبلغ يتجاوز السقف. اطلب تغييرًا أولًا. | Le montant dépasse le plafond. Demandez d'abord un changement. | [ ] |
 | `backoffice.pricing.surcharges.errors.forbidden` | دورك لا يسمح بهذا الإجراء. | Votre rôle n'a pas le droit d'effectuer cette action. | [ ] |
 | `backoffice.pricing.surcharges.errors.incomplete` | توجد قيمة ناقصة: لا يمكن تفعيل الزيادة. | Une valeur manque : la majoration ne peut pas être activée. | [ ] |
 | `backoffice.pricing.surcharges.errors.invalid` | المعلومات المرسلة غير صالحة. | Les informations envoyées ne sont pas valides. | [ ] |
@@ -5914,6 +5915,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.settings.cutoffsNote` | آخر ساعة للطلب، تظهر على الموقع. بالنسبة إلى العرض المجدول، في اليوم السابق للتسليم. يبقى الطلب المتأخر مقبولاً. | Dernière heure pour commander, affichée sur le site. Pour l'offre Programmée, la veille de la livraison. Une commande plus tardive reste acceptée. | [ ] |
 | `backoffice.settings.deliveryNote` | تحتفظ الطلبات السابقة بالقيم القديمة. | Les commandes déjà passées gardent les anciennes valeurs. | [ ] |
 | `backoffice.settings.error` | تعذّر تحميل الإعدادات. | Impossible de charger les paramètres. | [ ] |
+| `backoffice.settings.errors.amountAboveCeiling` | سيتجاوز المبلغ سقفه. | Le montant dépasserait son plafond. | [ ] |
 | `backoffice.settings.errors.busy` | الطلب لا يزال قيد المعالجة. أعد المحاولة بعد لحظات. | La demande est encore en cours. Réessayez dans un instant. | [ ] |
 | `backoffice.settings.errors.forbidden` | دورك لا يسمح بهذا الإجراء. | Votre rôle n'a pas le droit d'effectuer cette action. | [ ] |
 | `backoffice.settings.errors.invalid` | هذه القيمة غير مقبولة. | Cette valeur n'est pas acceptée. | [ ] |
@@ -5952,8 +5954,10 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.settings.request.addressRequired` | أدخل العنوان باللغات الثلاث. | Saisissez l'adresse dans les trois langues. | [ ] |
 | `backoffice.settings.request.addressTooLong` | يتجاوز هذا العنوان 300 حرف. | Cette adresse dépasse 300 caractères. | [ ] |
 | `backoffice.settings.request.already` | يوجد طلب بانتظار الموافقة: <value></value>. | Une demande attend déjà la validation : <value></value>. | [ ] |
+| `backoffice.settings.request.amountAboveCeiling` | لا يمكن أن يتجاوز المبلغ السقف المعمول به. | Le montant ne peut pas dépasser le plafond en vigueur. | [ ] |
 | `backoffice.settings.request.bounds` | بين <min></min> و<max></max>. | Entre <min></min> et <max></max>. | [ ] |
 | `backoffice.settings.request.cancel` | إلغاء | Annuler | [ ] |
+| `backoffice.settings.request.ceilingBelowAmount` | لا يمكن أن يكون السقف أقل من المبلغ المعمول به. | Le plafond ne peut pas être inférieur au montant en vigueur. | [ ] |
 | `backoffice.settings.request.company` | الشركة | Société | [ ] |
 | `backoffice.settings.request.current` | القيمة الحالية | Valeur actuelle | [ ] |
 | `backoffice.settings.request.disable` | إيقاف هذه القاعدة | Désactiver cette règle | [ ] |
