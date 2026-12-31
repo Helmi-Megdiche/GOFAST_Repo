@@ -581,7 +581,11 @@ describe("T60 the audit of a staff sign-in says which door was used", () => {
         url: "/v1/staff/sessions",
         remoteAddress: ip,
         payload: { identifier: who.email, password: PASSWORD, code },
-        headers: { origin: ORIGIN, ...(door ? { "x-gofast-door": door } : {}) },
+        // SEC5: with a door, the Host is the one the browser asked for
+        headers: {
+          origin: ORIGIN,
+          ...(door ? { "x-gofast-door": door, host: new URL(ORIGIN).host } : {}),
+        },
       });
     const code = codeAt(who);
     const wrong = code === "000000" ? "111111" : "000000";

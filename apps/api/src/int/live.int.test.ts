@@ -43,6 +43,7 @@ const listen = async (
   onPresent?: Parameters<typeof startLiveGateway>[0]["onPresent"],
   maxSocketsPerUser?: number,
   staffAccess: Parameters<typeof startLiveGateway>[0]["staffAccess"] = "any",
+  allowedOrigins = [ORIGIN],
 ) => {
   server = createServer();
   redisSub = sub ?? createRedis(redisUrl, "live");
@@ -50,7 +51,7 @@ const listen = async (
     server,
     sessions: new RedisSessions(store, db, COOKIE),
     redisSub,
-    allowedOrigins: [ORIGIN],
+    allowedOrigins,
     cookieName: COOKIE,
     heartbeatMs,
     onPresent,
@@ -162,12 +163,17 @@ type Opts = {
   path?: string;
   autoPong?: boolean;
   door?: string;
+  host?: string;
 };
 function open(o: Opts = {}): Promise<Client> {
   const headers: Record<string, string> = {};
   if (o.cookie) headers.cookie = `${COOKIE}=${o.cookie}`;
   if (o.origin !== null && o.origin !== undefined) headers.origin = o.origin;
-  if (o.door) headers["x-gofast-door"] = o.door;
+  if (o.door) {
+    headers["x-gofast-door"] = o.door;
+    // SEC5: Caddy passes on the Host of the site that was asked.
+    headers.host = o.host ?? new URL(ORIGIN).host;
+  }
   const ws = new WebSocket(`ws://127.0.0.1:${port}${o.path ?? "/v1/live"}`, o.protocols, {
     headers,
     autoPong: o.autoPong ?? true,
@@ -366,6 +372,52 @@ describe("T60 LIVE1 STAFF_ACCESS=backoffice", () => {
     } finally {
       await stop();
     }
+  });
+});
+
+describe("SEC5 LIVE1 T60 the live channel takes the origin of its door", () => {
+  const DRIVER = "https://driver.gofast.example";
+  const BACKOFFICE = "https://bo.gofast.example:18444";
+  const hostOf = (origin: string) => origin.slice("https://".length);
+  beforeAll(() =>
+    listen(5000, undefined, undefined, undefined, "backoffice", [ORIGIN, DRIVER, BACKOFFICE]),
+  );
+  afterAll(stop);
+  const opens = async (o: Opts) => {
+    const c = await open(o);
+    await c.next("ready");
+    c.ws.close();
+  };
+
+  it("SEC5 a session opens it from its own origin, and from no other of ours", async () => {
+    const customer = await account("individual");
+    const agent = await account("agent");
+    const d = await driver();
+    for (const [cookie, door, own] of [
+      [customer.session, "public", ORIGIN],
+      [d.cookie, "public", DRIVER],
+      [agent.session, "vpn", BACKOFFICE],
+    ] as const)
+      for (const origin of [ORIGIN, DRIVER, BACKOFFICE]) {
+        const o = { cookie, door, host: hostOf(own), origin };
+        if (origin === own) await opens(o);
+        else expect([own, origin, (await refused(o)).status]).toEqual([own, origin, 403]);
+      }
+  });
+
+  it("SEC5 a customer or a driver does not open it by the back office's door", async () => {
+    const d = await driver();
+    for (const cookie of [(await account("individual")).session, d.cookie])
+      for (const door of ["vpn", "tunnel"]) {
+        const o = { cookie, door, host: hostOf(BACKOFFICE), origin: BACKOFFICE };
+        expect((await refused(o)).status).toBe(403);
+      }
+  });
+
+  it("SEC5 the Android app opens it with its token, from its WebView's origin", async () => {
+    const d = await driver();
+    const protocols = ["fastgo.live.v1", `fastgo.bearer.${d.bearer}`];
+    await opens({ protocols, door: "public", host: hostOf(DRIVER), origin: "https://localhost" });
   });
 });
 

@@ -1,6 +1,7 @@
 import { type CanActivate, type ExecutionContext, Inject, Injectable } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import type { FastifyRequest } from "fastify";
+import { ownOrigin } from "../http/door.ts";
 import { ApiError } from "../http/errors.ts";
 import "../http/multipart.ts";
 import { OPERATION } from "../http/operation.ts";
@@ -12,7 +13,7 @@ export type CsrfOptions = { cookieName: string; allowedOrigins: string[] };
 
 /**
  * SEC1 (R102): the public routes that send a code or a message to someone, or lead to one. A request of another site is refused: one the
- * browser marks so (`Sec-Fetch-Site: cross-site`), or whose Origin is not allowed. With neither header (the Android apps, a server) it passes.
+ * browser marks so (`Sec-Fetch-Site: cross-site`), or whose Origin is not the door's. With neither header (the Android apps, a server) it passes.
  */
 export const OWN_SITE_ONLY: ReadonlySet<string> = new Set([
   "createPhoneCheck",
@@ -30,7 +31,8 @@ const SAFE = new Set(["GET", "HEAD", "OPTIONS"]);
  * (GH-192: `x-opens-session: true` in the contract, read from the operation, no list kept here), must come from an
  * allowed Origin and, when it has a body, be JSON (a form post from another site cannot be). A multipart form is
  * accepted only on a route whose contract takes one (GH-27, the contact form) and only with a cookie: a route that
- * opens a session never takes it. A missing Origin is refused; an empty list refuses everything. Runs before the API
+ * opens a session never takes it. A missing Origin is refused; an empty list refuses everything. SEC5: allowed is
+ * the origin of the door the request came through (door.ts, `ownOrigin`). Runs before the API
  * guard, so it reads the handler's `@Operation` itself. The driver's cookie transport (`x-opens-session:
  * cookie-transport`) is guarded in `DriverController.createDriverSession`, because the transport is in the body.
  */
@@ -54,9 +56,7 @@ export class CsrfGuard implements CanActivate {
     if (operation?.bearer.includes("customer") && bearerOf(req.headers.authorization)) return true;
     const opensSession = operation?.opensSession === true;
     if (cookies[this.options.cookieName] === undefined && !opensSession) return true;
-    const origin = req.headers.origin;
-    if (!origin || !this.options.allowedOrigins.includes(origin))
-      throw new ApiError("ACCESS_DENIED");
+    if (!ownOrigin(this.options.allowedOrigins, req.headers)) throw new ApiError("ACCESS_DENIED");
     const hasBody =
       Number(req.headers["content-length"] ?? 0) > 0 ||
       req.headers["transfer-encoding"] !== undefined;
@@ -76,7 +76,7 @@ export class CsrfGuard implements CanActivate {
     const { origin } = req.headers;
     if (
       req.headers["sec-fetch-site"] === "cross-site" ||
-      (origin !== undefined && !this.options.allowedOrigins.includes(origin))
+      (origin !== undefined && !ownOrigin(this.options.allowedOrigins, req.headers))
     )
       throw new ApiError("ACCESS_DENIED");
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { doorOf, staffMayEnter, staffRefused } from "./door.ts";
+import { customerRefused, doorOf, ownOrigin, staffMayEnter, staffRefused } from "./door.ts";
 
 const through = (value: string | string[] | undefined) => ({ "x-gofast-door": value });
 
@@ -39,5 +39,61 @@ describe("T60 the door a request came through", () => {
       expect(staffRefused("backoffice", role, {})).toBe(false);
     expect(staffRefused("any", "admin", {})).toBe(false);
     expect(staffRefused("backoffice", "admin", through("vpn"))).toBe(false);
+  });
+});
+
+describe("SEC5 the origin of the door a request came through", () => {
+  const SITE = "https://gofast.example";
+  const DRIVER = "https://driver.gofast.example";
+  const VPN = "https://bo.gofast.example:18444";
+  const TUNNEL = "https://localhost:18444";
+  const ALLOWED = [SITE, DRIVER, VPN, TUNNEL];
+  const DOORS = [
+    ["the website", "public", SITE],
+    ["the driver app", "public", DRIVER],
+    ["the back office on the VPN", "vpn", VPN],
+    ["the back office by the tunnel", "tunnel", TUNNEL],
+  ] as const;
+  const from = (door: string | undefined, host: string | undefined, origin?: string) =>
+    ownOrigin(ALLOWED, { origin, host, "x-gofast-door": door });
+
+  it.each(DOORS)("SEC5 %s takes its own origin and none of the others", (_name, door, own) => {
+    const host = own.slice("https://".length);
+    for (const [, , origin] of DOORS)
+      expect([origin, from(door, host, origin)]).toEqual([origin, origin === own]);
+  });
+
+  it("SEC5 no origin, an origin that is not in the list, or no host: refused", () => {
+    expect(from("public", "gofast.example")).toBe(false);
+    expect(from("public", "gofast.example", "null")).toBe(false);
+    expect(from("public", "other.example", "https://other.example")).toBe(false);
+    expect(from("public", undefined, SITE)).toBe(false);
+    expect(from("public", "not a host", SITE)).toBe(false);
+  });
+
+  it("SEC5 a host with the default port written out, or in capitals, is the same host", () => {
+    expect(from("public", "gofast.example:443", SITE)).toBe(true);
+    expect(from("public", "GOFAST.example", SITE)).toBe(true);
+  });
+
+  it("SEC5 a door that is not known does not widen the rule", () => {
+    expect(from("lan", "gofast.example", SITE)).toBe(true);
+    expect(from("lan", "gofast.example", DRIVER)).toBe(false);
+  });
+
+  it("SEC5 without Caddy in front (development) the list alone decides", () => {
+    expect(from(undefined, "127.0.0.1:4000", SITE)).toBe(true);
+    expect(from(undefined, "127.0.0.1:4000", "https://other.example")).toBe(false);
+  });
+
+  it("SEC5 a customer, merchant or driver session is not one of the back office's doors", () => {
+    for (const role of ["individual", "merchant", "driver"] as const) {
+      expect(customerRefused(role, through("vpn"))).toBe(true);
+      expect(customerRefused(role, through("tunnel"))).toBe(true);
+      expect(customerRefused(role, through("public"))).toBe(false);
+      expect(customerRefused(role, {})).toBe(false);
+    }
+    for (const door of ["vpn", "tunnel"])
+      expect(customerRefused("admin", through(door))).toBe(false);
   });
 });

@@ -9,7 +9,13 @@ import { Reflector } from "@nestjs/core";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { CSRF_OPTIONS, type CsrfOptions } from "../auth/csrf.ts";
 import { cleanBody } from "./clean-body.ts";
-import { type StaffAccess, staffMayEnter, staffRefused } from "./door.ts";
+import {
+  customerRefused,
+  ownOrigin,
+  type StaffAccess,
+  staffMayEnter,
+  staffRefused,
+} from "./door.ts";
 import { ApiError, type FieldError } from "./errors.ts";
 import { OPERATION } from "./operation.ts";
 import {
@@ -74,6 +80,8 @@ export function toFields(errors: AjvError[], prefix = ""): FieldError[] {
 function sessionHeader(header: string | undefined): string | null {
   return /^basic /i.test(header ?? "") ? null : bearerOf(header);
 }
+
+const READS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 /**
  * #651: the only answers a browser or a proxy may keep, public reads that are the same for everyone. Every other one is `no-store`: a
@@ -150,6 +158,13 @@ export class ApiGuard implements CanActivate {
         // T60: before the role check, so staff at the wrong door get one answer on every route. The session stays.
         if (staffRefused(this.staffAccess, req.actor.role, req.headers))
           throw new ApiError("ACCESS_DENIED");
+        // SEC5: signing out is left open, the back office ends the session of a customer who opens it (no-role.tsx).
+        if (
+          !READS.has(req.method) &&
+          op.operationId !== "deleteSession" &&
+          customerRefused(req.actor.role, req.headers)
+        )
+          throw new ApiError("ACCESS_DENIED");
         await this.authorize(req, op, req.actor);
       }
     } else if (op.path.startsWith("/v1/staff/") && !staffMayEnter(this.staffAccess, req.headers)) {
@@ -205,9 +220,8 @@ export class ApiGuard implements CanActivate {
     // cookie (CsrfGuard): an allowed Origin and a JSON body. Here, before the idempotency interceptor, so a replay or a
     // KEY_REUSED is never answered to another site. No CSRF options (a process without sign-in): no guest.
     if (req.actor === null && op.roles.includes("guest")) {
-      const origin = req.headers.origin;
       const json = /^application\/json(\s*;|$)/i.test(String(req.headers["content-type"] ?? ""));
-      if (!this.csrf || !origin || !this.csrf.allowedOrigins.includes(origin) || !json)
+      if (!this.csrf || !ownOrigin(this.csrf.allowedOrigins, req.headers) || !json)
         throw new ApiError("ACCESS_DENIED");
     }
     return true;

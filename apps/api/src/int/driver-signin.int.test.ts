@@ -340,6 +340,20 @@ describe("GH-205 LIV-01: sign-in, cookie (the iPhone PWA) and bearer (Android)",
     });
   });
 
+  it("SEC5 the cookie sign-in takes the origin of the host it was sent to; the Android app sends none", async () => {
+    const d = await driverWithPhone();
+    const from = (host: string, transport: "cookie" | "bearer", origin?: string) =>
+      call("POST", "/v1/driver/sessions", {
+        body: { device_id: d.deviceId, pin: PIN, transport },
+        ip: freshIp(),
+        headers: { "x-gofast-door": "public", host, ...(origin ? { origin } : {}) },
+      });
+    const refused = await from("other.gofast.example", "cookie", ORIGIN);
+    expect([refused.statusCode, refused.headers["set-cookie"]]).toEqual([403, undefined]);
+    expect((await from("gofast.example", "cookie", ORIGIN)).statusCode).toBe(201);
+    expect((await from("gofast.example", "bearer")).statusCode).toBe(201);
+  });
+
   it("login CSRF: the cookie sign-in needs an allowed Origin and JSON (403, nothing set); the bearer sign-in does not", async () => {
     const d = await driverWithPhone();
     const body = { device_id: d.deviceId, pin: PIN };
