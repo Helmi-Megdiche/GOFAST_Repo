@@ -120,4 +120,13 @@ describe("CMD-02: a saved pin picked in the order form", () => {
     });
     expect(loadDraft(T0)!.recipient.address).toMatchObject({ pin: PIN, pinText: "Rue A" });
   });
+
+  it("CMD-02: a saved délégation comes back with the address, its zone still to be checked", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_DOMAINS", "auth,orders,pricing");
+    expect(await addressDraftFromSaved("12 Rue de Rome", "", null, "zone-1")).toMatchObject({
+      zoneId: "zone-1",
+      zone: null,
+      confirmed: true,
+    });
+  });
 });

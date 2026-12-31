@@ -206,7 +206,7 @@ function SenderForm({
           onPick={(saved) => {
             // The zone is checked now: an address that left the zone goes to W17 (R201).
             picking.fill(
-              addressDraftFromSaved(saved.text, saved.landmark, saved.pin),
+              addressDraftFromSaved(saved.text, saved.landmark, saved.pin, saved.zoneId),
               { landmark: saved.landmark },
               {
                 address: addressField.onChange,

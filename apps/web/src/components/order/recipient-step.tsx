@@ -167,7 +167,7 @@ function RecipientForm({
           onPick={(saved) => {
             const { landmark, name, phone, locale } = saved;
             picking.fill(
-              addressDraftFromSaved(saved.address, landmark, saved.pin),
+              addressDraftFromSaved(saved.address, landmark, saved.pin, saved.zoneId),
               { landmark, name, phone, smsLanguage: locale },
               write,
             );
@@ -177,7 +177,7 @@ function RecipientForm({
           onPick={(saved) => {
             // The zone is checked now: an address that left the zone goes to W17 (R201).
             picking.fill(
-              addressDraftFromSaved(saved.text, saved.landmark, saved.pin),
+              addressDraftFromSaved(saved.text, saved.landmark, saved.pin, saved.zoneId),
               { landmark: saved.landmark },
               write,
             );

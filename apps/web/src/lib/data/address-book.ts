@@ -20,6 +20,8 @@ export type SavedAddress = {
   landmark: string;
   /** CMD-02: the map pin kept with the address. */
   pin: Pin | null;
+  /** CMD-02: the délégation kept with the address (API). */
+  zoneId?: string | null;
 };
 export type SavedRecipient = {
   id: string;
@@ -31,6 +33,7 @@ export type SavedRecipient = {
   /** R903: the language of the SMS and the link this recipient gets. */
   locale: Locale;
   pin: Pin | null;
+  zoneId?: string | null;
 };
 
 type AddressRow = SavedAddress & { accountId: string };

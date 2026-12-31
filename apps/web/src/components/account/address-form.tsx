@@ -8,6 +8,8 @@ import { usesApi } from "@/lib/api/domains";
 import { useErrorMessage } from "@/lib/forms/use-error-message";
 import { roundPin, type Pin } from "@fastgo/domain";
 import { AddressCombobox } from "../order/address-combobox";
+import { DelegationSelect } from "../order/delegation-select";
+import { useCatalog } from "../order/use-catalog";
 import { PinMapFrame, PinMapNotLoaded, useSuggestionPick } from "@fastgo/ui/address";
 
 const PinMap = dynamic(
@@ -19,7 +21,14 @@ const PinMap = dynamic(
 );
 
 /** `pin` (CMD-02) is there only when the form has its map (the API). */
-export type AddressValues = { label: string; text: string; landmark: string; pin?: Pin | null };
+export type AddressValues = {
+  label: string;
+  text: string;
+  landmark: string;
+  pin?: Pin | null;
+  /** CMD-02: the délégation, in the address book on the API; null takes the stored one away. */
+  zoneId?: string | null;
+};
 
 /** What a save tells the form: keep it open with errors, or close it. */
 export type SaveOutcome =
@@ -61,6 +70,11 @@ export function AddressForm({
     landmark: initial?.landmark ?? "",
   });
   const withMap = usesApi("pricing");
+  // Pickup points keep no délégation (their contract has none).
+  const withZone = withMap && namespace === "addressBook.form";
+  const { catalog } = useCatalog(withZone);
+  const [zoneId, setZoneId] = useState(initial?.zoneId ?? "");
+  const a = useTranslations("order.address");
   const [pin, setPin] = useState(initial?.pin ?? null);
   // The street the pin was placed for, as in the order form: another one asks to check the pin.
   const [pinText, setPinText] = useState(initial?.pin ? initial.text.trim() : undefined);
@@ -102,7 +116,12 @@ export function AddressForm({
     if (next.text) return textRef.current?.focus();
     setBusy(true);
     // A pin of another street is not kept: used later, nothing would say to check it (R209).
-    const outcome = await onSave(withMap ? { ...values, pin: toCheck ? null : pin } : values);
+    const zone = withZone && catalog ? zoneId || (initial?.zoneId ? null : undefined) : undefined;
+    const outcome = await onSave({
+      ...values,
+      ...(withMap ? { pin: toCheck ? null : pin } : {}),
+      ...(zone === undefined ? {} : { zoneId: zone }),
+    });
     // "ok" and "gone" close the form (it unmounts); the other answers keep it, filled (R202 spirit).
     if (outcome.status === "ok" || outcome.status === "gone") return;
     // "auth": the page is leaving for sign-in; the form stays as it is and shows nothing new.
@@ -166,6 +185,15 @@ export function AddressForm({
             />
           )}
         </Field>
+        {withZone && catalog ? (
+          <Field label={a("delegation")}>
+            <DelegationSelect
+              zones={catalog.zones}
+              value={zoneId}
+              onChange={(event) => setZoneId(event.target.value)}
+            />
+          </Field>
+        ) : null}
         <Field label={t("landmark")}>
           <Input
             maxLength={limits?.landmark}

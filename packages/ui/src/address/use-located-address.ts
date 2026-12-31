@@ -36,11 +36,13 @@ export function useLocatedAddress<A extends LocatedAddress>({
   useEffect(() => {
     latest.current = value;
   }, [value]);
-  /** The pin whose check is on its way. */
+  /** The pin or délégation whose check is on its way. */
   const asked = useRef<string | null>(null);
+  const keyOf = (address: A) =>
+    address.pin ? `${address.pin.x},${address.pin.y}` : (address.zoneId ?? null);
 
   async function check(address: A) {
-    const key = address.pin ? `${address.pin.x},${address.pin.y}` : null;
+    const key = keyOf(address);
     asked.current = key;
     setChecking(true);
     setCheckFailed(null);
@@ -76,9 +78,10 @@ export function useLocatedAddress<A extends LocatedAddress>({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // A pin that arrives from outside with no zone (a saved address, CMD-02) is checked once: the
-  // dependency stays the same after a failure, and `asked` skips the check `locate` already sent.
-  const unchecked = value.pin && !value.zone ? `${value.pin.x},${value.pin.y}` : null;
+  // A pin or a délégation that arrives from outside with no zone (a saved address, CMD-02) is
+  // checked once: the dependency stays the same after a failure, and `asked` skips the check `locate`
+  // already sent.
+  const unchecked = value.zone ? null : keyOf(value);
   useEffect(() => {
     if (unchecked && asked.current !== unchecked) void check(value);
     // eslint-disable-next-line react-hooks/exhaustive-deps

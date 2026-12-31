@@ -30,15 +30,24 @@ function refusal(status: number, error: unknown): BookResult<never> {
   return fail(status, error);
 }
 
+/** The API says `zone_id`, the screens `zoneId`. */
+function saved<T>(row: { zone_id?: string | null }): T {
+  const { zone_id, ...rest } = row;
+  return (zone_id === undefined ? rest : { ...rest, zoneId: zone_id }) as T;
+}
+
 export function createApiAddressBook(client: Client): AddressBookPort {
   // An omitted pin stays omitted: the server then decides by the text (CMD-02).
   const pinOf = (input: { pin?: AddressInput["pin"] }) =>
     input.pin === undefined ? {} : { pin: input.pin };
+  const zoneOf = (input: { zoneId?: string | null }) =>
+    input.zoneId === undefined ? {} : { zone_id: input.zoneId };
   const addressBody = (input: AddressInput) => ({
     label: input.label,
     text: input.text,
     landmark: input.landmark,
     ...pinOf(input),
+    ...zoneOf(input),
   });
   const recipientBody = (input: RecipientInput) => ({
     name: input.name,
@@ -47,6 +56,7 @@ export function createApiAddressBook(client: Client): AddressBookPort {
     landmark: input.landmark,
     ...(input.locale ? { locale: input.locale } : {}),
     ...pinOf(input),
+    ...zoneOf(input),
   });
 
   return {
@@ -62,8 +72,8 @@ export function createApiAddressBook(client: Client): AddressBookPort {
       if (!recipients.response.ok || !recipients.data)
         fail(recipients.response.status, recipients.error);
       return {
-        addresses: addresses.data as SavedAddress[],
-        recipients: recipients.data as SavedRecipient[],
+        addresses: addresses.data.map((row) => saved<SavedAddress>(row)),
+        recipients: recipients.data.map((row) => saved<SavedRecipient>(row)),
       };
     },
 
@@ -72,7 +82,7 @@ export function createApiAddressBook(client: Client): AddressBookPort {
         ...NO_STORE,
         body: addressBody(input),
       });
-      if (response.ok && data) return { status: "ok", value: data as SavedAddress };
+      if (response.ok && data) return { status: "ok", value: saved<SavedAddress>(data) };
       return refusal(response.status, error);
     },
 
@@ -82,7 +92,7 @@ export function createApiAddressBook(client: Client): AddressBookPort {
         params: { path: { id } },
         body: addressBody(input),
       });
-      if (response.ok && data) return { status: "ok", value: data as SavedAddress };
+      if (response.ok && data) return { status: "ok", value: saved<SavedAddress>(data) };
       return refusal(response.status, error);
     },
 
@@ -100,7 +110,7 @@ export function createApiAddressBook(client: Client): AddressBookPort {
         ...NO_STORE,
         body: recipientBody(input),
       });
-      if (response.ok && data) return { status: "ok", value: data as SavedRecipient };
+      if (response.ok && data) return { status: "ok", value: saved<SavedRecipient>(data) };
       return refusal(response.status, error);
     },
 
@@ -110,7 +120,7 @@ export function createApiAddressBook(client: Client): AddressBookPort {
         params: { path: { id } },
         body: recipientBody(input),
       });
-      if (response.ok && data) return { status: "ok", value: data as SavedRecipient };
+      if (response.ok && data) return { status: "ok", value: saved<SavedRecipient>(data) };
       return refusal(response.status, error);
     },
 

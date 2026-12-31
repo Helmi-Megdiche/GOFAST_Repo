@@ -312,6 +312,25 @@ test("C08: add, edit and delete an address go through POST, PATCH and DELETE", a
   expect(api.state.calls.some((c) => c.method === "DELETE")).toBe(true);
 });
 
+test("CMD-02 C08: a saved address keeps its délégation, and the order form gets it", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  await openBook(page);
+  await main(page).getByRole("button", { name: "Ajouter" }).click();
+  await main(page).getByLabel("Nom de l'adresse").fill("Entrepôt");
+  await textField(page).fill("5 Rue des Entrepreneurs");
+  await main(page).getByLabel("Délégation").selectOption(ZONES.tunis);
+  await main(page).getByRole("button", { name: "Enregistrer" }).click();
+  await expect(main(page).getByText("Entrepôt")).toBeVisible();
+  expect(api.calls("POST", "/v1/me/addresses")[0]!.body).toMatchObject({ zone_id: ZONES.tunis });
+
+  await page.goto("/fr/commander/expediteur");
+  await page.getByLabel("Adresse enregistrée").selectOption({ label: "Entrepôt" });
+  await expect(page.getByLabel("Délégation")).toHaveValue(ZONES.tunis);
+  await expect(page.getByRole("status").filter({ hasText: "Adresse desservie." })).toBeVisible();
+});
+
 test("C08: two recipients with the same phone are two rows (the API does not dedup)", async ({
   page,
 }) => {
