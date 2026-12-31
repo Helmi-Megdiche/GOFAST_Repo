@@ -33,7 +33,8 @@ post:
   summary: Repeat a finished order on chosen weekdays
   description: >-
     CMD-11, R205, R206. Makes no order: the worker makes each one 24 h before its pickup, the first included, at the price agreed here as
-    long as the price and the announced fees of the day stay the same. Every refusal of `createOrder` applies (checked for the first day).
+    long as the price and the announced fees of the day stay the same. Every refusal of `createOrder` applies (checked for the first day), except the
+    limits of a new account, which are asked when the worker or a yes places an order.
     Also 422 RULE_REFUSED: `source_order_id` `notFinished` or `unavailable`, `service` `notRepeatable` (the scheduled offer),
     `pickup_end` `slotInvalid`, `recurring_orders` `tooMany` (20 live ones).
   tags: [orders]

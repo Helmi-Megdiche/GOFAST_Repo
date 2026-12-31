@@ -34,7 +34,7 @@ post:
     `dailyLimit`, in the real send only; the orders already created stay.
     Without an `approved` contract (R104), a line with COD is refused on `cod_tnd` `contractRequired`; the limits of a new account (`createOrder`)
     refuse a line on `order` `contractRequired` or `tooManyUnconfirmed`, or on `phone` `tooManyToRecipient`. The valid lines before it count, in the
-    dry run too, except for `tooManyUnconfirmed`, counted when each order is written.
+    dry run too, also as orders that wait for their confirmation.
     Credit (R211, MER3): with payment `account`, the lines are counted in file order against the credit left (`getCreditBalance`
     `available_millimes`); a line whose price would pass it is refused with the line error `order` `creditLimitExceeded`, in the dry run too,
     and the lines after it are still counted. Each created order is checked again when it is written.
