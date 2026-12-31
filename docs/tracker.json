@@ -2916,6 +2916,22 @@
    ]
   },
   {
+   "id": "SEC",
+   "group": "server",
+   "title": "Security test of the web side and its fixes: codes and SMS share, team invitation by consent, unapproved merchants, sign-in rules, one origin per door, texts and uploads, image scan",
+   "state": "done",
+   "prs": [
+    784,
+    785,
+    786,
+    787,
+    788,
+    789,
+    790,
+    791
+   ]
+  },
+  {
    "id": "IMG",
    "group": "server",
    "title": "Server images in private packages",
