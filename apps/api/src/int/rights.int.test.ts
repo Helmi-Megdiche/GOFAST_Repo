@@ -455,6 +455,51 @@ const EXPECTED: Record<string, Expect> = {
   "core.partner_test_orders": { app: ["SELECT"], ro: "none", rls: true },
   // XA4 (0156, PRO-07): the webhooks (sealed secrets) and their deliveries: no right for the app or the read-only login; definers, triggers
   // and the worker only.
+  // XC8 (0208, PRO-08): the Shopify app. The app reaches the rows of the shop of the request only; `core.shopify_actor` reads the key.
+  "core.shopify_shops": {
+    app: ["DELETE", "INSERT", "SELECT"],
+    appCols: {
+      UPDATE: [
+        "company_id",
+        "connected_at",
+        "key_id",
+        "looked_at",
+        "mode",
+        "next_look_at",
+        "settings",
+      ],
+    },
+    ro: "none",
+    rls: true,
+  },
+  "core.shopify_orders": {
+    app: ["INSERT", "SELECT"],
+    appCols: {
+      UPDATE: [
+        "asked",
+        "attempts",
+        "canceled_in_shop",
+        "changed_at",
+        "city",
+        "data_requested_at",
+        "mode",
+        "name",
+        "next_attempt_at",
+        "order_id",
+        "push_attempts",
+        "push_error",
+        "push_next_at",
+        "pushed_status",
+        "reason",
+        "request",
+        "sent_at",
+        "state",
+        "tracking_number",
+      ],
+    },
+    ro: "none",
+    rls: true,
+  },
   "core.webhooks": { app: [], ro: "none", rls: true },
   "core.webhook_deliveries": { app: [], ro: "none", rls: true },
   // INV8 (0066): where each invoice is with TTN. Read under RLS through its invoice; written by the TTN definers of fastgo_invoice_writer.
@@ -565,7 +610,33 @@ const WORKER: Record<string, Rights> = {
     c: { UPDATE: ["attempts", "done_at", "next_attempt_at", "state"] },
   },
   // Frees the scope of an expired key (R202); the freeze trigger lets only the worker null it.
-  "core.orders": { c: { SELECT: ["id", "idempotency_scope"], UPDATE: ["idempotency_scope"] } },
+  // XC8 (0208): the status of a delivery, to tell Shopify.
+  "core.orders": {
+    c: { SELECT: ["id", "idempotency_scope", "status"], UPDATE: ["idempotency_scope"] },
+  },
+  "core.shopify_shops": { t: ["SELECT"], c: { UPDATE: ["looked_at", "next_look_at"] } },
+  "core.shopify_orders": {
+    t: ["INSERT", "SELECT"],
+    c: {
+      UPDATE: [
+        "attempts",
+        "changed_at",
+        "mode",
+        "name",
+        "next_attempt_at",
+        "order_id",
+        "push_attempts",
+        "push_error",
+        "push_next_at",
+        "pushed_status",
+        "reason",
+        "request",
+        "sent_at",
+        "state",
+        "tracking_number",
+      ],
+    },
+  },
 };
 // GH-23 (0016): the owner of close_account. Every policy of it reads core.app_user_id() (close-account-db.int.test.ts proves it).
 const ERASER: Record<string, Rights> = {
@@ -771,6 +842,8 @@ const PUBLIC_READER: Record<string, Rights> = {
 // account. It reads no order column but the scope and its owner. MER6 (0076): it writes a status and a phone only to erase a never-used
 // invite; remove_member checks that it is the caller's company (the policy alone does not, #387).
 const ACCOUNT_WRITER: Record<string, Rights> = {
+  // XC8 (0208): `core.shopify_actor` reads which key connects a shop.
+  "core.shopify_shops": { c: { SELECT: ["key_id", "shop"] } },
   // BO-18 (0195): the trigger that dates an agreement to offers.
   "core.offer_consents": { t: ["INSERT"] },
   // GES-06 (0153): the definers of the HR files, leave and clocking (never a DELETE).

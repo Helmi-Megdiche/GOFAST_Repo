@@ -62,6 +62,8 @@ tags:
     description: Create, list, read and cancel orders.
   - name: partner
     description: The orders a merchant's own software sends and reads with an API key, and its webhooks (PRO-07).
+  - name: shopify
+    description: The Shopify app of a merchant, its page inside the Shopify admin and the events Shopify sends (PRO-08).
   - name: dispatch
     description: Staff dispatch and incidents on orders and parcels (26a).
   - name: dashboard
@@ -635,6 +637,20 @@ paths:
     $ref: paths/partner-webhooks.yaml
   /v1/partner/webhooks/{id}:
     $ref: paths/partner-webhook.yaml
+  /v1/shopify/shop:
+    $ref: paths/shopify-shop.yaml
+  /v1/shopify/connection:
+    $ref: paths/shopify-connection.yaml
+  /v1/shopify/settings:
+    $ref: paths/shopify-settings.yaml
+  /v1/shopify/orders:
+    $ref: paths/shopify-orders.yaml
+  /v1/shopify/orders/{id}/send:
+    $ref: paths/shopify-order-send.yaml
+  /v1/shopify/orders/{id}/weight-price:
+    $ref: paths/shopify-order-weight-price.yaml
+  /v1/shopify/webhooks:
+    $ref: paths/shopify-webhooks.yaml
   /v1/audit-events:
     $ref: paths/audit-events.yaml
   /v1/audit-events/filters:
@@ -771,6 +787,13 @@ components:
         `createAppSession` (`POST /v1/app/sessions`), it carries only the session of a private customer (`individual`), and it is
         accepted on only the operations that list it. A customer cookie session is never accepted as this bearer, nor this bearer as a
         cookie or on a driver route. The website keeps the `sessionCookie`.
+    shopifyToken:
+      type: http
+      scheme: bearer
+      description: >-
+        XC8 (PRO-08): `Authorization: Bearer <ID token>`, the token App Bridge gives the page of our app inside the Shopify admin. Signed by Shopify with
+        the app's secret (HS256), good for a minute, for one shop. It opens the `/v1/shopify` routes only, for that shop; no other route accepts it, and
+        these routes accept no session. It says which shop, not which person: the company is the one of the API key the merchant gave.
     partnerKey:
       type: http
       scheme: bearer

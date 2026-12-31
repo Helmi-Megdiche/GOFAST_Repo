@@ -1,0 +1,32 @@
+put:
+  operationId: saveShopifySettings
+  summary: Save the choices of the shop
+  description: >-
+    XC8 addition (PRO-08).
+    Called by the page of the app inside the Shopify admin, with a fresh App Bridge ID token; the shop is the one of the token.
+    Replaces them all. They hold for the orders sent from now on. 409 STATE_CONFLICT on `connection` `notConnected`.
+    422 RULE_REFUSED on `pickup_city` `outOfZone`, or on `pickup_to` `slotInvalid` when it is not after `pickup_from`.
+  tags: [shopify]
+  security:
+    - shopifyToken: []
+  x-roles: [merchant]
+  x-replay: state
+  x-cahier: addition
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/shopify.yaml#/ShopifySettings" }
+  responses:
+    "200":
+      description: The shop.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/shopify.yaml#/ShopifyShop" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "429": { $ref: "../responses/errors.yaml#/TooManyAttempts" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+    "503": { $ref: "../responses/errors.yaml#/ProviderUnavailable" }

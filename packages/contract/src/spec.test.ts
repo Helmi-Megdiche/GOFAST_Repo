@@ -233,6 +233,10 @@ describe("operations", () => {
         // PRO-07: the API key alone, never a session
         expect(roles).toEqual(["merchant"]);
         expect(op.security).toEqual([{ partnerKey: [] }]);
+      } else if ((op.tags as string[]).includes("shopify")) {
+        // PRO-08: the ID token of the Shopify admin alone, never a session
+        expect(roles).toEqual(["merchant"]);
+        expect(op.security).toEqual([{ shopifyToken: [] }]);
       } else if (takesCustomerBearer(roles, path)) {
         // APP-01: exactly what a private customer may call; only the sign-out is also a driver's.
         expect(op.security).toEqual([
@@ -7029,4 +7033,43 @@ describe("GH-682: the expressions of the contract run in linear time", () => {
     ) as boolean[];
     expect([...refused]).toEqual([false, false]);
   }, 20_000);
+});
+
+describe("XC8 PRO-08: the Shopify app", () => {
+  const routes = operations.filter((o) => o.path.startsWith("/v1/shopify/"));
+  const PAGE = [
+    "answerShopifyWeightPrice",
+    "connectShopifyShop",
+    "disconnectShopifyShop",
+    "getShopifyShop",
+    "listShopifyOrders",
+    "saveShopifySettings",
+    "sendShopifyOrder",
+  ];
+
+  it("the ID token of Shopify opens the page's routes only, and they accept nothing else", () => {
+    const withToken = operations.filter((o) =>
+      JSON.stringify(o.op.security ?? []).includes("shopifyToken"),
+    );
+    expect(withToken.map((o) => o.id).sort()).toEqual(PAGE);
+    expect(routes.map((o) => o.id).sort()).toEqual([...PAGE, "receiveShopifyWebhook"].sort());
+  });
+
+  it("no key, token or person's details is in an answer of the page", () => {
+    const names = JSON.stringify([
+      schemas.ShopifyShop,
+      schemas.ShopifyOrder,
+      schemas.ShopifyOrderList,
+    ]);
+    expect(names).not.toMatch(/"(api_key|token|secret|phone|email|address|recipient_name)"/);
+  });
+
+  it("the choices take only what an order of the partner API takes", () => {
+    const [mine, partner] = [schemas.ShopifySettings, schemas.PartnerOrderCreate].map(
+      (s) => (s as Json).properties as Json,
+    );
+    expect((mine!.service as Json).enum).toEqual((partner!.service as Json).enum);
+    expect((mine!.payment_mode as Json).enum).toEqual((partner!.payment_mode as Json).enum);
+    expect(mine!.parcel_type).toEqual(partner!.parcel_type);
+  });
 });

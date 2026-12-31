@@ -8445,6 +8445,8 @@ native-speaker review before release (CLAUDE.md).
 | `meta.pages.proApi.title` | API \| __BRAND__ | API \| __BRAND__ | [ ] |
 | `meta.pages.proApiDocs.description` | أرسل طلباتك إلى __BRAND__ من متجرك. | Envoyez vos commandes à __BRAND__ depuis votre boutique. | [ ] |
 | `meta.pages.proApiDocs.title` | توثيق API \| __BRAND__ | Documentation de l'API \| __BRAND__ | [ ] |
+| `meta.pages.proApiShopify.description` | ثبّت تطبيق __BRAND__ في متجرك على Shopify. | Installez l'application __BRAND__ sur votre boutique Shopify. | [ ] |
+| `meta.pages.proApiShopify.title` | تطبيق Shopify \| __BRAND__ | Application Shopify \| __BRAND__ | [ ] |
 | `meta.pages.proApiWooCommerce.description` | حمّل إضافة __BRAND__ لمتجرك على WooCommerce. | Téléchargez l'extension __BRAND__ pour votre boutique WooCommerce. | [ ] |
 | `meta.pages.proApiWooCommerce.title` | إضافة WooCommerce \| __BRAND__ | Extension WooCommerce \| __BRAND__ | [ ] |
 | `meta.pages.proClaim.description` | متابعة شكوى لمؤسستكم والمراسلات مع خدمة العملاء. | Le suivi d'une réclamation de votre entreprise et les échanges avec le service client. | [ ] |
@@ -8487,6 +8489,8 @@ native-speaker review before release (CLAUDE.md).
 | `meta.pages.recurringOrders.title` | الطلبات المتكررة \| __BRAND__ | Commandes récurrentes \| __BRAND__ | [ ] |
 | `meta.pages.services.description` | سريع أو عادي أو مجدول: قارن عروض __BRAND__ وأنواع الشحنات والخيارات. | Express, Standard ou Programmée : comparez les offres __BRAND__, les types d'envoi et les options. | [ ] |
 | `meta.pages.services.title` | الخدمات والأسعار \| __BRAND__ | Services et tarifs \| __BRAND__ | [ ] |
+| `meta.pages.shopify.description` | طلبات Shopify الخاصة بك توصّلها __BRAND__. | Vos commandes Shopify livrées par __BRAND__. | [ ] |
+| `meta.pages.shopify.title` | تطبيق Shopify \| __BRAND__ | Application Shopify \| __BRAND__ | [ ] |
 | `meta.pages.signIn.description` | تسجيل الدخول إلى حسابك قريبًا. | La connexion à votre compte arrive bientôt. | [ ] |
 | `meta.pages.signIn.title` | تسجيل الدخول \| __BRAND__ | Connexion \| __BRAND__ | [ ] |
 | `meta.pages.signUp.description` | إنشاء الحساب قريبًا. | La création de compte arrive bientôt. | [ ] |
@@ -9355,6 +9359,188 @@ native-speaker review before release (CLAUDE.md).
 | `services.rows.proof` | إثبات التسليم | Preuve de remise | [ ] |
 | `services.tableLabel` | مقارنة العروض | Comparaison des offres | [ ] |
 | `services.title` | سعر واضح قبل أن تطلب. | Un prix clair, avant de commander. | [ ] |
+| `shopifyApp.blocked.text` | قد يكون مانع إعلانات أو إضافة في المتصفح يحجب cdn.shopify.com. عطّله لهذه الصفحة ثم أعد التحميل. | Un bloqueur de publicité ou une extension du navigateur bloque peut-être cdn.shopify.com. Désactivez-le pour cette page, puis rechargez. | [ ] |
+| `shopifyApp.blocked.title` | تعذّر على Shopify تحميل الصفحة | Shopify n'a pas pu charger la page | [ ] |
+| `shopifyApp.connect.done` | المتجر مرتبط الآن بـ __BRAND_SHORT__. | La boutique est connectée à __BRAND_SHORT__. | [ ] |
+| `shopifyApp.connect.empty` | الصق المفتاح. | Collez la clé. | [ ] |
+| `shopifyApp.connect.hideKey` | إخفاء المفتاح | Masquer la clé | [ ] |
+| `shopifyApp.connect.how` | أنشئ مفتاحًا في فضائك لدى __BRAND_SHORT__ (<keys>API وwebhooks</keys>) ثم الصقه هنا. ابدأ بمفتاح تجريبي. | Créez une clé dans votre espace __BRAND_SHORT__ (<keys>API et webhooks</keys>), puis collez-la ici. Commencez par une clé de test. | [ ] |
+| `shopifyApp.connect.intro` | تُرسل طلباتك إلى __BRAND_SHORT__ وتعود حالتها إلى متجرك. | Vos commandes partent chez __BRAND_SHORT__ et leur statut revient dans votre boutique. | [ ] |
+| `shopifyApp.connect.key` | مفتاح __BRAND_SHORT__ | Clé __BRAND_SHORT__ | [ ] |
+| `shopifyApp.connect.showKey` | إظهار المفتاح | Afficher la clé | [ ] |
+| `shopifyApp.connect.submit` | ربط | Connecter | [ ] |
+| `shopifyApp.connect.title` | اربط متجرك | Connectez votre boutique | [ ] |
+| `shopifyApp.connect.tooMany` | مفاتيح مرفوضة كثيرة. أعد المحاولة بعد 15 دقيقة. | Trop de clés refusées. Réessayez dans 15 minutes. | [ ] |
+| `shopifyApp.connect.unknownKey` | ترفض __BRAND_SHORT__ المفتاح. إما أنه أُلغي أو أنه ليس المفتاح الصحيح. | __BRAND_SHORT__ refuse la clé. Elle a été révoquée, ou ce n'est pas la bonne. | [ ] |
+| `shopifyApp.connection.key` | المفتاح: <key></key> | Clé : <key></key> | [ ] |
+| `shopifyApp.connection.live` | حقيقي | Réelle | [ ] |
+| `shopifyApp.connection.liveText` | الطلبات توصيلات حقيقية. | Les commandes sont de vraies livraisons. | [ ] |
+| `shopifyApp.connection.test` | تجربة | Test | [ ] |
+| `shopifyApp.connection.testText` | مرتبط بمفتاح تجربة. لا يُوصَّل أي طلب ولا يُفوتر. | Connectée avec une clé de test. Aucune commande n'est livrée ni facturée. | [ ] |
+| `shopifyApp.connection.title` | الربط | Connexion | [ ] |
+| `shopifyApp.disconnect.back` | رجوع | Revenir | [ ] |
+| `shopifyApp.disconnect.button` | فك ربط المتجر | Déconnecter la boutique | [ ] |
+| `shopifyApp.disconnect.confirm` | فك الربط | Déconnecter | [ ] |
+| `shopifyApp.disconnect.done` | لم يعد المتجر مرتبطًا بـ __BRAND_SHORT__. | La boutique n'est plus connectée à __BRAND_SHORT__. | [ ] |
+| `shopifyApp.disconnect.text` | لن يُرسل أي طلب بعد الآن، ولا حتى الطلبات المنتظِرة. وتتواصل التوصيلات المنشأة. | Plus aucune commande ne sera envoyée, même celles qui attendent. Les livraisons déjà créées continuent. | [ ] |
+| `shopifyApp.disconnect.title` | فك ربط المتجر؟ | Déconnecter la boutique ? | [ ] |
+| `shopifyApp.error.failed` | لم ينجح الأمر. أعد المحاولة بعد بضع دقائق. | Cela n'a pas marché. Réessayez dans quelques minutes. | [ ] |
+| `shopifyApp.error.network` | لا تُجيب __BRAND_SHORT__. تحقّق من اتصالك ثم أعد المحاولة. | __BRAND_SHORT__ ne répond pas. Vérifiez votre connexion, puis réessayez. | [ ] |
+| `shopifyApp.error.off` | التطبيق غير متاح حاليًا. أعد المحاولة لاحقًا. | L'application n'est pas disponible pour le moment. Réessayez plus tard. | [ ] |
+| `shopifyApp.error.session` | تعذّر على Shopify التعرّف عليك. أعد تحميل الصفحة من لوحة تحكم Shopify. | Shopify n'a pas pu vous identifier. Rechargez la page depuis votre administration Shopify. | [ ] |
+| `shopifyApp.error.tooMany` | طلبات كثيرة جدًا. أعد المحاولة بعد بضع دقائق. | Trop de demandes. Réessayez dans quelques minutes. | [ ] |
+| `shopifyApp.loading` | جارٍ التحميل… | Chargement… | [ ] |
+| `shopifyApp.order.alreadySent` | هذا الطلب مُرسل بالفعل. | Cette commande est déjà envoyée. | [ ] |
+| `shopifyApp.order.area` | معتمدية التسليم | Délégation de livraison | [ ] |
+| `shopifyApp.order.areaRefused` | لا توصّل __BRAND_SHORT__ إلى هذه المعتمدية. | __BRAND_SHORT__ ne livre pas dans cette délégation. | [ ] |
+| `shopifyApp.order.cancelLink` | الإلغاء من فضائي لدى __BRAND_SHORT__ | Annuler dans mon espace __BRAND_SHORT__ | [ ] |
+| `shopifyApp.order.canceledInShop` | أُلغي في Shopify لكن التوصيل متواصل. ألغِه من فضائك لدى __BRAND_SHORT__. | Annulée dans Shopify, mais la livraison continue. Annulez-la dans votre espace __BRAND_SHORT__. | [ ] |
+| `shopifyApp.order.checkSpace` | الاطلاع على فضائي لدى __BRAND_SHORT__ | Regarder dans mon espace __BRAND_SHORT__ | [ ] |
+| `shopifyApp.order.checkedSend` | تحققت، أعد الإرسال | J'ai vérifié, renvoyer | [ ] |
+| `shopifyApp.order.chooseArea` | اختر معتمدية | Choisir une délégation | [ ] |
+| `shopifyApp.order.dataRequest` | يطلب المشتري الاطلاع على بياناته (<date></date>). أجبه من فضائك لدى __BRAND_SHORT__. | L'acheteur demande à voir ses données (<date></date>). Répondez-lui depuis votre espace __BRAND_SHORT__. | [ ] |
+| `shopifyApp.order.needArea` | اختر المعتمدية أولا. | Choisissez d'abord la délégation. | [ ] |
+| `shopifyApp.order.notChecked` | اطّلع أولا على فضائك لدى __BRAND_SHORT__. | Regardez d'abord dans votre espace __BRAND_SHORT__. | [ ] |
+| `shopifyApp.order.openSpace` | فتح فضائي لدى __BRAND_SHORT__ | Ouvrir mon espace __BRAND_SHORT__ | [ ] |
+| `shopifyApp.order.price` | سعر التوصيل | Prix de la livraison | [ ] |
+| `shopifyApp.order.queued` | في انتظار الإرسال | En attente d'envoi | [ ] |
+| `shopifyApp.order.queuedText` | يُرسل خلال لحظات. | Elle part dans un instant. | [ ] |
+| `shopifyApp.order.refused` | لم يُرسل | Non envoyée | [ ] |
+| `shopifyApp.order.send` | إرسال إلى __BRAND_SHORT__ | Envoyer à __BRAND_SHORT__ | [ ] |
+| `shopifyApp.order.sendAgain` | إعادة الإرسال | Renvoyer | [ ] |
+| `shopifyApp.order.sent` | أُرسل | Envoyée | [ ] |
+| `shopifyApp.order.skipped` | متروك | Ignorée | [ ] |
+| `shopifyApp.order.testStatus` | تجربة: {status} | Test : {status} | [ ] |
+| `shopifyApp.order.toCollect` | المبلغ المطلوب تحصيله من الحريف | À encaisser auprès du client | [ ] |
+| `shopifyApp.order.trackingNumber` | رقم التتبع | Numéro de suivi | [ ] |
+| `shopifyApp.order.unknown` | يجب التحقق لدى __BRAND_SHORT__ | À vérifier chez __BRAND_SHORT__ | [ ] |
+| `shopifyApp.order.waiting` | في الانتظار | En attente | [ ] |
+| `shopifyApp.orders.empty` | لا يوجد أي طلب بعد. تظهر هنا الطلبات المسجَّلة منذ ربط المتجر. | Aucune commande pour le moment. Les commandes passées depuis la connexion apparaissent ici. | [ ] |
+| `shopifyApp.orders.more` | عرض المزيد | Afficher plus | [ ] |
+| `shopifyApp.orders.title` | الطلبات | Commandes | [ ] |
+| `shopifyApp.orders.unnamed` | الطلب قيد القراءة | Commande en cours de lecture | [ ] |
+| `shopifyApp.outside.text` | تعمل داخل لوحة تحكم Shopify: افتح التطبيقات ثم اختر تطبيق __BRAND__. | Elle fonctionne dans votre administration Shopify : ouvrez Applications, puis choisissez l'application __BRAND__. | [ ] |
+| `shopifyApp.outside.title` | افتح هذه الصفحة من Shopify | Ouvrez cette page depuis Shopify | [ ] |
+| `shopifyApp.reason.address` | اسم المستلم أو عنوانه أو مدينته ناقص. أكمل الطلب في Shopify ثم أعد إرساله. | Il manque le nom, l'adresse ou la ville du destinataire. Complétez la commande dans Shopify, puis renvoyez-la. | [ ] |
+| `shopifyApp.reason.alreadyFulfilled` | الطلب منفَّذ بالفعل في Shopify. | La commande est déjà traitée dans Shopify. | [ ] |
+| `shopifyApp.reason.canceledInShop` | أُلغي الطلب في Shopify. | La commande a été annulée dans Shopify. | [ ] |
+| `shopifyApp.reason.cityUnknown` | لا تعرف __BRAND_SHORT__ هذه المدينة أو لا توصّل إليها. اختر المعتمدية ثم أعد إرسال الطلب. | __BRAND_SHORT__ ne connaît pas cette ville ou n'y livre pas. Choisissez la délégation, puis renvoyez la commande. | [ ] |
+| `shopifyApp.reason.codCurrency` | يجب أن يكون المبلغ المطلوب تحصيله بالدينار التونسي. | Le montant à encaisser doit être en dinars tunisiens. | [ ] |
+| `shopifyApp.reason.codTooHigh` | المبلغ المطلوب تحصيله يتجاوز الحد لدى __BRAND_SHORT__. | Le montant à encaisser dépasse la limite d'__BRAND_SHORT__. | [ ] |
+| `shopifyApp.reason.contract` | يتطلب الدفع على الحساب عقدا مصادقا عليه من __BRAND_SHORT__. | Le règlement sur compte demande un contrat validé par __BRAND_SHORT__. | [ ] |
+| `shopifyApp.reason.country` | توصّل __BRAND_SHORT__ داخل تونس فقط. | __BRAND_SHORT__ livre en Tunisie seulement. | [ ] |
+| `shopifyApp.reason.credit` | بلغت سقف رصيدك لدى __BRAND_SHORT__. | Votre plafond d'encours __BRAND_SHORT__ est atteint. | [ ] |
+| `shopifyApp.reason.heavy` | الطرد أثقل مما تقبله __BRAND_SHORT__. | Le colis est trop lourd pour __BRAND_SHORT__. | [ ] |
+| `shopifyApp.reason.interrupted` | انقطع الإرسال. أعد إرسال الطلب. | L'envoi a été interrompu. Renvoyez la commande. | [ ] |
+| `shopifyApp.reason.localPickup` | يستلم الحريف هذا الطلب من المتجر. | Le client retire cette commande en boutique. | [ ] |
+| `shopifyApp.reason.manual` | في انتظار أن ترسله. | En attente de votre envoi. | [ ] |
+| `shopifyApp.reason.noSlot` | لا يوجد موعد استلام خلال الأسبوعين القادمين. تحقق من أيام الاستلام وساعاته. | Aucun créneau d'enlèvement dans les deux semaines à venir. Vérifiez les jours et les heures d'enlèvement. | [ ] |
+| `shopifyApp.reason.notConnected` | المتجر غير مرتبط بـ __BRAND_SHORT__. الصق مفتاحك في هذه الصفحة. | La boutique n'est pas connectée à __BRAND_SHORT__. Collez votre clé sur cette page. | [ ] |
+| `shopifyApp.reason.notPaid` | في انتظار الدفع في Shopify. | En attente du paiement dans Shopify. | [ ] |
+| `shopifyApp.reason.notReady` | أدخل عنوان الاستلام في الإعدادات ثم أعد إرسال الطلب. | Remplissez l'adresse d'enlèvement dans les réglages, puis renvoyez la commande. | [ ] |
+| `shopifyApp.reason.nothingToShip` | لا يوجد في هذا الطلب ما يُوصَّل. | Cette commande n'a rien à livrer. | [ ] |
+| `shopifyApp.reason.onHold` | الطلب معلّق في Shopify. ارفع التعليق ثم أعد إرساله. | La commande est suspendue dans Shopify. Levez la suspension, puis renvoyez-la. | [ ] |
+| `shopifyApp.reason.other` | رفضت __BRAND_SHORT__ الطلب. تحقّق من الطلب ومن الإعدادات ثم أعد إرساله. | __BRAND_SHORT__ a refusé la commande. Vérifiez la commande et les réglages, puis renvoyez-la. | [ ] |
+| `shopifyApp.reason.overdue` | توجد فاتورة __BRAND_SHORT__ متأخرة: الدفع على الحساب متوقف. | Une facture __BRAND_SHORT__ est en retard : le règlement sur compte est arrêté. | [ ] |
+| `shopifyApp.reason.phone` | رقم الهاتف ليس رقما تونسيا من 8 أرقام. صحّحه في Shopify ثم أعد إرسال الطلب. | Le téléphone n'est pas un numéro tunisien à 8 chiffres. Corrigez-le dans Shopify, puis renvoyez la commande. | [ ] |
+| `shopifyApp.reason.phoneNotVerified` | على من أنشأ المفتاح أن يتحقق من هاتفه في فضاء __BRAND_SHORT__. | La personne qui a créé la clé doit vérifier son téléphone dans l'espace __BRAND_SHORT__. | [ ] |
+| `shopifyApp.reason.pickupCity` | لا تستلم __BRAND_SHORT__ من هذه المدينة. صحّحها في الإعدادات. | __BRAND_SHORT__ n'enlève pas dans cette ville. Corrigez-la dans les réglages. | [ ] |
+| `shopifyApp.reason.refunded` | أُرجع ثمن الطلب. | La commande a été remboursée. | [ ] |
+| `shopifyApp.reason.shopifyAccess` | تعذّرت قراءة الطلب من Shopify. افتح التطبيق من جديد من Shopify ووافق على الصلاحيات المطلوبة ثم أعد إرسال الطلب. | La commande n'a pas pu être lue dans Shopify. Ouvrez de nouveau l'application depuis Shopify et acceptez les accès demandés, puis renvoyez la commande. | [ ] |
+| `shopifyApp.reason.slot` | موعد الاستلام غير ممكن. تحقق من أيام الاستلام وساعاته. | Le créneau d'enlèvement n'est pas possible. Vérifiez les jours et les heures d'enlèvement. | [ ] |
+| `shopifyApp.reason.suspended` | حسابك لدى __BRAND_SHORT__ موقوف. | Votre compte __BRAND_SHORT__ est suspendu. | [ ] |
+| `shopifyApp.reason.tooOld` | الطلب أقدم من أن يُرسل. | La commande est trop ancienne pour être envoyée. | [ ] |
+| `shopifyApp.reason.unknown` | لم تُجب __BRAND_SHORT__ بوضوح: قد يكون التوصيل موجودا بالفعل. اطّلع على فضائك لدى __BRAND_SHORT__ قبل إعادة الإرسال. | __BRAND_SHORT__ n'a pas répondu clairement : la livraison existe peut-être déjà. Regardez dans votre espace __BRAND_SHORT__ avant de la renvoyer. | [ ] |
+| `shopifyApp.refresh` | تحديث | Actualiser | [ ] |
+| `shopifyApp.refreshFailed` | تعذّر تحديث الصفحة. أعد المحاولة. | La page n'a pas pu être actualisée. Réessayez. | [ ] |
+| `shopifyApp.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `shopifyApp.settings.account` | على الحساب (عقد مصادق عليه) | Sur compte (contrat validé) | [ ] |
+| `shopifyApp.settings.areaRefused` | لم يُحفظ: لا تستلم __BRAND_SHORT__ من هذه المعتمدية. | Non enregistré : __BRAND_SHORT__ n'enlève pas dans cette délégation. | [ ] |
+| `shopifyApp.settings.areasFailed` | تعذّرت قراءة قائمة المعتمديات. | La liste des délégations n'a pas pu être lue. | [ ] |
+| `shopifyApp.settings.automatic` | أرسل كل طلب تلقائيًا بمجرد دفعه أو إن كان يُدفع عند التسليم | Envoyer chaque commande toute seule dès qu'elle est payée ou à payer à la livraison | [ ] |
+| `shopifyApp.settings.automaticHint` | وإلا فأرسل كل طلب من القائمة أعلاه. | Sinon, envoyez chaque commande depuis la liste ci-dessus. | [ ] |
+| `shopifyApp.settings.badHours` | لم يُحفظ: اختر يوما واحدا على الأقل، ووقت نهاية بعد وقت البداية. | Non enregistré : choisissez au moins un jour, et une heure de fin après l'heure de début. | [ ] |
+| `shopifyApp.settings.badLead` | لم يُحفظ: ساعات التحضير من 0 إلى 72. | Non enregistré : les heures de préparation vont de 0 à 72. | [ ] |
+| `shopifyApp.settings.badWeight` | لم يُحفظ: يجب أن يكون الوزن المعتاد غراما واحدا على الأقل. | Non enregistré : le poids habituel doit être d'au moins 1 gramme. | [ ] |
+| `shopifyApp.settings.cashPickup` | نقدا عند الاستلام | Espèces à l'enlèvement | [ ] |
+| `shopifyApp.settings.chooseArea` | اختر معتمدية | Choisir une délégation | [ ] |
+| `shopifyApp.settings.codHint` | الاسم المطابق لطريقة الدفع كما يعرضه Shopify. | Le nom exact du mode de paiement, tel que Shopify l'affiche. | [ ] |
+| `shopifyApp.settings.codName` | اسم الدفع عند التسليم في Shopify | Nom du paiement à la livraison dans Shopify | [ ] |
+| `shopifyApp.settings.days` | أيام الاستلام | Jours d'enlèvement | [ ] |
+| `shopifyApp.settings.document` | وثيقة | Document | [ ] |
+| `shopifyApp.settings.express` | سريع | Express | [ ] |
+| `shopifyApp.settings.first` | لا يُرسل أي طلب بعد: املأ هذه الإعدادات أولا. | Aucune commande n'est encore envoyée : remplissez d'abord ces réglages. | [ ] |
+| `shopifyApp.settings.from` | الاستلام ابتداء من | Enlèvement à partir de | [ ] |
+| `shopifyApp.settings.landmark` | علامة مميزة (اختياري) | Repère (facultatif) | [ ] |
+| `shopifyApp.settings.large` | طرد كبير | Grand colis | [ ] |
+| `shopifyApp.settings.lead` | عدد الساعات اللازمة لتحضير طلب | Heures nécessaires pour préparer une commande | [ ] |
+| `shopifyApp.settings.medium` | طرد متوسط | Colis moyen | [ ] |
+| `shopifyApp.settings.needAddress` | لم يُحفظ: عنوان الاستلام ومعتمديته ضروريان. | Non enregistré : il faut l'adresse d'enlèvement et sa délégation. | [ ] |
+| `shopifyApp.settings.needCodName` | لم يُحفظ: أدخل اسم الدفع عند التسليم. | Non enregistré : indiquez le nom du paiement à la livraison. | [ ] |
+| `shopifyApp.settings.notify` | يرسل Shopify بريدًا إلى المشتري عند انطلاق الطرد | Shopify envoie un e-mail à l'acheteur quand le colis part | [ ] |
+| `shopifyApp.settings.parcel` | الطرد المعتاد | Colis habituel | [ ] |
+| `shopifyApp.settings.payment` | كيف تدفع ثمن التوصيل | Comment vous payez la livraison | [ ] |
+| `shopifyApp.settings.pickup` | الاستلام والعرض | Enlèvement et offre | [ ] |
+| `shopifyApp.settings.pickupAddress` | عنوان الاستلام | Adresse d'enlèvement | [ ] |
+| `shopifyApp.settings.pickupArea` | معتمدية الاستلام | Délégation d'enlèvement | [ ] |
+| `shopifyApp.settings.save` | حفظ | Enregistrer | [ ] |
+| `shopifyApp.settings.saved` | حُفظت الإعدادات. | Réglages enregistrés. | [ ] |
+| `shopifyApp.settings.service` | العرض | Offre | [ ] |
+| `shopifyApp.settings.small` | طرد صغير | Petit colis | [ ] |
+| `shopifyApp.settings.standard` | عادي | Standard | [ ] |
+| `shopifyApp.settings.title` | الإعدادات | Réglages | [ ] |
+| `shopifyApp.settings.to` | الاستلام إلى غاية | Enlèvement jusqu'à | [ ] |
+| `shopifyApp.settings.weight` | الوزن بالغرام عندما لا يكون للمنتج وزن | Poids en grammes quand un produit n'en a pas | [ ] |
+| `shopifyApp.status.assigned` | عُيّن سائق | Livreur affecté | [ ] |
+| `shopifyApp.status.canceled` | أُلغي لدى __BRAND_SHORT__ | Annulée chez __BRAND_SHORT__ | [ ] |
+| `shopifyApp.status.confirmed` | مؤكد | Confirmée | [ ] |
+| `shopifyApp.status.delivered` | تم التسليم | Livrée | [ ] |
+| `shopifyApp.status.in_transit` | في الطريق | En route | [ ] |
+| `shopifyApp.status.lost` | مفقود | Perdue | [ ] |
+| `shopifyApp.status.partially_delivered` | سُلّم جزئيا | Livrée en partie | [ ] |
+| `shopifyApp.status.picked_up` | تم الاستلام | Enlevée | [ ] |
+| `shopifyApp.status.pickup_failed` | تعذّر الاستلام | Enlèvement impossible | [ ] |
+| `shopifyApp.status.received` | استلمت __BRAND_SHORT__ الطلب | Reçue par __BRAND_SHORT__ | [ ] |
+| `shopifyApp.status.returned` | أُرجع | Retournée | [ ] |
+| `shopifyApp.title` | توصيلات __BRAND__ | Livraisons __BRAND__ | [ ] |
+| `shopifyApp.weight.accept` | قبول <amount></amount> | Accepter <amount></amount> | [ ] |
+| `shopifyApp.weight.accepted` | تم قبول السعر الجديد. | Le nouveau prix est accepté. | [ ] |
+| `shopifyApp.weight.changed` | تغيّر السعر. لم يُؤخذ بردك: تحقّق من السعر الجديد ثم اختر من جديد. | Le prix a changé. Votre réponse n'a pas été prise : vérifiez le nouveau prix, puis choisissez de nouveau. | [ ] |
+| `shopifyApp.weight.confirm` | رفض السعر | Refuser le prix | [ ] |
+| `shopifyApp.weight.confirmBack` | رجوع | Revenir | [ ] |
+| `shopifyApp.weight.confirmText` | لن يخرج الطرد للتسليم ويبقى السعر <amount></amount>. | Le colis ne part pas en livraison et le prix reste de <amount></amount>. | [ ] |
+| `shopifyApp.weight.confirmTitle` | رفض السعر الجديد؟ | Refuser le nouveau prix ? | [ ] |
+| `shopifyApp.weight.new` | السعر الجديد | Nouveau prix | [ ] |
+| `shopifyApp.weight.notWaiting` | لم تعد __BRAND_SHORT__ تنتظر ردًا على هذا السعر. | __BRAND_SHORT__ n'attend plus de réponse sur ce prix. | [ ] |
+| `shopifyApp.weight.old` | السعر القديم | Ancien prix | [ ] |
+| `shopifyApp.weight.refuse` | رفض | Refuser | [ ] |
+| `shopifyApp.weight.refusedDone` | سُجّل رفضك. | Votre refus est enregistré. | [ ] |
+| `shopifyApp.weight.refusedText` | لن يُفوتر أي مبلغ إضافي، ويبقى الطرد لدى __BRAND_SHORT__ وستتصل بك. | Rien de plus n'est facturé, le colis reste chez __BRAND_SHORT__ et __BRAND_SHORT__ vous contactera. | [ ] |
+| `shopifyApp.weight.refusedTitle` | تم رفض السعر الجديد | Nouveau prix refusé | [ ] |
+| `shopifyApp.weight.running` | السائق في الطريق بهذا الطلب. اقبل السعر الجديد بعد انتهاء هذا التسليم. | Un livreur est en route avec cette commande. Acceptez le nouveau prix à la fin de son passage. | [ ] |
+| `shopifyApp.weight.text` | وزنت __BRAND_SHORT__ الطرد. التسليم في انتظار ردك. | __BRAND_SHORT__ a pesé le colis. La livraison attend votre réponse. | [ ] |
+| `shopifyApp.weight.title` | سعر جديد في انتظار موافقتك | Nouveau prix à accepter | [ ] |
+| `shopifyConnect.back` | العودة إلى المفاتيح | Retour aux clés | [ ] |
+| `shopifyConnect.card.action` | ربط Shopify | Connecter Shopify | [ ] |
+| `shopifyConnect.card.text` | تطبيق تثبّته، ثم مفتاح تلصقه. | Une application à installer, puis une clé à coller. | [ ] |
+| `shopifyConnect.card.title` | Shopify | Shopify | [ ] |
+| `shopifyConnect.intro` | تُرسل طلبات Shopify إلى __BRAND_SHORT__ وتعود حالتها إلى متجرك. | Vos commandes Shopify partent chez __BRAND_SHORT__ et leur statut revient dans votre boutique. | [ ] |
+| `shopifyConnect.know.addresses` | تُقبل فقط العناوين التونسية الواقعة في معتمديات مشمولة بالخدمة. | Seules les adresses tunisiennes situées dans une délégation desservie sont acceptées. | [ ] |
+| `shopifyConnect.know.changes` | الطلب الذي أُرسل لا يتغيّر عندما تعدّله في Shopify. لإلغائه، افتحه في فضائك لدى __BRAND_SHORT__. | Une commande déjà envoyée ne change pas quand vous la modifiez dans Shopify. Pour l'annuler, ouvrez-la dans votre espace __BRAND_SHORT__. | [ ] |
+| `shopifyConnect.know.currency` | بالنسبة إلى الدفع عند التسليم، يجب أن تكون المبالغ بالدينار التونسي. | Pour le paiement à la livraison, les montants doivent être en dinars tunisiens. | [ ] |
+| `shopifyConnect.know.refused` | الطلب المرفوض يبيّن السبب في التطبيق ويمكن إعادة إرساله. | Une commande refusée indique pourquoi dans l'application et peut être renvoyée. | [ ] |
+| `shopifyConnect.knowTitle` | معلومات مفيدة | À savoir | [ ] |
+| `shopifyConnect.open` | فتح متجر تطبيقات Shopify | Ouvrir l'App Store de Shopify | [ ] |
+| `shopifyConnect.steps.install.text` | افتح صفحة التطبيق في متجر تطبيقات Shopify، واختر متجرك، ثم وافق على الصلاحيات المطلوبة. | Ouvrez la page de l'application dans l'App Store de Shopify, choisissez votre boutique, puis acceptez les accès demandés. | [ ] |
+| `shopifyConnect.steps.install.title` | ثبّت التطبيق | Installez l'application | [ ] |
+| `shopifyConnect.steps.key.text` | ينشئ أحد مسؤولي المؤسسة المفتاح في صفحة <keys>API وwebhooks</keys>. ابدأ بمفتاح تجريبي: تُحتسب أسعار الطلبات لكنها لا تُوصَّل. | Un administrateur de l'entreprise crée la clé sur la page <keys>API et webhooks</keys>. Commencez par une clé de test : les commandes reçoivent leur prix mais ne sont pas livrées. | [ ] |
+| `shopifyConnect.steps.key.title` | أنشئ مفتاحًا | Créez une clé | [ ] |
+| `shopifyConnect.steps.orders.text` | يُرسل إلى __BRAND_SHORT__ كل طلب مدفوع أو يُدفع عند التسليم. ويظهر التوصيل وحالاته على الطلب في Shopify. | Chaque commande payée, ou à payer à la livraison, est envoyée à __BRAND_SHORT__. La livraison et ses statuts apparaissent sur la commande dans Shopify. | [ ] |
+| `shopifyConnect.steps.orders.title` | تُرسل طلباتك | Vos commandes partent | [ ] |
+| `shopifyConnect.steps.settings.text` | في التطبيق داخل لوحة تحكم Shopify، الصق المفتاح، ثم أدخل عنوان الاستلام وأيام وساعات الاستلام والعرض وطريقة الدفع. | Dans l'application, depuis votre administration Shopify, collez la clé, puis indiquez l'adresse d'enlèvement, les jours et heures d'enlèvement, l'offre et le paiement. | [ ] |
+| `shopifyConnect.steps.settings.title` | اضبط التطبيق | Réglez l'application | [ ] |
+| `shopifyConnect.stepsTitle` | التثبيت | Installation | [ ] |
+| `shopifyConnect.title` | ربط Shopify | Connecter Shopify | [ ] |
 | `simulator.beforeOrder` | يُعاد حساب السعر حسب موعد الاستلام قبل أن تؤكد الطلب. | Le prix est recalculé avec votre créneau de collecte avant que vous confirmiez la commande. | [ ] |
 | `simulator.estimated` | السعر التقديري | Prix estimé | [ ] |
 | `simulator.offer` | العرض | Offre | [ ] |

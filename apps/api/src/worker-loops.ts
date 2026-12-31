@@ -38,6 +38,7 @@ import {
   WEBHOOKS_EVERY_MS,
 } from "./merchants/webhooks/run-webhooks.ts";
 import type { WebhookSender } from "./merchants/webhooks/sender.ts";
+import { SHOPIFY_EVERY_MS, type ShopifyRunner } from "./merchants/shopify/worker.ts";
 import { runStaffAlerts, STAFF_ALERTS_EVERY_MS } from "./alerts/staff-alerts.ts";
 import { PUSH_EVERY_MS, type PushSenders, runPushOutbox } from "./push/run-push.ts";
 import {
@@ -89,6 +90,8 @@ export type WorkerEvery = {
   recurringMs?: number;
   /** XA4: the webhooks; the constant when left out. */
   webhooksMs?: number;
+  /** XC8: the Shopify app; the constant when left out. */
+  shopifyMs?: number;
   /** CLX8: the daily erasure of the old proof images, and its first pass after a start; the constants when left out. */
   proofFilesMs?: number;
   proofFilesFirstMs?: number;
@@ -118,6 +121,7 @@ export const WORKER_EVERY: WorkerEvery = {
   auditMs: AUDIT_SEAL_EVERY_MS,
   pushMs: PUSH_EVERY_MS,
   webhooksMs: WEBHOOKS_EVERY_MS,
+  shopifyMs: SHOPIFY_EVERY_MS,
   recurringMs: RECURRING_EVERY_MS,
   proofFilesMs: PROOF_ERASURE_EVERY_MS,
   proofFilesFirstMs: PROOF_ERASURE_FIRST_MS,
@@ -177,6 +181,8 @@ export function startWorkerLoops(
     recurring?: RecurringServices;
     /** XA4 (PRO-07): given only when WEBHOOK_SECRET_KEY is set; no key, no loop. */
     webhooks?: { sender: WebhookSender; key: Buffer };
+    /** XC8 (PRO-08): given only when the Shopify app and the app login are set; without them, no loop. */
+    shopify?: ShopifyRunner;
     /** INV8 (FIN-03): given only when TTN_MODE is not `off`; no TTN, no loop. */
     ttn?: { client: TtnClient; signer: TeifSigner; sendFrom: Date; sellerTaxId: string };
     /** WC8: told the job name and the outcome of each finished pass (the metrics); what it throws is ignored. */
@@ -285,6 +291,10 @@ export function startWorkerLoops(
   // XA4 (PRO-07): the signed webhooks, in their own loop. A pass does not wait for its sends: a slow shop holds nothing else.
   const webhooks = deps.webhooks && webhookRunner(db, deps.webhooks.sender, deps.webhooks.key);
   if (webhooks) loop("webhooks", every.webhooksMs ?? WEBHOOKS_EVERY_MS, () => webhooks.tick());
+  // XC8 (PRO-08): the Shopify orders, their hourly look and the statuses back. As the webhooks, a pass does not wait for its calls.
+  const shopify = deps.shopify;
+  if (shopify)
+    loop("shopify", every.shopifyMs ?? SHOPIFY_EVERY_MS, () => shopify.tick(() => stopping));
   // CMD-11: the orders of the recurring orders, 24 h ahead.
   if (deps.recurring) {
     const recurring = deps.recurring;
@@ -453,6 +463,8 @@ export function startWorkerLoops(
       await Promise.all([...inFlight]);
       // no pass runs any more, so no new send starts
       await webhooks?.idle();
+      shopify?.end();
+      await shopify?.idle();
     },
   };
 }

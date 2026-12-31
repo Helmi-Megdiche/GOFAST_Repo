@@ -254,6 +254,14 @@
       "proMenu": {
         "title": "Menu | __BRAND__",
         "description": "Toutes les pages de votre espace commerçant."
+      },
+      "shopify": {
+        "title": "Application Shopify | __BRAND__",
+        "description": "Vos commandes Shopify livrées par __BRAND__."
+      },
+      "proApiShopify": {
+        "title": "Application Shopify | __BRAND__",
+        "description": "Installez l'application __BRAND__ sur votre boutique Shopify."
       }
     },
     "cityPage": {
@@ -11247,6 +11255,230 @@
       "heavy": "Le colis est trop lourd pour __BRAND_SHORT__.",
       "codTooHigh": "Le montant à encaisser dépasse la limite d'__BRAND_SHORT__.",
       "other": "__BRAND_SHORT__ a refusé la commande ({reason})."
+    }
+  },
+  "shopifyConnect": {
+    "card": {
+      "title": "Shopify",
+      "text": "Une application à installer, puis une clé à coller.",
+      "action": "Connecter Shopify"
+    },
+    "back": "Retour aux clés",
+    "title": "Connecter Shopify",
+    "intro": "Vos commandes Shopify partent chez __BRAND_SHORT__ et leur statut revient dans votre boutique.",
+    "open": "Ouvrir l'App Store de Shopify",
+    "stepsTitle": "Installation",
+    "steps": {
+      "install": {
+        "title": "Installez l'application",
+        "text": "Ouvrez la page de l'application dans l'App Store de Shopify, choisissez votre boutique, puis acceptez les accès demandés."
+      },
+      "key": {
+        "title": "Créez une clé",
+        "text": "Un administrateur de l'entreprise crée la clé sur la page <keys>API et webhooks</keys>. Commencez par une clé de test : les commandes reçoivent leur prix mais ne sont pas livrées."
+      },
+      "settings": {
+        "title": "Réglez l'application",
+        "text": "Dans l'application, depuis votre administration Shopify, collez la clé, puis indiquez l'adresse d'enlèvement, les jours et heures d'enlèvement, l'offre et le paiement."
+      },
+      "orders": {
+        "title": "Vos commandes partent",
+        "text": "Chaque commande payée, ou à payer à la livraison, est envoyée à __BRAND_SHORT__. La livraison et ses statuts apparaissent sur la commande dans Shopify."
+      }
+    },
+    "knowTitle": "À savoir",
+    "know": {
+      "changes": "Une commande déjà envoyée ne change pas quand vous la modifiez dans Shopify. Pour l'annuler, ouvrez-la dans votre espace __BRAND_SHORT__.",
+      "refused": "Une commande refusée indique pourquoi dans l'application et peut être renvoyée.",
+      "addresses": "Seules les adresses tunisiennes situées dans une délégation desservie sont acceptées.",
+      "currency": "Pour le paiement à la livraison, les montants doivent être en dinars tunisiens."
+    }
+  },
+  "shopifyApp": {
+    "title": "Livraisons __BRAND__",
+    "loading": "Chargement…",
+    "retry": "Réessayer",
+    "refresh": "Actualiser",
+    "refreshFailed": "La page n'a pas pu être actualisée. Réessayez.",
+    "error": {
+      "network": "__BRAND_SHORT__ ne répond pas. Vérifiez votre connexion, puis réessayez.",
+      "session": "Shopify n'a pas pu vous identifier. Rechargez la page depuis votre administration Shopify.",
+      "off": "L'application n'est pas disponible pour le moment. Réessayez plus tard.",
+      "tooMany": "Trop de demandes. Réessayez dans quelques minutes.",
+      "failed": "Cela n'a pas marché. Réessayez dans quelques minutes."
+    },
+    "outside": {
+      "title": "Ouvrez cette page depuis Shopify",
+      "text": "Elle fonctionne dans votre administration Shopify : ouvrez Applications, puis choisissez l'application __BRAND__."
+    },
+    "blocked": {
+      "title": "Shopify n'a pas pu charger la page",
+      "text": "Un bloqueur de publicité ou une extension du navigateur bloque peut-être cdn.shopify.com. Désactivez-le pour cette page, puis rechargez."
+    },
+    "connect": {
+      "title": "Connectez votre boutique",
+      "intro": "Vos commandes partent chez __BRAND_SHORT__ et leur statut revient dans votre boutique.",
+      "how": "Créez une clé dans votre espace __BRAND_SHORT__ (<keys>API et webhooks</keys>), puis collez-la ici. Commencez par une clé de test.",
+      "key": "Clé __BRAND_SHORT__",
+      "submit": "Connecter",
+      "empty": "Collez la clé.",
+      "unknownKey": "__BRAND_SHORT__ refuse la clé. Elle a été révoquée, ou ce n'est pas la bonne.",
+      "tooMany": "Trop de clés refusées. Réessayez dans 15 minutes.",
+      "done": "La boutique est connectée à __BRAND_SHORT__.",
+      "showKey": "Afficher la clé",
+      "hideKey": "Masquer la clé"
+    },
+    "connection": {
+      "title": "Connexion",
+      "live": "Réelle",
+      "test": "Test",
+      "liveText": "Les commandes sont de vraies livraisons.",
+      "testText": "Connectée avec une clé de test. Aucune commande n'est livrée ni facturée.",
+      "key": "Clé : <key></key>"
+    },
+    "disconnect": {
+      "button": "Déconnecter la boutique",
+      "title": "Déconnecter la boutique ?",
+      "text": "Plus aucune commande ne sera envoyée, même celles qui attendent. Les livraisons déjà créées continuent.",
+      "confirm": "Déconnecter",
+      "back": "Revenir",
+      "done": "La boutique n'est plus connectée à __BRAND_SHORT__."
+    },
+    "settings": {
+      "title": "Réglages",
+      "first": "Aucune commande n'est encore envoyée : remplissez d'abord ces réglages.",
+      "pickup": "Enlèvement et offre",
+      "pickupAddress": "Adresse d'enlèvement",
+      "pickupArea": "Délégation d'enlèvement",
+      "chooseArea": "Choisir une délégation",
+      "landmark": "Repère (facultatif)",
+      "days": "Jours d'enlèvement",
+      "from": "Enlèvement à partir de",
+      "to": "Enlèvement jusqu'à",
+      "lead": "Heures nécessaires pour préparer une commande",
+      "service": "Offre",
+      "standard": "Standard",
+      "express": "Express",
+      "payment": "Comment vous payez la livraison",
+      "cashPickup": "Espèces à l'enlèvement",
+      "account": "Sur compte (contrat validé)",
+      "parcel": "Colis habituel",
+      "document": "Document",
+      "small": "Petit colis",
+      "medium": "Colis moyen",
+      "large": "Grand colis",
+      "weight": "Poids en grammes quand un produit n'en a pas",
+      "codName": "Nom du paiement à la livraison dans Shopify",
+      "codHint": "Le nom exact du mode de paiement, tel que Shopify l'affiche.",
+      "automatic": "Envoyer chaque commande toute seule dès qu'elle est payée ou à payer à la livraison",
+      "automaticHint": "Sinon, envoyez chaque commande depuis la liste ci-dessus.",
+      "notify": "Shopify envoie un e-mail à l'acheteur quand le colis part",
+      "save": "Enregistrer",
+      "saved": "Réglages enregistrés.",
+      "needAddress": "Non enregistré : il faut l'adresse d'enlèvement et sa délégation.",
+      "badHours": "Non enregistré : choisissez au moins un jour, et une heure de fin après l'heure de début.",
+      "badWeight": "Non enregistré : le poids habituel doit être d'au moins 1 gramme.",
+      "badLead": "Non enregistré : les heures de préparation vont de 0 à 72.",
+      "needCodName": "Non enregistré : indiquez le nom du paiement à la livraison.",
+      "areaRefused": "Non enregistré : __BRAND_SHORT__ n'enlève pas dans cette délégation.",
+      "areasFailed": "La liste des délégations n'a pas pu être lue."
+    },
+    "orders": {
+      "title": "Commandes",
+      "empty": "Aucune commande pour le moment. Les commandes passées depuis la connexion apparaissent ici.",
+      "more": "Afficher plus",
+      "unnamed": "Commande en cours de lecture"
+    },
+    "order": {
+      "queued": "En attente d'envoi",
+      "waiting": "En attente",
+      "refused": "Non envoyée",
+      "unknown": "À vérifier chez __BRAND_SHORT__",
+      "skipped": "Ignorée",
+      "sent": "Envoyée",
+      "testStatus": "Test : {status}",
+      "queuedText": "Elle part dans un instant.",
+      "trackingNumber": "Numéro de suivi",
+      "price": "Prix de la livraison",
+      "toCollect": "À encaisser auprès du client",
+      "area": "Délégation de livraison",
+      "chooseArea": "Choisir une délégation",
+      "send": "Envoyer à __BRAND_SHORT__",
+      "sendAgain": "Renvoyer",
+      "checkedSend": "J'ai vérifié, renvoyer",
+      "checkSpace": "Regarder dans mon espace __BRAND_SHORT__",
+      "needArea": "Choisissez d'abord la délégation.",
+      "canceledInShop": "Annulée dans Shopify, mais la livraison continue. Annulez-la dans votre espace __BRAND_SHORT__.",
+      "cancelLink": "Annuler dans mon espace __BRAND_SHORT__",
+      "dataRequest": "L'acheteur demande à voir ses données (<date></date>). Répondez-lui depuis votre espace __BRAND_SHORT__.",
+      "openSpace": "Ouvrir mon espace __BRAND_SHORT__",
+      "alreadySent": "Cette commande est déjà envoyée.",
+      "notChecked": "Regardez d'abord dans votre espace __BRAND_SHORT__.",
+      "areaRefused": "__BRAND_SHORT__ ne livre pas dans cette délégation."
+    },
+    "weight": {
+      "title": "Nouveau prix à accepter",
+      "refusedTitle": "Nouveau prix refusé",
+      "text": "__BRAND_SHORT__ a pesé le colis. La livraison attend votre réponse.",
+      "refusedText": "Rien de plus n'est facturé, le colis reste chez __BRAND_SHORT__ et __BRAND_SHORT__ vous contactera.",
+      "old": "Ancien prix",
+      "new": "Nouveau prix",
+      "accept": "Accepter <amount></amount>",
+      "refuse": "Refuser",
+      "confirmTitle": "Refuser le nouveau prix ?",
+      "confirmText": "Le colis ne part pas en livraison et le prix reste de <amount></amount>.",
+      "confirmBack": "Revenir",
+      "confirm": "Refuser le prix",
+      "accepted": "Le nouveau prix est accepté.",
+      "refusedDone": "Votre refus est enregistré.",
+      "changed": "Le prix a changé. Votre réponse n'a pas été prise : vérifiez le nouveau prix, puis choisissez de nouveau.",
+      "running": "Un livreur est en route avec cette commande. Acceptez le nouveau prix à la fin de son passage.",
+      "notWaiting": "__BRAND_SHORT__ n'attend plus de réponse sur ce prix."
+    },
+    "status": {
+      "received": "Reçue par __BRAND_SHORT__",
+      "confirmed": "Confirmée",
+      "assigned": "Livreur affecté",
+      "pickup_failed": "Enlèvement impossible",
+      "picked_up": "Enlevée",
+      "in_transit": "En route",
+      "delivered": "Livrée",
+      "partially_delivered": "Livrée en partie",
+      "returned": "Retournée",
+      "lost": "Perdue",
+      "canceled": "Annulée chez __BRAND_SHORT__"
+    },
+    "reason": {
+      "notPaid": "En attente du paiement dans Shopify.",
+      "manual": "En attente de votre envoi.",
+      "notConnected": "La boutique n'est pas connectée à __BRAND_SHORT__. Collez votre clé sur cette page.",
+      "notReady": "Remplissez l'adresse d'enlèvement dans les réglages, puis renvoyez la commande.",
+      "phone": "Le téléphone n'est pas un numéro tunisien à 8 chiffres. Corrigez-le dans Shopify, puis renvoyez la commande.",
+      "address": "Il manque le nom, l'adresse ou la ville du destinataire. Complétez la commande dans Shopify, puis renvoyez-la.",
+      "codCurrency": "Le montant à encaisser doit être en dinars tunisiens.",
+      "noSlot": "Aucun créneau d'enlèvement dans les deux semaines à venir. Vérifiez les jours et les heures d'enlèvement.",
+      "onHold": "La commande est suspendue dans Shopify. Levez la suspension, puis renvoyez-la.",
+      "unknown": "__BRAND_SHORT__ n'a pas répondu clairement : la livraison existe peut-être déjà. Regardez dans votre espace __BRAND_SHORT__ avant de la renvoyer.",
+      "interrupted": "L'envoi a été interrompu. Renvoyez la commande.",
+      "shopifyAccess": "La commande n'a pas pu être lue dans Shopify. Ouvrez de nouveau l'application depuis Shopify et acceptez les accès demandés, puis renvoyez la commande.",
+      "nothingToShip": "Cette commande n'a rien à livrer.",
+      "localPickup": "Le client retire cette commande en boutique.",
+      "country": "__BRAND_SHORT__ livre en Tunisie seulement.",
+      "canceledInShop": "La commande a été annulée dans Shopify.",
+      "alreadyFulfilled": "La commande est déjà traitée dans Shopify.",
+      "refunded": "La commande a été remboursée.",
+      "tooOld": "La commande est trop ancienne pour être envoyée.",
+      "cityUnknown": "__BRAND_SHORT__ ne connaît pas cette ville ou n'y livre pas. Choisissez la délégation, puis renvoyez la commande.",
+      "pickupCity": "__BRAND_SHORT__ n'enlève pas dans cette ville. Corrigez-la dans les réglages.",
+      "phoneNotVerified": "La personne qui a créé la clé doit vérifier son téléphone dans l'espace __BRAND_SHORT__.",
+      "suspended": "Votre compte __BRAND_SHORT__ est suspendu.",
+      "contract": "Le règlement sur compte demande un contrat validé par __BRAND_SHORT__.",
+      "overdue": "Une facture __BRAND_SHORT__ est en retard : le règlement sur compte est arrêté.",
+      "credit": "Votre plafond d'encours __BRAND_SHORT__ est atteint.",
+      "slot": "Le créneau d'enlèvement n'est pas possible. Vérifiez les jours et les heures d'enlèvement.",
+      "heavy": "Le colis est trop lourd pour __BRAND_SHORT__.",
+      "codTooHigh": "Le montant à encaisser dépasse la limite d'__BRAND_SHORT__.",
+      "other": "__BRAND_SHORT__ a refusé la commande. Vérifiez la commande et les réglages, puis renvoyez-la."
     }
   },
   "merchantCompany": {

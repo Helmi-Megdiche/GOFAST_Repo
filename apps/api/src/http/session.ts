@@ -66,6 +66,14 @@ export class AnyOwner extends OwnerCheck {
 }
 
 /**
+ * XC8 (PRO-08): reads the shop of a request of the page inside the Shopify admin from its `Authorization` header (an App Bridge ID
+ * token). Null: no good token (401). May throw the 429 of one shop, or 503 when the app is not set up.
+ */
+export abstract class ShopifyTokens {
+  abstract resolve(authorization: string | undefined): Promise<{ shop: string } | null>;
+}
+
+/**
  * XA3 (PRO-07, EX13): reads the actor of a partner request from its `Authorization` header. Null: no working key (401). May throw
  * the 429 of the wrong keys or of the requests of one company.
  */
