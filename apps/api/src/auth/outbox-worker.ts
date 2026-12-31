@@ -23,6 +23,7 @@ const COUNTS_AS: Record<Exclude<Purpose, "emailConfirm">, SmsKind | { unlessKnow
   customerPhone: { unlessKnown: "callerCode" },
   reset: "code",
   googleLink: "code",
+  accountClose: "code",
   driverRegistration: "code",
 };
 /** A purpose that is missing or not in the list never uses the reserve. */

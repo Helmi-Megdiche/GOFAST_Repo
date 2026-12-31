@@ -194,6 +194,7 @@ describe("#733: the daily ceiling of SMS", () => {
       [known, "teamJoin"],
       [known, "appSignIn"],
       [known, "reset"],
+      [known, "accountClose"], // SEC4 R105: only the signed-in holder asks for it
       // asked by the holder of an open registration or of an account; by an agent on the phone, with and without an account
       [PHONE, "driverRegistration"],
       [PHONE, "googleLink"],
@@ -209,7 +210,7 @@ describe("#733: the daily ceiling of SMS", () => {
     }
     expect(kinds).toEqual({
       [PHONE]: [...Array<SmsKind>(5).fill("newPhoneCode"), "code", "code", "callerCode"],
-      [known]: [...Array<SmsKind>(4).fill("newPhoneCode"), "code", "code", "code"],
+      [known]: [...Array<SmsKind>(4).fill("newPhoneCode"), "code", "code", "code", "code"],
     });
     expect(
       (await q("select count(*)::int n from core.sms_sends where kind = 'newPhoneCode'")).rows[0].n,
