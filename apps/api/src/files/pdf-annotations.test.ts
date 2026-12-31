@@ -1,4 +1,4 @@
-import { inflateSync } from "node:zlib";
+import { deflateSync, inflateSync } from "node:zlib";
 import {
   degrees,
   PDFArray,
@@ -145,7 +145,7 @@ describe("SEC10 what is drawn", () => {
   });
 
   it("SEC10: the state of a box says which drawing of the set", async () => {
-    const box = { Subtype: "Widget", states: ["Yes", "Off"] };
+    const box = { Subtype: "Widget", FT: "Btn", states: ["Yes", "Off"] };
     const shown = async (over: Annotation) =>
       (await drawn(await page([{ ...box, ...over }]))).shown;
     expect(await shown({ AS: "Yes", V: "Yes" })).toEqual([`% Yes\n${RED}`]);
@@ -153,7 +153,8 @@ describe("SEC10 what is drawn", () => {
     expect(await shown({ AS: "Off", states: ["Yes"] })).toEqual([]);
     // Without a state it is read as Off.
     expect(await shown({})).toEqual([`% Off\n${RED}`]);
-    expect(await shown({ V: "Yes" })).toEqual([`% Off\n${RED}`]);
+    // Its set has a value, which names another box.
+    expect(await shown({ Parent: { V: "Other" } })).toEqual([`% Off\n${RED}`]);
   });
 
   it("SEC10: the content of the page cannot move what is drawn over it", async () => {
@@ -170,10 +171,43 @@ describe("SEC10 what is drawn", () => {
   });
 
   it("SEC10: a content that ends inside a text or an image is refused when something is drawn over it", async () => {
-    for (const content of ["BT (a) Tj", "BI /W 1 ID abc", "(a"]) {
+    for (const content of [
+      ...["BT (a) Tj", "BI /W 1 ID abc", "BI /W 1", "(a", "<41", "[(a)", "/P <</A 1"],
+      // The end of an image is not sure enough to take a command away after it.
+      "BI /W 1 ID abc EI Q",
+    ]) {
       await refused(page([{}], { content }));
       expect((await drawn(await page([], { content }))).shown).toEqual([]);
     }
+  });
+
+  it("SEC10: a content that cannot be read whole is refused when something is drawn over it", async () => {
+    const contents: [string, Buffer, object][] = [
+      ["cut", deflateSync("0 g ".repeat(500)).subarray(0, 12), { Filter: "FlateDecode" }],
+      ["a filter that is not read", Buffer.from("q"), { Filter: "Crypt" }],
+      [
+        "a predictor",
+        deflateSync("\0q"),
+        { Filter: "FlateDecode", DecodeParms: { Predictor: 12, Columns: 1 } },
+      ],
+    ];
+    const over = async (annotations: Annotation[], data: Buffer, keys: object) => {
+      const doc = await PDFDocument.load(await page(annotations));
+      const { node } = doc.getPage(0);
+      const part = doc.context.register(doc.context.stream(data, keys as never));
+      // One part among others.
+      const whole = doc.context.register(doc.context.stream("q"));
+      node.set(PDFName.of("Contents"), doc.context.obj([whole, part]));
+      return doc.save({ updateFieldAppearances: false });
+    };
+    for (const [, data, keys] of contents) {
+      await refused(over([{}], data, keys));
+      expect(await rebuildPdf(await over([], data, keys), 50)).toBeInstanceOf(Uint8Array);
+    }
+    // An empty one is whole.
+    expect(
+      (await drawn(await over([{}], Buffer.alloc(0), { Filter: "FlateDecode" }))).shown,
+    ).toEqual([RED]);
   });
 
   it("SEC10: the text stays readable under a highlight that does not say how it mixes", async () => {
@@ -214,6 +248,36 @@ describe("SEC10 a form that cannot be drawn as its sender saw it is refused", ()
     await refused(page([{ ...field, Parent: { V: "Yes" } }]));
   });
 
+  it("SEC10: a box without a state whose value names one of its drawings: readers do not agree on it", async () => {
+    const box = { ...field, N: undefined, states: ["Yes"], V: "Yes" };
+    await refused(page([box]));
+    await refused(page([{ ...box, FT: "Btn" }]));
+    await refused(page([{ ...box, FT: "Btn", states: ["Yes", "Off"] }]));
+    const kid = { ...field, N: undefined, Parent: { FT: "Btn", V: "Two" } };
+    await refused(
+      page([
+        { ...kid, states: ["One", "Off"] },
+        { ...kid, states: ["Two", "Off"] },
+      ]),
+    );
+    // Only the ticked one of the set has its state.
+    const set = page([
+      { ...kid, states: ["One", "Off"] },
+      { ...kid, states: ["Two", "Off"], AS: "Two" },
+    ]);
+    expect((await drawn(await set)).shown).toEqual([`% Off\n${RED}`, `% Two\n${RED}`]);
+  });
+
+  it("SEC10: a text or a choice with a value is never excused by a state", async () => {
+    for (const FT of ["Tx", "Ch"]) {
+      const text = { ...field, FT, V: ["a"] };
+      await refused(page([text]));
+      await refused(page([{ ...text, AS: "Off" }]));
+      await refused(page([{ ...text, N: undefined, states: [] }]));
+      await refused(page([{ ...text, N: undefined, states: ["Off"], AS: "Off" }]));
+    }
+  });
+
   it.each(["FreeText", "Ink", "Stamp", "Line", "Square", "Circle", "Polygon", "PolyLine"])(
     "SEC10: what a person wrote or drew without a drawing of it (%s)",
     async (Subtype) => {
@@ -232,7 +296,13 @@ describe("SEC10 a form that cannot be drawn as its sender saw it is refused", ()
   });
 
   it("SEC10: not a field that is empty, hidden or shows nothing by itself", async () => {
-    for (const over of [{}, { V: "Off" }, { V: [] }, { V: "Yes", F: 2 }, { V: "Yes", AS: "Off" }])
+    for (const over of [
+      {},
+      { V: "Off" },
+      { V: [] },
+      { V: "Yes", F: 2 },
+      { V: "Yes", AS: "Off", FT: "Btn" },
+    ])
       expect((await drawn(await page([{ ...field, ...over }]))).shown).toEqual([]);
     // A signature that shows nothing on the page.
     const signature = { ...field, V: { Type: "Sig" }, Rect: [0, 0, 0, 0] };
@@ -248,5 +318,6 @@ it("SEC10: the states a content leaves open", async () => {
   expect(open("q")).toBe(1);
   expect(open("Q Q Q q")).toBe(1);
   expect(open("(q \\) q (q) q) Tj [(q)] TJ % q q\nq/q gs /Q Do")).toBe(1);
+  expect(open("q <51> Tj [<71>] TJ /P <</A [1]/B <71>>> BDC ID Q")).toBe(0);
   expect(open("q BI /W 1 ID q q EIq q EI Q BT ET")).toBe(0);
 });

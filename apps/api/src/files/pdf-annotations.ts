@@ -90,14 +90,6 @@ const stateOf = (annotation: PDFDict): PDFName => {
   const state = annotation.lookup(name("AS"));
   return state instanceof PDFName ? state : name("Off");
 };
-/** A box or a button of a set that is not ticked: its value is the one of the set. */
-function isOff(annotation: PDFDict): boolean {
-  const all = annotation.lookup(name("AP"));
-  const isSet =
-    annotation.has(name("AS")) ||
-    (all instanceof PDFDict && all.lookup(name("N")) instanceof PDFDict);
-  return isSet && stateOf(annotation) === name("Off");
-}
 
 /** ISO 32000-1, 12.5.5: the box of the appearance, turned by its matrix, fills the rectangle of the annotation. */
 function placed(
@@ -166,10 +158,21 @@ export function refuseUndrawnForm(document: PDFDocument): void {
 const MADE_BY_HAND = new Set(
   ["FreeText", "Ink", "Stamp", "Line", "Square", "Circle", "Polygon", "PolyLine"].map(name),
 );
-const isFilledField = (annotation: PDFDict) =>
-  annotation.lookup(name("Subtype")) === name("Widget") &&
-  !isOff(annotation) &&
-  hasValue(annotation);
+/** A shown field whose value the copy would not show as readers do. `drawn`: it has a drawing to copy. */
+function losesValue(annotation: PDFDict, drawn: boolean): boolean {
+  if (annotation.lookup(name("Subtype")) !== name("Widget") || !hasValue(annotation)) return false;
+  const all = annotation.lookup(name("AP"));
+  const normal = all instanceof PDFDict ? all.lookup(name("N")) : undefined;
+  const set = normal instanceof PDFDict ? normal : undefined;
+  const isOff = stateOf(annotation) === name("Off");
+  // Only a button can be off; a text is there or not.
+  if (inherited(annotation, "FT") !== name("Btn")) return !drawn || (!!set && isOff);
+  const hasState = annotation.lookup(name("AS")) instanceof PDFName;
+  const value = inherited(annotation, "V");
+  // Some readers show it ticked, others not.
+  if (!hasState && value instanceof PDFName && set?.lookup(value) instanceof PDFStream) return true;
+  return !drawn && !(isOff && (hasState || !!set));
+}
 
 /**
  * What a reader shows on the screen over the page, in its order. Throws when what a person wrote or drew, or a field with a value, has no
@@ -197,14 +200,15 @@ export function shownOn(page: PDFPage): Shown[] {
     if (!rect || rect[0] === rect[2] || rect[1] === rect[3]) continue;
     const turned = flags & NO_ROTATE ? page.getRotation().angle : 0;
     const matrix = drawing instanceof PDFStream ? placed(rect, drawing.dict, turned) : null;
+    if (losesValue(annotation, !!matrix)) throw new PdfRefused("a field without its drawing");
     if (appearance && matrix && drawing instanceof PDFStream)
       shown.push({
         ...{ appearance, matrix },
         highlight: kind === name("Highlight"),
         marker: isPlainHighlight(annotation, drawing.dict),
       });
-    else if ((kind instanceof PDFName && MADE_BY_HAND.has(kind)) || isFilledField(annotation))
-      throw new PdfRefused("a field or an annotation without its drawing");
+    else if (kind instanceof PDFName && MADE_BY_HAND.has(kind))
+      throw new PdfRefused("an annotation without its drawing");
   }
   return shown;
 }
@@ -216,25 +220,40 @@ export const drawCommand = (matrix: Matrix, drawing: PDFName, state?: PDFName) =
 
 const SPACE = new Set([0, 9, 10, 12, 13, 32]);
 const ENDS = new Set([...SPACE, ...Buffer.from("()<>[]{}/%")]);
+/** The data of a stream without its filters. Throws when it cannot be read whole. */
+function dataOf(stream: PDFStream): Uint8Array {
+  const data = stream.getContents();
+  if (!data.length || !(stream instanceof PDFRawStream)) return data;
+  // The library passes over a predictor.
+  const values = stream.dict.lookup(name("DecodeParms"));
+  const each =
+    values instanceof PDFArray ? values.asArray().map((_, i) => values.lookup(i)) : [values];
+  for (const one of each) {
+    const predictor = one instanceof PDFDict ? one.lookup(name("Predictor")) : undefined;
+    if (predictor instanceof PDFNumber && predictor.asNumber() > 1)
+      throw new PdfRefused("a predictor");
+  }
+  return decodePDFRawStream(stream).decode();
+}
+
 /**
  * Reads the content of a page that something is drawn over. `open`: the states (`q`) it leaves open, to close before. `content`: given when it
  * closes more states than it opens, without the `Q` in surplus: a reader passes over them, and here they would close the state that is kept for
- * what is drawn. Data that cannot be read opens none. Throws when it ends inside a text or an image, where nothing more can be drawn.
+ * what is drawn. Throws when it cannot be read whole, when it ends inside a text, an image or a value, where nothing more can be drawn, and
+ * when a `Q` in surplus comes with an image: its data has no sure end, and none of it may be changed.
  */
 export function readContent(contents: PDFStream[]): { open: number; content?: Buffer } {
   let text: Buffer;
   try {
-    text = Buffer.concat(
-      contents.flatMap((s) => [
-        s instanceof PDFRawStream ? decodePDFRawStream(s).decode() : s.getContents(),
-        Buffer.from("\n"),
-      ]),
-    );
+    text = Buffer.concat(contents.flatMap((s) => [dataOf(s), Buffer.from("\n")]));
   } catch {
-    return { open: 0 };
+    throw new PdfRefused("the content of a page cannot be read");
   }
   const unfinished = () => new PdfRefused("the content of a page is not finished");
   let [open, surplus, inText, word] = [0, false, false, 0];
+  /** Dictionaries and lists that are open. */
+  let values = 0;
+  let [inImage, images] = [false, false];
   for (let i = 0; i <= text.length; i += 1) {
     const at = text[i] ?? 32;
     if (!ENDS.has(at)) continue;
@@ -245,7 +264,8 @@ export function readContent(contents: PDFStream[]): { open: number; content?: Bu
       text[word] = 32;
       surplus = true;
     } else if (command === "BT" || command === "ET") inText = command === "BT";
-    if (command === "ID") {
+    else if (command === "BI") inImage = images = true;
+    if (command === "ID" && inImage) {
       // The data of an image in the content: up to its last word.
       do {
         i = text.indexOf("EI", i + 1);
@@ -253,6 +273,16 @@ export function readContent(contents: PDFStream[]): { open: number; content?: Bu
       if (i < 0) throw unfinished();
       // Its end is read as the end of a word.
       i += 1;
+      inImage = false;
+    } else if (at === 0x3c && text[i + 1] !== 0x3c) {
+      i = text.indexOf(">", i);
+      if (i < 0) throw unfinished();
+    } else if (at === 0x3c || at === 0x5b) {
+      values += 1;
+      if (at === 0x3c) i += 1;
+    } else if ((at === 0x3e && text[i + 1] === 0x3e) || at === 0x5d) {
+      values = Math.max(0, values - 1);
+      if (at === 0x3e) i += 1;
     } else if (at === 0x25) {
       while (i < text.length && text[i] !== 10 && text[i] !== 13) i += 1;
     } else if (at === 0x28) {
@@ -269,6 +299,6 @@ export function readContent(contents: PDFStream[]): { open: number; content?: Bu
     }
     word = i + 1;
   }
-  if (inText) throw unfinished();
+  if (inText || inImage || values || (surplus && images)) throw unfinished();
   return surplus ? { open, content: text } : { open };
 }
