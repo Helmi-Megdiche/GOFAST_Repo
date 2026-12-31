@@ -133,7 +133,8 @@ const call = (
 const at = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
 const SLOT = { start_at: at(24), end_at: at(26) };
 let phones = 0;
-const newPhone = () => `+2162055${String(1000 + (phones += 1))}`;
+// 2055 is the range of the accounts of cash-seed.ts
+const newPhone = () => `+2162056${String(1000 + (phones += 1))}`;
 
 type Opts = {
   recipient?: string;
