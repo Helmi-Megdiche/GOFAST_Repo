@@ -1887,7 +1887,7 @@ describe("SEC3 R104 CMD-06: an account that is not known yet", () => {
       fields: [{ name: "parcel.cod_millimes", reason: "contractRequired" }],
     });
     // the same question of a dry run, and of a test order
-    for (const o of [{}, { testOrder: true }])
+    for (const o of [{}, { placesNone: true }])
       expect((await reasonOf(t.service.check(company, body(withCod), o))).fields).toEqual([
         { name: "parcel.cod_millimes", reason: "contractRequired" },
       ]);
@@ -1932,7 +1932,14 @@ describe("SEC3 R104 CMD-06: an account that is not known yet", () => {
 
   it("SEC3 PRO-02 PRO-07: the earlier lines of a file count, and no cap stops a test order", async () => {
     const { companyOrders, recipientOrders } = PROVISIONAL.newAccounts;
-    const t = build({ ...verified, facts: facts() });
+    const { waitingOrders } = PROVISIONAL.newAccounts;
+    const fresh = build({ ...verified, facts: facts() });
+    const earlier = (orders: number) => ({ ahead: { orders, toRecipient: 0 } });
+    await fresh.service.check(company, body(), earlier(waitingOrders - 1));
+    expect(
+      (await reasonOf(fresh.service.check(company, body(), earlier(waitingOrders)))).fields,
+    ).toEqual([{ name: "account", reason: "tooManyUnconfirmed" }]);
+    const t = build({ ...verified, facts: facts({ delivered: true }) });
     const check = (orders: number, toRecipient: number) =>
       t.service.check(company, body(), { ahead: { orders, toRecipient } });
     await check(companyOrders - 1, recipientOrders - 1);
@@ -1946,6 +1953,6 @@ describe("SEC3 R104 CMD-06: an account that is not known yet", () => {
       ...verified,
       facts: facts({ recent: 99, waiting: 99, toRecipient: 99 }),
     });
-    await busy.service.check(company, body(), { testOrder: true });
+    await busy.service.check(company, body(), { placesNone: true });
   });
 });

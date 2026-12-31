@@ -99,7 +99,8 @@ end $$;
 
 -- ---- the order path ------------------------------------------------------------------------------------------------------------------------
 -- The account that orders: the company or the person of the session, never another one; a guest has no session and is named by the phone the
--- SMS code proved (no account yet: no order). The orders staff placed are left out.
+-- SMS code proved (no account yet: no order). The orders staff placed are left out of
+-- the counts; one that was delivered makes the account known all the same.
 create function core.new_account_facts(p_company uuid, p_guest_phone text, p_recipient_phone text, p_since timestamptz)
   returns table (approved boolean, delivered boolean, recent integer, waiting integer, to_recipient integer)
   language plpgsql stable security definer set search_path = pg_catalog, core, pg_temp as $$
@@ -128,15 +129,15 @@ begin
     return;
   end if;
   select coalesce(bool_or(o.status in ('delivered', 'partially_delivered')), false),
-         count(*) filter (where o.created_at > p_since),
-         count(*) filter (where o.status = 'received'),
-         count(*) filter (where o.created_at > p_since and r.phone_e164 = p_recipient_phone)
+         count(*) filter (where by.kind is distinct from 'staff' and o.created_at > p_since),
+         count(*) filter (where by.kind is distinct from 'staff' and o.status = 'received'),
+         count(*) filter (where by.kind is distinct from 'staff' and o.created_at > p_since and r.phone_e164 = p_recipient_phone)
     into delivered, recent, waiting, to_recipient
     from core.orders o
     left join core.accounts by on by.id = o.created_by
     left join core.recipients r on r.id = o.recipient_id
    -- one of the two is NULL, and matches nothing
-   where (o.owner_company_id = p_company or o.owner_account_id = v_account) and by.kind is distinct from 'staff';
+   where o.owner_company_id = p_company or o.owner_account_id = v_account;
   return next;
 end $$;
 revoke execute on function core.new_account_facts(uuid, text, text, timestamptz) from public;

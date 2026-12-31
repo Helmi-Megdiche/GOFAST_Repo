@@ -822,7 +822,6 @@ describe("CMD-11: recurring orders", () => {
     const who = await world.account("merchant");
     // finished but not delivered: the account is still not known
     const order = await source(who, () => {}, "returned");
-    const r = await recurring(who, { sourceId: order.id });
     for (let i = 0; i < 3; i += 1) await source(who, () => {}, "received");
     await world.q("update core.orders set status = 'received' where created_by = $1 and id <> $2", [
       who.id,
@@ -830,6 +829,8 @@ describe("CMD-11: recurring orders", () => {
     ]);
     useRealCaps();
     onTestFinished(liftCaps);
+    // setting one up places no order: the caps are asked when an order is placed
+    const r = await recurring(who, { sourceId: order.id });
     await refused(who, r, "tooManyUnconfirmed");
   });
 

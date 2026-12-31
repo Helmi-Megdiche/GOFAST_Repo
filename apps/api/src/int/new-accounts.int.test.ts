@@ -307,6 +307,18 @@ describe("SEC3 BO-04: the phone orders of staff", () => {
     // none of them takes a place of the merchant's own
     await placed(m, { waits: true, recipient: phone });
   });
+
+  it("SEC3 BO-04: a delivered one makes the account known, though it is never counted", async () => {
+    const agent = await person("agent");
+    const m = await merchant();
+    const { id } = await placed(agent, { customer: m });
+    await many(waitingOrders, () => placed(m, { waits: true }));
+    expect(problem(await place(m, { waits: true }))).toEqual(UNCONFIRMED);
+    await q("update core.orders set status = 'delivered' where id = $1", [id]);
+    // the company's day holds its own orders only
+    await many(companyOrders - waitingOrders, () => placed(m, { waits: true }));
+    expect(problem(await place(m, { waits: true }))).toEqual(NO_CONTRACT);
+  });
 });
 
 describe("SEC3 PRO-02: the file import", () => {
@@ -362,6 +374,9 @@ describe("SEC3 PRO-02: the file import", () => {
 
   it("SEC3: the lines of a file count one after the other, in the dry run too", async () => {
     const m = await merchant();
+    // a phone order that was delivered: the account is known, and none of its places is taken
+    const { id } = await placed(await person("agent"), { customer: m });
+    await q("update core.orders set status = 'delivered' where id = $1", [id]);
     const phone = newPhone();
     const same = Array.from({ length: recipientOrders + 1 }, () => line(phone));
     expect(said(await send(m, same, true))).toEqual([
@@ -376,10 +391,14 @@ describe("SEC3 PRO-02: the file import", () => {
     ]);
   });
 
-  it("SEC3: the lines past the orders that may wait are refused when they are made", async () => {
+  it("SEC3: the lines past the orders that may wait are refused, in the dry run as in the import", async () => {
     const m = await merchant();
     // no pin in a file: each order waits for an agent
     const all = Array.from({ length: waitingOrders + 1 }, () => line(newPhone()));
+    expect(said(await send(m, all, true))).toEqual([
+      ...Array.from({ length: waitingOrders }, () => "valid"),
+      "order:tooManyUnconfirmed",
+    ]);
     expect(said(await send(m, all, false))).toEqual([
       ...Array.from({ length: waitingOrders }, () => "created"),
       "order:tooManyUnconfirmed",

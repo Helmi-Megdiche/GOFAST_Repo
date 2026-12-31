@@ -249,7 +249,7 @@ export class PartnerOrdersService {
 
     if (mode === "live")
       return this.real(actor, await this.createOnce(actor, order, scope, body.reference));
-    await named(() => this.d.orders.check(actor, order, { testOrder: true }));
+    await named(() => this.d.orders.check(actor, order, { placesNone: true }));
     const at = this.now();
     const told = { surcharges: announced.surcharges, announced_fees: announced.fees };
     return this.d.tests.record(actor, scope, this.testOrder(body, order, told, at), at);

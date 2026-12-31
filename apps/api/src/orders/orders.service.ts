@@ -384,7 +384,7 @@ export type GuestPlan = Omit<
 /** A 23505 on the idempotency scope: the same order was created by another call of the same key. */
 export class ScopeTaken extends Error {}
 
-/** What the service needs from the database. Each method is one transaction. */
+/** SEC3: whose orders are read, and to which recipient phone. `guestPhone` names a guest, who has no session. */
 export type NewAccountWho = {
   company: string | null;
   guestPhone?: string;
@@ -407,6 +407,7 @@ export function newAccountRefusal(
 /** Orders that will be placed before this one and are not written yet: the earlier lines of a file. */
 export type OrdersAhead = { orders: number; toRecipient: number };
 
+/** What the service needs from the database. Each method is one transaction. */
 export interface OrdersPort {
   /** The order that holds this idempotency scope, with the print of the body it was made from. */
   findByScope(
@@ -679,8 +680,8 @@ export class OrdersService {
   async check(
     actor: Actor,
     body: OrderCreate,
-    /** SEC3: `testOrder`: nothing will be placed, so the caps on live orders do not apply; every other refusal does. */
-    o: { ahead?: OrdersAhead; testOrder?: boolean } = {},
+    /** SEC3: `placesNone` (a test order, a recurring order being set up): no order comes of it now, so the caps do not apply; the rest does. */
+    o: { ahead?: OrdersAhead; placesNone?: boolean } = {},
   ): Promise<void> {
     await this.admit(actor, body, false, o);
   }
@@ -695,7 +696,7 @@ export class OrdersService {
     actor: Actor,
     body: OrderCreate,
     phone: boolean,
-    o: { ahead?: OrdersAhead; testOrder?: boolean } = {},
+    o: { ahead?: OrdersAhead; placesNone?: boolean } = {},
   ) {
     const { port } = this.d;
     const at = this.now();
@@ -767,11 +768,12 @@ export class OrdersService {
       const refusal = newAccountRefusal(
         body,
         company,
-        o.testOrder
+        o.placesNone
           ? { ...facts, recent: 0, waiting: 0, toRecipient: 0 }
           : {
               ...facts,
               recent: facts.recent + ahead,
+              waiting: facts.waiting + ahead,
               toRecipient: facts.toRecipient + toRecipient,
             },
       );

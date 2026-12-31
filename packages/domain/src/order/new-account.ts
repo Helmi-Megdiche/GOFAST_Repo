@@ -1,4 +1,4 @@
-/** What the database knows of the account that orders (R104, SEC3). The orders staff typed for it are not counted: an agent is the check. */
+/** What the database knows of the account that orders (R104, SEC3). The orders staff typed for it are not counted (an agent is the check), but one that was delivered makes it known. */
 export type NewAccountFacts = {
   /** The company holds a contract approved by operations (R104); false for a private customer. */
   approved: boolean;
