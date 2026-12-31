@@ -300,7 +300,11 @@ describe("SUI-03 R503 T12: the answer carries the failure, the offer and the cho
     expect(matchesContract("patch", 200, body)).toBe(true);
     expect(body.chosen_slot).toMatchObject(w1);
     expect(Math.abs(Date.parse(body.chosen_slot.chosen_at) - Date.now())).toBeLessThan(60_000);
-    expect((await get(s.tok)).json().chosen_slot).toEqual(body.chosen_slot);
+    // SUI-01 (0210): the arrival time of the page is the end of that window, in this answer and on the next read
+    expect(Date.parse(body.eta_at)).toBe(Date.parse(w1.end_at));
+    const read = (await get(s.tok)).json();
+    expect(read.eta_at).toBe(body.eta_at);
+    expect(read.chosen_slot).toEqual(body.chosen_slot);
     // dispatch sees it on the queue
     const item = (await queue()).find((r) => r.parcel_id === s.parcels[0]);
     expect(Date.parse(item!.recipient_slot_start)).toBe(Date.parse(w1.start_at));
@@ -416,6 +420,7 @@ describe("SUI-03 R503 T12: the answer carries the failure, the offer and the cho
     );
     const body = (await get(s.tok)).json();
     expect(body.chosen_slot).toBeNull();
+    expect(body.eta_at).toBeNull(); // SUI-01 (0210): the old window is not the arrival time any more
     expect(body.last_failure.reason_code).toBe("phoneUnreachable");
   });
 });

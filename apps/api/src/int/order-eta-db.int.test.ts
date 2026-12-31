@@ -311,9 +311,10 @@ describe("SUI-01 R503 fault 52: the expected time after a failed delivery (core.
       await appDb.withActor(staff, (tx) =>
         tx.execute(sql`select core.dashboard('today', ${AT.toISOString()}::timestamptz) as d`),
       )
-    ).rows[0] as { d: { at_risk: { tracking_number: string }[] } };
+    ).rows[0] as { d: { counts: { late: number }; at_risk: { tracking_number: string }[] } };
     const risk = board.d.at_risk.map((r) => r.tracking_number);
     expect(risk).not.toContain(picked.tracking);
     expect(risk).toContain(silent.tracking);
+    expect(board.d.counts.late).toBe(late.length);
   });
 });
