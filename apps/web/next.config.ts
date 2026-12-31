@@ -92,9 +92,9 @@ const nextConfig: NextConfig = {
         source: "/_next/static/:path*",
         headers: [{ key: "Content-Security-Policy", value: WORKER_CSP }],
       },
-      // IP02: the push worker is asked for again at each check, never kept.
+      // IP02: the push worker is asked for again at each check, never kept. SEC9: by its exact name, /SW.js is a page.
       {
-        source: "/sw.js",
+        source: "/((?-i:sw\\.js))",
         headers: [
           { key: "Cache-Control", value: "no-cache" },
           { key: "Content-Security-Policy", value: PUSH_WORKER_CSP },
