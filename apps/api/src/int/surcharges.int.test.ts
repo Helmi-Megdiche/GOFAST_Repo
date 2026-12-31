@@ -440,8 +440,9 @@ describe("T38 CMD-04: values, switch and roles", () => {
       "RULE_REFUSED",
       ["active:amountAboveCeiling"],
     ]);
+    // the values the tests after this one go on with
     await q(
-      "update core.pricing_settings set demand_surcharge_millimes = null, demand_ceiling_millimes = null",
+      "update core.pricing_settings set demand_surcharge_millimes = 800, demand_ceiling_millimes = 1000",
     );
   });
 });
