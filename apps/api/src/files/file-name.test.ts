@@ -21,6 +21,17 @@ describe("ESP-06 GH-413: the stored name of a claim attachment", () => {
     expect(cleanFileName(sent, type)).toBe(stored);
   });
 
+  it("SEC8: at most 4 combining marks in a row, as in a typed text; Arabic with tashkeel is unchanged", () => {
+    const marks = (n: number) => "\u0301".repeat(n);
+    expect(cleanFileName(`re${marks(9)}cu.pdf`, "application/pdf")).toBe(`re${marks(4)}cu.pdf`);
+    // A character that is removed does not start a new run.
+    for (const gone of ["\u0001", "\u200d", "\u202e"])
+      expect(cleanFileName(`a${marks(4)}${gone}${marks(4)}.pdf`, "application/pdf")).toBe(
+        `a${marks(4)}.pdf`,
+      );
+    expect(cleanFileName("هَٰذَا ٱللَّٰهُ.pdf", "application/pdf")).toBe("هَٰذَا ٱللَّٰهُ.pdf");
+  });
+
   it("no name is document.<ext>", () => {
     expect(cleanFileName(undefined, "image/jpeg")).toBe("document.jpg");
   });

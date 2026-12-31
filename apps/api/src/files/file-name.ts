@@ -1,3 +1,4 @@
+import { cleanFreeText } from "@fastgo/domain";
 import type { AttachmentType } from "./sniff.ts";
 
 /** The extensions each type answers to; the first is the one added. */
@@ -15,10 +16,12 @@ const MAX_CHARS = 100;
  * overrides) or lone surrogate character, no leading dot, and an extension that says what the bytes are.
  */
 export function cleanFileName(name: string | undefined, type: AttachmentType): string {
-  const base = (name ?? "")
+  const shown = (name ?? "")
     .split(/[/\\]/)
     .pop()!
-    .replace(/[\p{Cc}\p{Cf}\p{Cs}]/gu, "")
+    .replace(/[\p{Cc}\p{Cf}\p{Cs}]/gu, "");
+  // SEC8: the rule of a typed text, once nothing more is removed between two marks.
+  const base = cleanFreeText(shown)
     .trim()
     .replace(/^[.\s]+/, "");
   const allowed = EXTENSIONS[type];
