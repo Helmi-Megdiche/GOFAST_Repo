@@ -388,6 +388,12 @@ describe("SUI-02: what the page shows", () => {
     expect(await view()).toEqual([17_000, [null, "7305"]]);
     await spent(2);
     expect(await view()).toEqual([0, [null, null]]);
+    // and it stays so when their return starts
+    await q(
+      `update core.parcels p set status = 'returning' from core.orders o where o.id = p.order_id and o.tracking_number = $1`,
+      [s.tracking],
+    );
+    expect(await view()).toEqual([0, [null, null]]);
   });
 
   it("R405 the public tracking still shows no code", async () => {

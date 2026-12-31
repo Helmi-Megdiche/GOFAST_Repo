@@ -96,13 +96,11 @@ create or replace function core.recipient_link_view(p_token_hash text, p_at time
                         where p.order_id = o.id and p.status not in ('handed_over', 'returning', 'returned', 'lost', 'canceled')
                           -- R501 (0211): nor a parcel with no try left, which nobody brings any more
                           and not (p.status in ('delivery_failed', 'at_depot') and p.recover_from is null and p.attempts >= o.delivery_attempts_max)), 0)
-             -- nor the freight, once the last try of every parcel left has failed and none was handed over
+             -- nor the freight, once no parcel is left to bring: each has no try left or goes back (handed over: the freight may still be recorded)
              + case when o.freight_payer = 'recipient' and o.ended_at is null and not core.order_freight_recorded(o.id)
-                         and not (exists (select 1 from core.parcels p where p.order_id = o.id
-                                             and p.status in ('delivery_failed', 'at_depot') and p.recover_from is null and p.attempts >= o.delivery_attempts_max)
-                                  and not exists (select 1 from core.parcels p where p.order_id = o.id
-                                                     and p.status not in ('returning', 'returned', 'lost', 'canceled')
-                                                     and not (p.status in ('delivery_failed', 'at_depot') and p.recover_from is null and p.attempts >= o.delivery_attempts_max)))
+                         and exists (select 1 from core.parcels p where p.order_id = o.id
+                                        and p.status not in ('returning', 'returned', 'lost', 'canceled')
+                                        and not (p.status in ('delivery_failed', 'at_depot') and p.recover_from is null and p.attempts >= o.delivery_attempts_max))
                     then o.total_millimes else 0 end,
            'address', coalesce(da.line, ''),
            'landmark', nullif(da.landmark, ''),

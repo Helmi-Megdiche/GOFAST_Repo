@@ -139,7 +139,8 @@ describe("SUI-02 T11 lookupRecipientLink (mock of GET /v1/recipient-links/:token
     expect((await open()).amountDueMillimes).toBe(13_000);
     writeRow(PARCELS, parcels[0]!.id, { ...parcels[0]!, status: "returning", codMillimes: 5000 });
     const returning = await open();
-    expect(returning.amountDueMillimes).toBe(8000);
+    // nobody comes any more: neither the COD nor the freight is asked at this door (as the API, 0211)
+    expect(returning.amountDueMillimes).toBe(0);
     expect(returning.parcels[0]!.deliveryCode).toBeNull();
     writeRow(PARCELS, parcels[0]!.id, { ...parcels[0]!, status: "handed_over", codMillimes: 5000 });
     writeRow(ACCOUNT_ORDERS, order.code, {

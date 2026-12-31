@@ -217,6 +217,7 @@ async function viewOf(
   const freight =
     order.freightPayer === "recipient" &&
     !FINAL_ORDER_STATES.includes(order.status) &&
+    parcels.some((p) => p.status === "handed_over" || (!over(p.status) && !dead(p))) &&
     !receipts.some((r) => r.freightMillimes > 0)
       ? order.totalMillimes
       : 0;
