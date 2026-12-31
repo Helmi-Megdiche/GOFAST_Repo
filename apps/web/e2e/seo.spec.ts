@@ -10,6 +10,7 @@ const PRIVATE = [
   "/mot-de-passe",
   "/connexion",
   "/inscription",
+  "/rejoindre",
   "/google-telephone",
   "/dev",
   "/pro",

@@ -28,23 +28,30 @@ const err = (status: number, fields: { name: string; reason: string }[] = []) =>
 
 const member = (over: Row = {}): Row => ({
   account_id: ADMIN_ID,
+  status: "member",
   name: "Nour Hamdi",
   phone: "+21620000011",
   email: "nour.h@example.tn",
   role: "admin",
   password_set: true,
   joined_at: "2026-10-01T09:00:00Z",
+  expires_at: null,
   ...over,
 });
 const OTHER = member({
   account_id: OTHER_ID,
+  status: "invited",
   name: "Malek Romdhani",
   phone: "+21620000012",
   email: null,
   role: "user",
   password_set: false,
   joined_at: "2026-11-02T09:00:00Z",
+  expires_at: "2026-11-09T09:00:00Z",
 });
+/** The invited person, once they accepted. */
+const asMember = (row: Row) =>
+  Object.assign(row, { status: "member", password_set: true, expires_at: null });
 const POINT = {
   id: uuid(501),
   label: "Dépôt Lac",
@@ -171,8 +178,10 @@ async function fakeApi(page: Page, opts: { role?: "admin" | "user"; points?: Row
       const row = member({
         ...(body as Row),
         account_id: uuid(13),
+        status: "invited",
         password_set: false,
         joined_at: "2026-12-21T09:00:00Z",
+        expires_at: "2026-12-28T09:00:00Z",
       });
       state.members.push(row);
       return { status: 201, body: row };
@@ -203,8 +212,8 @@ async function fakeApi(page: Page, opts: { role?: "admin" | "user"; points?: Row
       if (at < 0) return { status: 404, body: err(404) };
       if (method === "DELETE") {
         const [gone] = list.splice(at, 1);
-        // A person who never used the account is erased: nothing brings them back.
-        if (team && gone && gone.password_set !== false) state.removed.push(gone);
+        // An invitation is canceled: nothing brings it back.
+        if (team && gone && gone.status === "member") state.removed.push(gone);
         return { status: 204 };
       }
       list[at] = { ...list[at], ...(body as Row) };
@@ -245,8 +254,10 @@ test("PRO-01: the team comes from the API, with the phone, the role and the pend
   await openTeam(page);
   await expect(row(page, "Nour Hamdi")).toContainText("Administrateur");
   await expect(row(page, "Malek Romdhani")).toContainText("Utilisateur");
-  await expect(row(page, "Malek Romdhani")).toContainText("Invitation en attente");
-  await expect(row(page, "Nour Hamdi")).not.toContainText("Invitation en attente");
+  await expect(row(page, "Malek Romdhani")).toContainText("Invitation envoyée");
+  await expect(row(page, "Malek Romdhani")).toContainText("Valable jusqu'au 9 novembre 2026");
+  await expect(row(page, "Nour Hamdi")).not.toContainText("Invitation envoyée");
+  await expect(row(page, "Nour Hamdi")).not.toContainText("Valable");
   await expect(main(page).locator('[dir="ltr"]', { hasText: "+216 20 000 012" })).toBeVisible();
   await expect(main(page).getByText("Mock Fixture Member")).toHaveCount(0);
   for (const name of ["Points d'enlèvement", "Équipe"]) {
@@ -254,13 +265,13 @@ test("PRO-01: the team comes from the API, with the phone, the role and the pend
   }
 });
 
-test("PRO-01: invite, taken phone, then the same content keeps its key (R101, R202)", async ({
+test("PRO-01: invite, a phone already in the team, then the same content keeps its key (R101, R202)", async ({
   page,
 }) => {
   const api = await fakeApi(page);
   await openTeam(page);
   await main(page).getByRole("button", { name: "Inviter" }).click();
-  await main(page).getByRole("button", { name: "Ajouter à l'équipe" }).click();
+  await main(page).getByRole("button", { name: "Envoyer l'invitation" }).click();
   await expect(main(page).getByRole("textbox", { name: "Nom", exact: true })).toBeFocused();
   await main(page).getByRole("textbox", { name: "Nom", exact: true }).fill("Amel Ben Ali");
   await main(page).getByRole("textbox", { name: "Téléphone", exact: true }).fill("+216 20 000 013");
@@ -269,15 +280,15 @@ test("PRO-01: invite, taken phone, then the same content keeps its key (R101, R2
     status: 422,
     body: err(422, [{ name: "phone", reason: "phoneTaken" }]),
   });
-  await main(page).getByRole("button", { name: "Ajouter à l'équipe" }).click();
-  await expect(main(page).getByText("Un compte existe déjà avec ce numéro.")).toBeVisible();
+  await main(page).getByRole("button", { name: "Envoyer l'invitation" }).click();
+  await expect(main(page).getByText("Cette personne fait déjà partie de l'équipe.")).toBeVisible();
   await expect(main(page).getByText("SERVER TEXT")).toHaveCount(0);
 
   api.plan("POST /v1/me/team", { status: 500, body: err(500) });
-  await main(page).getByRole("button", { name: "Ajouter à l'équipe" }).click();
+  await main(page).getByRole("button", { name: "Envoyer l'invitation" }).click();
   await expect(main(page).getByText("L'enregistrement a échoué.")).toBeVisible();
-  await main(page).getByRole("button", { name: "Ajouter à l'équipe" }).click();
-  await expect(row(page, "Amel Ben Ali")).toContainText("Invitation en attente");
+  await main(page).getByRole("button", { name: "Envoyer l'invitation" }).click();
+  await expect(row(page, "Amel Ben Ali")).toContainText("Invitation envoyée");
 
   const posts = api.calls("POST", "/v1/me/team");
   expect(posts.map((c) => c.body)).toEqual(
@@ -287,23 +298,19 @@ test("PRO-01: invite, taken phone, then the same content keeps its key (R101, R2
   expect(new Set(posts.map((c) => c.key)).size).toBe(1);
 });
 
-test("PRO-01: a taken e-mail shows on the e-mail field", async ({ page }) => {
+test("SEC2 PRO-01: a phone with a live invitation is said on the phone field", async ({ page }) => {
   const api = await fakeApi(page);
   await openTeam(page);
   await main(page).getByRole("button", { name: "Inviter" }).click();
   await main(page).getByRole("textbox", { name: "Nom", exact: true }).fill("Amel");
-  await main(page).getByRole("textbox", { name: "Téléphone", exact: true }).fill("+216 20 000 013");
-  await main(page).getByRole("textbox", { name: "E-mail (facultatif)" }).fill("a@example.tn");
+  await main(page).getByRole("textbox", { name: "Téléphone", exact: true }).fill("+216 20 000 012");
   api.plan("POST /v1/me/team", {
     status: 422,
-    body: err(422, [{ name: "email", reason: "emailTaken" }]),
+    body: err(422, [{ name: "phone", reason: "alreadyInvited" }]),
   });
-  await main(page).getByRole("button", { name: "Ajouter à l'équipe" }).click();
-  await expect(main(page).getByRole("textbox", { name: "E-mail (facultatif)" })).toHaveAttribute(
-    "aria-invalid",
-    "true",
-  );
-  await expect(main(page).getByText("Un compte existe déjà avec cette adresse")).toBeVisible();
+  await main(page).getByRole("button", { name: "Envoyer l'invitation" }).click();
+  await expect(main(page).getByRole("textbox", { name: "Téléphone", exact: true })).toBeFocused();
+  await expect(main(page).getByText("Ce numéro a déjà une invitation en cours.")).toBeVisible();
 });
 
 test("PRO-01: too many invites is an inline message; the form stays filled", async ({ page }) => {
@@ -313,7 +320,7 @@ test("PRO-01: too many invites is an inline message; the form stays filled", asy
   await main(page).getByRole("textbox", { name: "Nom", exact: true }).fill("Amel Ben Ali");
   await main(page).getByRole("textbox", { name: "Téléphone", exact: true }).fill("+216 20 000 013");
   api.plan("POST /v1/me/team", { status: 429, body: apiError(429) });
-  await main(page).getByRole("button", { name: "Ajouter à l'équipe" }).click();
+  await main(page).getByRole("button", { name: "Envoyer l'invitation" }).click();
   await expect(content(page).getByRole("alert")).toHaveText(
     "Trop d'invitations en peu de temps. Réessayez plus tard.",
   );
@@ -339,7 +346,7 @@ test("R101 RV-33: removing oneself signs out even when DELETE /v1/sessions fails
 
 test("EX12 PRO-01: a removed person is invited again and comes back", async ({ page }) => {
   const api = await fakeApi(page);
-  api.state.members[1]!.password_set = true;
+  asMember(api.state.members[1]!);
   await openTeam(page);
   await main(page).getByRole("button", { name: "Retirer Malek Romdhani" }).click();
   await dialog(page).getByRole("button", { name: "Oui, retirer" }).click();
@@ -347,27 +354,30 @@ test("EX12 PRO-01: a removed person is invited again and comes back", async ({ p
   await main(page).getByRole("button", { name: "Inviter" }).click();
   await main(page).getByRole("textbox", { name: "Nom", exact: true }).fill("Autre Nom");
   await main(page).getByRole("textbox", { name: "Téléphone", exact: true }).fill("+216 20 000 012");
-  await main(page).getByRole("button", { name: "Ajouter à l'équipe" }).click();
+  await main(page).getByRole("button", { name: "Envoyer l'invitation" }).click();
   await expect(row(page, "Malek Romdhani")).toBeVisible();
   await expect(row(page, "Autre Nom")).toHaveCount(0);
 });
 
-test("EX12 PRO-01: a removed invite that was never used is made anew", async ({ page }) => {
+test("SEC2 EX12 PRO-01: a canceled invitation is made anew", async ({ page }) => {
   await fakeApi(page);
   await openTeam(page);
   await main(page).getByRole("button", { name: "Retirer Malek Romdhani" }).click();
-  await dialog(page).getByRole("button", { name: "Oui, retirer" }).click();
+  await dialog(page).getByRole("button", { name: "Oui, annuler" }).click();
+  await expect(main(page).getByRole("status")).toHaveText("Invitation annulée.");
   await expect(row(page, "Malek Romdhani")).toHaveCount(0);
   await main(page).getByRole("button", { name: "Inviter" }).click();
   await main(page).getByRole("textbox", { name: "Nom", exact: true }).fill("Autre Nom");
   await main(page).getByRole("textbox", { name: "Téléphone", exact: true }).fill("+216 20 000 012");
-  await main(page).getByRole("button", { name: "Ajouter à l'équipe" }).click();
+  await main(page).getByRole("button", { name: "Envoyer l'invitation" }).click();
+  await expect(main(page).getByRole("status")).toHaveText("Invitation envoyée.");
   await expect(row(page, "Autre Nom")).toBeVisible();
   await expect(row(page, "Malek Romdhani")).toHaveCount(0);
 });
 
 test("EX12: role change and removal; the last admin is refused inline", async ({ page }) => {
   const api = await fakeApi(page);
+  asMember(api.state.members[1]!);
   await openTeam(page);
 
   await main(page).getByRole("button", { name: "Gérer Nour Hamdi" }).click();
@@ -433,6 +443,7 @@ test("EX12 H5: a 403 on a team write (demoted elsewhere) takes the team off the 
   page,
 }) => {
   const api = await fakeApi(page);
+  asMember(api.state.members[1]!);
   await openTeam(page);
   api.plan(`DELETE /v1/me/team/${OTHER_ID}`, { status: 403, body: err(403) });
   api.state.role = "user";

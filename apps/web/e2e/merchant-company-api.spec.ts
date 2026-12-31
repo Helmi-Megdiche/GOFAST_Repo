@@ -40,12 +40,14 @@ const contract = (status: "draft" | "approved"): S["Contract"] => ({
 
 const member = (n: number): S["TeamMember"] => ({
   account_id: uuid(100 + n),
+  status: "member",
   name: `Membre ${n}`,
   phone: `+2162000001${n}`,
   email: null,
   role: n === 1 ? "admin" : "user",
   password_set: true,
   joined_at: "2026-01-01T09:00:00Z",
+  expires_at: null,
 });
 const point = {
   id: uuid(201),

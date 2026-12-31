@@ -31,11 +31,12 @@ test("PRO-01: an admin invites, changes a role and removes; the removed person i
   await main(page).getByRole("button", { name: "Inviter" }).click();
   await main(page).getByRole("textbox", { name: "Nom", exact: true }).fill("Malek R.");
   await main(page).getByRole("textbox", { name: "Téléphone", exact: true }).fill(USER);
-  await main(page).getByRole("button", { name: "Ajouter à l'équipe" }).click();
-  await expect(main(page).getByText("Un compte existe déjà avec ce numéro.")).toBeVisible();
+  await main(page).getByRole("button", { name: "Envoyer l'invitation" }).click();
+  await expect(main(page).getByText("Cette personne fait déjà partie de l'équipe.")).toBeVisible();
   await main(page).getByRole("textbox", { name: "Téléphone", exact: true }).fill("+216 20 111 222");
-  await main(page).getByRole("button", { name: "Ajouter à l'équipe" }).click();
-  await expect(row(page, "Malek R.")).toContainText("Invitation en attente");
+  await main(page).getByRole("button", { name: "Envoyer l'invitation" }).click();
+  await expect(row(page, "Malek R.")).toContainText("Invitation envoyée");
+  await expect(row(page, "Malek R.")).toContainText("Valable jusqu'au");
 
   await main(page).getByRole("button", { name: "Gérer Walid H." }).click();
   await main(page).getByRole("combobox", { name: "Rôle" }).selectOption("admin");

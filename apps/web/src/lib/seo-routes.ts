@@ -57,6 +57,7 @@ export const PRIVATE_PREFIXES = [
   "/mot-de-passe",
   "/connexion",
   "/inscription",
+  "/rejoindre",
   "/google-telephone",
   "/shopify",
   "/dev",

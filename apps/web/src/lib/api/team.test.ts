@@ -18,12 +18,14 @@ const ID = "0b6f7f0e-1111-4222-8333-444455550001";
 
 const member = {
   account_id: ID,
+  status: "invited",
   name: "Malek R.",
   phone: "+21620111222",
   email: "malek@example.tn",
   role: "user",
   password_set: false,
   joined_at: "2026-12-01T10:00:00Z",
+  expires_at: "2026-12-08T10:00:00Z",
 };
 const point = {
   id: ID,
@@ -70,12 +72,13 @@ describe("team", () => {
     expect(await port.listMembers(SESSION)).toEqual([
       {
         accountId: ID,
+        status: "invited",
         name: "Malek R.",
         phone: "+21620111222",
         email: "malek@example.tn",
         role: "user",
-        passwordSet: false,
         joinedAt: "2026-12-01T10:00:00Z",
+        expiresAt: "2026-12-08T10:00:00Z",
       },
     ]);
     expect(calls).toMatchObject([{ method: "GET", path: "/v1/me/team", cache: "no-store" }]);
@@ -88,20 +91,14 @@ describe("team", () => {
     expect(JSON.parse(calls[0]!.body)).toEqual(INVITE);
   });
 
-  it("PRO-01 R101: 422 gives the taken fields; 409 KEY_REUSED is keyReused", async () => {
-    const taken = setup(() =>
-      json(
-        422,
-        err("RULE_REFUSED", [
-          { name: "phone", reason: "phoneTaken" },
-          { name: "email", reason: "emailTaken" },
-        ]),
-      ),
-    );
-    expect(await taken.port.inviteMember(SESSION, INVITE, ID)).toEqual({
-      status: "taken",
-      fields: ["phone", "email"],
-    });
+  it("SEC2 PRO-01 R101: 422 says a member or a live invitation; 409 KEY_REUSED is keyReused", async () => {
+    for (const [reason, status] of [
+      ["phoneTaken", "taken"],
+      ["alreadyInvited", "alreadyInvited"],
+    ] as const) {
+      const refused = setup(() => json(422, err("RULE_REFUSED", [{ name: "phone", reason }])));
+      expect(await refused.port.inviteMember(SESSION, INVITE, ID)).toEqual({ status });
+    }
     const reused = setup(() => json(409, err("KEY_REUSED")));
     expect(await reused.port.inviteMember(SESSION, INVITE, ID)).toEqual({ status: "keyReused" });
   });

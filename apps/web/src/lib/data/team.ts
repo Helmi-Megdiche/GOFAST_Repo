@@ -1,18 +1,22 @@
-import { normalizePhone, type Pin } from "@fastgo/domain";
+import { PASSWORD_MIN_LENGTH, normalizePhone, type Pin } from "@fastgo/domain";
 import {
   allTeamRows,
-  findByEmail,
+  findById,
   findByPhone,
+  findTeamMemberByPhone,
   isClosedSession,
   saveTeamRow,
+  sessionForMember,
   teamMember,
   type TeamRow,
 } from "./accounts";
 import { revokeKeysCreatedBy } from "./api-keys";
 import { nextPin, type SavedAddress } from "./address-book";
 import { FIXTURE_PICKUP_POINTS } from "./fixtures/pickup-points";
-import { readTable, writeRow } from "./mock-db";
-import type { Session } from "./session";
+import { readTable, removeRow, writeRow } from "./mock-db";
+import { consumeVerification, isTargetVerified } from "./otp";
+import type { AcceptInvitationInput, AcceptInvitationResult, OpenInvitationsResult } from "./ports";
+import { setSession, type Session } from "./session";
 
 /**
  * The mock of the merchant team and pickup points (MER6, PRO-01, PRO-03, EX12): the refusals of
@@ -22,15 +26,17 @@ import type { Session } from "./session";
 export type TeamRole = "admin" | "user";
 
 export type TeamMember = {
-  /** The person's own account: what `Session.userId` holds for them. */
+  /** The person's own account: what `Session.userId` holds for them. For an invitation, its own id. */
   accountId: string;
+  /** SEC2 (PRO-01): "invited" until the person accepts; an invitation is no account. */
+  status: "member" | "invited";
   name: string | null;
   phone: string;
   email: string | null;
   role: TeamRole;
-  /** False while an invited person has not chosen a password. */
-  passwordSet: boolean;
   joinedAt: string;
+  /** ISO time an invitation ends; null for a member. */
+  expiresAt: string | null;
 };
 
 export type TeamInvite = { name: string; phone: string; email: string | null; role: TeamRole };
@@ -51,8 +57,10 @@ export type MerchantResult<T> =
   | { status: "closed" }
   /** 409: the company keeps at least one admin. */
   | { status: "lastAdmin" }
-  /** 422: the phone or the e-mail already has an account (R101). */
-  | { status: "taken"; fields: ("phone" | "email")[] }
+  /** 422: the phone is a member's of this company. */
+  | { status: "taken" }
+  /** 422: this company already invited this phone (SEC2). */
+  | { status: "alreadyInvited" }
   /** 429: the company sent too many invites in the last hour. */
   | { status: "tooMany" }
   /** 409: the idempotency key was used with another content. */
@@ -73,19 +81,55 @@ export function currentMember(session: Session): TeamRow | null {
 
 const toMember = (row: TeamRow): TeamMember => ({
   accountId: row.userId,
+  status: "member",
   name: row.name,
   phone: row.phone,
   email: row.email,
   role: row.role,
-  passwordSet: row.passwordSet,
   joinedAt: row.joinedAt,
+  expiresAt: null,
+});
+
+/** SEC2 (PRO-01): what a company sent, until the person accepts. No account and no phone taken. */
+type InvitationRow = {
+  id: string;
+  accountId: string;
+  name: string;
+  phone: string;
+  email: string | null;
+  role: TeamRole;
+  invitedAt: string;
+  expiresAt: string;
+};
+const INVITATIONS = "fg.mock.teamInvitations";
+const INVITATION_DAYS = 7;
+
+const liveInvitations = (): InvitationRow[] =>
+  Object.values(readTable<InvitationRow>(INVITATIONS))
+    .filter((row) => Date.parse(row.expiresAt) > Date.now())
+    .sort((a, b) => a.invitedAt.localeCompare(b.invitedAt));
+
+const toInvited = (row: InvitationRow): TeamMember => ({
+  accountId: row.id,
+  status: "invited",
+  name: row.name,
+  phone: row.phone,
+  email: row.email,
+  role: row.role,
+  joinedAt: row.invitedAt,
+  expiresAt: row.expiresAt,
 });
 
 const members = (accountId: string) =>
   allTeamRows().filter((row) => row.accountId === accountId && !row.removed);
 
 export function listTeam(session: Session): TeamMember[] {
-  return members(session.accountId).map(toMember);
+  return [
+    ...members(session.accountId).map(toMember),
+    ...liveInvitations()
+      .filter((row) => row.accountId === session.accountId)
+      .map(toInvited),
+  ];
 }
 
 const forbidden = { status: "forbidden" } as const;
@@ -109,26 +153,83 @@ export function inviteMember(session: Session, input: TeamInvite): MerchantResul
     saveTeamRow(back);
     return { status: "ok", value: toMember(back) };
   }
-  const taken: ("phone" | "email")[] = [];
-  if (findByPhone(phone) || rows.some((row) => row.phone === phone)) taken.push("phone");
-  if (email && (findByEmail(email) || rows.some((row) => row.email?.toLowerCase() === email))) {
-    taken.push("email");
+  // The only refusals are about the company's own list: a phone with an account elsewhere is answered like any other.
+  if (rows.some((row) => row.accountId === session.accountId && row.phone === phone)) {
+    return { status: "taken" };
   }
-  if (taken.length > 0) return { status: "taken", fields: taken };
-  const row: TeamRow = {
-    userId: `usr-${crypto.randomUUID()}`,
+  if (liveInvitations().some((row) => row.accountId === session.accountId && row.phone === phone)) {
+    return { status: "alreadyInvited" };
+  }
+  const row: InvitationRow = {
+    id: `inv-${crypto.randomUUID()}`,
     accountId: session.accountId,
     name,
     phone,
     email,
     role: input.role,
-    passwordSet: false,
+    invitedAt: new Date().toISOString(),
+    expiresAt: new Date(Date.now() + INVITATION_DAYS * 24 * 60 * 60_000).toISOString(),
+  };
+  writeRow(INVITATIONS, row.id, row);
+  return { status: "ok", value: toInvited(row) };
+}
+
+const phoneHasAccount = (phone: string) => !!(findByPhone(phone) ?? findTeamMemberByPhone(phone));
+
+/** SEC2 (PRO-01): the live invitations of a phone proved with its code. */
+export function openInvitations(rawPhone: string): OpenInvitationsResult {
+  const phone = normalizePhone(rawPhone);
+  if (!phone || !isTargetVerified({ channel: "sms", value: phone }, "teamJoin")) {
+    return { status: "notVerified" };
+  }
+  if (phoneHasAccount(phone)) return { status: "phoneTaken" };
+  return {
+    status: "ok",
+    invitations: liveInvitations()
+      .filter((row) => row.phone === phone)
+      .map((row) => ({
+        id: row.id,
+        companyName: findById(row.accountId)?.name ?? "",
+        role: row.role,
+        expiresAt: row.expiresAt,
+      })),
+  };
+}
+
+/** SEC2 (PRO-01, R101): only now is there a person in the company. */
+export function acceptInvitation(input: AcceptInvitationInput): AcceptInvitationResult {
+  const phone = normalizePhone(input.phone);
+  const target = { channel: "sms", value: phone ?? input.phone } as const;
+  if (!phone || !isTargetVerified(target, "teamJoin")) return { status: "notVerified" };
+  if (input.password.length < PASSWORD_MIN_LENGTH) return { status: "tooShort" };
+  if (phoneHasAccount(phone)) return { status: "phoneTaken" };
+  const invitation = liveInvitations().find(
+    (row) => row.id === input.invitationId && row.phone === phone,
+  );
+  if (!invitation) return { status: "gone" };
+  const row: TeamRow = {
+    userId: `usr-${crypto.randomUUID()}`,
+    accountId: invitation.accountId,
+    name: invitation.name,
+    phone,
+    email: invitation.email,
+    role: invitation.role,
+    passwordSet: true,
     joinedAt: new Date().toISOString(),
     removed: false,
   };
+  const session = sessionForMember(row);
+  if (!session) return { status: "gone" };
   saveTeamRow(row);
-  return { status: "ok", value: toMember(row) };
+  removeRow(INVITATIONS, invitation.id);
+  consumeVerification(target, "teamJoin");
+  setSession(session);
+  return { status: "created", session };
 }
+
+/** This company's live invitation: null for a member's id, or another company's. */
+const invitationOf = (session: Session, id: string) =>
+  liveInvitations().find((row) => row.accountId === session.accountId && row.id === id) ?? null;
 
 const isLastAdmin = (row: TeamRow) =>
   row.role === "admin" &&
@@ -140,6 +241,11 @@ export function changeMemberRole(
   role: TeamRole,
 ): MerchantResult<TeamMember> {
   if (!isAdmin(session)) return forbidden;
+  const invitation = invitationOf(session, id);
+  if (invitation) {
+    writeRow<InvitationRow>(INVITATIONS, id, { ...invitation, role });
+    return { status: "ok", value: toInvited({ ...invitation, role }) };
+  }
   const row = teamMember(session.accountId, id);
   if (!row) return notFound;
   if (role !== "admin" && isLastAdmin(row)) return { status: "lastAdmin" };
@@ -150,6 +256,10 @@ export function changeMemberRole(
 
 export function removeTeamMember(session: Session, id: string): MerchantResult<null> {
   if (!isAdmin(session)) return forbidden;
+  if (invitationOf(session, id)) {
+    removeRow(INVITATIONS, id);
+    return { status: "ok", value: null };
+  }
   const row = allTeamRows().find(
     (other) => other.accountId === session.accountId && other.userId === id,
   );

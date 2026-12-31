@@ -424,8 +424,8 @@ export interface PricingPort {
   quote(ask: QuoteAsk, at: number): Promise<QuoteAnswer>;
 }
 
-/** The code purposes of the auth port: sign-up, password reset and the order code. */
-export type AuthPurpose = "signUp" | "reset" | "order" | "googlePhone" | "appSignIn";
+/** The code purposes of the auth port: sign-up, password reset, the order code, joining a company... */
+export type AuthPurpose = "signUp" | "reset" | "order" | "googlePhone" | "appSignIn" | "teamJoin";
 
 /** One wait for every 429 (countdown message): retryAt is an ISO time. */
 export type AuthWait = { status: "wait"; retryAt: string };
@@ -464,6 +464,40 @@ export type SignUpResult =
   | { status: "notVerified" }
   /** 400 on the tax number or the billing address: no account. */
   | { status: "companyRefused" }
+  | AuthWait
+  | AuthUnavailable;
+
+/** SEC2 (PRO-01): a company that invited the phone just proved. */
+export type TeamInvitation = {
+  id: string;
+  companyName: string;
+  role: TeamRole;
+  /** ISO time. */
+  expiresAt: string;
+};
+
+export type OpenInvitationsResult =
+  | { status: "ok"; invitations: TeamInvitation[] }
+  /** R101: the phone has an account; it joins nothing. */
+  | { status: "phoneTaken" }
+  | { status: "notVerified" }
+  | AuthWait
+  | AuthUnavailable;
+
+export type AcceptInvitationInput = {
+  invitationId: string;
+  phone: string;
+  password: string;
+  locale: Locale;
+};
+
+export type AcceptInvitationResult =
+  | { status: "created"; session: Session }
+  /** Canceled, expired or already accepted. */
+  | { status: "gone" }
+  | { status: "phoneTaken" }
+  | { status: "tooShort" }
+  | { status: "notVerified" }
   | AuthWait
   | AuthUnavailable;
 
@@ -555,6 +589,13 @@ export interface AuthPort {
   /** `checkId` is the proof from verifyCode (api); undefined on mock. */
   signUp(input: SignUpInput, checkId: string | undefined): Promise<SignUpResult>;
   resetPassword(phone: string, checkId: string | undefined, password: string): Promise<ResetResult>;
+  /** SEC2 (PRO-01): the live invitations of the phone proved with purpose `teamJoin`. Spends nothing. */
+  openTeamInvitations(phone: string, checkId: string | undefined): Promise<OpenInvitationsResult>;
+  /** SEC2 (PRO-01, R101): makes the person's account in the company that invited them, and signs them in. */
+  acceptTeamInvitation(
+    input: AcceptInvitationInput,
+    checkId: string | undefined,
+  ): Promise<AcceptInvitationResult>;
   /** Api only (ESP-09): the Google ID token for a session. The mock never calls it: its chooser is separate. */
   googleSession(input: GoogleSessionInput): Promise<GoogleSessionResult>;
   /**

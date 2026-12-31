@@ -8,12 +8,14 @@ import { mockCompany, mockContract, saveMockCompany } from "./company";
 import { AuthRequiredError } from "../api/errors";
 import { requireMoneyReader } from "./company-money";
 import {
+  acceptInvitation,
   archivePickupPoint,
   changeMemberRole,
   currentMember,
   inviteMember,
   listPickupPoints,
   listTeam,
+  openInvitations,
   removeTeamMember,
   savePickupPoint,
   setDefaultPickupPoint,
@@ -237,6 +239,8 @@ export function createMockAuth(): AuthPort {
       setSession(session);
       return { status: "created", session };
     },
+    openTeamInvitations: async (phone) => openInvitations(phone),
+    acceptTeamInvitation: async (input) => acceptInvitation(input),
     resetPassword: (phone, _checkId, password) => setNewPassword(phone, password),
     async signOut() {
       signOut();
