@@ -7,11 +7,15 @@ export const CSV_BOM = "\uFEFF";
 
 /** A spreadsheet runs a cell that starts like this as a formula; spaces before the sign do not stop every one of them. */
 const FORMULA_START = /^(?:\s*[=+\-@]|[\t\r\n])/;
-/** A spreadsheet set to another separator cuts a cell at these, then may skip spaces and quotes. */
-const CELL_CUT = /[;,\t\r\n][\s"]*/g;
+/** A spreadsheet set to another separator cuts a cell at these, then may skip spaces, quotes and what shows nothing (SEC8). */
+const CELL_CUT = /[;,\t\r\n][\s"\p{Default_Ignorable_Code_Point}]*/gu;
 
-/** SEC8: some spreadsheets read the full-width and other compatibility forms of a sign as the sign. Only for the test, never what is written. */
-const plain = (text: string): string => text.normalize("NFKC");
+/**
+ * SEC8: some spreadsheets read the full-width and other compatibility forms of a sign as the sign, and may read over the characters that
+ * show nothing (zero-width, direction controls). Only for the test, never what is written.
+ */
+const plain = (text: string): string =>
+  text.normalize("NFKC").replace(/\p{Default_Ignorable_Code_Point}/gu, "");
 
 /** One text field: guarded against formulas, then quoted when it holds `;`, a quote, a tab, CR or LF (inner quotes doubled). */
 export function csvCell(value: string): string {

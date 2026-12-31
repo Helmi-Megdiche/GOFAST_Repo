@@ -56,6 +56,20 @@ describe("SEC8 csvCell: the other forms of = + - @", () => {
     expect(csvCell(`${start}１２`)).toBe(`"'${start}１２"`);
   });
 
+  it.each(["\u200b", "\u2060", "\u200e", "\u202e", "\u2066", "\u061c", "\ufeff", " \u200b "])(
+    "SEC8: a sign behind %j, which shows nothing, is guarded",
+    (hidden) => {
+      for (const sign of ["=", "+", "-", "@", "＝"]) {
+        expect(csvCell(`${hidden}${sign}1`)).toBe(`'${hidden}${sign}1`);
+        expect(csvCell(`vu,${hidden}${sign}1`)).toBe(`vu,${hidden}'${sign}1`);
+      }
+      // A tab counts at the very start only, as without the hidden character.
+      if (hidden.trim() === hidden || hidden === "\ufeff")
+        expect(csvCell(`${hidden}\tx`)).toBe(`"'${hidden}\tx"`);
+      expect(csvCell(`${hidden}abc, ${hidden}d=e`)).toBe(`${hidden}abc, ${hidden}d=e`);
+    },
+  );
+
   it("SEC8: other compatibility characters are neither guarded nor rewritten", () => {
     for (const v of ["１２ rue", "ﬁche", "№ 5", "ﷺ", "½ kg", "ﻣﺤﻤﺪ", "é".normalize("NFD")])
       expect(csvCell(v)).toBe(v);
