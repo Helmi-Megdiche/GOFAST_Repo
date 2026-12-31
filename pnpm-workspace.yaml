@@ -8,3 +8,6 @@ allowBuilds:
   ssh2: false
   "@parcel/watcher": false
   "@swc/core": false
+# SEC7: @redocly/openapi-core (under openapi-typescript, a build tool) pins js-yaml 4.3.2 exactly. Drop the line when it asks for 4.3.3 or later.
+overrides:
+  "js-yaml@4.3.2": 4.3.3

@@ -22,16 +22,23 @@ command -v python3 >/dev/null && command -v curl >/dev/null || { echo "need pyth
 
 # --- the Caddy binary --------------------------------------------------------------------------------------------
 if [ -z "${CADDY_BIN:-}" ]; then
-  # Versions come from the Dockerfile (one place): ARG XCADDY_VERSION, CADDY_VERSION, CORAZA_CADDY_VERSION.
+  # Versions come from the Dockerfile (one place): ARG XCADDY_VERSION, CADDY_VERSION, CORAZA_CADDY_VERSION, GO_NET_VERSION, GO_COMPRESS_VERSION.
   arg() { sed -n "s/^ARG $1=//p" "$DOCKERFILE" | head -n 1; }
-  XV=$(arg XCADDY_VERSION); CV=$(arg CADDY_VERSION); ZV=$(arg CORAZA_CADDY_VERSION)
-  [ -n "$XV" ] && [ -n "$CV" ] && [ -n "$ZV" ] || { echo "cannot read the versions from $DOCKERFILE"; exit 1; }
+  XV=$(arg XCADDY_VERSION); CV=$(arg CADDY_VERSION); ZV=$(arg CORAZA_CADDY_VERSION); NV=$(arg GO_NET_VERSION); PV=$(arg GO_COMPRESS_VERSION)
+  [ -n "$XV" ] && [ -n "$CV" ] && [ -n "$ZV" ] && [ -n "$NV" ] && [ -n "$PV" ] || { echo "cannot read the versions from $DOCKERFILE"; exit 1; }
   command -v go >/dev/null || { echo "no CADDY_BIN and no go on PATH"; exit 1; }
   export GOBIN="$tmp/gobin"
   go install "github.com/caddyserver/xcaddy/cmd/xcaddy@$XV" > "$tmp/xcaddy-install.log" 2>&1 || { cat "$tmp/xcaddy-install.log"; echo "xcaddy install failed"; exit 1; }
-  "$tmp/gobin/xcaddy" build "$CV" --with "github.com/corazawaf/coraza-caddy/v2@$ZV" --output "$tmp/caddy" > "$tmp/xcaddy-build.log" 2>&1 || { tail -n 20 "$tmp/xcaddy-build.log"; echo "xcaddy build failed"; exit 1; }
+  "$tmp/gobin/xcaddy" build "$CV" --with "github.com/corazawaf/coraza-caddy/v2@$ZV" \
+    --with "golang.org/x/net/http2@$NV" --with "github.com/klauspost/compress@$PV" --output "$tmp/caddy" > "$tmp/xcaddy-build.log" 2>&1 || { tail -n 20 "$tmp/xcaddy-build.log"; echo "xcaddy build failed"; exit 1; }
   CADDY_BIN="$tmp/caddy"
 fi
+
+# SEC7: the driver image builds its own plain Caddy, from the same versions.
+for a in CADDY_VERSION GO_NET_VERSION GO_COMPRESS_VERSION; do
+  v=$(sed -n "s/^ARG $a=//p" "$DOCKERFILE"); w=$(sed -n "s/^ARG $a=//p" "$HERE/../docker/driver.Dockerfile")
+  { [ -n "$v" ] && [ "$v" = "$w" ]; } && ok "SEC7: $a is the same in caddy.Dockerfile and driver.Dockerfile" || bad "SEC7: $a is '$v' in caddy.Dockerfile, '$w' in driver.Dockerfile"
+done
 
 # five different free ports (all sockets are held until all numbers are known): sets PORT (website), DPORT (driver), BPORT (back office, tunnel),
 # VPORT (back office, VPN) and ADM. The stubs already listen on their own ports by then, so they are never one of them (#505).
@@ -810,6 +817,18 @@ for ENGINE in On Off; do
     no_entry "/v1/live with a cookie only" "$(D /v1/live)" "${UP[@]}" "${ORIGIN[@]}" -H 'Cookie: session_token=fake-cookie-456'
     for p in '/v1/driver/session/../../orders' '/v1/orders/../driver/session' '/v1/driver/session/%2e%2e/%2e%2e/orders' '/v1/driver%2f..%2forders' '/v1//driver/session'; do
       no_entry "the path $p" "$(D "$p")" "${B[@]}"
+    done
+    # SEC6: a doubled slash opens no other route. On a route whose secret is hidden from the WAF Caddy writes the path again, with single
+    # slashes: the api gets the route the wall read. Everywhere else the path stays as sent, and the wall refuses it.
+    for p in "//v1/driver/devices/$ID" "/v1//driver/devices/$ID"; do
+      r=$(curl -s --path-as-is -D - -o /dev/null --max-time 5 "$(D "$p")" | tr -d '\r' | awk -F': ' 'NR==1{split($0,a," "); c=a[2]} tolower($1)=="x-stub-path"{q=$2} END{print c, q}')
+      [ "$r" = "200 /v1/driver/devices/$ID" ] && ok "$STATE: SEC6: ${p%"$ID"}<id> reaches the api as the device route" || bad "$STATE: SEC6: ${p%"$ID"}<id>: $r"
+      no_entry "SEC6: ${p%"$ID"}<id> with a bearer" "$(D "$p")" "${B[@]}"
+      no_entry "SEC6: ${p%"$ID"}<id> from a browser" "$(D "$p")" -H 'Sec-Fetch-Site: none'
+    done
+    for p in // //v1/orders //v1/health //v1/missions //v1/driver/session; do
+      no_entry "SEC6: $p, no token" "$(D "$p")"
+      no_entry "SEC6: $p with a bearer" "$(D "$p")" "${B[@]}"
     done
     hdr=$(curl -s -D - -o /dev/null "$(D /v1/orders)" "${B[@]}" | tr -d '\r')
     { [[ "$hdr" == "HTTP/1.1 401"* ]] && grep -qi '^www-authenticate: *basic' <<< "$hdr" && grep -qix 'x-robots-tag: noindex, nofollow' <<< "$hdr"; } &&
