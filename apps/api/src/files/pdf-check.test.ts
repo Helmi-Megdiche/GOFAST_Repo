@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { PROVISIONAL } from "../provisional.ts";
 import { pdfRefused } from "./pdf-check.ts";
 
-// SEC9 (FE-05): a PDF that is encrypted, or carries a script or launch action, is refused at upload; honest papers are not.
+// SEC9 (FE-05): a PDF that is encrypted, carries a script or launch action, or declares an XFA form is refused at upload; honest papers are not.
 
 const MB = 1024 * 1024;
 const limits = PROVISIONAL.pdfCheck;
@@ -119,26 +119,21 @@ describe("SEC9 a PDF that is refused", () => {
   });
 });
 
-describe("SEC9 a form template (XFA) with a script", () => {
-  const template = (inside: string) =>
-    `<template xmlns="http://www.xfa.org/schema/xfa-template/3.3/"><field>${inside}</field></template>`;
-  const both = (xml: Part) => [
-    pdf(flate("", xml)),
-    pdf(stream("", typeof xml === "string" ? Buffer.from(xml) : xml)),
-  ];
-
+describe("SEC9 a PDF that declares an XFA form", () => {
   it.each([
-    ["its element", template('<event><script contentType="application/x-javascript">1</script>')],
-    ["with a prefix", template("<t:script>1</t:script>")],
-    ["after an open parenthesis", template("(<script\n>1</script>")],
-    ["in two bytes a letter", Buffer.from(template("<t:script>1</t:script>"), "utf16le")],
-  ])("SEC9: %s is refused, compressed or not", async (_, xml) => {
-    for (const bytes of both(xml)) expect(await refused(bytes)).toBe(true);
+    ["with its parts", "<</Fields[]/XFA[(template)7 0 R]>>"],
+    ["in one stream, after a reference", "<</DR 5 0 R/XFA 7 0 R>>"],
+    ["after a number", "<</SigFlags 3/XFA 7 0 R>>"],
+    ["in hex spelling", "<</Fields[]/#58F#41 7 0 R>>"],
+    ["after a comment of any bytes", "<<%\x80\x81\n/XFA 7 0 R>>"],
+  ])("SEC9: %s is refused, in plain bytes and in an object stream", async (_, form) => {
+    expect(await refused(pdf(object(form)))).toBe(true);
+    expect(await refused(pdf(packed(form)))).toBe(true);
   });
 
-  it("SEC9: a template without a script is accepted", async () => {
-    const xml = template("<caption>script :script </caption><scripts/><description>");
-    for (const bytes of both(xml)) expect(await refused(bytes)).toBe(false);
+  it("SEC9: another name that starts the same way, and a page that shows the word, are accepted", async () => {
+    expect(await refused(pdf(object("<</XFAB 1>>"), packed("<</XFAB 1>>")))).toBe(false);
+    expect(await refused(pdf(flate("", "BT (/XFA <script>) Tj ET")))).toBe(false);
   });
 });
 

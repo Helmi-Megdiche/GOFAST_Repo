@@ -324,7 +324,7 @@ export const PROVISIONAL = {
   driverApplicationMaxStoredBytes: MAX_DRIVER_APPLICATION_BYTES,
   /**
    * SEC9 (FE-05), PROVISIONAL (cahier silent): a PDF sent by somebody (driver application, claim, contact form, payment proof, documents
-   * library) is refused like a wrong type when it is encrypted, carries a script or launch action, or a form template (XFA) with a script
+   * library) is refused like a wrong type when it is encrypted, carries a script or launch action, or declares an XFA form
    * (`files/pdf-check.ts`). Streams of another kind than objects under a filter other than Flate are not read. Technical caps on reading
    * the compressed streams, images and fonts apart; a file past one of them is refused:
    * - `streamBytes`: one stream, inflated (a page of dense drawing is a few MB);

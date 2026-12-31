@@ -21,8 +21,8 @@ const VALUE = String.raw`(?:[${SPACE}]{0,1000}[(<%]|[${SPACE}]{1,1000}\d|[${SPAC
 const ACTION = new RegExp(`/(?:${spelled("JavaScript")}|${spelled("Launch")})${END}`, "g");
 const SCRIPT = new RegExp(`/${spelled("JS")}${VALUE}`, "g");
 const ENCRYPT = new RegExp(`/${spelled("Encrypt")}${VALUE}`, "g");
-/** The script element of a form template (XFA, which is XML), with or without a prefix, in one or two bytes a letter. */
-const ELEMENT = /[<:]\0?s\0?c\0?r\0?i\0?p\0?t\0?[\t\n\r />]/g;
+/** The key of an XFA form. A value may stand right before it (`5 0 R/XFA`), so it counts wherever it is. */
+const XFA = new RegExp(`/${spelled("XFA")}${END}`, "g");
 /** Where the data of a stream starts. */
 const STREAM = /(?<!end)stream(?=[ \t\r\n])/g;
 const DATA = /[ \t]*(?:\r\n|\n|\r)/y;
@@ -73,17 +73,6 @@ function followsText(text: string, at: number): boolean {
 const readable = (text: string, at: number) =>
   /^[\t\n\f\r -~]*$/.test(text.slice(Math.max(0, at - 8), at));
 
-/** `<script`, or `:script` when what stands before it is `<` and a prefix. */
-function isElement(text: string, at: number): boolean {
-  let i = at;
-  while (i > 0 && at - i < SLICE && text[i] !== "<") {
-    const c = text.charCodeAt(i);
-    if (c !== 0 && !isRegular(c)) return false;
-    i -= 1;
-  }
-  return text[i] === "<";
-}
-
 /** Whether `pattern` matches in `text` where `counts` says yes. */
 async function has(
   text: string,
@@ -113,11 +102,12 @@ function outsideTexts(text: string) {
   };
 }
 
-/** Whether a script or launch action stands in `text`. `page`: the texts it shows, in parentheses, are not looked at. */
+/** Whether a script or launch action, or an XFA form, stands in `text`. `page`: the texts it shows, in parentheses, are not looked at. */
 async function hasAction(text: string, rest: Rest, page = false): Promise<boolean> {
   for (const [pattern, counts] of [
     [ACTION, (at: number) => !followsText(text, at)],
     [SCRIPT, (at: number) => readable(text, at)],
+    [XFA, () => true],
   ] as const) {
     if (!page) {
       if (await has(text, pattern, rest, counts)) return true;
@@ -242,14 +232,14 @@ function dictionaryStart(text: string, at: number): number | null {
 const FLATE = new Set(["/FlateDecode", "/Fl"]);
 
 /**
- * SEC9 (FE-05), PROVISIONAL (cahier silent): whether a PDF is refused because it is encrypted, or carries a script or launch action
- * (`/JavaScript`, `/JS`, `/Launch`), in plain bytes or in a compressed stream; also when a compressed stream is damaged or larger than
- * `limits`, or a stream of objects cannot be read. An opening page, a form, an outline or a link is no reason.
+ * SEC9 (FE-05), PROVISIONAL (cahier silent): whether a PDF is refused because it is encrypted, carries a script or launch action
+ * (`/JavaScript`, `/JS`, `/Launch`) or declares an XFA form (`/XFA`), in plain bytes or in a compressed stream; also when a compressed
+ * stream is damaged or larger than `limits`, or a stream of objects cannot be read. An opening page, another form, an outline or a link is
+ * no reason.
  *
  * Not a PDF reader. Images and fonts are not inflated. In the other streams (pages, mostly) the texts shown are left out, so a page may say
- * "/JS"; a page that is not compressed, or a title, that holds the bare word "/JavaScript" or "/Launch" is refused, which is rare.
- * A form template (XFA) with a script element is refused too. A stream of another kind than objects under a filter other than Flate is not
- * read.
+ * "/JS"; a page that is not compressed, or a title, that holds the bare word "/JavaScript", "/Launch" or "/XFA" is refused, which is rare.
+ * A stream of another kind than objects under a filter other than Flate is not read.
  *
  * `limits` bounds the work and the memory. The check gives the loop back between streams and between slices of a long text. One file at a
  * time: files sent together share neither the loop nor the memory at once, the next one waits.
@@ -287,12 +277,7 @@ const inflated = (data: Buffer, max: number) =>
 async function check(bytes: Buffer, limits: PdfLimits): Promise<boolean> {
   const rest = resting();
   const text = bytes.toString("latin1");
-  if (
-    (await has(text, ENCRYPT, rest)) ||
-    (await hasAction(text, rest)) ||
-    (await has(text, ELEMENT, rest, (at) => isElement(text, at)))
-  )
-    return true;
+  if ((await has(text, ENCRYPT, rest)) || (await hasAction(text, rest))) return true;
   let left = limits.totalBytes;
   let read: number | null = null;
   for await (const word of streamWords(text, rest)) {
@@ -341,7 +326,6 @@ async function check(bytes: Buffer, limits: PdfLimits): Promise<boolean> {
     await rest();
     const out = buffer.toString("latin1");
     if (await hasAction(out, rest, dictionary !== null && !objects)) return true;
-    if (!objects && (await has(out, ELEMENT, rest, (at) => isElement(out, at)))) return true;
   }
   return false;
 }
