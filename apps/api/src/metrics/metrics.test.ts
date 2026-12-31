@@ -10,6 +10,7 @@ import {
   dbPoolGauge,
   httpDurationHook,
   liveSocketsGauge,
+  smsDayGauge,
   serveMetrics,
   workerJobMetrics,
 } from "./metrics.ts";
@@ -120,6 +121,17 @@ describe("WC8 the other series", () => {
     expect(text).toContain('gofast_db_pool_connections{state="total"} 3');
     expect(text).toContain('gofast_db_pool_connections{state="idle"} 2');
     expect(text).toContain('gofast_db_pool_connections{state="waiting"} 1');
+  });
+
+  it("SEC1: the used part of the SMS day; a database that does not answer costs that value only", async () => {
+    const registry = createRegistry();
+    let used: Promise<number> = Promise.resolve(0.52);
+    smsDayGauge(registry, () => used);
+    expect(await registry.metrics()).toContain("gofast_sms_day_used_ratio 0.52");
+    used = Promise.reject(new Error("down"));
+    const text = await registry.metrics();
+    expect(text).toContain("gofast_sms_day_used_ratio Nan");
+    expect(text).toContain("process_cpu_seconds_total");
   });
 
   it("a worker job: failing flips, the last success stays at the success", async () => {

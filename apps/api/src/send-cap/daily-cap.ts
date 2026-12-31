@@ -24,6 +24,8 @@ export type CapRules<Kind extends string> = {
   share: Record<Kind, Share>;
   /** The kinds that also have a share of their own. */
   ownShare: Partial<Record<Kind, Share>>;
+  /** The kinds that live a few minutes: they wait the shorter pause. */
+  codes: readonly Kind[];
   /** A full share of these kinds is routine: no alert for it. */
   quiet: readonly Kind[];
   /** How long nothing is tried after a failure (ms), as `PROVISIONAL.emailPause` says it. */
@@ -106,8 +108,20 @@ export class DailyCap<Kind extends string> {
     }
   }
 
+  /** The part of the day's limit already used, from 0 to 1. */
+  async used(): Promise<number> {
+    const { n } = (
+      await this.db.withWorker((tx) =>
+        tx.execute(
+          sql`select count(*) as n from ${sql.raw(this.rules.table)} where sent_at > ${this.before(DAY_MS + 60_000)}::timestamptz`,
+        ),
+      )
+    ).rows[0]!;
+    return Number(n) / this.rules.dailyLimit;
+  }
+
   private paused(kind: Kind, at: number): boolean {
-    return at < (kind === "code" ? this.codePausedUntil : this.pausedUntil);
+    return at < (this.rules.codes.includes(kind) ? this.codePausedUntil : this.pausedUntil);
   }
 
   private pause(ms: number, codesOnly = false): void {

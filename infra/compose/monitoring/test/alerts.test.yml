@@ -126,7 +126,16 @@ tests:
         }
       - { series: 'up{job="monitoring", service="loki"}', values: "0x30" }
       - { series: 'up{job="service", service="web"}', values: "0x30" }
+      - {
+          series: 'gofast_sms_day_used_ratio{job="app", service="worker"}',
+          values: "0.5x9 0.51x20",
+        }
     promql_expr_test:
+      - {
+          expr: 'ALERTS{alertname="SmsDayHalfUsed", alertstate="firing"}',
+          eval_time: 8m,
+          exp_samples: [],
+        }
       - {
           expr: 'ALERTS{alertname="WorkerJobFailing", alertstate="firing"}',
           eval_time: 7m,
@@ -137,6 +146,7 @@ tests:
         exp_samples:
           - { labels: '{alertname="WorkerJobFailing", exported_job="sms"}', value: 1 }
           - { labels: '{alertname="DatabasePoolFull", service="api"}', value: 1 }
+          - { labels: '{alertname="SmsDayHalfUsed"}', value: 1 }
           - { labels: '{alertname="ProcessRestarting", service="ws"}', value: 1 }
           - { labels: '{alertname="MonitoringPartDown", service="loki"}', value: 1 }
   - name: a tired machine

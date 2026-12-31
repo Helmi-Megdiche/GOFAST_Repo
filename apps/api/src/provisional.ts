@@ -268,7 +268,12 @@ export const PROVISIONAL = {
    * #733, PROVISIONAL (team choice, not in the cahier): the part of the day's SMS ceiling (`SMS_DAILY_LIMIT`) that may be filled when
    * each kind asks. Codes may use all of it; notices (tracking, recipient, slot, weight, reminders) stop before, campaigns earlier.
    */
-  smsShare: { code: [1, 1], notice: [5, 6], campaign: [1, 2] },
+  smsShare: { code: [1, 1], newPhoneCode: [1, 1], notice: [5, 6], campaign: [1, 2] },
+  /**
+   * SEC1 (R102), PROVISIONAL, security pass 31 Dec 2026, cahier silent: the most codes of the day's ceiling for phones that have no
+   * account yet (sign-up, guest order, Google phone step): 60 %. The public route needs no account, so it must not use the whole day.
+   */
+  smsOwnShare: { newPhoneCode: [3, 5] },
   /** #733, PROVISIONAL (team choice): the pause after a failed SMS, as `emailPause`. */
   smsPause: { refusedMs: 5 * 60_000, firstMs: 30_000, maxMs: 15 * 60_000 },
   /**

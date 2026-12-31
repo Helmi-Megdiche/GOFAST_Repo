@@ -59,6 +59,13 @@ groups:
         annotations:
           summary: "{{ $labels.service }} waits for database connections"
           description: "Calls have queued for a connection for 5 minutes: a slow query, or a pool too small."
+      # SEC1: half of SMS_DAILY_LIMIT in 24 hours. Codes for phones with no account stop at 60 %, notices at five sixths.
+      - alert: SmsDayHalfUsed
+        expr: max(gofast_sms_day_used_ratio) > 0.5
+        labels: { severity: warning }
+        annotations:
+          summary: "More than half of the day's SMS are sent"
+          description: "{{ $value | humanizePercentage }} of the limit of 24 hours. Look at which kind of message grew (core.sms_sends)."
       # A failed pass is silent in the logs on purpose; this is where it shows. `exported_job` is the metric's own label `job`.
       - alert: WorkerJobFailing
         expr: max by (exported_job) (gofast_worker_job_failing) == 1

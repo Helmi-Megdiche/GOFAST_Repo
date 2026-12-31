@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { Logger } from "@nestjs/common";
 import { createRedis } from "./auth/redis.ts";
-import { AllowedSmsSender, FakeSmsSender, type SmsSender } from "./auth/sms.ts";
+import { AllowedSmsSender, FakeSmsSender } from "./auth/sms.ts";
 import { TextbeeSmsSender } from "./auth/textbee.ts";
 import { FakeWhatsappSender } from "./notices/whatsapp.ts";
 import {
@@ -20,7 +20,13 @@ import { serveHealth } from "./health-server.ts";
 import { CappedEmailSender } from "./mail/capped.ts";
 import { providerSender } from "./mail/provider-sender.ts";
 import { FakeEmailSender } from "./mail/sender.ts";
-import { createRegistry, dbPoolGauge, serveMetrics, workerJobMetrics } from "./metrics/metrics.ts";
+import {
+  createRegistry,
+  dbPoolGauge,
+  serveMetrics,
+  smsDayGauge,
+  workerJobMetrics,
+} from "./metrics/metrics.ts";
 import { HttpsWebhookSender } from "./merchants/webhooks/sender.ts";
 import { workerShutdownSteps } from "./lifecycle.ts";
 import { onShutdown } from "./shutdown.ts";
@@ -62,12 +68,13 @@ const mailer = email
   : new FakeEmailSender();
 // #733: the SMS of every loop are counted against the day's ceiling. SMS_PROVIDER=textbee (tests): the listed phones only, through one
 // Android phone; the others go to a fake sender, uncounted.
-const capped = (inner: SmsSender) =>
-  new CappedSmsSender(db, inner, { dailyLimit: config.smsDailyLimit });
 const textbee = requireSms(config);
-const sms = textbee
-  ? new AllowedSmsSender(capped(new TextbeeSmsSender(textbee.apiKey)), textbee.allowedPhones)
-  : capped(new FakeSmsSender());
+const capped = new CappedSmsSender(
+  db,
+  textbee ? new TextbeeSmsSender(textbee.apiKey) : new FakeSmsSender(),
+  { dailyLimit: config.smsDailyLimit },
+);
+const sms = textbee ? new AllowedSmsSender(capped, textbee.allowedPhones) : capped;
 // FE-13: web push, when the three VAPID values are set. APP-04: the Android app, when the three FCM values are.
 const vapid = requireVapid(config);
 const fcm = requireFcm(config);
@@ -118,7 +125,10 @@ if (config.shopify && appDb && redis && config.authSecret) {
 const health = serveHealth("worker", config.workerPort, config.host, () => publicUploads);
 // WC8: off without METRICS_PORT. The pool is the worker's main one.
 const registry = config.metricsPort === undefined ? undefined : createRegistry();
-if (registry) dbPoolGauge(registry, () => db.poolStats());
+if (registry) {
+  dbPoolGauge(registry, () => db.poolStats());
+  smsDayGauge(registry, () => capped.used());
+}
 const metrics = registry && serveMetrics("worker", config.metricsPort!, config.host, registry);
 const loops = startWorkerLoops(db, {
   ...(registry ? workerJobMetrics(registry) : {}),

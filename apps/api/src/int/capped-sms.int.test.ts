@@ -114,6 +114,66 @@ describe("#733: the daily ceiling of SMS", () => {
     expect(await r.send("notice")).toBe("sent");
   });
 
+  it("SEC1 R102: codes for phones with no account stop at 60 % of the day, codes for accounts go on to its end", async () => {
+    const r = rig(10);
+    for (let i = 0; i < 6; i++) expect(await r.send("newPhoneCode")).toBe("sent");
+    expect(await r.send("newPhoneCode")).toBeInstanceOf(SmsCapError);
+    for (let i = 0; i < 4; i++) expect(await r.send("code")).toBe("sent");
+    expect(await r.send("code")).toBeInstanceOf(SmsCapError);
+    expect(await r.capped.used()).toBe(1);
+    // the other messages of the day do not use up that share
+    r.state.at += 24 * HOUR + 61_000;
+    for (let i = 0; i < 6; i++) expect(await r.send("notice")).toBe("sent");
+    expect(await r.send("newPhoneCode")).toBe("sent");
+    expect(await r.capped.used()).toBe(0.7);
+  });
+
+  it("SEC1 R102: after a failure of the provider, a code for a new phone waits as short as any code", async () => {
+    const r = rig(10);
+    r.state.fail = new ProviderRefusal("quota");
+    expect(await r.send("newPhoneCode")).toBe(r.state.fail);
+    r.state.fail = undefined;
+    r.state.at += 31_000;
+    expect(await r.send("newPhoneCode")).toBe("sent");
+  });
+
+  it("SEC1 R102: the worker asks whether the phone has an account, for the codes anyone can ask for", async () => {
+    const r = rig(10);
+    const known = "+21620000061";
+    await q(
+      `insert into core.accounts (kind, role, full_name, phone_e164, phone_verified_at) values ('customer', 'individual', 'Compte Test', $1, now())`,
+      [known],
+    );
+    const kinds: Record<string, SmsKind[]> = {};
+    for (const [phone, purpose] of [
+      [PHONE, "signUp"],
+      [PHONE, "order"],
+      [PHONE, "googlePhone"],
+      [PHONE, "appSignIn"],
+      [known, "signUp"],
+      [known, "appSignIn"],
+      [known, "reset"],
+      // asked by the holder of an open registration, of an account, or by an agent on the phone
+      [PHONE, "driverRegistration"],
+      [PHONE, "googleLink"],
+      [PHONE, "customerPhone"],
+    ] as const) {
+      await q(
+        `insert into core.outbox (topic, payload) values ('sms.code', jsonb_build_object('phone', $1::text, 'code', '000000', 'purpose', $2::text))`,
+        [phone, purpose],
+      );
+      await runSmsOutbox(worker, r.capped);
+      (kinds[phone] ??= []).push(...r.state.sent.splice(0));
+    }
+    expect(kinds).toEqual({
+      [PHONE]: [...Array<SmsKind>(4).fill("newPhoneCode"), ...Array<SmsKind>(3).fill("code")],
+      [known]: ["code", "code", "code"],
+    });
+    expect(
+      (await q("select count(*)::int n from core.sms_sends where kind = 'newPhoneCode'")).rows[0].n,
+    ).toBe(4);
+  });
+
   it("two senders at once never pass the limit", async () => {
     const a = rig(6);
     const b = rig(6, other);

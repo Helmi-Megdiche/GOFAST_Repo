@@ -32,7 +32,8 @@ export class CappedSmsSender extends SmsSender {
         name: "sms",
         dailyLimit: options.dailyLimit,
         share: PROVISIONAL.smsShare,
-        ownShare: {},
+        ownShare: PROVISIONAL.smsOwnShare,
+        codes: ["code", "newPhoneCode"],
         quiet: ["campaign"],
         pause: PROVISIONAL.smsPause,
         alert: (reason, at) => sql`select core.sms_held_alert(${reason}, ${at}::timestamptz)`,
@@ -49,5 +50,10 @@ export class CappedSmsSender extends SmsSender {
 
   override room(kind: SmsKind): Promise<boolean> {
     return this.cap.room(kind);
+  }
+
+  /** SEC1: for the worker's metrics. */
+  used(): Promise<number> {
+    return this.cap.used();
   }
 }

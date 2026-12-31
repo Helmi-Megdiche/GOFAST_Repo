@@ -557,6 +557,7 @@ describe("definer functions", () => {
       "parcels_held_by", // WA5 (0202)
       "partner_key_actor", // XA3 (0152)
       "pause_auto_dispatch", // ZA6 (0189)
+      "phone_has_account", // SEC1 (0212): the worker asks before it sends a code, owned by fastgo_account_writer
       "phone_order_caller", // BO-04 (0171): owned by fastgo_account_writer
       "phone_order_customer",
       "phone_order_phone_state", // BO-04 (0171): the same
@@ -1065,15 +1066,20 @@ describe("definer functions", () => {
         continue;
       }
       // 0103 (#213): the e-mail definers belong to fastgo_account_writer. The app sets a proved e-mail; only fastgo_public_reader's definers
-      // release a typed one (no login may); the worker asks whether an account is still active.
+      // release a typed one (no login may); the worker asks whether an account is still active, or (SEC1, 0212) whether a phone has one.
       if (
-        ["account_is_active", "release_unproved_email", "set_verified_email"].includes(f.proname)
+        [
+          "account_is_active",
+          "phone_has_account",
+          "release_unproved_email",
+          "set_verified_email",
+        ].includes(f.proname)
       ) {
         expect(f, f.proname).toMatchObject({
           owner: "fastgo_account_writer",
           app: f.proname === "set_verified_email",
           ro: false,
-          worker: f.proname === "account_is_active",
+          worker: ["account_is_active", "phone_has_account"].includes(f.proname),
         });
         expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
         continue;

@@ -37,6 +37,7 @@ export class CappedEmailSender extends EmailSender {
         dailyLimit: options.dailyLimit,
         share: PROVISIONAL.emailShare,
         ownShare: OWN_SHARE,
+        codes: ["code"],
         quiet: Object.keys(OWN_SHARE) as Email["kind"][],
         pause: PROVISIONAL.emailPause,
         alert: (reason, at) => sql`select core.email_held_alert(${reason}, ${at}::timestamptz)`,

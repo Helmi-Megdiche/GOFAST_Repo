@@ -99,6 +99,21 @@ export function dbPoolGauge(
 }
 
 /**
+ * SEC1: the part of the day's SMS ceiling already used (0 to 1), read in the database at each scrape. NaN when it cannot be read: the
+ * other metrics still go out, and no rule on the value fires.
+ */
+export function smsDayGauge(registry: Registry, read: () => Promise<number>): void {
+  new Gauge({
+    name: "gofast_sms_day_used_ratio",
+    help: "SMS sent in the last 24 hours, as a part of SMS_DAILY_LIMIT.",
+    registers: [registry],
+    async collect() {
+      this.set(await read().catch(() => Number.NaN));
+    },
+  });
+}
+
+/**
  * `GET /metrics` on a port of its own, for the Prometheus container of the compose network. Not on the port of the api or of `ws`: Caddy
  * proxies /v1/* to api:4000 and /ws/* to ws:4001 with the prefix removed, so a /metrics there would be public. A port already taken
  * costs the metrics, never the process.

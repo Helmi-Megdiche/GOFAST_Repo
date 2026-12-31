@@ -4,8 +4,8 @@ import ar from "@fastgo/i18n/ar";
 import en from "@fastgo/i18n/en";
 import fr from "@fastgo/i18n/fr";
 
-/** #733: what a message is, for the platform's daily ceiling. */
-export type SmsKind = "code" | "notice" | "campaign";
+/** #733: what a message is, for the platform's daily ceiling. `newPhoneCode` (SEC1): a code for a phone that has no account yet. */
+export type SmsKind = "code" | "newPhoneCode" | "notice" | "campaign";
 
 export abstract class SmsSender {
   /**
