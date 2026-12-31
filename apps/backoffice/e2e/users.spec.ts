@@ -323,6 +323,14 @@ for (const locale of LOCALES)
       await checkPage(page, locale);
     });
 
+test("BO-01 the e-mail label of a card at 360 px in Arabic stays in one piece", async ({ page }) => {
+  await page.setViewportSize(VIEWPORTS[1]);
+  await open(page, "admin", "/ar/utilisateurs");
+  const label = page.locator("tbody tr").first().getByText("البريد الإلكتروني");
+  await expect(label).toBeVisible();
+  expect(await label.evaluate((e) => getComputedStyle(e).wordBreak)).toBe("normal");
+});
+
 for (const [locale, invite, manage, approve] of [
   [LOCALES[0], "Inviter", "Gérer Sana G.", "Valider le rôle de Hana T."],
   [LOCALES[2], "Invite", "Manage Sana G.", "Approve the role of Hana T."],
