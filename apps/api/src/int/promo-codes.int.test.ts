@@ -18,7 +18,7 @@ import { meOptions } from "../me/wiring.ts";
 import { merchantsOptions } from "../merchants/wiring.ts";
 import { ordersOptions } from "../orders/wiring.ts";
 import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
-import { startRedis, startTestDb, type TestDb } from "./harness.ts";
+import { nextCodeMinute, startRedis, startTestDb, type TestDb } from "./harness.ts";
 import { addPriceList } from "./price-grid.ts";
 
 // CMD-10, R204, R205, R206 (XA2, provisional): the promo codes over HTTP, against a real database and Redis. All data is fake.
@@ -655,6 +655,7 @@ describe("CMD-10: who may not use a code", () => {
     const code = await live(terms({ max_uses_per_customer: 1 }));
     const phone = nextPhone();
     const proof = async () => {
+      await nextCodeMinute(redis);
       ok(await call("POST", "/v1/phone-checks", { body: { phone, purpose: "order" } }), 202);
       for (let i = 0; i < 6; i += 1) await runSmsOutbox(workerDb, sms);
       const res = await call("POST", "/v1/phone-checks/verify", {

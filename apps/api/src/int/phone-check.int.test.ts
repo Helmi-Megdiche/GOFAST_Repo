@@ -71,6 +71,7 @@ describe("phone checks (R101, R102)", () => {
 
   it("a check for another phone is refused, then burnt", async () => {
     clock = 3_500_000;
+    clock += CODE_RESEND_DELAY_MS;
     await checks.send(PHONE, "signUp", "111111");
     const v = await checks.verify(PHONE, "signUp", "111111");
     if (!v.ok) throw new Error("expected ok");
@@ -254,5 +255,39 @@ describe("rate limiter", () => {
     expect((await rl.hit("rl:a", 3, 60_000)).count).toBe(1);
     await rl.undo("rl:a");
     expect((await rl.hit("rl:a", 3, 60_000)).count).toBe(1);
+  });
+});
+
+describe("SEC1 R102: one SMS code a minute for a number, whatever it is for", () => {
+  it("SEC1 R102: another purpose waits the rest of the minute, another number does not", async () => {
+    clock = 500_000_000;
+    const phone = "+21620000105";
+    expect((await checks.send(phone, "signUp", "111111")).ok).toBe(true);
+    clock += 20_000;
+    for (const purpose of ["order", "reset", "googlePhone", "appSignIn", "googleLink"] as const)
+      expect(await checks.send(phone, purpose, "222222", "s")).toEqual({
+        ok: false,
+        retryAfterMs: CODE_RESEND_DELAY_MS - 20_000,
+      });
+    expect((await checks.send("+21620000106", "order", "222222")).ok).toBe(true);
+    clock += CODE_RESEND_DELAY_MS - 20_000;
+    expect((await checks.send(phone, "order", "222222")).ok).toBe(true);
+  });
+
+  it("SEC1 R102: a code that was used does not shorten the minute, and the first code stays valid", async () => {
+    clock = 600_000_000;
+    const phone = "+21620000107";
+    await checks.send(phone, "signUp", "111111");
+    expect((await checks.send(phone, "order", "222222")).ok).toBe(false);
+    expect((await checks.verify(phone, "signUp", "111111")).ok).toBe(true);
+    expect((await checks.send(phone, "signUp", "333333")).ok).toBe(false);
+  });
+
+  it("SEC1 #213: two people may ask an e-mail code for one address in the same minute", async () => {
+    clock = 700_000_000;
+    const email = "partage@example.tn";
+    expect((await checks.send(email, "emailConfirm", "111111", "a")).ok).toBe(true);
+    expect((await checks.send(email, "emailConfirm", "111111", "b")).ok).toBe(true);
+    expect((await checks.send(email, "emailConfirm", "111111", "a")).ok).toBe(false);
   });
 });

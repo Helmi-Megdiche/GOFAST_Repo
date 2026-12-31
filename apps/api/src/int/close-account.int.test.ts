@@ -17,7 +17,7 @@ import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
 import pg from "pg";
 import { Logger } from "@nestjs/common";
 import { Keys, sessionKeyOf } from "../auth/crypto.ts";
-import { startRedis, startTestDb, type TestDb } from "./harness.ts";
+import { nextCodeMinute, startRedis, startTestDb, type TestDb } from "./harness.ts";
 import { identityScan } from "./identity-scan.ts";
 
 // GH-23 (R105): DELETE /v1/me over HTTP, against a real database and Redis: the refusal, the erasure, the sign-in after the close (T37),
@@ -134,9 +134,11 @@ const sessionOf = (res: Res): string => {
   return m[1];
 };
 async function proof(phone: string, purpose: "signUp" | "order"): Promise<string> {
+  await nextCodeMinute(redis);
   expect((await call("POST", "/v1/phone-checks", { body: { phone, purpose } })).statusCode).toBe(
     202,
   );
+  await nextCodeMinute(redis);
   for (let i = 0; i < 6; i += 1) await runSmsOutbox(workerDb, sms);
   const ok = await call("POST", "/v1/phone-checks/verify", {
     body: { phone, purpose, code: sms.codeFor(phone) },

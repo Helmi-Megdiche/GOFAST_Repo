@@ -17,7 +17,7 @@ import { driverOptions } from "../driver/wiring.ts";
 import { meOptions } from "../me/wiring.ts";
 import { ordersOptions } from "../orders/wiring.ts";
 import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
-import { stagingEnrol, startRedis, startTestDb, type TestDb } from "./harness.ts";
+import { stagingEnrol, nextCodeMinute, startRedis, startTestDb, type TestDb } from "./harness.ts";
 
 // APP-01: the Android client app's sign-in (POST /v1/app/sessions) and its bearer session, over HTTP. Fake names and phones.
 
@@ -143,6 +143,7 @@ async function proof(
   purpose: "appSignIn" | "signUp" | "order" | "reset",
 ): Promise<string> {
   freshIp();
+  await nextCodeMinute(redis);
   const sent = await call("POST", "/v1/phone-checks", { body: { phone, purpose } });
   expect(sent.statusCode, sent.body).toBe(202);
   for (let i = 0; i < 6; i += 1) await runSmsOutbox(workerDb, sms);

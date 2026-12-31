@@ -15,7 +15,7 @@ import { Db } from "../db/index.ts";
 import { DbIdempotencyStore } from "../http/idempotency-db.ts";
 import { ordersOptions } from "../orders/wiring.ts";
 import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
-import { startRedis, startTestDb, type TestDb } from "./harness.ts";
+import { nextCodeMinute, startRedis, startTestDb, type TestDb } from "./harness.ts";
 
 // BO-04, CMD-03, R101, R102: the phone order of a person with no account. The agent sends a code, types what the caller reads, then places
 // the order for the account. Over HTTP against a real database, Redis and the SMS worker. Fake names and phones.
@@ -311,6 +311,7 @@ describe("BO-04 CMD-03 R102: the caller with no account", () => {
     expect((await accountsOf(phone))[0].full_name).toBe("Appelant Test");
 
     // the person signs up later with the same phone and sees the order
+    await nextCodeMinute(redis);
     const proof = await call("POST", "/v1/phone-checks", { body: { phone, purpose: "signUp" } });
     expect(proof.statusCode, proof.body).toBe(202);
     await drain();
