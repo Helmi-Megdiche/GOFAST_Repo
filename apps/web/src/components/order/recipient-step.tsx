@@ -16,6 +16,7 @@ import { PricePending, PriceProvisional } from "./price-aside";
 import { addressDraftFromSaved } from "@/lib/order/saved";
 import { AddressField } from "./address-field";
 import { SavedAddressPicker, SavedRecipientPicker } from "./saved-picker";
+import { useContinueAfterCheck } from "./use-continue-after-check";
 import { useSavedFill, type FillWriters } from "./use-saved-fill";
 import { formClass, StepActions, StepBody, StepCard, useAppChrome } from "./step-chrome";
 import { useOrderStep } from "./use-order-step";
@@ -66,6 +67,7 @@ function RecipientForm({
 }: { draft: OrderDraft } & Pick<ReturnType<typeof useOrderStep>, "save" | "goTo">) {
   const t = useTranslations("order.recipient");
   const c = useTranslations("cmd");
+  const a = useTranslations("order.address");
   const app = useAppChrome();
   const [contactsFailed, setContactsFailed] = useState(false);
   const message = useErrorMessage();
@@ -152,9 +154,11 @@ function RecipientForm({
     }
   }
 
-  const onSubmit = handleSubmit((values) => {
+  const submit = handleSubmit((values) => {
     goTo(values.address.zone?.status === "out-of-zone" ? "outOfZone" : "parcel");
   });
+
+  const { waiting, onChecking, onSubmit } = useContinueAfterCheck(submit);
 
   return (
     <form noValidate onSubmit={onSubmit} className={formClass(app)}>
@@ -185,6 +189,7 @@ function RecipientForm({
             value={addressField.value}
             onChange={addressField.onChange}
             inputRef={addressField.ref}
+            onChecking={onChecking}
             error={errors.address?.message}
           />
         </div>
@@ -233,7 +238,9 @@ function RecipientForm({
         ) : null}
         {signedIn ? <Checkbox id="save-recipient" label={t("save")} {...register("save")} /> : null}
       </StepCard>
-      <StepActions back={() => goTo("sender")}>{c("continue")}</StepActions>
+      <StepActions back={() => goTo("sender")} busyText={waiting ? a("checking") : undefined}>
+        {c("continue")}
+      </StepActions>
     </form>
   );
 }

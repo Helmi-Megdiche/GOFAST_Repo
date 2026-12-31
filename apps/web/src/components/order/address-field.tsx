@@ -19,6 +19,8 @@ type AddressFieldProps = {
   autoComplete?: string;
   /** react-hook-form's field.ref: the form focuses the address when it is the first error. */
   inputRef?: RefCallback<HTMLElement>;
+  /** Told while the zone check of this address is on its way. */
+  onChecking?: (checking: boolean) => void;
 };
 
 /** On the API the address is text and a délégation (GH-158); the mock keeps search and pin. */
@@ -41,12 +43,16 @@ function SearchAddressField({
   error,
   autoComplete,
   inputRef,
+  onChecking,
 }: AddressFieldProps) {
   const t = useTranslations("order.address");
   const message = useErrorMessage();
   const listId = useId();
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [checking, setChecking] = useState(false);
+  useEffect(() => {
+    onChecking?.(checking);
+  }, [checking, onChecking]);
   // The zone check answers after the visitor may have typed again: merge into the latest value.
   const latest = useRef(value);
   useEffect(() => {

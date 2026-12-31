@@ -65,10 +65,13 @@ export function StepActions({
   start,
   onNext,
   disabled,
+  busyText,
   id,
   children,
   above,
 }: {
+  /** While set, the button says it instead of its label, and it is announced (polite). */
+  busyText?: string;
   back?: () => void;
   /** In place of "Retour". */
   start?: ReactNode;
@@ -84,6 +87,12 @@ export function StepActions({
   const app = useAppChrome();
   const price = useContext(BarPrice);
   const action = onNext ? { onClick: onNext } : { type: "submit" as const };
+  const busy = busyText !== undefined;
+  const announced = (
+    <span role="status" className="sr-only">
+      {busyText}
+    </span>
+  );
   if (app)
     return (
       <>
@@ -94,9 +103,10 @@ export function StepActions({
         >
           {price}
           {above}
-          <Button {...action} id={id} size="lg" fullWidth aria-disabled={disabled || undefined}>
-            {children}
+          <Button {...action} id={id} size="lg" fullWidth aria-disabled={disabled || busy || undefined}>
+            {busyText ?? children}
           </Button>
+          {announced}
         </div>
       </>
     );
@@ -119,12 +129,13 @@ export function StepActions({
           {...action}
           id={id}
           size="lg"
-          aria-disabled={disabled || undefined}
+          aria-disabled={disabled || busy || undefined}
           className="ms-auto max-md:h-auto! max-md:min-h-12 max-md:min-w-0 max-md:px-4! max-md:py-2! max-md:text-sm! max-md:whitespace-normal!"
         >
-          {children}
+          {busyText ?? children}
           <Icon name="ar" className="max-md:hidden" />
         </Button>
+        {announced}
       </div>
     </div>
   );

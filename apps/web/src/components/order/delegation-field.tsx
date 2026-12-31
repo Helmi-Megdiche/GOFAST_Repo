@@ -47,6 +47,7 @@ export function useDelegationAddress(value: AddressDraft, onChange: (next: Addre
     reload,
     /** The line under the address: checking, served or not served; null when there is nothing to say. */
     status: located.status && t(located.status),
+    checking: located.status === "checking",
   };
 }
 
@@ -62,7 +63,10 @@ export function DelegationAddressField({
   autoComplete,
   inputRef,
   required = true,
+  onChecking,
 }: {
+  /** Told while the zone check of this address is on its way. */
+  onChecking?: (checking: boolean) => void;
   label: string;
   value: AddressDraft;
   onChange: (next: AddressDraft) => void;
@@ -77,8 +81,22 @@ export function DelegationAddressField({
   const s = useTranslations("order.service");
   const message = useErrorMessage();
   const apiError = useTranslations("apiErrors");
-  const { catalog, failed, reload, pick, place, hold, suggest, status, checkFailed, retryCheck } =
-    useDelegationAddress(value, onChange);
+  const {
+    catalog,
+    failed,
+    reload,
+    pick,
+    place,
+    hold,
+    suggest,
+    status,
+    checking,
+    checkFailed,
+    retryCheck,
+  } = useDelegationAddress(value, onChange);
+  useEffect(() => {
+    onChecking?.(checking);
+  }, [checking, onChecking]);
   const fill = (text: string) => onChange(typedAddress(value, text));
   const suggestion = useSuggestionPick(value.text, hold, suggest);
 
