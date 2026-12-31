@@ -83,7 +83,7 @@ const resolver = (over: { holder?: boolean; allowed?: boolean } = {}) => {
     hit: vi.fn(async () => ({ allowed: over.allowed ?? true, count: 1, retryAfterMs: 2500 })),
   };
   const keys = { mac: (_: string, v: string) => `mac(${v.length})` };
-  return { port, limiter, subject: new ApiKeyResolver({ port, limiter, keys }) };
+  return { port, limiter, keys, subject: new ApiKeyResolver({ port, limiter, keys }) };
 };
 
 describe("PRO-07 EX13 the key of a partner request", () => {
@@ -130,6 +130,17 @@ describe("PRO-07 EX13 the key of a partner request", () => {
       PROVISIONAL.partnerMisses.limit,
       PROVISIONAL.partnerMisses.windowMs,
     );
+  });
+
+  it("SEC1 PRO-07: wrong keys count by the /64 network of an IPv6 address", async () => {
+    const r = resolver({ holder: false });
+    const mac = vi.spyOn(r.keys, "mac");
+    await r.subject.resolve(`Bearer ${KEY}`, "2001:db8:1:2::1");
+    await r.subject.resolve(`Bearer ${KEY}`, "2001:db8:1:2:3::4");
+    expect(mac.mock.calls).toEqual([
+      ["partner-miss", "2001:db8:1:2::/64"],
+      ["partner-miss", "2001:db8:1:2::/64"],
+    ]);
   });
 
   it("PRO-07: above the requests of a minute, 429", async () => {

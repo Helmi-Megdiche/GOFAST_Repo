@@ -649,6 +649,24 @@ describe("GH-22 T11 R405: the public tracking limits", () => {
     // another IP is not affected
     await expect(t.service.malformedTracking({ ip: "6.6.6.6" })).resolves.toBeUndefined();
   });
+
+  it("SEC1 T11: an IPv6 address counts by its /64 network, for the numbers and for the recipient's links", async () => {
+    const t = build();
+    const token = "A".repeat(22);
+    for (let i = 0; i < TRACKING_LIMITS.misses.limit; i += 1) {
+      await t.service.malformedTracking({ ip: `2001:db8:1:2::${i + 1}` });
+      await t.service.malformedRecipientLink({ ip: `2001:db8:1:2:${i + 1}::1` });
+    }
+    const same = { ip: "2001:db8:1:2:ffff::9" };
+    const other = { ip: "2001:db8:1:3::1" };
+    for (const [ip, code] of [
+      [same, "TOO_MANY_ATTEMPTS"],
+      [other, "NOT_FOUND"],
+    ] as const) {
+      expect((await reasonOf(t.service.tracking("FG-NOPE-0000", "fr", ip))).code).toBe(code);
+      expect((await reasonOf(t.service.recipientLink(token, ip))).code).toBe(code);
+    }
+  });
 });
 
 describe("SUI-02 R406 T11: the recipient link", () => {

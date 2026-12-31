@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Keys } from "../../auth/crypto.ts";
+import { ipKey } from "../../auth/ip.ts";
 import type { RateLimiter } from "../../auth/rate-limit.ts";
 import { ApiError } from "../../http/errors.ts";
 import { type Actor, PartnerKeys } from "../../http/session.ts";
@@ -54,7 +55,7 @@ export class ApiKeyResolver extends PartnerKeys {
       // Only wrong keys are counted and refused: shops behind one address must not block each other's working keys.
       const { limit, windowMs } = PROVISIONAL.partnerMisses;
       const miss = await this.d.limiter.hit(
-        `rl:partner-miss:${this.d.keys.mac("partner-miss", ip)}`,
+        `rl:partner-miss:${this.d.keys.mac("partner-miss", ipKey(ip))}`,
         limit,
         windowMs,
       );
