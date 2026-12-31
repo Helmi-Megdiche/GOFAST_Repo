@@ -385,7 +385,7 @@ test("EX12: role change and removal; the last admin is refused inline", async ({
     status: 409,
     body: err(409, [{ name: "role", reason: "lastAdmin" }]),
   });
-  await dialog(page).getByRole("button", { name: "Oui, retirer" }).click();
+  await dialog(page).getByRole("button", { name: "Oui, me retirer" }).click();
   await expect(main(page).getByText("doit garder au moins un administrateur")).toBeVisible();
   await expect(row(page, "Nour Hamdi")).toBeVisible();
 

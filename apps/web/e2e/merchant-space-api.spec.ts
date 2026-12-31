@@ -964,7 +964,7 @@ test("P01 PRO-05: one read failing leaves the other, and retry brings it back", 
   await expect(main(page)).toContainText("123,400");
   await button(page, "Réessayer").click();
   await expect(main(page)).toContainText("75 %"); // 9 / (9 + 3)
-  await expect(main(page)).toContainText("2 colis attendent une décision.");
+  await expect(main(page)).toContainText("2 livraisons ratées.");
   await expect(main(page).getByRole("button", { name: "Traiter" })).toHaveCount(0);
 
   api.plan("GET /v1/credit-balance", { status: 500, body: err(500) });
