@@ -40,16 +40,16 @@ export type VerifyResult =
   | { ok: false; reason: "locked"; retryAfterMs: number };
 
 /**
- * Send: refuse while locked, while the last send is under the resend delay, after too many codes to this address in a day (#733,
+ * Send: refuse while locked, while the last send is under the resend delay (for a phone, a send of any purpose, SEC1), after too many codes to this address in a day (#733,
  * all purposes), or after too many sends in the window. Otherwise store the HMAC of the new code (never the code). Only a code
  * that is stored is counted.
- * KEYS: hash, lock, sends, day. ARGV: now, codeMac, validity, resend, maxSends, sendWindow, maxPerDay, dayWindow.
+ * KEYS: hash, lock, sends, day, last. ARGV: now, codeMac, validity, resend, maxSends, sendWindow, maxPerDay, dayWindow.
  */
 const SEND = `
 local now = tonumber(ARGV[1])
 local lock = redis.call('PTTL', KEYS[2])
 if lock > 0 then return {'blocked', lock} end
-local sentAt = tonumber(redis.call('HGET', KEYS[1], 'sentAt'))
+local sentAt = tonumber(redis.call('GET', KEYS[5]))
 if sentAt and now - sentAt < tonumber(ARGV[4]) then return {'blocked', tonumber(ARGV[4]) - (now - sentAt)} end
 if tonumber(redis.call('GET', KEYS[4]) or '0') >= tonumber(ARGV[7]) then
   local ttl = redis.call('PTTL', KEYS[4])
@@ -65,7 +65,8 @@ end
 if redis.call('INCR', KEYS[3]) == 1 then redis.call('PEXPIRE', KEYS[3], ARGV[6]) end
 if redis.call('INCR', KEYS[4]) == 1 then redis.call('PEXPIRE', KEYS[4], ARGV[8]) end
 local exp = now + tonumber(ARGV[3])
-redis.call('HSET', KEYS[1], 'code', ARGV[2], 'exp', exp, 'tries', 0, 'sentAt', now)
+redis.call('SET', KEYS[5], ARGV[1], 'PX', ARGV[4])
+redis.call('HSET', KEYS[1], 'code', ARGV[2], 'exp', exp, 'tries', 0)
 redis.call('PEXPIRE', KEYS[1], ARGV[3])
 return {'ok', exp, now + tonumber(ARGV[4])}
 `;
@@ -136,12 +137,16 @@ export class PhoneChecks {
     const s = this.slot(phone, purpose, scope);
     const r = (await this.redis.eval(
       SEND,
-      4,
+      5,
       s.hash,
       s.lock,
       s.sends,
       // one count an address, whatever the purpose and the scope
       `pcd:${this.keys.mac("phone-check-day", phone)}`,
+      // the same for the last SMS; an e-mail code (#213) waits for the ones of the same person only
+      purpose === "emailConfirm"
+        ? `pcm:${s.binding}`
+        : `pcm:${this.keys.mac("phone-check-last", phone)}`,
       this.now(),
       this.codeMac(phone, purpose, code),
       CODE_VALIDITY_MS,

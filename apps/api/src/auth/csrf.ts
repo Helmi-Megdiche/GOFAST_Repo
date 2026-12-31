@@ -10,6 +10,19 @@ import { OPERATIONS, type Operation } from "../http/tokens.ts";
 export const CSRF_OPTIONS = Symbol("fastgo:csrf-options");
 export type CsrfOptions = { cookieName: string; allowedOrigins: string[] };
 
+/**
+ * SEC1 (R102): the public routes that send a code or a message to someone, or lead to one. A request of another site is refused: one the
+ * browser marks so (`Sec-Fetch-Site: cross-site`), or whose Origin is not allowed. With neither header (the Android apps, a server) it passes.
+ */
+export const OWN_SITE_ONLY: ReadonlySet<string> = new Set([
+  "createPhoneCheck",
+  "sendDriverRegistrationCode",
+  "createPasswordReset",
+  "createContactRequest",
+  "startDriverApplication",
+  "createDriverApplication",
+]);
+
 const SAFE = new Set(["GET", "HEAD", "OPTIONS"]);
 
 /**
@@ -35,6 +48,7 @@ export class CsrfGuard implements CanActivate {
     const cookies = (req.cookies ?? {}) as Record<string, string | undefined>;
     const id = this.reflector.get<string | undefined>(OPERATION, context.getHandler());
     const operation = id === undefined ? undefined : this.operations.get(id);
+    if (operation && OWN_SITE_ONLY.has(operation.operationId)) this.refuseOtherSite(req);
     // APP-01: the client app sends no Origin. A request with a bearer is no other site's (it takes a CORS preflight, and there is
     // no CORS), and where it is read the cookie is not (ApiGuard): a dead bearer is 401, never a guest.
     if (operation?.bearer.includes("customer") && bearerOf(req.headers.authorization)) return true;
@@ -56,5 +70,14 @@ export class CsrfGuard implements CanActivate {
     // from an allowed Origin (checked above): a signed-in person can send the contact form from the site.
     if (hasBody && !json && req.uploads === undefined) throw new ApiError("ACCESS_DENIED");
     return true;
+  }
+
+  private refuseOtherSite(req: FastifyRequest): void {
+    const { origin } = req.headers;
+    if (
+      req.headers["sec-fetch-site"] === "cross-site" ||
+      (origin !== undefined && !this.options.allowedOrigins.includes(origin))
+    )
+      throw new ApiError("ACCESS_DENIED");
   }
 }

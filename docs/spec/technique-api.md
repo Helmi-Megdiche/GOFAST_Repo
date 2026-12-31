@@ -77,6 +77,7 @@ All errors have the same shape. The message follows `Accept-Language`; the code 
 | 409 | STATE_CONFLICT | state change not allowed (T20) |
 | 409 | KEY_REUSED | key already used with other content |
 | 410 | QUOTE_EXPIRED | price to revalidate (R205) |
+| 415 | VALIDATION_FAILED | body that is not `application/json` in UTF-8, nor multipart where the route takes it (SEC1, addition) |
 | 422 | RULE_REFUSED | business rule not met, e.g. a cap (R304) |
 | 429 | TOO_MANY_ATTEMPTS | attempt limit reached, with `Retry-After` |
 | 503 | PROVIDER_UNAVAILABLE | outside service down, retry |

@@ -48,6 +48,15 @@ info:
       createDriverSession: the same rule, but only when `transport` is not `bearer`, checked in
       its handler after the body (400 before 403, unlike the other openers, which answer 403 first).
       A test lists the handlers that set the session cookie and fails when one lacks the flag.
+    - A body is read as `application/json` in UTF-8 without a byte-order mark, or as multipart where
+      the route declares it. Any other body answers 415 with the body of a 400 (VALIDATION_FAILED,
+      field `body`, reason `invalidBody`), before every other check. No route declares it. A request
+      with no body passes whatever type it announces. The one exception is `oneClickOfferOptOut`
+      (RFC 8058), whose form is thrown away unread.
+    - The public routes that send a code or a message (createPhoneCheck, sendDriverRegistrationCode,
+      createPasswordReset, createContactRequest, startDriverApplication, createDriverApplication)
+      answer 403 ACCESS_DENIED to a request of another site: `Sec-Fetch-Site: cross-site`, or an
+      Origin that is not allowed. A request with neither header passes.
 servers:
   - url: /
     description: Same origin. Every route is under `/v1`.

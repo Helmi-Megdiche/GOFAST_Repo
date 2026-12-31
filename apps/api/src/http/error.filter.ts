@@ -104,7 +104,8 @@ export class ErrorFilter implements ExceptionFilter {
       status = clientStatus(error) as number;
       code = CODE_OF_STATUS[status] ?? "VALIDATION_FAILED";
       if (!(status in CODE_OF_STATUS)) {
-        status = 400;
+        // SEC1: a body the API does not read keeps its 415.
+        if (status !== 415) status = 400;
         fields = [{ name: "body", reason: "invalidBody" }];
       } else status = STATUS_OF[code];
     } else if (isRedisLost(error)) {

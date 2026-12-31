@@ -1800,7 +1800,10 @@ describe("the cahier", () => {
   });
 
   it("uses the error codes of its table, plus INTERNAL_ERROR", () => {
-    const codes = [...technique.matchAll(/^\| \d{3} \| ([A-Z_]+) \|/gm)].map((m) => m[1]);
+    // VALIDATION_FAILED has two rows: 400, and 415 for a body the API does not read (SEC1)
+    const rows = [...technique.matchAll(/^\| \d{3} \| ([A-Z_]+) \|/gm)].map((m) => m[1]);
+    expect(rows).toHaveLength(12);
+    const codes = [...new Set(rows)];
     expect(codes).toHaveLength(11);
     const enumValues = schemas.ErrorCode?.enum;
     expect(enumValues).toEqual([...codes, "INTERNAL_ERROR"]);
@@ -2313,7 +2316,7 @@ describe("GH-27 FE-06: the contact form opens a ticket, behind a self-hosted cap
     ["getCaptchaChallenge", "GET", "/v1/captcha-challenges", "none"],
     ["createContactRequest", "POST", "/v1/contact-requests", "key"],
   ] as const)(
-    "%s: %s %s is a public addition, limited per IP, never 403",
+    "%s: %s %s is a public addition, limited per IP, 403 only for the form sent from another site (SEC1)",
     (id, method, path, replay) => {
       const found = op(id);
       expect([found?.method, found?.path]).toEqual([method, path]);
@@ -2324,7 +2327,7 @@ describe("GH-27 FE-06: the contact form opens a ticket, behind a self-hosted cap
       const responses = Object.keys(found?.op.responses as Json);
       expect(responses).toContain("429");
       expect(responses).not.toContain("401");
-      expect(responses).not.toContain("403");
+      expect(responses.includes("403")).toBe(id === "createContactRequest");
     },
   );
 
@@ -4673,6 +4676,7 @@ describe("LIVE2: the events of the back office on /v1/live (BO-05, BO-06, R303, 
       ["pickupToCheck", "R407", "logistics"],
       ["emailsHeld", "R904", "operations"],
       ["smsHeld", "R904", "operations"],
+      ["accountCodesHeld", "R904", "operations"],
     ];
     expect(pairs.map((p) => p[0]).sort()).toEqual(
       [...(schemas.StaffAlertKind?.enum as string[])].sort(),

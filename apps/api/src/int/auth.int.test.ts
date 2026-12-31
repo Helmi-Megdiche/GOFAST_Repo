@@ -11,7 +11,14 @@ import { vi } from "vitest";
 import { SessionStore } from "../auth/sessions.ts";
 import { authOptions } from "../auth/wiring.ts";
 import { Db } from "../db/index.ts";
-import { seedMerchants, startPgBouncer, startRedis, startTestDb, type TestDb } from "./harness.ts";
+import {
+  seedMerchants,
+  startPgBouncer,
+  nextCodeMinute,
+  startRedis,
+  startTestDb,
+  type TestDb,
+} from "./harness.ts";
 
 const ORIGIN = "https://gofast.example";
 const PASSWORD = "correct horse battery";
@@ -124,6 +131,7 @@ const sessionOf = (res: Res): string => {
 };
 
 async function verifiedCheck(phone: string, purpose: "signUp" | "reset"): Promise<string> {
+  await nextCodeMinute(redis);
   const sent = await call("POST", "/v1/phone-checks", { body: { phone, purpose } });
   expect(sent.statusCode).toBe(202);
   for (let i = 0; i < 6; i += 1) await runSmsOutbox(workerDb, sms);
@@ -419,7 +427,7 @@ describe("sign-up, sign-in and the profile (R101, ESP-02)", () => {
       ["/v1/sessions", signIn],
       ["/v1/accounts", signUp],
     ] as const) {
-      // no Origin, a foreign Origin, a form body: the same 403, no cookie sent
+      // no Origin, a foreign Origin: the same 403; a form body: 415 (SEC1). No cookie sent
       const none = await call("POST", url, { body, origin: false });
       const foreign = await call("POST", url, {
         body,
@@ -433,7 +441,8 @@ describe("sign-up, sign-in and the profile (R101, ESP-02)", () => {
         payload: new URLSearchParams(body as Record<string, string>).toString(),
         headers: { origin: ORIGIN, "content-type": "application/x-www-form-urlencoded" },
       });
-      for (const r of [none, foreign, form as unknown as Res])
+      expect([form.statusCode, form.headers["set-cookie"]]).toEqual([415, undefined]);
+      for (const r of [none, foreign])
         expect([url, r.statusCode, r.json().error.code, r.headers["set-cookie"]]).toEqual([
           url,
           403,
@@ -963,6 +972,7 @@ describe("Q1: no SMS to an unknown phone (Helmi, comment 6896735959)", () => {
 
     const ask = (phone: string) =>
       call("POST", "/v1/phone-checks", { body: { phone, purpose: "reset" } });
+    await nextCodeMinute(redis);
     const [a, b] = [await ask(known), await ask(unknown)];
     expect(a.statusCode).toBe(202);
     expect(b.statusCode).toBe(a.statusCode);

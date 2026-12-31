@@ -120,7 +120,7 @@ describe("GH-27: the multipart parser enforces its own limits while reading", ()
     expect((await post("/up", multipartForm({ a: "x".repeat(10) }))).statusCode).toBe(200);
   });
 
-  it("is not a parser for routes whose contract body is not multipart (415, which the app answers 400)", async () => {
+  it("is not a parser for routes whose contract body is not multipart (415)", async () => {
     const res = await post("/json", multipartForm({ a: "1" }));
     expect(res.statusCode).toBe(415);
   });

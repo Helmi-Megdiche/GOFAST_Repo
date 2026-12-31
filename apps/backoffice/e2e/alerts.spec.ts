@@ -351,6 +351,30 @@ test("BO-16 R804 customer service reads a late answer in fr and ar, live too, an
   await expect(page).toHaveURL(/\/fr\/reclamations\/T-2042$/);
 });
 
+test("SEC1 R904 operations reads that codes for existing accounts wait, apart from the other SMS, in fr, en and ar", async ({
+  page,
+}) => {
+  const held = (kind: StaffAlert["kind"], hour: number) =>
+    anAlert({
+      kind,
+      rule: "R904",
+      recipient_role: "operations",
+      order_id: null,
+      tracking_number: null,
+      created_at: `2026-12-18T${hour}:00:00Z`,
+    });
+  await open(page, [held("accountCodesHeld", 13), held("smsHeld", 12)], "operations");
+  for (const [code, sentence] of [
+    ["fr", "Des codes SMS destinés à des comptes existants attendent"],
+    ["en", "SMS codes for existing accounts are waiting"],
+    ["ar", "رموز SMS موجهة إلى حسابات موجودة في الانتظار"],
+  ] as const) {
+    await page.goto(`/${code}/alertes`);
+    await expect(rows(page)).toHaveCount(2);
+    await expect(rows(page).filter({ hasText: sentence })).toHaveCount(1);
+  }
+});
+
 test("RA7 a failed PATCH keeps the row and says so", async ({ page }) => {
   const { store } = await open(page, [anAlert()]);
   store.refuse = { status: 500, body: {} };

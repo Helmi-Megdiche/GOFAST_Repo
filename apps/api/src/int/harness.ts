@@ -7,6 +7,7 @@ import {
   type StartedTestContainer,
 } from "testcontainers";
 import pg from "pg";
+import type { Redis } from "../auth/redis.ts";
 import { migrate } from "../db/migrate.ts";
 
 /** Passwords of the throw-away test database only. */
@@ -226,6 +227,12 @@ export async function startRedis(): Promise<{ url: string; stop: () => Promise<v
       await container.stop();
     },
   };
+}
+
+/** SEC1 (R102): as if the minute between two SMS codes of a number had passed, for the tests that send several to one phone. */
+export async function nextCodeMinute(redis: Redis): Promise<void> {
+  const keys = await redis.keys("pcm:*");
+  if (keys.length > 0) await redis.del(keys);
 }
 
 /** The keys of the throw-away S3 store only (the fake pair of infra/compose/.env.example). */

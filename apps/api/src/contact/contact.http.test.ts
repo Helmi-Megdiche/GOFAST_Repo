@@ -246,7 +246,7 @@ describe("GH-27 FE-06: POST /v1/contact-requests (multipart)", () => {
       payload: form.payload,
       headers: form.headers,
     })) as unknown as Res;
-    expect([res.statusCode, res.json().error.code]).toEqual([400, "VALIDATION_FAILED"]);
+    expect([res.statusCode, res.json().error.code]).toEqual([415, "VALIDATION_FAILED"]);
   });
 
   it("R202: the same key and the same form answer the first 201 again, with one ticket", async () => {

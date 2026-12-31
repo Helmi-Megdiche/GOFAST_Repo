@@ -2539,7 +2539,8 @@
           "smsHeld": "Text messages are waiting: daily limit reached or sending service unavailable",
           "ttnLookupRefused": "<n></n>: TTN refuses to say whether it has received this document, it is waiting; check with TTN",
           "parcelsToRecover": "Parcels are still with an unreachable driver",
-          "pickupToCheck": "Order <n></n>: unreachable driver, had arrived at the pickup. Ask the sender whether parcels or cash were taken"
+          "pickupToCheck": "Order <n></n>: unreachable driver, had arrived at the pickup. Ask the sender whether parcels or cash were taken",
+          "accountCodesHeld": "SMS codes for existing accounts are waiting: daily sending limit reached"
         },
         "dismissFor": "Dismiss the alert: {text}",
         "openOrderFor": "Open the order: {text}",
@@ -7869,7 +7870,8 @@
         "smsHeld": "Text messages waiting",
         "ttnLookupRefused": "Check refused by TTN",
         "parcelsToRecover": "Parcels to recover",
-        "pickupToCheck": "Pickup to check"
+        "pickupToCheck": "Pickup to check",
+        "accountCodesHeld": "Account codes waiting"
       },
       "group": {
         "reason": {
@@ -7903,7 +7905,8 @@
           "emailsHeld": "{count, plural, one {E-mails waiting to be sent} other {Reports of e-mails waiting to be sent}}",
           "smsHeld": "{count, plural, one {SMS waiting to be sent} other {Reports of SMS waiting to be sent}}",
           "parcelsToRecover": "{count, plural, one {Parcels left with an unreachable driver} other {Reports of parcels left with unreachable drivers}}",
-          "pickupToCheck": "{count, plural, one {Pickup to check with the sender} other {Pickups to check with the senders}}"
+          "pickupToCheck": "{count, plural, one {Pickup to check with the sender} other {Pickups to check with the senders}}",
+          "accountCodesHeld": "{count, plural, one {SMS codes for existing accounts waiting to be sent} other {Reports of SMS codes for existing accounts waiting to be sent}}"
         },
         "named": "{reason}, {day}",
         "oldest": "The oldest at <time></time>",

@@ -25,6 +25,7 @@ import { createHash } from "node:crypto";
 import { type CopySource, orderCopyOf } from "./order-copy.ts";
 import { DELIVERY_CODE_SEAL_INFO, openDeliveryCode } from "../driver/delivery-code-seal.ts";
 import type { Keys } from "../auth/crypto.ts";
+import { ipKey } from "../auth/ip.ts";
 import type { PhoneChecks } from "../auth/phone-check.ts";
 import type { RateLimiter } from "../auth/rate-limit.ts";
 import { jsonbRefuses } from "../http/text.ts";
@@ -1748,14 +1749,14 @@ export class OrdersService {
     ip: string,
     missPrefix: string = "tracking-miss",
   ): Promise<{ missKey: string }> {
-    const ipKey = this.d.keys.mac("tracking-ip", ip);
+    const subject = this.d.keys.mac("tracking-ip", ipKey(ip));
     const all = await this.d.limiter.hit(
-      `rl:tracking:${ipKey}`,
+      `rl:tracking:${subject}`,
       TRACKING_LIMITS.perIp.limit,
       TRACKING_LIMITS.perIp.windowMs,
     );
     if (!all.allowed) throw new ApiError("TOO_MANY_ATTEMPTS", [], secs(all.retryAfterMs));
-    const missKey = `rl:${missPrefix}:${ipKey}`;
+    const missKey = `rl:${missPrefix}:${subject}`;
     const seen = await this.d.limiter.peek(missKey);
     if (seen.count >= TRACKING_LIMITS.misses.limit)
       throw new ApiError("TOO_MANY_ATTEMPTS", [], secs(seen.retryAfterMs));

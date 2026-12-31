@@ -2539,7 +2539,8 @@
           "smsHeld": "Des SMS attendent : limite du jour atteinte ou service d'envoi indisponible",
           "ttnLookupRefused": "<n></n> : TTN refuse de dire si ce document lui est parvenu ; il reste en attente, à vérifier auprès de TTN",
           "parcelsToRecover": "Des colis sont restés chez un livreur injoignable",
-          "pickupToCheck": "Commande <n></n> : livreur injoignable, arrivé à la collecte. Demandez à l'expéditeur si des colis ou des espèces ont été pris"
+          "pickupToCheck": "Commande <n></n> : livreur injoignable, arrivé à la collecte. Demandez à l'expéditeur si des colis ou des espèces ont été pris",
+          "accountCodesHeld": "Des codes SMS destinés à des comptes existants attendent : limite d'envoi du jour atteinte"
         },
         "dismissFor": "Fermer l'alerte : {text}",
         "openOrderFor": "Voir la commande : {text}",
@@ -7869,7 +7870,8 @@
         "smsHeld": "SMS en attente",
         "ttnLookupRefused": "Vérification refusée par TTN",
         "parcelsToRecover": "Colis à récupérer",
-        "pickupToCheck": "Collecte à vérifier"
+        "pickupToCheck": "Collecte à vérifier",
+        "accountCodesHeld": "Codes des comptes en attente"
       },
       "group": {
         "reason": {
@@ -7903,7 +7905,8 @@
           "emailsHeld": "{count, plural, one {E-mails en attente d'envoi} other {Signalements : e-mails en attente d'envoi}}",
           "smsHeld": "{count, plural, one {SMS en attente d'envoi} other {Signalements : SMS en attente d'envoi}}",
           "parcelsToRecover": "{count, plural, one {Colis restés chez un livreur injoignable} other {Signalements de colis restés chez des livreurs injoignables}}",
-          "pickupToCheck": "{count, plural, one {Collecte à vérifier auprès de l'expéditeur} other {Collectes à vérifier auprès des expéditeurs}}"
+          "pickupToCheck": "{count, plural, one {Collecte à vérifier auprès de l'expéditeur} other {Collectes à vérifier auprès des expéditeurs}}",
+          "accountCodesHeld": "{count, plural, one {Codes SMS de comptes existants en attente d'envoi} other {Signalements : codes SMS de comptes existants en attente d'envoi}}"
         },
         "named": "{reason}, {day}",
         "oldest": "La plus ancienne à <time></time>",

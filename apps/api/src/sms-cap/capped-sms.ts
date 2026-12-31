@@ -11,8 +11,8 @@ const logger = new Logger("worker");
 
 /**
  * #733: the platform's ceiling of SMS in 24 hours (`SMS_DAILY_LIMIT`, `core.sms_sends`), whatever causes them. Past a share a message
- * waits (`SmsCapError`, a `MailHeldError`: no try is counted), and operations is told once a day (`smsHeld`, reason `quota`); not
- * for a campaign, whose smaller share is meant to fill.
+ * waits (`SmsCapError`, a `MailHeldError`: no try is counted), and operations is told once a day (`smsHeld`, reason `quota`), and
+ * once more when codes to accounts are held (`accountCodesHeld`, SEC1); not for a campaign, whose smaller share is meant to fill.
  */
 export class CappedSmsSender extends SmsSender {
   private readonly cap: DailyCap<SmsKind>;
@@ -32,7 +32,9 @@ export class CappedSmsSender extends SmsSender {
         name: "sms",
         dailyLimit: options.dailyLimit,
         share: PROVISIONAL.smsShare,
-        ownShare: {},
+        ownShare: PROVISIONAL.smsOwnShare,
+        reserve: { part: PROVISIONAL.smsReserve, for: ["code"] },
+        codes: ["code", "newPhoneCode", "callerCode"],
         quiet: ["campaign"],
         pause: PROVISIONAL.smsPause,
         alert: (reason, at) => sql`select core.sms_held_alert(${reason}, ${at}::timestamptz)`,
@@ -49,5 +51,10 @@ export class CappedSmsSender extends SmsSender {
 
   override room(kind: SmsKind): Promise<boolean> {
     return this.cap.room(kind);
+  }
+
+  /** SEC1: for the worker's metrics. */
+  used(): Promise<number> {
+    return this.cap.used();
   }
 }

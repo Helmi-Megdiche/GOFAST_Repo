@@ -53,6 +53,7 @@ const KINDS = [
   ["pickupToCheck", "R407", "logistics"],
   ["emailsHeld", "R904", "operations"],
   ["smsHeld", "R904", "operations"],
+  ["accountCodesHeld", "R904", "operations"],
   ["vehiclePaperEnding", "R302", "logistics"],
 ] as const;
 

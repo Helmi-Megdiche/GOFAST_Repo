@@ -152,7 +152,7 @@ describe("GH-25 T60: the right code signs a staff member in", () => {
     expect((await call("GET", "/v1/me", { cookie: sid })).json()).toMatchObject({ role: "admin" });
   });
 
-  it("GH-192: no Origin, a foreign Origin or a form body: 403 ACCESS_DENIED before any check, no session, no attempt counted", async () => {
+  it("GH-192: no Origin, a foreign Origin (403 ACCESS_DENIED) or a form body (SEC1: 415), before any check, no session, no attempt counted", async () => {
     ip = "10.30.9.1";
     const who = await make("agent");
     const body = { identifier: who.email, password: PASSWORD, code: codeAt(who) };
@@ -173,7 +173,11 @@ describe("GH-25 T60: the right code signs a staff member in", () => {
         r.statusCode,
         r.json().error.code,
         r.headers["set-cookie"],
-      ]).toEqual([JSON.stringify(headers), 403, "ACCESS_DENIED", undefined]);
+      ]).toEqual([
+        JSON.stringify(headers),
+        ...("content-type" in headers ? [415, "VALIDATION_FAILED"] : [403, "ACCESS_DENIED"]),
+        undefined,
+      ]);
     }
     // the same code is still unused and the account not locked: the right call signs in
     expect((await staffSignIn(who, codeAt(who))).statusCode).toBe(201);

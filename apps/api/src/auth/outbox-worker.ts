@@ -4,9 +4,31 @@ import { sql } from "drizzle-orm";
 import type { Db } from "../db/index.ts";
 import { runOutboxPass } from "../db/outbox-pass.ts";
 import type { WorkerWarn } from "../orders/tracking-sms.ts";
-import { codeText, type SmsSender } from "./sms.ts";
+import type { Purpose } from "./phone-check.ts";
+import { codeText, type SmsKind, type SmsSender } from "./sms.ts";
 
 export const SMS_TOPIC = "sms.code";
+
+/**
+ * SEC1: what each code counts as. `code` (the reserve) goes to the holder of an account or of an open driver registration. A sign-up, a guest
+ * order and the Google phone step never do, whatever the phone is. For `unlessKnown`, only when the phone has no account.
+ * Every purpose is listed: a new one does not compile until it has its place. `emailConfirm` is not an SMS.
+ */
+const COUNTS_AS: Record<Exclude<Purpose, "emailConfirm">, SmsKind | { unlessKnown: SmsKind }> = {
+  signUp: "newPhoneCode",
+  order: "newPhoneCode",
+  googlePhone: "newPhoneCode",
+  appSignIn: { unlessKnown: "newPhoneCode" },
+  customerPhone: { unlessKnown: "callerCode" },
+  reset: "code",
+  googleLink: "code",
+  driverRegistration: "code",
+};
+/** A purpose that is missing or not in the list never uses the reserve. */
+const countsAs = (purpose: string | undefined) =>
+  purpose !== undefined && Object.hasOwn(COUNTS_AS, purpose)
+    ? COUNTS_AS[purpose as keyof typeof COUNTS_AS]
+    : "newPhoneCode";
 
 const logger = new Logger("worker");
 
@@ -44,10 +66,22 @@ export async function runSmsOutbox(
         ).rows[0]?.stale === true,
     );
     if (stale) return null;
+    const as = countsAs(purpose);
+    let kind = typeof as === "string" ? as : as.unlessKnown;
+    if (typeof as !== "string") {
+      // Read here and not by the route, whose answer and time must not depend on it.
+      const known = await db.withWorker(
+        async (own) =>
+          (await own.execute(sql`select core.phone_has_account(${phone ?? null}) as known`)).rows[0]
+            ?.known === true,
+      );
+      if (known) kind = "code";
+    }
     return async () => {
       if (!phone || !code) throw new Error("incomplete payload");
       const minutes = CODE_VALIDITY_MS / 60_000;
-      await sender.send(phone, codeText(locale ?? "fr", code, minutes, purpose), row.id, "code");
+      const text = codeText(locale ?? "fr", code, minutes, purpose);
+      await sender.send(phone, text, row.id, kind);
     };
   });
 }

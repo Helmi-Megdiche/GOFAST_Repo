@@ -16,7 +16,7 @@ import { ORDER_LIMITS } from "../orders/orders.service.ts";
 import { ordersOptions } from "../orders/wiring.ts";
 import { runTrackingSms } from "../orders/tracking-sms.ts";
 import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
-import { startRedis, startTestDb, type TestDb } from "./harness.ts";
+import { nextCodeMinute, startRedis, startTestDb, type TestDb } from "./harness.ts";
 import { addPriceList, removePriceLists } from "./price-grid.ts";
 
 // GH-22 (PR 4b-2a): the order routes over HTTP, against a real database and Redis. The database rules are in
@@ -133,6 +133,7 @@ const sessionOf = (res: Res): string => {
   return m[1];
 };
 async function proof(phone: string, purpose: "signUp" | "order"): Promise<string> {
+  await nextCodeMinute(redis);
   expect((await call("POST", "/v1/phone-checks", { body: { phone, purpose } })).statusCode).toBe(
     202,
   );
@@ -726,6 +727,7 @@ describe("#181 CMD-03: a guest order makes a light account and signs it in", () 
       orderBody(await newQuote(), { phone }, { phone_check_id: await proof(phone, "order") }),
     );
     expect(order.statusCode).toBe(201);
+    await nextCodeMinute(redis);
     expect(
       (await call("POST", "/v1/phone-checks", { body: { phone, purpose: "reset" } })).statusCode,
     ).toBe(202);

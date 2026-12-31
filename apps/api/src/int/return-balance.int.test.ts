@@ -16,7 +16,7 @@ import { refundsOptions } from "../refunds/wiring.ts";
 import { SessionStore } from "../auth/sessions.ts";
 import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
 import pg from "pg";
-import { startRedis, startTestDb, type TestDb } from "./harness.ts";
+import { nextCodeMinute, startRedis, startTestDb, type TestDb } from "./harness.ts";
 
 // GH-182 (R605): the return balance over HTTP and in the database: the table and its rights (RV-21), the one reader (RV-15), the route,
 // the cash-order refusal read twice (B1 of the supervisor), and the close that the amount due blocks.
@@ -131,6 +131,7 @@ const sessionOf = (res: Res): string => {
   return m[1];
 };
 async function proof(phone: string, purpose: "signUp" | "order"): Promise<string> {
+  await nextCodeMinute(redis);
   expect((await call("POST", "/v1/phone-checks", { body: { phone, purpose } })).statusCode).toBe(
     202,
   );

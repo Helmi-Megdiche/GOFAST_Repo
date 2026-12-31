@@ -11,7 +11,7 @@ import { SessionStore } from "../auth/sessions.ts";
 import { SmsSender } from "../auth/sms.ts";
 import { authOptions } from "../auth/wiring.ts";
 import { Db } from "../db/index.ts";
-import { startRedis, startTestDb, type TestDb } from "./harness.ts";
+import { nextCodeMinute, startRedis, startTestDb, type TestDb } from "./harness.ts";
 
 // GH-212 (R103, T07): the Google sign-in over HTTP, with ID tokens signed by a local key (never Google's). Fake names, Tunisian-format
 // fake phones, example.tn e-mails.
@@ -129,6 +129,7 @@ async function idToken(
 
 async function verifiedCheck(phone: string, purpose: "signUp" | "googlePhone"): Promise<string> {
   const sent = await call("POST", "/v1/phone-checks", { body: { phone, purpose } });
+  await nextCodeMinute(redis);
   expect(sent.statusCode).toBe(202);
   for (let i = 0; i < 6; i += 1) await runSmsOutbox(workerDb, sms);
   const ok = await call("POST", "/v1/phone-checks/verify", {
@@ -574,7 +575,9 @@ describe("GH-212 R103: refusals", () => {
       payload: new URLSearchParams(body).toString(),
       headers: { origin: ORIGIN, "content-type": "application/x-www-form-urlencoded" },
     });
-    for (const r of [none, foreign, form] as unknown as Res[])
+    // SEC1: a body that is not JSON is 415
+    expect([form.statusCode, form.headers["set-cookie"]]).toEqual([415, undefined]);
+    for (const r of [none, foreign] as unknown as Res[])
       expect([r.statusCode, r.json().error.code, r.headers["set-cookie"]]).toEqual([
         403,
         "ACCESS_DENIED",

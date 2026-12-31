@@ -57,6 +57,7 @@ const KINDS: Record<StaffAlertKind, true> = {
   pickupToCheck: true,
   emailsHeld: true,
   smsHeld: true,
+  accountCodesHeld: true,
 };
 export const ALERT_KINDS = Object.keys(KINDS) as readonly StaffAlertKind[];
 

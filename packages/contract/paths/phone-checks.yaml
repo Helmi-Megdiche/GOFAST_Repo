@@ -3,8 +3,8 @@ post:
   summary: Send a verification code by SMS
   description: >-
     R102. The same answer for a known and an unknown phone. The SMS goes through the outbox.
-    Attempts are limited (`TOO_MANY_ATTEMPTS` with `Retry-After`, both for a resend that comes too
-    soon and for too many sends).
+    Attempts are limited (`TOO_MANY_ATTEMPTS` with `Retry-After`, both for a send that comes less than
+    a minute after the last one to this phone, whatever its purpose, and for too many sends).
   tags: [auth]
   x-roles: [public]
   x-replay: none
