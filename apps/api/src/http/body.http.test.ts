@@ -188,6 +188,8 @@ describe("SEC1 R102: a route that sends a code or a message takes no request of 
     ["an Origin that is not allowed", { origin: "https://other.example" }, 403],
     ["an opaque Origin", { origin: "null" }, 403],
     ["marked cross-site, no Origin", { "sec-fetch-site": "cross-site" }, 403],
+    ["SEC9 marked cross-site in other letters", { "sec-fetch-site": "Cross-Site" }, 403],
+    ["SEC9 the site itself, in capitals", { origin: ORIGIN.toUpperCase() }, 202],
     [
       "marked cross-site, an allowed Origin",
       { origin: ORIGIN, "sec-fetch-site": "cross-site" },
