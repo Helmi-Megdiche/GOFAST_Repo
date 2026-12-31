@@ -955,8 +955,10 @@ export class OrdersRepo implements OrdersPort {
           : inStatus,
       );
     }
-    if (q.from) conds.push(sql`o.created_at >= (${q.from}::date)::timestamp at time zone 'Africa/Tunis'`);
-    if (q.to) conds.push(sql`o.created_at < ((${q.to}::date + 1)::timestamp at time zone 'Africa/Tunis')`);
+    if (q.from)
+      conds.push(sql`o.created_at >= (${q.from}::date)::timestamp at time zone 'Africa/Tunis'`);
+    if (q.to)
+      conds.push(sql`o.created_at < ((${q.to}::date + 1)::timestamp at time zone 'Africa/Tunis')`);
     if (q.tracking) conds.push(sql`o.tracking_number = ${q.tracking}`);
     if (q.reference !== undefined) conds.push(sql`o.shop_reference = ${q.reference}`);
     // R208 (RA9): the row that is pending AND still open (`core.weight_price_open`)

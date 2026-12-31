@@ -261,9 +261,7 @@ export function startWorkerLoops(
           : undefined,
       )
       // CMD-06: the sender's confirmation of the order
-      .then(() =>
-        deps.publicWebUrl ? runOrderSms(db, deps.sender, deps.publicWebUrl) : undefined,
-      )
+      .then(() => (deps.publicWebUrl ? runOrderSms(db, deps.sender, deps.publicWebUrl) : undefined))
       // SUI-03 (T12): the sender hears which window the recipient picked
       .then(() => runSlotSms(db, deps.sender, undefined, undefined, after))
       // R208: the sender hears that a parcel weighs more than declared, before the invoice

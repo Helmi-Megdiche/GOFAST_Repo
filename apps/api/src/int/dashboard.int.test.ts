@@ -527,10 +527,11 @@ describe("BO-01 DR01: boundaries of the promise, of the period and of the lists"
         "update core.driver_devices set last_seen_at = $2, platform = $3, enrolled_at = '2026-12-01T00:00:00Z' where driver_id = $1",
         [id, seenAt, platform],
       );
-      await q(
-        "insert into core.driver_duty (driver_id, on_duty, since) values ($1, $2, $3)",
-        [id, onDuty, "2026-12-15T06:00:00Z"],
-      );
+      await q("insert into core.driver_duty (driver_id, on_duty, since) values ($1, $2, $3)", [
+        id,
+        onDuty,
+        "2026-12-15T06:00:00Z",
+      ]);
     };
     const before = (await get("/v1/dashboard", cookies.operations)).json().drivers;
     await driver("2026-12-15T10:59:00Z", true); // seen a minute ago: available

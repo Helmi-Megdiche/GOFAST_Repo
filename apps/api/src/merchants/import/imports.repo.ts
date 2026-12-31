@@ -74,7 +74,12 @@ export class OrderImportsRepo implements ImportsPort {
                    and (select coalesce(sum(p.cod_millimes), 0) from core.parcels p where p.order_id = o.id) = l.cod
                  order by o.created_at desc, o.id desc limit 1) as tracking
           from jsonb_to_recordset(${JSON.stringify(
-            recipients.map((x, n) => ({ n, phone: x.phone, address: x.address, cod: x.codMillimes })),
+            recipients.map((x, n) => ({
+              n,
+              phone: x.phone,
+              address: x.address,
+              cod: x.codMillimes,
+            })),
           )}::jsonb) as l(n integer, phone text, address text, cod bigint)
          order by l.n`),
     );
