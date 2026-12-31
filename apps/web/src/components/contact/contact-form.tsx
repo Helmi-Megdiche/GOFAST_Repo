@@ -5,6 +5,7 @@ import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
 import { Alert, Button, Card, Field, FileAttach, Input, Select, Textarea } from "@fastgo/ui";
+import { isValidTrackingCode } from "@fastgo/domain";
 import { contactTypeFromQuery } from "@/lib/contact-type";
 import type { ContactField } from "@/lib/data/ports";
 import { ParamFromUrl } from "@/components/param-from-url";
@@ -116,6 +117,14 @@ export function ContactForm() {
         name="type"
         onValue={(type) => {
           if (type) resetField("type", { defaultValue: contactTypeFromQuery(type) });
+        }}
+      />
+      <ParamFromUrl
+        name="n"
+        onValue={(number) => {
+          // Only a well-formed tracking number fills the field.
+          if (number && isValidTrackingCode(number))
+            resetField("trackingCode", { defaultValue: number });
         }}
       />
       <Field label={t("form.type")}>

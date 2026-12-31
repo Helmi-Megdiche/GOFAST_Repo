@@ -359,7 +359,7 @@ for (const lang of ALL) {
       await expectNoArrival(page, lang);
       await expect(
         page.locator("main").getByRole("link", { name: messages[lang].recipientLink.report }),
-      ).toHaveAttribute("href", `/${lang}/contact`);
+      ).toHaveAttribute("href", `/${lang}/contact?type=reclamation&n=FG-7K4M-2QXP`);
       expect(await noOverflow(page)).toBeLessThanOrEqual(0);
       expect(await axe(page), "axe violations").toEqual([]);
       await shot(page, `D5-link-${ended.status}-${lang}-360`);
@@ -426,6 +426,14 @@ test("D5 SUI-02: an open page whose delivery ends loses the arrival time by itse
   await page.clock.fastForward(DRIVER_POLL_MS + 1000);
   await expect(page.locator("h1")).toHaveText("Votre colis est livré");
   await expectNoArrival(page, "fr");
+});
+
+test("FE-06: a problem reported from the link opens a claim with the number filled", async ({
+  page,
+}) => {
+  await page.goto("/fr/contact?type=reclamation&n=FG-7K4M-2QXP");
+  await expect(page.locator("main select")).toHaveValue("claim");
+  await expect(page.getByRole("textbox", { name: /suivi/i })).toHaveValue("FG-7K4M-2QXP");
 });
 
 test("D5 SUI-02: a delivery under way has no report button", async ({ page }) => {

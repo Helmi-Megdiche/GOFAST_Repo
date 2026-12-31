@@ -283,7 +283,12 @@ function Found({ token, initial, onDead }: { token: string; initial: View; onDea
       <RecipientRatingCard token={token} link={link} onLink={setLink} />
 
       {ended ? (
-        <Button as={Link} href="/contact" variant="secondary">
+        <Button
+          as={Link}
+          // FE-06: the form opens as a claim on this parcel. The number only, never the link's token.
+          href={{ pathname: "/contact", query: { type: "reclamation", n: link.trackingNumber } }}
+          variant="secondary"
+        >
           {t("report")}
         </Button>
       ) : null}
