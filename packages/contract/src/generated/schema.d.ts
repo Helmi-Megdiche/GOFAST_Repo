@@ -1612,7 +1612,7 @@ export interface paths {
         put?: never;
         /**
          * Send a driver application
-         * @description Addition to the cahier (BO-11, FE-05). Sends the application of this token once its six documents are stored. Order of the answers: 400; 429 (30 an hour per IP, PROVISIONAL); 422 `upload_token` `expired`; 422 `documents.<kind>` `missing`, one for each missing document. The same token sent again after success, while it lasts, answers the same reference and time; the body is then ignored and no second application is made. The answer never says anything about the phone (an account, another application). Retention (PROVISIONAL): not sent, erased within minutes after 2 hours; refused, by the first daily pass after 30 days from the decision; never decided, by the first daily pass after 90 days from the sending.
+         * @description Addition to the cahier (BO-11, FE-05). Sends the application of this token once its six documents are stored. Order of the answers: 400; 429 (30 an hour per IP, PROVISIONAL); 422 `upload_token` `expired`; 422 `documents.<kind>` `missing`, one for each missing document. The same token sent again after success, while it lasts, answers the same reference and time; the body is then ignored and no second application is made. The answer never says anything about the phone (an account, another application). Retention (PROVISIONAL): erased by a pass that runs every 15 minutes: not sent, once 2 hours old; refused, 30 days after the decision; never decided, 90 days after the sending.
          */
         post: operations["createDriverApplication"];
         delete?: never;
@@ -1692,7 +1692,7 @@ export interface paths {
         put?: never;
         /**
          * Refuse a driver application
-         * @description Addition to the cahier (BO-11, DR19: Logistique and Admin). The reason is internal; the applicant is not told by the system. 404; 409 `status` `alreadyDecided`. The application is erased by the first daily pass after 30 days (PROVISIONAL).
+         * @description Addition to the cahier (BO-11, DR19: Logistique and Admin). The reason is internal; the applicant is not told by the system. 404; 409 `status` `alreadyDecided`. The application is erased 30 days later, by a pass that runs every 15 minutes (PROVISIONAL).
          */
         post: operations["refuseDriverApplication"];
         delete?: never;
@@ -8458,7 +8458,7 @@ export interface components {
             } | null;
             documents: components["schemas"]["DriverApplicationDocument"][];
             driver_id: components["schemas"]["ResourceId"] | null;
-            /** @description The application is erased by the first daily pass after this time (PROVISIONAL retention). Null when accepted (kept with the driver's file). */
+            /** @description The application is erased by the first pass (every 15 minutes) after this time (PROVISIONAL retention). Null when accepted (kept with the driver's file). */
             erase_at: components["schemas"]["UtcTimestamp"] | null;
             full_name: string;
             id: components["schemas"]["ResourceId"];
@@ -8502,7 +8502,7 @@ export interface components {
         };
         DriverApplicationItem: {
             decided_at: components["schemas"]["UtcTimestamp"] | null;
-            /** @description The application is erased by the first daily pass after this time (PROVISIONAL retention). Null when accepted (kept with the driver's file). */
+            /** @description The application is erased by the first pass (every 15 minutes) after this time (PROVISIONAL retention). Null when accepted (kept with the driver's file). */
             erase_at: components["schemas"]["UtcTimestamp"] | null;
             full_name: string;
             id: components["schemas"]["ResourceId"];
