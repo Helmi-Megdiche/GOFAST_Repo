@@ -346,6 +346,24 @@ async function lightAccount(phone: string): Promise<string> {
 }
 
 describe("GH-212 T07 R101: a new Google person on the phone of a guest's light account (claim_light_account_google)", () => {
+  it("SEC4 SEC8 R103: the name of a new account and of a claimed one is stored by the rule of a typed text", async () => {
+    for (const light of [false, true]) {
+      freshIp();
+      const phone = nextPhone();
+      if (light) await lightAccount(phone);
+      const sub = nextSub();
+      const email = `name-${sub}@example.tn`;
+      const ok = await google({
+        credential: await idToken({ sub, email, name: "\u202eSami\0 Test\u200f" }),
+        phone,
+        phone_check_id: await verifiedCheck(phone, "googlePhone"),
+        terms_accepted: true,
+      });
+      expect(ok.statusCode).toBe(201);
+      expect((await accounts(email))[0].full_name).toBe("Sami Test");
+    }
+  });
+
   it("takes the light account over: same id, name, e-mail, google_sub, locale, terms time, old sessions ended, check spent, audit, session as individual", async () => {
     freshIp();
     const phone = nextPhone();

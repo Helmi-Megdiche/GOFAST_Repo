@@ -1,4 +1,5 @@
 import { createRemoteJWKSet, errors, type JWTVerifyGetKey, jwtVerify } from "jose";
+import { storedText } from "../text/stored.ts";
 
 /** What the API keeps of a Google ID token (R103): the identity and its verified e-mail. */
 export type GoogleIdentity = {
@@ -84,7 +85,9 @@ export class JoseGoogleVerifier extends GoogleVerifier {
     if (typeof email !== "string" || email === "" || email.length > 254 || !email.includes("@"))
       throw new GoogleTokenInvalid();
     if (payload["email_verified"] !== true) throw new GoogleTokenInvalid();
-    const name = typeof payload["name"] === "string" ? payload["name"].slice(0, 200) : null;
+    // SEC8: a name typed at Google, stored as one typed here. The e-mail is an identity: kept as Google signed it.
+    const name =
+      typeof payload["name"] === "string" ? storedText(payload["name"], 200) || null : null;
     // a number: `jwtVerify` requires `exp` and checked it
     return { sub, email, name, expiresAt: Number(payload["exp"]) * 1000 };
   }
