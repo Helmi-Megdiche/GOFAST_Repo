@@ -218,7 +218,14 @@ export function CancelPlacedOrder({
 }
 
 /** What a canceled order says: the title, and the fee line the cancel recorded (none, applies, backOfficeDecides). */
-export function CanceledNotice({ cancel }: { cancel: CancelRecord | null }) {
+export function CanceledNotice({
+  cancel,
+  titled = true,
+}: {
+  cancel: CancelRecord | null;
+  /** false where the page's own heading already says it (W16). */
+  titled?: boolean;
+}) {
   const t = useTranslations("orders.cancel");
   // not expected to be null: the server stores the record with every cancel
   const feeLine = () => {
@@ -241,10 +248,11 @@ export function CanceledNotice({ cancel }: { cancel: CancelRecord | null }) {
     return t.rich("canceled.travelFees", { fee: () => <Money millimes={travelFeesMillimes} /> });
   };
   const lines = [feeLine(), travelLine()].filter((line) => line !== null);
+  if (!titled && lines.length === 0) return null;
   return (
     <Alert tone="info">
       <span className="flex flex-col gap-1">
-        <b>{t("canceled.title")}</b>
+        {titled ? <b>{t("canceled.title")}</b> : null}
         {/* One element: rich text is several nodes, and each would be its own flex item (S4). */}
         {lines.map((line, i) => (
           <span key={i}>{line}</span>

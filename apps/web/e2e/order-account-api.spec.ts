@@ -893,6 +893,13 @@ test("GH-141: a canceled order shows the notice and no step", async ({ page }) =
   await expect(card(page).getByText("Commande annulée")).toBeVisible();
   await expect(checkingStep(page)).toHaveCount(0);
   await expect(card(page).getByText(/a reçu son lien de suivi/)).toHaveCount(0);
+  // Fault 8: nothing says the order is still placed, also after a reload.
+  for (const reload of [false, true]) {
+    if (reload) await page.reload();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Commande annulée");
+    await expect(card(page).getByText("Votre commande est enregistrée")).toHaveCount(0);
+    await expect(card(page).getByRole("link", { name: "Suivre ma livraison" })).toHaveCount(0);
+  }
 });
 
 test("GH-141 CMD-08: a cancel on W16 reads the order again and drops the timeline", async ({
