@@ -5,7 +5,7 @@ import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import addFormatsModule from "ajv-formats";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import pg from "pg";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { parse } from "yaml";
 import { CLAIM_UPLOAD_KEEP_HOURS, CLAIM_UPLOADS_UNSENT_MAX } from "@fastgo/domain";
 import { createApp } from "../app.ts";
@@ -16,6 +16,7 @@ import { claimsOptions } from "../claims/wiring.ts";
 import { fileOf, multipartForm } from "../contact/multipart-form.ts";
 import { Db } from "../db/index.ts";
 import { MemoryFileStore } from "../files/file-store.ts";
+import { PdfCopies } from "../files/pdf-copies.ts";
 import { rebuildPdf } from "../files/pdf-rebuild.ts";
 import { pdfOf, SAMPLES } from "../files/samples.ts";
 import { EICAR, FakeScanner } from "../files/scan.ts";
@@ -323,11 +324,11 @@ describe("ESP-06 GH-413: uploading an attachment", () => {
     expect([scanner.scanned.length, files.objects.size]).toEqual([scans, objects]);
     // SEC10: a PDF that cannot be rebuilt, known after the scan.
     const broken = { bytes: fileOf(SAMPLES["application/pdf"], 3_000), filename: "a.pdf" };
-    expect(errorOf(await upload(me, [broken]))).toEqual([
-      400,
-      "VALIDATION_FAILED",
-      field("file", "badType"),
-    ]);
+    const copy = vi.spyOn(PdfCopies.prototype, "copy");
+    onTestFinished(() => copy.mockRestore());
+    const answer = await upload(me, [broken]);
+    expect(copy.mock.calls.map(([, sender]) => sender?.ip)).toEqual(["127.0.0.1"]);
+    expect(errorOf(answer)).toEqual([400, "VALIDATION_FAILED", field("file", "badType")]);
     expect(files.objects.size).toBe(objects);
     expect((await upload(me, [pdf("a.pdf", MB5)])).statusCode).toBe(201);
   });

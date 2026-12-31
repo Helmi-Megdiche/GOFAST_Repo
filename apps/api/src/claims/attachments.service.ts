@@ -5,7 +5,7 @@ import type { Db } from "../db/index.ts";
 import { pgCode, pgHint } from "../db/retry.ts";
 import { cleanFileName } from "../files/file-name.ts";
 import { type FileReader, type FileStore, FileStoreUnavailable } from "../files/file-store.ts";
-import { type PdfCopies, pdfCopies } from "../files/pdf-copies.ts";
+import { type PdfCopies, pdfCopies, type PdfSender } from "../files/pdf-copies.ts";
 import type { VirusScanner } from "../files/scan.ts";
 import {
   checkSingleFile,
@@ -69,7 +69,7 @@ export class ClaimAttachmentsService {
     }
   }
 
-  async create(actor: Actor, uploads: Upload[], ended?: AbortSignal): Promise<TicketAttachment> {
+  async create(actor: Actor, uploads: Upload[], sender?: PdfSender): Promise<TicketAttachment> {
     const { upload, type } = checkSingleFile(uploads);
     const name = cleanFileName(upload.name, type);
     const write = (file: (StoredFile & { key: string }) | null) =>
@@ -83,7 +83,7 @@ export class ClaimAttachmentsService {
     await write(null);
     await this.d.ceiling.check("claimUploads", upload.size);
     if ((await scanOrUnavailable(this.d.scanner, upload.bytes)) === "infected") throw refusedFile();
-    const file = await storedFile(this.d.pdf ?? pdfCopies(), upload, type, ended);
+    const file = await storedFile(this.d.pdf ?? pdfCopies(), upload, type, sender);
     const key = this.d.files.newKey("claim");
     await putOrForget(this.d.files, key, file.bytes, type, this.log, "claim upload");
     try {

@@ -10,7 +10,7 @@ post:
     token); 422 `file` `tooManyUploads` (30 files stored for one application, replaced files included, or 30 MB in all for the files it holds, PROVISIONAL); 503 with `file` `storageFull` (the files of the
     applications nobody has decided reached their ceiling, PROVISIONAL; before the scan, send again later); 422 `file` `infected`; 503
     with `file` `scanUnavailable` or `storeUnavailable` when the scan or the store is down. A visitor may have
-    3 uploads at once (PROVISIONAL), and only so many are read, and pdf files rebuilt, at once for everyone: else 429 with Retry-After, so send them one after
+    3 uploads at once, 2 of them pdf files being rebuilt (PROVISIONAL), and only so many are read, and pdf files rebuilt, at once for everyone: else 429 with Retry-After, so send them one after
     another.
   tags: [driver]
   x-roles: [public]

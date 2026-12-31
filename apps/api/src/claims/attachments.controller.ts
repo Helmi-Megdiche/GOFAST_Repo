@@ -29,7 +29,10 @@ export class ClaimAttachmentsController {
     @Req() req: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<TicketAttachment> {
-    return this.attachments.create(req.actor!, req.uploads ?? [], requestEnded(reply));
+    return this.attachments.create(req.actor!, req.uploads ?? [], {
+      ip: req.ip,
+      ended: requestEnded(reply),
+    });
   }
 
   @Get("tickets/:id/attachments/:attachment_id")

@@ -6,7 +6,7 @@ import type { Upload } from "../http/multipart.ts";
 import { commitUnknown } from "../db/keyed-call.ts";
 import { type FileStore, FileStoreUnavailable } from "./file-store.ts";
 import { ScanUnavailable, type VirusScanner } from "./scan.ts";
-import type { PdfCopies } from "./pdf-copies.ts";
+import type { PdfCopies, PdfSender } from "./pdf-copies.ts";
 import { type AttachmentType, sniffType } from "./sniff.ts";
 
 /** The steps of an upload that the claim files (GH-413) and the files of a driver application (GH-62) share. */
@@ -34,10 +34,10 @@ export async function storedFile(
   pdf: Pick<PdfCopies, "copy">,
   upload: Upload,
   type: AttachmentType,
-  ended?: AbortSignal,
+  sender?: PdfSender,
 ): Promise<StoredFile> {
   if (type !== "application/pdf") return upload;
-  const bytes = await pdf.copy(upload.bytes, ended);
+  const bytes = await pdf.copy(upload.bytes, sender);
   if (!bytes) throw new ApiError("VALIDATION_FAILED", [{ name: "file", reason: "badType" }]);
   return { bytes, size: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex") };
 }

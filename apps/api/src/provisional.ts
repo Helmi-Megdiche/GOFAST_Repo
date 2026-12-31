@@ -335,7 +335,8 @@ export const PROVISIONAL = {
    * - `maxPages`: the papers asked for are a few pages; a contract or a bank statement fits;
    * - `maxBytes`: the copy, the same as for a file;
    * - `timeoutMs`, `heapMb`, `partBytes` (one part once inflated): technical caps on the program that makes the copy;
-   * - `atOnce`, `waiting`, by api process: past them 429 with `retryAfterSeconds`.
+   * - `atOnce`, `waiting`, by api process, and `perIp`, how many of these places one address may hold, running or waiting, on the three
+   *   routes together (an IPv6 address counts by its /64): past them 429 with `retryAfterSeconds`.
    */
   pdfCopy: {
     maxPages: 50,
@@ -345,6 +346,7 @@ export const PROVISIONAL = {
     partBytes: 16 * 1024 ** 2,
     atOnce: 2,
     waiting: 6,
+    perIp: 2,
     retryAfterSeconds: 5,
   },
   /**

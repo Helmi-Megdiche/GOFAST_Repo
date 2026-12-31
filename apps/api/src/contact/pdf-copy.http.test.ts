@@ -17,7 +17,7 @@ import { multipartForm } from "./multipart-form.ts";
 
 const files = new MemoryFileStore();
 const copies = new PdfCopies(
-  { ...PROVISIONAL.pdfCopy, waiting: 1 },
+  { ...PROVISIONAL.pdfCopy, waiting: 2 },
   fileURLToPath(new URL("../files/fixtures/pdf-child.mjs", import.meta.url)),
 );
 let app: NestFastifyApplication;
@@ -45,7 +45,8 @@ beforeAll(async () => {
 });
 afterAll(() => app?.close());
 
-function send(does: string) {
+/** Another loopback address as `from` is another sender for the API. */
+function send(does: string, from = "127.0.0.1") {
   const { payload, headers } = multipartForm(
     {
       type: "question",
@@ -62,6 +63,7 @@ function send(does: string) {
     port,
     path: "/v1/contact-requests",
     method: "POST",
+    localAddress: from,
     headers: { ...headers, "content-length": payload.length, "idempotency-key": randomUUID() },
   });
   const answer = new Promise<{ status?: number; retryAfter?: string }>((resolve) => {
@@ -80,9 +82,11 @@ const load = (running: number, waiting: number) =>
 it("SEC10 FE-06: past the line the answer is 429 with Retry-After; senders that leave free their places", async () => {
   const senders = [send("hang"), send("hang")];
   await load(2, 0);
-  senders.push(send("hang"));
-  await load(2, 1);
+  // Its two places: the third is refused, another address still gets in.
   expect(await send("wait 1").answer).toEqual({ status: 429, retryAfter: "5" });
+  senders.push(send("hang", "127.0.0.2"), send("hang", "127.0.0.2"));
+  await load(2, 2);
+  expect(await send("wait 1", "127.0.0.3").answer).toEqual({ status: 429, retryAfter: "5" });
   for (const { req } of senders) req.destroy();
   await load(0, 0);
   const inFlight = () => app.getHttpAdapter().getInstance().multipartControl.inFlight();

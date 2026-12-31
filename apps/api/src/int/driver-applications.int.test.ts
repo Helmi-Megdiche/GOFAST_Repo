@@ -20,6 +20,7 @@ import { UPLOAD_TOKEN_MS } from "../driver-applications/driver-applications.serv
 import { driverApplicationsOptions } from "../driver-applications/wiring.ts";
 import { driverOptions } from "../driver/wiring.ts";
 import { MemoryFileStore } from "../files/file-store.ts";
+import { PdfCopies } from "../files/pdf-copies.ts";
 import { rebuildPdf } from "../files/pdf-rebuild.ts";
 import { pdfOf, SAMPLES } from "../files/samples.ts";
 import { EICAR, FakeScanner } from "../files/scan.ts";
@@ -574,7 +575,11 @@ describe("the files", () => {
     const token = await startToken();
     const before = new Set(files.objects.keys());
     const bytes = pdfOf(20_000, { catalog: "/OpenAction<</S/JavaScript/JS(1)>>", text: "Permis" });
-    const r = await upload(token, "licence", [{ bytes }]);
+    const copy = vi.spyOn(PdfCopies.prototype, "copy");
+    onTestFinished(() => copy.mockRestore());
+    const r = await upload(token, "licence", [{ bytes }], "10.9.8.7");
+    // The line counts the places of the sender's address.
+    expect(copy.mock.calls.map(([, sender]) => sender?.ip)).toEqual(["10.9.8.7"]);
     expect(r.statusCode, r.body).toBe(201);
     const [key] = [...files.objects.keys()].filter((k) => !before.has(k));
     const stored = await files.get(key!);

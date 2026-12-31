@@ -194,7 +194,7 @@ export class ContactService {
       if (upload && mimeType) {
         // 503: a form with no file is never refused; the captcha answer is given back below.
         await this.d.ceiling.check("contact", upload.size);
-        const stored = await storedFile(this.d.pdf ?? pdfCopies(), upload, mimeType, ctx.ended);
+        const stored = await storedFile(this.d.pdf ?? pdfCopies(), upload, mimeType, ctx);
         const key = this.d.files.newKey("contact");
         try {
           await this.d.files.put(key, stored.bytes, mimeType);

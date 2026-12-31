@@ -46,7 +46,10 @@ export class DriverApplicationsController {
     @Req() req: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<Schemas["DriverApplicationDocumentStored"]> {
-    return this.applications.addDocument(body, req.uploads ?? [], requestEnded(reply));
+    return this.applications.addDocument(body, req.uploads ?? [], {
+      ip: req.ip,
+      ended: requestEnded(reply),
+    });
   }
 
   @Post("driver-applications")

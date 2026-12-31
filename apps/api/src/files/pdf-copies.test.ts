@@ -115,7 +115,7 @@ describe("SEC10 the line", () => {
   it("SEC10: senders that leave free their places, in work or waiting, and the others go on", async () => {
     const copies = fake();
     const leaving = Array.from({ length: 7 }, () => new AbortController());
-    const left = leaving.map((c) => refusal(copies.copy(say("hang"), c.signal)));
+    const left = leaving.map((c) => refusal(copies.copy(say("hang"), { ended: c.signal })));
     const stays = copies.copy(say("wait 1"));
     expect(copies.load).toEqual({ running: 2, waiting: 6 });
     leaving.slice(2).forEach((c) => c.abort());
@@ -125,8 +125,46 @@ describe("SEC10 the line", () => {
     expect(await Promise.all(left)).toEqual(left.map(() => ["PROVIDER_UNAVAILABLE", undefined]));
     await idle(copies);
     // One that left before its turn was asked takes no place.
-    await refusal(copies.copy(say("hang"), AbortSignal.abort()));
+    await refusal(copies.copy(say("hang"), { ended: AbortSignal.abort() }));
     expect(copies.load).toEqual({ running: 0, waiting: 0 });
+  });
+
+  it("SEC10: one address holds two places, running or waiting; the others still get in", async () => {
+    const copies = fake();
+    const from = (ip: string, does = "wait 300") => copies.copy(say(does), { ip });
+    const full = ["TOO_MANY_ATTEMPTS", 5];
+    // The same subscriber: an IPv6 network of 64 bits.
+    const work = [from("2001:db8:1:2::1"), from("2001:db8:1:2:ffff::9")];
+    expect(await refusal(from("2001:db8:1:2::3"))).toEqual(full);
+    work.push(from("2001:db8:1:3::1"), from("10.0.0.1"), from("10.0.0.1"));
+    expect(copies.load).toEqual({ running: 2, waiting: 3 });
+    // Two that wait count as two that run.
+    expect(await refusal(from("10.0.0.1"))).toEqual(full);
+    for (const copy of await Promise.all(work)) expect(copy).not.toBeNull();
+    // A place comes back when the upload ends, refused or not.
+    expect(await from("10.0.0.1", "text")).toBeNull();
+    expect(await Promise.all([from("10.0.0.1"), from("10.0.0.1")])).not.toContain(null);
+  });
+
+  it("SEC10: an address gets its places back when its senders leave, in work or waiting", async () => {
+    const copies = fake();
+    const others = [copies.copy(say("wait 300"), { ip: "10.0.0.2" })];
+    const leaving = [new AbortController(), new AbortController()];
+    const left = leaving.map((c) =>
+      refusal(copies.copy(say("hang"), { ip: "10.0.0.1", ended: c.signal })),
+    );
+    expect(copies.load).toEqual({ running: 2, waiting: 1 });
+    leaving.forEach((c) => c.abort());
+    await Promise.all(left);
+    const again = [1, 2].map(() => copies.copy(say("wait 1"), { ip: "10.0.0.1" }));
+    expect(await Promise.all([...again, ...others])).not.toContain(null);
+    // A line that is full takes no place of the address.
+    const short = fake({ atOnce: 1, waiting: 1 });
+    const two = (ip: string) => [1, 2].map(() => short.copy(say("wait 100"), { ip }));
+    const first = two("10.0.0.2");
+    for (const one of two("10.0.0.1")) expect(await refusal(one)).toEqual(["TOO_MANY_ATTEMPTS", 5]);
+    await Promise.all(first);
+    expect(await Promise.all(two("10.0.0.1"))).not.toContain(null);
   });
 
   it("SEC10: the loop of the API keeps turning during the slowest copies", async () => {

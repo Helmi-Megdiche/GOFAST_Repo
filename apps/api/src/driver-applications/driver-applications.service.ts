@@ -17,7 +17,7 @@ import { countDriverStaffWrite } from "../driver/registration.service.ts";
 import type { FileReader, FileStore } from "../files/file-store.ts";
 import { FileStoreUnavailable } from "../files/file-store.ts";
 import type { VirusScanner } from "../files/scan.ts";
-import { type PdfCopies, pdfCopies } from "../files/pdf-copies.ts";
+import { type PdfCopies, pdfCopies, type PdfSender } from "../files/pdf-copies.ts";
 import {
   checkSingleFile,
   forgetObject,
@@ -173,7 +173,7 @@ export class DriverApplicationsService {
   async addDocument(
     input: { upload_token: string; kind: DriverApplicationKind },
     uploads: Upload[],
-    ended?: AbortSignal,
+    sender?: PdfSender,
   ): Promise<Schemas["DriverApplicationDocumentStored"]> {
     const { upload, type } = checkSingleFile(uploads);
     const hash = tokenHash(input.upload_token);
@@ -195,7 +195,7 @@ export class DriverApplicationsService {
     await this.d.ceiling.check("driverApplications", upload.size);
     if ((await scanOrUnavailable(this.d.scanner, upload.bytes)) === "infected")
       throw new ApiError("RULE_REFUSED", [{ name: "file", reason: "infected" }]);
-    const file = await storedFile(this.d.pdf ?? pdfCopies(), upload, type, ended);
+    const file = await storedFile(this.d.pdf ?? pdfCopies(), upload, type, sender);
     const key = this.d.files.newKey(PREFIX);
     await putOrForget(this.d.files, key, file.bytes, type, this.log, "application upload");
     try {

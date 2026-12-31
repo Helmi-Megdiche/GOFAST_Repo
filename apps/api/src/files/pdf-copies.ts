@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { Logger } from "@nestjs/common";
+import { ipKey } from "../auth/ip.ts";
 import { ApiError } from "../http/errors.ts";
 import { PROVISIONAL } from "../provisional.ts";
 
@@ -13,6 +14,7 @@ export type PdfCopyLimits = {
   partBytes: number;
   atOnce: number;
   waiting: number;
+  perIp: number;
   retryAfterSeconds: number;
 };
 
@@ -39,12 +41,16 @@ const HEAD = Buffer.from("%PDF-");
 const isWhole = (copy: Buffer) =>
   copy.subarray(0, HEAD.length).equals(HEAD) && copy.subarray(-8).includes("%%EOF");
 
+/** Who sent the file. `ended`: nobody waits for the answer any more. */
+export type PdfSender = { ip?: string; ended?: AbortSignal };
+
 type Turn = { start: () => void };
 
 /**
  * SEC10 (FE-05, ESP-06, FE-06), PROVISIONAL: makes the copy of a PDF that is stored in its place (`pdf-rebuild.ts`). Each file is read by a
  * process of its own, with an empty environment, a limit on its memory and one on its time: whatever a file does there, the API gets a
- * copy or none. A few run at once, a few wait; past that the answer is 429, to send again later.
+ * copy or none. A few run at once, a few wait, and one address holds only some of these places; past that the answer is 429, to send again
+ * later.
  */
 export class PdfCopies {
   private readonly log = new Logger("PdfCopies");
@@ -53,6 +59,8 @@ export class PdfCopies {
   private readonly running = new Set<ChildProcess>();
   private readonly line: Turn[] = [];
   private busy = 0;
+  /** The places each address holds, running or waiting; an entry at 0 is removed. */
+  private readonly held = new Map<string, number>();
 
   /** `program`: the tests start their own. */
   constructor(limits: PdfCopyLimits = PROVISIONAL.pdfCopy, program?: string) {
@@ -67,8 +75,26 @@ export class PdfCopies {
     return { running: this.busy, waiting: this.line.length };
   }
 
-  /** The copy, or null when the file is refused. `ended` stops the work: nobody waits for the answer any more. */
-  async copy(bytes: Buffer, ended?: AbortSignal): Promise<Buffer | null> {
+  /** The copy, or null when the file is refused. The work stops when the request of the sender has ended. */
+  async copy(bytes: Buffer, { ip, ended }: PdfSender = {}): Promise<Buffer | null> {
+    if (ip === undefined) return this.inTurn(bytes, ended);
+    const address = ipKey(ip);
+    const places = this.held.get(address) ?? 0;
+    if (places >= this.limits.perIp) throw this.full();
+    this.held.set(address, places + 1);
+    try {
+      return await this.inTurn(bytes, ended);
+    } finally {
+      const left = this.held.get(address)! - 1;
+      if (left > 0) this.held.set(address, left);
+      else this.held.delete(address);
+    }
+  }
+
+  private readonly full = () =>
+    new ApiError("TOO_MANY_ATTEMPTS", [], this.limits.retryAfterSeconds);
+
+  private async inTurn(bytes: Buffer, ended?: AbortSignal): Promise<Buffer | null> {
     await this.turn(ended);
     try {
       return await this.run(bytes, ended);
@@ -84,8 +110,7 @@ export class PdfCopies {
       this.busy += 1;
       return Promise.resolve();
     }
-    if (this.line.length >= this.limits.waiting)
-      return Promise.reject(new ApiError("TOO_MANY_ATTEMPTS", [], this.limits.retryAfterSeconds));
+    if (this.line.length >= this.limits.waiting) return Promise.reject(this.full());
     return new Promise((resolve, reject) => {
       const leave = () => {
         this.line.splice(this.line.indexOf(turn), 1);
