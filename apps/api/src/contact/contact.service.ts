@@ -139,7 +139,7 @@ export class ContactService {
     if (uploads.length > 1) fields.push({ name: "file", reason: "tooMany" });
     const upload = uploads[0] ?? null;
     const tooLarge = upload !== null && upload.size > MAX_ATTACHMENT_BYTES;
-    const mimeType = upload && !tooLarge ? storableType(upload.bytes) : null;
+    const mimeType = upload && !tooLarge ? await storableType(upload.bytes) : null;
     if (tooLarge) fields.push({ name: "file", reason: "tooLarge" });
     else if (upload && !mimeType) fields.push({ name: "file", reason: "badType" });
     if (fields.length > 0) throw new ApiError("VALIDATION_FAILED", fields);

@@ -24,8 +24,8 @@ describe("the steps of an upload", () => {
     const file = (bytes: Buffer) => [
       { field: "file", name: "a.pdf", size: bytes.length, bytes, sha256: "a".repeat(64) },
     ];
-    expect(checkSingleFile(file(SAMPLES["application/pdf"])).type).toBe("application/pdf");
-    expect(await causeOf((async () => checkSingleFile(file(SCRIPT_PDF)))())).toEqual([
+    expect((await checkSingleFile(file(SAMPLES["application/pdf"]))).type).toBe("application/pdf");
+    expect(await causeOf(checkSingleFile(file(SCRIPT_PDF)))).toEqual([
       400,
       "VALIDATION_FAILED",
       [{ name: "file", reason: "badType" }],

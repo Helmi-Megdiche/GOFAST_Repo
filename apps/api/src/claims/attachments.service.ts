@@ -65,7 +65,7 @@ export class ClaimAttachmentsService {
   }
 
   async create(actor: Actor, uploads: Upload[]): Promise<TicketAttachment> {
-    const { upload, type } = checkSingleFile(uploads);
+    const { upload, type } = await checkSingleFile(uploads);
     const name = cleanFileName(upload.name, type);
     const write = (file: { key: string } | null) =>
       this.row<{ o_file: string }>(

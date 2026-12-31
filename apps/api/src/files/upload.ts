@@ -15,19 +15,23 @@ import { type AttachmentType, sniffType } from "./sniff.ts";
  * The type of a file that may be stored, read from its bytes; null when it is not one of ours, or is a PDF that is refused (SEC9,
  * `pdfRefused`). Every route that stores a PDF somebody sends asks this, after the size and before the store.
  */
-export function storableType(bytes: Buffer): AttachmentType | null {
+export async function storableType(bytes: Buffer): Promise<AttachmentType | null> {
   const type = sniffType(bytes);
-  return type === "application/pdf" && pdfRefused(bytes, PROVISIONAL.pdfCheck) ? null : type;
+  return type === "application/pdf" && (await pdfRefused(bytes, PROVISIONAL.pdfCheck))
+    ? null
+    : type;
 }
 
 /** The one file of a form and the type of its bytes, or the 400 of the contract. */
-export function checkSingleFile(uploads: Upload[]): { upload: Upload; type: AttachmentType } {
+export async function checkSingleFile(
+  uploads: Upload[],
+): Promise<{ upload: Upload; type: AttachmentType }> {
   const bad = (reason: string) => new ApiError("VALIDATION_FAILED", [{ name: "file", reason }]);
   if (uploads.length > 1) throw bad("tooMany");
   const upload = uploads[0];
   if (!upload) throw bad("required");
   if (upload.size > MAX_ATTACHMENT_BYTES) throw bad("tooLarge");
-  const type = storableType(upload.bytes);
+  const type = await storableType(upload.bytes);
   if (!type) throw bad("badType");
   return { upload, type };
 }

@@ -164,7 +164,7 @@ export class DriverApplicationsService {
     input: { upload_token: string; kind: DriverApplicationKind },
     uploads: Upload[],
   ): Promise<Schemas["DriverApplicationDocumentStored"]> {
-    const { upload, type } = checkSingleFile(uploads);
+    const { upload, type } = await checkSingleFile(uploads);
     const hash = tokenHash(input.upload_token);
     // SEC8: the size goes with the dry run too, so a file over the total of the application is refused before the scan.
     // #502: the dry run gives this upload its turn; the write gives it back, so a slow scan cannot replace a file received later.

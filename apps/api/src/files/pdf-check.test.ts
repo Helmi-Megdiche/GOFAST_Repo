@@ -8,7 +8,7 @@ import { pdfRefused } from "./pdf-check.ts";
 
 const MB = 1024 * 1024;
 const limits = PROVISIONAL.pdfCheck;
-const refused = (bytes: Buffer) => pdfRefused(bytes, limits);
+const refused = async (bytes: Buffer) => pdfRefused(bytes, limits);
 
 type Part = string | Buffer;
 const pdf = (...parts: Part[]) =>
@@ -56,62 +56,89 @@ const ACTIONS: [string, string][] = [
 ];
 
 describe("SEC9 a PDF that is refused", () => {
-  it.each(ACTIONS)("SEC9: %s, in plain bytes", (_, text) => {
-    expect(refused(pdf(object(text)))).toBe(true);
+  it.each(ACTIONS)("SEC9: %s, in plain bytes", async (_, text) => {
+    expect(await refused(pdf(object(text)))).toBe(true);
   });
 
-  it.each(ACTIONS)("SEC9: %s, in a compressed object stream", (_, text) => {
-    expect(refused(pdf(packed(text)))).toBe(true);
-    expect(refused(pdf(flate("/N 1/First 4", `9 0 ${text}`)))).toBe(true);
+  it.each(ACTIONS)("SEC9: %s, in a compressed object stream", async (_, text) => {
+    expect(await refused(pdf(packed(text)))).toBe(true);
+    expect(await refused(pdf(flate("/N 1/First 4", `9 0 ${text}`)))).toBe(true);
   });
 
-  it("SEC9: an action in the last of many streams", () => {
+  it("SEC9: an action in the last of many streams", async () => {
     const parts = Array.from({ length: 40 }, (_, i) => flate("", `BT (page ${i}) Tj ET`, 20 + i));
-    expect(refused(pdf(...parts))).toBe(false);
-    expect(refused(pdf(...parts, packed(ACTIONS[0]![1])))).toBe(true);
+    expect(await refused(pdf(...parts))).toBe(false);
+    expect(await refused(pdf(...parts, packed(ACTIONS[0]![1])))).toBe(true);
   });
 
-  it("SEC9: an encrypted one, said by the trailer or by a cross-reference stream", () => {
-    expect(refused(pdf(object("<</Type/Catalog>>"), "trailer <</Encrypt 8 0 R>>"))).toBe(true);
-    expect(refused(pdf("trailer <</Encrypt<</Filter/Standard>>>>"))).toBe(true);
-    expect(refused(pdf(flate("/Type/XRef/Encrypt 8 0 R/W[1 2 1]", "\0\0\0\0")))).toBe(true);
+  it("SEC9: an encrypted one, said by the trailer or by a cross-reference stream", async () => {
+    expect(await refused(pdf(object("<</Type/Catalog>>"), "trailer <</Encrypt 8 0 R>>"))).toBe(
+      true,
+    );
+    expect(await refused(pdf("trailer <</Encrypt<</Filter/Standard>>>>"))).toBe(true);
+    expect(await refused(pdf(flate("/Type/XRef/Encrypt 8 0 R/W[1 2 1]", "\0\0\0\0")))).toBe(true);
     // Another name that starts the same way.
-    expect(refused(pdf(object("<</EncryptMetadata false>>")))).toBe(false);
+    expect(await refused(pdf(object("<</EncryptMetadata false>>")))).toBe(false);
   });
 
-  it("SEC9: a compressed stream that is damaged or cut", () => {
+  it("SEC9: a compressed stream that is damaged or cut", async () => {
     const whole = deflateSync(Buffer.from("BT (abc) Tj ET".repeat(100)));
-    expect(refused(pdf(stream("/Filter/FlateDecode", whole.subarray(0, whole.length - 12))))).toBe(
-      true,
-    );
-    expect(refused(pdf(stream("/Filter/FlateDecode", Buffer.from("not compressed"))))).toBe(true);
-    expect(refused(pdf(stream("/Filter/FlateDecode", Buffer.alloc(0))))).toBe(false);
-  });
-
-  it("SEC9: an object stream that cannot be read: another filter, or a predictor", () => {
-    const keys = "/Type/ObjStm/N 1/First 4";
-    expect(refused(pdf(stream(`${keys}/Filter/LZWDecode`, noise(50))))).toBe(true);
     expect(
-      refused(pdf(stream(`${keys}/Filter[/ASCIIHexDecode/FlateDecode]`, Buffer.from("78>")))),
+      await refused(pdf(stream("/Filter/FlateDecode", whole.subarray(0, whole.length - 12)))),
     ).toBe(true);
-    expect(refused(pdf(flate(`${keys}/DecodeParms<</Predictor 12/Columns 4>>`, "9 0 <<>>")))).toBe(
+    expect(await refused(pdf(stream("/Filter/FlateDecode", Buffer.from("not compressed"))))).toBe(
       true,
     );
-    expect(refused(pdf(flate(keys, "9 0 <</A 1>>")))).toBe(false);
+    expect(await refused(pdf(stream("/Filter/FlateDecode", Buffer.alloc(0))))).toBe(false);
   });
 
-  it("SEC9: one stream over its limit, all of them over theirs, too many of them", () => {
+  it("SEC9: an object stream that cannot be read: another filter, or a predictor", async () => {
+    const keys = "/Type/ObjStm/N 1/First 4";
+    expect(await refused(pdf(stream(`${keys}/Filter/LZWDecode`, noise(50))))).toBe(true);
+    expect(
+      await refused(pdf(stream(`${keys}/Filter[/ASCIIHexDecode/FlateDecode]`, Buffer.from("78>")))),
+    ).toBe(true);
+    expect(
+      await refused(pdf(flate(`${keys}/DecodeParms<</Predictor 12/Columns 4>>`, "9 0 <<>>"))),
+    ).toBe(true);
+    expect(await refused(pdf(flate(keys, "9 0 <</A 1>>")))).toBe(false);
+  });
+
+  it("SEC9: one stream over its limit, all of them over theirs, too many of them", async () => {
     const zeros = (size: number) => flate("", Buffer.alloc(size, 32));
-    expect(refused(pdf(zeros(limits.streamBytes)))).toBe(false);
-    expect(refused(pdf(zeros(limits.streamBytes + 1)))).toBe(true);
-    expect(refused(pdf(...Array.from({ length: 3 }, () => zeros(limits.streamBytes - 9))))).toBe(
-      true,
-    );
+    expect(await refused(pdf(zeros(limits.streamBytes)))).toBe(false);
+    expect(await refused(pdf(zeros(limits.streamBytes + 1)))).toBe(true);
+    expect(
+      await refused(pdf(...Array.from({ length: 3 }, () => zeros(limits.streamBytes - 9)))),
+    ).toBe(true);
     const many = Array.from({ length: limits.totalBytes / limits.streamCost + 1 }, () =>
       flate("", "q Q"),
     );
-    expect(refused(pdf(...many))).toBe(true);
-    expect(refused(pdf(...many.slice(0, 2_000)))).toBe(false);
+    expect(await refused(pdf(...many))).toBe(true);
+    expect(await refused(pdf(...many.slice(0, 2_000)))).toBe(false);
+  });
+});
+
+describe("SEC9 a form template (XFA) with a script", () => {
+  const template = (inside: string) =>
+    `<template xmlns="http://www.xfa.org/schema/xfa-template/3.3/"><field>${inside}</field></template>`;
+  const both = (xml: Part) => [
+    pdf(flate("", xml)),
+    pdf(stream("", typeof xml === "string" ? Buffer.from(xml) : xml)),
+  ];
+
+  it.each([
+    ["its element", template('<event><script contentType="application/x-javascript">1</script>')],
+    ["with a prefix", template("<t:script>1</t:script>")],
+    ["after an open parenthesis", template("(<script\n>1</script>")],
+    ["in two bytes a letter", Buffer.from(template("<t:script>1</t:script>"), "utf16le")],
+  ])("SEC9: %s is refused, compressed or not", async (_, xml) => {
+    for (const bytes of both(xml)) expect(await refused(bytes)).toBe(true);
+  });
+
+  it("SEC9: a template without a script is accepted", async () => {
+    const xml = template("<caption>script :script </caption><scripts/><description>");
+    for (const bytes of both(xml)) expect(await refused(bytes)).toBe(false);
   });
 });
 
@@ -141,13 +168,13 @@ describe("SEC9 a PDF that is accepted", () => {
         doc.addPage().text("Page 2");
       }, compress);
       expect(bytes.includes("/OpenAction")).toBe(true);
-      expect(refused(bytes)).toBe(false);
+      expect(await refused(bytes)).toBe(false);
     },
   );
 
-  it("SEC9: a form, and actions with no script", () => {
+  it("SEC9: a form, and actions with no script", async () => {
     expect(
-      refused(
+      await refused(
         pdf(
           object("<</Type/Catalog/AcroForm<</Fields[]>>/OpenAction<</S/GoTo/D[3 0 R/Fit]>>>>"),
           object("<</AA<</O<</S/Named/N/NextPage>>>>/JSomething 1/LaunchPad 2>>", 2),
@@ -157,64 +184,97 @@ describe("SEC9 a PDF that is accepted", () => {
     ).toBe(false);
   });
 
-  it("SEC9: a scanned page: an image bigger than the limit of the other streams", () => {
+  it("SEC9: a scanned page: an image bigger than the limit of the other streams", async () => {
     const image = flate(
       "/Type/XObject/Subtype/Image/Width 6000/Height 4000/ColorSpace/DeviceGray/BitsPerComponent 8",
       Buffer.alloc(limits.streamBytes + MB),
     );
-    expect(refused(pdf(image))).toBe(false);
+    expect(await refused(pdf(image))).toBe(false);
     // Its bytes are not a page's: a damaged image is the reader's concern.
-    expect(refused(pdf(stream("/Subtype/Image/Filter/FlateDecode", noise(500))))).toBe(false);
-    expect(refused(pdf(stream("/Subtype/Image/Filter/DCTDecode", noise(4 * MB))))).toBe(false);
-    expect(refused(pdf(stream("/Length1 900/Filter/FlateDecode", noise(500))))).toBe(false);
-  });
-
-  it("SEC9: the letters JS and /JS in the text of a page, compressed", () => {
-    const page = "BT (JS) Tj (/JS \\(1\\) (a) /JavaScript /Launch) Tj [(/JS 5)-20(x)] TJ ET";
-    expect(refused(pdf(flate("", page)))).toBe(false);
-    expect(refused(pdf(flate("/Type/XObject/Subtype/Form", page)))).toBe(false);
-  });
-
-  it("SEC9: words of a title or of a link, uncompressed", () => {
-    expect(refused(pdf(object("<</Title(Cours HTML/JavaScript, JS et /JS)>>")))).toBe(false);
-  });
-
-  it("SEC9: a page packed by two filters is not read", () => {
-    expect(refused(pdf(stream("/Filter[/ASCII85Decode/FlateDecode]", Buffer.from("GhVa~>"))))).toBe(
+    expect(await refused(pdf(stream("/Subtype/Image/Filter/FlateDecode", noise(500))))).toBe(false);
+    expect(await refused(pdf(stream("/Subtype/Image/Filter/DCTDecode", noise(4 * MB))))).toBe(
       false,
     );
+    expect(await refused(pdf(stream("/Length1 900/Filter/FlateDecode", noise(500))))).toBe(false);
+  });
+
+  it("SEC9: the letters JS and /JS in the text of a page, compressed", async () => {
+    const page = "BT (JS) Tj (/JS \\(1\\) (a) /JavaScript /Launch) Tj [(/JS 5)-20(x)] TJ ET";
+    expect(await refused(pdf(flate("", page)))).toBe(false);
+    expect(await refused(pdf(flate("/Type/XObject/Subtype/Form", page)))).toBe(false);
+  });
+
+  it("SEC9: words of a title or of a link, uncompressed", async () => {
+    expect(await refused(pdf(object("<</Title(Cours HTML/JavaScript, JS et /JS)>>")))).toBe(false);
+  });
+
+  it("SEC9: a page packed by two filters is not read", async () => {
+    expect(
+      await refused(pdf(stream("/Filter[/ASCII85Decode/FlateDecode]", Buffer.from("GhVa~>")))),
+    ).toBe(false);
   });
 });
 
+/** Files of 5 MB made to be slow. */
+const slow = () => {
+  const fill = (one: Buffer | string) => {
+    const b = typeof one === "string" ? Buffer.from(one, "latin1") : one;
+    return pdf(Buffer.alloc(5 * MB - 200, b));
+  };
+  return {
+    "one stream full of parentheses": pdf(flate("", "(/JS 1".repeat(2_700_000))),
+    "pages of texts": pdf(...[1, 2].map(() => flate("", "(/JavaScript )".repeat(1_100_000)))),
+    "two streams at the limit": pdf(
+      flate("", noise(1000).toString("latin1").repeat(16_000)),
+      flate("", "/J".repeat(8_000_000)),
+    ),
+    "tiny streams": fill(flate("", "q")),
+    "the word stream": fill("stream\n"),
+    "objects never closed": fill("1 0 obj <<(stream\n"),
+    parentheses: fill("("),
+    slashes: fill("/"),
+    spaces: fill(" "),
+    "names and spaces": fill(`/JS${" ".repeat(500)}`),
+    comments: fill("%\r"),
+    noise: pdf(noise(5 * MB - 200)),
+  };
+};
+
 describe("SEC9 the time of a check", () => {
-  it("SEC9: the worst files of 5 MB end within a second or two", () => {
-    const fill = (one: Buffer | string) => {
-      const b = typeof one === "string" ? Buffer.from(one, "latin1") : one;
-      return pdf(Buffer.alloc(5 * MB - 200, b));
-    };
-    const files = {
-      "one stream full of parentheses": pdf(flate("", "(/JS 1".repeat(2_700_000))),
-      "two streams at the limit": pdf(
-        flate("", noise(1000).toString("latin1").repeat(16_000)),
-        flate("", "/J".repeat(8_000_000)),
-      ),
-      "tiny streams": fill(flate("", "q")),
-      "the word stream": fill("stream\n"),
-      "objects never closed": fill("1 0 obj <<(stream\n"),
-      parentheses: fill("("),
-      slashes: fill("/"),
-      spaces: fill(" "),
-      "names and spaces": fill(`/JS${" ".repeat(500)}`),
-      comments: fill("%\r"),
-      noise: pdf(noise(5 * MB - 200)),
-    };
-    for (const [name, bytes] of Object.entries(files)) {
+  it("SEC9: the worst files of 5 MB end within a second or two", async () => {
+    for (const [name, bytes] of Object.entries(slow())) {
       const from = performance.now();
-      refused(bytes);
+      await refused(bytes);
       const ms = performance.now() - from;
       if (process.env.PDF_TIMES) console.info(name, bytes.length, Math.round(ms));
       // Many times what it takes, for a busy machine.
       expect(ms, name).toBeLessThan(5_000);
+    }
+  }, 60_000);
+
+  it("SEC9: the loop of the API keeps turning during a check, also of several files sent together", async () => {
+    const files = slow();
+    const held = async (work: () => Promise<unknown>) => {
+      let [longest, turns, last] = [0, 0, performance.now()];
+      const timer = setInterval(() => {
+        const now = performance.now();
+        [longest, turns, last] = [Math.max(longest, now - last), turns + 1, now];
+      }, 1);
+      await work();
+      longest = Math.max(longest, performance.now() - last);
+      clearInterval(timer);
+      return { longest, turns };
+    };
+    const cases: [string, Buffer[]][] = [
+      ...Object.entries(files).map(([name, bytes]): [string, Buffer[]] => [name, [bytes]]),
+      ["five together", Array.from({ length: 5 }, () => files["pages of texts"])],
+    ];
+    for (const [name, together] of cases) {
+      const { longest, turns } = await held(() => Promise.all(together.map(refused)));
+      if (process.env.PDF_TIMES) console.info("held", name, Math.round(longest), turns);
+      // About ten times what it takes, for a busy machine.
+      expect(longest, name).toBeLessThan(250);
+      if (together[0] === files["pages of texts"]) expect(turns, name).toBeGreaterThan(5);
     }
   }, 60_000);
 });

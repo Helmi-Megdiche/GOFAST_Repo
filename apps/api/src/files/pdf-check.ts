@@ -1,4 +1,5 @@
-import { constants, inflateSync } from "node:zlib";
+import { setImmediate as nextTurn } from "node:timers/promises";
+import { constants, inflate } from "node:zlib";
 
 /** `PROVISIONAL.pdfCheck`. */
 export type PdfLimits = { streamBytes: number; totalBytes: number; streamCost: number };
@@ -14,14 +15,46 @@ const spelled = (name: string): string =>
       return `(?:${c}|#${[...hex].map((d) => (/[a-f]/.test(d) ? `[${d}${d.toUpperCase()}]` : d)).join("")})`;
     })
     .join("");
-/** What follows a key whose value is a text, a dictionary or a reference. */
-const VALUE = String.raw`(?:[${SPACE}]*[(<%]|[${SPACE}]+\d)`;
+/** What follows a key whose value is a text, a dictionary or a reference; a long blank counts as one, so that a match has a length. */
+const VALUE = String.raw`(?:[${SPACE}]{0,1000}[(<%]|[${SPACE}]{1,1000}\d|[${SPACE}]{1000})`;
 
 const ACTION = new RegExp(`/(?:${spelled("JavaScript")}|${spelled("Launch")})${END}`, "g");
 const SCRIPT = new RegExp(`/${spelled("JS")}${VALUE}`, "g");
-const ENCRYPT = new RegExp(`/${spelled("Encrypt")}${VALUE}`);
+const ENCRYPT = new RegExp(`/${spelled("Encrypt")}${VALUE}`, "g");
+/** The script element of a form template (XFA, which is XML), with or without a prefix, in one or two bytes a letter. */
+const ELEMENT = /[<:]\0?s\0?c\0?r\0?i\0?p\0?t\0?[\t\n\r />]/g;
 /** Where the data of a stream starts. */
-const STREAM = /(?<!end)stream[ \t]*(?:\r\n|\n|\r)/g;
+const STREAM = /(?<!end)stream(?=[ \t\r\n])/g;
+const DATA = /[ \t]*(?:\r\n|\n|\r)/y;
+
+/** The loop of the API is held this long at most between two looks at the clock, about. */
+const HOLD_MS = 5;
+/** A long text is read in slices, the clock looked at after each. */
+const SLICE = 64 * 1024;
+/** More than any pattern matches. */
+const OVERLAP = 1_200;
+
+type Rest = () => Promise<void>;
+/** Gives the loop back when it has been held long enough. */
+function resting(): Rest {
+  let since = performance.now();
+  return async () => {
+    if (performance.now() - since < HOLD_MS) return;
+    await nextTurn();
+    since = performance.now();
+  };
+}
+
+/** Where `pattern` matches in the slice of `text` that starts at `from`. */
+function* matches(text: string, pattern: RegExp, from: number): Generator<number> {
+  // Three characters before, for what must not stand there.
+  const start = Math.max(0, from - 3);
+  for (const { index } of text.slice(start, from + SLICE + OVERLAP).matchAll(pattern)) {
+    const at = start + index;
+    if (at >= from + SLICE) return;
+    if (at >= from) yield at;
+  }
+}
 
 const isSpace = (c: number) => c === 32 || (c >= 9 && c <= 13 && c !== 11) || c === 0;
 const isRegular = (c: number) =>
@@ -40,25 +73,68 @@ function followsText(text: string, at: number): boolean {
 const readable = (text: string, at: number) =>
   /^[\t\n\f\r -~]*$/.test(text.slice(Math.max(0, at - 8), at));
 
-/**
- * Whether a script or launch action stands in `text`. `page`: the texts it shows, in parentheses (they nest; `\` escapes), are not looked
- * at.
- */
-function hasAction(text: string, page = false): boolean {
+/** `<script`, or `:script` when what stands before it is `<` and a prefix. */
+function isElement(text: string, at: number): boolean {
+  let i = at;
+  while (i > 0 && at - i < SLICE && text[i] !== "<") {
+    const c = text.charCodeAt(i);
+    if (c !== 0 && !isRegular(c)) return false;
+    i -= 1;
+  }
+  return text[i] === "<";
+}
+
+/** Whether `pattern` matches in `text` where `counts` says yes. */
+async function has(
+  text: string,
+  pattern: RegExp,
+  rest: Rest,
+  counts: (at: number) => boolean = () => true,
+): Promise<boolean> {
+  for (let from = 0; from < text.length; from += SLICE) {
+    for (const at of matches(text, pattern, from)) if (counts(at)) return true;
+    await rest();
+  }
+  return false;
+}
+
+/** Says, for places asked in order, whether they stand outside the texts in parentheses (they nest; `\` escapes). */
+function outsideTexts(text: string) {
+  let i = 0;
+  let depth = 0;
+  return (at: number): boolean => {
+    for (; i < at; i += 1) {
+      const c = text.charCodeAt(i);
+      if (c === 92) i += 1;
+      else if (c === 40) depth += 1;
+      else if (c === 41 && depth > 0) depth -= 1;
+    }
+    return depth === 0;
+  };
+}
+
+/** Whether a script or launch action stands in `text`. `page`: the texts it shows, in parentheses, are not looked at. */
+async function hasAction(text: string, rest: Rest, page = false): Promise<boolean> {
   for (const [pattern, counts] of [
     [ACTION, (at: number) => !followsText(text, at)],
     [SCRIPT, (at: number) => readable(text, at)],
   ] as const) {
-    let i = 0;
-    let depth = 0;
-    for (const { index } of text.matchAll(pattern)) {
-      for (; page && i < index; i += 1) {
-        const c = text.charCodeAt(i);
-        if (c === 92) i += 1;
-        else if (c === 40) depth += 1;
-        else if (c === 41 && depth > 0) depth -= 1;
+    if (!page) {
+      if (await has(text, pattern, rest, counts)) return true;
+      continue;
+    }
+    const outside = outsideTexts(text);
+    // Read up to the first match only when there is one, slice by slice.
+    let read = 0;
+    for (let from = 0; from < text.length; from += SLICE) {
+      for (const at of matches(text, pattern, from)) {
+        for (; read < from; read += SLICE) {
+          outside(read);
+          await rest();
+        }
+        if (outside(at) && counts(at)) return true;
       }
-      if (depth === 0 && counts(index)) return true;
+      await rest();
     }
   }
   return false;
@@ -172,18 +248,60 @@ const FLATE = new Set(["/FlateDecode", "/Fl"]);
  *
  * Not a PDF reader. Images and fonts are not inflated. In the other streams (pages, mostly) the texts shown are left out, so a page may say
  * "/JS"; a page that is not compressed, or a title, that holds the bare word "/JavaScript" or "/Launch" is refused, which is rare.
- * Synchronous: `limits` bounds the work.
+ * A form template (XFA) with a script element is refused too. A stream of another kind than objects under a filter other than Flate is not
+ * read.
+ *
+ * `limits` bounds the work and the memory. The check gives the loop back between streams and between slices of a long text. One file at a
+ * time: files sent together share neither the loop nor the memory at once, the next one waits.
  */
-export function pdfRefused(bytes: Buffer, limits: PdfLimits): boolean {
+export function pdfRefused(bytes: Buffer, limits: PdfLimits): Promise<boolean> {
+  const answer = queue.then(() => check(bytes, limits));
+  queue = answer.catch(() => undefined);
+  return answer;
+}
+
+let queue: Promise<unknown> = Promise.resolve();
+
+/** The data ends where the compressor says, whatever `/Length` does. Null when it is damaged or longer than `max`. */
+const inflated = (data: Buffer, max: number) =>
+  new Promise<{ buffer: Buffer; bytesRead: number } | null>((resolve) => {
+    inflate(
+      data,
+      {
+        maxOutputLength: max,
+        chunkSize: 64 * 1024,
+        finishFlush: constants.Z_FINISH,
+        info: true,
+      },
+      (error, result) => {
+        if (error) return resolve(null);
+        const { buffer, engine } = result as unknown as {
+          buffer: Buffer;
+          engine: { bytesWritten: number };
+        };
+        resolve({ buffer, bytesRead: engine.bytesWritten });
+      },
+    );
+  });
+
+async function check(bytes: Buffer, limits: PdfLimits): Promise<boolean> {
+  const rest = resting();
   const text = bytes.toString("latin1");
-  if (ENCRYPT.test(text) || hasAction(text)) return true;
+  if (
+    (await has(text, ENCRYPT, rest)) ||
+    (await hasAction(text, rest)) ||
+    (await has(text, ELEMENT, rest, (at) => isElement(text, at)))
+  )
+    return true;
   let left = limits.totalBytes;
   let read: number | null = null;
-  for (const m of text.matchAll(STREAM)) {
-    const start = m.index + m[0].length;
-    const from = dictionaryStart(text, m.index);
+  for await (const word of streamWords(text, rest)) {
+    DATA.lastIndex = word + "stream".length;
+    if (!DATA.test(text)) continue;
+    const start = DATA.lastIndex;
+    const from = dictionaryStart(text, word);
     // An object has one stream: its dictionary is read once.
-    const header = from === null || from === read ? null : text.slice(from, m.index);
+    const header = from === null || from === read ? null : text.slice(from, word);
     const dictionary = header === null ? null : readDictionary(header);
     // Reading a long dictionary costs more than inflating as many bytes.
     left -= Math.max(limits.streamCost, 16 * (header?.length ?? 0));
@@ -213,25 +331,27 @@ export function pdfRefused(bytes: Buffer, limits: PdfLimits): boolean {
       if (!zlib) continue;
     }
     if (/^[\r\n]*endstream/.test(text.slice(start, start + 16))) continue;
-    let out: string;
-    try {
-      // The data ends where the compressor says, whatever `/Length` does.
-      const { buffer, engine } = inflateSync(bytes.subarray(start), {
-        maxOutputLength: Math.min(limits.streamBytes, left + limits.streamCost),
-        chunkSize: 64 * 1024,
-        finishFlush: constants.Z_FINISH,
-        info: true,
-      }) as unknown as { buffer: Buffer; engine: { bytesWritten: number } };
-      left -= Math.max(
-        0,
-        buffer.length - limits.streamCost,
-        engine.bytesWritten - limits.streamCost,
-      );
-      out = buffer.toString("latin1");
-    } catch {
-      return true;
-    }
-    if (hasAction(out, dictionary !== null && !objects)) return true;
+    const result = await inflated(
+      bytes.subarray(start),
+      Math.min(limits.streamBytes, left + limits.streamCost),
+    );
+    if (!result) return true;
+    const { buffer, bytesRead } = result;
+    left -= Math.max(0, buffer.length - limits.streamCost, bytesRead - limits.streamCost);
+    await rest();
+    const out = buffer.toString("latin1");
+    if (await hasAction(out, rest, dictionary !== null && !objects)) return true;
+    if (!objects && (await has(out, ELEMENT, rest, (at) => isElement(out, at)))) return true;
   }
   return false;
+}
+
+async function* streamWords(text: string, rest: Rest): AsyncGenerator<number> {
+  for (let from = 0; from < text.length; from += SLICE) {
+    for (const at of matches(text, STREAM, from)) {
+      yield at;
+      await rest();
+    }
+    await rest();
+  }
 }
