@@ -459,7 +459,15 @@ const EXPECTED: Record<string, Expect> = {
   "core.shopify_shops": {
     app: ["DELETE", "INSERT", "SELECT"],
     appCols: {
-      UPDATE: ["connected_at", "key_id", "looked_at", "next_look_at", "settings"],
+      UPDATE: [
+        "company_id",
+        "connected_at",
+        "key_id",
+        "looked_at",
+        "mode",
+        "next_look_at",
+        "settings",
+      ],
     },
     ro: "none",
     rls: true,

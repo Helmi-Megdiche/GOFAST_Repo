@@ -399,8 +399,8 @@ export function startContractApi(): void {
         [company, merchant, apiKeyHash(c.partnerKey)],
       );
       await q(
-        `insert into core.shopify_shops (shop, key_id, connected_at, created_at)
-         select $1, id, now(), now() from core.api_keys where key_hash = $2`,
+        `insert into core.shopify_shops (shop, key_id, company_id, mode, connected_at, created_at)
+         select $1, id, company_id, mode, now(), now() from core.api_keys where key_hash = $2`,
         [SHOPIFY_SHOP, apiKeyHash(c.partnerKey)],
       );
       await q(
