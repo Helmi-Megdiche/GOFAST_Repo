@@ -9430,6 +9430,8 @@ native-speaker review before release (CLAUDE.md).
 | `tracking.route` | من {from} إلى {to} | Départ : {from}, arrivée : {to} | [ ] |
 | `tracking.searching` | جارٍ البحث… | Recherche… | [ ] |
 | `tracking.submit` | تتبع | Suivre | [ ] |
+| `tracking.timeAfterPickup` | سيتم تحديد الوقت بعد استلام الطرد من المرسل. | L'heure sera indiquée une fois le colis collecté. | [ ] |
+| `tracking.timeUnknown` | الوقت غير معروف بعد. | L'heure n'est pas encore connue. | [ ] |
 | `tracking.title` | تتبع طرد | Suivre un colis | [ ] |
 | `tracking.unavailable.text` | تعذّرت قراءة هذا الرقم حاليًا. أعد المحاولة بعد قليل. | Nous n'avons pas pu lire ce numéro pour le moment. Réessayez dans quelques instants. | [ ] |
 | `tracking.unavailable.title` | التتبع غير متاح مؤقتًا | Suivi momentanément indisponible | [ ] |

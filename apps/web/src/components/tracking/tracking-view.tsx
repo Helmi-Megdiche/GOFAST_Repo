@@ -41,6 +41,9 @@ const BADGE_TONE = {
   canceled: "danger",
 } as const;
 
+/** The states where the parcel is still with the sender. */
+const BEFORE_PICKUP = ["received", "confirmed", "assigned", "pickup_failed"];
+
 /**
  * Public tracking (SUI-01): a form, then status, estimated time and history. No personal data.
  *
@@ -191,13 +194,20 @@ export function TrackingView({ code }: { code: string }) {
                   ) : (
                     <div>
                       <p className="text-sm text-muted">{t("arrival")}</p>
-                      <p className="font-display text-[44px] leading-tight font-bold">
-                        {shown.tracking.etaUtc ? (
+                      {shown.tracking.etaUtc ? (
+                        <p className="font-display text-[44px] leading-tight font-bold">
                           <ArrivalTime value={shown.tracking.etaUtc} />
-                        ) : (
-                          p("time")
-                        )}
-                      </p>
+                        </p>
+                      ) : (
+                        // No time yet: said in words, in the normal size.
+                        <p>
+                          {t(
+                            BEFORE_PICKUP.includes(shown.tracking.status)
+                              ? "timeAfterPickup"
+                              : "timeUnknown",
+                          )}
+                        </p>
+                      )}
                     </div>
                   )}
                   <Badge

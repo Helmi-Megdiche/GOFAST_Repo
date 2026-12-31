@@ -664,7 +664,9 @@
       "title": "هل من مشكلة؟",
       "cta": "تواصل مع __BRAND_SHORT__"
     },
-    "parcelLine": "الطرد <n></n>: {status}"
+    "parcelLine": "الطرد <n></n>: {status}",
+    "timeAfterPickup": "سيتم تحديد الوقت بعد استلام الطرد من المرسل.",
+    "timeUnknown": "الوقت غير معروف بعد."
   },
   "zones": {
     "title": "المناطق المشمولة",

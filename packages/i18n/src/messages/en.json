@@ -664,7 +664,9 @@
       "title": "A problem?",
       "cta": "Contact __BRAND_SHORT__"
     },
-    "parcelLine": "Parcel <n></n>: {status}"
+    "parcelLine": "Parcel <n></n>: {status}",
+    "timeAfterPickup": "The time will be given once the parcel is picked up.",
+    "timeUnknown": "The time is not known yet."
   },
   "zones": {
     "title": "Areas served",

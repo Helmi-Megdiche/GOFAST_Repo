@@ -664,7 +664,9 @@
       "title": "Un problème ?",
       "cta": "Contacter __BRAND_SHORT__"
     },
-    "parcelLine": "Colis <n></n> : {status}"
+    "parcelLine": "Colis <n></n> : {status}",
+    "timeAfterPickup": "L'heure sera indiquée une fois le colis collecté.",
+    "timeUnknown": "L'heure n'est pas encore connue."
   },
   "zones": {
     "title": "Zones desservies",
