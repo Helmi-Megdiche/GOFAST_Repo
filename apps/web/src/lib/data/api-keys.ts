@@ -1,7 +1,7 @@
 import { teamMember } from "./accounts";
 import { FIXTURE_API_KEYS, FIXTURE_TEST_ORDERS } from "./fixtures/api-keys";
 import { readTable, writeRow } from "./mock-db";
-import type { Session } from "./session";
+import { canPayOnAccount, type Session } from "./session";
 import type { MerchantResult } from "./team";
 
 /**
@@ -80,6 +80,7 @@ export function createApiKey(session: Session, input: ApiKeyInput): MerchantResu
   if (!isAdmin(session)) return { status: "forbidden" };
   const name = input.name.trim();
   if (!name || [...name].length > API_KEY_NAME_MAX) return { status: "invalid", fields: ["name"] };
+  if (input.mode === "live" && !canPayOnAccount(session)) return { status: "contractRequired" };
   if (keyRows(session.accountId).filter((row) => !row.revokedAt).length >= MAX_ACTIVE_KEYS) {
     return { status: "tooManyKeys" };
   }

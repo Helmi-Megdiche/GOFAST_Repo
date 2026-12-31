@@ -157,7 +157,7 @@ native-speaker review before release (CLAUDE.md).
 | `apiDocs.limits.test` | تُمحى الطلبات التجريبية بعد 30 يومًا. | Les commandes de test sont effacées après 30 jours. | [ ] |
 | `apiDocs.limits.title` | الحدود | Les limites | [ ] |
 | `apiDocs.limits.wrongKeys` | بعد 20 مفتاحًا خاطئًا من العنوان نفسه خلال 15 دقيقة تكون الإجابة على المفتاح الخاطئ 429 بدلًا من 401. | Après 20 clés fausses depuis une même adresse en 15 minutes, une clé fausse reçoit 429 au lieu de 401. | [ ] |
-| `apiDocs.modes.live` | ينشئ مفتاح <code>fg_live_</code> طلبات حقيقية. | Une clé <code>fg_live_</code> crée de vraies commandes. | [ ] |
+| `apiDocs.modes.live` | ينشئ مفتاح <code>fg_live_</code> طلبات حقيقية. ويعمل بعد اعتماد عقدك. | Une clé <code>fg_live_</code> crée de vraies commandes. Elle fonctionne une fois votre contrat validé. | [ ] |
 | `apiDocs.modes.test` | يفحص مفتاح <code>fg_test_</code> الطلبات ويسعّرها كالحقيقية. لا تُسلَّم ولا تُفوتر ولا تُرسل بشأنها رسائل قصيرة. تُمحى بعد 30 يومًا، ولا يُحتفظ إلا بآخر 200 طلب. | Une clé <code>fg_test_</code> vérifie les commandes et calcule leur prix comme une vraie. Elles ne sont ni livrées, ni facturées, ni annoncées par SMS. Elles sont effacées après 30 jours, et seules les 200 dernières sont gardées. | [ ] |
 | `apiDocs.modes.title` | التجريبي والحقيقي | Test et réel | [ ] |
 | `apiDocs.read.reference` | للعثور على طلب برقمك، أضف <code>reference</code>: لا تحتفظ القائمة إلا بالطلبات التي تحمل هذا الرقم تمامًا. قد تحمل عدة طلبات الرقم نفسه. | Pour retrouver une commande par votre numéro, ajoutez <code>reference</code> : la liste ne garde que les commandes avec exactement ce numéro. Plusieurs commandes peuvent porter le même. | [ ] |
@@ -257,6 +257,9 @@ native-speaker review before release (CLAUDE.md).
 | `apiKeys.columns.lastUsed` | آخر استعمال | Dernière utilisation | [ ] |
 | `apiKeys.columns.mode` | الوضع | Mode | [ ] |
 | `apiKeys.columns.name` | الاسم | Nom | [ ] |
+| `apiKeys.contract.live` | متاح بعد اعتماد عقدك. | Disponible une fois votre contrat validé. | [ ] |
+| `apiKeys.contract.text` | قبل اعتماده، لا تعمل إلا المفاتيح والعناوين التجريبية. تُرفض المفاتيح الحقيقية ولا تتلقى العناوين الحقيقية شيئًا. | Jusqu'à sa validation, seules les clés et les adresses de test fonctionnent. Les clés réelles sont refusées et les adresses réelles ne reçoivent rien. | [ ] |
+| `apiKeys.contract.title` | لم يُعتمد عقدك بعد | Votre contrat n'est pas encore validé | [ ] |
 | `apiKeys.create` | إنشاء مفتاح | Créer une clé | [ ] |
 | `apiKeys.documentation` | التوثيق | Documentation | [ ] |
 | `apiKeys.empty` | لا توجد مفاتيح بعد. | Aucune clé pour le moment. | [ ] |
@@ -2069,7 +2072,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.client.recurring.onlyLatest` | تظهر في القائمة أحدث 50 طلبًا متكررًا فقط. | Seules les 50 plus récentes sont listées. | [ ] |
 | `backoffice.client.recurring.price` | السعر المتفق عليه | Prix convenu | [ ] |
 | `backoffice.client.recurring.reasons.accountSuspended` | حساب العميل موقوف. | Le compte du client est suspendu. | [ ] |
-| `backoffice.client.recurring.reasons.contractRequired` | يتطلب الدفع على الحساب عقدًا مصادقًا عليه. | Le paiement sur compte demande un contrat validé. | [ ] |
+| `backoffice.client.recurring.reasons.contractRequired` | قبل اعتماد العقد: لا دفع على الحساب ولا مبلغ للتحصيل، وعدد الطلبات خلال 24 ساعة محدود. | Tant que le contrat n'est pas validé : ni paiement sur compte, ni montant à encaisser, et un nombre limité de commandes en 24 heures. | [ ] |
 | `backoffice.client.recurring.reasons.creditLimitExceeded` | سيتجاوز الطلب سقف الدين المسموح. | La commande dépasserait l'encours autorisé. | [ ] |
 | `backoffice.client.recurring.reasons.holderGone` | الشخص الذي وافق لم يعد ضمن الحساب. | La personne qui avait donné son accord n'est plus sur le compte. | [ ] |
 | `backoffice.client.recurring.reasons.invoiceOverdue` | للعميل فاتورة متأخرة. | Une facture du client est en retard. | [ ] |
@@ -2081,6 +2084,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.client.recurring.reasons.priceUnavailable` | لا يتوفر سعر لهذا الطلب. | Aucun prix n'est disponible pour cette commande. | [ ] |
 | `backoffice.client.recurring.reasons.returnFeeDue` | على العميل رصيد من رسوم الإرجاع. | Le client doit un solde de frais de retour. | [ ] |
 | `backoffice.client.recurring.reasons.tooHeavy` | أحد الطرود يتجاوز الوزن الأقصى. | Un colis dépasse le poids maximal. | [ ] |
+| `backoffice.client.recurring.reasons.tooManyToRecipient` | بلغ العميل الحد الأقصى للطلبات خلال 24 ساعة إلى هذا المستلم. | Limite de commandes en 24 heures vers ce destinataire atteinte. | [ ] |
+| `backoffice.client.recurring.reasons.tooManyUnconfirmed` | عدة طلبات للعميل في انتظار التأكيد. | Plusieurs commandes du client attendent déjà leur confirmation. | [ ] |
 | `backoffice.client.recurring.reasons.unavailable` | لم يعد الطلب الأصلي يحتوي على كل معلوماته. | La commande d'origine n'a plus toutes ses informations. | [ ] |
 | `backoffice.client.recurring.reasons.unknown` | تعذّر إرسال الطلب. | La commande n'a pas pu être passée. | [ ] |
 | `backoffice.client.recurring.rhythm` | الوتيرة | Rythme | [ ] |
@@ -8204,11 +8209,14 @@ native-speaker review before release (CLAUDE.md).
 | `merchantImport.columns.tracking` | التتبع | Suivi | [ ] |
 | `merchantImport.columnsList.address` | <c>adresse</c> و <c>ville</c> (المعتمدية) | <c>adresse</c> et <c>ville</c> (la délégation) | [ ] |
 | `merchantImport.columnsList.cod` | <c>cod_tnd</c>، المبلغ المطلوب تحصيله بالدينار (اختياري) | <c>cod_tnd</c>, montant à encaisser en dinars (facultatif) | [ ] |
+| `merchantImport.columnsList.codClosed` | <c>cod_tnd</c>، يُترك فارغًا إلى حين اعتماد العقد | <c>cod_tnd</c>, à laisser vide jusqu'à la validation du contrat | [ ] |
 | `merchantImport.columnsList.content` | <c>contenu</c> و <c>poids_kg</c> | <c>contenu</c> et <c>poids_kg</c> | [ ] |
 | `merchantImport.columnsList.extra` | <c>repere</c> و <c>instructions</c> (اختياريان) | <c>repere</c> et <c>instructions</c> (facultatifs) | [ ] |
 | `merchantImport.columnsList.recipient` | <c>nom</c> و <c>telephone</c> للمستلم | <c>nom</c> et <c>telephone</c> du destinataire | [ ] |
 | `merchantImport.columnsNote` | السطر الأول يحدد أسماء الأعمدة. سطر واحد لكل طرد. | La première ligne nomme les colonnes. Une ligne par colis. | [ ] |
 | `merchantImport.columnsTitle` | يجب أن يحتوي ملفك على | Votre fichier doit contenir | [ ] |
+| `merchantImport.contract.text` | قبل اعتماده، اترك <c>cod_tnd</c> فارغًا: يُرفض كل سطر فيه مبلغ للتحصيل. كما أن عدد الطلبات خلال 24 ساعة محدود. | Jusqu'à sa validation, laissez <c>cod_tnd</c> vide : une ligne avec un montant à encaisser est refusée. Le nombre de commandes en 24 heures est aussi limité. | [ ] |
+| `merchantImport.contract.title` | لم يُعتمد عقدك بعد | Votre contrat n'est pas encore validé | [ ] |
 | `merchantImport.create` | {count, plural, =0 {لا توجد طلبات للإنشاء} one {إنشاء الطلب الصالح} two {إنشاء الطلبين الصالحين} few {إنشاء # طلبات صالحة} many {إنشاء # طلبًا صالحًا} other {إنشاء # طلب صالح}} | {count, plural, =0 {Aucune commande à créer} one {Créer la commande valide} other {Créer les # commandes valides}} | [ ] |
 | `merchantImport.createdTitle` | الطلبات المنشأة | Commandes créées | [ ] |
 | `merchantImport.creating` | جارٍ الإنشاء… | Création en cours… | [ ] |
@@ -8272,6 +8280,7 @@ native-speaker review before release (CLAUDE.md).
 | `merchantImport.ready` | الأسطر الجاهزة | Lignes prêtes | [ ] |
 | `merchantImport.reason.accountSuspended` | الحساب موقوف: اتصل بـ __BRAND_SHORT__ | compte suspendu : contactez __BRAND_SHORT__ | [ ] |
 | `merchantImport.reason.codAboveCeiling` | يتجاوز السقف المسموح | au-dessus du plafond autorisé | [ ] |
+| `merchantImport.reason.contractLimit` | بلغت الحد الأقصى للطلبات خلال 24 ساعة قبل اعتماد العقد | limite de commandes en 24 heures atteinte avant la validation du contrat | [ ] |
 | `merchantImport.reason.contractRequired` | يلزم عقد معتمد | contrat validé nécessaire | [ ] |
 | `merchantImport.reason.creditLimitExceeded` | يتجاوز الرصيد المسموح به | dépasse l'encours autorisé | [ ] |
 | `merchantImport.reason.dailyLimit` | بلغت الحد الأقصى للطلبات خلال 24 ساعة | limite de commandes en 24 heures atteinte | [ ] |
@@ -8287,6 +8296,8 @@ native-speaker review before release (CLAUDE.md).
 | `merchantImport.reason.slotInvalid` | موعد الاستلام لم يعد صالحًا | créneau d'enlèvement plus valable | [ ] |
 | `merchantImport.reason.tooHeavy` | يتجاوز الوزن الأقصى | au-dessus du poids maximal | [ ] |
 | `merchantImport.reason.tooLong` | نص طويل جدًا (300 حرف على الأكثر) | texte trop long (300 caractères au maximum) | [ ] |
+| `merchantImport.reason.tooManyToRecipient` | بلغت الحد الأقصى للطلبات خلال 24 ساعة إلى هذا المستلم | limite de commandes en 24 heures vers ce destinataire atteinte | [ ] |
+| `merchantImport.reason.tooManyUnconfirmed` | طلبات كثيرة في انتظار التأكيد | trop de commandes attendent leur confirmation | [ ] |
 | `merchantImport.reason.unknown` | السطر مرفوض | ligne refusée | [ ] |
 | `merchantImport.refusedTitle` | {count, plural, one {سطر واحد يحتاج تصحيحًا} two {سطران يحتاجان تصحيحًا} few {# أسطر تحتاج تصحيحًا} many {# سطرًا يحتاج تصحيحًا} other {# سطر يحتاج تصحيحًا}} | {count, plural, one {# ligne à corriger} other {# lignes à corriger}} | [ ] |
 | `merchantImport.remove` | إزالة الملف | Retirer le fichier | [ ] |
@@ -8788,6 +8799,8 @@ native-speaker review before release (CLAUDE.md).
 | `order.review.attempts.newAttempt` | رسوم محاولة جديدة | Frais d'un nouvel essai | [ ] |
 | `order.review.attempts.return` | رسوم الإرجاع | Frais de retour | [ ] |
 | `order.review.attempts.title` | إذا فشل الاستلام أو التسليم | Si la collecte ou la livraison échoue | [ ] |
+| `order.review.contractPending.text` | قبل اعتماده، عدد الطلبات خلال 24 ساعة محدود، دون دفع على الحساب ولا مبلغ للتحصيل. | Jusqu'à sa validation, le nombre de commandes en 24 heures est limité, sans paiement sur compte ni montant à encaisser. | [ ] |
+| `order.review.contractPending.title` | لم يُعتمد عقدك بعد | Votre contrat n'est pas encore validé | [ ] |
 | `order.review.delivery` | توصيلك | Votre livraison | [ ] |
 | `order.review.dropoff` | التسليم | Livraison | [ ] |
 | `order.review.edit` | تعديل | Modifier | [ ] |
@@ -8795,6 +8808,8 @@ native-speaker review before release (CLAUDE.md).
 | `order.review.errors.accountClosed` | هذا الحساب مغلق. سجّل الدخول أو أنشئ حسابًا للطلب. | Ce compte est fermé. Connectez-vous ou créez un compte pour commander. | [ ] |
 | `order.review.errors.accountNotAllowed` | لا يمكن لهذا الحساب تقديم طلب. | Ce compte ne peut pas passer de commande. | [ ] |
 | `order.review.errors.accountSuspended` | حسابك موقوف: لا يمكنك تسجيل طلب جديد. اتصل بـ __BRAND__. | Votre compte est suspendu : vous ne pouvez pas passer de nouvelle commande. Contactez __BRAND__. | [ ] |
+| `order.review.errors.codNeedsContract` | يتطلب المبلغ المطلوب تحصيله عقدًا معتمدًا. | Le montant à encaisser demande un contrat validé. | [ ] |
+| `order.review.errors.contractLimit` | بلغت الحد الأقصى للطلبات خلال 24 ساعة لشركة لم يُعتمد عقدها بعد. أعد المحاولة لاحقًا. | Vous avez atteint la limite de commandes en 24 heures d'une entreprise dont le contrat n'est pas encore validé. Réessayez plus tard. | [ ] |
 | `order.review.errors.creditLimitExceeded` | سيتجاوز هذا الطلب الرصيد المسموح به لشركتك. اختر طريقة دفع أخرى. | Cette commande dépasserait l'encours autorisé de votre entreprise. Choisissez un autre mode de paiement. | [ ] |
 | `order.review.errors.draftChanged` | تم تعديل طلبك في علامة تبويب أخرى. راجعه ثم أكّده. | Votre commande a été modifiée dans un autre onglet. Vérifiez-la, puis validez. | [ ] |
 | `order.review.errors.freightPayerNotAccepted` | اقبل شروط الدفع عند التسليم للتأكيد. | Acceptez les conditions du paiement à la livraison pour valider. | [ ] |
@@ -8811,6 +8826,8 @@ native-speaker review before release (CLAUDE.md).
 | `order.review.errors.serviceUnavailable` | هذه الخدمة لم تعد متاحة لهذين العنوانين. اختر خدمة أخرى. | Ce service n'est plus disponible pour ces adresses. Choisissez-en un autre. | [ ] |
 | `order.review.errors.slotPast` | انقضى الموعد المختار. اختر موعدًا آخر. | Le créneau choisi est passé. Choisissez-en un autre. | [ ] |
 | `order.review.errors.termsRequired` | وافق على شروط البيع للتأكيد. | Acceptez les CGV pour valider. | [ ] |
+| `order.review.errors.tooManyToRecipient` | بلغت الحد الأقصى للطلبات خلال 24 ساعة إلى هذا المستلم. أعد المحاولة لاحقًا. | Vous avez atteint la limite de commandes en 24 heures vers ce destinataire. Réessayez plus tard. | [ ] |
+| `order.review.errors.tooManyUnconfirmed` | عدة طلبات في انتظار التأكيد. يمكنك إجراء طلبات أخرى بعد تأكيدها. | Plusieurs commandes attendent déjà leur confirmation. Vous pourrez en passer d'autres une fois celles-ci confirmées. | [ ] |
 | `order.review.freight.accept` | أقبل أنه إذا رفض المستلم الطرد، يكون الشحن (<freight></freight>) والإرجاع (<fee></fee>) على عاتقي. | J'accepte que, si le destinataire refuse le colis, le port (<freight></freight>) et le retour (<fee></fee>) soient à ma charge. | [ ] |
 | `order.review.lost.editBlocked` | التعديلات معطّلة إلى أن يصل رد على هذا الطلب. | Les modifications sont bloquées tant que cette commande n'a pas de réponse. | [ ] |
 | `order.review.lost.retry` | أعد المحاولة | Réessayer | [ ] |
@@ -9366,7 +9383,7 @@ native-speaker review before release (CLAUDE.md).
 | `recurring.new.timeRequired` | اختر توقيت الاستلام. | Choisissez un horaire. | [ ] |
 | `recurring.new.title` | تكرار طلب | Répéter une commande | [ ] |
 | `recurring.reasons.accountSuspended` | حسابك موقوف. اتصل بـ __BRAND_SHORT__. | Votre compte est suspendu. Contactez __BRAND_SHORT__. | [ ] |
-| `recurring.reasons.contractRequired` | يتطلب الدفع على الحساب عقدًا مصادقًا عليه. | Le paiement sur compte demande un contrat validé. | [ ] |
+| `recurring.reasons.contractRequired` | قبل اعتماد العقد: لا دفع على الحساب ولا مبلغ للتحصيل، وعدد الطلبات خلال 24 ساعة محدود. | Tant que le contrat n'est pas validé : ni paiement sur compte, ni montant à encaisser, et un nombre limité de commandes en 24 heures. | [ ] |
 | `recurring.reasons.creditLimitExceeded` | سيتجاوز هذا الطلب سقف الدين المسموح لشركتك. | Cette commande dépasserait l'encours autorisé de votre entreprise. | [ ] |
 | `recurring.reasons.holderGone` | لم يعد الشخص الذي وافق على السعر يملك حق الدخول. وافق على السعر للمتابعة. | La personne qui avait accepté le prix n'a plus accès au compte. Acceptez le prix pour continuer. | [ ] |
 | `recurring.reasons.invoiceOverdue` | توجد فاتورة متأخرة: الدفع على الحساب معلّق. | Une facture est en retard : le paiement sur compte est suspendu. | [ ] |
@@ -9377,11 +9394,13 @@ native-speaker review before release (CLAUDE.md).
 | `recurring.reasons.priceUnavailable` | لا يتوفر سعر لهذا الطلب في الوقت الحالي. | Aucun prix n'est disponible pour cette commande pour le moment. | [ ] |
 | `recurring.reasons.returnFeeDue` | يجب تسديد رسوم الإرجاع المستحقة قبل طلب جديد. | Un solde de frais de retour doit être réglé avant une nouvelle commande. | [ ] |
 | `recurring.reasons.tooHeavy` | أحد الطرود يتجاوز الوزن الأقصى. | Un colis dépasse le poids maximal. | [ ] |
+| `recurring.reasons.tooManyToRecipient` | بلغت الحد الأقصى للطلبات خلال 24 ساعة إلى هذا المستلم. أعد المحاولة لاحقًا. | Vous avez atteint la limite de commandes en 24 heures vers ce destinataire. Réessayez plus tard. | [ ] |
+| `recurring.reasons.tooManyUnconfirmed` | عدة طلبات في انتظار التأكيد. يمكنك إجراء طلبات أخرى بعد تأكيدها. | Plusieurs commandes attendent déjà leur confirmation. Vous pourrez en passer d'autres une fois celles-ci confirmées. | [ ] |
 | `recurring.reasons.unavailable` | لم يعد الطلب الأصلي يحتوي على كل معلوماته. أوقفه وكرّر طلبًا آخر. | La commande d'origine n'a plus toutes ses informations. Arrêtez et répétez une autre commande. | [ ] |
 | `recurring.reasons.unknown` | تعذّر إرسال الطلب. | La commande n'a pas pu être passée. | [ ] |
 | `recurring.refusals.accountSuspended` | حسابك موقوف. اتصل بـ __BRAND_SHORT__. | Votre compte est suspendu. Contactez __BRAND_SHORT__. | [ ] |
 | `recurring.refusals.alreadyActive` | هذا الطلب مكرَّر بالفعل في هذه الأيام وبهذا التوقيت. | Cette commande est déjà répétée avec ces jours et cet horaire. | [ ] |
-| `recurring.refusals.contractRequired` | يتطلب الدفع على الحساب عقدًا مصادقًا عليه. | Le paiement sur compte demande un contrat validé. | [ ] |
+| `recurring.refusals.contractRequired` | قبل اعتماد العقد: لا دفع على الحساب ولا مبلغ للتحصيل، وعدد الطلبات خلال 24 ساعة محدود. | Tant que le contrat n'est pas validé : ni paiement sur compte, ni montant à encaisser, et un nombre limité de commandes en 24 heures. | [ ] |
 | `recurring.refusals.creditLimitExceeded` | سيتجاوز هذا الطلب سقف الدين المسموح لشركتك. اختر طريقة دفع أخرى. | Cette commande dépasserait l'encours autorisé de votre entreprise. Choisissez un autre mode de paiement. | [ ] |
 | `recurring.refusals.dailyLimit` | بلغت الحد الأقصى للطلبات خلال 24 ساعة. أعد المحاولة لاحقًا. | Vous avez atteint la limite de commandes en 24 heures. Réessayez plus tard. | [ ] |
 | `recurring.refusals.freightPayerRequired` | وافق على شروط الدفع عند التسليم للتفعيل. | Acceptez les conditions du paiement à la livraison pour activer. | [ ] |
@@ -9396,6 +9415,8 @@ native-speaker review before release (CLAUDE.md).
 | `recurring.refusals.slotInvalid` | هذا التوقيت غير مقبول. اختر توقيتًا آخر. | Cet horaire n'est pas accepté. Choisissez-en un autre. | [ ] |
 | `recurring.refusals.tooHeavy` | أحد الطرود يتجاوز الوزن الأقصى. | Un colis dépasse le poids maximal. | [ ] |
 | `recurring.refusals.tooMany` | لديك بالفعل 20 طلبًا متكررًا نشطًا. أوقف أحدها أولًا. | Vous avez déjà 20 commandes récurrentes actives. Arrêtez-en une d'abord. | [ ] |
+| `recurring.refusals.tooManyToRecipient` | بلغت الحد الأقصى للطلبات خلال 24 ساعة إلى هذا المستلم. أعد المحاولة لاحقًا. | Vous avez atteint la limite de commandes en 24 heures vers ce destinataire. Réessayez plus tard. | [ ] |
+| `recurring.refusals.tooManyUnconfirmed` | عدة طلبات في انتظار التأكيد. يمكنك إجراء طلبات أخرى بعد تأكيدها. | Plusieurs commandes attendent déjà leur confirmation. Vous pourrez en passer d'autres une fois celles-ci confirmées. | [ ] |
 | `recurring.refusals.unavailable` | لم يعد الطلب الأصلي يحتوي على كل معلوماته. كرّر طلبًا آخر. | La commande d'origine n'a plus toutes ses informations. Répétez une autre commande. | [ ] |
 | `recurring.refusals.unknown` | لم يُقبل الطلب. تحقق من اختياراتك. | La demande n'a pas été acceptée. Vérifiez vos choix. | [ ] |
 | `recurring.waiting.before` | السعر المتفق عليه | Prix convenu | [ ] |
@@ -9407,7 +9428,7 @@ native-speaker review before release (CLAUDE.md).
 | `recurring.waiting.now` | السعر الجديد | Nouveau prix | [ ] |
 | `recurring.waiting.order` | اطلب بهذا السعر | Commander à ce prix | [ ] |
 | `recurring.waiting.ordering` | جارٍ الطلب… | Commande en cours… | [ ] |
-| `recurring.waiting.refusals.contractRequired` | يتطلب الدفع على الحساب عقدًا مصادقًا عليه. تخطَّ هذا اليوم، أو أوقف الطلب المتكرر وكرّر الطلب بطريقة دفع أخرى. | Le paiement sur compte demande un contrat validé. Ne commandez pas ce jour, ou arrêtez et répétez la commande avec un autre mode de paiement. | [ ] |
+| `recurring.waiting.refusals.contractRequired` | قبل اعتماد العقد: لا دفع على الحساب ولا مبلغ للتحصيل، وعدد الطلبات خلال 24 ساعة محدود. تخطَّ هذا اليوم، أو أوقف الطلب المتكرر وكرّر الطلب بطريقة دفع أخرى. | Tant que le contrat n'est pas validé : ni paiement sur compte, ni montant à encaisser, et un nombre limité de commandes en 24 heures. Ne commandez pas ce jour, ou arrêtez et répétez la commande avec un autre mode de paiement. | [ ] |
 | `recurring.waiting.refusals.creditLimitExceeded` | سيتجاوز هذا الطلب سقف الدين المسموح لشركتك. تخطَّ هذا اليوم، أو أوقف الطلب المتكرر وكرّر الطلب بطريقة دفع أخرى. | Cette commande dépasserait l'encours autorisé de votre entreprise. Ne commandez pas ce jour, ou arrêtez et répétez la commande avec un autre mode de paiement. | [ ] |
 | `recurring.waiting.refusals.freightPayerRequired` | وافق على شروط الدفع عند التسليم لإرسال طلب هذا اليوم. | Acceptez les conditions du paiement à la livraison pour commander ce jour. | [ ] |
 | `recurring.waiting.refusals.invoiceOverdue` | توجد فاتورة متأخرة: الدفع على الحساب معلّق. تخطَّ هذا اليوم، أو أوقف الطلب المتكرر وكرّر الطلب بطريقة دفع أخرى. | Une facture est en retard : le paiement sur compte est suspendu. Ne commandez pas ce jour, ou arrêtez et répétez la commande avec un autre mode de paiement. | [ ] |
@@ -9519,6 +9540,7 @@ native-speaker review before release (CLAUDE.md).
 | `shopifyApp.reason.alreadyFulfilled` | الطلب منفَّذ بالفعل في Shopify. | La commande est déjà traitée dans Shopify. | [ ] |
 | `shopifyApp.reason.canceledInShop` | أُلغي الطلب في Shopify. | La commande a été annulée dans Shopify. | [ ] |
 | `shopifyApp.reason.cityUnknown` | لا تعرف __BRAND_SHORT__ هذه المدينة أو لا توصّل إليها. اختر المعتمدية ثم أعد إرسال الطلب. | __BRAND_SHORT__ ne connaît pas cette ville ou n'y livre pas. Choisissez la délégation, puis renvoyez la commande. | [ ] |
+| `shopifyApp.reason.codContract` | يتطلب المبلغ المطلوب تحصيله عقدا مصادقا عليه من __BRAND_SHORT__. | Le montant à encaisser demande un contrat validé par __BRAND_SHORT__. | [ ] |
 | `shopifyApp.reason.codCurrency` | يجب أن يكون المبلغ المطلوب تحصيله بالدينار التونسي. | Le montant à encaisser doit être en dinars tunisiens. | [ ] |
 | `shopifyApp.reason.codTooHigh` | المبلغ المطلوب تحصيله يتجاوز الحد لدى __BRAND_SHORT__. | Le montant à encaisser dépasse la limite d'__BRAND_SHORT__. | [ ] |
 | `shopifyApp.reason.contract` | يتطلب الدفع على الحساب عقدا مصادقا عليه من __BRAND_SHORT__. | Le règlement sur compte demande un contrat validé par __BRAND_SHORT__. | [ ] |
@@ -9526,6 +9548,7 @@ native-speaker review before release (CLAUDE.md).
 | `shopifyApp.reason.credit` | بلغت سقف رصيدك لدى __BRAND_SHORT__. | Votre plafond d'encours __BRAND_SHORT__ est atteint. | [ ] |
 | `shopifyApp.reason.heavy` | الطرد أثقل مما تقبله __BRAND_SHORT__. | Le colis est trop lourd pour __BRAND_SHORT__. | [ ] |
 | `shopifyApp.reason.interrupted` | انقطع الإرسال. أعد إرسال الطلب. | L'envoi a été interrompu. Renvoyez la commande. | [ ] |
+| `shopifyApp.reason.liveContract` | لم تعتمد __BRAND_SHORT__ عقدك بعد: لم تُرسل هذه الطلبية. | __BRAND_SHORT__ n'a pas encore validé votre contrat : cette commande n'est pas envoyée. | [ ] |
 | `shopifyApp.reason.localPickup` | يستلم الحريف هذا الطلب من المتجر. | Le client retire cette commande en boutique. | [ ] |
 | `shopifyApp.reason.manual` | في انتظار أن ترسله. | En attente de votre envoi. | [ ] |
 | `shopifyApp.reason.noSlot` | لا يوجد موعد استلام خلال الأسبوعين القادمين. تحقق من أيام الاستلام وساعاته. | Aucun créneau d'enlèvement dans les deux semaines à venir. Vérifiez les jours et les heures d'enlèvement. | [ ] |
@@ -9869,6 +9892,7 @@ native-speaker review before release (CLAUDE.md).
 | `woocommercePlugin.priceWaitsNote` | وزنت __BRAND_SHORT__ الطرد: يتغير سعر التوصيل من {old} إلى {new}. التسليم في انتظار ردك. | __BRAND_SHORT__ a pesé le colis : le prix de la livraison passe de {old} à {new}. La livraison attend votre réponse. | [ ] |
 | `woocommercePlugin.reason.address` | اسم المستلم أو عنوانه أو مدينته ناقص. | Il manque le nom, l'adresse ou la ville du destinataire. | [ ] |
 | `woocommercePlugin.reason.cityUnknown` | لا تعرف __BRAND_SHORT__ هذه المدينة أو لا توصّل إليها. اختر المعتمدية أسفله ثم أعد إرسال الطلب. | __BRAND_SHORT__ ne connaît pas cette ville ou n'y livre pas. Choisissez la délégation ci-dessous, puis renvoyez la commande. | [ ] |
+| `woocommercePlugin.reason.codContract` | يتطلب المبلغ المطلوب تحصيله عقدا مصادقا عليه من __BRAND_SHORT__. | Le montant à encaisser demande un contrat validé par __BRAND_SHORT__. | [ ] |
 | `woocommercePlugin.reason.codCurrency` | يجب أن يكون المبلغ المطلوب تحصيله بالدينار التونسي. | Le montant à encaisser doit être en dinars tunisiens. | [ ] |
 | `woocommercePlugin.reason.codTooHigh` | المبلغ المطلوب تحصيله يتجاوز الحد لدى __BRAND_SHORT__. | Le montant à encaisser dépasse la limite d'__BRAND_SHORT__. | [ ] |
 | `woocommercePlugin.reason.contract` | يتطلب الدفع على الحساب عقدا مصادقا عليه من __BRAND_SHORT__. | Le règlement sur compte demande un contrat validé par __BRAND_SHORT__. | [ ] |
@@ -9877,6 +9901,7 @@ native-speaker review before release (CLAUDE.md).
 | `woocommercePlugin.reason.heavy` | الطرد أثقل مما تقبله __BRAND_SHORT__. | Le colis est trop lourd pour __BRAND_SHORT__. | [ ] |
 | `woocommercePlugin.reason.interrupted` | انقطع الإرسال. أعد إرسال الطلب من إجراءات الطلب. | L'envoi a été interrompu. Renvoyez la commande depuis les actions de la commande. | [ ] |
 | `woocommercePlugin.reason.key` | ترفض __BRAND_SHORT__ المفتاح. إما أنه أُلغي أو أنه ليس المفتاح الصحيح. | __BRAND_SHORT__ refuse la clé. Elle a été révoquée, ou ce n'est pas la bonne. | [ ] |
+| `woocommercePlugin.reason.liveContract` | لم تعتمد __BRAND_SHORT__ عقدك بعد: لا يعمل إلا مفتاح تجريبي. | __BRAND_SHORT__ n'a pas encore validé votre contrat : seule une clé de test fonctionne. | [ ] |
 | `woocommercePlugin.reason.localPickup` | يستلم الحريف هذا الطلب من المتجر. | Le client retire cette commande en boutique. | [ ] |
 | `woocommercePlugin.reason.noSlot` | لا يوجد موعد استلام خلال الأسبوعين القادمين. تحقق من أيام الاستلام وساعاته. | Aucun créneau d'enlèvement dans les deux semaines à venir. Vérifiez les jours et les heures d'enlèvement. | [ ] |
 | `woocommercePlugin.reason.notConnected` | المتجر غير مرتبط بـ __BRAND_SHORT__. افتح WooCommerce > __BRAND_SHORT__. | La boutique n'est pas connectée à __BRAND_SHORT__. Ouvrez WooCommerce > __BRAND_SHORT__. | [ ] |

@@ -10,6 +10,7 @@ import { Link, useRouter } from "@/i18n/navigation";
 import { signInUrl } from "@/lib/api/unauthorized";
 import { orderAccountPort } from "@/lib/data";
 import { getQuote } from "@/lib/data/pricing";
+import { ContractNotice } from "@/components/pro/contract-notice";
 import { canPayOnAccount, getSession, whoAsked } from "@/lib/data/session";
 import { useSession } from "@/lib/data/use-session";
 import { now } from "@/lib/order/clock";
@@ -496,6 +497,12 @@ function Review({
           </div>
         </dl>
       </Card>
+
+      {session?.kind === "merchant" && !allowAccount ? (
+        <ContractNotice title={t("contractPending.title")}>
+          {t("contractPending.text")}
+        </ContractNotice>
+      ) : null}
 
       <fieldset
         className="flex flex-col gap-2"

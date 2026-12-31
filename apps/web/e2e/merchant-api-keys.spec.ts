@@ -66,6 +66,32 @@ test("PRO-07 EX13: on the mock, an admin adds a webhook, sees its secret once an
 });
 
 for (const locale of LOCALES) {
+  test(`SEC3 R104 PRO-07: before the contract is approved only a test key and a test webhook are offered ${locale.code}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(VIEWPORTS[VIEWPORTS.length - 1]!);
+    await signInAs(page, "+216 71 000 002"); // merchant, contract pending
+    await page.goto(`/${locale.code}/pro/api`);
+    const ar = locale.code === "ar";
+    await expect(main(page)).toContainText(
+      ar ? "لم يُعتمد عقدك بعد" : "Votre contrat n'est pas encore validé",
+    );
+    const live = main(page).locator('input[type="radio"][value="live"]');
+    const test = main(page).locator('input[type="radio"][value="test"]');
+    for (const heading of ["#api-keys-heading", "#webhooks-heading"]) {
+      await main(page).locator(`section:has(${heading})`).getByRole("button").first().click();
+      await expect(live).toBeDisabled();
+      await expect(test).toBeChecked();
+      await checkPage(page, locale, `p08-contract-${heading.slice(1, 5)}-${locale.code}`);
+      await main(page)
+        .locator("form")
+        .getByRole("button", { name: ar ? "إلغاء" : "Annuler" })
+        .click();
+    }
+  });
+}
+
+for (const locale of LOCALES) {
   for (const viewport of VIEWPORTS) {
     test(`PRO-08 P08: the WooCommerce card leads to its page ${locale.code} ${viewport.width}px, axe, no overflow`, async ({
       page,

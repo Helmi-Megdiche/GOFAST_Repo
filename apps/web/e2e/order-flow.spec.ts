@@ -326,6 +326,8 @@ test("'Compte client' appears only for a merchant with a validated contract (R10
   await signInAs(page, "+216 71 000 002"); // merchant, contract pending
   await page.goto("/fr/commander");
   await toReview(page, "+216 71 000 002");
+  // SEC3 R104: the page says what waits for the contract.
+  await expect(page.locator("main")).toContainText("Votre contrat n'est pas encore validé");
   await expect(page.getByRole("button", { name: "Valider la commande" })).toBeVisible();
   await expect(page.getByRole("radio", { name: /Compte client/ })).toHaveCount(0);
 

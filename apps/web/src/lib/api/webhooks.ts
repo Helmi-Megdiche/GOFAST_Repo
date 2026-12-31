@@ -14,7 +14,12 @@ type Client = ReturnType<typeof createApiClient>;
  */
 const NO_STORE = { cache: "no-store" } as const;
 
-const URL_REASONS = ["urlNotAllowed", "alreadyExists", "tooManyWebhooks"] as const;
+const RULE_REASONS = [
+  "urlNotAllowed",
+  "alreadyExists",
+  "tooManyWebhooks",
+  "contractRequired",
+] as const;
 
 /** 401 throws; every other status the caller has no case for is a ServerError with the trace id only. */
 function fail(status: number, error: unknown): never {
@@ -28,7 +33,7 @@ function refusal(status: number, error: unknown): MerchantResult<never> {
   if (status === 404) return { status: "notFound" };
   const body = asErrorBody(error)?.error;
   const reasons = body?.fields?.map((field) => field.reason) ?? [];
-  const reason = URL_REASONS.find((known) => reasons.includes(known));
+  const reason = RULE_REASONS.find((known) => reasons.includes(known));
   if (status === 422 && reason) return { status: reason };
   // Only the API's own 503 says that nothing was made; another one is a lost answer.
   if (status === 503 && body?.code === "PROVIDER_UNAVAILABLE") return { status: "unavailable" };

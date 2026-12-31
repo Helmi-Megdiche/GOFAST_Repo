@@ -51,7 +51,16 @@ describe("CMD-11 BO-10 DR03 the recurring orders of a customer", () => {
     expect(lastMissed(item())).toBeUndefined();
   });
   it("names a reason for staff, an unknown code as unknown", () => {
-    for (const code of ["priceChanged", "paymentRefused", "holderGone", "phoneRequired", "late"])
+    // SEC3 R104: with the limits of a new account.
+    for (const code of [
+      "priceChanged",
+      "paymentRefused",
+      "holderGone",
+      "phoneRequired",
+      "late",
+      "tooManyUnconfirmed",
+      "tooManyToRecipient",
+    ])
       expect(reasonKey(code)).toBe(code);
     expect(reasonKey("somethingNew")).toBe("unknown");
     expect(reasonKey("toString")).toBe("unknown");

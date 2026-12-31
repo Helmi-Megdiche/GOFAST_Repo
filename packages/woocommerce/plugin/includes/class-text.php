@@ -95,11 +95,13 @@ final class Text {
 			'pickup.city:outOfZone'            => __( '__BRAND_SHORT__ does not pick up in this city. Correct it in WooCommerce > __BRAND_SHORT__.', 'gofast-delivery' ),
 			'account:phoneNotVerified'         => __( 'The person who created the key must verify their phone in the __BRAND_SHORT__ space.', 'gofast-delivery' ),
 			'account:accountSuspended'         => __( 'Your __BRAND_SHORT__ account is suspended.', 'gofast-delivery' ),
+			'account:contractRequired'         => __( '__BRAND_SHORT__ has not approved your contract yet: only a test key works.', 'gofast-delivery' ),
 			'payment_mode:contractRequired'    => __( 'Payment on account needs a contract approved by __BRAND_SHORT__.', 'gofast-delivery' ),
 			'payment_mode:invoiceOverdue'      => __( 'An __BRAND_SHORT__ invoice is overdue: payment on account is stopped.', 'gofast-delivery' ),
 			'payment_mode:creditLimitExceeded' => __( 'Your __BRAND_SHORT__ credit limit is reached.', 'gofast-delivery' ),
 			'pickup.start_at:slotInvalid'      => __( 'The pickup time is not possible. Check the pickup days and hours.', 'gofast-delivery' ),
 			'parcels.0.weight_g:tooHeavy'      => __( 'The parcel is too heavy for __BRAND_SHORT__.', 'gofast-delivery' ),
+			'parcels:contractRequired'         => __( 'Cash to collect needs a contract approved by __BRAND_SHORT__.', 'gofast-delivery' ),
 			'parcels:codAboveCeiling'          => __( 'The amount to collect is above the __BRAND_SHORT__ limit.', 'gofast-delivery' ),
 		);
 		return isset( $texts[ $reason ] )

@@ -57,6 +57,13 @@ describe("mock webhooks", () => {
     }
   });
 
+  it("SEC3 R104 PRO-07: no live webhook before the contract is approved, a test one at any time", () => {
+    const pending = { ...sessionOf(ADMIN), contract: "pending" as const };
+    const url = "https://nouvelle.example";
+    expect(createWebhook(pending, { url, mode: "live" })).toEqual({ status: "contractRequired" });
+    expect(createWebhook(pending, { url, mode: "test" }).status).toBe("ok");
+  });
+
   it("PRO-07 EX13: one address per mode, five webhooks at most", () => {
     const admin = sessionOf(ADMIN);
     const url = "https://boutique.example/gofast";

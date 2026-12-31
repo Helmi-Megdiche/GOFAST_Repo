@@ -67,6 +67,8 @@ export type MerchantResult<T> =
   | { status: "keyReused" }
   /** 422: the company has all the working API keys it may have (PRO-07). */
   | { status: "tooManyKeys" }
+  /** 422: a live key or webhook before the contract is approved (R104). */
+  | { status: "contractRequired" }
   /** 422: a webhook address the server refuses, one already there, or too many of them (PRO-07). */
   | { status: "urlNotAllowed" }
   | { status: "alreadyExists" }

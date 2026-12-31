@@ -1114,6 +1114,7 @@ test("EX09 H5: a company user with no approved contract imports in cash by defau
 }) => {
   const api = await userImport(page, "validated", "pending");
   await expect(payment(page)).toHaveValue("cashPickup");
+  await expect(payment(page).locator('option[value="account"]')).toBeDisabled();
   expect(moneyCalls(api)).toEqual([]);
 });
 
@@ -1160,4 +1161,14 @@ test("PRO-01 P01: a failing company read keeps the generic title, silently", asy
   await expect(main(page).locator("[data-chart]").first()).toBeVisible();
   await expect(page.locator("h1")).toHaveText("Espace commerçant");
   await expect(main(page).getByRole("alert")).toHaveCount(0);
+});
+
+test("SEC3 R104 PRO-02: the refused lines of a company without an approved contract say why", async ({
+  page,
+}) => {
+  await userImport(page, "pending", "pending");
+  await expect(main(page)).toContainText("Votre contrat n'est pas encore validé");
+  await expect(main(page)).toContainText(
+    "cod_tnd, à laisser vide jusqu'à la validation du contrat",
+  );
 });

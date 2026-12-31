@@ -11,6 +11,7 @@ import { IMPORT_MAX_BYTES, type ImportRequest, TEMPLATE_FILE } from "@/lib/data/
 import { now } from "@/lib/order/clock";
 import { exampleAvailableSlots } from "@/lib/order/example-data";
 import type { ImportSetup, Notice } from "./import-flow";
+import { ContractNotice } from "./contract-notice";
 import { ImportNotice } from "./import-report";
 
 const OTHER = "other";
@@ -174,6 +175,11 @@ export function ImportForm({
         }}
       >
         <ImportNotice notice={notice} />
+        {setup.contractApproved ? null : (
+          <ContractNotice title={t("contract.title")}>
+            {t.rich("contract.text", { c: (chunks) => <Ltr mono>{chunks}</Ltr> })}
+          </ContractNotice>
+        )}
         <div
           className={cn(
             "flex flex-col items-center gap-3 rounded-xl border-2 border-dashed px-4 py-10 text-center",
@@ -371,21 +377,23 @@ export function ImportForm({
           {busy ? t("verifying") : t("verify")}
         </Button>
       </form>
-      <ColumnsCard />
+      <ColumnsCard codOpen={setup.contractApproved} />
     </div>
   );
 }
 
-function ColumnsCard() {
+function ColumnsCard({ codOpen }: { codOpen: boolean }) {
   const t = useTranslations("merchantImport");
   const code = { c: (chunks: ReactNode) => <Ltr mono>{chunks}</Ltr> };
   return (
     <Card className="flex min-w-0 flex-col gap-3">
       <h2 className="text-h4">{t("columnsTitle")}</h2>
       <ul className="flex flex-col gap-2 text-sm text-muted">
-        {(["recipient", "address", "content", "cod", "extra"] as const).map((key) => (
-          <li key={key}>{t.rich(`columnsList.${key}`, code)}</li>
-        ))}
+        {(["recipient", "address", "content", codOpen ? "cod" : "codClosed", "extra"] as const).map(
+          (key) => (
+            <li key={key}>{t.rich(`columnsList.${key}`, code)}</li>
+          ),
+        )}
       </ul>
       <p className="text-xs text-muted">{t("columnsNote")}</p>
       <Button as="a" href={TEMPLATE_HREF} download variant="secondary">

@@ -187,6 +187,9 @@ final class Settings {
 			case 403:
 				return 'needAdmin';
 			case 422:
+				if ( 'account:contractRequired' === Api::reason( $answer ) ) {
+					return 'needContract';
+				}
 				return 'url:tooManyWebhooks' === Api::reason( $answer ) ? 'tooManyWebhooks' : 'urlRefused';
 			default:
 				return 'noAnswer';

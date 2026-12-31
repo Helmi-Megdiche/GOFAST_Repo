@@ -31,6 +31,9 @@ const REASONS = [
   "quoteChanged",
   "accountSuspended",
   "dailyLimit",
+  "contractLimit",
+  "tooManyUnconfirmed",
+  "tooManyToRecipient",
   "exampleLine",
 ] as const;
 
@@ -40,9 +43,12 @@ export function lineErrorKeys(error: LineError): {
   column: (typeof COLUMNS)[number] | "unknown";
   reason: (typeof REASONS)[number] | "unknown";
 } {
+  // R104: on the order itself it is the limit of a company whose contract is not approved.
+  const code =
+    error.name === "order" && error.reason === "contractRequired" ? "contractLimit" : error.reason;
   return {
     column: COLUMNS.find((column) => column === error.name) ?? "unknown",
-    reason: REASONS.find((reason) => reason === error.reason) ?? "unknown",
+    reason: REASONS.find((reason) => reason === code) ?? "unknown",
   };
 }
 

@@ -29,6 +29,8 @@ export type ImportSetup = {
   accountBlock: "contractRequired" | "invoiceOverdue" | "creditLimitReached" | null;
   /** Preselects payment on account: the balance allows it, or for a `user`, who reads none, the contract is approved. */
   accountAllowed: boolean;
+  /** R104: false while no contract is approved (no COD, few orders); true too when it could not be read. */
+  contractApproved: boolean;
 };
 
 /** A failed read of the points or the balance leaves the form usable; a lost session does not. */
@@ -49,15 +51,17 @@ export function ImportFlow(props: { phase: ImportPhase; setPhase: (phase: Import
       // H5: the balance is the admins'. A `user` asks for none; the server checks R211.
       admin ? optional(merchantMoneyPort().creditBalance(session), null) : null,
       // Asked now: the session's copy may be older than an approval. The terms are the admins' (H5).
-      admin ? false : optional(merchantPort().accountAllowed(session), false),
+      optional(merchantPort().accountAllowed(session), null),
     ]);
     const status = balance?.account_payment;
     return {
       session,
       zones,
       points,
-      accountBlock: status && status !== "allowed" ? status : null,
-      accountAllowed: admin ? status === "allowed" : approved,
+      accountBlock:
+        approved === false ? "contractRequired" : status && status !== "allowed" ? status : null,
+      accountAllowed: admin ? status === "allowed" : approved === true,
+      contractApproved: approved !== false,
     };
   }, "merchant-import");
 

@@ -85,6 +85,10 @@ describe("webhooks", () => {
     for (const reason of ["urlNotAllowed", "alreadyExists", "tooManyWebhooks"]) {
       expect(await make(422, refused(reason))).toEqual({ status: reason });
     }
+    // SEC3 R104: a live webhook before the contract is approved.
+    expect(
+      await make(422, err("RULE_REFUSED", [{ name: "mode", reason: "contractRequired" }])),
+    ).toEqual({ status: "contractRequired" });
     expect(await make(400, err("VALIDATION_FAILED", [{ name: "url", reason: "x" }]))).toEqual({
       status: "invalid",
       fields: ["url"],
