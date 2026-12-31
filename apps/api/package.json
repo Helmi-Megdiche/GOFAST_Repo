@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1189.0",
+    "@cantoo/pdf-lib": "2.11.1",
     "@expo-google-fonts/inter": "^0.4.3",
     "@expo-google-fonts/noto-sans-arabic": "^0.4.3",
     "@fastgo/contract": "workspace:*",
