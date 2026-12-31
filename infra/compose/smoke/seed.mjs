@@ -31,7 +31,7 @@ export const SMOKE_ACCOUNT = Object.freeze({
   name: "Client Smoke",
 });
 
-// The fake merchant (PRO space). The API makes its company from `name`; it has no contract, so it pays in cash.
+// The fake merchant (PRO space). The API makes its company from `name`; it has no contract until the delivery day approves one.
 export const SMOKE_MERCHANT = Object.freeze({
   phone: "+21621000093",
   password: "smoke-fake-merchant-password-1",

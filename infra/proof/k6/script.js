@@ -116,7 +116,9 @@ const quoteBody = (zones) => ({
   pickup_start_at: `${day()}T09:00:00Z`,
 });
 const phone = (n) => `+216200007${String(n + 1).padStart(2, "0")}`;
-const orderBody = (quote, n, zones) => ({
+// A new account may send a few orders a day to one phone (SEC3): its orders go round ten of them.
+const recipient = (round) => `+216200006${String(round % 10).padStart(2, "0")}`;
+const orderBody = (quote, n, zones, round = 0) => ({
   quote_id: quote.id,
   accepted_total_millimes: quote.total_millimes,
   sender: {
@@ -125,7 +127,7 @@ const orderBody = (quote, n, zones) => ({
     address: address(zones[0]),
     slot: { start_at: `${day()}T09:00:00Z`, end_at: `${day()}T11:00:00Z` },
   },
-  recipient: { name: "K6 charge", phone: "+21620000999", address: address(zones[1]) },
+  recipient: { name: "K6 charge", phone: recipient(round), address: address(zones[1]) },
   parcel: { type: "small", parcels: [{ weight_g: 1000 }], content: "K6 charge" },
   service: { code: "standard" },
   payment_mode: "cashPickup",
@@ -215,7 +217,7 @@ export function order(data) {
     timed("orderCreate", 201, isOrder, C.site, "POST", "/v1/orders", {
       who,
       key: crypto.randomUUID(),
-      body: orderBody(q, n, data.zones),
+      body: orderBody(q, n, data.zones, Math.floor(turn() / CUSTOMERS)),
     });
   if (made)
     timed(
