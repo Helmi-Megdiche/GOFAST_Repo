@@ -958,7 +958,7 @@ describe("captcha, limits and expiry", () => {
     const token = await filled();
     expect((await send(token, { full_name: "\u202e\u200f" })).statusCode).toBe(400);
     const r = await send(token, {
-      full_name: `\u202eأَمَل Té${"\u0301".repeat(9)}st`,
+      full_name: `\u202eأَمَل Té${"\u0301".repeat(20)}st`,
       phone: phone(),
     });
     expect(r.statusCode, r.body).toBe(201);
@@ -966,7 +966,7 @@ describe("captcha, limits and expiry", () => {
       "select full_name from core.driver_applications where reference = $1",
       [r.json().reference],
     );
-    expect(full_name).toBe(`أَمَل Té${"\u0301".repeat(4)}st`);
+    expect(full_name).toBe(`أَمَل Té${"\u0301".repeat(8)}st`);
   });
 
   it("FE-05: a blank or NUL name is refused before anything", async () => {

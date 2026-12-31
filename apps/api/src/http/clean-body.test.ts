@@ -6,8 +6,8 @@ import { loadOperations } from "./spec.ts";
 // contract: a new text field fails this test until someone says whether it is typed freely or must stay as it was sent.
 
 const operations = loadOperations();
-const DIRTY = "\u202eAli\u2066 a\u0301\u0301\u0301\u0301\u0301\u0301\u2069\u200f";
-const CLEAN = "Ali a\u0301\u0301\u0301\u0301";
+const DIRTY = `\u202eAli\u2066 a${"\u0301".repeat(20)}\u2069\u200f`;
+const CLEAN = `Ali a${"\u0301".repeat(8)}`;
 
 /** field -> the operations that take it. */
 function fields(kind: "free" | "asSent"): Record<string, string[]> {

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { components } from "@fastgo/contract";
-import { checkOrderSlots, cleanFreeText } from "@fastgo/domain";
+import { checkOrderSlots } from "@fastgo/domain";
 import { sniffType } from "../../files/sniff.ts";
 import { ApiError, type FieldError } from "../../http/errors.ts";
 import { canonical } from "../../http/idempotency.ts";
@@ -9,6 +9,7 @@ import type { Actor } from "../../http/session.ts";
 import type { Pin } from "../../me/me.repo.ts";
 import type { OrderCreate, OrdersService } from "../../orders/orders.service.ts";
 import { PROVISIONAL } from "../../provisional.ts";
+import { storedText } from "../../text/stored.ts";
 import type {
   AnnouncedFees,
   AppliedSurchargeOut,
@@ -156,16 +157,8 @@ function importIdOf(scope: string, fields: ImportFields, sha256: string): string
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-8${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
 
-/** A cell as the report keeps it: clean (SEC8), what the database can hold, cut to 300 characters. */
-const kept = (cell: string, max = 300): string | null =>
-  Array.from(
-    cleanFreeText(cell)
-      .replaceAll("\u0000", "")
-      .trim()
-      .slice(0, 2 * max),
-  )
-    .slice(0, max)
-    .join("") || null;
+/** A cell as the report keeps it: what the database can hold, cut to 300 characters. */
+const kept = (cell: string, max = 300): string | null => storedText(cell, max) || null;
 
 /** Refusals of the whole file, said on the lines that it leaves without an order. */
 const ofOrder = (fields: FieldError[]): FieldError[] =>

@@ -77,7 +77,7 @@ describe("T08 a line", () => {
 describe("SEC8 the texts of a line", () => {
   it("SEC8: are read clean, Arabic and emoji as they were typed", () => {
     const read = line({
-      0: `\u202eAli${"\u0301".repeat(9)}`,
+      0: `\u202eAli${"\u0301".repeat(20)}`,
       2: "\u2066 1 Rue Test \u2069",
       3: "\u200fla medina",
       4: "Livres\u200e",
@@ -85,7 +85,7 @@ describe("SEC8 the texts of a line", () => {
     });
     expect(read.errors).toEqual([]);
     expect(read.value).toMatchObject({
-      name: `Ali${"\u0301".repeat(4)}`,
+      name: `Ali${"\u0301".repeat(8)}`,
       address: "1 Rue Test",
       zoneId: "z1",
       content: "Livres",

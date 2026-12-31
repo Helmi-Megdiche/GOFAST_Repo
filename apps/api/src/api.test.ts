@@ -259,7 +259,7 @@ describe("SEC8 the typed texts of a body", () => {
     });
     expect(r.statusCode, r.body).toBe(201);
     expect((lastBody as typeof order).sender).toMatchObject({
-      name: `He\u0301le\u0300ne${"\u0301".repeat(4)}`,
+      name: `He\u0301le\u0300ne${"\u0301".repeat(8)}`,
       address: { text: "Rue 1", landmark: "قُرْبَ المَسْجِدِ 👨‍👩‍👧 ❤️" },
       phone: "+21620000001",
     });

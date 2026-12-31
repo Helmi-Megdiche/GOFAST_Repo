@@ -431,9 +431,9 @@ describe("FIN-11 readBankLines", () => {
   });
 
   it("SEC8: a label and a reference are read clean, Arabic as it was typed", () => {
-    const text = `${HEADER}\n01/12/2026;\u202eVIR${"\u0301".repeat(9)} \u2066مُحَمَّد\u2069;R\u200e1;1`;
+    const text = `${HEADER}\n01/12/2026;\u202eVIR${"\u0301".repeat(20)} \u2066مُحَمَّد\u2069;R\u200e1;1`;
     expect(readBankLines(text, signed, TODAY).lines[0]).toMatchObject({
-      label: `VIR${"\u0301".repeat(4)} مُحَمَّد`,
+      label: `VIR${"\u0301".repeat(8)} مُحَمَّد`,
       reference: "R1",
     });
   });

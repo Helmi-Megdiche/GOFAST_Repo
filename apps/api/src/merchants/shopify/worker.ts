@@ -1,3 +1,4 @@
+import { cleanFreeText } from "@fastgo/domain";
 import { Logger } from "@nestjs/common";
 import { BRAND } from "@fastgo/i18n/brand";
 import { sql } from "drizzle-orm";
@@ -232,7 +233,7 @@ export function shopifyRunner(d: ShopifyWorkerDeps) {
           return stop(row, "refused", "shopifyAccess");
         throw error;
       }
-      name = order?.name.replaceAll("\0", "") ?? name;
+      if (order) name = cleanFreeText(order.name.replaceAll("\0", "")); // SEC8
       const decision = decide(order, {
         settings: shop.settings,
         asked: row.asked,

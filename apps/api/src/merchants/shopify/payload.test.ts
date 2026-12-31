@@ -225,7 +225,7 @@ describe("SEC8 the texts of a Shopify order", () => {
       note: "قُرْبَ المَسْجِدِ \u200f❤️",
       shippingAddress: {
         ...order().shippingAddress!,
-        name: `\u202eSami${"\u0301".repeat(9)}`,
+        name: `\u202eSami${"\u0301".repeat(20)}`,
         address1: "\u20661 Rue Test\u2069",
       },
     });
@@ -233,11 +233,34 @@ describe("SEC8 the texts of a Shopify order", () => {
       kind: "send",
       body: {
         recipient: {
-          name: `Sami${"\u0301".repeat(4)}`,
+          name: `Sami${"\u0301".repeat(8)}`,
           address: "1 Rue Test, Bloc B, 1000",
           instructions: "قُرْبَ المَسْجِدِ ❤️",
         },
       },
+    });
+  });
+
+  it("SEC8 PRO-08: the name of cash on delivery is known with or without a direction mark, on either side", () => {
+    const plain = "الدفع عند الاستلام";
+    const marked = `${plain}\u200f`;
+    // A setting saved before the rule still holds the mark; one saved since does not.
+    for (const saved of [plain, marked, `\u2067${plain}\u2069`])
+      for (const sent of [plain, marked, `\u2067${plain}\u2069`]) {
+        const d = run(
+          { displayFinancialStatus: "PENDING", paymentGatewayNames: [sent] },
+          { cod_payment_name: saved },
+        );
+        expect(reason(d), JSON.stringify([saved, sent])).toBe("send");
+      }
+    const other = { displayFinancialStatus: "PENDING", paymentGatewayNames: ["بطاقة\u200f"] };
+    expect(reason(run(other, { cod_payment_name: marked }))).toBe("waiting:notPaid");
+  });
+
+  it("SEC8: marks parted by a NUL are one run once it is gone", () => {
+    const marks = "\u0301".repeat(8);
+    expect(run({ note: `a${marks}\0${marks}\0${marks}` })).toMatchObject({
+      body: { recipient: { instructions: `a${marks}` } },
     });
   });
 });

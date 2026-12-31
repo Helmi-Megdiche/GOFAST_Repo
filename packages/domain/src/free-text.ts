@@ -1,5 +1,5 @@
-/** PROVISIONAL (security pass 31 Dec 2026, cahier silent). Arabic with tashkeel needs 3 at most, Vietnamese 2. */
-export const MAX_COMBINING_MARKS = 4;
+/** PROVISIONAL (security pass 31 Dec 2026, cahier silent). Honest scripts need 5 or 6 at most (Burmese), Arabic with tashkeel 3. */
+export const MAX_COMBINING_MARKS = 8;
 
 /** U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069: they change the order text is shown in, and show nothing themselves. */
 const DIRECTION_CONTROLS = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
