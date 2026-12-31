@@ -217,6 +217,8 @@ export type TeamRow = {
   name: string | null;
   phone: string;
   email: string | null;
+  /** ESP-01: the e-mail was confirmed with a code. */
+  emailVerified?: boolean;
   role: "admin" | "user";
   passwordSet: boolean;
   joinedAt: string;

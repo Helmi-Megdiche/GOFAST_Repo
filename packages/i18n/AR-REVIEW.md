@@ -46,6 +46,7 @@ native-speaker review before release (CLAUDE.md).
 | `account.nav.claims` | الشكاوى | Réclamations | [ ] |
 | `account.nav.cod` | الدفع عند الاستلام | Paiements à la livraison | [ ] |
 | `account.nav.company` | مؤسستي | Mon entreprise | [ ] |
+| `account.nav.email` | بريدي الإلكتروني | Mon e-mail | [ ] |
 | `account.nav.home` | الرئيسية | Accueil | [ ] |
 | `account.nav.import` | الاستيراد | Import | [ ] |
 | `account.nav.invoices` | الفواتير | Factures | [ ] |
@@ -539,6 +540,7 @@ native-speaker review before release (CLAUDE.md).
 | `auth.or` | أو | ou | [ ] |
 | `auth.signIn.forgot` | نسيت كلمة المرور | Mot de passe oublié | [ ] |
 | `auth.signIn.identifier` | الهاتف أو البريد الإلكتروني | Téléphone ou e-mail | [ ] |
+| `auth.signIn.identifierHint` | يعمل البريد الإلكتروني بعد تأكيده في حسابك. وإلا فاستخدم رقم هاتفك. | Un e-mail fonctionne une fois vérifié dans votre compte. Sinon, utilisez votre téléphone. | [ ] |
 | `auth.signIn.invalid` | بيانات الدخول أو كلمة المرور غير صحيحة. | Identifiant ou mot de passe incorrect. | [ ] |
 | `auth.signIn.noAccount` | عميل جديد؟ | Nouveau client ? | [ ] |
 | `auth.signIn.password` | كلمة المرور | Mot de passe | [ ] |
@@ -3869,6 +3871,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.invitation.errors.codeInvalid` | هذا الرمز غير مقبول. أدخل الرمز المعروض الآن المكوّن من 6 أرقام. | Ce code n'est pas accepté. Saisissez le code à 6 chiffres affiché maintenant. | [ ] |
 | `backoffice.invitation.errors.gone` | لم يعد هذا الرابط يعمل. إن كنت قد أنهيت للتو، سجّل الدخول. وإلا فاطلب رابطًا جديدًا من مسؤول. | Ce lien ne fonctionne plus. Si vous venez de terminer, connectez-vous. Sinon, demandez un nouveau lien à un administrateur. | [ ] |
 | `backoffice.invitation.errors.mismatch` | كلمتا المرور مختلفتان. | Les deux mots de passe sont différents. | [ ] |
+| `backoffice.invitation.errors.passwordTooEasy` | كلمة المرور هذه سهلة التخمين. اختر كلمة أخرى. | Ce mot de passe est trop facile à deviner. Choisissez-en un autre. | [ ] |
 | `backoffice.invitation.errors.passwordTooShort` | كلمة المرور قصيرة جدًا. | Ce mot de passe est trop court. | [ ] |
 | `backoffice.invitation.errors.required` | أدخل كلمة المرور. | Saisissez un mot de passe. | [ ] |
 | `backoffice.invitation.errors.retry` | أعد المحاولة | Réessayer | [ ] |
@@ -7802,6 +7805,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverTracking.receivedOn` | تم استلام الموقع يوم <time></time> | Position reçue le <time></time> | [ ] |
 | `driverTracking.timeline` | <date></date>. عامل التوصيل: <name></name> | <date></date>. Livreur : <name></name> | [ ] |
 | `emailScreen.back` | العودة إلى ملفي | Retour au profil | [ ] |
+| `emailScreen.backPro` | العودة إلى فضائي | Retour à mon espace | [ ] |
 | `emailScreen.change` | استخدام عنوان آخر | Changer d'adresse | [ ] |
 | `emailScreen.current` | البريد الحالي: <email></email> | E-mail actuel : <email></email> | [ ] |
 | `emailScreen.done` | تم تأكيد بريدك الإلكتروني وإضافته إلى حسابك. | Votre e-mail est confirmé et ajouté à votre compte. | [ ] |

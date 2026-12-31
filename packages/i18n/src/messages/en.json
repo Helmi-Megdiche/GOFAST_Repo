@@ -1485,7 +1485,8 @@
       "submitting": "Signing in…",
       "noAccount": "New customer?",
       "signUp": "Create an account",
-      "invalid": "Wrong phone, email or password."
+      "invalid": "Wrong phone, email or password.",
+      "identifierHint": "An e-mail works once it is verified in your account. Otherwise, use your phone."
     },
     "notices": {
       "retry": "Try again",
@@ -1851,7 +1852,8 @@
       "returns": "Returns",
       "account": "Account",
       "new": "New",
-      "menu": "Menu"
+      "menu": "Menu",
+      "email": "My e-mail"
     },
     "home": {
       "title": "My account",
@@ -2345,7 +2347,8 @@
     "done": "Your e-mail is confirmed and added to your account.",
     "taken": "This e-mail address is already used by another account. Use another address.",
     "network": "The operation failed. Try again.",
-    "loading": "Loading…"
+    "loading": "Loading…",
+    "backPro": "Back to my space"
   },
   "apiErrors": {
     "VALIDATION_FAILED": "Some fields are missing or invalid.",
@@ -6199,7 +6202,8 @@
         "gone": "This link no longer works. If you have just finished, sign in. Otherwise ask an administrator for a new one.",
         "wait": "Too many tries. Try again in {seconds} s.",
         "unavailable": "The service does not answer.",
-        "retry": "Try again"
+        "retry": "Try again",
+        "passwordTooEasy": "This password is too easy to guess. Choose another one."
       },
       "signIn": "Go to sign-in",
       "doneTitle": "Account activated",

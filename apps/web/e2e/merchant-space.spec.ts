@@ -43,6 +43,7 @@ const PAGES = [
   { path: `/pro/cod/${PAYOUT}`, name: "p05", ready: "[data-net]" },
   { path: "/pro/releves", name: "pro05", ready: "tbody tr" },
   { path: "/pro/entreprise", name: "pro01", ready: "[data-company] a[href$='/pro/releves']" },
+  { path: "/pro/email", name: "esp01", ready: 'input[type="email"]' },
 ];
 
 for (const locale of LOCALES) {

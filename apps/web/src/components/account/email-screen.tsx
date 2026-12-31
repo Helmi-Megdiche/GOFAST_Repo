@@ -123,8 +123,8 @@ function Steps({
     return (
       <div ref={result} tabIndex={-1} className="flex flex-col items-start gap-3 outline-none">
         <Alert tone="success">{t("done")}</Alert>
-        <Button as={Link} href="/compte/profil">
-          {t("back")}
+        <Button as={Link} href={session.kind === "merchant" ? "/pro" : "/compte/profil"}>
+          {t(session.kind === "merchant" ? "backPro" : "back")}
         </Button>
       </div>
     );

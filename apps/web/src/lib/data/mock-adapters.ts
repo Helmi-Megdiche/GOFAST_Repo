@@ -108,6 +108,7 @@ import type {
   HeadOfficePort,
 } from "./ports";
 import {
+  memberRow,
   getProfile,
   saveLocaleIfSignedIn,
   setAccountLocale,
@@ -302,11 +303,11 @@ const hasVerifiedEmail = (
   account: { email: string | null; emailVerified?: boolean } | null | undefined,
 ) => account?.email != null && account.emailVerified !== false;
 
-/** The mock profile: everything is offered, the data is the fixture accounts (mock only). */
 /** The mock stores no password: every account has the fixture one, except those made with Google. */
 const hasPassword = (session: Session) => !findById(session.accountId)?.google;
 const phoneOf = (session: Session) => findById(session.accountId)?.phone ?? "";
 
+/** The mock profile: everything is offered, the data is the fixture accounts (mock only). */
 export function createMockProfile(): ProfilePort {
   return {
     kind: "mock",
@@ -319,7 +320,7 @@ export function createMockProfile(): ProfilePort {
     get: async (session) => ({
       ...(await getProfile(session)),
       phoneVerified: findById(session.accountId)?.phoneVerified ?? false,
-      emailVerified: hasVerifiedEmail(findById(session.accountId)),
+      emailVerified: hasVerifiedEmail(memberRow(session) ?? findById(session.accountId)),
       passwordSet: hasPassword(session),
     }),
     sendEmailCode: (_session, email) =>

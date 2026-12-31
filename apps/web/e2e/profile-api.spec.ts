@@ -356,6 +356,48 @@ test("ESP-01: change the e-mail; a wrong code says the attempts left, the right 
   await expect(main(page).getByText("Votre e-mail est confirmé")).toBeVisible();
 });
 
+for (const role of ["admin", "user"] as const)
+  test(`SEC4 ESP-01 R101: a merchant (${role}) proves their e-mail from their own space`, async ({
+    page,
+  }) => {
+    const api = await fakeApi(page, {
+      "POST /v1/me/email-checks": sent,
+      "PUT /v1/me/email": () => ({
+        status: 200,
+        body: { ...api.state.me, email: EMAIL, email_verified: true },
+      }),
+    });
+    api.state.me = meBody({ kind: "merchant", role, contract: "validated", email: EMAIL });
+    await page.addInitScript(
+      ({ accountId, role }) =>
+        localStorage.setItem(
+          "fg.mock.session",
+          JSON.stringify({
+            accountId,
+            userId: accountId,
+            role,
+            kind: "merchant",
+            contract: "validated",
+            phoneVerified: true,
+            maskedPhone: "+216 55 ••• 456",
+          }),
+        ),
+      { accountId: ACCOUNT_ID, role },
+    );
+    await page.goto("/fr/pro/email");
+    // The address given at sign-up, not proven yet, is offered.
+    await expect(field(page)).toHaveValue(EMAIL);
+    await main(page).getByRole("button", { name: "Recevoir un code" }).click();
+    await codeBox(page).fill(CODE);
+    await verify(page).click();
+    await expect(main(page).getByText("Votre e-mail est confirmé")).toBeVisible();
+    expect(api.calls("PUT /v1/me/email")[0]?.body).toEqual({ email: EMAIL, code: CODE });
+    await expect(main(page).getByRole("link", { name: "Retour à mon espace" })).toHaveAttribute(
+      "href",
+      "/fr/pro",
+    );
+  });
+
 test("ESP-01, R101: 'already used' is said only after the right code", async ({ page }) => {
   await fakeApi(page, {
     "POST /v1/me/email-checks": sent,

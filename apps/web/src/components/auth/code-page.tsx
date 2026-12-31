@@ -163,7 +163,12 @@ export function CodePage({ next }: { next: string | null }) {
         const session = getSession();
         if (session) holdTypedEmail(session.accountId, flow.account.email);
         setCreated(true);
-        return <EmailLater onContinue={() => router.push(destination())} />;
+        return (
+          <EmailLater
+            href={flow.account.kind === "merchant" ? "/pro/email" : "/compte/email"}
+            onContinue={() => router.push(destination())}
+          />
+        );
       }
       finish();
       return;
@@ -240,13 +245,19 @@ function CompanyRefused({ href }: { href: ReturnType<typeof withNext> }) {
 }
 
 /** Sign-up with an e-mail, taken or not (PR #5 review, item 13). */
-function EmailLater({ onContinue }: { onContinue: () => void }) {
+function EmailLater({
+  href,
+  onContinue,
+}: {
+  href: "/pro/email" | "/compte/email";
+  onContinue: () => void;
+}) {
   const t = useTranslations("auth.signUp");
   return (
     <div className="flex flex-col gap-3">
       <Alert tone="info">{t("emailLater")}</Alert>
       <div className="flex flex-wrap gap-3">
-        <Button as={Link} href="/compte/email">
+        <Button as={Link} href={href}>
           {t("emailLaterConfirm")}
         </Button>
         <Button variant="ghost" onClick={onContinue}>

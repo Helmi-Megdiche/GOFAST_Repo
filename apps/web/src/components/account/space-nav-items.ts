@@ -15,6 +15,7 @@ export type NavKey =
   | "company"
   | "points"
   | "team"
+  | "email"
   | "api";
 
 export type NavEntry = {
@@ -66,6 +67,7 @@ export const SPACE_NAV: Record<"customer" | "merchant", NavEntry[]> = {
     { key: "api", icon: "bolt", href: "/pro/api", ready: true },
     { key: "claims", icon: "msg", href: "/pro/reclamations", ready: true, feature: "claims" },
     { key: "company", icon: "bldg", href: "/pro/entreprise", ready: true, roles: ["admin"] },
+    { key: "email", icon: "user", href: "/pro/email", ready: true },
   ],
 };
 
@@ -97,7 +99,7 @@ export const SPACE_ROWS: Record<"customer" | "merchant", NavKey[][]> = {
   merchant: [
     ["cod", "invoices", "statements"],
     ["returns", "import", "labels", "points"],
-    ["claims", "team", "api", "company"],
+    ["claims", "team", "api", "company", "email"],
   ],
 };
 

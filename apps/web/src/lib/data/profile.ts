@@ -4,6 +4,8 @@ import {
   findById,
   saveAccount,
   savePersonLocale,
+  saveTeamRow,
+  teamMember,
   type Account,
   type NotificationPrefs,
 } from "./accounts";
@@ -36,16 +38,21 @@ const openAccount = (session: Session): Account | null => {
   return account && account.status === "active" ? account : null;
 };
 
+/** ESP-01: the row of a company's member who is not its holder; that person's e-mail is there. */
+export const memberRow = (session: Session) =>
+  session.userId === session.accountId ? null : teamMember(session.accountId, session.userId);
+
 /** Mock of GET /v1/me. */
 export async function getProfile(session: Session): Promise<Profile> {
   await mockDelay();
   if (consumeFailNext("getProfile")) throw new NetworkError();
   const account = openAccount(session);
   if (!account) throw new NetworkError();
+  const member = memberRow(session);
   return {
     name: account.name,
     phone: account.phone,
-    email: account.email,
+    email: member ? member.email : account.email,
     google: account.google,
     locale: account.locale,
     notifications: account.notifications,
@@ -136,6 +143,8 @@ export async function attachEmail(session: Session, email: string): Promise<Atta
   consumeVerification(target, "emailConfirm");
   const owner = findByEmail(typed);
   if (owner && owner.id !== account.id) return { status: "emailTaken" };
-  saveAccount({ ...account, email: typed, emailVerified: true });
+  const member = memberRow(session);
+  if (member) saveTeamRow({ ...member, email: typed, emailVerified: true });
+  else saveAccount({ ...account, email: typed, emailVerified: true });
   return { status: "attached" };
 }

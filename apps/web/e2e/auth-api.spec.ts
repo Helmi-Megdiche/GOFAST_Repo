@@ -1,8 +1,9 @@
 import { type Page, type Route } from "@playwright/test";
 import { expect, offContract, test } from "./contract";
 import { NOTIFICATIONS, apiError, uuid } from "./contract-fixtures";
-import { axe, LOCALES, VIEWPORTS, checkPage, shot } from "./helpers";
+import { axe, LOCALES, VIEWPORTS, checkPage, openForm, shot } from "./helpers";
 import ar from "@fastgo/i18n/ar";
+import en from "@fastgo/i18n/en";
 import fr from "@fastgo/i18n/fr";
 
 /**
@@ -313,6 +314,25 @@ test("sign-in: a refusal shows one message, the same for any reason, and no sess
   await expect(page).toHaveURL(/\/fr\/connexion$/);
   expect(await copy(page)).toBeNull();
 });
+
+for (const [locale, hint] of [
+  ["fr", fr.auth.signIn.identifierHint],
+  ["ar", ar.auth.signIn.identifierHint],
+  ["en", en.auth.signIn.identifierHint],
+] as const)
+  test(`SEC4 R101: the sign-in form always says when an e-mail works (${locale})`, async ({
+    page,
+  }) => {
+    const api = await fakeApi(page);
+    api.state.on["POST /v1/sessions"] = () => ({ status: 401, body: serverText(401) });
+    await openForm(page, `/${locale}/connexion`);
+    await expect(page.getByText(hint)).toBeVisible();
+    await page.locator('main input[name="identifier"]').fill("inconnu@example.tn");
+    await page.locator('main input[name="password"]').fill("un long mot de passe");
+    await page.locator('main button[type="submit"]').last().click();
+    await expect.poll(() => api.calls("POST /v1/sessions").length).toBe(1);
+    await expect(page.getByText(hint)).toBeVisible();
+  });
 
 test("sign-in: 429 shows one countdown from Retry-After", async ({ page }) => {
   const api = await fakeApi(page);

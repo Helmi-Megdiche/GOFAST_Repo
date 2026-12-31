@@ -93,7 +93,7 @@ test("the nav has no dead link: only the entries whose page exists", async ({ pa
   );
   await page.evaluate(() => localStorage.removeItem("fg.mock.session"));
   await signInAs(page, MERCHANT);
-  await expect(nav.getByRole("link")).toHaveCount(13); // as RC1 and MER7, Réclamations and Mon entreprise (RC2), API (XA3), Factures (RC4), Retours (YC2)
+  await expect(nav.getByRole("link")).toHaveCount(14); // as RC1 and MER7, E-mail (SEC4), Réclamations and Mon entreprise (RC2), API (XA3), Factures (RC4), Retours (YC2)
 });
 
 for (const locale of LOCALES) {
@@ -994,7 +994,7 @@ test.describe("L3 the phone's bar", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Menu" })).toBeVisible();
     const main = page.getByRole("main");
     await expect(main.getByRole("link").first()).toHaveText("Paiements à la livraison");
-    await expect(main.getByRole("link")).toHaveCount(11);
+    await expect(main.getByRole("link")).toHaveCount(12);
     expect(await axe(page)).toEqual([]);
     await main.getByRole("link", { name: "Étiquettes" }).click();
     await expect(page).toHaveURL(/\/pro\/etiquettes$/);
@@ -1019,6 +1019,7 @@ test.describe("L3 the phone's bar", () => {
       "Points d'enlèvement",
       "Réclamations",
       "API",
+      "Mon e-mail",
     ]);
   });
 
