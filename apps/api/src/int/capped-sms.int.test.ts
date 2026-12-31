@@ -306,6 +306,30 @@ describe("#733: the daily ceiling of SMS", () => {
     expect(other.state.sent).toEqual([]);
   });
 
+  it("SEC1 R102: codes to accounts that keep meeting the provider's quota do not hide that the other SMS wait", async () => {
+    const r = rig(100);
+    r.state.fail = new ProviderRefusal("quota");
+    for (let minute = 0; minute < 60; minute++) {
+      expect(await r.send("code")).toBe(r.state.fail);
+      expect((await r.send("notice")) as Error).toHaveProperty("message", "sms paused");
+      r.state.at += 60_000;
+    }
+    expect((await alerts()).map((a) => a.kind)).toEqual(["smsHeld", "accountCodesHeld"]);
+  });
+
+  it("SEC1 R102: a timeout during the pause of a used-up quota does not silence the next held code to an account", async () => {
+    const r = rig(100);
+    r.state.fail = new ProviderRefusal("quota");
+    await r.send("notice");
+    r.state.at += 31_000;
+    r.state.fail = new Error("timeout");
+    expect(await r.send("code")).toBe(r.state.fail);
+    expect((await alerts()).map((a) => a.kind)).toEqual(["smsHeld"]);
+    r.state.at += 1_000;
+    expect((await r.send("code")) as Error).toHaveProperty("message", "sms paused");
+    expect((await alerts()).map((a) => a.kind)).toEqual(["smsHeld", "accountCodesHeld"]);
+  });
+
   it.each(["refused", "down"] as const)(
     "SEC1 R904: a provider that takes nothing (%s) keeps its one alert a day, account codes included",
     async (reason) => {
