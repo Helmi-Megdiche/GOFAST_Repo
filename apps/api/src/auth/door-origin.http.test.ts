@@ -237,8 +237,8 @@ describe("SEC5: the callers that are not a page of ours keep working", () => {
 
   it("SEC5 a signed webhook, a recipient without an account, the one-click unsubscribe", async () => {
     expect(await send(["POST", "/v1/shopify/webhooks", {}], at("site"))).toBe(200);
-    const link: Call = ["PATCH", `/v1/recipient-links/${"t".repeat(22)}`, {}];
-    expect(await send(link, at("site", { origin: SITE }))).not.toBe(403);
+    const link: Call = ["PATCH", `/v1/recipient-links/${"t".repeat(22)}`, { locale: "fr" }];
+    expect(await send(link, at("site", { origin: SITE }))).toBe(200);
     const out = await app.inject({
       method: "POST",
       url: `/v1/offer-opt-outs/${"t".repeat(22)}`,

@@ -58,6 +58,10 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Everything except API routes, Next internals and files with an extension (logos, icons).
-  matcher: ["/((?!api|trpc|_next|_vercel|v1/|brand|.*\\..*).*)"],
+  matcher: [
+    // Everything except API routes, Next internals and files with an extension (logos, icons).
+    "/((?!api|trpc|_next|_vercel|v1/|brand|.*\\..*).*)",
+    // SEC5: under a language only the manifest is a file; any other address with a dot is a page.
+    "/(fr|ar|en)/((?!manifest\\.webmanifest$).*\\..*)",
+  ],
 };

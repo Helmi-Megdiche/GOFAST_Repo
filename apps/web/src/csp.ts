@@ -38,13 +38,15 @@ export function buildCsp(options: {
 
 /**
  * SEC5: the policy of the files that run as a worker, which take the policy of their own answer and not the page's: the street map's and
- * the captcha's (/_next/static), and the push worker /sw.js, whose notification has an icon. Caddy gives an answer without a policy one that loads nothing: the
+ * the captcha's (/_next/static). Caddy gives an answer without a policy one that loads nothing: the
  * worker could not fetch its own code.
  */
 export const WORKER_CSP = [
   "default-src 'none'",
   "script-src 'self'",
   "connect-src 'self'",
-  "img-src 'self'",
   "frame-ancestors 'none'",
 ].join("; ");
+
+/** SEC5: the same for the push worker /sw.js, whose notification shows an icon. */
+export const PUSH_WORKER_CSP = `${WORKER_CSP}; img-src 'self'`;
