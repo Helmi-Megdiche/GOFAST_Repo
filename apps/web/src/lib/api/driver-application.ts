@@ -113,7 +113,8 @@ export function createApiDriverApplication(client: Client): DriverApplicationPor
         }
         if (response.status === 400 && reason) {
           // `required` is an empty file: not a picture or a PDF that can be read.
-          const refusal: PaperRefusal = reason === "tooLarge" ? "tooLarge" : "badType";
+          const refusal: PaperRefusal =
+            reason === "tooLarge" || reason === "pdfRefused" ? reason : "badType";
           return { status: "refused", reason: refusal };
         }
         return { status: "unavailable" };

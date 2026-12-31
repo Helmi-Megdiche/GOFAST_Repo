@@ -328,7 +328,7 @@ describe("ESP-06 GH-413: uploading an attachment", () => {
     onTestFinished(() => copy.mockRestore());
     const answer = await upload(me, [broken]);
     expect(copy.mock.calls.map(([, sender]) => sender?.ip)).toEqual(["127.0.0.1"]);
-    expect(errorOf(answer)).toEqual([400, "VALIDATION_FAILED", field("file", "badType")]);
+    expect(errorOf(answer)).toEqual([400, "VALIDATION_FAILED", field("file", "pdfRefused")]);
     expect(files.objects.size).toBe(objects);
     expect((await upload(me, [pdf("a.pdf", MB5)])).statusCode).toBe(201);
   });

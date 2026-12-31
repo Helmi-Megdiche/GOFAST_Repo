@@ -693,6 +693,9 @@ describe("ESP-06 EX10: api claims adapter, files", () => {
     const refused = (reason: string) => ({ status: "refused", reason });
     expect(await upload(400, onFile("VALIDATION_FAILED", "tooLarge"))).toEqual(refused("tooLarge"));
     expect(await upload(400, onFile("VALIDATION_FAILED", "badType"))).toEqual(refused("badType"));
+    expect(await upload(400, onFile("VALIDATION_FAILED", "pdfRefused"))).toEqual(
+      refused("pdfRefused"),
+    );
     for (const reason of ["required", "tooMany"]) {
       expect(await upload(400, onFile("VALIDATION_FAILED", reason))).toEqual({
         status: "unavailable",

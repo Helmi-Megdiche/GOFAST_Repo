@@ -51,7 +51,7 @@ get:
   summary: Read the proof of a payment
   description: >-
     Addition to the cahier (INV5, FIN-05, DR26). The bytes of the proof attached with `POST /v1/payments/{id}/proof`, as a pdf, a jpeg or a png
-    (the `content_type` of `Payment.proof`). Accountant only. A proof exists here only after the scan, so there is no pending state. An unknown
+    (the `content_type` of `Payment.proof`), to be saved (`Content-Disposition: attachment`), never cached. Accountant only. A proof exists here only after the scan, so there is no pending state. An unknown
     payment, or a payment with no proof, answers 404.
   tags: [payments]
   x-roles: [accountant]

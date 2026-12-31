@@ -106,6 +106,11 @@ describe("upload", () => {
       { status: "refused", reason: "badType" },
     ],
     [
+      "400 pdfRefused (SEC10)",
+      () => json(400, err("VALIDATION_FAILED", [{ name: "file", reason: "pdfRefused" }])),
+      { status: "refused", reason: "pdfRefused" },
+    ],
+    [
       "400 required (empty)",
       () => json(400, err("VALIDATION_FAILED", [{ name: "file", reason: "required" }])),
       { status: "refused", reason: "badType" },

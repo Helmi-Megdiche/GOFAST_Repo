@@ -598,14 +598,14 @@ describe("the files", () => {
     ).toEqual({ size: stored.length, sha256: createHash("sha256").update(stored).digest("hex") });
   });
 
-  it("SEC10 FE-05: a PDF that cannot be rebuilt is 400 badType, nothing stored", async () => {
+  it("SEC10 FE-05: a PDF that cannot be rebuilt is 400 pdfRefused, nothing stored", async () => {
     const token = await startToken();
     const before = files.objects.size;
     const broken = { bytes: fileOf(SAMPLES["application/pdf"], 3_000) };
     expect(errorOf(await upload(token, "licence", [broken]))).toEqual([
       400,
       "VALIDATION_FAILED",
-      field("file", "badType"),
+      field("file", "pdfRefused"),
     ]);
     expect(files.objects.size).toBe(before);
   });

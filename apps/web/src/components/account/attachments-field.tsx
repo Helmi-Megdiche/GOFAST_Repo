@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { CLAIM_ATTACHMENT_MAX_FILES, CLAIM_ATTACHMENT_TYPES } from "@fastgo/domain";
+import { CLAIM_ATTACHMENT_MAX_FILES, CLAIM_ATTACHMENT_TYPES, MAX_PDF_PAGES } from "@fastgo/domain";
 import { Button, cn, Icon } from "@fastgo/ui";
 import type { AttachmentRow } from "@/lib/account/attachment-queue";
 import { useAppFrame } from "./app-frame";
@@ -190,6 +190,7 @@ export function AttachmentsField({
 
 function useStateText() {
   const t = useTranslations("claims.new");
+  const formErrors = useTranslations("forms.errors");
   return (state: AttachmentRow["state"]): string => {
     switch (state.status) {
       case "waiting":
@@ -202,6 +203,7 @@ function useStateText() {
         return {
           tooLarge: () => t("errors.fileTooLarge", { size: ATTACHMENT_MAX_MB }),
           badType: () => t("errors.fileBadType"),
+          pdfRefused: () => formErrors("pdfRefused", { pages: MAX_PDF_PAGES }),
           infected: () => t("errors.fileInfected"),
           accessDenied: () => t("errors.fileDenied"),
         }[state.reason]();

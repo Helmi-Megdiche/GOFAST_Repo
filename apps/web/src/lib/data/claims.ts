@@ -320,7 +320,7 @@ export type UploadResult =
   | { status: "uploaded"; attachment: AttachmentMeta }
   | {
       status: "refused";
-      reason: "tooLarge" | "badType" | "infected" | "tooManyUnsent" | "accessDenied";
+      reason: "tooLarge" | "badType" | "pdfRefused" | "infected" | "tooManyUnsent" | "accessDenied";
     }
   | { status: "wait" }
   | { status: "unavailable" };

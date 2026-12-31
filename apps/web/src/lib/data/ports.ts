@@ -921,7 +921,7 @@ export interface OrderImportPort {
 }
 
 /** W08 (FE-05, BO-11): a paper refused for what it is. Picking another file is the way out. */
-export type PaperRefusal = "tooLarge" | "badType" | "infected";
+export type PaperRefusal = "tooLarge" | "badType" | "pdfRefused" | "infected";
 
 export type ApplicationStartResult =
   | { status: "started"; token: string; expiresAt: string }

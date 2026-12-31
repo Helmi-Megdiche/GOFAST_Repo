@@ -32,11 +32,13 @@ const FIELD_OF: Record<string, ContactField> = {
 /**
  * The message code of a 400 reason on a field, or null when the form has no text for it (maxLength,
  * invalid, a second file, a missing captcha...). The reasons are the contract's: `required` and
- * `minLength` (blank), `pattern` (phone), `format` (e-mail), `tooLarge`, `badType`.
+ * `minLength` (blank), `pattern` (phone), `format` (e-mail), `tooLarge`, `badType`,
+ * `pdfRefused`.
  */
 function codeOf(field: ContactField, reason: string): FormErrorCode | null {
   if (field === "attachment") {
     if (reason === "tooLarge") return "attachmentTooLarge";
+    if (reason === "pdfRefused") return "pdfRefused";
     if (reason === "badType" || reason === "type" || reason === "unexpectedFile")
       return "attachmentBadType";
     return null;

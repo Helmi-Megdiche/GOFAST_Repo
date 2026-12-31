@@ -203,6 +203,17 @@ test("APP-06 ESP-06: a photo that cannot be read says so and is not sent", async
   expect(api.sent("POST /v1/tickets")).toEqual([]);
 });
 
+test("SEC10 APP-06 ESP-06: a PDF that cannot be taken says why and what to send", async ({
+  page,
+}) => {
+  const api = await accountApi(page);
+  api.answers["POST /v1/ticket-attachments"] = () =>
+    refusal(400, "pdfRefused", "file", "VALIDATION_FAILED");
+  await openSignedIn(page, `/compte/reclamations/nouvelle?commande=${ORDER_CODE}`);
+  await main(page).locator('input[type="file"][multiple]').setInputFiles(PDF);
+  await expect(main(page)).toContainText(t.forms.errors.pdfRefused.replace("{pages}", "50"));
+});
+
 test("APP-06 ESP-06: the picture of a claim is handed to the phone, not to a link", async ({
   page,
 }) => {

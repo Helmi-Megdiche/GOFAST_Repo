@@ -281,7 +281,7 @@ describe("GH-27 FE-06: the contact form, end to end", () => {
       send(multipartForm(fields(answer), [{ filename: "a.pdf", type: "application/pdf", bytes }]));
     await refusedWithNothingStored(() => form(fileOf(SAMPLES["application/pdf"], 3_000)), 400, {
       name: "file",
-      reason: "badType",
+      reason: "pdfRefused",
     });
     const before = await objects();
     const bytes = pdfOf(9_000, { catalog: "/OpenAction<</S/JavaScript/JS(1)>>" });

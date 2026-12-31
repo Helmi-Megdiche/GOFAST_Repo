@@ -997,7 +997,8 @@
       "messageTooLong": "Le message ne peut pas dépasser 2 000 caractères.",
       "taxNumberInvalid": "Matricule fiscal invalide : des chiffres, des lettres latines, des espaces et les signes / . -, avec au moins un chiffre.",
       "billingAddressInvalid": "Adresse de facturation invalide.",
-      "passwordTooEasy": "Ce mot de passe est trop facile à deviner. Choisissez-en un autre."
+      "passwordTooEasy": "Ce mot de passe est trop facile à deviner. Choisissez-en un autre.",
+      "pdfRefused": "Nous ne pouvons pas prendre ce PDF : il est protégé par un mot de passe, fait plus de {pages} pages, est abîmé, ou c'est un formulaire à imprimer d'abord en PDF. Envoyez une copie imprimée en PDF, ou une photo."
     },
     "serverErrors": {
       "attachmentTooLarge": "Le fichier dépasse 5 Mo.",

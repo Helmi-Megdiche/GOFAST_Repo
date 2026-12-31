@@ -20,6 +20,7 @@ export const createFileClient = (options: Parameters<typeof createApiClient>[0] 
 export type UploadRefusal =
   | "tooLarge"
   | "badType"
+  | "pdfRefused"
   | "invalid"
   | "infected"
   | "tooManyUnsent"
@@ -42,7 +43,7 @@ export function uploadRefusalOf(status: number, body: unknown): UploadRefusal | 
   if (status === 503) return unavailableRefusalOf(body);
   if (status === 400 || status === 422)
     return (
-      (["tooLarge", "badType", "infected", "tooManyUnsent"] as const).find((r) =>
+      (["tooLarge", "badType", "pdfRefused", "infected", "tooManyUnsent"] as const).find((r) =>
         reasons.includes(r),
       ) ?? "invalid"
     );

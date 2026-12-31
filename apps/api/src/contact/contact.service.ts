@@ -73,7 +73,7 @@ export function nameProblem(name: string): "invalid" | "minLength" | "maxLength"
  * 1. 400: the text rules the contract cannot say (blank, NUL), and the file's type read from its first bytes (`badType`);
  * 2. 429 per IP; 3. 422 `captcha` `failed` (the answer is spent here, single use); 4. 422 `tracking_code` `trackingInvalid`;
  * 5. the receipt is counted per address (FE-06: past the limit the ticket opens with no e-mail);
- * 6. a PDF is rebuilt (SEC10: 400 `badType` when it cannot be, 429 when too many wait), the only costly step, so after every refusal above;
+ * 6. a PDF is rebuilt (SEC10: 400 `pdfRefused` when it cannot be, 429 when too many wait), the only costly step, so after every refusal above;
  * 7. the file goes to the store (503 when it is down, or `file` `storageFull` when the ceiling of #497 is reached), then one definer writes everything; if that fails, the object is deleted.
  * Counters that cannot be read (Redis) are 503 (#241).
  * A refusal after the captcha gives the answer back, and the receipt's count with it (RV-22: nothing that cannot be undone before the last check), so the person can

@@ -170,6 +170,9 @@ describe("FE-06 contact on the api: every answer", () => {
     expect(
       await answer(json(400, err("VALIDATION_FAILED", [{ name: "file", reason: "badType" }]))),
     ).toEqual({ status: "invalid", fields: { attachment: "attachmentBadType" }, other: false });
+    expect(
+      await answer(json(400, err("VALIDATION_FAILED", [{ name: "file", reason: "pdfRefused" }]))),
+    ).toEqual({ status: "invalid", fields: { attachment: "pdfRefused" }, other: false });
     // S2: the caps have their own words on their fields
     expect(
       await answer(

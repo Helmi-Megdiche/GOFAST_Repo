@@ -53,6 +53,7 @@ describe("BO-12 claim files: upload and opening", () => {
       uploadRefusalOf(status, refusal(reason, code));
     expect(of(400, "tooLarge")).toBe("tooLarge");
     expect(of(400, "badType")).toBe("badType");
+    expect(of(400, "pdfRefused")).toBe("pdfRefused");
     expect(of(400, "required")).toBe("invalid");
     expect(of(400, "tooMany")).toBe("invalid");
     expect(of(422, "infected")).toBe("infected");

@@ -28,7 +28,7 @@ export type StoredFile = Pick<Upload, "bytes" | "size" | "sha256">;
 
 /**
  * SEC10: what is stored of a file sent by somebody outside staff: for a PDF its rebuilt copy (`PdfCopies`), any other file as it came. A PDF
- * with no copy is the 400 of a type that is not accepted. After every refusal that costs less.
+ * with no copy is a 400 of its own (`pdfRefused`). After every refusal that costs less.
  */
 export async function storedFile(
   pdf: Pick<PdfCopies, "copy">,
@@ -38,7 +38,7 @@ export async function storedFile(
 ): Promise<StoredFile> {
   if (type !== "application/pdf") return upload;
   const bytes = await pdf.copy(upload.bytes, sender);
-  if (!bytes) throw new ApiError("VALIDATION_FAILED", [{ name: "file", reason: "badType" }]);
+  if (!bytes) throw new ApiError("VALIDATION_FAILED", [{ name: "file", reason: "pdfRefused" }]);
   return { bytes, size: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex") };
 }
 

@@ -257,10 +257,10 @@ describe("GH-27 FE-06: the contact service", () => {
     });
   });
 
-  it("SEC10 FE-06: a PDF with no copy is 400 badType, nothing stored, the captcha answer given back", async () => {
+  it("SEC10 FE-06: a PDF with no copy is 400 pdfRefused, nothing stored, the captcha answer given back", async () => {
     const { service, calls, files, captcha } = setup({ pdf: () => null });
     const e = await refusal(service.create(input(), [upload(SAMPLES["application/pdf"])], ctx));
-    expect([e.status, e.fields]).toEqual([400, [{ name: "file", reason: "badType" }]]);
+    expect([e.status, e.fields]).toEqual([400, [{ name: "file", reason: "pdfRefused" }]]);
     expect([calls.port, files.objects.size, captcha.spent.size]).toEqual([[], 0, 0]);
   });
 
