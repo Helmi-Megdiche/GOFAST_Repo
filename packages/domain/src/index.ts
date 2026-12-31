@@ -10,6 +10,7 @@ export * from "./bank-statement";
 export * from "./calls";
 export * from "./campaigns";
 export * from "./cash/cash";
+export * from "./auth/password";
 export * from "./auth/safe-next";
 export * from "./claims/attachments";
 export * from "./claims/report-delay";
