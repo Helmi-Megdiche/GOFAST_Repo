@@ -10527,7 +10527,8 @@
       "reason": "Reason: {reason}, <time></time>.",
       "question": "What would you like to do?",
       "answerBy": "Pick a new window before <time></time>, otherwise the parcel goes back to the sender.",
-      "closed": "The time to pick another window has passed. Contact __BRAND__ about your parcel."
+      "closed": "The time to pick another window has passed. Contact __BRAND__ about your parcel.",
+      "lastTry": "That was the last delivery attempt: the parcel goes back to the sender. Contact __BRAND__ about your parcel."
     },
     "slot": {
       "legend": "Available windows",
@@ -12046,7 +12047,8 @@
       "rate": "Rate the delivery",
       "rateTitle": "How was it?",
       "invoice": "View the invoice",
-      "notRateable": "This delivery cannot be rated."
+      "notRateable": "This delivery cannot be rated.",
+      "arrivesWindow": "Arrival: <window></window>"
     },
     "notifications": {
       "confirmed": "Order confirmed",
@@ -12130,7 +12132,10 @@
   },
   "arrivalTime": {
     "today": "By the end of the day",
-    "day": "By the end of <date></date>"
+    "day": "By the end of <date></date>",
+    "window": "<start></start> to <end></end>",
+    "windowTomorrow": "Tomorrow, <start></start> to <end></end>",
+    "windowDay": "<date></date>, <start></start> to <end></end>"
   },
   "recurring": {
     "button": "Repeat this order",

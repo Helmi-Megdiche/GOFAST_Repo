@@ -10697,6 +10697,8 @@ export interface components {
             departure: components["schemas"]["QuoteZone"];
             /** @description The promised time (SUI-01, GH-272), the same definition as `eta_at` of the dashboard's at-risk orders (Helmi, 15 Dec, dashboard card A; PROVISIONAL, GOFAST has not fixed it): Express = first `picked_up` status event of the order + 12 h (reponses-gofast.md:27), Standard = the next Tunis midnight after that event, Programmée = `delivery_slot_end`. Null for Express and Standard before pickup, and when there is no slot end. The 12 h and the number of days are settings (`promise_express_hours`, `promise_standard_days`, ADM3), taken at the pickup. Computed in every state, final ones included (a delivered or canceled order keeps its promise; `late` ignores final orders). Derived, not stored. After a failed delivery (R503, PROVISIONAL, the cahier is silent): the end of the window the recipient picked (the latest one, when several parcels failed); with no window picked, null for the customer and the promise for staff, who still see the order as late. */
             eta_at: components["schemas"]["UtcTimestamp"] | null;
+            /** @description SUI-01, R503. The start of the window that `eta_at` ends: the one the recipient picked after a failed delivery, or the delivery slot of a scheduled order. Null when the expected time is no window. Optional in this version of the contract; the API always sends it. */
+            eta_from?: components["schemas"]["UtcTimestamp"] | null;
             /** @description The sender declared the parcels fragile. */
             fragile: boolean;
             freight_payer: components["schemas"]["FreightPayer"];
@@ -11907,6 +11909,8 @@ export interface components {
         PublicTracking: {
             /** @description The promised time (SUI-01, GH-272), the same definition as `eta_at` of the dashboard's at-risk orders (Helmi, 15 Dec, dashboard card A; PROVISIONAL, GOFAST has not fixed it): Express = first `picked_up` status event of the order + 12 h (reponses-gofast.md:27), Standard = the next Tunis midnight after that event, Programmée = `delivery_slot_end`. Null for Express and Standard before pickup, and when there is no slot end. The 12 h and the number of days are settings (`promise_express_hours`, `promise_standard_days`, ADM3), taken at the pickup. Computed in every state, final ones included (a delivered or canceled order keeps its promise; `late` ignores final orders). Derived, not stored. After a failed delivery (R503, PROVISIONAL, the cahier is silent): the end of the window the recipient picked (the latest one, when several parcels failed); with no window picked, null for the customer and the promise for staff, who still see the order as late. The history shows when it arrived. */
             eta_at: components["schemas"]["UtcTimestamp"] | null;
+            /** @description SUI-01, R503. The start of the window that `eta_at` ends: the one the recipient picked after a failed delivery, or the delivery slot of a scheduled order. Null when the expected time is no window. Optional in this version of the contract; the API always sends it. */
+            eta_from?: components["schemas"]["UtcTimestamp"] | null;
             from_city: string | null;
             /** @description The order's own events, oldest first. */
             history: {
@@ -12046,6 +12050,8 @@ export interface components {
         /** @description A failed delivery as the recipient sees it (SUI-03, D4). */
         RecipientFailure: {
             at: components["schemas"]["UtcTimestamp"];
+            /** @description R501. True when no try is left for any parcel that is `delivery_failed`: there is no window to pick and the parcels go back to the sender. Optional in this version of the contract; the API always sends it. */
+            last_try?: boolean;
             reason_code: components["schemas"]["FailureReasonCode"];
         };
         /** @description SUI-02, R406. What the recipient sees through the personal link in the tracking SMS: their own delivery only. No sender phone, driver, position or internal note. The `delivery_code` of a parcel leaves the API in clear only here. */
@@ -12060,6 +12066,8 @@ export interface components {
             chosen_slot?: components["schemas"]["RecipientSlotChoice"] | null;
             /** @description Same as `eta_at` of `PublicTracking`. */
             eta_at: components["schemas"]["UtcTimestamp"] | null;
+            /** @description SUI-01, R503. The start of the window that `eta_at` ends: the one the recipient picked after a failed delivery, or the delivery slot of a scheduled order. Null when the expected time is no window. Optional in this version of the contract; the API always sends it. */
+            eta_from?: components["schemas"]["UtcTimestamp"] | null;
             /** @description The order's own events, oldest first (same items as `PublicTracking`). */
             history: {
                 at: components["schemas"]["UtcTimestamp"];

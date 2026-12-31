@@ -45,6 +45,8 @@ export type OrderRow = {
   returning?: number;
   /** APP-05: the estimated arrival, for the Android app's list. */
   etaUtc?: string | null;
+  /** SUI-01, R503: the start of the window that `etaUtc` ends; absent or null when it is no window. */
+  etaFromUtc?: string | null;
 };
 
 export type ListOptions = {

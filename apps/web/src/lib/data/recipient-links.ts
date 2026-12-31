@@ -33,6 +33,8 @@ export type RecipientLinkView = {
   trackingNumber: string;
   status: OrderStatus;
   etaUtc: string | null;
+  /** SUI-01, R503: the start of the window that `etaUtc` ends; absent or null when it is no window. */
+  etaFromUtc?: string | null;
   history: { status: OrderStatus; atUtc: string }[];
   locale: Locale;
   /** The company name of a merchant sender, null otherwise. */
@@ -45,7 +47,12 @@ export type RecipientLinkView = {
   instructions: string;
   parcels: { position: number; status: ParcelStatus; deliveryCode: string | null }[];
   /** SUI-03 (D4): the latest failed delivery of a parcel still `delivery_failed`, null when none. */
-  lastFailure: { reason: FailureReason; atUtc: string } | null;
+  lastFailure: {
+    reason: FailureReason;
+    atUtc: string;
+    /** R501: no try is left, the parcels go back to the sender. */
+    lastTry: boolean;
+  } | null;
   /** SUI-03, R503 (D3): the windows to pick from now, null when there is nothing to pick. */
   slotOffer: SlotOffer | null;
   /** SUI-03, R503: the window already picked, with when. */
@@ -231,6 +238,7 @@ async function viewOf(
       ? {
           reason: latest.parcel.failure?.reason ?? "other",
           atUtc: new Date(latest.at).toISOString(),
+          lastTry: covered.length === 0,
         }
       : null,
     slotOffer: computeSlotOffer(

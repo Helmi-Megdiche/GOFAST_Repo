@@ -10527,7 +10527,8 @@
       "reason": "Motif : {reason}, <time></time>.",
       "question": "Que souhaitez-vous faire ?",
       "answerBy": "Choisissez un nouveau créneau avant <time></time>, sinon le colis repart chez l'expéditeur.",
-      "closed": "Le délai pour choisir un autre créneau est passé. Contactez __BRAND__ au sujet de votre colis."
+      "closed": "Le délai pour choisir un autre créneau est passé. Contactez __BRAND__ au sujet de votre colis.",
+      "lastTry": "C'était le dernier essai de livraison : le colis repart chez l'expéditeur. Contactez __BRAND__ au sujet de votre colis."
     },
     "slot": {
       "legend": "Créneaux proposés",
@@ -12046,7 +12047,8 @@
       "rate": "Noter la livraison",
       "rateTitle": "Comment était-ce ?",
       "invoice": "Voir la facture",
-      "notRateable": "Cette livraison ne peut pas être notée."
+      "notRateable": "Cette livraison ne peut pas être notée.",
+      "arrivesWindow": "Arrivée : <window></window>"
     },
     "notifications": {
       "confirmed": "Commande confirmée",
@@ -12130,7 +12132,10 @@
   },
   "arrivalTime": {
     "today": "Avant la fin de la journée",
-    "day": "Avant la fin du <date></date>"
+    "day": "Avant la fin du <date></date>",
+    "window": "De <start></start> à <end></end>",
+    "windowTomorrow": "Demain, de <start></start> à <end></end>",
+    "windowDay": "Le <date></date>, de <start></start> à <end></end>"
   },
   "recurring": {
     "button": "Répéter cette commande",

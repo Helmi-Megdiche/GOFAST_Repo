@@ -762,6 +762,7 @@ const PUBLIC_READER: Record<string, Rights> = {
         "delivery_attempts_max", // ZA3 (0192): the order's own values
         "delivery_instructions", // GH-38 0053: the instructions (consignes) of the recipient link
         "delivery_slot_end", // GH-272 0051: the promise of core.tracking
+        "delivery_slot_start", // SUI-01 0211: the start of its window
         "departure_zone_id",
         "depot_keeping_hours", // ZA3 (0192): the order's own values
         "ended_at",

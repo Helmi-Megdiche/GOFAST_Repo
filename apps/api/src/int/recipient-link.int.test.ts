@@ -246,6 +246,7 @@ describe("SUI-02: what the page shows", () => {
       tracking_number: s.tracking,
       status: "in_transit",
       eta_at: null,
+      eta_from: null,
       history: [],
       locale: "ar",
       sender_name: expect.stringMatching(/^Boutique Lien /),

@@ -285,6 +285,7 @@ function detailOf(
     service: order.service,
     status: order.status,
     etaUtc: order.eta_at,
+    etaFromUtc: order.eta_from ?? null,
     lossReported: order.loss_reported,
     proofsFailed: proofs === null,
     sender: { name: order.sender.name ?? CLOSED_ACCOUNT_NAME, address: order.sender.address },
@@ -393,6 +394,7 @@ function recipientLinkOf(data: ApiRecipientLink): RecipientLinkView {
     trackingNumber: data.tracking_number,
     status: data.status,
     etaUtc: data.eta_at,
+    etaFromUtc: data.eta_from ?? null,
     history: data.history.map((e) => ({ status: e.status, atUtc: e.at })),
     locale: data.locale,
     senderName: data.sender_name,
@@ -406,7 +408,11 @@ function recipientLinkOf(data: ApiRecipientLink): RecipientLinkView {
       deliveryCode: p.delivery_code,
     })),
     lastFailure: data.last_failure
-      ? { reason: data.last_failure.reason_code, atUtc: data.last_failure.at }
+      ? {
+          reason: data.last_failure.reason_code,
+          atUtc: data.last_failure.at,
+          lastTry: data.last_failure.last_try ?? false,
+        }
       : null,
     slotOffer: data.slot_offer
       ? {
@@ -522,7 +528,9 @@ export function createApiOrdersRead(client: Client): OrdersRead {
         });
       }
       const row = (order: ApiOrder): OrderRow =>
-        options?.forApp ? { ...rowOf(order), etaUtc: order.eta_at } : rowOf(order);
+        options?.forApp
+          ? { ...rowOf(order), etaUtc: order.eta_at, etaFromUtc: order.eta_from ?? null }
+          : rowOf(order);
       const rows = (await cached.list).map(row);
       const view = {
         pageSize: options?.pageSize,
@@ -795,6 +803,7 @@ export function createApiOrdersRead(client: Client): OrdersRead {
           tracking: {
             status: data.status,
             etaUtc: data.eta_at,
+            etaFromUtc: data.eta_from ?? null,
             history: data.history.map((e) => ({ status: e.status, atUtc: e.at })),
             fromCity: data.from_city,
             toCity: data.to_city,

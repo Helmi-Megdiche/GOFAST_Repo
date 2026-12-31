@@ -122,6 +122,7 @@ function Home({ dashboard }: { dashboard: HomeDashboard }) {
               status={first.status}
               code={first.code}
               etaUtc={first.etaUtc}
+              etaFromUtc={first.etaFromUtc}
               deliveryFailed={first.deliveryFailed}
               returning={first.returning}
               parcelCount={first.parcelCount}

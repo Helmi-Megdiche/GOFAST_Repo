@@ -207,7 +207,11 @@ describe("SUI-03 the mock scenarios of the link (GET)", () => {
   it("T12 a failure with an open offer: the reason, the time, the windows to pick", async () => {
     const now = Date.now();
     const link = await open(FIXTURE_FAILED_TOKEN, now);
-    expect(link.lastFailure).toEqual({ reason: "phoneUnreachable", atUtc: expect.any(String) });
+    expect(link.lastFailure).toEqual({
+      reason: "phoneUnreachable",
+      atUtc: expect.any(String),
+      lastTry: false,
+    });
     expect(now - Date.parse(link.lastFailure!.atUtc)).toBeGreaterThan(0);
     expect(link.slotOffer!.windows.length).toBeGreaterThan(0);
     expect(Date.parse(link.slotOffer!.answerByUtc)).toBeGreaterThan(now);

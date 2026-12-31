@@ -1632,6 +1632,8 @@ export class OrdersService {
               RecipientLinkOut["last_failure"]
             >["reason_code"],
             at: latest.at,
+            // R501: no try is left for any of the failed parcels
+            last_try: failed.every((f) => f.attempts >= extra!.attempts_max),
           }
         : null,
       slot_offer: offer

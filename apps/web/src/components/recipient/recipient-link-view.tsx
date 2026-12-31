@@ -157,7 +157,11 @@ function Found({ token, initial, onDead }: { token: string; initial: View; onDea
   // With a receipt and nothing left to pay, "nothing to pay" would repeat it.
   const showToPay = link.amountDueMillimes > 0 || receipts.length === 0;
   const driverName = driver?.state === "onTheWay" ? driver.firstName : null;
-  const codes = link.parcels.filter((x) => x.deliveryCode !== null);
+  // R501: after the last try nobody comes any more, so there is no code to give and no address to complete.
+  const lastTry = link.lastFailure?.lastTry ?? false;
+  const codes = link.parcels.filter(
+    (x) => x.deliveryCode !== null && !(lastTry && x.status === "delivery_failed"),
+  );
   // Under way only: an ended order says its sentence instead.
   const client = () =>
     link.status === "picked_up"
@@ -205,7 +209,7 @@ function Found({ token, initial, onDead }: { token: string; initial: View; onDea
           ) : ended || pickupFailed ? (
             <OrderStatusBadge status={link.status} />
           ) : link.etaUtc ? (
-            arrivalOf(link.etaUtc).kind !== "at" ? (
+            link.etaFromUtc || arrivalOf(link.etaUtc).kind !== "at" ? (
               t("arrivalEndOfDay")
             ) : (
               t("arrival")
@@ -230,7 +234,7 @@ function Found({ token, initial, onDead }: { token: string; initial: View; onDea
               {returning ? (
                 o("client.returning", { count: returning })
               ) : link.etaUtc && !pickupFailed ? (
-                <ArrivalTime value={link.etaUtc} />
+                <ArrivalTime value={link.etaUtc} from={link.etaFromUtc} />
               ) : (
                 sentence
               )}
@@ -350,7 +354,9 @@ function Found({ token, initial, onDead }: { token: string; initial: View; onDea
         </p>
       </Card>
 
-      {ended || returning ? null : <RecipientShare token={token} link={link} onLink={setLink} />}
+      {ended || returning || lastTry ? null : (
+        <RecipientShare token={token} link={link} onLink={setLink} />
+      )}
 
       {link.instructions ? (
         <Card className="flex flex-col gap-1">

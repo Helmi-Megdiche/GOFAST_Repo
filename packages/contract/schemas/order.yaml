@@ -604,6 +604,11 @@ OrderFields:
       description: >-
         The promised time (SUI-01, GH-272), the same definition as `eta_at` of the dashboard's at-risk orders (Helmi, 15 Dec, dashboard card A; PROVISIONAL, GOFAST has not fixed it): Express = first `picked_up` status event of the order + 12 h (reponses-gofast.md:27), Standard = the next Tunis midnight after that event, Programmée = `delivery_slot_end`. Null for Express and Standard before pickup, and when there is no slot end. The 12 h and the number of days are settings (`promise_express_hours`, `promise_standard_days`, ADM3), taken at the pickup. Computed in every state, final ones included (a delivered or canceled order keeps its promise; `late` ignores final orders). Derived, not stored. After a failed delivery (R503, PROVISIONAL, the cahier is silent): the end of the window the recipient picked (the latest one, when several parcels failed); with no window picked, null for the customer and the promise for staff, who still see the order as late.
       oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+    eta_from:
+      description: >-
+        SUI-01, R503. The start of the window that `eta_at` ends: the one the recipient picked after a failed delivery, or the delivery slot of a
+        scheduled order. Null when the expected time is no window. Optional in this version of the contract; the API always sends it.
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
     sender: { $ref: "#/OrderParty" }
     recipient: { $ref: "#/OrderParty" }
     parcels:
@@ -752,6 +757,11 @@ PublicTracking:
       description: >-
         The promised time (SUI-01, GH-272), the same definition as `eta_at` of the dashboard's at-risk orders (Helmi, 15 Dec, dashboard card A; PROVISIONAL, GOFAST has not fixed it): Express = first `picked_up` status event of the order + 12 h (reponses-gofast.md:27), Standard = the next Tunis midnight after that event, Programmée = `delivery_slot_end`. Null for Express and Standard before pickup, and when there is no slot end. The 12 h and the number of days are settings (`promise_express_hours`, `promise_standard_days`, ADM3), taken at the pickup. Computed in every state, final ones included (a delivered or canceled order keeps its promise; `late` ignores final orders). Derived, not stored. After a failed delivery (R503, PROVISIONAL, the cahier is silent): the end of the window the recipient picked (the latest one, when several parcels failed); with no window picked, null for the customer and the promise for staff, who still see the order as late. The history shows when it arrived.
       oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+    eta_from:
+      description: >-
+        SUI-01, R503. The start of the window that `eta_at` ends: the one the recipient picked after a failed delivery, or the delivery slot of a
+        scheduled order. Null when the expected time is no window. Optional in this version of the contract; the API always sends it.
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
     history:
       type: array
       description: The order's own events, oldest first.
@@ -795,6 +805,11 @@ RecipientLink:
     status: { $ref: "common.yaml#/OrderStatus" }
     eta_at:
       description: Same as `eta_at` of `PublicTracking`.
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+    eta_from:
+      description: >-
+        SUI-01, R503. The start of the window that `eta_at` ends: the one the recipient picked after a failed delivery, or the delivery slot of a
+        scheduled order. Null when the expected time is no window. Optional in this version of the contract; the API always sends it.
       oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
     history:
       type: array
@@ -1025,6 +1040,11 @@ RecipientFailure:
   properties:
     reason_code: { $ref: "mission.yaml#/FailureReasonCode" }
     at: { $ref: "common.yaml#/UtcTimestamp" }
+    last_try:
+      type: boolean
+      description: >-
+        R501. True when no try is left for any parcel that is `delivery_failed`: there is no window to pick and the parcels go back to the sender.
+        Optional in this version of the contract; the API always sends it.
 RecipientSlotOffer:
   type: object
   description: >-

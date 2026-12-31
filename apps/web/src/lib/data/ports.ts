@@ -92,7 +92,11 @@ export type HomeDashboard = {
   /** First name only, for the greeting. */
   firstName: string;
   /** `etaUtc` absent or null: no time yet, the card says the sentence of the status. */
-  inProgress: (OrderRow & { parcelCount: number; etaUtc?: string | null })[];
+  inProgress: (OrderRow & {
+    parcelCount: number;
+    etaUtc?: string | null;
+    etaFromUtc?: string | null;
+  })[];
   /** The last three orders that ended (not canceled), newest first. */
   lastDeliveries: OrderRow[];
   /** All that the account owes, invoices and return fees included (ESP-03, R605). */

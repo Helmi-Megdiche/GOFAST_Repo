@@ -8,6 +8,7 @@ import { OrderRow } from "@/components/account/order-row";
 import { OrderStatusBadge } from "@/components/account/order-status";
 import { OrdersPagination, useOrdersList } from "@/components/account/orders-list";
 import { DateTime, Money } from "@/components/money";
+import { ArrivalWindow } from "@/components/arrival-time";
 import { arrivalOf } from "@/lib/order/arrival";
 import { Link } from "@/i18n/navigation";
 import { monthOf, type OrderFilter, type OrderRow as OrderRowData } from "@/lib/data/orders-page";
@@ -226,7 +227,7 @@ function Row({ row }: { row: OrderRowData }) {
       <span className="flex flex-wrap gap-x-3 text-sm text-muted">
         {row.status === "in_transit" && row.etaUtc && !row.returning && !row.deliveryFailed ? (
           <span>
-            <Arrives at={row.etaUtc} />
+            <Arrives at={row.etaUtc} from={row.etaFromUtc} />
           </span>
         ) : (
           <>
@@ -241,8 +242,11 @@ function Row({ row }: { row: OrderRowData }) {
 }
 
 /** GH-617: "Arrive vers 14 h 20", or before the end of a day (Standard's midnight). */
-function Arrives({ at }: { at: string }) {
+function Arrives({ at, from }: { at: string; from?: string | null }) {
   const t = useTranslations("clientApp.orders");
+  if (from) {
+    return t.rich("arrivesWindow", { window: () => <ArrivalWindow from={from} to={at} /> });
+  }
   const arrival = arrivalOf(at);
   if (arrival.kind === "endOfToday") return t("arrivesToday");
   if (arrival.kind === "endOfDay") {

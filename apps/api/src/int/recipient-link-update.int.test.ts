@@ -255,7 +255,7 @@ describe("SUI-03 R503 T12: the answer carries the failure, the offer and the cho
     const body = res.json();
     expect(matchesContract("get", 200, body)).toBe(true);
     expect(body.last_failure.reason_code).toBe("recipientAbsent");
-    expect(Object.keys(body.last_failure).sort()).toEqual(["at", "reason_code"]);
+    expect(Object.keys(body.last_failure).sort()).toEqual(["at", "last_try", "reason_code"]);
     expect(JSON.stringify(body)).not.toContain("Note interne");
     const failedAt = Date.parse(body.last_failure.at);
     expect(Math.abs(Date.now() - 60 * 60_000 - failedAt)).toBeLessThan(120_000);
@@ -279,6 +279,7 @@ describe("SUI-03 R503 T12: the answer carries the failure, the offer and the cho
       await get((await seed({ parcels: [{ attempts: 2, failedMinAgo: 60 }] })).tok)
     ).json();
     expect(noTry.last_failure).not.toBeNull();
+    expect(noTry.last_failure.last_try).toBe(true); // R501
     expect(noTry.slot_offer).toBeNull();
     const late = (
       await get((await seed({ parcels: [{ attempts: 1, failedMinAgo: 25 * 60 }] })).tok)
@@ -302,6 +303,7 @@ describe("SUI-03 R503 T12: the answer carries the failure, the offer and the cho
     expect(Math.abs(Date.parse(body.chosen_slot.chosen_at) - Date.now())).toBeLessThan(60_000);
     // SUI-01 (0210): the arrival time of the page is the end of that window, in this answer and on the next read
     expect(Date.parse(body.eta_at)).toBe(Date.parse(w1.end_at));
+    expect(Date.parse(body.eta_from)).toBe(Date.parse(w1.start_at));
     const read = (await get(s.tok)).json();
     expect(read.eta_at).toBe(body.eta_at);
     expect(read.chosen_slot).toEqual(body.chosen_slot);

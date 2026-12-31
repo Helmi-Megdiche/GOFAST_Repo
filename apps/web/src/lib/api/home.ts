@@ -63,7 +63,7 @@ export function createApiHome(client: Client): HomePort {
           .map((order) => ({
             ...rowOf(order),
             parcelCount: order.parcels.filter((p) => p.status !== "canceled").length,
-            ...(order.eta_at ? { etaUtc: order.eta_at } : {}),
+            ...(order.eta_at ? { etaUtc: order.eta_at, etaFromUtc: order.eta_from ?? null } : {}),
           })),
         lastDeliveries: last.filter((order) => ENDED.includes(order.status)).map(rowOf),
         amountDueMillimes,

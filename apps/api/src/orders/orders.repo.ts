@@ -124,6 +124,10 @@ const PROMISED_AT = sql`core.promised_at(o.service, pk.at, o.delivery_slot_end)`
 const EXPECTED_AT = sql`core.expected_at(o.id, ${PROMISED_AT})`;
 const STAFF_ETA_AT = sql`coalesce(${EXPECTED_AT}, ${PROMISED_AT})`;
 const ETA_AT = sql`case when coalesce(core.app_role(), 'individual') in ('individual', 'merchant') then ${EXPECTED_AT} else ${STAFF_ETA_AT} end`;
+/** The start of the window `eta_at` ends (0211): the one the recipient picked, or the delivery slot of a scheduled order. Null: no window. */
+const SLOT_FROM = sql`case when o.service = 'scheduled' then o.delivery_slot_start end`;
+const EXPECTED_FROM = sql`core.expected_from(o.id, ${SLOT_FROM})`;
+const ETA_FROM = sql`case when coalesce(core.app_role(), 'individual') in ('individual', 'merchant') then ${EXPECTED_FROM} else coalesce(${EXPECTED_FROM}, ${SLOT_FROM}) end`;
 
 const ORDER_COLUMNS = sql`o.weight_tolerance_flat_g, o.weight_tolerance_flat_up_to_g, o.weight_tolerance_percent,
   o.id, o.tracking_number, o.status, o.service, o.payment_mode, o.freight_payer, o.total_millimes, o.lines,
@@ -134,7 +138,7 @@ const ORDER_COLUMNS = sql`o.weight_tolerance_flat_g, o.weight_tolerance_flat_up_
   (select t.code from core.promo_terms(o.promo_code_id) t) as promo_code,
   coalesce(o.departure_zone_id, pa.zone_id) as departure_zone_id, coalesce(o.arrival_zone_id, ra.zone_id) as arrival_zone_id,
   dz.name as departure_zone_name, az.name as arrival_zone_name,
-  ${ETA_AT} as eta_at, pa.line as pickup_line, r.name as recipient_name, r.phone_e164 as recipient_phone, ra.line as recipient_line`;
+  ${ETA_AT} as eta_at, ${ETA_FROM} as eta_from, pa.line as pickup_line, r.name as recipient_name, r.phone_e164 as recipient_phone, ra.line as recipient_line`;
 const ORDER_JOINS = sql`
   from core.orders o
   left join core.addresses pa on pa.id = o.pickup_address_id
@@ -1480,6 +1484,7 @@ export function toOrder(
     ),
     created_at: iso(r.created_at),
     eta_at: r.eta_at == null ? null : iso(r.eta_at),
+    eta_from: r.eta_from == null ? null : iso(r.eta_from),
     address_unconfirmed: Boolean(r.address_unconfirmed),
     departure: zone(r.departure_zone_id, r.departure_zone_name),
     arrival: zone(r.arrival_zone_id, r.arrival_zone_name),

@@ -10527,7 +10527,8 @@
       "reason": "السبب: {reason}، <time></time>.",
       "question": "ماذا تريد أن تفعل؟",
       "answerBy": "اختر موعدًا جديدًا قبل <time></time>، وإلا سيعود الطرد إلى المرسل.",
-      "closed": "انتهت مهلة اختيار موعد آخر. تواصل مع __BRAND__ بخصوص طردك."
+      "closed": "انتهت مهلة اختيار موعد آخر. تواصل مع __BRAND__ بخصوص طردك.",
+      "lastTry": "كانت هذه آخر محاولة تسليم: سيعود الطرد إلى المرسل. تواصل مع __BRAND__ بخصوص طردك."
     },
     "slot": {
       "legend": "المواعيد المتاحة",
@@ -12046,7 +12047,8 @@
       "rate": "قيّم التوصيل",
       "rateTitle": "كيف كان التوصيل؟",
       "invoice": "عرض الفاتورة",
-      "notRateable": "لا يمكن تقييم هذا التوصيل."
+      "notRateable": "لا يمكن تقييم هذا التوصيل.",
+      "arrivesWindow": "الوصول: <window></window>"
     },
     "notifications": {
       "confirmed": "تم تأكيد الطلب",
@@ -12130,7 +12132,10 @@
   },
   "arrivalTime": {
     "today": "قبل نهاية اليوم",
-    "day": "قبل نهاية يوم <date></date>"
+    "day": "قبل نهاية يوم <date></date>",
+    "window": "من <start></start> إلى <end></end>",
+    "windowTomorrow": "غدًا، من <start></start> إلى <end></end>",
+    "windowDay": "يوم <date></date>، من <start></start> إلى <end></end>"
   },
   "recurring": {
     "button": "كرّر هذا الطلب",

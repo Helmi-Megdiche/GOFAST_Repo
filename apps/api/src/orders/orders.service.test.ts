@@ -657,6 +657,7 @@ describe("SUI-02 R406 T11: the recipient link", () => {
     tracking_number: "FG-AAAA-0001",
     status: "in_transit",
     eta_at: null,
+    eta_from: null,
     history: [],
     locale: "ar",
     sender_name: null,

@@ -327,6 +327,7 @@ describe("GH-22 R405: core.tracking(number, locale)", () => {
     const fr = await get("fr");
     expect(Object.keys(fr).sort()).toEqual([
       "eta_at",
+      "eta_from",
       "from_city",
       "history",
       "parcel_count",
@@ -337,6 +338,7 @@ describe("GH-22 R405: core.tracking(number, locale)", () => {
     expect(fr).toMatchObject({
       status: "received",
       eta_at: null,
+      eta_from: null,
       parcel_count: 1,
       parcel_outcomes: ["to_collect"],
     });

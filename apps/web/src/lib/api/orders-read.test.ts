@@ -1047,6 +1047,7 @@ describe("api orders adapter, public tracking (GET /v1/tracking/{number})", () =
       tracking: {
         status: "confirmed",
         etaUtc: "2026-11-10T12:00:00Z",
+        etaFromUtc: null,
         history: [
           { status: "received", atUtc: "2026-11-10T08:00:00Z" },
           { status: "confirmed", atUtc: "2026-11-10T08:05:00Z" },

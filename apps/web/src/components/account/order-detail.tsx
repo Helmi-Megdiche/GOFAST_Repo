@@ -232,6 +232,7 @@ function Found({
             status={order.status}
             code={<span className="sm:hidden">{order.code}</span>}
             etaUtc={order.etaUtc}
+            etaFromUtc={order.etaFromUtc}
             deliveryFailed={failed.length > 0}
             returning={returningCount(statuses)}
             parcelCount={count}

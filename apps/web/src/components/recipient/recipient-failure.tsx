@@ -49,7 +49,8 @@ export function FailureReason({
 /**
  * SUI-03 (D4, D3, R503): after a failed delivery, the windows the API offers
  * (grouped by day, "Aujourd'hui", "Demain", then the date) and the time to answer by. Shows the window already chosen; while the
- * offer is open another one can be picked. Without an offer and without a choice, the time to answer has passed.
+ * offer is open another one can be picked. Without an offer and without a choice, the time to answer has passed,
+ * unless that was the last try (R501): then there is nothing to choose and the parcel goes back.
  */
 export function RecipientFailure({
   token,
@@ -97,6 +98,14 @@ export function RecipientFailure({
       if (fresh.status === "found") onLink(fresh.link);
       setPicked(null);
     } else setMessage("error");
+  }
+
+  if (link.lastFailure?.lastTry) {
+    return (
+      <Card data-testid="last-try">
+        <p>{t("failure.lastTry")}</p>
+      </Card>
+    );
   }
 
   return (
