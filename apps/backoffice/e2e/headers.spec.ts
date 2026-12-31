@@ -234,3 +234,19 @@ test("#438 an injected inline script or handler does not run", async ({ page }) 
   await expect.poll(() => violations.length).toBeGreaterThanOrEqual(2);
   expect(await page.evaluate(() => (window as { injected?: string }).injected)).toBeUndefined();
 });
+
+test("SEC5 a file that runs as a worker has a policy of its own, and the language cookie is Secure", async ({
+  page,
+  request,
+  context,
+}) => {
+  await page.goto("/ar/connexion");
+  const chunk = await page.locator('script[src^="/_next/static/"]').first().getAttribute("src");
+  const response = await request.get(chunk!);
+  expect(response.status()).toBe(200);
+  expect(response.headers()["content-security-policy"]).toBe(
+    "default-src 'none'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'",
+  );
+  const language = (await context.cookies()).find((cookie) => cookie.name === "NEXT_LOCALE");
+  expect(language).toMatchObject({ value: "ar", secure: true });
+});

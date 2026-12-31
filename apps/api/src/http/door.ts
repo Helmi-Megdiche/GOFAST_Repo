@@ -26,3 +26,29 @@ export function staffMayEnter(access: StaffAccess, headers: Headers): boolean {
 export function staffRefused(access: StaffAccess, role: Role, headers: Headers): boolean {
   return BACKOFFICE_ROLES.has(role) && !staffMayEnter(access, headers);
 }
+
+/**
+ * SEC5: a customer's, merchant's or driver's session at a door of the back office. The mirror of `staffRefused`, for what changes
+ * something and for the live channel; the back office still reads who is signed in, and signs that person out.
+ */
+export function customerRefused(role: Role, headers: Headers): boolean {
+  const door = doorOf(headers);
+  return !BACKOFFICE_ROLES.has(role) && (door === "vpn" || door === "tunnel");
+}
+
+/**
+ * SEC5 (R102): the Origin of the request is one of ours (`ALLOWED_ORIGINS`) and the one of the door it came through. Each door is a
+ * site of its own in Caddy, chosen by the Host the browser asked for, which Caddy passes on: so the origin is the Host's. The website and
+ * the driver app are both door `public`, and the Host tells them apart. A request without the door header did not come through Caddy
+ * (development, a call inside the stack; its Host may be a proxy's): the list alone decides.
+ */
+export function ownOrigin(allowed: readonly string[], headers: Headers): boolean {
+  const { origin, host } = headers;
+  if (typeof origin !== "string" || !allowed.includes(origin)) return false;
+  if (headers[DOOR_HEADER] === undefined) return true;
+  try {
+    return new URL(`${new URL(origin).protocol}//${String(host)}`).origin === origin;
+  } catch {
+    return false;
+  }
+}

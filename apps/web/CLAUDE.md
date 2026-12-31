@@ -125,7 +125,8 @@ apps/web/
 
 ## Security headers (GH-162)
 
-- `next.config.ts` `headers()` sets on every page (not `/v1`, `/_next`, files with an extension): `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`. The CSP is enforced (#438): it stops outside scripts, connections, frames, plugins, `eval`, forms posting elsewhere and being framed. `'unsafe-inline'` in `script-src` is kept, provisional (24 Dec 2026): an inline script injected into a page still runs. Closing that needs a nonce through `proxy.ts`, as the back office does (#583); here it would make every public page dynamic.
+- `next.config.ts` `headers()` sets on every address but `/v1`, `/_next/static`, the Shopify page and the files the app serves (`FILES`: `public/` and the file routes, so a new route that answers with a file is added there); an address with a dot is a page like another (SEC5): `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`. The CSP is enforced (#438): it stops outside scripts, connections, frames, plugins, `eval`, forms posting elsewhere and being framed. `'unsafe-inline'` in `script-src` is kept, provisional (24 Dec 2026): an inline script injected into a page still runs. Closing that needs a nonce through `proxy.ts`, as the back office does (#583); here it would make every public page dynamic.
+- SEC5: an answer without a policy gets Caddy's, which loads nothing. A worker takes the policy of its own file, so `next.config.ts` gives `/_next/static` the `WORKER_CSP` and `/sw.js` the `PUSH_WORKER_CSP` of `src/csp.ts`: a new worker that needs another source is added there.
 - Audience measurement (FE-09) needs no new origin: Matomo is served from this origin under `/stats/`, so the policy string is unchanged.
 - `e2e/size-budget.spec.ts` gives each of six pages a limit in KB, requests and layout shift for a first visit on a phone, and checks that no font file is loaded for nothing. When it fails, find what was added; raise a number only with the reason in the PR.
 - `e2e/security-headers.spec.ts` checks the exact policy string and that public pages, the order flow and the account pages log no violation (`watchCspViolations` in `e2e/helpers.ts`). A change to the policy changes that string too. A new external origin (map tiles, analytics, fonts) must be added to the right directive in the same PR, or the browser blocks it.
@@ -158,7 +159,7 @@ apps/web/
 
 ## Installable app (GH-37, FE-13)
 
-- Each language is its own app: `/[locale]/manifest.webmanifest` (`lib/pwa/manifest.ts`, pure, catalog keys `pwa.*`) has `id` and `scope` `/<locale>/`, `start_url` `/<locale>/compte`, `lang`, `dir`. `theme_color` and `background_color` are `PWA_THEME_COLOR` and `PWA_BACKGROUND_COLOR` from `packages/ui` (a unit test keeps them equal to the tokens). `proxy.ts` does not touch the manifest (its matcher skips paths with a dot); `/manifest.webmanifest` and an unknown language are 404.
+- Each language is its own app: `/[locale]/manifest.webmanifest` (`lib/pwa/manifest.ts`, pure, catalog keys `pwa.*`) has `id` and `scope` `/<locale>/`, `start_url` `/<locale>/compte`, `lang`, `dir`. `theme_color` and `background_color` are `PWA_THEME_COLOR` and `PWA_BACKGROUND_COLOR` from `packages/ui` (a unit test keeps them equal to the tokens). `proxy.ts` does not touch the manifest (its matcher skips it by name); `/manifest.webmanifest` and an unknown language are 404.
 - The head links come from `generateMetadata` and `generateViewport` of `[locale]/layout.tsx` (manifest, `appleWebApp`, apple-touch-icon, theme-color).
 - `/[locale]/installer` (IP01) shows the iPhone (Safari) and Android (Chrome) steps, both always, server rendered, no detection. C01 shows a banner linking to it (`components/account/install-banner.tsx`), hidden when the page runs installed (`display-mode: standalone` or `navigator.standalone`).
 - The scope is per language: switching language inside the installed app leaves the scope (Chrome shows its bar). `/installer` is linked only from the C01 banner for now.
@@ -263,7 +264,7 @@ Rule: `ProfilePort` has capability flags. A screen with no API route is hidden o
 | C01 home (`homePort()`) | on the API (see "C01 on the API") | an amount-to-settle route; an ETA from the API |
 | Company page `/pro/entreprise` (`merchantPort()`) | on the API (`GET /v1/me/company`, `PATCH /v1/me/company` for the tax number and the billing address (WA2), `GET /v1/contracts`: the approved one, else "pending" when a draft exists, never a draft's terms; team and pickup points give the counts). For an `admin` only (H5), `GET /v1/contracts` too. Read only: staff change the company (DR13) | none |
 | Order flow account reads (`orderAccountPort()`, under `auth`) | on the API (see "The order flow under `auth`") | a return-balance route (R605) |
-| Sign-up "add an e-mail later" link (`code-page.tsx`, to `/compte/email`) | lives under `auth`; the page it opens is on the API under `account` | none |
+| Sign-up "add an e-mail later" link (`code-page.tsx`, to `/compte/email`, or `/pro/email` for a merchant) | lives under `auth`; the page it opens is on the API under `account` | none |
 
 Notifications: one `PATCH` at a time, built from the latest wanted state (`lib/data/prefs-queue.ts`).
 

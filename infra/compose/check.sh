@@ -136,13 +136,17 @@ if [ "$MODE" = staging ]; then
   SB="https://$STAGING_DOMAIN:$HTTPS_PORT"
   sc()  { code "${S[@]}" "$@"; }
   sh_() { hdrs "${S[@]}" "$@"; }
+  # SEC5: a write is judged on the address asked for, and ALLOWED_ORIGINS holds the hosts without a port, as on the server (443). So the
+  # sign-ins below ask for that address, and curl connects to the port published here.
+  P443=(--connect-to "$STAGING_DOMAIN:443:127.0.0.1:$HTTPS_PORT" --connect-to "$DRIVER_DOMAIN:443:127.0.0.1:$HTTPS_PORT")
   AUTH=(-u "$STAGING_USER:$FAKE_PW")
   BADAUTH=(-u "$STAGING_USER:wrong-password")
 
   for p in /fr /v1/health /ws/health; do
     c=$(sc "$SB$p");              [ "$c" = 401 ] && ok "staging $p without credentials: 401" || bad "staging $p without credentials: $c, expected 401"
     c=$(sc "${BADAUTH[@]}" "$SB$p"); [ "$c" = 401 ] && ok "staging $p with a wrong password: 401" || bad "staging $p with a wrong password: $c, expected 401"
-    c=$(sc "${AUTH[@]}" "$SB$p"); [ "$c" = 200 ] && ok "staging $p with the right credentials: 200" || bad "staging $p with the right credentials: $c, expected 200"
+    want=200; [ "$p" != /ws/health ] || want=404 # SEC5: never served by a public host
+    c=$(sc "${AUTH[@]}" "$SB$p"); [ "$c" = "$want" ] && ok "staging $p with the right credentials: $want" || bad "staging $p with the right credentials: $c, expected $want"
   done
   # WA9 (APP-01): the Android customer app sends its staging pass in place of the password, on the website host only. The wall's 401 asks
   # for the password (WWW-Authenticate).
@@ -193,8 +197,8 @@ if [ "$MODE" = staging ]; then
   r=$("${DC[@]}" exec -T -e DRIVER_PIN="$pin" -e DATABASE_MIGRATOR_URL="postgres://fastgo_migrator:$FASTGO_MIGRATOR_PASSWORD@postgres:5432/fastgo" \
     api node dist/driver-enrol.js --name "Chauffeur Check" --phone "+216217$(printf '%05d' $(($(date +%s) % 100000)))" | tr -d '\r' | tail -n 1)
   enrol_back
-  c=$(code "${D[@]}" "${AUTH[@]}" -c "$jar" -H 'content-type: application/json' -H "Origin: https://$DRIVER_DOMAIN" \
-    -d "{\"device_id\":\"$r\",\"pin\":\"$pin\"}" "$DRIVER_BASE/v1/driver/sessions")
+  c=$(code "${P443[@]}" "${AUTH[@]}" -c "$jar" -H 'content-type: application/json' -H "Origin: https://$DRIVER_DOMAIN" \
+    -d "{\"device_id\":\"$r\",\"pin\":\"$pin\"}" "https://$DRIVER_DOMAIN/v1/driver/sessions")
   [ "$c" = 201 ] && ok "staging driver host: a driver signs in with the password on the wall" || bad "staging driver sign-in: $c, expected 201"
   c=$(code "${D[@]}" "${AUTH[@]}" -b "$jar" "$DRIVER_BASE/v1/missions")
   [ "$c" = 200 ] && ok "staging driver host: the driver reads the missions with the cookie and the password (200)" || bad "staging driver missions with the cookie and the password: $c, expected 200"
@@ -259,7 +263,10 @@ if [ "$MODE" = staging ]; then
     r=$("${DC[@]}" exec -T "$s" printenv STAFF_ACCESS | tr -d '\r'); [ "$r" = backoffice ] && ok "staging $s: STAFF_ACCESS=backoffice" || bad "staging $s STAFF_ACCESS is '$r', expected backoffice"
   done
   STAFF_BODY='{"identifier":"x@example.invalid","password":"x","code":"000000"}'
-  c=$(sc "${AUTH[@]}" -H 'content-type: application/json' -H "Origin: https://$STAGING_DOMAIN" -d "$STAFF_BODY" "$SB/v1/staff/sessions")
+  # a customer's sign-in with the same address and Origin is judged (401), so the 403 is the staff door's, not the Origin's
+  c=$(code "${P443[@]}" "${AUTH[@]}" -H 'content-type: application/json' -H "Origin: https://$STAGING_DOMAIN" -d '{"identifier":"x@example.invalid","password":"x"}' "https://$STAGING_DOMAIN/v1/sessions")
+  [ "$c" = 401 ] && ok "twin: a customer's sign-in through the public host is judged (401)" || bad "twin: a customer's sign-in on the public host: $c, expected 401"
+  c=$(code "${P443[@]}" "${AUTH[@]}" -H 'content-type: application/json' -H "Origin: https://$STAGING_DOMAIN" -d "$STAFF_BODY" "https://$STAGING_DOMAIN/v1/staff/sessions")
   [ "$c" = 403 ] && ok "staging: a staff sign-in through the public host is refused (403)" || bad "staging: staff sign-in on the public host: $c, expected 403"
   c=$(code -H 'content-type: application/json' -H "Origin: https://localhost:${BACKOFFICE_PORT:-18444}" -d "$STAFF_BODY" "$BO_BASE/v1/staff/sessions")
   [ "$c" = 401 ] && ok "staging: the same sign-in through the tunnel is judged (401)" || bad "staging: staff sign-in through the tunnel: $c, expected 401"
@@ -377,10 +384,11 @@ r=$(curl -sk "$BASE/v1/no-such-route"); c=$(code "$BASE/v1/no-such-route")   # t
 { [ "$c" = 404 ] && case "$r" in *'"code"'*) true ;; *) false ;; esac; } && ok "Caddy: /v1/* never reaches web (the 404 is the api's JSON)" || bad "Caddy /v1/no-such-route: $c $r"
 r=$(curl -sk "$BASE/fr"); c=$(code "$BASE/fr")
 { [ "$c" = 200 ] && case "$r" in *'<html'*) true ;; *) false ;; esac; } && ok "Caddy: /fr reaches web (200, HTML)" || bad "Caddy /fr: $c"
+# SEC5: the health of the ws process is for the checks inside the stack (compose), not for the public host.
 r=$(curl -sk "$BASE/ws/health"); c=$(code "$BASE/ws/health")
-{ [ "$c" = 200 ] && case "$r" in *'"process":"ws"'*) true ;; *) false ;; esac; } && ok "Caddy: /ws/health reaches the ws process (prefix removed)" || bad "Caddy /ws/health: $c $r"
-c=$(code "$BASE/ws/no-such-route")   # twin: the ws process answers its own 404, so /ws is not routed to web
-[ "$c" = 404 ] && ok "Caddy: /ws/* unknown path is the ws process's 404" || bad "Caddy /ws/no-such-route: $c"
+{ [ "$c" = 404 ] && case "$r" in *'"process"'*) false ;; *) true ;; esac; } && ok "Caddy: /ws/health is 404" || bad "Caddy /ws/health: $c $r"
+r=$(curl -sk "$BASE/ws/no-such-route"); c=$(code "$BASE/ws/no-such-route")   # the ws process answers its own 404 (JSON), so /ws is not routed to web
+{ [ "$c" = 404 ] && [ "$r" = '{"error":"not_found"}' ]; } && ok "Caddy: /ws/* unknown path is the ws process's 404" || bad "Caddy /ws/no-such-route: $c $r"
 no_hdr server "$BASE/fr" && ok "Caddy sends no Server header" || bad "Caddy leaks a Server header (or gave no answer)"
 has_hdr x-content-type-options "$BASE/fr" && ok "Caddy sets X-Content-Type-Options" || bad "Caddy: no X-Content-Type-Options"
 no_hdr x-robots-tag "$BASE/fr" && ok "laptop (open mode) has no X-Robots-Tag: the header check can fail" || bad "laptop answers carry X-Robots-Tag (it is staging only)"

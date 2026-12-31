@@ -1,6 +1,7 @@
 import path from "node:path";
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
+import { WORKER_CSP } from "./src/csp";
 
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
@@ -28,7 +29,14 @@ const nextConfig: NextConfig = {
         value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
       },
     ];
-    return [{ source: "/((?!v1/|_next/).*)", headers }];
+    return [
+      { source: "/((?!v1/|_next/).*)", headers },
+      // SEC5: the map's worker takes the policy of its own file.
+      {
+        source: "/_next/static/:path*",
+        headers: [{ key: "Content-Security-Policy", value: WORKER_CSP }],
+      },
+    ];
   },
   turbopack: { root: path.resolve(process.cwd(), "../..") },
   // Only the Docker build (infra/docker/backoffice.Dockerfile) sets this: a self-contained server in

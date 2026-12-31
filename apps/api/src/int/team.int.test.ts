@@ -398,15 +398,17 @@ describe("SEC2 PRO-01 R101: a person joins a company by their own yes", () => {
       "password",
       "passwordTooShort",
     ]);
-    // SEC4 (R101): the rule of every new password, the phone of the invitation included
-    for (const easy of ["1234567890", phone])
+    // SEC4 (R101): the rule of every new password, with the phone and the e-mail of the invitation; the proof is not spent
+    for (const easy of ["1234567890", phone, "salma@example.test"])
       expect(codes(await accept(account_id, phone, proof, { password: easy })), easy).toEqual([
         422,
         "RULE_REFUSED",
         "password",
         "passwordTooEasy",
       ]);
-    expect((await accept(randomUUID(), phone, proof)).statusCode).toBe(404);
+    // without a live invitation the answer is the same for any password
+    for (const password of [PASSWORD, "salma@example.test"])
+      expect((await accept(randomUUID(), phone, proof, { password })).statusCode).toBe(404);
     expect(await accountOf(phone)).toBeUndefined();
 
     const r = await accept(account_id, phone, proof);

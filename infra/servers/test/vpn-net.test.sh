@@ -159,8 +159,11 @@ DC_VPN=1 dc up -d --no-build --no-deps --wait caddy > "$tmp/up.log" 2>&1 || { ca
 # --- through the VPN --------------------------------------------------------------------------------------------------------------
 wait_for 30 is 200 code laptop "${BO[@]}" && ok "laptop through the VPN: the back office, 200" || bad "laptop through the VPN: $(code laptop "${BO[@]}")"
 r=$(ip netns exec laptop curl -sk --max-time 10 "${BO[@]}"); case "$r" in *'<html'*) ok "laptop: it is a page" ;; *) bad "laptop: no page" ;; esac
-r=$(staff laptop "https://$BO_NAME:$BO_PORT/v1/staff/sessions" "https://localhost:$BO_PORT" --resolve "$BO_NAME:$BO_PORT:$VADDR")
+# SEC5: from its own origin, which the env file lists in ALLOWED_ORIGINS; the tunnel's, listed too, is not this door's.
+r=$(staff laptop "https://$BO_NAME:$BO_PORT/v1/staff/sessions" "https://$BO_NAME:$BO_PORT" --resolve "$BO_NAME:$BO_PORT:$VADDR")
 [ "$r" = 401 ] && ok "laptop: a staff sign-in is judged (401): the staff door is open" || bad "laptop: staff sign-in $r, expected 401"
+r=$(staff laptop "https://$BO_NAME:$BO_PORT/v1/staff/sessions" "https://localhost:$BO_PORT" --resolve "$BO_NAME:$BO_PORT:$VADDR")
+[ "$r" = 403 ] && ok "SEC5 laptop: the same sign-in with the tunnel's origin: 403" || bad "SEC5 laptop: the tunnel's origin at the VPN gave $r, expected 403"
 r=$(vpn list); case "$r" in "smoke-laptop  ${c_address%/32}  last handshake: 2"*) ok "vpn.sh list shows the handshake" ;; *) bad "vpn.sh list: $r" ;; esac
 r=$(code "" "${BO[@]}"); [ "$r" = 200 ] && ok "the server itself reaches the VPN address (the deploy's probe)" || bad "server to the VPN address: $r, expected 200"
 ip netns exec laptop ping -c 1 -W 5 "$VADDR" > /dev/null 2>&1 && ok "laptop: the VPN address answers a ping" || bad "laptop: no ping"

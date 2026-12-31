@@ -92,7 +92,7 @@ ago claim "$order" dev.env; [ $? = 2 ] && ok "days-ago.sh claim: a UUID is not a
 vals() { sed -e 's/[[:space:]]#.*$//' -e '/^[[:space:]]*#/d' -e '/^[[:space:]]*$/d' "$1" | sort; }
 drift=$(diff <(vals ../.env.example | grep -v -e '^SITE_URL=' -e '^ALLOWED_ORIGINS=' -e '^WAF_ENGINE=' -e '^STAFF_ACCESS=') <(vals smoke.env | grep -v -e '^SITE_URL=' -e '^API_DOMAINS=' -e '^ALLOWED_ORIGINS=' -e '^WAF_ENGINE=' -e '^STAFF_ACCESS=') || true)
 [ -z "$drift" ] && ok "smoke.env agrees with .env.example" || { bad "smoke.env drifted from .env.example:"; printf '%s\n' "$drift"; }
-vals smoke.env | grep -qx 'SITE_URL=https://localhost:18443' && vals smoke.env | grep -qx 'ALLOWED_ORIGINS=https://localhost:18443,https://localhost:18444,https://driver.localhost:18443' \
+vals smoke.env | grep -qx 'SITE_URL=https://localhost:18443' && vals smoke.env | grep -qx 'ALLOWED_ORIGINS=https://localhost:18443,https://localhost:18444,https://driver.localhost:18443,https://backoffice.example.invalid:18444' \
   && vals smoke.env | grep -qx 'API_DOMAINS=auth,orders,pricing,account' && ok "smoke.env: site, origins and api domains" || bad "smoke.env: site, origins or api domains missing"
 # ZC3: the smoke stack closes the public doors to staff, as staging does, so the run exercises it; a laptop keeps them open.
 vals smoke.env | grep -qx 'STAFF_ACCESS=backoffice' && vals ../.env.example | grep -qx 'STAFF_ACCESS=any' && ok "smoke.env: STAFF_ACCESS=backoffice, .env.example: any" || bad "smoke.env or .env.example: STAFF_ACCESS not backoffice / any"

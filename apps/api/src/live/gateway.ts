@@ -7,7 +7,7 @@ import { WebSocket, WebSocketServer } from "ws";
 import { sessionKeyOf } from "../auth/crypto.ts";
 import { isRedisLost, type Redis } from "../auth/redis.ts";
 import { recordError } from "../errors/app-errors.ts";
-import { type StaffAccess, staffRefused } from "../http/door.ts";
+import { customerRefused, ownOrigin, type StaffAccess, staffRefused } from "../http/door.ts";
 import { STATUS_OF, type ErrorCode } from "../http/errors.ts";
 import { errorMessage } from "../http/messages.ts";
 import type { Actor, Credentials, SessionResolver } from "../http/session.ts";
@@ -98,11 +98,9 @@ export function startLiveGateway(opts: {
       const lang = req.headers["accept-language"];
       const hs = readCredentials(req.headers);
       if (hs.kind === "bad") return refuse(socket, "AUTH_REQUIRED", lang);
-      if (hs.kind === "cookie") {
-        const origin = req.headers.origin;
-        if (!origin || !allowedOrigins.includes(origin))
-          return refuse(socket, "ACCESS_DENIED", lang);
-      }
+      // SEC5: the origin of the door the request came through.
+      if (hs.kind === "cookie" && !ownOrigin(allowedOrigins, req.headers))
+        return refuse(socket, "ACCESS_DENIED", lang);
       const credentials: Credentials = {
         cookies: hs.cookies,
         bearer: hs.bearer,
@@ -112,7 +110,10 @@ export function startLiveGateway(opts: {
       const id = hs.kind === "bearer" ? hs.bearer : hs.cookies[cookieName];
       if (!actor || !id) return refuse(socket, "AUTH_REQUIRED", lang);
       // T60: the door is the one of the upgrade request, so it holds for the life of the socket.
-      if (staffRefused(staffAccess, actor.role, req.headers))
+      if (
+        staffRefused(staffAccess, actor.role, req.headers) ||
+        customerRefused(actor.role, req.headers)
+      )
         return refuse(socket, "ACCESS_DENIED", lang);
       // no await from this count to conns.set: two upgrades cannot both take the last place
       let open = 0;

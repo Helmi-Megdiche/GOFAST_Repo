@@ -48,6 +48,9 @@ info:
       createDriverSession: the same rule, but only when `transport` is not `bearer`, checked in
       its handler after the body (400 before 403, unlike the other openers, which answer 403 first).
       A test lists the handlers that set the session cookie and fails when one lacks the flag.
+      The allowed Origin is the one of the host the request was sent to (SEC5): the website, the
+      driver app and the back office do not write for each other. A customer's, merchant's or
+      driver's session at the back office's address is 403 on every write but `deleteSession`.
     - A body is read as `application/json` in UTF-8 without a byte-order mark, or as multipart where
       the route declares it. Any other body answers 415 with the body of a 400 (VALIDATION_FAILED,
       field `body`, reason `invalidBody`), before every other check. No route declares it. A request
@@ -56,7 +59,7 @@ info:
     - The public routes that send a code or a message (createPhoneCheck, sendDriverRegistrationCode,
       createPasswordReset, createContactRequest, startDriverApplication, createDriverApplication)
       answer 403 ACCESS_DENIED to a request of another site: `Sec-Fetch-Site: cross-site`, or an
-      Origin that is not allowed. A request with neither header passes.
+      Origin that is not the host's own. A request with neither header passes.
 servers:
   - url: /
     description: Same origin. Every route is under `/v1`.

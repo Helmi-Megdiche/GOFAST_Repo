@@ -68,9 +68,11 @@ class H(BaseHTTPRequestHandler):
         body = b"stub"
         code = 404 if self.path.startswith("/v1/auth/reset") else 500 if self.path.startswith("/v1/boom") else 200
         self.send_response(code); self.send_header("X-Stub-Name", self.server.name); self.send_header("X-Stub-Path", self.path); self.send_header("X-Stub-Bytes", str(got)); self.send_header("X-Stub-Copy", self.server.server_address[0]); self.door()
+        if self.path.startswith("/own-policy"): self.send_header("Content-Security-Policy", "frame-ancestors https://admin.shopify.com")
         self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
     def door(self):
         self.send_header("X-Stub-Door", ",".join(self.headers.get_all("X-Gofast-Door") or ["none"]))
+        self.send_header("X-Stub-Host", ",".join(self.headers.get_all("Host") or ["none"]))
         # WA9: which of these headers arrived, never their values (the debug log would hold them)
         self.send_header("X-Stub-Has", "+".join(n for n, h in (("pass", "X-Gofast-Staging-Pass"), ("auth", "Authorization"), ("cookie", "Cookie")) if self.headers.get(h)) or "none")
     do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = do_HEAD = handle_any
@@ -647,13 +649,73 @@ if start On; then
   stop
 else bad "On (404/500): caddy did not start"; tail -n 5 "$tmp/err.log"; stop; fi
 
-# --- On: a method outside the allowed list stays blocked, with an audit line -----------------------------------------------
+# --- SEC5: methods, the default policy, the ws process's health and the Host each site passes on --------------------------------------
+# On and Off: the four are Caddy's own, whatever the WAF does.
+NONE="default-src 'none'; frame-ancestors 'none'"
+heads() { curl -4 -s -D - -o /dev/null --max-time 5 "$@" | tr -d '\r'; }
+values() { awk -F': ' -v n="$1" 'tolower($1)==n{printf "%s|", $2}'; } # every value of a header, so that a second one shows
+status() { head -n 1 | cut -d' ' -f2; }
+for engine in On Off; do
+  if start "$engine"; then
+    for site in "website localhost:$PORT" "driver driver.localhost:$DPORT" "tunnel localhost:$BPORT" "VPN localhost:$VPORT --interface 127.0.0.2"; do
+      read -r name at from <<< "$site"; read -ra from <<< "$from"
+      for m in TRACE CONNECT PROPFIND get; do
+        h=$(heads "${from[@]}" -X "$m" "http://$at/fr")
+        { [ "$(status <<< "$h")" = 405 ] && [ -z "$(values x-stub-name <<< "$h")" ] && [ "$(values allow <<< "$h")" = "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS|" ]; } \
+          && ok "SEC5 $engine, $name: $m -> 405 with the methods allowed, no upstream" || bad "SEC5 $engine, $name: $m: $(head -n 1 <<< "$h")"
+      done
+      for m in GET POST PUT PATCH DELETE; do
+        h=$(heads "${from[@]}" -X "$m" "http://$at/v1/x"); [ "$(status <<< "$h")" = 200 ] || bad "SEC5 $engine, $name: $m gave $(head -n 1 <<< "$h")"
+      done
+      # the api compares this with the Origin: it is the address the client asked for, port included, on the api and on ws
+      for p in /v1/me /v1/live; do
+        r=$(heads "${from[@]}" -H 'X-Forwarded-Host: other.example' "http://$at$p" | values x-stub-host)
+        [ "$r" = "$at|" ] && ok "SEC5 $engine, $name $p: the upstream sees the Host asked for" || bad "SEC5 $engine, $name $p: Host '$r'"
+      done
+      # an upstream without a policy (a file, a 404, a 500) gets the default, one with its own keeps it, alone
+      for p in /robots.txt /missing.txt /v1/auth/reset /v1/boom; do
+        h=$(heads "${from[@]}" "http://$at$p")
+        { [ "$(values content-security-policy <<< "$h")" = "$NONE|" ] && [ "$(values x-content-type-options <<< "$h")" = "nosniff|" ]; } \
+          && ok "SEC5 $engine, $name $p: the default policy and nosniff" || bad "SEC5 $engine, $name $p: '$(values content-security-policy <<< "$h")'"
+      done
+      r=$(heads "${from[@]}" "http://$at/own-policy" | values content-security-policy)
+      [ "$r" = "frame-ancestors https://admin.shopify.com|" ] && ok "SEC5 $engine, $name: the app's own policy stays, alone" || bad "SEC5 $engine, $name: own policy became '$r'"
+      # Caddy's own answers: an error (405 here), and on the website a 404 of its own
+      h=$(heads "${from[@]}" -X TRACE "http://$at/fr")
+      [ "$(values content-security-policy <<< "$h")$(values x-content-type-options <<< "$h")" = "$NONE|nosniff|" ] && ok "SEC5 $engine, $name: an error of Caddy has them too" || bad "SEC5 $engine, $name: an error of Caddy without them"
+    done
+    [ "$(heads "$(U /stats)" | values content-security-policy)" = "$NONE|" ] && ok "SEC5 $engine: Caddy's own 404 has the default policy" || bad "SEC5 $engine: no policy on Caddy's 404"
+    for p in /ws/health '/ws/health?a=1' /ws/%68ealth /ws/./health /ws/x/../health /ws//health /WS/health /ws/HEALTH /ws/health/; do
+      h=$(heads --path-as-is "$(U "$p")")
+      case "$(values x-stub-path <<< "$h")" in "/health|" | "/health?"*) bad "SEC5 $engine: $p reaches the ws process's health" ;; *) ok "SEC5 $engine: $p does not reach the ws process's health ($(status <<< "$h"))" ;; esac
+    done
+    c=$(code "$(U /ws/health)"); [ "$c" = 404 ] && ok "SEC5 $engine: /ws/health -> 404" || bad "SEC5 $engine: /ws/health gave $c"
+    stop
+  else bad "SEC5 $engine: caddy did not start"; tail -n 5 "$tmp/err.log"; stop; fi
+done
+# from outside the VPN the gate still answers first
 if start On; then
-  c=$(code -X TRACE "$(U "/")"); { [ "$c" = 403 ] || [ "$c" = 405 ]; } && ok "On: TRACE -> $c" || bad "On: TRACE gave $c"
-  sleep 1
-  n=$(grep -c '^{' "$tmp/out.log"); [ "$n" -ge 1 ] && ok "On: TRACE leaves an audit line ($n)" || bad "On: TRACE left no audit line"
+  c=$(code -4 --interface 127.0.0.1 -X TRACE "http://localhost:$VPORT/fr"); [ "$c" = 403 ] && ok "SEC5 VPN site: outside the subnet, TRACE is the gate's 403" || bad "SEC5 VPN site: TRACE from outside gave $c"
   stop
-else bad "On (TRACE): caddy did not start"; tail -n 5 "$tmp/err.log"; stop; fi
+else bad "SEC5 (VPN gate): caddy did not start"; stop; fi
+# twins: without its line each check above can fail
+sec5_twin() { # mark, what the answer must show without it (an egrep on the headers), curl arguments
+  local mark=$1 want=$2; shift 2
+  cp "$tmp/Caddyfile.in" "$tmp/Caddyfile.real"; sed -i "/# $mark\$/d" "$tmp/Caddyfile.in"
+  if ! cmp -s "$tmp/Caddyfile.in" "$tmp/Caddyfile.real" && start Off; then
+    heads "${@/#\//http://localhost:$PORT/}" | grep -qiE "$want" && ok "SEC5 twin: without $mark" || bad "SEC5 twin: without $mark the check still passes"
+    stop
+  else bad "SEC5 twin: no $mark line, or caddy did not start"; stop; fi
+  mv "$tmp/Caddyfile.real" "$tmp/Caddyfile.in"
+}
+sec5_twin MUT-methods '^HTTP/1.1 (501|200)' -X PROPFIND /fr
+sec5_twin MUT-wshealth '^HTTP/1.1 200' /ws/health
+cp "$tmp/Caddyfile.in" "$tmp/Caddyfile.real"; sed -i 's/?Content-Security-Policy \(.*\) # MUT-policy$/Content-Security-Policy \1/' "$tmp/Caddyfile.in"
+if ! cmp -s "$tmp/Caddyfile.in" "$tmp/Caddyfile.real" && start Off; then
+  [ "$(heads "$(U /own-policy)" | values content-security-policy)" != "frame-ancestors https://admin.shopify.com|" ] && ok "SEC5 twin: a policy that is no default replaces the app's own" || bad "SEC5 twin: the app's own policy stayed"
+  stop
+else bad "SEC5 twin: no MUT-policy line, or caddy did not start"; stop; fi
+mv "$tmp/Caddyfile.real" "$tmp/Caddyfile.in"
 
 # --- DetectionOnly: nothing blocked, the attack is logged ---------------------------------------------------------------
 if start DetectionOnly; then
@@ -1021,7 +1083,7 @@ for ENGINE in On Off; do
     [ "$r" = "200 api auth" ] && ok "$STATE: 'Connection: X-Gofast-Staging-Pass' keeps the token and sends no pass" || bad "$STATE: Connection names the pass: $r"
     # the pass goes no further than Caddy, whatever opened the door
     r=$(got "${HDR[@]}" "${B[@]}" "$(U /v1/me)"); [ "$r" = "200 api auth" ] && ok "$STATE: the api gets the token, never the pass" || bad "$STATE: api got: $r"
-    for spec in "/fr web" "/ws/health ws" "/v1/services api" "/v1/live ws" "/v1/order-imports api" "$MAP "; do
+    for spec in "/fr web" "/ws/orders/1 ws" "/v1/services api" "/v1/live ws" "/v1/order-imports api" "$MAP "; do
       p=${spec%% *} up=${spec#* }; [ -n "$up" ] || continue
       r=$(got -u "gofast:$PW" "${HDR[@]}" "$(U "$p")")
       { [[ "$r" == 200\ *\ auth ]] && [[ -z "$up" || "$r" == "200 $up auth" ]]; } && ok "$STATE: password and pass on $p: the upstream gets no pass" || bad "$STATE: $p got: $r"

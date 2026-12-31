@@ -67,7 +67,7 @@ For the full-stack smoke job: start the stack **without the worker** (`--scale w
 - `node smoke/seed.mjs [api base] [env-file]` creates the fake customer (`+21621000090`, password `smoke-fake-password-1`) and the fake merchant (`+21621000093`, password `smoke-fake-merchant-password-1`, SMK-11) the smoke tests sign in with, through the real API, all fake and public. Run twice, it changes nothing the second time.
 - The same seed (GH-224) creates five fake staff accounts, `<role>.smoke@fastgo.example` for admin, agent, logistics, cashier and accountant, password `smoke-fake-staff-password-1`, a fixed fake TOTP secret (`SMOKE_STAFF` in `seed.mjs`, encrypted with the public fake `TOTP_KEY` of the env file, which production refuses). The account rows are inserted by the compose database superuser (the login `db-setup` uses; the app and the migrator have no INSERT right on `core.accounts`), the password hash comes from the api's own `Passwords` class, and the second factor is enrolled by the migrator login through `core.staff_totp_enrol`, the definer behind `staff:totp enrol` (the admin first with no `--by`, the others by the admin). `staff:totp enrol` itself makes a random secret, so the seed calls the definer with the known one. No API route, no change to the sign-in. The seed (customer and staff) refuses unless the env file's `SITE_URL` is a localhost origin and its `COMPOSE_PROFILES` includes `setup` (the staging example has neither), and it refuses `APP_ENV=production` in the file, a running api with `NODE_ENV=production`, and any api address that is not local. The smoke admin is enrolled with no `--by` (the first-setup exception), which the database refuses once another admin is enrolled: on a database where an admin was enrolled by hand the seed stops with a short error, so the smoke stack stays on its own fresh database (the agent is enrolled `--by` the smoke admin). it needs `pnpm install` (it loads `apps/api/src/auth/password.ts` and `totp.ts`) and prints the staff ids and e-mails, never the secret.
 - `smoke/totp.mjs` is a small RFC 6238 helper: the smoke test computes the code the authenticator app would show for that secret.
-- `smoke/smoke.env` is `.env.example` plus the values that put the web on the real API behind Caddy (`API_DOMAINS`, `SITE_URL=https://localhost:18443`, `ALLOWED_ORIGINS` with Caddy's three origins, `WAF_ENGINE=On`). One file, because the seed and the helper take one env file.
+- `smoke/smoke.env` is `.env.example` plus the values that put the web on the real API behind Caddy (`API_DOMAINS`, `SITE_URL=https://localhost:18443`, `ALLOWED_ORIGINS` with Caddy's three origins and the VPN name of `vpn-net.test.sh`, `WAF_ENGINE=On`). One file, because the seed and the helper take one env file.
 - `smoke/smoke-helpers.test.sh` tests the helper with a stub docker, `seed.mjs` with a stub api and a stub `psql` (`seed.test.mjs`, also `totp.mjs` against the RFC 6238 values and, where `apps/api` loads, against the api's own TOTP code) and that `smoke.env` agrees with `.env.example` (CI runs it).
 
 ### Smoke tests (full stack, #183)
@@ -110,7 +110,7 @@ Caddy is the only service with public ports (80 and 443). Every other port is on
 
 **Back office on the VPN** (ZC3): `compose.vpn.yaml`, added by `deploy.sh` when `staging.env` sets `VPN_ADDRESS` and `VPN_SUBNET`, publishes the same back office on the WireGuard address too, on the same port. That site answers `VPN_SUBNET` only (403 for any other source; the image refuses to start with a wider range). Set-up and devices: `infra/servers/README.md`.
 
-**`X-Gofast-Door`**: Caddy writes on every request which way it came in, `public`, `vpn` or `tunnel`, over whatever the client sent. With `STAFF_ACCESS=backoffice` (staging and the smoke job; `any` on the laptop) the api and ws refuse staff on `public`.
+**`X-Gofast-Door`**: Caddy writes on every request which way it came in, `public`, `vpn` or `tunnel`, over whatever the client sent. With `STAFF_ACCESS=backoffice` (staging and the smoke job; `any` on the laptop) the api and ws refuse staff on `public`. Each host also writes for itself only (SEC5): a write that carries the session cookie or opens a session, and the live channel, need an `Origin` that is in `ALLOWED_ORIGINS` and is the address the request was sent to. A customer's or driver's session cannot write on `vpn` or `tunnel`.
 
 **`STAGING_DRIVER_APP`** (staging only, `closed` by default): the Android driver app cannot send the `basic_auth` password, because its session token uses the same `Authorization` header. With `open`, on the driver host only, the app's own calls pass without it (its token on the driver routes, the four calls of the first launch and PIN, its error report, its live channel); everything else, and any browser, still gets the password (`Caddyfile`, `wall_open`). See `infra/servers/README.md`.
 
@@ -123,7 +123,7 @@ On the driver and back-office hosts: `/v1/live` goes to `ws:4001`, `/v1/*` to `a
 | Path | Goes to |
 |---|---|
 | `/v1/*` | `api:4000` (Next never forwards `/v1`); with two api copies (`--scale api=2`) the calls take turns, and a call that cannot connect to a copy goes to the next (T59) |
-| `/ws/*` | `ws:4001`, the `/ws` prefix removed: `/ws/health` reaches `/health` on the ws process. The WebSocket path for clients is `/ws/` |
+| `/ws/*` | `ws:4001`, the `/ws` prefix removed: `/ws/health` is 404 (SEC5): the health of the ws process is read inside the stack only. The WebSocket path for clients is `/ws/` |
 | `/stats/matomo.js`, `/stats/matomo.php` | `matomo:80`, the `/stats` prefix removed (FE-09, only with `compose.analytics.yaml`; otherwise 502) |
 | everything else under `/stats` | 404 (the Matomo admin is never public) |
 | `/tiles/tunisia.pmtiles` | the street map file in `TILES_DIR` (default `infra/compose/tiles`, empty: 404 and no map; see `infra/data/tiles/README.md`); readable cross-origin (CORS, `Range` preflight) for the Android client app |
@@ -131,7 +131,9 @@ On the driver and back-office hosts: `/v1/live` goes to `ws:4001`, `/v1/*` to `a
 
 The address search (CMD-02) is not behind Caddy: the service `search` (profile `search`, off by default) is asked by the api only. Its data is in `SEARCH_DIR` (default `infra/compose/search`); see `infra/data/search/README.md`.
 
-Web pages carry their own security headers (`apps/web/next.config.ts`): an enforced `Content-Security-Policy`, `X-Content-Type-Options`, `Referrer-Policy` and `X-Frame-Options`. Caddy sets the first two with the same values, so a hit on the web port (13000) and a hit through Caddy answer alike; Caddy does not set the CSP (the policy follows the app's scripts, so it lives with the app).
+An answer whose app sent no `Content-Security-Policy` gets Caddy's, which loads nothing (SEC5); a file that runs as a worker takes the policy of its own answer, so the web and back-office apps give `/_next/static` one. A method that is not GET, HEAD, POST, PUT, PATCH, DELETE or OPTIONS is 405 at Caddy.
+
+Web pages carry their own security headers (`apps/web/next.config.ts`): an enforced `Content-Security-Policy`, `X-Content-Type-Options`, `Referrer-Policy` and `X-Frame-Options`. Caddy sets the first two with the same values, so a hit on the web port (13000) and a hit through Caddy answer alike; the page policy follows the app's scripts, so it lives with the app, and Caddy leaves it as it is.
 
 Caddy replaces `X-Forwarded-For` and `X-Real-IP` with the real client address (`header_up ... {remote_host}`) and drops client values, removes `Server`, and adds HSTS on staging and production. The api counts sign-ins per IP, so a forged `X-Forwarded-For` must not change the counted address: `check.sh` proves it with the per-IP limit.
 
@@ -161,7 +163,7 @@ Caddy is built with the `coraza-caddy` module (`infra/docker/caddy.Dockerfile`: 
 
 ```
 docker compose -f compose.yaml -f compose.staging.yaml --env-file <staging env file> up -d --build --wait
-./check.sh staging                  # 95 checks (laptop: 106)
+./check.sh staging                  # 97 checks (laptop: 106)
 ```
 
 - `STAGING_DOMAIN` sets the site address, automatic HTTPS. `STAGING_USER` and `STAGING_PASSWORD_HASH` (bcrypt, from `caddy hash-password`) protect **every** route of the website and driver hosts with `basic_auth`: `/fr`, `/v1/*`, `/ws/*` and `robots.txt`. The hash lives in the server's env file, never in git.

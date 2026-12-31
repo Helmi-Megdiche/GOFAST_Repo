@@ -383,7 +383,11 @@ export class AuthService {
     return this.liveTeamInvitations(await this.teamJoinPhone(body, ctx));
   }
 
-  /** The person's own yes: only here is the account made, in the company and with the role of the invitation. */
+  /**
+   * The person's own yes: only here is the account made, in the company and with the role of the invitation. The password is compared with
+   * the e-mail of the invitation once the account carries it, in the same transaction (SEC4): a refusal leaves no account, and the proof,
+   * spent last, still serves.
+   */
   async acceptTeamInvitation(
     body: components["schemas"]["TeamInvitationAccept"],
     ctx: Ctx,
@@ -392,21 +396,25 @@ export class AuthService {
     const phone = await this.teamJoinPhone(body, ctx);
     const live = await this.liveTeamInvitations(phone);
     if (!live.some((i) => i.id === body.invitation_id)) throw new ApiError("NOT_FOUND");
-    if (!(await this.d.checks.consume(body.phone_check_id, phone, "teamJoin")))
-      throw new ApiError("RULE_REFUSED", [{ name: "phone_check_id", reason: "invalid" }]);
     const hash = await this.d.passwords.hash(body.password);
     let accountId: string | null;
     try {
-      accountId = (
-        (
-          await this.d.db.withNoActor((tx) =>
-            tx.execute(
-              sql`select core.accept_team_invitation(${body.invitation_id}::uuid, ${phone}, ${hash}, ${body.locale},
-                    ${this.now().toISOString()}::timestamptz) as id`,
-            ),
+      accountId = await this.d.db.withNoActor(async (tx) => {
+        const { id } = (
+          await tx.execute(
+            sql`select core.accept_team_invitation(${body.invitation_id}::uuid, ${phone}, ${hash}, ${body.locale},
+                  ${this.now().toISOString()}::timestamptz) as id`,
           )
-        ).rows[0] as { id: string | null }
-      ).id;
+        ).rows[0] as { id: string | null };
+        if (!id) return null;
+        const { email } = (
+          await tx.execute(sql`select email from core.login_account(${phone}, null)`)
+        ).rows[0] as { email: string | null };
+        this.checkPassword(body.password, "password", { email });
+        if (!(await this.d.checks.consume(body.phone_check_id, phone, "teamJoin")))
+          throw new ApiError("RULE_REFUSED", [{ name: "phone_check_id", reason: "invalid" }]);
+        return id;
+      });
     } catch (error) {
       throw this.duplicate(error);
     }

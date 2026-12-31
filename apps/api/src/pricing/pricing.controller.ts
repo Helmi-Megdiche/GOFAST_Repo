@@ -11,7 +11,7 @@ import {
   Req,
 } from "@nestjs/common";
 import type { FastifyRequest } from "fastify";
-import { type StaffAccess, staffRefused } from "../http/door.ts";
+import { customerRefused, type StaffAccess, staffRefused } from "../http/door.ts";
 import { Operation } from "../http/operation.ts";
 import { SessionResolver } from "../http/session.ts";
 import { STAFF_ACCESS } from "../http/tokens.ts";
@@ -50,8 +50,13 @@ export class PricingController {
         bearer: null,
         accepts: [],
       });
-      // T60: staff at the wrong door are priced and counted as a visitor.
-      if (!actor || staffRefused(this.staffAccess, actor.role, req.headers)) return ctx;
+      // T60, SEC5: a session at the wrong door is priced and counted as a visitor.
+      if (
+        !actor ||
+        staffRefused(this.staffAccess, actor.role, req.headers) ||
+        customerRefused(actor.role, req.headers)
+      )
+        return ctx;
       return { ...ctx, accountId: actor.accountId, actor };
     } catch {
       return ctx;

@@ -1,7 +1,8 @@
+import { readdirSync } from "node:fs";
 import path from "node:path";
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
-import { buildCsp } from "./src/csp";
+import { buildCsp, PUSH_WORKER_CSP, WORKER_CSP } from "./src/csp";
 
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
@@ -27,6 +28,35 @@ const csp = buildCsp({
   googleClientId: process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID,
 });
 
+/**
+ * SEC5: the files this app serves, by their exact name: public/ and the routes that answer with a file. Every other address is a page,
+ * also one with a dot (a link copied with the full stop after it) and the 404 of a file that does not exist.
+ */
+const FILES = [
+  ...readdirSync(path.resolve(import.meta.dirname, "public"), {
+    recursive: true,
+    withFileTypes: true,
+  })
+    .filter((entry) => entry.isFile())
+    .map((entry) =>
+      path
+        .relative(
+          path.resolve(import.meta.dirname, "public"),
+          path.join(entry.parentPath, entry.name),
+        )
+        .split(path.sep)
+        .join("/"),
+    ),
+  "robots.txt",
+  "sitemap.xml",
+  "downloads/apex-delivery-woocommerce.zip",
+  "fr/manifest.webmanifest",
+  "ar/manifest.webmanifest",
+  "en/manifest.webmanifest",
+]
+  .map((name) => name.replace(/[^A-Za-z0-9/_-]/g, "\\$&"))
+  .join("|");
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
@@ -40,15 +70,16 @@ const nextConfig: NextConfig = {
     const origin = process.env.API_ORIGIN?.replace(/\/+$/, "");
     return origin ? [{ source: "/v1/:path*", destination: origin + "/v1/:path*" }] : [];
   },
-  // Security headers on pages (GH-162). Not on /v1 (the API sets its own with Helmet), /_next nor
-  // files with an extension (logos, PDFs). Caddy sets nosniff, and Referrer-Policy only when the app set
+  // Security headers on pages (GH-162). Not on /v1 (the API sets its own with Helmet), Next's
+  // own files nor ours (FILES: logos, PDFs), which get Caddy's: a policy that loads nothing (SEC5). Caddy sets nosniff, and Referrer-Policy only when the app set
   // none (`?Referrer-Policy` in infra/compose/Caddyfile), so the app's value wins (the recipient link
   // needs no-referrer); a direct hit on the web port answers alike.
   async headers() {
     return [
       {
+        // Next compares a source without regard to case, but serves a file by its exact name: `-i`, so /ROBOTS.TXT is a page.
         // Not the Shopify page (PRO-08), which proxy.ts gives its own: it is shown in a frame.
-        source: "/((?!v1/|_next/|shopify$|(?:fr|ar|en)/shopify$|.*\\..*).*)",
+        source: `/((?!(?-i:v1/|_next/(?:static/|image$)|shopify$|(?:fr|ar|en)/shopify$|(?:${FILES})$)).*)`,
         headers: [
           { key: "Content-Security-Policy", value: csp },
           { key: "X-Content-Type-Options", value: "nosniff" },
@@ -56,11 +87,17 @@ const nextConfig: NextConfig = {
           { key: "X-Frame-Options", value: "DENY" },
         ],
       },
+      // SEC5: a worker takes the policy of its own file.
+      {
+        source: "/_next/static/:path*",
+        headers: [{ key: "Content-Security-Policy", value: WORKER_CSP }],
+      },
       // IP02: the push worker is asked for again at each check, never kept.
       {
         source: "/sw.js",
         headers: [
           { key: "Cache-Control", value: "no-cache" },
+          { key: "Content-Security-Policy", value: PUSH_WORKER_CSP },
           { key: "X-Content-Type-Options", value: "nosniff" },
         ],
       },
