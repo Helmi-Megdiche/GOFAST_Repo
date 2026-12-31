@@ -6,7 +6,7 @@ import { Button, Card, Icon } from "@fastgo/ui";
 import { Link } from "@/i18n/navigation";
 
 /** Built with the site (app/downloads), so a plain link: no language prefix. */
-const PLUGIN_URL = "/downloads/gofast-woocommerce.zip";
+const PLUGIN_URL = "/downloads/apex-delivery-woocommerce.zip";
 
 const KNOW = ["changes", "refused", "addresses", "currency"] as const;
 

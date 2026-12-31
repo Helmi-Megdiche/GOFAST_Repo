@@ -1,6 +1,6 @@
 # GOFAST for WooCommerce (PRO-08)
 
-`plugin/` is the WordPress plugin. `src/zip.ts` packs it for `GET /downloads/gofast-woocommerce.zip`: it writes the address of the site in the
+`plugin/` is the WordPress plugin. `src/zip.ts` packs it for `GET /downloads/apex-delivery-woocommerce.zip`: it writes the address of the site in the
 main file and the French and Arabic texts from `packages/i18n` (`woocommercePlugin`, keyed by the English text in the PHP).
 
 How it works:
