@@ -2360,7 +2360,8 @@
     "recurring": {
       "priceChanged": "__BRAND_SHORT__: the price or fees of your recurring order of {date} changed. No order is placed without your yes: {url}",
       "notPlaced": "__BRAND_SHORT__: your recurring order of {date} could not be placed. See: {url}"
-    }
+    },
+    "orderCreated": "__BRAND_SHORT__: order {tracking_number} is registered. Track it: {link}"
   },
   "apiEmail": {
     "campaignOptOut": "Stop receiving our offers: {link}",

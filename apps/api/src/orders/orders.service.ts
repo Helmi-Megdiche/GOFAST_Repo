@@ -343,6 +343,8 @@ export type ListQuery = {
   weight_price?: "pending";
   /** R503 (P01): only the orders with a parcel whose delivery failed and waits for a decision. */
   parcel_status?: "delivery_failed";
+  /** SUI-02: with `status`, also the orders with a failed parcel. */
+  includeDeliveryFailed?: boolean;
   /** QA5 (PRO-07): the partner list only, the shop's own order number, exactly. */
   reference?: string;
   cursor?: string;

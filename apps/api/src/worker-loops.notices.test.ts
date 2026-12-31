@@ -9,6 +9,7 @@ const jobs = vi.hoisted(() => ({
   whatsapp: vi.fn(),
   tracking: vi.fn(),
   slot: vi.fn(),
+  order: vi.fn(),
   weight: vi.fn(),
   recipient: vi.fn(),
 }));
@@ -19,6 +20,7 @@ vi.mock("./orders/slot-sms.ts", () => ({
   runSlotSms: jobs.slot,
   runPurgeRecipientPositions: vi.fn(),
 }));
+vi.mock("./orders/order-sms.ts", () => ({ runOrderSms: jobs.order }));
 vi.mock("./dispatch/weight-sms.ts", () => ({ runWeightSms: jobs.weight }));
 vi.mock("./orders/recipient-sms.ts", () => ({ runRecipientSms: jobs.recipient }));
 
@@ -65,6 +67,7 @@ describe("SUI-07: the loops of the notices", () => {
     expect(jobs.slot.mock.calls[0]?.[4]).toBe(true);
     expect(jobs.recipient.mock.calls[0]?.[5]).toBe(true);
     expect(jobs.weight).toHaveBeenCalled();
+    expect(jobs.order).toHaveBeenCalled();
   });
 
   it("SUI-07: without WhatsApp, the SMS jobs run as before", async () => {

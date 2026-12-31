@@ -2360,7 +2360,8 @@
     "recurring": {
       "priceChanged": "__BRAND_SHORT__: تغيّر سعر أو رسوم طلبك المتكرر ليوم {date}. لن يتم تسجيل أي طلب دون موافقتك: {url}",
       "notPlaced": "__BRAND_SHORT__: تعذّر تسجيل طلبك المتكرر ليوم {date}. التفاصيل: {url}"
-    }
+    },
+    "orderCreated": "__BRAND_SHORT__: تم تسجيل طلبك {tracking_number}. تابعه: {link}"
   },
   "apiEmail": {
     "campaignOptOut": "للتوقف عن تلقي عروضنا: {link}",

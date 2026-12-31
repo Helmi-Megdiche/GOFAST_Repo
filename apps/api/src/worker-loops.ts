@@ -62,6 +62,7 @@ import {
 import { runRecurringSms } from "./orders/recurring-sms.ts";
 import { runWeightSms } from "./dispatch/weight-sms.ts";
 import { runPurgeRecipientPositions, runSlotSms } from "./orders/slot-sms.ts";
+import { runOrderSms } from "./orders/order-sms.ts";
 import { runTrackingSms } from "./orders/tracking-sms.ts";
 import { purgeExpiredQuotes, QUOTE_PURGE_EVERY_MS } from "./pricing/quote-purge.ts";
 import { runStaffInvitationEmails } from "./users/invitation-email.ts";
@@ -258,6 +259,10 @@ export function startWorkerLoops(
         deps.publicWebUrl
           ? runTrackingSms(db, deps.sender, deps.publicWebUrl, undefined, undefined, after)
           : undefined,
+      )
+      // CMD-06: the sender's confirmation of the order
+      .then(() =>
+        deps.publicWebUrl ? runOrderSms(db, deps.sender, deps.publicWebUrl) : undefined,
       )
       // SUI-03 (T12): the sender hears which window the recipient picked
       .then(() => runSlotSms(db, deps.sender, undefined, undefined, after))

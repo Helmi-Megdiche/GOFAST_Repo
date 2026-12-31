@@ -2360,7 +2360,8 @@
     "recurring": {
       "priceChanged": "__BRAND_SHORT__ : le prix ou les frais de votre commande récurrente du {date} ont changé. Aucune commande n'est passée sans votre accord : {url}",
       "notPlaced": "__BRAND_SHORT__ : votre commande récurrente du {date} n'a pas pu être passée. Voir : {url}"
-    }
+    },
+    "orderCreated": "__BRAND_SHORT__ : commande {tracking_number} enregistrée. Suivez-la : {link}"
   },
   "apiEmail": {
     "campaignOptOut": "Ne plus recevoir nos offres : {link}",

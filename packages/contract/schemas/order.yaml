@@ -444,15 +444,11 @@ OrderStaff:
       oneOf: [{ $ref: "#/OrderStaffMission" }, { type: "null" }]
     hold_reasons:
       description: >-
-        Why the system left the order to an agent instead of confirming it (R209, BO-05), as found at the creation of the order:
-        `latePayment` (an overdue invoice or an unpaid return fee) and `repeatedRefusals` (recipients refused several of the customer's
-        orders recently). Empty when there is none. No amount. Only for the roles that confirm an order (DR05: Agent, Opérations, Admin);
-        always empty for the other staff roles.
+        Why the system left the order to an agent instead of confirming it (R209, BO-05), as found at the creation of the order.
+        Empty when there is none, and once the order is no longer `received`. No amount. Only for the roles that confirm an order (DR05:
+        Agent, Opérations, Admin); always empty for the other staff roles.
       x-cahier: addition
-      type: array
-      items:
-        type: string
-        enum: [latePayment, repeatedRefusals]
+      $ref: "#/OrderHoldReasons"
     recurring_order:
       description: >-
         CMD-11, BO-10. The recurring order this order was placed by (by itself, or after the customer's yes to a day), with the customer
@@ -460,6 +456,29 @@ OrderStaff:
         valid.
       x-cahier: addition
       oneOf: [{ $ref: "#/OrderStaffRecurring" }, { type: "null" }]
+OrderHoldReasons:
+  description: >-
+    `latePayment` (an overdue invoice or an unpaid return fee), `repeatedRefusals` (recipients refused several of the customer's orders
+    recently), `phoneUnverified` (the customer's phone was not verified before this order), `addressUnpinned` (an address had no map
+    pin), `amountAboveLimit` (the total is above `auto_confirm_max_millimes`), `autoConfirmOff` (that setting is empty) and
+    `priceMissing` (a line of the price has no amount). An order created before this list kept only the first two.
+  x-cahier: addition
+  type: array
+  items:
+    type: string
+    enum: [latePayment, repeatedRefusals, phoneUnverified, addressUnpinned, amountAboveLimit, autoConfirmOff, priceMissing]
+OrderStaffSummary:
+  type: object
+  x-cahier: addition
+  required: [driver_name, hold_reasons]
+  additionalProperties: false
+  properties:
+    driver_name:
+      description: The driver of the active pickup or delivery mission; null when there is none.
+      type: [string, "null"]
+    hold_reasons:
+      description: The same values as `OrderStaff.hold_reasons`, under the same rule of roles; empty unless the order is `received`.
+      $ref: "#/OrderHoldReasons"
 OrderStaffRecurring:
   type: object
   x-cahier: addition
@@ -591,6 +610,17 @@ OrderFields:
       type: boolean
       description: The sender declared the parcels fragile.
       x-cahier: addition
+    delivery_failed:
+      description: >-
+        SUI-02. True while at least one parcel of the order is `delivery_failed`. The API always sends it; it stays out of `required` so
+        that older answers remain valid.
+      x-cahier: addition
+      type: boolean
+    staff_summary:
+      description: >-
+        BO-03, BO-05, R209. For staff only, in the list (`listOrders`): the driver and why the order waits. Absent for a customer or merchant.
+      x-cahier: addition
+      $ref: "#/OrderStaffSummary"
     staff:
       description: >-
         BO-03. Null for a customer or merchant; for staff, the channel, the driver and the active mission. Detail only (`getOrder`),

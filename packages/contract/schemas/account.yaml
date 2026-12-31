@@ -311,6 +311,12 @@ SavedAddress:
       oneOf:
         - $ref: "common.yaml#/Pin"
         - type: "null"
+    zone_id:
+      description: >-
+        CMD-02. The délégation of the address; null when none is known. The API always sends it; it stays out of `required` so that older
+        answers remain valid.
+      x-cahier: addition
+      oneOf: [{ $ref: "common.yaml#/ResourceId" }, { type: "null" }]
 SavedAddressInput:
   type: object
   required: [label, text]
@@ -326,6 +332,12 @@ SavedAddressInput:
       oneOf:
         - $ref: "common.yaml#/Pin"
         - type: "null"
+    zone_id:
+      description: >-
+        CMD-02. An active délégation, else 422 `outOfZone` on `zone_id`; null removes it. When omitted, the stored one is kept if the
+        address text (`text`, trimmed) is unchanged, else it is found from the map pin when the API can, else it is null.
+      x-cahier: addition
+      oneOf: [{ $ref: "common.yaml#/ResourceId" }, { type: "null" }]
 SavedRecipient:
   type: object
   required: [id, name, phone, address, landmark, locale, pin]
@@ -344,6 +356,12 @@ SavedRecipient:
       oneOf:
         - $ref: "common.yaml#/Pin"
         - type: "null"
+    zone_id:
+      description: >-
+        CMD-02. The délégation of the address; null when none is known. The API always sends it; it stays out of `required` so that older
+        answers remain valid.
+      x-cahier: addition
+      oneOf: [{ $ref: "common.yaml#/ResourceId" }, { type: "null" }]
 SavedRecipientInput:
   type: object
   required: [name, phone, address]
@@ -361,6 +379,12 @@ SavedRecipientInput:
       oneOf:
         - $ref: "common.yaml#/Pin"
         - type: "null"
+    zone_id:
+      description: >-
+        CMD-02. An active délégation, else 422 `outOfZone` on `zone_id`; null removes it. When omitted, the stored one is kept if the
+        address text (`address`, trimmed) is unchanged, else it is found from the map pin when the API can, else it is null.
+      x-cahier: addition
+      oneOf: [{ $ref: "common.yaml#/ResourceId" }, { type: "null" }]
 ReturnBalance:
   type: object
   description: R605 (GH-182), ESP-03. What the signed-in private customer owes; the return fees are part of the amount due.
