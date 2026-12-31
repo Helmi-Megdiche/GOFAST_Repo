@@ -321,6 +321,64 @@ describe("SEC3 BO-04: the phone orders of staff", () => {
   });
 });
 
+describe("SEC3 PRO-01: a person who joins a company by invitation", () => {
+  it("SEC3 PRO-01 R104: an invitation counts for nothing; once accepted, the orders fall under the company's caps, not under those of a new person", async () => {
+    const admin = await merchant();
+    const phone = newPhone();
+    const ok = (r: Res, status: number) => {
+      expect(r.statusCode, r.body).toBe(status);
+      return r.json();
+    };
+    const invited = ok(
+      await call(admin, "POST", "/v1/me/team", { name: "Invite Fictif", phone, role: "user" }),
+      201,
+    );
+    await many(waitingOrders - 1, () => placed(admin, { waits: true }));
+    ok(await call(null, "POST", "/v1/phone-checks", { phone, purpose: "teamJoin" }), 202);
+    const { code } = (
+      await q(
+        "select payload from core.outbox where topic = 'sms.code' and payload ->> 'phone' = $1",
+        [phone],
+      )
+    ).rows[0].payload;
+    const proof = ok(
+      await call(null, "POST", "/v1/phone-checks/verify", { phone, purpose: "teamJoin", code }),
+      200,
+    );
+    ok(
+      await call(null, "POST", "/v1/team-invitations/accept", {
+        invitation_id: invited.account_id,
+        phone,
+        phone_check_id: proof.phone_check_id,
+        password: "fake-password-2026",
+        locale: "fr",
+        terms_accepted: true,
+      }),
+      201,
+    );
+    const { id, v } = (
+      await q(
+        "select id, extract(epoch from sessions_valid_from)::text as v from core.accounts where phone_e164 = $1",
+        [phone],
+      )
+    ).rows[0];
+    const joined: Who = {
+      id,
+      phone,
+      company: admin.company,
+      cookie: await new SessionStore(redis).create(id, false, v),
+    };
+    expect(problem(await place(joined, { cod: 5000 }))).toEqual(NO_COD);
+    // the last place of the company, then none for either
+    await placed(joined, { waits: true });
+    expect(problem(await place(joined, { waits: true }))).toEqual(UNCONFIRMED);
+    expect(problem(await place(admin, { waits: true }))).toEqual(UNCONFIRMED);
+    expect(await ordersOf(admin)).toBe(waitingOrders);
+    await approve(admin);
+    await placed(joined, { waits: true, cod: 5000 });
+  });
+});
+
 describe("SEC3 PRO-02: the file import", () => {
   const HEADER = "Nom;Téléphone;Adresse;Ville;Contenu;Poids_kg;Cod_tnd;Repère;Instructions";
   const line = (phone: string, cod = "") =>
