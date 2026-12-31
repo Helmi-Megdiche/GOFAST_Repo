@@ -2,7 +2,7 @@
 
 import { useId, useRef } from "react";
 import { useTranslations } from "next-intl";
-import { ATTACHMENT_TYPES } from "@fastgo/domain";
+import { ATTACHMENT_TYPES, MAX_DRIVER_APPLICATION_BYTES } from "@fastgo/domain";
 import { Button, cn, Icon } from "@fastgo/ui";
 import { useFileSize } from "@/components/account/file-size";
 import type { DriverDocumentCode } from "@/lib/data/driver";
@@ -61,6 +61,10 @@ export function PaperCard({
         if (state.reason === "infected") return t("errors.infected");
         return message(state.reason === "tooLarge" ? "attachmentTooLarge" : "attachmentBadType");
       case "failed": {
+        if (state.reason === "tooManyUploads")
+          return t("errors.tooManyUploads", {
+            size: MAX_DRIVER_APPLICATION_BYTES / (1024 * 1024),
+          });
         if (state.reason !== "wait") return t(`errors.${state.reason}`);
         const seconds = state.retryAfterSeconds;
         return seconds === null

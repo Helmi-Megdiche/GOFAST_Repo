@@ -22,7 +22,7 @@ import { MemoryFileStore } from "../files/file-store.ts";
 import { SAMPLES } from "../files/samples.ts";
 import { EICAR, FakeScanner } from "../files/scan.ts";
 import { bundledSpecPath } from "../http/spec.ts";
-import { runProofFileErasure } from "../orders/proof-erasure.ts";
+import { runDriverApplicationErasure, runProofFileErasure } from "../orders/proof-erasure.ts";
 import { mergeOptions } from "../pricing/wiring.ts";
 import { PROVISIONAL } from "../provisional.ts";
 import { loseCommitAnswer } from "./flaky-store.ts";
@@ -282,6 +282,9 @@ describe("the lists agree", () => {
     );
     expect(src).toContain(
       `v_app.stored_uploads >= ${PROVISIONAL.driverApplicationMaxStoredUploads}`,
+    );
+    expect(src).toContain(
+      `v_app.stored_bytes + coalesce(p_size, 0) > ${PROVISIONAL.driverApplicationMaxStoredBytes}`,
     );
   });
 });
@@ -652,6 +655,70 @@ describe("the files", () => {
   });
 });
 
+// SEC8: one file per paper, 25 MB in all for one application, replaced files included.
+describe("SEC8 what one application may store", () => {
+  const FULL = 5 * 1024 * 1024;
+  const KINDS = DRIVER_APPLICATION_KINDS;
+  const tooMany = [422, "RULE_REFUSED", field("file", "tooManyUploads")];
+  const row = (token: string) =>
+    one(
+      `select a.stored_uploads, a.stored_bytes::int as bytes,
+              (select count(*)::int from core.driver_application_files f where f.application_id = a.id) as files
+         from core.driver_applications a where token_hash = $1`,
+      [createHash("sha256").update(token).digest("hex")],
+    );
+
+  it("SEC8 FE-05: a paper sent again replaces the file of its kind: one file each", async () => {
+    const token = await startToken();
+    for (const [kind, size] of [
+      ["cin", 2_000],
+      ["cin", 2_500],
+      ["licence", 3_000],
+    ] as const)
+      expect((await upload(token, kind, [png(size)])).statusCode).toBe(201);
+    expect(await row(token)).toEqual({ stored_uploads: 3, bytes: 7_500, files: 2 });
+  });
+
+  it("SEC8 FE-05: exactly 25 MB is taken; one byte more is refused before the scan and stores nothing", async () => {
+    const token = await startToken();
+    for (const kind of KINDS.slice(0, 4))
+      expect((await upload(token, kind, [png(FULL)])).statusCode, kind).toBe(201);
+    expect((await upload(token, KINDS[4]!, [png(FULL - 2_000)])).statusCode).toBe(201);
+    const before = files.objects.size;
+    const scan = vi.spyOn(scanner, "scan");
+    try {
+      expect(errorOf(await upload(token, KINDS[5]!, [png(2_001)]))).toEqual(tooMany);
+      expect(scan).not.toHaveBeenCalled();
+    } finally {
+      scan.mockRestore();
+    }
+    expect(files.objects.size).toBe(before);
+    expect((await upload(token, KINDS[5]!, [png(2_000)])).statusCode).toBe(201);
+    expect(await row(token)).toEqual({ stored_uploads: 6, bytes: 25 * 1024 * 1024, files: 6 });
+    // The six papers are there: it can still be sent.
+    expect((await send(token, { phone: phone() })).statusCode).toBe(201);
+  });
+
+  it("SEC8 FE-05: replaced files count, and another application starts from zero", async () => {
+    const token = await startToken();
+    for (let i = 0; i < 5; i += 1)
+      expect((await upload(token, "cin", [png(FULL)])).statusCode, `upload ${i}`).toBe(201);
+    expect(errorOf(await upload(token, "cin", [png()]))).toEqual(tooMany);
+    expect((await row(token)).files).toBe(1);
+    expect((await upload(await startToken(), "cin", [png()])).statusCode).toBe(201);
+  });
+
+  it("SEC8 FE-05: two uploads at once cannot pass the limit together", async () => {
+    const token = await startToken();
+    for (const kind of KINDS.slice(0, 4)) await upload(token, kind, [png(FULL)]);
+    const both = await Promise.all(
+      [KINDS[4]!, KINDS[5]!].map((kind) => upload(token, kind, [png(FULL)])),
+    );
+    expect(both.map((r) => r.statusCode).sort()).toEqual([201, 422]);
+    expect(await row(token)).toEqual({ stored_uploads: 5, bytes: 25 * 1024 * 1024, files: 5 });
+  });
+});
+
 // #502: the last upload RECEIVED wins, however long the scan of an earlier one takes.
 describe("#502: two uploads of one kind", () => {
   /** Holds the scan of exactly these bytes until `release()`; `reached` resolves when the scan has begun. */
@@ -844,10 +911,11 @@ describe("captcha, limits and expiry", () => {
     expect(errorOf(await start(undefined, once))).toEqual(refused);
   });
 
-  it("FE-05: 10 starts and 30 sends an hour per IP, and a limited start does not spend the captcha", async () => {
+  it("SEC8 FE-05: 5 starts in 24 hours and 30 sends an hour per IP, and a limited start does not spend the captcha", async () => {
     const ip = "10.3.0.1";
     for (let i = 0; i < PROVISIONAL.driverApplicationStartsPerIp.limit; i += 1)
       expect((await start(ip)).statusCode).toBe(201);
+    expect(PROVISIONAL.driverApplicationStartsPerIp).toEqual({ limit: 5, windowMs: 86_400_000 });
     const kept = answer();
     const over = await start(ip, kept);
     expect(over.statusCode).toBe(429);
@@ -859,9 +927,10 @@ describe("captcha, limits and expiry", () => {
     expect((await send("unknown-token", {}, sendIp)).statusCode).toBe(429);
   });
 
-  it("FE-05: the token ends 24 hours after the start, for a document and for the sending", async () => {
+  it("SEC8 FE-05: the token ends 2 hours after the start, for a document and for the sending", async () => {
     const token = await filled();
     const started = clock.now;
+    expect(UPLOAD_TOKEN_MS).toBe(2 * 60 * 60_000);
     clock.now = started + UPLOAD_TOKEN_MS - 60_000;
     expect((await upload(token, "cin")).statusCode).toBe(201);
     clock.now = started + UPLOAD_TOKEN_MS;
@@ -870,6 +939,21 @@ describe("captcha, limits and expiry", () => {
     expect(errorOf(await send(token))).toEqual(gone);
     expect(errorOf(await upload("no-such-token", "cin"))).toEqual(gone);
     expect(errorOf(await send("no-such-token"))).toEqual(gone);
+  });
+
+  it("SEC8 FE-05: a name is stored clean, and one with nothing left is refused", async () => {
+    const token = await filled();
+    expect((await send(token, { full_name: "\u202e\u200f" })).statusCode).toBe(400);
+    const r = await send(token, {
+      full_name: `\u202eأَمَل Té${"\u0301".repeat(9)}st`,
+      phone: phone(),
+    });
+    expect(r.statusCode, r.body).toBe(201);
+    const { full_name } = await one(
+      "select full_name from core.driver_applications where reference = $1",
+      [r.json().reference],
+    );
+    expect(full_name).toBe(`أَمَل Té${"\u0301".repeat(4)}st`);
   });
 
   it("FE-05: a blank or NUL name is refused before anything", async () => {
@@ -1223,7 +1307,7 @@ describe("erasure and privacy", () => {
     expect((await accept(staff, accepted.id)).statusCode).toBe(200);
 
     const cases = [
-      [draft, "started_at", "23 hours 59 minutes", "24 hours 1 minute"],
+      [draft, "started_at", "1 hour 59 minutes", "2 hours 1 minute"],
       [refused.id, "decided_at", "29 days 23 hours", "30 days 1 hour"],
       [received.id, "submitted_at", "89 days 23 hours", "90 days 1 hour"],
     ] as const;
@@ -1279,6 +1363,28 @@ describe("erasure and privacy", () => {
     // The scan sees what is there (RV-12).
     expect(await found("Voisin Test")).toContain("core.driver_applications.full_name");
   }, 120_000);
+
+  it("SEC8 BO-11: the frequent pass erases a draft of 2 hours with its files and the replaced ones, and nothing sent", async () => {
+    const token = await filled(["cin", "licence"]);
+    const id = await draftOf(token);
+    const [replaced] = await keysOf(id);
+    const kept = await sent();
+    const keptKeys = await keysOf(kept.id);
+    await upload(token, "cin", [png(2_400)]);
+    await upload(token, "licence", [png(2_400)]);
+    await runDriverApplicationErasure(workerDb, files);
+    expect(await exists(id)).toBe(true);
+    // A replaced file does not wait for the daily pass either.
+    expect(files.objects.has(replaced!)).toBe(false);
+    const keys = await keysOf(id);
+    expect(keys.every((k) => files.objects.has(k))).toBe(true);
+    await age(id, "started_at", "2 hours 1 minute");
+    await runDriverApplicationErasure(workerDb, files);
+    expect(await exists(id)).toBe(false);
+    expect(keys.filter((k) => files.objects.has(k))).toEqual([]);
+    expect(await exists(kept.id)).toBe(true);
+    expect(keptKeys.every((k) => files.objects.has(k))).toBe(true);
+  });
 
   it("BO-11: no name, phone, token, reason or IP reaches a log", async () => {
     const spies = (["log", "warn", "error", "debug", "verbose"] as const).map((level) =>

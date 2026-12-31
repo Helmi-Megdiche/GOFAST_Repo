@@ -32,7 +32,7 @@ post:
     400; 429 (30 an hour per IP, PROVISIONAL); 422 `upload_token` `expired`; 422 `documents.<kind>` `missing`, one for each missing
     document. The same token sent again after success, while it lasts, answers the same reference and time; the body is then ignored and no
     second application is made. The answer never says anything about the phone (an account, another application). Retention (PROVISIONAL):
-    not sent, erased by the first daily pass after 24 hours; refused, by the first daily pass after 30 days from the decision; never
+    not sent, erased within minutes after 2 hours; refused, by the first daily pass after 30 days from the decision; never
     decided, by the first daily pass after 90 days from the sending.
   tags: [driver]
   x-roles: [public]

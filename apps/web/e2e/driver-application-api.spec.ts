@@ -651,7 +651,9 @@ test("FE-05 a 429 or a 413 on an upload says so on that paper", async ({ page })
   await picker(page, "licence").setInputFiles(pdf());
   await expect(state(page, "licence")).toHaveText(COPY.fr.tooLarge);
   await picker(page, "registration").setInputFiles(pdf());
-  await expect(state(page, "registration")).toContainText("Recommencez à zéro");
+  await expect(state(page, "registration")).toContainText(
+    "plus de 25 Mo en tout. Recommencez à zéro",
+  );
   await expect(page.getByRole("button", { name: "Recommencer à zéro" })).toBeVisible();
 });
 

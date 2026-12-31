@@ -3,3 +3,9 @@
  * because the spec gives none for it. "5 MB" is read as 5 x 1024 x 1024 bytes (assumption).
  */
 export const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
+
+/**
+ * SEC8 (FE-05), PROVISIONAL (security pass 31 Dec 2026, cahier silent): what the files of one driver application may weigh in all,
+ * replaced ones included. The SQL repeats it (0220).
+ */
+export const MAX_DRIVER_APPLICATION_BYTES = 25 * 1024 * 1024;

@@ -1161,6 +1161,7 @@ const DRIVER_WRITER: Record<string, Rights> = {
         "reference",
         "refusal_reason",
         "status",
+        "stored_bytes", // SEC8 (0220)
         "stored_uploads",
         "submitted_at",
         "vehicle_kind",

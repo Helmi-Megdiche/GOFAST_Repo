@@ -1568,7 +1568,7 @@ export interface paths {
         put?: never;
         /**
          * Start a driver application
-         * @description Addition to the cahier (BO-11, FE-05). A solved captcha gives an upload token. Nothing personal is taken here. Order of the answers: 400; 429 (10 an hour per IP, PROVISIONAL); 422 RULE_REFUSED (`captcha`, `failed`). The token lasts 24 hours (PROVISIONAL).
+         * @description Addition to the cahier (BO-11, FE-05). A solved captcha gives an upload token. Nothing personal is taken here. Order of the answers: 400; 429 (5 in 24 hours per IP, PROVISIONAL); 422 RULE_REFUSED (`captcha`, `failed`). The token lasts 2 hours (PROVISIONAL).
          */
         post: operations["startDriverApplication"];
         delete?: never;
@@ -1588,7 +1588,7 @@ export interface paths {
         put?: never;
         /**
          * Add one document to a driver application
-         * @description Addition to the cahier (BO-11, FE-05). One file per request, 5 MB at most, jpeg, png, webp or pdf (read from the first bytes); it is scanned before it is stored. A kind sent again replaces the file (the old one is erased). Order of the answers: 400 on `file` (`required`, `tooMany`, `tooLarge`, `badType`); 422 `upload_token` `expired` (one answer for an unknown, expired or already sent token); 422 `file` `tooManyUploads` (30 files stored for one application, PROVISIONAL); 503 with `file` `storageFull` (the files of the applications nobody has decided reached their ceiling, PROVISIONAL; before the scan, send again later); 422 `file` `infected`; 503 with `file` `scanUnavailable` or `storeUnavailable` when the scan or the store is down. A visitor may have 3 uploads at once (PROVISIONAL), and only so many are read at once for everyone: else 429 with Retry-After, so send them one after another.
+         * @description Addition to the cahier (BO-11, FE-05). One file per request, 5 MB at most, jpeg, png, webp or pdf (read from the first bytes); it is scanned before it is stored. A kind sent again replaces the file (the old one is erased). Order of the answers: 400 on `file` (`required`, `tooMany`, `tooLarge`, `badType`); 422 `upload_token` `expired` (one answer for an unknown, expired or already sent token); 422 `file` `tooManyUploads` (30 files stored for one application, or 25 MB in all, replaced files included, PROVISIONAL); 503 with `file` `storageFull` (the files of the applications nobody has decided reached their ceiling, PROVISIONAL; before the scan, send again later); 422 `file` `infected`; 503 with `file` `scanUnavailable` or `storeUnavailable` when the scan or the store is down. A visitor may have 3 uploads at once (PROVISIONAL), and only so many are read at once for everyone: else 429 with Retry-After, so send them one after another.
          */
         post: operations["addDriverApplicationDocument"];
         delete?: never;
@@ -1612,7 +1612,7 @@ export interface paths {
         put?: never;
         /**
          * Send a driver application
-         * @description Addition to the cahier (BO-11, FE-05). Sends the application of this token once its six documents are stored. Order of the answers: 400; 429 (30 an hour per IP, PROVISIONAL); 422 `upload_token` `expired`; 422 `documents.<kind>` `missing`, one for each missing document. The same token sent again after success, while it lasts, answers the same reference and time; the body is then ignored and no second application is made. The answer never says anything about the phone (an account, another application). Retention (PROVISIONAL): not sent, erased by the first daily pass after 24 hours; refused, by the first daily pass after 30 days from the decision; never decided, by the first daily pass after 90 days from the sending.
+         * @description Addition to the cahier (BO-11, FE-05). Sends the application of this token once its six documents are stored. Order of the answers: 400; 429 (30 an hour per IP, PROVISIONAL); 422 `upload_token` `expired`; 422 `documents.<kind>` `missing`, one for each missing document. The same token sent again after success, while it lasts, answers the same reference and time; the body is then ignored and no second application is made. The answer never says anything about the phone (an account, another application). Retention (PROVISIONAL): not sent, erased within minutes after 2 hours; refused, by the first daily pass after 30 days from the decision; never decided, by the first daily pass after 90 days from the sending.
          */
         post: operations["createDriverApplication"];
         delete?: never;

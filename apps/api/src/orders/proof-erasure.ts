@@ -1,6 +1,6 @@
 import { recordJobError } from "../errors/app-errors.ts";
 import { Logger } from "@nestjs/common";
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import { type Db, pgCode } from "../db/index.ts";
 import type { FileStore } from "../files/file-store.ts";
 
@@ -8,10 +8,17 @@ import type { FileStore } from "../files/file-store.ts";
 export const PROOF_ERASURE_EVERY_MS = 24 * 60 * 60 * 1000;
 /** PROVISIONAL: the first pass after a start, so that a worker restarted by every deploy still runs it. */
 export const PROOF_ERASURE_FIRST_MS = 5 * 60 * 1000;
+/** PROVISIONAL (SEC8, security pass 31 Dec 2026, cahier silent): how often a driver application never sent is looked for (it lives 2 hours). */
+export const DRIVER_APPLICATION_ERASURE_EVERY_MS = 15 * 60 * 1000;
 /** PROVISIONAL: proofs detached per transaction, and objects read from the outbox at a time. */
 export const PROOF_ERASURE_BATCH = 50;
 
 const logger = new Logger("worker");
+
+const APPLICATIONS = [
+  "driver_application_expiry_failed",
+  sql`select core.expire_driver_applications(${PROOF_ERASURE_BATCH}::integer) as n`,
+] as const;
 
 /**
  * CLX8 (D9, 0104, login `fastgo_worker`): erases the images of the proofs older than `core.proof_file_keep()`. First the rows go and each
@@ -22,10 +29,10 @@ const logger = new Logger("worker");
  * GES-02 (0133): so do the uploads of the documents library past the period of their kind.
  * Returns how many files were erased.
  */
-export async function runProofFileErasure(
+export function runProofFileErasure(
   db: Db,
   files: Pick<FileStore, "delete">,
-  isStopping: () => boolean = () => false,
+  isStopping?: () => boolean,
 ): Promise<number> {
   const steps = [
     [
@@ -36,15 +43,34 @@ export async function runProofFileErasure(
       "claim_upload_expiry_failed",
       sql`select core.expire_claim_uploads(${PROOF_ERASURE_BATCH}::integer) as n`,
     ],
-    [
-      "driver_application_expiry_failed",
-      sql`select core.expire_driver_applications(${PROOF_ERASURE_BATCH}::integer) as n`,
-    ],
+    APPLICATIONS,
     [
       "document_expiry_failed",
       sql`select core.expire_documents(${PROOF_ERASURE_BATCH}::integer) as n`,
     ],
   ] as const;
+  return erase(db, files, steps, isStopping);
+}
+
+/**
+ * SEC8 (FE-05): the same pass for the driver applications alone, run more often than the daily one: an application never sent goes with
+ * its files soon after its 2 hours, and so does a file replaced by another. The two passes may meet: an object is deleted once or twice,
+ * and its erasure is written once.
+ */
+export function runDriverApplicationErasure(
+  db: Db,
+  files: Pick<FileStore, "delete">,
+  isStopping?: () => boolean,
+): Promise<number> {
+  return erase(db, files, [APPLICATIONS], isStopping);
+}
+
+async function erase(
+  db: Db,
+  files: Pick<FileStore, "delete">,
+  steps: readonly (readonly [event: string, step: SQL])[],
+  isStopping: () => boolean = () => false,
+): Promise<number> {
   for (const [event, step] of steps) {
     try {
       while (!isStopping()) {

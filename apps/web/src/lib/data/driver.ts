@@ -37,7 +37,7 @@ let received: ReceivedApplication[] = [];
 type Upload = { documents: Partial<ReceivedApplication["documents"]>; sent: boolean };
 const uploads = new Map<string, Upload>();
 let tokens = 0;
-const TOKEN_HOURS = 24;
+const TOKEN_HOURS = 2;
 
 export const receivedDriverApplications = (): readonly ReceivedApplication[] => received;
 export const resetDriverApplications = (): void => {

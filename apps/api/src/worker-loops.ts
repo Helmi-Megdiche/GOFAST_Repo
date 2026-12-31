@@ -49,8 +49,10 @@ import { CAMPAIGNS_EVERY_MS, CAMPAIGNS_FIRST_MS, runCampaigns } from "./campaign
 import { runContactReceipts } from "./contact/receipt-email.ts";
 import { runOrderEmails } from "./orders/order-email.ts";
 import {
+  DRIVER_APPLICATION_ERASURE_EVERY_MS,
   PROOF_ERASURE_EVERY_MS,
   PROOF_ERASURE_FIRST_MS,
+  runDriverApplicationErasure,
   runProofFileErasure,
 } from "./orders/proof-erasure.ts";
 import { purgeTestOrders } from "./merchants/partner/test-orders-purge.ts";
@@ -95,6 +97,7 @@ export type WorkerEvery = {
   /** CLX8: the daily erasure of the old proof images, and its first pass after a start; the constants when left out. */
   proofFilesMs?: number;
   proofFilesFirstMs?: number;
+  driverApplicationsMs?: number;
   /** #497: the figure of the public uploads, and its first pass after a start; the constants when left out. */
   uploadsMs?: number;
   uploadsFirstMs?: number;
@@ -125,6 +128,7 @@ export const WORKER_EVERY: WorkerEvery = {
   recurringMs: RECURRING_EVERY_MS,
   proofFilesMs: PROOF_ERASURE_EVERY_MS,
   proofFilesFirstMs: PROOF_ERASURE_FIRST_MS,
+  driverApplicationsMs: DRIVER_APPLICATION_ERASURE_EVERY_MS,
   uploadsMs: PUBLIC_UPLOADS_EVERY_MS,
   uploadsFirstMs: PUBLIC_UPLOADS_FIRST_MS,
   remindersMs: INVOICE_REMINDERS_EVERY_MS,
@@ -441,6 +445,12 @@ export function startWorkerLoops(
       every.proofFilesMs ?? PROOF_ERASURE_EVERY_MS,
       () => runProofFileErasure(db, files, () => stopping),
       every.proofFilesFirstMs ?? PROOF_ERASURE_FIRST_MS,
+    );
+    // SEC8 (FE-05): the applications never sent, more often than the daily pass.
+    loop(
+      "driver_applications",
+      every.driverApplicationsMs ?? DRIVER_APPLICATION_ERASURE_EVERY_MS,
+      () => runDriverApplicationErasure(db, files, () => stopping),
     );
   }
 

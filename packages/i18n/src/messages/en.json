@@ -867,7 +867,7 @@
       "errors": {
         "infected": "This file did not pass the security check. Choose another one.",
         "unavailable": "Sending was interrupted. Check your connection, then try again.",
-        "tooManyUploads": "Too many files sent for this application. Start over."
+        "tooManyUploads": "Too many files sent for this application, or more than {size} MB in all. Start over with lighter files."
       },
       "privacy": "Privacy policy",
       "verified": "Check passed.",

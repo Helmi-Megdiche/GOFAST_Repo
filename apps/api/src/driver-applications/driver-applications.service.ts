@@ -31,9 +31,11 @@ type Item = Schemas["DriverApplicationItem"];
 type Detail = Schemas["DriverApplication"];
 
 const PREFIX = "driverapp";
-const DAY = 24 * 60 * 60_000;
-/** The life of an upload token: `core.driver_application_draft_keep()` (0121), a test compares. */
-export const UPLOAD_TOKEN_MS = DAY;
+/**
+ * The life of an upload token: `core.driver_application_draft_keep()` (0220), a test compares. PROVISIONAL (SEC8, security pass 31 Dec
+ * 2026, cahier silent).
+ */
+export const UPLOAD_TOKEN_MS = 2 * 60 * 60_000;
 const REASON_MAX_CHARS = 500;
 
 /** The token is 32 random bytes; only its sha256 reaches the database (RV-45). */
@@ -164,11 +166,12 @@ export class DriverApplicationsService {
   ): Promise<Schemas["DriverApplicationDocumentStored"]> {
     const { upload, type } = checkSingleFile(uploads);
     const hash = tokenHash(input.upload_token);
+    // SEC8: the size goes with the dry run too, so a file over the total of the application is refused before the scan.
     // #502: the dry run gives this upload its turn; the write gives it back, so a slow scan cannot replace a file received later.
     const write = async (key: string | null, turn: string | null) => {
       const r = await this.noActor<{ o_outcome: string; o_turn: string | null }>(
         sql`select * from core.add_driver_application_file(${hash}, ${input.kind}, ${key}, ${key ? type : null},
-              ${key ? upload.size : null}::integer, ${key ? upload.sha256 : null},
+              ${upload.size}::integer, ${key ? upload.sha256 : null},
               ${this.now().toISOString()}::timestamptz, ${turn}::bigint)`,
       );
       if (r.o_outcome === "expired") throw expired();

@@ -3,7 +3,11 @@ import { Logger } from "@nestjs/common";
 import { describe, expect, it, vi } from "vitest";
 import type { Db } from "./db/index.ts";
 import { CAMPAIGNS_EVERY_MS, CAMPAIGNS_FIRST_MS } from "./campaigns/send.ts";
-import { PROOF_ERASURE_EVERY_MS, PROOF_ERASURE_FIRST_MS } from "./orders/proof-erasure.ts";
+import {
+  DRIVER_APPLICATION_ERASURE_EVERY_MS,
+  PROOF_ERASURE_EVERY_MS,
+  PROOF_ERASURE_FIRST_MS,
+} from "./orders/proof-erasure.ts";
 import {
   INVOICE_REMINDERS_EVERY_MS,
   INVOICE_REMINDERS_FIRST_MS,
@@ -321,8 +325,32 @@ describe("CLX8 D9: the proof_files loop of the worker", () => {
         auditMs: never,
       },
     );
-    return { loops, erasure };
+    return { loops, erasure, statements };
   };
+
+  it("SEC8 FE-05: the driver applications never sent are looked for every 15 minutes; none without a file store", async () => {
+    vi.useFakeTimers();
+    try {
+      const withStore = start({ delete: () => Promise.resolve() });
+      const without = start();
+      const looked = (statements: string[]) =>
+        statements.filter((s) => s.includes("expire_driver_applications")).length;
+      // The daily pass, 5 minutes after the start, looks once too.
+      await vi.advanceTimersByTimeAsync(PROOF_ERASURE_FIRST_MS);
+      const first = looked(withStore.statements);
+      await vi.advanceTimersByTimeAsync(
+        4 * DRIVER_APPLICATION_ERASURE_EVERY_MS - PROOF_ERASURE_FIRST_MS,
+      );
+      expect(DRIVER_APPLICATION_ERASURE_EVERY_MS).toBe(15 * 60_000);
+      expect(looked(withStore.statements) - first).toBe(4);
+      expect(withStore.erasure()).toBe(1);
+      expect(looked(without.statements)).toBe(0);
+      await withStore.loops.stop();
+      await without.loops.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it("CLX8 D9: a first pass after the first delay, then one a day; none without a file store", async () => {
     vi.useFakeTimers();
