@@ -19042,6 +19042,7 @@ export interface operations {
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
+            422: components["responses"]["RuleRefused"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -19098,6 +19099,7 @@ export interface operations {
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["RuleRefused"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -19670,6 +19672,7 @@ export interface operations {
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
+            422: components["responses"]["RuleRefused"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -19726,6 +19729,7 @@ export interface operations {
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["RuleRefused"];
             500: components["responses"]["InternalError"];
         };
     };

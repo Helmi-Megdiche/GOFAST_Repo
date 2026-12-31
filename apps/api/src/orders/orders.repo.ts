@@ -511,11 +511,11 @@ export class OrdersRepo implements OrdersPort {
     );
     const recipientId = (recipient.rows as Raw[])[0]!.id as string;
     if (keep) {
-      // Text, landmark and pin, like POST /v1/me/recipients: no zone (R201: it is checked again when it is used).
+      // Text, landmark, pin and délégation, like POST /v1/me/recipients (CMD-02; R201 checks them again when used).
       const copy = await tx.execute(
-        sql`insert into core.addresses (owner_account_id, owner_company_id, line, landmark, location)
+        sql`insert into core.addresses (owner_account_id, owner_company_id, line, landmark, location, zone_id)
               values (${owner.account}::uuid, ${owner.company}::uuid, ${body.recipient.address.text}, ${body.recipient.address.landmark ?? ""},
-                      ${pointOf(body.recipient.save_pin === false ? null : body.recipient.address.pin)})
+                      ${pointOf(body.recipient.save_pin === false ? null : body.recipient.address.pin)}, ${quote.arrivalZoneId}::uuid)
               returning id`,
       );
       await tx.execute(

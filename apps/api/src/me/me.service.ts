@@ -27,14 +27,14 @@ export interface MePort {
   listAddresses(actor: Actor): Promise<SavedAddress[]>;
   createAddress(
     actor: Actor,
-    v: { label: string; text: string; landmark: string; pin?: Pin },
+    v: { label: string; text: string; landmark: string; pin?: Pin; zoneId?: string | null },
     at: Date,
   ): Promise<SavedAddress>;
   updateAddress(
     actor: Actor,
     id: string,
     /** `pin` undefined: the stored pin stays only if the text is unchanged. */
-    v: { label: string; text: string; landmark: string; pin?: Pin },
+    v: { label: string; text: string; landmark: string; pin?: Pin; zoneId?: string | null },
   ): Promise<SavedAddress | null>;
   /** Archives the address; true when the caller owns it (also when it is already archived), false when it is not theirs or unknown. */
   archiveAddress(actor: Actor, id: string, at: Date): Promise<boolean>;
@@ -48,6 +48,7 @@ export interface MePort {
       landmark: string;
       locale: Locale;
       pin?: Pin;
+      zoneId?: string | null;
     },
     at: Date,
   ): Promise<SavedRecipient>;
@@ -62,6 +63,7 @@ export interface MePort {
       landmark: string;
       locale: Locale | null;
       pin?: Pin;
+      zoneId?: string | null;
     },
   ): Promise<SavedRecipient | null>;
   archiveRecipient(actor: Actor, id: string, at: Date): Promise<boolean>;
@@ -131,6 +133,7 @@ export class MeService {
       text: body.text.trim(),
       landmark: (body.landmark ?? "").trim(),
       pin: body.pin,
+      zoneId: body.zone_id,
     };
   }
 
@@ -170,6 +173,7 @@ export class MeService {
       address: body.address.trim(),
       landmark: (body.landmark ?? "").trim(),
       pin: body.pin,
+      zoneId: body.zone_id,
     };
   }
 

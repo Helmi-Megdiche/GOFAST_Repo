@@ -100,3 +100,6 @@ begin
 end $$;
 create trigger pricing_settings_surcharge_ceiling before update of night_active, rain_active, demand_active on core.pricing_settings
   for each row execute function core.surcharge_switch_under_ceiling();
+
+-- ---- CMD-02: a saved address keeps its délégation (0014's column grant, one more column) ----------------------------------------------------
+grant update (zone_id) on core.addresses to fastgo_app;
