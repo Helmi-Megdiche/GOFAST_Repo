@@ -190,7 +190,7 @@ for (const screen of ["new", "waiting"] as const) {
 for (const [reason, words] of [
   ["creditLimitExceeded", "dépasserait l'encours autorisé"],
   ["invoiceOverdue", "Une facture est en retard"],
-  ["contractRequired", "demande un contrat validé"],
+  ["contractRequired", "Tant que le contrat n'est pas validé"],
   ["returnFeeDue", "frais de retour doit être réglé"],
   ["slotInvalid", "n'est plus accepté"],
 ] as const) {

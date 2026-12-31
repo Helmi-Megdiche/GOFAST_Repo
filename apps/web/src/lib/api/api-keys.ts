@@ -26,6 +26,7 @@ function refusal(status: number, error: unknown): MerchantResult<never> {
   if (status === 404) return { status: "notFound" };
   const reasons = asErrorBody(error)?.error.fields?.map((field) => field.reason) ?? [];
   if (status === 422 && reasons.includes("tooManyKeys")) return { status: "tooManyKeys" };
+  if (status === 422 && reasons.includes("contractRequired")) return { status: "contractRequired" };
   return fail(status, error);
 }
 

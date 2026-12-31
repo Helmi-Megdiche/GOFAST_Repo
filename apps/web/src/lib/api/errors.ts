@@ -51,6 +51,10 @@ export type OrderFailure =
         | "outOfZone"
         | "phoneNotVerified"
         | "paymentNotAllowed"
+        | "contractLimit"
+        | "codNeedsContract"
+        | "tooManyUnconfirmed"
+        | "tooManyToRecipient"
         | "invoiceOverdue"
         | "creditLimitExceeded"
         | "freightPayerNotAccepted"
@@ -100,6 +104,14 @@ const RULE_REASONS: Record<string, Refusal> = {
   slotInvalid: "slotPast",
   accountSuspended: "accountSuspended",
   promoInvalid: "promoInvalid",
+  tooManyUnconfirmed: "tooManyUnconfirmed",
+  tooManyToRecipient: "tooManyToRecipient",
+};
+
+/** R104: what needs the contract depends on the field; any other one is the payment on account. */
+const NEEDS_CONTRACT: Record<string, Refusal> = {
+  account: "contractLimit",
+  "parcel.cod_millimes": "codNeedsContract",
 };
 
 const refused = (error: Refusal): OrderFailure => ({ kind: "refused", error });
@@ -129,7 +141,8 @@ export function mapOrderFailure(status: number, value: unknown): OrderFailure {
       if (field.name === "sender.phone" && field.reason === "accountExists") {
         return refused("accountExists");
       }
-      const mapped = RULE_REASONS[field.reason];
+      const contract = field.reason === "contractRequired" ? NEEDS_CONTRACT[field.name] : undefined;
+      const mapped = contract ?? RULE_REASONS[field.reason];
       if (mapped) return refused(mapped);
     }
     return refused("orderInvalid");

@@ -297,6 +297,8 @@ export class OrderImportsService {
     const lines: Line[] = [];
     // The prices of the valid lines so far (an order already created is in the balance read above, not here).
     let counted = 0;
+    // SEC3: the valid lines so far, in all and by phone: they count before a later line, in a dry run too.
+    const ahead = { orders: 0, phones: new Map<string, number>() };
     for (const row of rows) {
       if (row.line === 1) continue;
       const out: ImportLineOut = {
@@ -334,7 +336,8 @@ export class OrderImportsService {
         };
         const priced = await this.price(actor, value, fields, sender, pickup, surcharges);
         const { body } = priced;
-        await this.d.orders.check(actor, body);
+        const toRecipient = ahead.phones.get(value.phone) ?? 0;
+        await this.d.orders.check(actor, body, { ahead: { orders: ahead.orders, toRecipient } });
         // R211: a line that would pass what is left is refused; a later, cheaper line may still fit.
         if (available !== null && counted + body.accepted_total_millimes > available) {
           lines.push({
@@ -343,6 +346,8 @@ export class OrderImportsService {
           continue;
         }
         counted += body.accepted_total_millimes;
+        ahead.orders += 1;
+        ahead.phones.set(value.phone, toRecipient + 1);
         lines.push({
           out: { ...out, status: "valid", price_millimes: body.accepted_total_millimes },
           body,

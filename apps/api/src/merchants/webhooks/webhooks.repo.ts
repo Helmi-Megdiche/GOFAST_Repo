@@ -15,9 +15,12 @@ import {
 
 type Raw = Record<string, unknown>;
 
-/** What 0156 raises: the two refusals of an address (422), P0002 and 42501. */
+/** What 0156 and 0215 raise: a live webhook without an approved contract and the two refusals of an address (422), P0002 and 42501. */
 const webhookErrorOf = (error: unknown): ApiError | undefined => {
   const hint = pgHint(error);
+  // SEC3 (R104)
+  if (pgCode(error) === "55000" && hint === "contractRequired")
+    return new ApiError("RULE_REFUSED", [{ name: "mode", reason: hint }]);
   if (pgCode(error) === "55000" && (hint === "alreadyExists" || hint === "tooManyWebhooks"))
     return new ApiError("RULE_REFUSED", [{ name: "url", reason: hint }]);
   return definerErrorOf(error);

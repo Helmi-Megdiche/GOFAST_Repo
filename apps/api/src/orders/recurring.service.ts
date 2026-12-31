@@ -114,6 +114,8 @@ export class RecurringService {
         { id: body.quote_id, totalMillimes: body.accepted_total_millimes },
         phone,
       ),
+      // the caps of a new account are asked when an order is placed (SEC3)
+      { placesNone: true },
     );
     if (!quote) throw new ApiError("NOT_FOUND");
     const made = await this.d.repo.insert(

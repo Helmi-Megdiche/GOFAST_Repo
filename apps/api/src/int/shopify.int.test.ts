@@ -17,6 +17,7 @@ import { runShopify, type ShopifyRunner, shopifyRunner } from "../merchants/shop
 import type { PartnerOrdersService } from "../merchants/partner/partner-orders.service.ts";
 import { merchantsOptions, partnerOrdersService } from "../merchants/wiring.ts";
 import { orderServices } from "../orders/wiring.ts";
+import { approveContract } from "./approve-contract.ts";
 import { account } from "./cash-seed.ts";
 import { startRedis, startTestDb, type TestDb } from "./harness.ts";
 
@@ -292,6 +293,7 @@ async function merchant(): Promise<Merchant> {
   return { id, company, cookie: await new SessionStore(redis).create(id, false, from as string) };
 }
 const newKey = async (m: Merchant, mode: "live" | "test") => {
+  if (mode === "live") await approveContract(testDb, m.company);
   const res = await app.inject({
     method: "POST",
     url: "/v1/me/api-keys",
@@ -765,6 +767,25 @@ describe("PRO-08 the Shopify app", () => {
     listed = [];
     await pass();
     expect(await row(1024)).toMatchObject({ state: "sent", mode: "live" });
+  });
+
+  it("SEC3 R104 PRO-08: a shop of a company without an approved contract gets the refusal of a live key, and sends again after", async () => {
+    await q(
+      "update core.contracts set status = 'ended', ended_at = now() where company_id = $1 and status = 'approved'",
+      [owner.company],
+    );
+    shopOrder(1031);
+    await arrive(1031);
+    await pass();
+    expect(await row(1031)).toMatchObject({
+      state: "refused",
+      reason: "account:contractRequired",
+      request: null,
+    });
+    await approveContract(testDb, owner.company);
+    await page("POST", `/orders/${(await row(1031)).id}/send`, {});
+    await pass();
+    expect(await row(1031)).toMatchObject({ state: "sent", mode: "live" });
   });
 
   it("PRO-08 stops at once when the key is revoked", async () => {

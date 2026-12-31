@@ -10,11 +10,15 @@ import type { KeyHolder, PartnerKeyPort } from "./partner-keys.ts";
 
 type Raw = Record<string, unknown>;
 
-/** What 0152 raises: the limit of working keys (422), P0002 and 42501. */
-const keyErrorOf = (error: unknown): ApiError | undefined =>
-  pgCode(error) === "55000" && pgHint(error) === "tooManyKeys"
-    ? new ApiError("RULE_REFUSED", [{ name: "name", reason: "tooManyKeys" }])
-    : definerErrorOf(error);
+/** What 0152 and 0215 raise: a live key without an approved contract and the limit of working keys (422), P0002 and 42501. */
+const keyErrorOf = (error: unknown): ApiError | undefined => {
+  const hint = pgHint(error);
+  if (pgCode(error) === "55000" && hint === "contractRequired")
+    return new ApiError("RULE_REFUSED", [{ name: "mode", reason: hint }]);
+  if (pgCode(error) === "55000" && hint === "tooManyKeys")
+    return new ApiError("RULE_REFUSED", [{ name: "name", reason: hint }]);
+  return definerErrorOf(error);
+};
 
 const iso = (v: unknown): string => new Date(v as string).toISOString();
 const apiKey = (r: Raw): ApiKeyOut => ({
@@ -85,6 +89,16 @@ export class ApiKeysRepo implements ApiKeysPort, PartnerKeyPort {
       // A working key is always in the list (there are at most 10, listed first).
       if ((r.rows[0] as { revoked: boolean }).revoked && before)
         await this.audit(tx, actor, "team.api_key_revoked", before);
+    });
+  }
+
+  /** SEC3 (R104): asked as the member of the company that `actor` is. */
+  contractApproved(actor: Actor): Promise<boolean> {
+    return this.db.withActor(actor, async (tx) => {
+      const r = await tx.execute(
+        sql`select core.company_has_approved_contract(${actor.accountId}::uuid) as ok`,
+      );
+      return (r.rows[0] as { ok: boolean }).ok;
     });
   }
 

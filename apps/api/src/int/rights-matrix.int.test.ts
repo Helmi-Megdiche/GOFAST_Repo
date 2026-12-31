@@ -14,6 +14,7 @@ import { campaignsOptions } from "../campaigns/wiring.ts";
 import { cashOptions } from "../cash/wiring.ts";
 import { claimsOptions } from "../claims/wiring.ts";
 import { dashboardOptions } from "../dashboard/wiring.ts";
+import { approveContract } from "./approve-contract.ts";
 import { asApp, individual, seedMission, seedOrder } from "./cash-seed.ts";
 import { invoicesOptions } from "../invoices/wiring.ts";
 import { paymentsOptions } from "../payments/wiring.ts";
@@ -1084,6 +1085,7 @@ type Def = {
 
 /** XA3: a key of the merchant's company, written by the owner (the cap of working keys is not this file's subject). */
 async function apiKey(mode: "live" | "test" = "test") {
+  if (mode === "live") await approveContract(testDb, actors.merchant!.company!);
   const secret = `fg_${mode}_${randomBytes(32).toString("hex")}`;
   const id = (
     await q(
@@ -5546,6 +5548,7 @@ describe("EX13: an API key reads its own company only", () => {
       const a = await account("merchant");
       const b = await account("merchant");
       const keyOf = async (who: Actor) => {
+        if (mode === "live") await approveContract(testDb, who.company!);
         const res = await call("POST", "/v1/me/api-keys", {
           body: { name: "Cle", mode },
           cookie: who.cookie,

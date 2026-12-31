@@ -73,11 +73,16 @@ describe("PRO-07 EX13 the idempotency scope", () => {
   });
 });
 
-const resolver = (over: { holder?: boolean; allowed?: boolean } = {}) => {
+const resolver = (
+  over: { holder?: boolean; allowed?: boolean; mode?: "live" | "test"; approved?: boolean } = {},
+) => {
   const port = {
     holderOf: vi.fn(async () =>
-      (over.holder ?? true) ? { companyId: "c", accountId: "u", mode: "test" as const } : null,
+      (over.holder ?? true)
+        ? { companyId: "c", accountId: "u", mode: over.mode ?? ("test" as const) }
+        : null,
     ),
+    contractApproved: vi.fn(async () => over.approved ?? false),
   };
   const limiter = {
     hit: vi.fn(async () => ({ allowed: over.allowed ?? true, count: 1, retryAfterMs: 2500 })),
@@ -99,6 +104,24 @@ describe("PRO-07 EX13 the key of a partner request", () => {
     expect(JSON.stringify([r.port.holderOf.mock.calls, r.limiter.hit.mock.calls])).not.toContain(
       KEY.slice(8),
     );
+  });
+
+  it("SEC3 R104 PRO-07: a live key works only while the company has an approved contract", async () => {
+    const live = resolver({ mode: "live", approved: true });
+    await expect(live.subject.resolve(`Bearer ${KEY}`, "ip")).resolves.toMatchObject({
+      apiKeyMode: "live",
+    });
+    await expect(
+      resolver({ mode: "live" }).subject.resolve(`Bearer ${KEY}`, "ip"),
+    ).rejects.toMatchObject({
+      code: "RULE_REFUSED",
+      fields: [{ name: "account", reason: "contractRequired" }],
+    });
+    const test = resolver();
+    await expect(test.subject.resolve(`Bearer ${KEY}`, "ip")).resolves.toMatchObject({
+      apiKeyMode: "test",
+    });
+    expect(test.port.contractApproved).not.toHaveBeenCalled();
   });
 
   it("PRO-07: no header is not counted; a malformed one is counted and never looked up", async () => {
@@ -219,7 +242,7 @@ const actor = (apiKeyMode?: "live" | "test"): Actor => ({
   apiKeyMode,
 });
 
-const service = (create: () => Promise<never>) => {
+const service = (create: () => Promise<never>, approved = true) => {
   let made = false;
   const orders = {
     check: vi.fn(),
@@ -249,6 +272,7 @@ const service = (create: () => Promise<never>) => {
         ({ zones: [{ id: "z", name: "Alpha", name_ar: "ألفا", name_en: "Alpha" }] }) as never,
     },
     tests: { byScope: vi.fn(), get: vi.fn(), record: vi.fn(), list: vi.fn() },
+    contractApproved: async () => approved,
     announced: async (_, ids) =>
       new Map(
         ids.map((id) => [id, { surcharges: [], announced_fees: {} as never, reference: null }]),
@@ -267,6 +291,17 @@ describe("PRO-07 EX13 a partner order", () => {
       id: "o1",
       test: false,
     });
+  });
+
+  it("SEC3 R104: with no approved contract a live order is refused, whoever brings it, and nothing is made", async () => {
+    const s = service(async () => undefined as never, false);
+    // no order was made with this call before
+    s.orders.findCreated.mockResolvedValue(null as never);
+    await expect(s.subject.create(actor("live"), BODY, "scope")).rejects.toMatchObject({
+      code: "RULE_REFUSED",
+      fields: [{ name: "account", reason: "contractRequired" }],
+    });
+    expect(s.orders.create).not.toHaveBeenCalled();
   });
 
   it("EX13: an actor with no key mode (a session) makes nothing", async () => {

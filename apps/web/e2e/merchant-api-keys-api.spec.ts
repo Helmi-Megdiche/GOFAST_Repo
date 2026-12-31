@@ -354,6 +354,23 @@ test("PRO-07: ten keys at most is said in the form, which stays filled", async (
   await expect(secretField(page)).toHaveCount(0);
 });
 
+test("SEC3 R104 PRO-07: a live key refused for the contract says so, and the form stays filled", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  await open(page);
+  api.plan("POST /v1/me/api-keys", {
+    status: 422,
+    body: apiError(422, [{ name: "mode", reason: "contractRequired" }]),
+  });
+  await createKey(page, "Boutique réelle");
+  await expect(content(page).getByRole("alert")).toContainText("seules les clés");
+  await expect(main(page).getByRole("textbox", { name: "Nom", exact: true })).toHaveValue(
+    "Boutique réelle",
+  );
+  await expect(secretField(page)).toHaveCount(0);
+});
+
 test("PRO-07: a lost answer is explained, the list reloaded, nothing sent again", async ({
   page,
 }) => {

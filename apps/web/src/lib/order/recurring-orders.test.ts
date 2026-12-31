@@ -6,6 +6,7 @@ import {
   pickupWindows,
   quoteAskOfCopy,
   reasonKey,
+  refusalKey,
   samePriceAs,
 } from "./recurring-orders";
 
@@ -86,6 +87,11 @@ describe("CMD-11 recurring orders of a customer", () => {
   it("CMD-11: every reason has words, an unknown one the fallback", () => {
     expect(reasonKey("priceChanged")).toBe("priceChanged");
     expect(reasonKey("late")).toBe("late");
+    // SEC3 R104: the limits of a new account, as a reason of a day and as a refusal.
+    for (const code of ["tooManyUnconfirmed", "tooManyToRecipient"] as const) {
+      expect(reasonKey(code)).toBe(code);
+      expect(refusalKey(code)).toBe(code);
+    }
     expect(reasonKey("somethingNew")).toBe("unknown");
     expect(reasonKey("constructor")).toBe("unknown");
   });

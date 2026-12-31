@@ -24,6 +24,7 @@ import { merchantsOptions } from "../merchants/wiring.ts";
 import { ordersOptions } from "../orders/wiring.ts";
 import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
 import { startWorkerLoops, WORKER_EVERY } from "../worker-loops.ts";
+import { approveContract } from "./approve-contract.ts";
 import { account } from "./cash-seed.ts";
 import { startRedis, startTestDb, type TestDb } from "./harness.ts";
 
@@ -144,6 +145,7 @@ async function merchant(): Promise<Who> {
   const company = (
     await q("insert into core.companies (legal_name) values ('Boutique Fictive') returning id")
   ).rows[0].id as string;
+  await approveContract(testDb, company);
   return member(company, "admin");
 }
 

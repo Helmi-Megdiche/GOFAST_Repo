@@ -17,6 +17,7 @@ import { meOptions } from "../me/wiring.ts";
 import { merchantsOptions } from "../merchants/wiring.ts";
 import { ordersOptions } from "../orders/wiring.ts";
 import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
+import { approveContract } from "./approve-contract.ts";
 import { account } from "./cash-seed.ts";
 import { startRedis, startTestDb, type TestDb } from "./harness.ts";
 import { addPriceList } from "./price-grid.ts";
@@ -124,7 +125,12 @@ async function merchant(verified = true): Promise<Who> {
   return member(company, "admin", verified);
 }
 
+/** The company's contract from now on: the one it had (a live key needs one) ends. */
 async function contract(m: Who, limit: number): Promise<string> {
+  await q(
+    "update core.contracts set status = 'ended', ended_at = now() where company_id = $1 and status = 'approved'",
+    [m.company],
+  );
   const ops = await account(testDb, "operations");
   const id = (
     await q(
@@ -180,6 +186,7 @@ const partner = (
 
 type NewKey = { secret: string; id: string };
 const newKey = async (who: Who, mode: "live" | "test", name = "Boutique en ligne") => {
+  if (mode === "live") await approveContract(testDb, who.company);
   const res = await web(who, "POST", "/v1/me/api-keys", { name, mode });
   expect(res.statusCode, res.body).toBe(201);
   return { secret: res.json().secret as string, id: res.json().key.id as string } as NewKey;
@@ -251,6 +258,7 @@ const PARTNER_ORDER_FIELDS = [
 describe("PRO-07 EX13 the API keys", () => {
   it("PRO-07: the key is shown once; the database keeps its hash and its last 4 characters only", async () => {
     const m = await merchant();
+    await approveContract(testDb, m.company);
     const res = await web(m, "POST", "/v1/me/api-keys", { name: "  Ma boutique ", mode: "live" });
     expect(res.statusCode, res.body).toBe(201);
     expect(res.headers["cache-control"]).toBe("no-store");
@@ -820,7 +828,13 @@ describe("PRO-07 EX13 the test environment", () => {
       return problem(l);
     };
     const m = await merchant();
+    // a live key has a contract (R104), here with nothing to spend
     expect(await refusals(m, order({ payment_mode: "account" }))).toEqual([
+      422,
+      ["payment_mode:creditLimitExceeded"],
+    ]);
+    const none = await newKey(await merchant(), "test");
+    expect(problem(await send(none.secret, order({ payment_mode: "account" })))).toEqual([
       422,
       ["payment_mode:contractRequired"],
     ]);

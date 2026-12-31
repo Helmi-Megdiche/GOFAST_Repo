@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { NEW_ACCOUNT_LIMITS } from "@fastgo/domain";
 import { LOCALES, MORNING, VIEWPORTS, checkPage, openForm } from "./helpers";
 import { expect, test } from "./texts";
 
@@ -6,11 +7,13 @@ import { expect, test } from "./texts";
 
 const PASSWORD = "fastgo-demo-2026";
 const ADMIN = "+216 71 000 011";
+/** A company whose contract waits for its approval. */
+const PENDING = "+216 71 000 002";
 const PAYOUT = "00000000-0000-4000-8000-000000000012";
 
-async function signIn(page: Page) {
+async function signIn(page: Page, phone = ADMIN) {
   await openForm(page, "/fr/connexion");
-  await page.locator('main input[name="identifier"]').fill(ADMIN);
+  await page.locator('main input[name="identifier"]').fill(phone);
   await page.locator('main input[name="password"]').fill(PASSWORD);
   await page.locator('main button[type="submit"]').last().click();
   await expect(page).not.toHaveURL(/\/connexion/);
@@ -71,6 +74,27 @@ for (const locale of LOCALES) {
       await checkPage(page, locale, `mer7-p03-${locale.code}-${viewport.width}`);
     });
   }
+}
+
+for (const locale of LOCALES) {
+  test(`SEC3 R104 PRO-02: before the contract is approved the import says what waits for it ${locale.code}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(VIEWPORTS[VIEWPORTS.length - 1]!);
+    await signIn(page, PENDING);
+    await page.goto(`/${locale.code}/pro/import`);
+    await expect(main(page)).toContainText(
+      locale.code === "ar" ? "لم يُعتمد عقدك بعد" : "Votre contrat n'est pas encore validé",
+    );
+    // both limits of a company not approved yet, with their figures
+    const { companyOrders, waitingOrders } = NEW_ACCOUNT_LIMITS;
+    for (const limit of locale.code === "ar"
+      ? [`${companyOrders} طلبات على الأكثر`, `أكثر من ${waitingOrders} طلبات`]
+      : [`au plus ${companyOrders} commandes`, `au plus ${waitingOrders} commandes`])
+      await expect(main(page)).toContainText(limit);
+    await expect(main(page).locator('option[value="account"]')).toBeDisabled();
+    await checkPage(page, locale, `p02-contract-${locale.code}`);
+  });
 }
 
 test("T08 PRO-02: the check, the focus on the report, then the created orders", async ({

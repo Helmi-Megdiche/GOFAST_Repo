@@ -2,7 +2,7 @@ import { teamMember } from "./accounts";
 import type { ApiKeyMode } from "./api-keys";
 import { FIXTURE_WEBHOOKS } from "./fixtures/webhooks";
 import { readTable, removeRow, writeRow } from "./mock-db";
-import type { Session } from "./session";
+import { canPayOnAccount, type Session } from "./session";
 import type { MerchantResult } from "./team";
 
 /**
@@ -87,6 +87,7 @@ export function createWebhook(
   const refused = webhookAddressRefusal(input.url);
   if (refused === "invalid") return { status: "invalid", fields: ["url"] };
   if (refused) return { status: refused };
+  if (input.mode === "live" && !canPayOnAccount(session)) return { status: "contractRequired" };
   const rows = webhookRows(session.accountId);
   if (rows.some((row) => row.url === input.url && row.mode === input.mode)) {
     return { status: "alreadyExists" };

@@ -20,7 +20,7 @@ import {
 } from "@fastgo/ui";
 import { useLoader } from "@/components/account/use-loader";
 import { DateTime } from "@/components/money";
-import { apiKeysPort, sharedAuthPort } from "@/lib/data";
+import { apiKeysPort, merchantPort, sharedAuthPort } from "@/lib/data";
 import type { ApiKey, ApiKeyInput, CreatedApiKey } from "@/lib/data/api-keys";
 import type { Session } from "@/lib/data/session";
 import type { CreatedWebhook } from "@/lib/data/webhooks";
@@ -29,6 +29,7 @@ import { ApiKeyForm, type ApiKeyFormOutcome } from "./api-key-form";
 import { SecretOnce } from "./secret-once";
 import { TestOrdersCard } from "./api-test-orders";
 import { attempt } from "./attempt";
+import { ContractNotice } from "./contract-notice";
 import { ShopConnectCards } from "./shop-connect-cards";
 import { LoadError, Loading } from "./load-state";
 import { WebhooksCard } from "./webhooks-card";
@@ -57,6 +58,9 @@ export function ApiKeysView() {
         .then((keys) => ({ session: current, keys })),
     "api-keys",
   );
+  // R104: live keys and webhooks need the approved contract. Not known: nothing is said, the server decides.
+  const contract = useLoader((current) => merchantPort().accountAllowed(current), "api-contract");
+  const liveAllowed = contract.state.status !== "ready" || contract.state.data;
   // One form at a time, and none while a secret is shown: a second answer would replace the first.
   const [creating, setCreating] = useState<"key" | "webhook" | null>(null);
   const [shown, setShown] = useState<Shown | null>(null);
@@ -100,6 +104,10 @@ export function ApiKeysView() {
     if (result.status === "tooManyKeys") {
       reload();
       return "tooMany";
+    }
+    if (result.status === "contractRequired") {
+      contract.reload();
+      return "needsContract";
     }
     if (result.status === "forbidden") refused();
     else if (result.status !== "auth") {
@@ -169,6 +177,10 @@ export function ApiKeysView() {
         />
       ) : null}
 
+      {liveAllowed ? null : (
+        <ContractNotice title={t("contract.title")}>{t("contract.text")}</ContractNotice>
+      )}
+
       <ShopConnectCards />
 
       {state.status === "loading" ? (
@@ -179,6 +191,7 @@ export function ApiKeysView() {
         <>
           {isAdmin && creating === "key" ? (
             <ApiKeyForm
+              liveAllowed={liveAllowed}
               onSave={(input) => create(state.data.session, input)}
               onCancel={() => setCreating(null)}
             />
@@ -239,6 +252,7 @@ export function ApiKeysView() {
 
       <WebhooksCard
         isAdmin={isAdmin}
+        liveAllowed={liveAllowed}
         creating={creating === "webhook"}
         canAdd={creating === null && !secret}
         onAdd={() => {
@@ -251,6 +265,7 @@ export function ApiKeysView() {
           if (secret?.kind === "webhook" && secret.created.webhook.id === id) setShown(null);
         }}
         onForbidden={askWhoWeAre}
+        onNeedsContract={contract.reload}
       />
 
       <TestOrdersCard />

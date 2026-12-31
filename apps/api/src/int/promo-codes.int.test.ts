@@ -447,27 +447,27 @@ describe("CMD-10 R204: the price", () => {
     }
   });
 
-  it("a fixed amount never goes below the transport; the COD is untouched", async () => {
+  it("a fixed amount never goes below the transport; COD does not go with a code, since it needs the contract that closes the codes (R104)", async () => {
     const merchant = await person("merchant");
     const code = await live(amountTerms(1_000_000));
     const made = await quote(merchant, code.code, { fragile: true });
     // transport 9 500 fully off; the 700 of fragile stays
     expect(lineOf(made.lines, "discount")).toBe(-9500);
     expect(made.total_millimes).toBe(700);
-    const order = ok(
-      await place(merchant, made, {
-        parcel: {
-          type: "small",
-          parcels: [{ weight_g: 3000 }],
-          content: "Documents",
-          fragile: true,
-          packaging: false,
-          cod_millimes: [45_000],
-        },
-      }),
-      201,
-    );
-    expect(order).toMatchObject({ total_millimes: 700, cod_total_millimes: 45_000 });
+    const parcel = {
+      type: "small",
+      parcels: [{ weight_g: 3000 }],
+      content: "Documents",
+      fragile: true,
+      packaging: false,
+    };
+    const cod = await place(merchant, made, { parcel: { ...parcel, cod_millimes: [45_000] } });
+    expect([cod.status, cod.body.error.fields]).toEqual([
+      422,
+      [{ name: "parcel.cod_millimes", reason: "contractRequired" }],
+    ]);
+    const order = ok(await place(merchant, made, { parcel }), 201);
+    expect(order).toMatchObject({ total_millimes: 700, cod_total_millimes: 0 });
   });
 
   it("the usage counts the orders not canceled and adds their discounts; a cancellation gives the use back", async () => {

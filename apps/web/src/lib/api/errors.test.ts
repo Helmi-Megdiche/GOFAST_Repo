@@ -33,6 +33,26 @@ describe("mapOrderFailure: ErrorBody to the existing UI errors", () => {
       [{ name: "payment_mode", reason: "contractRequired" }],
       "paymentNotAllowed",
     ],
+    // SEC3 R104: the same reason on another field is not about the payment on account.
+    [422, "RULE_REFUSED", [{ name: "account", reason: "contractRequired" }], "contractLimit"],
+    [
+      422,
+      "RULE_REFUSED",
+      [{ name: "parcel.cod_millimes", reason: "contractRequired" }],
+      "codNeedsContract",
+    ],
+    [
+      422,
+      "RULE_REFUSED",
+      [{ name: "account", reason: "tooManyUnconfirmed" }],
+      "tooManyUnconfirmed",
+    ],
+    [
+      422,
+      "RULE_REFUSED",
+      [{ name: "recipient.phone", reason: "tooManyToRecipient" }],
+      "tooManyToRecipient",
+    ],
     [
       422,
       "RULE_REFUSED",

@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MemoryFileStore } from "../files/file-store.ts";
+import { approveContract } from "./approve-contract.ts";
 import { account, asApp, codeOf } from "./cash-seed.ts";
 import { type Env, ORIGIN, startDelivery } from "./driver-delivery-setup.ts";
 
@@ -388,6 +389,14 @@ async function footprint(orderId: string) {
 describe("ZB7 a note never leaves the staff side", () => {
   it("ZB7 no read of the owner, the recipient, the driver or the partner API changes with a note; the staff's order reads do not carry it; adding one writes nothing else", async () => {
     const both = await sides();
+    await approveContract(
+      env.testDb,
+      (
+        await env.one("select company_id from core.company_members where account_id = $1", [
+          both.merchant.owner.id,
+        ])
+      ).company_id as string,
+    );
     const made = await call("POST", "/v1/me/api-keys", {
       s: both.merchant.owner,
       body: { name: "Cle", mode: "live" },

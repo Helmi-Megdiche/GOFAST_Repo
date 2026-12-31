@@ -65,6 +65,8 @@ const REASONS = [
   "invoiceOverdue",
   "creditLimitExceeded",
   "contractRequired",
+  "tooManyUnconfirmed",
+  "tooManyToRecipient",
   "outOfZone",
   "tooHeavy",
   "priceUnavailable",

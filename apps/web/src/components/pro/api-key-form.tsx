@@ -8,14 +8,17 @@ import type { FormErrorCode } from "@/lib/forms/schemas";
 import { useErrorMessage } from "@/lib/forms/use-error-message";
 
 /** What is left to show in the form after a creation; the parent handles every other outcome. */
-export type ApiKeyFormOutcome = "nameRefused" | "tooMany" | "handled";
+export type ApiKeyFormOutcome = "nameRefused" | "tooMany" | "needsContract" | "handled";
 
 const MODES: ApiKeyMode[] = ["test", "live"];
 
 export function ApiKeyForm({
+  liveAllowed,
   onSave,
   onCancel,
 }: {
+  /** R104: false until the contract is approved. */
+  liveAllowed: boolean;
   onSave: (input: ApiKeyInput) => Promise<ApiKeyFormOutcome>;
   onCancel: () => void;
 }) {
@@ -28,7 +31,7 @@ export function ApiKeyForm({
   const [name, setName] = useState("");
   const [mode, setMode] = useState<ApiKeyMode>("test");
   const [error, setError] = useState<FormErrorCode | undefined>();
-  const [tooMany, setTooMany] = useState(false);
+  const [refusal, setRefusal] = useState<"tooMany" | "needsContract" | null>(null);
   const [busy, setBusy] = useState(false);
 
   function refuseName() {
@@ -39,7 +42,7 @@ export function ApiKeyForm({
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     if (sending.current) return;
-    setTooMany(false);
+    setRefusal(null);
     setError(undefined);
     if (name.trim() === "") return refuseName();
     sending.current = true;
@@ -49,7 +52,7 @@ export function ApiKeyForm({
     sending.current = false;
     setBusy(false);
     if (outcome === "nameRefused") refuseName();
-    else setTooMany(true);
+    else setRefusal(outcome);
   }
 
   return (
@@ -76,13 +79,18 @@ export function ApiKeyForm({
               name="mode"
               value={value}
               checked={mode === value}
+              disabled={value === "live" && !liveAllowed}
               onChange={() => setMode(value)}
               title={t(`modes.${value}`)}
-              description={t(`modeHints.${value}`)}
+              description={t(
+                value === "live" && !liveAllowed ? "contract.live" : `modeHints.${value}`,
+              )}
             />
           ))}
         </fieldset>
-        {tooMany ? <Alert tone="error">{t("tooMany")}</Alert> : null}
+        {refusal ? (
+          <Alert tone="error">{t(refusal === "tooMany" ? "tooMany" : "contract.text")}</Alert>
+        ) : null}
         <div className="flex flex-wrap gap-3">
           <Button type="submit" disabled={busy}>
             {t("form.submit")}

@@ -105,6 +105,7 @@ final class Settings_Page {
 			'saved'            => array( true, __( 'Settings saved.', 'gofast-delivery' ) ),
 			'badKey'           => array( false, __( 'This is not an __BRAND_SHORT__ key. A key starts with fg_live_ or fg_test_.', 'gofast-delivery' ) ),
 			'keyRefused'       => array( false, Text::reason( 'key' ) ),
+			'needContract'     => array( false, Text::reason( 'account:contractRequired' ) ),
 			'needAdmin'        => array( false, __( 'The key must be created by an administrator of your company at __BRAND_SHORT__.', 'gofast-delivery' ) ),
 			'needHttps'        => array( false, __( 'The address of your shop must start with https:// so that __BRAND_SHORT__ can send the statuses.', 'gofast-delivery' ) ),
 			'urlRefused'       => array( false, __( '__BRAND_SHORT__ cannot send the statuses to this shop: its address must be public, with a domain name and no port number.', 'gofast-delivery' ) ),

@@ -55,6 +55,15 @@ describe("mock API keys", () => {
     expect(createApiKey(admin, { name: "a".repeat(60), mode: "test" }).status).toBe("ok");
   });
 
+  it("SEC3 R104 PRO-07: no live key before the contract is approved, a test key at any time", () => {
+    const pending = { ...sessionOf(ADMIN), contract: "pending" as const };
+    expect(createApiKey(pending, { ...INPUT, mode: "live" })).toEqual({
+      status: "contractRequired",
+    });
+    expect(createApiKey(pending, { ...INPUT, mode: "test" }).status).toBe("ok");
+    expect(createApiKey(sessionOf(ADMIN), { ...INPUT, mode: "live" }).status).toBe("ok");
+  });
+
   it("PRO-07: 10 working keys at most; a revoked one leaves room", () => {
     const admin = sessionOf(ADMIN);
     for (let n = listApiKeys(admin).length; n < MAX_ACTIVE_KEYS; n++) create(admin);

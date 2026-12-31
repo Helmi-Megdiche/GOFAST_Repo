@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createHmac } from "node:crypto";
 import { SignJWT } from "jose";
 import { apiKeyHash } from "../merchants/partner/partner-keys.ts";
+import { approveContract } from "./approve-contract.ts";
 import {
   c,
   contractUrl,
@@ -59,6 +60,8 @@ async function weighedOrder(hex: string): Promise<{ key: string; order: string }
     "insert into core.company_members (company_id, account_id, role) values ($1, $2, 'admin')",
     [company, by],
   );
+  // SEC3 (R104): a live key works only with an approved contract
+  await approveContract(c.testDb, company);
   const key = `fg_live_${hex.repeat(32)}`;
   await q(
     `insert into core.api_keys (company_id, created_by, name, mode, key_hash, last4, created_at)

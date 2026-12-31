@@ -9,7 +9,7 @@ import { WEBHOOK_URL_MAX, webhookAddressRefusal, type WebhookInput } from "@/lib
 /** What the form itself can say, under the address or above the buttons. */
 export type WebhookFieldError =
   "required" | "https" | "invalid" | "urlNotAllowed" | "alreadyExists";
-export type WebhookFormError = "tooMany" | "unavailable";
+export type WebhookFormError = "tooMany" | "unavailable" | "needsContract";
 
 /** What is left to show in the form after a creation; the parent handles every other outcome. */
 export type WebhookFormOutcome = WebhookFieldError | WebhookFormError | "handled";
@@ -17,14 +17,17 @@ export type WebhookFormOutcome = WebhookFieldError | WebhookFormError | "handled
 const MODES: ApiKeyMode[] = ["test", "live"];
 
 export function WebhookForm({
+  liveAllowed,
   onSave,
   onCancel,
 }: {
+  /** R104: false until the contract is approved. */
+  liveAllowed: boolean;
   onSave: (input: WebhookInput) => Promise<WebhookFormOutcome>;
   onCancel: () => void;
 }) {
   const t = useTranslations("webhooks");
-  const tModes = useTranslations("apiKeys.modes");
+  const tKeys = useTranslations("apiKeys");
   const headingId = useId();
   const urlRef = useRef<HTMLInputElement>(null);
   // Set before the state is drawn: a double submit would send twice (no Idempotency-Key).
@@ -57,7 +60,8 @@ export function WebhookForm({
     if (outcome === "handled") return;
     sending.current = false;
     setBusy(false);
-    if (outcome === "tooMany" || outcome === "unavailable") setFormError(outcome);
+    if (outcome === "tooMany" || outcome === "unavailable" || outcome === "needsContract")
+      setFormError(outcome);
     else refuseUrl(outcome);
   }
 
@@ -93,13 +97,20 @@ export function WebhookForm({
               name="webhook-mode"
               value={value}
               checked={mode === value}
+              disabled={value === "live" && !liveAllowed}
               onChange={() => setMode(value)}
-              title={tModes(value)}
-              description={t(`modeHints.${value}`)}
+              title={tKeys(`modes.${value}`)}
+              description={
+                value === "live" && !liveAllowed ? tKeys("contract.live") : t(`modeHints.${value}`)
+              }
             />
           ))}
         </fieldset>
-        {formError ? <Alert tone="error">{t(`form.errors.${formError}`)}</Alert> : null}
+        {formError ? (
+          <Alert tone="error">
+            {formError === "needsContract" ? tKeys("contract.text") : t(`form.errors.${formError}`)}
+          </Alert>
+        ) : null}
         <div className="flex flex-wrap gap-3">
           <Button type="submit" disabled={busy}>
             {t("form.submit")}

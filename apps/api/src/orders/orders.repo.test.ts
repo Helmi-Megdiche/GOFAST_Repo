@@ -11,14 +11,22 @@ import type { OrderPlan } from "./orders.service.ts";
 const pgError = (code: string, constraint: string) =>
   Object.assign(new Error("db"), { cause: { code, constraint } });
 
-function planWith(fail: unknown, account = "active"): { repo: OrdersRepo; statements: string[] } {
+/** SEC3: what the database says of an account that is not stopped by any cap. */
+const FACTS = { approved: false, delivered: false, recent: 0, waiting: 0, to_recipient: 0 };
+
+function planWith(
+  fail: unknown,
+  account = "active",
+  facts: Partial<typeof FACTS> = {},
+): { repo: OrdersRepo; statements: string[] } {
   const statements: string[] = [];
   const tx = {
     execute: vi.fn(async (query: { queryChunks?: unknown[] }) => {
       const text = JSON.stringify(query.queryChunks ?? []);
       statements.push(text);
-      // GH-23 B1: the first statement of the transaction reads the status of the account FOR SHARE.
+      // GH-23 B1: the first statement of the transaction reads the status of the account under a row lock.
       if (text.includes("from core.accounts")) return { rows: [{ status: account }] };
+      if (text.includes("core.new_account_facts")) return { rows: [{ ...FACTS, ...facts }] };
       if (text.includes("core.return_balance")) return { rows: [{ b: 0 }] };
       if (text.includes("insert into core.orders")) throw fail;
       if (
@@ -123,14 +131,14 @@ describe("GH-22 RV-01: what the definers raise becomes the API's own answer", ()
   });
 });
 
-describe("GH-23 B1 RV-20: the account is read FOR SHARE inside the write transaction, before anything is written", () => {
+describe("GH-23 B1 RV-20: the account is read under a row lock inside the write transaction, before anything is written", () => {
   it("a closed account is ACCESS_DENIED and not one insert is attempted; an active one reads the status first", async () => {
     const closed = planWith(pgError("23514", "x"), "closed");
     await expect(closed.repo.insert(plan())).rejects.toMatchObject({ code: "ACCESS_DENIED" });
     expect(closed.statements.filter((t) => t.includes("insert into"))).toEqual([]);
     // APP-01: the one statement before it locks the same account row (it names an account that has no name), and only an active one.
     expect(closed.statements[0]).toContain("core.name_customer_from_order");
-    expect(closed.statements[1]).toContain("for share");
+    expect(closed.statements[1]).toContain("for no key update");
     // CONTROL: the same plan on an active account reaches the order insert.
     const active = planWith(pgError("23514", "x"));
     await expect(active.repo.insert(plan())).rejects.toBeDefined();
@@ -141,12 +149,39 @@ describe("GH-23 B1 RV-20: the account is read FOR SHARE inside the write transac
     const t = planWith(pgError("23514", "x"));
     await expect(t.repo.insert({ ...plan(), returnFeeApplies: true })).rejects.toBeDefined();
     const at = (needle: string) => t.statements.findIndex((x) => x.includes(needle));
-    expect(at("for share")).toBe(1); // after the name of APP-01, the same row
-    expect(at("core.return_balance")).toBeGreaterThan(at("for share"));
+    expect(at("for no key update")).toBe(1); // after the name of APP-01, the same row
+    expect(at("core.return_balance")).toBeGreaterThan(at("for no key update"));
     expect(at("insert into")).toBeGreaterThan(at("core.return_balance"));
     const m = planWith(pgError("23514", "x"));
     await expect(m.repo.insert({ ...plan(), returnFeeApplies: false })).rejects.toBeDefined();
     expect(m.statements.some((x) => x.includes("core.return_balance"))).toBe(false);
+  });
+});
+
+describe("SEC3 R104 CMD-06: the caps are asked again by the write, under the lock and before any insert", () => {
+  it("SEC3: the facts are read after the account lock, and a refusal writes nothing", async () => {
+    const t = planWith(pgError("23514", "x"), "active", { waiting: 3 });
+    await expect(t.repo.insert(plan())).rejects.toMatchObject({
+      code: "RULE_REFUSED",
+      fields: [{ name: "account", reason: "tooManyUnconfirmed" }],
+    });
+    const at = (needle: string) => t.statements.findIndex((x) => x.includes(needle));
+    expect(at("core.new_account_facts")).toBeGreaterThan(at("for no key update"));
+    expect(at("insert into")).toBe(-1);
+  });
+
+  it("SEC3 R104: a company queues on its own lock before any row lock, and its COD is refused", async () => {
+    const t = planWith(pgError("23514", "x"));
+    const actor = { accountId: "c", userId: "a", role: "merchant" as const };
+    const cod = plan();
+    cod.body = { ...cod.body, parcel: { ...cod.body.parcel, cod_millimes: [5000] } };
+    await expect(t.repo.insert({ ...cod, actor })).rejects.toMatchObject({
+      code: "RULE_REFUSED",
+      fields: [{ name: "parcel.cod_millimes", reason: "contractRequired" }],
+    });
+    const at = (needle: string) => t.statements.findIndex((x) => x.includes(needle));
+    expect(at("pg_advisory_xact_lock")).toBe(0);
+    expect(at("insert into")).toBe(-1);
   });
 });
 
@@ -165,6 +200,7 @@ describe("#181 review: insertGuest keeps main's deadlock retry, the check under 
             ],
           };
         if (text.includes("from core.accounts")) return { rows: [{ status: "active" }] };
+        if (text.includes("core.new_account_facts")) return { rows: [FACTS] };
         if (text.includes("core.return_balance")) return { rows: [{ b: balance }] };
         if (text.includes("insert into core.orders")) throw pgError("23514", "x");
         if (
@@ -206,7 +242,7 @@ describe("#181 review: insertGuest keeps main's deadlock retry, the check under 
     await expect(t.repo.insertGuest(t.guestPlan)).rejects.toBeDefined();
     const at = (needle: string) => t.statements.findIndex((x) => x.includes(needle));
     expect(at("set_config")).toBeGreaterThan(at("light_account_for_order"));
-    expect(at("core.return_balance")).toBeGreaterThan(at("for share"));
+    expect(at("core.return_balance")).toBeGreaterThan(at("for no key update"));
     expect(at("insert into core.addresses")).toBeGreaterThan(at("core.return_balance"));
     // a fee that appeared after the first read: refused, still before any write
     const owed = guestRepo(true, 5000);

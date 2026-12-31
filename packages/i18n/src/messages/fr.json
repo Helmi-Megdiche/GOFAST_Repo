@@ -1359,7 +1359,11 @@
         "accountNotAllowed": "Ce compte ne peut pas passer de commande.",
         "invoiceOverdue": "Une facture de votre entreprise est en retard : le paiement sur compte est suspendu. Réglez-la ou choisissez un autre mode de paiement.",
         "creditLimitExceeded": "Cette commande dépasserait l'encours autorisé de votre entreprise. Choisissez un autre mode de paiement.",
-        "accountSuspended": "Votre compte est suspendu : vous ne pouvez pas passer de nouvelle commande. Contactez __BRAND__."
+        "accountSuspended": "Votre compte est suspendu : vous ne pouvez pas passer de nouvelle commande. Contactez __BRAND__.",
+        "contractLimit": "Vous avez atteint la limite de commandes en 24 heures d'une entreprise dont le contrat n'est pas encore validé. Réessayez plus tard.",
+        "codNeedsContract": "Le montant à encaisser demande un contrat validé.",
+        "tooManyUnconfirmed": "Plusieurs commandes attendent déjà leur confirmation. Vous pourrez en passer d'autres une fois celles-ci confirmées.",
+        "tooManyToRecipient": "Vous avez atteint la limite de commandes en 24 heures vers ce destinataire. Réessayez plus tard."
       },
       "serviceLines": {
         "express": "{service}, en moins de {hours, plural, one {# h} other {# h}} après l'enlèvement",
@@ -1380,7 +1384,11 @@
         "title": "Frais de retour à régler",
         "text": "Vous devez <amount></amount> pour des colis retournés. Ce solde doit être réglé avant une nouvelle commande en espèces."
       },
-      "submitAmount": "Valider, <amount></amount>"
+      "submitAmount": "Valider, <amount></amount>",
+      "contractPending": {
+        "title": "Votre contrat n'est pas encore validé",
+        "text": "Jusqu'à sa validation, le nombre de commandes en 24 heures est limité, sans paiement sur compte ni montant à encaisser."
+      }
     },
     "code": {
       "accountExists": {
@@ -5196,7 +5204,7 @@
           "returnFeeDue": "Le client doit un solde de frais de retour.",
           "invoiceOverdue": "Une facture du client est en retard.",
           "creditLimitExceeded": "La commande dépasserait l'encours autorisé.",
-          "contractRequired": "Le paiement sur compte demande un contrat validé.",
+          "contractRequired": "Tant que le contrat n'est pas validé : ni paiement sur compte, ni montant à encaisser, et un nombre limité de commandes en 24 heures.",
           "outOfZone": "Une des adresses n'est plus desservie.",
           "tooHeavy": "Un colis dépasse le poids maximal.",
           "priceUnavailable": "Aucun prix n'est disponible pour cette commande.",
@@ -5205,7 +5213,9 @@
           "unavailable": "La commande d'origine n'a plus toutes ses informations.",
           "paymentRefused": "Le paiement a été refusé : demandez le détail à un agent ou au comptable.",
           "late": "La commande n'a pas pu être passée à temps.",
-          "unknown": "La commande n'a pas pu être passée."
+          "unknown": "La commande n'a pas pu être passée.",
+          "tooManyUnconfirmed": "Plusieurs commandes du client attendent déjà leur confirmation.",
+          "tooManyToRecipient": "Limite de commandes en 24 heures vers ce destinataire atteinte."
         }
       },
       "billing": {
@@ -10962,7 +10972,8 @@
       "address": "<c>adresse</c> et <c>ville</c> (la délégation)",
       "content": "<c>contenu</c> et <c>poids_kg</c>",
       "cod": "<c>cod_tnd</c>, montant à encaisser en dinars (facultatif)",
-      "extra": "<c>repere</c> et <c>instructions</c> (facultatifs)"
+      "extra": "<c>repere</c> et <c>instructions</c> (facultatifs)",
+      "codClosed": "<c>cod_tnd</c>, à laisser vide jusqu'à la validation du contrat"
     },
     "template": "Modèle Excel",
     "templateNote": "Supprimez la ligne d'exemple avant l'envoi.",
@@ -11055,12 +11066,19 @@
       "unknown": "ligne refusée",
       "accountSuspended": "compte suspendu : contactez __BRAND_SHORT__",
       "dailyLimit": "limite de commandes en 24 heures atteinte",
-      "exampleLine": "Ligne d'exemple : supprimez-la."
+      "exampleLine": "Ligne d'exemple : supprimez-la.",
+      "contractLimit": "limite de commandes en 24 heures atteinte avant la validation du contrat",
+      "tooManyUnconfirmed": "trop de commandes attendent leur confirmation",
+      "tooManyToRecipient": "limite de commandes en 24 heures vers ce destinataire atteinte"
     },
     "required": "(obligatoire)",
     "surcharge": "Majoration {name} de <amount></amount> par commande, plafonnée à <ceiling></ceiling>.",
     "alreadyOrdered": "{count, plural, one {# ligne ressemble à une commande créée depuis moins de 24 h.} other {# lignes ressemblent à des commandes créées depuis moins de 24 h.}}",
-    "alreadyOrderedLine": "Ligne <n></n> (<name></name>) : commande <code></code>"
+    "alreadyOrderedLine": "Ligne <n></n> (<name></name>) : commande <code></code>",
+    "contract": {
+      "title": "Votre contrat n'est pas encore validé",
+      "text": "Jusqu'à sa validation, laissez <c>cod_tnd</c> vide : une ligne avec un montant à encaisser est refusée. Vous pouvez passer au plus {day, plural, one {# commande} other {# commandes}} en {hours, plural, one {# heure} other {# heures}}. Avant votre première livraison, au plus {waiting, plural, one {# commande peut attendre sa confirmation} other {# commandes peuvent attendre leur confirmation}}."
+    }
   },
   "merchantCod": {
     "title": "Votre argent, colis par colis",
@@ -11363,7 +11381,9 @@
       "slot": "Le créneau d'enlèvement n'est pas possible. Vérifiez les jours et les heures d'enlèvement.",
       "heavy": "Le colis est trop lourd pour __BRAND_SHORT__.",
       "codTooHigh": "Le montant à encaisser dépasse la limite d'__BRAND_SHORT__.",
-      "other": "__BRAND_SHORT__ a refusé la commande ({reason})."
+      "other": "__BRAND_SHORT__ a refusé la commande ({reason}).",
+      "liveContract": "__BRAND_SHORT__ n'a pas encore validé votre contrat : seule une clé de test fonctionne.",
+      "codContract": "Le montant à encaisser demande un contrat validé par __BRAND_SHORT__."
     }
   },
   "shopifyConnect": {
@@ -11587,7 +11607,9 @@
       "slot": "Le créneau d'enlèvement n'est pas possible. Vérifiez les jours et les heures d'enlèvement.",
       "heavy": "Le colis est trop lourd pour __BRAND_SHORT__.",
       "codTooHigh": "Le montant à encaisser dépasse la limite d'__BRAND_SHORT__.",
-      "other": "__BRAND_SHORT__ a refusé la commande. Vérifiez la commande et les réglages, puis renvoyez-la."
+      "other": "__BRAND_SHORT__ a refusé la commande. Vérifiez la commande et les réglages, puis renvoyez-la.",
+      "liveContract": "__BRAND_SHORT__ n'a pas encore validé votre contrat : cette commande n'est pas envoyée.",
+      "codContract": "Le montant à encaisser demande un contrat validé par __BRAND_SHORT__."
     }
   },
   "merchantCompany": {
@@ -11801,6 +11823,11 @@
       "total": "Total",
       "date": "Date",
       "noName": "Sans nom"
+    },
+    "contract": {
+      "title": "Votre contrat n'est pas encore validé",
+      "text": "Jusqu'à sa validation, seules les clés et les adresses de test fonctionnent. Les clés réelles sont refusées et les adresses réelles ne reçoivent rien.",
+      "live": "Disponible une fois votre contrat validé."
     }
   },
   "apiDocs": {
@@ -11818,7 +11845,7 @@
     "modes": {
       "title": "Test et réel",
       "test": "Une clé <code>fg_test_</code> vérifie les commandes et calcule leur prix comme une vraie. Elles ne sont ni livrées, ni facturées, ni annoncées par SMS. Elles sont effacées après 30 jours, et seules les 200 dernières sont gardées.",
-      "live": "Une clé <code>fg_live_</code> crée de vraies commandes."
+      "live": "Une clé <code>fg_live_</code> crée de vraies commandes. Elle fonctionne une fois votre contrat validé."
     },
     "create": {
       "title": "Créer une commande",
@@ -12221,7 +12248,7 @@
       "accountSuspended": "Votre compte est suspendu. Contactez __BRAND_SHORT__.",
       "invoiceOverdue": "Une facture est en retard : le paiement sur compte est suspendu. Choisissez un autre mode de paiement.",
       "creditLimitExceeded": "Cette commande dépasserait l'encours autorisé de votre entreprise. Choisissez un autre mode de paiement.",
-      "contractRequired": "Le paiement sur compte demande un contrat validé.",
+      "contractRequired": "Tant que le contrat n'est pas validé : ni paiement sur compte, ni montant à encaisser, et un nombre limité de commandes en 24 heures.",
       "freightPayerRequired": "Acceptez les conditions du paiement à la livraison pour activer.",
       "outOfZone": "Une des adresses n'est plus desservie.",
       "tooHeavy": "Un colis dépasse le poids maximal.",
@@ -12235,7 +12262,9 @@
       "unknown": "La demande n'a pas été acceptée. Vérifiez vos choix.",
       "alreadyActive": "Cette commande est déjà répétée avec ces jours et cet horaire.",
       "promoNotRepeatable": "Un prix avec un code promo ne peut pas être répété.",
-      "dailyLimit": "Vous avez atteint la limite de commandes en 24 heures. Réessayez plus tard."
+      "dailyLimit": "Vous avez atteint la limite de commandes en 24 heures. Réessayez plus tard.",
+      "tooManyUnconfirmed": "Plusieurs commandes attendent déjà leur confirmation. Vous pourrez en passer d'autres une fois celles-ci confirmées.",
+      "tooManyToRecipient": "Vous avez atteint la limite de commandes en 24 heures vers ce destinataire. Réessayez plus tard."
     },
     "reasons": {
       "priceChanged": "Le prix ou les frais ont changé depuis votre accord.",
@@ -12243,7 +12272,7 @@
       "returnFeeDue": "Un solde de frais de retour doit être réglé avant une nouvelle commande.",
       "invoiceOverdue": "Une facture est en retard : le paiement sur compte est suspendu.",
       "creditLimitExceeded": "Cette commande dépasserait l'encours autorisé de votre entreprise.",
-      "contractRequired": "Le paiement sur compte demande un contrat validé.",
+      "contractRequired": "Tant que le contrat n'est pas validé : ni paiement sur compte, ni montant à encaisser, et un nombre limité de commandes en 24 heures.",
       "outOfZone": "Une des adresses n'est plus desservie. Arrêtez cette commande récurrente.",
       "tooHeavy": "Un colis dépasse le poids maximal.",
       "priceUnavailable": "Aucun prix n'est disponible pour cette commande pour le moment.",
@@ -12251,7 +12280,9 @@
       "holderGone": "La personne qui avait accepté le prix n'a plus accès au compte. Acceptez le prix pour continuer.",
       "unavailable": "La commande d'origine n'a plus toutes ses informations. Arrêtez et répétez une autre commande.",
       "late": "La commande n'a pas pu être passée à temps.",
-      "unknown": "La commande n'a pas pu être passée."
+      "unknown": "La commande n'a pas pu être passée.",
+      "tooManyUnconfirmed": "Plusieurs commandes attendent déjà leur confirmation. Vous pourrez en passer d'autres une fois celles-ci confirmées.",
+      "tooManyToRecipient": "Vous avez atteint la limite de commandes en 24 heures vers ce destinataire. Réessayez plus tard."
     },
     "list": {
       "title": "Commandes récurrentes",
@@ -12309,7 +12340,7 @@
         "returnFeeDue": "Un solde de frais de retour doit être réglé avant une nouvelle commande. Réglez-le, ne commandez pas ce jour, ou arrêtez et répétez la commande avec un autre mode de paiement.",
         "invoiceOverdue": "Une facture est en retard : le paiement sur compte est suspendu. Ne commandez pas ce jour, ou arrêtez et répétez la commande avec un autre mode de paiement.",
         "creditLimitExceeded": "Cette commande dépasserait l'encours autorisé de votre entreprise. Ne commandez pas ce jour, ou arrêtez et répétez la commande avec un autre mode de paiement.",
-        "contractRequired": "Le paiement sur compte demande un contrat validé. Ne commandez pas ce jour, ou arrêtez et répétez la commande avec un autre mode de paiement.",
+        "contractRequired": "Tant que le contrat n'est pas validé : ni paiement sur compte, ni montant à encaisser, et un nombre limité de commandes en 24 heures. Ne commandez pas ce jour, ou arrêtez et répétez la commande avec un autre mode de paiement.",
         "freightPayerRequired": "Acceptez les conditions du paiement à la livraison pour commander ce jour.",
         "slotInvalid": "L'horaire de cet enlèvement n'est plus accepté. Ne commandez pas ce jour, ou arrêtez et répétez la commande avec un autre horaire.",
         "unknown": "La commande n'a pas été acceptée. Réessayez plus tard ou ne commandez pas ce jour."

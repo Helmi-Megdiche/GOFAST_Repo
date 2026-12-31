@@ -76,11 +76,13 @@ export function partnerOrdersService(deps: {
   now?: () => Date;
 }): PartnerOrdersService {
   const partnerOrders = new PartnerOrdersRepo(deps.db);
+  const keys = new ApiKeysRepo(deps.db);
   return new PartnerOrdersService({
     senders: new OrderImportsRepo(deps.db),
     orders: deps.orders,
     pricing: deps.pricing,
     tests: partnerOrders,
+    contractApproved: (actor) => keys.contractApproved(actor),
     announced: (actor, ids) => partnerOrders.announced(actor, ids),
     webUrl: deps.webUrl,
     now: deps.now,

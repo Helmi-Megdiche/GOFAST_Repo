@@ -39,6 +39,7 @@ const EVENT_KEYS = {
  */
 export function WebhooksCard({
   isAdmin,
+  liveAllowed,
   creating,
   canAdd,
   onAdd,
@@ -46,8 +47,11 @@ export function WebhooksCard({
   onCreated,
   onDeleted,
   onForbidden,
+  onNeedsContract,
 }: {
   isAdmin: boolean;
+  /** R104: false until the contract is approved. */
+  liveAllowed: boolean;
   creating: boolean;
   canAdd: boolean;
   onAdd: () => void;
@@ -55,6 +59,8 @@ export function WebhooksCard({
   onCreated: (owner: string, created: CreatedWebhook) => void;
   onDeleted: (id: string) => void;
   onForbidden: () => void;
+  /** The server says that the contract is not approved: the page asks again. */
+  onNeedsContract: () => void;
 }) {
   const t = useTranslations("webhooks");
   const tErrors = useTranslations("apiErrors");
@@ -84,6 +90,10 @@ export function WebhooksCard({
     if (result.status === "invalid") return "invalid";
     if (result.status === "urlNotAllowed") return "urlNotAllowed";
     if (result.status === "unavailable") return "unavailable";
+    if (result.status === "contractRequired") {
+      onNeedsContract();
+      return "needsContract";
+    }
     // The list may be behind: show what is there.
     if (result.status === "alreadyExists" || result.status === "tooManyWebhooks") {
       reload();
@@ -123,7 +133,11 @@ export function WebhooksCard({
       </p>
       {problem ? <Alert tone="error">{problem}</Alert> : null}
       {isAdmin && creating && state.status === "ready" ? (
-        <WebhookForm onSave={(input) => create(state.data.session, input)} onCancel={onClose} />
+        <WebhookForm
+          liveAllowed={liveAllowed}
+          onSave={(input) => create(state.data.session, input)}
+          onCancel={onClose}
+        />
       ) : null}
       <Card flush as="section" aria-labelledby="webhooks-heading">
         <CardHeader className="flex-wrap">

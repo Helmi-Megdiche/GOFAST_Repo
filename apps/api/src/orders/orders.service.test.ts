@@ -1,4 +1,6 @@
 import { addressPriceKey } from "@fastgo/domain";
+import type { NewAccountFacts } from "@fastgo/domain";
+import { PROVISIONAL } from "../provisional.ts";
 import { describe, expect, it, vi } from "vitest";
 import { Keys } from "../auth/crypto.ts";
 import { DELIVERY_CODE_SEAL_INFO, sealDeliveryCode } from "../driver/delivery-code-seal.ts";
@@ -114,6 +116,7 @@ function build(
     phoneKind?: "none" | "light" | "full";
     guestOwner?: string | null;
     returnBalance?: number;
+    facts?: NewAccountFacts;
     /** BOR8: staff suspended this customer. */
     suspended?: boolean;
     /** R104: the company has an approved contract (default: none). */
@@ -126,6 +129,10 @@ function build(
     findByScope: vi.fn(async () => null),
     readQuote: vi.fn(async () => (opts.q === undefined ? quote() : opts.q)),
     returnBalance: vi.fn(async () => opts.returnBalance ?? 0),
+    newAccountFacts: vi.fn(
+      async () =>
+        opts.facts ?? { approved: true, delivered: true, recent: 0, waiting: 0, toRecipient: 0 },
+    ),
     suspended: vi.fn(async () => opts.suspended ?? false),
     promoStillOpen: vi.fn(async () => true),
     accountCreditRefusal: vi.fn(async () => (opts.contract ? null : ("contractRequired" as const))),
@@ -1852,5 +1859,100 @@ describe("#733: the orders of one customer in a day", () => {
       recurring: { id: "r", day: "2027-01-05", agree: true },
     });
     expect(t.limiter.hit).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("SEC3 R104 CMD-06: an account that is not known yet", () => {
+  const verified = {
+    account: { status: "active", phone: "+21620000001", phoneVerified: true, role: "merchant" },
+  } as const;
+  const company: Actor = { userId: "member-1", accountId: "company-1", role: "merchant" };
+  const facts = (over: Partial<NewAccountFacts> = {}): NewAccountFacts => ({
+    approved: false,
+    delivered: false,
+    recent: 0,
+    waiting: 0,
+    toRecipient: 0,
+    ...over,
+  });
+  const PROOF = "11111111-1111-4111-8111-111111111111";
+  const withCod = { parcel: { ...body().parcel, cod_millimes: [5000] } };
+
+  it("SEC3 R104: a company with no approved contract places an order, but none with COD", async () => {
+    const t = build({ ...verified, facts: facts() });
+    await t.service.create(company, body(), { scope: null });
+    expect(t.inserted).toHaveLength(1);
+    expect(await reasonOf(t.service.create(company, body(withCod), { scope: null }))).toEqual({
+      code: "RULE_REFUSED",
+      fields: [{ name: "parcel.cod_millimes", reason: "contractRequired" }],
+    });
+    // the same question of a dry run, and of a test order
+    for (const o of [{}, { placesNone: true }])
+      expect((await reasonOf(t.service.check(company, body(withCod), o))).fields).toEqual([
+        { name: "parcel.cod_millimes", reason: "contractRequired" },
+      ]);
+    // zeros are no COD
+    await t.service.create(company, body({ parcel: { ...body().parcel, cod_millimes: [0] } }), {
+      scope: null,
+    });
+    expect(t.inserted).toHaveLength(2);
+  });
+
+  it("SEC3 CMD-06: a cap refuses before the phone proof is spent and is not counted in the day", async () => {
+    const t = build({ facts: facts({ waiting: PROVISIONAL.newAccounts.waitingOrders }) });
+    expect(
+      await reasonOf(
+        t.service.create(actor, { ...body(), phone_check_id: PROOF }, { scope: null }),
+      ),
+    ).toEqual({
+      code: "RULE_REFUSED",
+      fields: [{ name: "account", reason: "tooManyUnconfirmed" }],
+    });
+    expect(t.consume).not.toHaveBeenCalled();
+    expect(t.limiter.hit).not.toHaveBeenCalled();
+    expect(t.inserted).toEqual([]);
+  });
+
+  it("SEC3 R101: a guest is asked for the code first, and a refusal keeps the proof", async () => {
+    const full = facts({ toRecipient: PROVISIONAL.newAccounts.recipientOrders });
+    const ctx = { scope: null, locale: "fr" as const };
+    const sent = { ...body(), phone_check_id: PROOF };
+    const wrong = build({ facts: full, proofOk: false });
+    expect((await reasonOf(wrong.service.createAsGuest(sent, ctx))).fields).toEqual([
+      { name: "phone_check_id", reason: "invalid" },
+    ]);
+    expect(wrong.port.newAccountFacts).not.toHaveBeenCalled();
+    const t = build({ facts: full });
+    expect((await reasonOf(t.service.createAsGuest(sent, ctx))).fields).toEqual([
+      { name: "recipient.phone", reason: "tooManyToRecipient" },
+    ]);
+    expect(t.consume).not.toHaveBeenCalled();
+    expect(t.port.insertGuest).not.toHaveBeenCalled();
+  });
+
+  it("SEC3 PRO-02 PRO-07: the earlier lines of a file count, and no cap stops a test order", async () => {
+    const { companyOrders, recipientOrders } = PROVISIONAL.newAccounts;
+    const { waitingOrders } = PROVISIONAL.newAccounts;
+    const fresh = build({ ...verified, facts: facts() });
+    const earlier = (orders: number) => ({ ahead: { orders, toRecipient: 0 } });
+    await fresh.service.check(company, body(), earlier(waitingOrders - 1));
+    expect(
+      (await reasonOf(fresh.service.check(company, body(), earlier(waitingOrders)))).fields,
+    ).toEqual([{ name: "account", reason: "tooManyUnconfirmed" }]);
+    const t = build({ ...verified, facts: facts({ delivered: true }) });
+    const check = (orders: number, toRecipient: number) =>
+      t.service.check(company, body(), { ahead: { orders, toRecipient } });
+    await check(companyOrders - 1, recipientOrders - 1);
+    expect((await reasonOf(check(companyOrders, 0))).fields).toEqual([
+      { name: "account", reason: "contractRequired" },
+    ]);
+    expect((await reasonOf(check(0, recipientOrders))).fields).toEqual([
+      { name: "recipient.phone", reason: "tooManyToRecipient" },
+    ]);
+    const busy = build({
+      ...verified,
+      facts: facts({ recent: 99, waiting: 99, toRecipient: 99 }),
+    });
+    await busy.service.check(company, body(), { placesNone: true });
   });
 });

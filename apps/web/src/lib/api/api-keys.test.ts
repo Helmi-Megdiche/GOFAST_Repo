@@ -80,6 +80,14 @@ describe("API keys", () => {
     expect(calls).toHaveLength(1);
   });
 
+  it("SEC3 R104 PRO-07: a live key before the contract is approved is a result", async () => {
+    const { port } = setup(() =>
+      json(422, err("RULE_REFUSED", [{ name: "mode", reason: "contractRequired" }])),
+    );
+    const answer = await port.createKey(SESSION, { name: "Boutique", mode: "live" });
+    expect(answer).toEqual({ status: "contractRequired" });
+  });
+
   it("PRO-07: 400, 403, 404 and tooManyKeys are results; 401 and 500 throw", async () => {
     const reply = (status: number, body: unknown) => setup(() => json(status, body)).port;
     expect(

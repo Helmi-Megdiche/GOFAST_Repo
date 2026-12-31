@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { devices, expect, test } from "@playwright/test";
+import { devices, expect, test, type Browser } from "@playwright/test";
 import fr from "@fastgo/i18n/fr";
 import {
   answered,
@@ -148,6 +148,38 @@ test.describe("the delivery day", () => {
   }
 
   const session = () => read<CashSession>(cashier.page, `/v1/cash-sessions/${cashSession}`);
+
+  /** R104: COD needs an approved contract, which an admin drafts and the operations approve. A second run finds it. */
+  async function approveContract(browser: Browser, of: Person) {
+    const { contract } = await read<{ contract: string | null }>(of.page, "/v1/me");
+    if (contract === "validated") return;
+    const { id } = await read<{ id: string }>(of.page, "/v1/me/company");
+    const staff = await seedStaff();
+    let url = "/v1/contracts";
+    let body: object | undefined = {
+      company_id: id,
+      credit_limit_millimes: 0,
+      payment_terms_days: 30,
+      cod_cycle: "weekly",
+    };
+    for (const [account, status] of [
+      [staff.admin, 201],
+      [staff.operations, 200],
+    ] as const) {
+      const each = await person(browser, { baseURL: BACKOFFICE_URL });
+      try {
+        await staffSignIn(each.page, account);
+        const answer = await call(each.page, "POST", url, body, {
+          "Idempotency-Key": randomUUID(),
+        });
+        expect(answer.status, `POST ${url}: ${JSON.stringify(answer.json)}`).toBe(status);
+        url = `/v1/contracts/${(answer.json as { id: string }).id}/approve`;
+        body = undefined;
+      } finally {
+        await each.context.close();
+      }
+    }
+  }
 
   // ── The day ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -326,6 +358,7 @@ test.describe("the delivery day", () => {
     await signInThroughPage(merchant.page, seed);
     await expect(merchant.page).toHaveURL(/\/fr\/pro$/);
     const origin = new URL(baseURL!).origin;
+    await approveContract(browser, merchant);
     merchantOrder = await placeMerchantOrder(merchant.page, origin, seed, {
       paymentMode: "cashDelivery",
       cod: (price) => B2B_CEILING - price,
