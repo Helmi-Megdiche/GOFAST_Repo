@@ -219,6 +219,25 @@ describe("SEC4 R101: wrong passwords count on the account", () => {
     expect(all.filter((r) => r.statusCode === 429)).toHaveLength(7);
   });
 
+  it("SEC4 R101 two IPv6 addresses of one /64 are one address; another /64 is not", async () => {
+    const who = await person();
+    expect(await wrong(who.phone, 3, "2001:db8:44:1::1")).toEqual(times(3, 401));
+    expect(await wrong(who.phone, 2, "2001:db8:44:1:ffff::2")).toEqual(times(2, 401));
+    expect((await signIn(who.phone, PASSWORD, "2001:db8:44:1::3")).statusCode).toBe(429);
+    expect((await signIn(who.phone, PASSWORD, "2001:db8:44:2::1")).statusCode).toBe(201);
+  });
+
+  it("SEC4 R101 tries sent together from many addresses cannot pass the 20 of the day", async () => {
+    const who = await person();
+    const before = passwords.checks;
+    const all = await Promise.all(
+      Array.from({ length: 30 }, () => signIn(who.phone, WRONG, freshIp())),
+    );
+    expect(all.filter((r) => r.statusCode === 401)).toHaveLength(20);
+    expect(all.filter((r) => r.statusCode === 429)).toHaveLength(10);
+    expect(passwords.checks - before).toBe(20);
+  });
+
   it("SEC4 R101 20 wrong ones in a day, from any address, close it for the rest of the day; one address alone cannot", async () => {
     const who = await person();
     const ip = freshIp();
@@ -541,15 +560,27 @@ describe("SEC4 ESP-02 R105: closing an account asks for its password, or an SMS 
     expect([await status(who), await status(stranger)]).toEqual(["closed", "active"]);
   });
 
-  it("SEC4 ESP-02 a wrong code counts in the day of the account; one never sent does not", async () => {
+  it("SEC4 ESP-02 R105 the SMS code has its own limits: the closed password sign-in does not hold it back, and a wrong one closes nothing there", async () => {
     const who = await person({ password: false });
-    for (let i = 0; i < 7; i += 1)
-      expect((await close(who, { phone_code: "123456" })).statusCode).toBe(422);
+    expect(await wrong(who.phone, 20)).toEqual(times(20, 401));
+    expect((await signIn(who.phone, WRONG)).statusCode).toBe(429);
     const code = await codeOf(who);
-    await redis.del(...(await redis.keys("rl:login-day:*")));
-    await close(who, { phone_code: other(code) });
-    const [key] = await redis.keys("rl:login-day:*");
-    expect(await redis.get(key!)).toBe("1");
+    await redis.del(...(await redis.keys("rl:login-*")));
+    expect((await close(who, { phone_code: other(code) })).statusCode).toBe(422);
+    expect(await redis.keys("rl:login-*")).toEqual([]);
+    await wrong(who.phone, 20);
+    expect((await close(who, { phone_code: code })).statusCode).toBe(204);
+    expect(await status(who)).toBe("closed");
+  });
+
+  it("SEC4 ESP-02 R105 five wrong codes lock the code, with the wait", async () => {
+    const who = await person({ password: false });
+    const code = await codeOf(who);
+    for (let i = 0; i < 5; i += 1) await close(who, { phone_code: other(code) });
+    const locked = await close(who, { phone_code: code });
+    expect(locked.statusCode).toBe(429);
+    expect(wait(locked)).toBeGreaterThan(0);
+    expect(await status(who)).toBe("active");
   });
 
   it("SEC4 ESP-02 the code's route needs a session", async () => {

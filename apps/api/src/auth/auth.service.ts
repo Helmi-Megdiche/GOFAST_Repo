@@ -1132,7 +1132,10 @@ export class AuthService {
   /**
    * The check that `MeService.closeMe` runs last, inside the transaction of the close (RV-22): a close that something else holds back uses
    * up neither a try nor a code. So it reads the account now, and the check itself takes no database connection. A second run (the
-   * transaction is run again after a deadlock) gives the first answer. A wrong value counts with the wrong passwords of the sign-in.
+   * transaction is run again after a deadlock) gives the first answer. A wrong password counts with those of the sign-in; the SMS code has
+   * its own limits only, so a password sign-in that is closed does not hold back an account that has no password.
+   * The code lives in Redis and is spent by the check itself, just before the commit: spent after it, one code could close twice, and a
+   * commit that fails here (the database is lost) costs a new code, nothing else.
    */
   async closingProof(
     actor: Actor,
@@ -1145,24 +1148,18 @@ export class AuthService {
     if (given === undefined)
       throw new ApiError("RULE_REFUSED", [{ name: wanted, reason: "required" }]);
     const check = async () => {
-      const counted = await this.countTry(own.subject, ctx, false);
       if (own.hash !== null) {
+        const counted = await this.countTry(own.subject, ctx, false);
         if (!(await this.d.passwords.verify(own.hash, given))) {
           await this.tryFailed(counted);
           throw new ApiError("RULE_REFUSED", [{ name: "password", reason: "wrong" }]);
         }
-      } else {
-        const r = await this.d.checks.verify(own.phone, "accountClose", given, actor.userId);
-        if (!r.ok) {
-          // Only a wrong code is a wrong try: an expired one, or none, was compared with nothing.
-          if (r.reason === "wrong") await this.tryFailed(counted);
-          else for (const { key } of [counted.address, counted.day]) await this.d.limiter.undo(key);
-          throw codeRefused(r, "phone_code");
-        }
-        // The verify left a one-time proof in Redis; it is not needed (the close happens now), so it is burnt.
-        await this.d.checks.consume(r.checkId, own.phone, "accountClose", actor.userId);
+        return this.tryPassed(counted);
       }
-      await this.tryPassed(counted);
+      const r = await this.d.checks.verify(own.phone, "accountClose", given, actor.userId);
+      if (!r.ok) throw codeRefused(r, "phone_code");
+      // The verify left a one-time proof in Redis; it is not needed (the close happens now), so it is burnt.
+      await this.d.checks.consume(r.checkId, own.phone, "accountClose", actor.userId);
     };
     let done: Promise<void> | undefined;
     return () => (done ??= check());
