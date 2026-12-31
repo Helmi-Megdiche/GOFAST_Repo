@@ -10,6 +10,7 @@ import type { components } from "@fastgo/contract";
 import type { Locale } from "@fastgo/i18n";
 import type { ApiClient } from "./api";
 import type { Order, OrderDetail } from "./orders";
+import { formatKg } from "@fastgo/domain";
 import { parseWeightG, type Code, type Problems } from "./phone-order";
 
 // BO-04 DR06 (the edit screen): change an order before pickup. PATCH /v1/orders/{id} twice, as the API defines it: with `accepted_total_millimes: null`
@@ -50,19 +51,10 @@ export type EditForm = {
   deliverySlotId: string;
 };
 
-/** 2500 g -> "2.5", 500 -> "0.5", 2000 -> "2": the text a weight field shows, and parseWeightG reads back. */
-const kgText = (grams: number): string => {
-  const whole = Math.floor(grams / 1000);
-  const rest = String(grams % 1000)
-    .padStart(3, "0")
-    .replace(/0+$/, "");
-  return rest === "" ? String(whole) : `${whole}.${rest}`;
-};
-
 const sortedParcels = (order: OrderDetail) => [...order.parcels].sort((a, b) => a.index - b.index);
 
 /** The form as the order is stored: sending it as it is changes nothing. */
-export function initialForm(order: OrderDetail): EditForm {
+export function initialForm(order: OrderDetail, locale: Locale = "fr"): EditForm {
   const parcels = sortedParcels(order);
   return {
     sender: {
@@ -82,7 +74,8 @@ export function initialForm(order: OrderDetail): EditForm {
       smsLocale: "",
     },
     parcelType: parcels[0]?.type ?? "small",
-    weights: parcels.map((parcel) => kgText(parcel.weight_declared_g)),
+    // The decimal sign of the language; parseWeightG reads a comma and a dot.
+    weights: parcels.map((parcel) => formatKg(parcel.weight_declared_g, locale)),
     content: "",
     fragile: order.fragile,
     packaging: "",
@@ -97,7 +90,7 @@ type Context = { order: OrderDetail; locale: Locale; slots: Slot[] };
 /** A weight left as stored is read from the order: a stored 550 g has no text that parseWeightG accepts. */
 const weightOf = (text: string, index: number, order: OrderDetail): number | null => {
   const parcel = sortedParcels(order)[index];
-  if (parcel && text === kgText(parcel.weight_declared_g)) return parcel.weight_declared_g;
+  if (parcel && text.replace(",", ".") === formatKg(parcel.weight_declared_g, "en")) return parcel.weight_declared_g;
   return parseWeightG(text);
 };
 
