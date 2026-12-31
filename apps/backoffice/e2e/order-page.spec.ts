@@ -179,6 +179,10 @@ test("BO10 nothing waits, or a role that may not: no orange; the slip and the ca
     `tel:${ORDER_A.sender.phone}`,
   );
   await page.unroute("**/v1/**");
+  await open(page, { ...ORDER_A, address_unconfirmed: true });
+  await expect(page.getByRole("list", { name: "Avancement de la commande" })).toBeVisible();
+  await expect(page.getByText(/n'a pas de repère sur la carte/)).toHaveCount(0);
+  await page.unroute("**/v1/**");
   await open(page, ORDER_RECEIVED, "logistics");
   await expect(orange(page)).toHaveCount(0);
 });
