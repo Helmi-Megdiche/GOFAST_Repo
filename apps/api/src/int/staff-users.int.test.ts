@@ -433,6 +433,14 @@ describe("DR33 T60 creating an account and its invitation", () => {
       "password",
       "passwordTooShort",
     ]);
+    // SEC4 R101: the rule of every new password, the account's own e-mail included.
+    for (const password of ["1234567890", "aaaaaaaaaa", user.email as string])
+      expect(codes(await accept(token, secret, { password }))).toEqual([
+        422,
+        "RULE_REFUSED",
+        "password",
+        "passwordTooEasy",
+      ]);
     const wrong = codeFor(secret, 10);
     expect(codes(await accept(token, secret, { code: wrong }))).toEqual([
       422,

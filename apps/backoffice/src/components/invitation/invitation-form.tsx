@@ -36,7 +36,7 @@ export function InvitationForm({
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [code, setCode] = useState("");
-  const [problems, setProblems] = useState<FormProblems & { short?: boolean }>({});
+  const [problems, setProblems] = useState<FormProblems>({});
   const [notice, setNotice] = useState<Notice>(null);
   const [busy, setBusy] = useState(false);
   const sending = useRef(false);
@@ -51,8 +51,8 @@ export function InvitationForm({
   function refused(outcome: InvitationOutcome) {
     if (outcome.kind === "ok") return onDone();
     if (outcome.kind === "gone") return onGone();
-    if (outcome.kind === "passwordTooShort") {
-      setProblems({ short: true });
+    if (outcome.kind === "passwordTooShort" || outcome.kind === "passwordTooEasy") {
+      setProblems({ password: outcome.kind });
       passwordInput.current?.focus();
     } else if (outcome.kind === "codeInvalid") {
       setCode("");
@@ -66,10 +66,13 @@ export function InvitationForm({
     event?.preventDefault();
     if (sending.current) return;
     setNotice(null);
-    const found = formProblems(password, confirm, code);
-    setProblems(found ?? {});
-    if (found) return;
     sending.current = true;
+    const found = await formProblems(password, confirm, code, setup.email);
+    setProblems(found ?? {});
+    if (found) {
+      sending.current = false;
+      return;
+    }
     setBusy(true);
     const outcome = acceptOutcome(await acceptInvitation(client, { token, password, code }));
     sending.current = false;
@@ -98,13 +101,7 @@ export function InvitationForm({
       <Authenticator uri={setup.otpauth_uri} secret={setup.secret} />
       <Field
         label={t("password")}
-        error={
-          problems.password
-            ? t("errors.required")
-            : problems.short
-              ? t("errors.passwordTooShort")
-              : undefined
-        }
+        error={problems.password ? t(`errors.${problems.password}`) : undefined}
       >
         <PasswordInput
           ref={passwordInput}
