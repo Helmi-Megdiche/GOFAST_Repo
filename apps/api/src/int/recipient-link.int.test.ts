@@ -362,6 +362,34 @@ describe("SUI-02: what the page shows", () => {
     ]);
   });
 
+  it("R501 SUI-02 a parcel with no try left: no code, nothing to pay for it, nor the freight once nobody comes", async () => {
+    ip = "10.30.3.6";
+    const s = await seed({
+      freightPayer: "recipient",
+      total: 8000,
+      parcels: [
+        { status: "delivery_failed", cod: 5000, code: "4821" },
+        { status: "in_transit", cod: 9000, code: "7305" },
+      ],
+    });
+    const spent = (position: number) =>
+      q(
+        `update core.parcels p set attempts = o.delivery_attempts_max, status = 'delivery_failed'
+           from core.orders o where o.id = p.order_id and o.tracking_number = $1 and p.position = $2`,
+        [s.tracking, position],
+      );
+    const view = async () => {
+      const body = (await open(s.tok)).json();
+      const codes = body.parcels.map((x: { delivery_code: string | null }) => x.delivery_code);
+      return [body.amount_due_millimes, codes];
+    };
+    expect(await view()).toEqual([22_000, ["4821", "7305"]]);
+    await spent(1);
+    expect(await view()).toEqual([17_000, [null, "7305"]]);
+    await spent(2);
+    expect(await view()).toEqual([0, [null, null]]);
+  });
+
   it("R405 the public tracking still shows no code", async () => {
     ip = "10.30.3.4";
     const s = await seed({ parcels: [{ status: "in_transit", code: "9753" }] });

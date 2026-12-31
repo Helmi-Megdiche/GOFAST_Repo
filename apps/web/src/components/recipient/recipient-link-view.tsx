@@ -305,7 +305,7 @@ function Found({ token, initial, onDead }: { token: string; initial: View; onDea
       ) : null}
 
       {dead.length > 0 ? <LastTry parcels={link.parcels} /> : null}
-      {failure && !nobodyComes ? (
+      {failure && (dead.length === 0 || link.slotOffer || link.chosenSlot) ? (
         <RecipientFailure token={token} link={link} onLink={setLink} />
       ) : null}
 

@@ -415,6 +415,14 @@ describe("SUI-03 R503 T12: the answer carries the failure, the offer and the cho
     const alone = (await get(s.tok)).json();
     expect(alone.last_failure).not.toBeNull();
     expect([alone.eta_from, alone.eta_at, alone.slot_offer]).toEqual([null, null, null]);
+    // the second one handed over in its window: that past window is not the arrival of the first
+    await q("update core.parcels set status = 'at_depot', attempts = 1 where id = $1", [
+      s.parcels[1],
+    ]);
+    await q("update core.parcels set status = 'in_transit' where id = $1", [s.parcels[1]]);
+    await q("update core.parcels set status = 'handed_over' where id = $1", [s.parcels[1]]);
+    const handed = (await get(s.tok)).json();
+    expect([handed.eta_from, handed.eta_at]).toEqual([null, null]);
   });
 
   it("T12 SUI-03 a window that fails again later is not carried over: a new failure makes a new offer with no choice", async () => {

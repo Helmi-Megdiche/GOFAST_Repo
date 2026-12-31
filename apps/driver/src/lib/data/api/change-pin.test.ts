@@ -133,8 +133,9 @@ describe("AL20 changePin: PUT /v1/driver/pin", () => {
       // Read again, best effort, for pin_changed_at.
       expect(s.reads()).toBe(1);
       const stores = [JSON.stringify(localStorage), JSON.stringify(s.kept.state.stored)].join();
-      expect(stores).not.toContain("2468");
-      expect(stores).not.toContain("9753");
+      // whole values: a random id of the session can hold the same four digits
+      expect(stores).not.toMatch(/(?<![\w.-])2468(?![\w.-])/);
+      expect(stores).not.toMatch(/(?<![\w.-])9753(?![\w.-])/);
       expect(JSON.stringify(s.auth.currentSession())).not.toContain(BEFORE);
       expect(stores).not.toContain(BEFORE);
       localStorage.removeItem("fg.driver.cookie");

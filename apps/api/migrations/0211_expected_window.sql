@@ -6,9 +6,11 @@
 create function core.expected_from(p_order uuid, p_slot_start timestamptz) returns timestamptz
   language sql stable security definer set search_path = pg_catalog, core, pg_temp as $$
   select case when count(*) = 0 then p_slot_start
+              when bool_or(v.dead) and not bool_or(v.coming) then null
               when count(*) filter (where not v.dead) = count(v.end_at) filter (where not v.dead)
                 then (array_agg(v.start_at order by v.end_at desc, v.start_at) filter (where not v.dead))[1] end
-    from (select c.start_at, c.end_at, p.status <> 'handed_over' and p.attempts >= o.delivery_attempts_max as dead
+    from (select c.start_at, c.end_at, p.status <> 'handed_over' and p.attempts >= o.delivery_attempts_max as dead,
+                 p.status <> 'handed_over' and p.attempts < o.delivery_attempts_max as coming
             from core.parcels p
             join core.orders o on o.id = p.order_id
             join lateral (select x.id from core.mission_failures x
@@ -25,9 +27,11 @@ select set_config('role', 'fastgo_order_writer', true);
 create or replace function core.expected_at(p_order uuid, p_promise timestamptz) returns timestamptz
   language sql stable security definer set search_path = pg_catalog, core, pg_temp as $$
   select case when count(*) = 0 then p_promise
+              when bool_or(v.dead) and not bool_or(v.coming) then null
               when count(*) filter (where not v.dead) = count(v.end_at) filter (where not v.dead)
                 then max(v.end_at) filter (where not v.dead) end
-    from (select c.start_at, c.end_at, p.status <> 'handed_over' and p.attempts >= o.delivery_attempts_max as dead
+    from (select c.start_at, c.end_at, p.status <> 'handed_over' and p.attempts >= o.delivery_attempts_max as dead,
+                 p.status <> 'handed_over' and p.attempts < o.delivery_attempts_max as coming
             from core.parcels p
             join core.orders o on o.id = p.order_id
             join lateral (select x.id from core.mission_failures x
@@ -41,7 +45,7 @@ revoke create on schema core from fastgo_order_writer;
 
 grant select (delivery_slot_start) on core.orders to fastgo_public_reader; -- 0051 gave the end
 
--- ---- public tracking and the recipient link: 0210's bodies, with `eta_from` ------------------------------------------------------------------
+-- ---- public tracking and the recipient link: 0210's bodies, with `eta_from`, and nothing to pay for a parcel with no try left ------------------------------------------------------------------
 grant create on schema core to fastgo_public_reader;
 select set_config('role', 'fastgo_public_reader', true);
 
@@ -89,8 +93,16 @@ create or replace function core.recipient_link_view(p_token_hash text, p_at time
            -- recorded it yet (0166: a partly delivered order)
            'amount_due_millimes',
              coalesce((select sum(p.cod_millimes) from core.parcels p
-                        where p.order_id = o.id and p.status not in ('handed_over', 'returning', 'returned', 'lost', 'canceled')), 0)
+                        where p.order_id = o.id and p.status not in ('handed_over', 'returning', 'returned', 'lost', 'canceled')
+                          -- R501 (0211): nor a parcel with no try left, which nobody brings any more
+                          and not (p.status in ('delivery_failed', 'at_depot') and p.recover_from is null and p.attempts >= o.delivery_attempts_max)), 0)
+             -- nor the freight, once the last try of every parcel left has failed and none was handed over
              + case when o.freight_payer = 'recipient' and o.ended_at is null and not core.order_freight_recorded(o.id)
+                         and not (exists (select 1 from core.parcels p where p.order_id = o.id
+                                             and p.status in ('delivery_failed', 'at_depot') and p.recover_from is null and p.attempts >= o.delivery_attempts_max)
+                                  and not exists (select 1 from core.parcels p where p.order_id = o.id
+                                                     and p.status not in ('returning', 'returned', 'lost', 'canceled')
+                                                     and not (p.status in ('delivery_failed', 'at_depot') and p.recover_from is null and p.attempts >= o.delivery_attempts_max)))
                     then o.total_millimes else 0 end,
            'address', coalesce(da.line, ''),
            'landmark', nullif(da.landmark, ''),

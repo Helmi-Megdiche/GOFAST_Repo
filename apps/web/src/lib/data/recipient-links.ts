@@ -206,7 +206,13 @@ async function viewOf(
   // and no receipt has it.
   const over = (status: string) =>
     FINAL_PARCEL_STATES.some((s) => s === status) || status === "returning";
-  const cod = parcels.reduce((sum, p) => sum + (over(p.status) ? 0 : (p.codMillimes ?? 0)), 0);
+  // R501: nobody brings a parcel whose last try failed.
+  const dead = (p: (typeof parcels)[number]) =>
+    p.status === "delivery_failed" && p.attempts >= MOCK_DELIVERY_ATTEMPTS_MAX;
+  const cod = parcels.reduce(
+    (sum, p) => sum + (over(p.status) || dead(p) ? 0 : (p.codMillimes ?? 0)),
+    0,
+  );
   const receipts = mockCashReceipts(order, parcelsOf(order.code));
   const freight =
     order.freightPayer === "recipient" &&
@@ -233,7 +239,7 @@ async function viewOf(
       const code = codes[p.id];
       const live =
         code && !over(p.status) && (code.expiresAt === null || Date.parse(code.expiresAt) > now);
-      const noTryLeft = p.status === "delivery_failed" && p.attempts >= MOCK_DELIVERY_ATTEMPTS_MAX;
+      const noTryLeft = dead(p);
       return {
         position: p.index,
         status: p.status,
