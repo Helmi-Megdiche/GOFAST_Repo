@@ -264,7 +264,7 @@ Rule: `ProfilePort` has capability flags. A screen with no API route is hidden o
 | C01 home (`homePort()`) | on the API (see "C01 on the API") | an amount-to-settle route; an ETA from the API |
 | Company page `/pro/entreprise` (`merchantPort()`) | on the API (`GET /v1/me/company`, `PATCH /v1/me/company` for the tax number and the billing address (WA2), `GET /v1/contracts`: the approved one, else "pending" when a draft exists, never a draft's terms; team and pickup points give the counts). For an `admin` only (H5), `GET /v1/contracts` too. Read only: staff change the company (DR13) | none |
 | Order flow account reads (`orderAccountPort()`, under `auth`) | on the API (see "The order flow under `auth`") | a return-balance route (R605) |
-| Sign-up "add an e-mail later" link (`code-page.tsx`, to `/compte/email`) | lives under `auth`; the page it opens is on the API under `account` | none |
+| Sign-up "add an e-mail later" link (`code-page.tsx`, to `/compte/email`, or `/pro/email` for a merchant) | lives under `auth`; the page it opens is on the API under `account` | none |
 
 Notifications: one `PATCH` at a time, built from the latest wanted state (`lib/data/prefs-queue.ts`).
 
