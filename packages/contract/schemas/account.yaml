@@ -33,6 +33,7 @@ Me:
       email,
       email_verified,
       google,
+      password_set,
       locale,
       notifications,
       suspended,
@@ -65,11 +66,16 @@ Me:
     email_verified:
       type: boolean
       description: >-
-        R101, ESP-01: true once a code sent to `email` was typed back, or Google proved it. Until then the e-mail joins no Google
-        sign-in (R103), and the person who proves it takes it over.
+        R101, ESP-01: true once a code sent to `email` was typed back, or Google proved it. Until then the e-mail is
+        contact data only: it does not sign in, joins no Google sign-in (R103), and the person who proves it takes it over.
     google:
       type: boolean
       description: True while a Google account is linked (R103).
+    password_set:
+      type: boolean
+      x-cahier: addition
+      description: >-
+        SEC4: true when the account has a password. It says what closing the account asks for (`closeMe`): the password, or an SMS code.
     locale: { $ref: "common.yaml#/Locale" }
     notifications: { $ref: "#/NotificationPrefs" }
     suspended:
@@ -93,7 +99,7 @@ SignInRequest:
   properties:
     identifier:
       type: string
-      description: A phone number or an e-mail address.
+      description: A phone number, or an e-mail address once it is verified (`email_verified`).
     password:
       type: string
       format: password
@@ -170,7 +176,9 @@ SignUpRequest:
     password:
       type: string
       format: password
-      description: The minimum length is checked from the settings; a short one gives RULE_REFUSED `passwordTooShort`.
+      description: >-
+        A short one gives RULE_REFUSED `passwordTooShort`. SEC4: `passwordTooEasy` for a common password, one character repeated, a plain
+        run (`1234567890`), or the account's own phone or e-mail name.
     locale: { $ref: "common.yaml#/Locale" }
     tax_number:
       description: PRO-01. `merchant` only, and optional; a `customer` sending one gets 400 `invalid`.
@@ -214,6 +222,7 @@ PasswordResetRequest:
     new_password:
       type: string
       format: password
+      description: The rule of `SignUpRequest.password`, with the same two reasons.
 PhoneCheckId:
   type: string
   format: uuid
@@ -251,6 +260,27 @@ EmailCheckSent:
   properties:
     expires_at: { $ref: "common.yaml#/UtcTimestamp" }
     resend_at: { $ref: "common.yaml#/UtcTimestamp" }
+ClosingCodeSent:
+  type: object
+  required: [expires_at, resend_at]
+  additionalProperties: false
+  properties:
+    expires_at: { $ref: "common.yaml#/UtcTimestamp" }
+    resend_at: { $ref: "common.yaml#/UtcTimestamp" }
+AccountClosing:
+  type: object
+  description: SEC4. One of the two, never both. `password` when the account has one (`Me.password_set`), else `phone_code`.
+  additionalProperties: false
+  minProperties: 1
+  maxProperties: 1
+  properties:
+    password:
+      type: string
+      format: password
+    phone_code:
+      type: string
+      pattern: "^[0-9]+$"
+      description: The digits of the code `createMyClosingCode` sent. Their number comes from the settings.
 EmailChange:
   type: object
   required: [email, code]
