@@ -90,6 +90,14 @@ export function Confirmation({ heading }: { heading: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown]);
 
+  // The tab's title follows: "… | brand", its first part changes, as on the code page.
+  const canceledTitle = tCanceled("canceled.title");
+  const isCanceled =
+    stored?.result.status === "ready" && stored.result.order?.status === "canceled";
+  useEffect(() => {
+    if (isCanceled) document.title = document.title.replace(/^[^|]*/, `${canceledTitle} `);
+  }, [isCanceled, canceledTitle]);
+
   if (guestPlaced) return <GuestPlaced heading={heading} code={code} />;
 
   // A new read of the same account and number keeps the order it shows until the answer arrives.

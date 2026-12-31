@@ -26,12 +26,21 @@ export const ORDER_STATUS_LOOK: Record<
 export function OrderStatusBadge({
   status,
   returning = 0,
+  failed = false,
 }: {
   status: OrderStatus;
   returning?: number;
+  /** SUI-02: a parcel whose delivery failed says so, not the state under way. */
+  failed?: boolean;
 }) {
   const t = useTranslations("orders.status");
   const parcels = useTranslations("parcels.status");
+  if (failed)
+    return (
+      <Badge tone="warning" icon="warn">
+        {parcels("delivery_failed")}
+      </Badge>
+    );
   if (returning > 0) return <Badge>{parcels("returning")}</Badge>;
   return (
     <Badge tone={ORDER_STATUS_LOOK[status].tone} icon={ORDER_STATUS_LOOK[status].icon}>

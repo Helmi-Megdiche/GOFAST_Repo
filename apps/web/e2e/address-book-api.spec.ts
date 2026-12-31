@@ -331,6 +331,19 @@ test("CMD-02 C08: a saved address keeps its délégation, and the order form get
   await expect(page.getByRole("status").filter({ hasText: "Adresse desservie." })).toBeVisible();
 });
 
+test("CMD-02 C08: an address whose délégation was switched off can still be edited", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, { addresses: [{ ...OFFICE, zone_id: uuid(999) }] });
+  await openBook(page);
+  await main(page).getByRole("button", { name: "Modifier Bureau Lac" }).click();
+  await expect(main(page).getByLabel("Délégation")).toHaveValue("");
+  await main(page).getByLabel("Nom de l'adresse").fill("Bureau");
+  await main(page).getByRole("button", { name: "Enregistrer" }).click();
+  await expect(main(page).getByText("Bureau", { exact: true })).toBeVisible();
+  expect(api.state.calls.find((c) => c.method === "PATCH")?.body).toMatchObject({ zone_id: null });
+});
+
 test("C08: two recipients with the same phone are two rows (the API does not dedup)", async ({
   page,
 }) => {

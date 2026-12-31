@@ -215,7 +215,13 @@ function Row({ row }: { row: OrderRowData }) {
     <OrderRow
       row={row}
       href={`${BASE}/${row.code}`}
-      end={<OrderStatusBadge status={row.status} returning={row.returning} />}
+      end={
+        <OrderStatusBadge
+          status={row.status}
+          returning={row.returning}
+          failed={row.deliveryFailed}
+        />
+      }
     >
       <span className="flex flex-wrap gap-x-3 text-sm text-muted">
         {row.status === "in_transit" && row.etaUtc && !row.returning ? (

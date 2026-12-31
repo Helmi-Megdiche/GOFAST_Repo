@@ -261,7 +261,11 @@ function InProgress({ session }: { session: Session }) {
         <p className="text-sm">
           {t.rich("inProgress", { code: () => <Ltr mono>{row.code}</Ltr> })}
         </p>
-        <OrderStatusBadge status={row.status} returning={row.returning} />
+        <OrderStatusBadge
+          status={row.status}
+          returning={row.returning}
+          failed={row.deliveryFailed}
+        />
       </div>
       <div className="flex flex-wrap items-end justify-between gap-3">
         {row.etaUtc && !row.returning ? (

@@ -127,7 +127,11 @@ function Running({ order, driver, onChanged }: Props & { driver: DeliveryDriverV
         ) : (
           <span />
         )}
-        <OrderStatusBadge status={order.status} returning={returning} />
+        <OrderStatusBadge
+          status={order.status}
+          returning={returning}
+          failed={order.parcels.some((parcel) => parcel.status === "delivery_failed")}
+        />
       </div>
       {order.lossReported ? <Alert tone="warning">{t("lossReported")}</Alert> : null}
       {firstName ? (

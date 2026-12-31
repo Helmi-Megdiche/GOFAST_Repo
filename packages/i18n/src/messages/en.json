@@ -1738,7 +1738,7 @@
         "failed": "Your answer could not be sent. Try again.",
         "acceptedOn": "New price accepted on <date></date>"
       },
-      "recipientChooses": "The recipient chooses a new time from their link; without an answer, the return starts."
+      "recipientChooses": "If a try is left, the recipient chooses a new time from their link. Otherwise, or without an answer, the return starts."
     },
     "cancel": {
       "button": "Cancel the order",
@@ -10856,7 +10856,7 @@
     "newOrder": "New order",
     "loading": "Loading your figures…",
     "failedAlert": "{count, plural, one {# failed delivery.} other {# failed deliveries.}}",
-    "failedDetail": "The recipient chooses a new time from their link; without an answer, the return starts.",
+    "failedDetail": "If a try is left, the recipient chooses a new time from their link. Otherwise, or without an answer, the return starts.",
     "inProgress": "Parcels in progress",
     "toCollect": "{count, plural, one {# to collect today} other {# to collect today}}",
     "rate": "Delivery rate",

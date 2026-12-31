@@ -116,7 +116,9 @@ export function AddressForm({
     if (next.text) return textRef.current?.focus();
     setBusy(true);
     // A pin of another street is not kept: used later, nothing would say to check it (R209).
-    const zone = withZone && catalog ? zoneId || (initial?.zoneId ? null : undefined) : undefined;
+    // A délégation switched off since is no longer offered: the select shows none, so none is sent (the API would refuse it).
+    const offered = catalog?.zones.some((zone) => zone.id === zoneId) ? zoneId : "";
+    const zone = withZone && catalog ? offered || (initial?.zoneId ? null : undefined) : undefined;
     const outcome = await onSave({
       ...values,
       ...(withMap ? { pin: toCheck ? null : pin } : {}),

@@ -71,9 +71,3 @@ export function DateOnly({ value, style = "date" }: { value: string; style?: Dat
 export function Month({ value }: { value: string }) {
   return <DateTime value={dateOnlyToInstant(`${value}-01`)} style="month" />;
 }
-
-/** The same for a place that takes a string only (a page title): the isolation marks, in Arabic alone. */
-export function useIsolated(): (text: string) => string {
-  const locale = useLocale();
-  return (text) => (locale === "ar" ? `\u2068${text}\u2069` : text);
-}

@@ -32,7 +32,7 @@ import type { ListOptions } from "@/lib/data/orders-page";
 import { FINAL_ORDER_STATES } from "@/lib/data/states";
 import { inSpace, ordersQueryToParams, parseOrdersQuery } from "@/lib/account/orders-query";
 import { ORDER_SPACES, type OrderSpace } from "@/lib/account/order-space";
-import { monthOf, recentMonths, type OrderRow as OrderRowData } from "@/lib/data/orders-page";
+import { monthOf, recentMonths } from "@/lib/data/orders-page";
 import { useMedia } from "@/lib/use-media";
 import { LoadingRows } from "./loading-shapes";
 import { OrderRow } from "./order-row";
@@ -400,13 +400,21 @@ function Results({
                   <Td label={t("columns.status")} className={tight}>
                     {merchant && row.priceToAnswer ? (
                       <span className="flex flex-col items-start gap-1 @max-cards:items-end">
-                        <RowStatus row={row} />
+                        <OrderStatusBadge
+                          status={row.status}
+                          returning={row.returning}
+                          failed={row.deliveryFailed}
+                        />
                         <Badge tone="warning" icon="warn">
                           {m("priceToAnswer")}
                         </Badge>
                       </span>
                     ) : (
-                      <RowStatus row={row} />
+                      <OrderStatusBadge
+                        status={row.status}
+                        returning={row.returning}
+                        failed={row.deliveryFailed}
+                      />
                     )}
                   </Td>
                   <Td label={t("columns.date")} className={cn(tight, dateFolded)}>
@@ -466,7 +474,11 @@ function PhoneRows({ rows, space }: { rows: OrdersPage["rows"]; space: OrderSpac
           href={`${base}/${row.code}`}
           end={
             <span className="flex max-w-[46%] flex-none flex-col items-end gap-1 text-end">
-              <RowStatus row={row} />
+              <OrderStatusBadge
+                status={row.status}
+                returning={row.returning}
+                failed={row.deliveryFailed}
+              />
               <span className="text-sm font-semibold">
                 <Money millimes={row.totalMillimes} />
               </span>
@@ -541,17 +553,5 @@ export function OrdersPagination({
         <span />
       )}
     </nav>
-  );
-}
-
-/** A failed delivery says so, as the order's own screen does, not the state under way (SUI-02). */
-function RowStatus({ row }: { row: OrderRowData }) {
-  const parcel = useTranslations("parcels.status");
-  return row.deliveryFailed ? (
-    <Badge tone="warning" icon="warn">
-      {parcel("delivery_failed")}
-    </Badge>
-  ) : (
-    <OrderStatusBadge status={row.status} returning={row.returning} />
   );
 }

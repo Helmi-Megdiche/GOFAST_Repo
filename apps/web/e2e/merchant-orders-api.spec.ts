@@ -946,7 +946,7 @@ test("P01 R503: the alert leads to the orders concerned", async ({ page }) => {
   await expect(page.getByRole("link", { name: "En cours", exact: true })).toBeVisible();
   await expect(page.locator("select option").first()).toHaveText("Tous les mois");
   await page.goto(`/fr/pro/commandes/${codeOf(2)}`);
-  await expect(main(page)).toContainText("Le destinataire choisit un nouveau créneau");
+  await expect(main(page)).toContainText("le destinataire choisit un nouveau créneau");
 });
 
 test("R503: no failed delivery waiting says so, not to choose another month", async ({ page }) => {
