@@ -1,6 +1,5 @@
 "use client";
 
-import { waitText } from "@/lib/auth/wait";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Alert, Button } from "@fastgo/ui";
@@ -27,6 +26,7 @@ import { CODE_RESEND_DELAY_MS, CODE_VALIDITY_MS } from "@fastgo/domain";
 import type { AuthPort, GoogleSessionResult } from "@/lib/data/ports";
 import { AccountExists, CodeVerification } from "./code-verification";
 import { useGoogleMessage } from "./google-error";
+import { SignUpRetry } from "./sign-up-retry";
 
 /**
  * W20 on the web chrome: the code step of sign-up, password reset and Google. The step in progress
@@ -220,46 +220,6 @@ function googleStepAllowed(flow: AuthFlow): boolean {
   const pending = pendingGoogle();
   if (!pending) return false;
   return flow.kind !== "googlePhone" || !pending.known || pending.emailVerified;
-}
-
-/** The account call did not answer (or asked to wait): the verified code is kept, the person retries. */
-function SignUpRetry({
-  wait,
-  onRetry,
-}: {
-  wait: number | null;
-  onRetry: () => Promise<ReactNode | void>;
-}) {
-  const n = useTranslations("auth.notices");
-  const [replaced, setReplaced] = useState<ReactNode | null>(null);
-  const [now, setNow] = useState(() => Date.now());
-  const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    if (wait == null) return;
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [wait]);
-  if (replaced) return <>{replaced}</>;
-  const waiting = wait != null && wait > now;
-  return (
-    <div className="flex flex-col gap-3" aria-live="polite">
-      <Alert tone="error">{waiting ? waitText(wait - now, n) : n("unavailable")}</Alert>
-      <Button
-        aria-disabled={busy || waiting || undefined}
-        onClick={() => {
-          if (busy || waiting) return;
-          setBusy(true);
-          void onRetry()
-            .then((node) => {
-              if (node) setReplaced(node);
-            })
-            .finally(() => setBusy(false));
-        }}
-      >
-        {n("retry")}
-      </Button>
-    </div>
-  );
 }
 
 /** PRO-01: the server refused the tax number or the billing address, so there is no account. */

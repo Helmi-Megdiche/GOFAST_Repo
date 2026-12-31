@@ -8,10 +8,18 @@ TeamRole:
     reads the pickup points and orders (H5). The person who signed the company up is `admin`.
 TeamMember:
   type: object
-  required: [account_id, name, phone, email, role, password_set, joined_at]
+  required: [account_id, status, name, phone, email, role, password_set, joined_at, expires_at]
   additionalProperties: false
   properties:
-    account_id: { $ref: "common.yaml#/ResourceId" }
+    account_id:
+      description: The member's account. For an invitation, its own id, which is no account's; `updateTeamMember` and `removeTeamMember` take both.
+      $ref: "common.yaml#/ResourceId"
+    status:
+      type: string
+      enum: [member, invited]
+      description: >-
+        SEC2 (PRO-01). `invited`: the person has not accepted. The invitation makes no account, and nothing here says whether the phone has
+        one. It leaves the list when it is accepted (the person is then a `member`), canceled or past `expires_at`.
     name: { type: [string, "null"] }
     phone: { $ref: "common.yaml#/PhoneE164" }
     email: { type: [string, "null"], format: email }
@@ -19,9 +27,16 @@ TeamMember:
     password_set:
       type: boolean
       description: >-
-        False while the person has no password: an invited person who has not chosen one yet (they do it with the reset flow on their
-        phone, `createPasswordReset`), or a person who signs in with Google only.
-    joined_at: { type: string, format: date-time }
+        False while the person has no password: an invitation, a person whose account GOFAST staff made and who has not chosen one yet
+        (`createPasswordReset`), or a person who signs in with Google only.
+    joined_at:
+      { type: string, format: date-time, description: "When the person joined, or was invited." }
+    expires_at:
+      {
+        type: [string, "null"],
+        format: date-time,
+        description: "The end of the invitation; null for a member.",
+      }
 TeamInvite:
   type: object
   required: [name, phone, role]
@@ -31,6 +46,38 @@ TeamInvite:
     phone: { $ref: "common.yaml#/PhoneE164" }
     email: { type: [string, "null"], format: email, default: null }
     role: { $ref: "#/TeamRole" }
+TeamInvitationsOpen:
+  type: object
+  required: [phone, phone_check_id]
+  additionalProperties: false
+  properties:
+    phone: { $ref: "common.yaml#/PhoneE164" }
+    phone_check_id: { $ref: "account.yaml#/PhoneCheckId" }
+TeamInvitation:
+  type: object
+  required: [id, company_name, role, expires_at]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    company_name: { type: string }
+    role: { $ref: "#/TeamRole" }
+    expires_at: { type: string, format: date-time }
+TeamInvitationAccept:
+  type: object
+  required: [invitation_id, phone, phone_check_id, password, locale, terms_accepted]
+  additionalProperties: false
+  properties:
+    invitation_id: { $ref: "common.yaml#/ResourceId" }
+    phone: { $ref: "common.yaml#/PhoneE164" }
+    phone_check_id: { $ref: "account.yaml#/PhoneCheckId" }
+    password:
+      type: string
+      format: password
+      description: The minimum length is checked from the settings; a short one gives RULE_REFUSED `passwordTooShort`.
+    locale: { $ref: "common.yaml#/Locale" }
+    terms_accepted:
+      type: boolean
+      const: true
 TeamMemberChange:
   type: object
   required: [role]

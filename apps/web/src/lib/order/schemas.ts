@@ -173,3 +173,8 @@ export const newPasswordSchema = z.object({
     .string()
     .refine((value) => value.length >= PASSWORD_MIN_LENGTH, code("passwordTooShort")),
 });
+
+/** SEC2 (PRO-01): the last step of joining a company. */
+export const joinTeamSchema = newPasswordSchema.extend({
+  terms: z.boolean().refine((value) => value, code("termsRequired")),
+});

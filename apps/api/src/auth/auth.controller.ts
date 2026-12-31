@@ -125,6 +125,29 @@ export class AuthController {
     return s.me;
   }
 
+  @Post("team-invitations/open")
+  @HttpCode(200)
+  @Operation("openTeamInvitations")
+  openTeamInvitations(
+    @Body() body: Schemas["TeamInvitationsOpen"],
+    @Req() req: FastifyRequest,
+  ): Promise<Schemas["TeamInvitation"][]> {
+    return this.auth.openTeamInvitations(body, ctxOf(req));
+  }
+
+  @Post("team-invitations/accept")
+  @HttpCode(201)
+  @Operation("acceptTeamInvitation")
+  async acceptTeamInvitation(
+    @Body() body: Schemas["TeamInvitationAccept"],
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<Schemas["Me"]> {
+    const s = await this.auth.acceptTeamInvitation(body, ctxOf(req));
+    this.setSession(reply, s);
+    return s.me;
+  }
+
   @Post("app/sessions")
   @HttpCode(201)
   @Operation("createAppSession")

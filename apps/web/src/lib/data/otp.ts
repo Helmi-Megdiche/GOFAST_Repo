@@ -19,7 +19,14 @@ import { readTable, writeRow } from "./mock-db";
 /** Mock of POST /v1/codes and POST /v1/codes/verify (R102, ESP-01, CMD-03). */
 export type CodeTarget = { channel: "sms" | "email"; value: string };
 export type CodePurpose =
-  "order" | "signUp" | "reset" | "googlePhone" | "googleEmail" | "emailConfirm" | "appSignIn";
+  | "order"
+  | "signUp"
+  | "reset"
+  | "googlePhone"
+  | "googleEmail"
+  | "emailConfirm"
+  | "appSignIn"
+  | "teamJoin";
 
 export type SendResult =
   | { status: "sent"; expiresAt: string; resendAt: string }

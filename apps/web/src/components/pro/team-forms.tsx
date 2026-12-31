@@ -32,9 +32,8 @@ function RoleSelect({ value, onChange }: { value: TeamRole; onChange: (role: Tea
 }
 
 type Errors = { name?: FormErrorCode; phone?: FormErrorCode; email?: FormErrorCode };
-type Taken = { phone?: boolean; email?: boolean };
 
-/** "Inviter": name, phone, optional e-mail and role. The person chooses their password later. */
+/** "Inviter": name, phone, optional e-mail and role. The person joins by accepting (SEC2). */
 export function InviteForm({
   onSave,
   onCancel,
@@ -56,7 +55,7 @@ export function InviteForm({
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<TeamRole>("user");
   const [errors, setErrors] = useState<Errors>({});
-  const [taken, setTaken] = useState<Taken>({});
+  const [taken, setTaken] = useState<"phoneTaken" | "alreadyInvited" | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -79,7 +78,7 @@ export function InviteForm({
       phone: problemOf(phoneField, phone),
       email: email.trim() === "" ? undefined : problemOf(emailField, email),
     };
-    setTaken({});
+    setTaken(null);
     setFailure(null);
     show(next);
     if (next.name || next.phone || next.email) return;
@@ -96,12 +95,9 @@ export function InviteForm({
     // "ok" and "forbidden" unmount the form; "auth" leaves for sign-in and shows nothing new.
     if (result.status === "ok" || result.status === "forbidden" || result.status === "auth") return;
     setBusy(false);
-    if (result.status === "taken") {
-      setTaken({
-        phone: result.fields.includes("phone"),
-        email: result.fields.includes("email"),
-      });
-      (result.fields.includes("phone") ? phoneRef : emailRef).current?.focus();
+    if (result.status === "taken" || result.status === "alreadyInvited") {
+      setTaken(result.status === "taken" ? "phoneTaken" : "alreadyInvited");
+      phoneRef.current?.focus();
     } else if (result.status === "invalid") {
       const server: Errors = {
         name: result.fields.includes("name") ? "required" : undefined,
@@ -135,7 +131,7 @@ export function InviteForm({
         </Field>
         <Field
           label={t("columns.phone")}
-          error={taken.phone ? t("invite.phoneTaken") : message(errors.phone)}
+          error={taken ? t(`invite.${taken}`) : message(errors.phone)}
           required
         >
           <Input
@@ -148,10 +144,7 @@ export function InviteForm({
             onChange={(event) => setPhone(event.target.value)}
           />
         </Field>
-        <Field
-          label={t("invite.email")}
-          error={taken.email ? t("invite.emailTaken") : message(errors.email)}
-        >
+        <Field label={t("invite.email")} error={message(errors.email)}>
           <Input
             ref={emailRef}
             type="email"

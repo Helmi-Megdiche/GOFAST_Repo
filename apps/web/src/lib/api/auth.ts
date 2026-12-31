@@ -2,12 +2,14 @@ import { maskPhone, normalizePhone } from "@fastgo/domain";
 import type { components } from "@fastgo/contract";
 import type { Locale } from "@fastgo/i18n";
 import type {
+  AcceptInvitationResult,
   AuthPort,
   AuthPurpose,
   AuthSendResult,
   AuthVerifyResult,
   GoogleSessionInput,
   GoogleSessionResult,
+  OpenInvitationsResult,
   ResetResult,
   SignInResult,
   SignUpResult,
@@ -93,7 +95,9 @@ export function createApiAuth(
   };
 
   /** GET /v1/me, no fallback to the copy. A session only when the cookie belongs to this phone. */
-  const confirmCreated = async (phone: string): Promise<SignUpResult | null> => {
+  const confirmCreated = async (
+    phone: string,
+  ): Promise<{ status: "created"; session: Session } | null> => {
     try {
       const { data, response } = await client.GET("/v1/me");
       if (response.status !== 200 || !data || data.phone !== phone) return null;
@@ -231,6 +235,69 @@ export function createApiAuth(
         if (!(error instanceof NetworkError)) throw error;
         maybeDone.add(checkId);
         return unavailable;
+      }
+    },
+
+    openTeamInvitations: (rawPhone, checkId): Promise<OpenInvitationsResult> =>
+      guard(async () => {
+        const phone = normalizePhone(rawPhone);
+        if (!checkId || !phone) return { status: "notVerified" } as const;
+        const { data, error, response } = await client.POST("/v1/team-invitations/open", {
+          body: { phone, phone_check_id: checkId },
+        });
+        if (response.status === 200 && data) {
+          return {
+            status: "ok",
+            invitations: data.map((invitation) => ({
+              id: invitation.id,
+              companyName: invitation.company_name,
+              role: invitation.role,
+              expiresAt: invitation.expires_at,
+            })),
+          } as const;
+        }
+        if (response.status === 429) return wait(response);
+        if (response.status === 422) {
+          return firstField(error)?.reason === "phoneTaken"
+            ? ({ status: "phoneTaken" } as const)
+            : ({ status: "notVerified" } as const);
+        }
+        return unavailable;
+      }),
+
+    acceptTeamInvitation: async (input, checkId): Promise<AcceptInvitationResult> => {
+      const phone = normalizePhone(input.phone);
+      if (!checkId || !phone) return { status: "notVerified" };
+      try {
+        const { data, error, response } = await client.POST("/v1/team-invitations/accept", {
+          body: {
+            invitation_id: input.invitationId,
+            phone,
+            phone_check_id: checkId,
+            password: input.password,
+            locale: input.locale,
+            terms_accepted: true,
+          },
+        });
+        if (response.status === 201 && data) {
+          const session = toSession(data);
+          if (!session) return unavailable;
+          adoptSession(session);
+          return { status: "created", session };
+        }
+        if (response.status === 404) return { status: "gone" };
+        if (response.status === 429) return wait(response);
+        if (response.status === 422) {
+          const reason = firstField(error)?.reason;
+          if (reason === "phoneTaken") return { status: "phoneTaken" };
+          if (reason === "passwordTooShort") return { status: "tooShort" };
+          return { status: "notVerified" };
+        }
+        return unavailable;
+      } catch (error) {
+        if (!(error instanceof NetworkError)) throw error;
+        // As sign-up: the answer may be lost after the account was made. Only the server says so.
+        return (await confirmCreated(phone)) ?? unavailable;
       }
     },
 

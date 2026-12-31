@@ -37,24 +37,21 @@ function refusal(status: number, error: unknown): MerchantResult<never> {
   if (status === 409 && reasons.includes("lastAdmin")) return { status: "lastAdmin" };
   if (status === 429) return { status: "tooMany" };
   if (status === 422) {
-    const fields = fieldNamesOf(error).filter(
-      (name): name is "phone" | "email" => name === "phone" || name === "email",
-    );
-    if (reasons.some((reason) => reason === "phoneTaken" || reason === "emailTaken")) {
-      return { status: "taken", fields };
-    }
+    if (reasons.includes("phoneTaken")) return { status: "taken" };
+    if (reasons.includes("alreadyInvited")) return { status: "alreadyInvited" };
   }
   return fail(status, error);
 }
 
 const toMember = (member: ApiMember): TeamMember => ({
   accountId: member.account_id,
+  status: member.status,
   name: member.name,
   phone: member.phone,
   email: member.email,
   role: member.role,
-  passwordSet: member.password_set,
   joinedAt: member.joined_at,
+  expiresAt: member.expires_at,
 });
 
 const toCompany = (company: ApiCompany): CompanyProfile => ({

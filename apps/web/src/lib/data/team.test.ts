@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthRequiredError, ServerError } from "../api/errors";
 import { useMemoryStorage } from "../storage";
-import { findTeamMemberByPhone, sessionForMember } from "./accounts";
+import { findByPhone, findTeamMemberByPhone, sessionForMember } from "./accounts";
 import { signIn } from "./auth";
-import { FIXTURE_PASSWORD } from "./fixtures/accounts";
-import { createMockMerchant } from "./mock-adapters";
+import { FIXTURE_CODES, FIXTURE_PASSWORD } from "./fixtures/accounts";
+import { createMockAuth, createMockMerchant } from "./mock-adapters";
 import { getSession, setSession, type Session } from "./session";
 import {
   archivePickupPoint,
@@ -89,14 +89,43 @@ describe("mock team", () => {
     expect(inviteMember(forged, INVITE)).toEqual({ status: "forbidden" });
   });
 
-  it("PRO-01 R101: invites once; a taken phone or e-mail is refused", () => {
+  it("SEC2 PRO-01: an invitation makes no person; one live invitation per phone; a member is refused", () => {
     const admin = sessionOf(ADMIN);
-    const added = inviteMember(admin, INVITE);
-    expect(added.status === "ok" && added.value.passwordSet).toBe(false);
-    expect(inviteMember(admin, INVITE)).toEqual({ status: "taken", fields: ["phone"] });
-    expect(
-      inviteMember(admin, { ...INVITE, phone: "+21620111333", email: "Sami.T@example.tn" }),
-    ).toEqual({ status: "taken", fields: ["email"] });
+    expect(inviteMember(admin, INVITE)).toMatchObject({
+      status: "ok",
+      value: { status: "invited", name: "Malek R.", expiresAt: expect.any(String) },
+    });
+    expect(findTeamMemberByPhone("+21620111222")).toBeNull();
+    expect(listTeam(admin).map((m) => m.status)).toEqual(["member", "member", "member", "invited"]);
+    expect(inviteMember(admin, INVITE)).toEqual({ status: "alreadyInvited" });
+    expect(inviteMember(admin, { ...INVITE, phone: USER })).toEqual({ status: "taken" });
+  });
+
+  it("SEC2 R101: a phone or an e-mail with an account elsewhere is answered like any other", () => {
+    const admin = sessionOf(ADMIN);
+    const known = "+21671000002";
+    expect(findByPhone(known)).not.toBeNull();
+    for (const phone of [known, "+21620111333"]) {
+      expect(inviteMember(admin, { ...INVITE, phone, email: "sami.t@example.tn" })).toMatchObject({
+        status: "ok",
+        value: { status: "invited", phone, email: "sami.t@example.tn" },
+      });
+    }
+  });
+
+  it("SEC2 PRO-01: an invitation leaves the list after 7 days", () => {
+    vi.useFakeTimers({ now: Date.parse("2026-12-01T10:00:00Z") });
+    try {
+      const admin = sessionOf(ADMIN);
+      inviteMember(admin, INVITE);
+      vi.setSystemTime(Date.parse("2026-12-08T09:59:00Z"));
+      expect(listTeam(admin)).toHaveLength(4);
+      vi.setSystemTime(Date.parse("2026-12-08T10:00:00Z"));
+      expect(listTeam(admin)).toHaveLength(3);
+      expect(inviteMember(admin, INVITE).status).toBe("ok");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("EX12: the last admin stays an admin and stays in the team", () => {
@@ -106,17 +135,21 @@ describe("mock team", () => {
     expect(removeTeamMember(admin, admin.userId)).toEqual({ status: "lastAdmin" });
   });
 
-  it("EX12 PRO-01 R105: a never-used invite that is removed is erased; the same phone makes a new person", () => {
+  it("SEC2 EX12 PRO-01: the role of an invitation changes, a canceled one is gone and the phone is free", () => {
     const admin = sessionOf(ADMIN);
     const first = inviteMember(admin, { ...INVITE, email: "malek.r@example.tn" });
     const id = first.status === "ok" ? first.value.accountId : "";
+    expect(changeMemberRole(admin, id, "admin")).toMatchObject({
+      status: "ok",
+      value: { status: "invited", role: "admin" },
+    });
+    expect(removeTeamMember(sessionOf("+21671000002"), id)).toEqual({ status: "notFound" });
     expect(removeTeamMember(admin, id).status).toBe("ok");
-    expect(removeTeamMember(admin, id).status).toBe("ok");
-    expect(findTeamMemberByPhone("+21620111222")).toBeNull();
+    expect(listTeam(admin)).toHaveLength(3);
     const again = inviteMember(admin, { ...INVITE, name: "Nouveau Nom", email: "n@example.tn" });
     expect(again).toMatchObject({
       status: "ok",
-      value: { name: "Nouveau Nom", email: "n@example.tn", passwordSet: false },
+      value: { name: "Nouveau Nom", email: "n@example.tn", status: "invited" },
     });
     expect(again.status === "ok" && again.value.accountId).not.toBe(id);
   });
@@ -127,13 +160,10 @@ describe("mock team", () => {
     const back = inviteMember(admin, { ...INVITE, name: "Autre Nom", phone: USER, role: "admin" });
     expect(back).toMatchObject({
       status: "ok",
-      value: { accountId: "usr-walid-user", name: "Walid H.", role: "admin", passwordSet: true },
+      value: { accountId: "usr-walid-user", name: "Walid H.", role: "admin", status: "member" },
     });
     expect(listTeam(admin)).toHaveLength(3);
-    expect(inviteMember(admin, { ...INVITE, phone: USER })).toEqual({
-      status: "taken",
-      fields: ["phone"],
-    });
+    expect(inviteMember(admin, { ...INVITE, phone: USER })).toEqual({ status: "taken" });
   });
 
   it("EX12: a removed person can no longer sign in, by phone or e-mail", async () => {
@@ -144,6 +174,65 @@ describe("mock team", () => {
       expect((await signIn(identifier, FIXTURE_PASSWORD)).status).toBe("invalidCredentials");
     }
     expect(listTeam(admin).map((m) => m.name)).toEqual(["Yasmine K."]);
+  });
+});
+
+describe("mock join page", () => {
+  const PHONE = "+21620111222";
+  const PASSWORD = "long-enough-pass";
+  const auth = createMockAuth();
+
+  async function prove(phone: string) {
+    expect((await auth.sendCode(phone, "teamJoin")).status).toBe("sent");
+    for (const code of FIXTURE_CODES) {
+      if ((await auth.verifyCode(phone, "teamJoin", code)).status === "ok") return;
+    }
+    throw new Error("no fixture code is right");
+  }
+  const accept = (invitationId: string, password = PASSWORD) =>
+    auth.acceptTeamInvitation({ invitationId, phone: PHONE, password, locale: "fr" }, undefined);
+
+  it("SEC2 PRO-01 R101: the person joins by their own yes, with the role of the invitation", async () => {
+    const admin = sessionOf(ADMIN);
+    const sent = inviteMember(admin, { ...INVITE, role: "admin" });
+    const id = sent.status === "ok" ? sent.value.accountId : "";
+    expect(await auth.openTeamInvitations(PHONE, undefined)).toEqual({ status: "notVerified" });
+    expect(await accept(id)).toEqual({ status: "notVerified" });
+    await prove(PHONE);
+    expect(await auth.openTeamInvitations(PHONE, undefined)).toMatchObject({
+      status: "ok",
+      invitations: [{ id, companyName: "Boutique Yasmine", role: "admin" }],
+    });
+    expect(await accept(id, "short")).toEqual({ status: "tooShort" });
+    expect((await accept(id)).status).toBe("created");
+    expect(getSession()).toMatchObject({ accountId: admin.accountId, role: "admin" });
+    expect(
+      listTeam(admin)
+        .map((m) => [m.name, m.status])
+        .at(-1),
+    ).toEqual(["Malek R.", "member"]);
+    expect(await accept(id)).toEqual({ status: "notVerified" });
+  });
+
+  it("SEC2 PRO-01: a canceled invitation cannot be accepted, and an unknown phone has none", async () => {
+    const admin = sessionOf(ADMIN);
+    const sent = inviteMember(admin, INVITE);
+    const id = sent.status === "ok" ? sent.value.accountId : "";
+    await prove(PHONE);
+    removeTeamMember(admin, id);
+    expect(await auth.openTeamInvitations(PHONE, undefined)).toEqual({
+      status: "ok",
+      invitations: [],
+    });
+    expect(await accept(id)).toEqual({ status: "gone" });
+    expect(findTeamMemberByPhone(PHONE)).toBeNull();
+  });
+
+  it("SEC2 R101: a phone that has an account joins nothing", async () => {
+    const known = "+21671000002";
+    inviteMember(sessionOf(ADMIN), { ...INVITE, phone: known });
+    await prove(known);
+    expect(await auth.openTeamInvitations(known, undefined)).toEqual({ status: "phoneTaken" });
   });
 });
 

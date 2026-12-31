@@ -22,6 +22,7 @@ import { BACKOFFICE_ROLES, STAFF_ROLES, type SessionStore, toActor } from "./ses
 import { decryptSecret, verifyTotp, totpStep } from "./totp.ts";
 
 export type Me = components["schemas"]["Me"];
+type TeamInvitation = components["schemas"]["TeamInvitation"];
 export type SignedIn = { me: Me; sessionId: string; staff: boolean };
 
 const MIN = 60_000;
@@ -40,6 +41,8 @@ export const LIMITS = {
   emailCodePerAddress: { limit: 10, windowMs: 15 * MIN },
   /** ADM5: the two public routes of a staff invitation, together. */
   invitationPerIp: { limit: 30, windowMs: 15 * MIN },
+  /** SEC2, security pass 31 Dec 2026, cahier silent: the two public routes of a team invitation, together. */
+  teamJoinPerIp: { limit: 30, windowMs: 15 * MIN },
 } as const;
 
 type LoginRow = {
@@ -319,6 +322,78 @@ export class AuthService {
       tx.execute(sql`select core.mark_signed_up(${accountId}::uuid, ${this.now()})`),
     );
     return this.open(accountId, role);
+  }
+
+  // ---- joining a company (SEC2, PRO-01, R101) ------------------------------------------------------
+
+  /** What both routes check first: the limit, the proof (looked at, not spent), then that the phone has no account. */
+  private async teamJoinPhone(
+    body: { phone: string; phone_check_id: string },
+    ctx: Ctx,
+  ): Promise<string> {
+    const ip = await this.limit("team-join-ip", ipKey(ctx.ip), LIMITS.teamJoinPerIp);
+    if (!ip.allowed) throw this.tooMany(ip.retryAfterMs);
+    const phone = this.phoneOf(body.phone);
+    if (!(await this.d.checks.peek(body.phone_check_id, phone, "teamJoin")))
+      throw new ApiError("RULE_REFUSED", [{ name: "phone_check_id", reason: "invalid" }]);
+    const taken = await this.d.db.withNoActor((tx) =>
+      tx.execute(sql`select 1 from core.login_account(${phone}, null)`),
+    );
+    if (taken.rows.length > 0)
+      throw new ApiError("RULE_REFUSED", [{ name: "phone", reason: "phoneTaken" }]);
+    return phone;
+  }
+
+  private async liveTeamInvitations(phone: string): Promise<TeamInvitation[]> {
+    const rows = (
+      await this.d.db.withNoActor((tx) =>
+        tx.execute(
+          sql`select id, company_name, role, expires_at
+                from core.phone_team_invitations(${phone}, ${this.now().toISOString()}::timestamptz)`,
+        ),
+      )
+    ).rows as (Omit<TeamInvitation, "expires_at"> & { expires_at: string | Date })[];
+    return rows.map((r) => ({ ...r, expires_at: new Date(r.expires_at).toISOString() }));
+  }
+
+  async openTeamInvitations(
+    body: components["schemas"]["TeamInvitationsOpen"],
+    ctx: Ctx,
+  ): Promise<TeamInvitation[]> {
+    return this.liveTeamInvitations(await this.teamJoinPhone(body, ctx));
+  }
+
+  /** The person's own yes: only here is the account made, in the company and with the role of the invitation. */
+  async acceptTeamInvitation(
+    body: components["schemas"]["TeamInvitationAccept"],
+    ctx: Ctx,
+  ): Promise<SignedIn> {
+    this.checkPassword(body.password, "password");
+    const phone = await this.teamJoinPhone(body, ctx);
+    const live = await this.liveTeamInvitations(phone);
+    if (!live.some((i) => i.id === body.invitation_id)) throw new ApiError("NOT_FOUND");
+    if (!(await this.d.checks.consume(body.phone_check_id, phone, "teamJoin")))
+      throw new ApiError("RULE_REFUSED", [{ name: "phone_check_id", reason: "invalid" }]);
+    const hash = await this.d.passwords.hash(body.password);
+    let accountId: string | null;
+    try {
+      accountId = (
+        (
+          await this.d.db.withNoActor((tx) =>
+            tx.execute(
+              sql`select core.accept_team_invitation(${body.invitation_id}::uuid, ${phone}, ${hash}, ${body.locale},
+                    ${this.now().toISOString()}::timestamptz) as id`,
+            ),
+          )
+        ).rows[0] as { id: string | null }
+      ).id;
+    } catch (error) {
+      throw this.duplicate(error);
+    }
+    // canceled between the read and the write
+    if (!accountId) throw new ApiError("NOT_FOUND");
+    await this.audit(ctx, "team.member_joined", accountId);
+    return this.open(accountId, "merchant");
   }
 
   // ---- the client app's sign-in (APP-01) ---------------------------------------------------------

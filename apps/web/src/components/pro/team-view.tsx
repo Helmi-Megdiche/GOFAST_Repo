@@ -17,6 +17,7 @@ import {
   Tr,
 } from "@fastgo/ui";
 import { formatPhone } from "@fastgo/domain";
+import { formatDate, type Locale } from "@fastgo/i18n";
 import { useLoader } from "@/components/account/use-loader";
 import { useRouter } from "@/i18n/navigation";
 import { merchantPort, sharedAuthPort } from "@/lib/data";
@@ -56,6 +57,12 @@ function TeamLoader() {
   return <Team session={state.data.session} members={state.data.members} reload={reload} />;
 }
 
+const DIALOG = {
+  oneself: { title: "selfTitle", confirm: "selfConfirm" },
+  invite: { title: "inviteTitle", confirm: "inviteConfirm" },
+  member: { title: "title", confirm: "confirm" },
+} as const;
+
 type Editing = "invite" | { id: string } | null;
 
 function Team({
@@ -69,7 +76,7 @@ function Team({
 }) {
   const t = useTranslations("team");
   const tErrors = useTranslations("apiErrors");
-  const locale = useLocale();
+  const locale = useLocale() as Locale;
   const router = useRouter();
   const [editing, setEditing] = useState<Editing>(null);
   const [removing, setRemoving] = useState<TeamMember | null>(null);
@@ -79,6 +86,8 @@ function Team({
   const nameOf = (member: TeamMember) => member.name ?? t("noName");
   // Removing yourself signs you out at once: the dialog and its button say so.
   const self = removing?.accountId === session.userId;
+  // SEC2: an invitation is canceled, not a person removed.
+  const dialogText = removing?.status === "invited" ? "invite" : self ? "oneself" : "member";
   const managed =
     editing !== null && editing !== "invite"
       ? (members.find((member) => member.accountId === editing.id) ?? null)
@@ -108,8 +117,10 @@ function Team({
 
   async function invite(values: InviteValues, key: string): Promise<FormOutcome> {
     const result = await attempt(locale, () => merchantPort().inviteMember(session, values, key));
-    if (result.status === "ok") close(t("invite.done"));
-    else if (result.status === "forbidden") refused();
+    if (result.status === "ok") {
+      // A person removed from this company is back at once; anyone else is invited.
+      close(t(result.value.status === "member" ? "invite.done" : "invite.sent"));
+    } else if (result.status === "forbidden") refused();
     // The answer may be lost after the save: the list shows what the server has (RV-35).
     else if (result.status === "failed") reload();
     return result;
@@ -131,7 +142,7 @@ function Team({
 
   async function confirmRemove() {
     if (!removing) return;
-    const { accountId } = removing;
+    const { accountId, status } = removing;
     const result = await attempt(locale, () => merchantPort().removeMember(session, accountId));
     if (result.status === "auth") return;
     if (result.status === "forbidden") return refused();
@@ -152,7 +163,7 @@ function Team({
       router.replace("/connexion");
       return;
     }
-    close(t("removed"));
+    close(t(status === "invited" ? "canceled" : "removed"));
   }
 
   return (
@@ -192,7 +203,14 @@ function Team({
               <Td label={t("columns.name")}>
                 <span className="flex min-w-0 flex-wrap items-center gap-2">
                   <bdi className="break-words">{nameOf(member)}</bdi>
-                  {member.passwordSet ? null : <Badge tone="warning">{t("pending")}</Badge>}
+                  {member.status === "invited" ? (
+                    <Badge tone="warning">{t("invited")}</Badge>
+                  ) : null}
+                  {member.expiresAt ? (
+                    <span className="text-sm text-muted">
+                      {t("invitedUntil", { date: formatDate(member.expiresAt, locale, "date") })}
+                    </span>
+                  ) : null}
                 </span>
               </Td>
               <Td label={t("columns.phone")}>
@@ -238,14 +256,14 @@ function Team({
       <Dialog
         open={removing !== null}
         onClose={() => setRemoving(null)}
-        title={t(self ? "removeDialog.selfTitle" : "removeDialog.title")}
+        title={t(`removeDialog.${DIALOG[dialogText].title}`)}
         actions={
           <>
             <Button type="submit" variant="ghost" autoFocus>
               {t("removeDialog.keep")}
             </Button>
             <Button type="submit" variant="danger" onClick={confirmRemove}>
-              {t(self ? "removeDialog.selfConfirm" : "removeDialog.confirm")}
+              {t(`removeDialog.${DIALOG[dialogText].confirm}`)}
             </Button>
           </>
         }
@@ -253,7 +271,7 @@ function Team({
         <p>
           {self
             ? t("removeDialog.selfText")
-            : t.rich("removeDialog.text", {
+            : t.rich(dialogText === "invite" ? "removeDialog.inviteText" : "removeDialog.text", {
                 name: () => <bdi>{removing ? nameOf(removing) : ""}</bdi>,
               })}
         </p>

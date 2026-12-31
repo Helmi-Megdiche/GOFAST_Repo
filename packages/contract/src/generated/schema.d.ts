@@ -3042,13 +3042,13 @@ export interface paths {
         };
         /**
          * List the people of the merchant's company
-         * @description MER6 (PRO-01, EX12, screen P07). Every current member of the signed-in merchant's company, oldest first; a removed member is not listed. Company admin only (H5): a `user` gets 403 ACCESS_DENIED. The cahier names `company_members` and EX12 but no route: the route is an addition.
+         * @description MER6 (PRO-01, EX12, screen P07). Every current member of the signed-in merchant's company, oldest first, then its live invitations (SEC2, `status` `invited`); a removed member is not listed. Company admin only (H5): a `user` gets 403 ACCESS_DENIED. The cahier names `company_members` and EX12 but no route: the route is an addition.
          */
         get: operations["listTeamMembers"];
         put?: never;
         /**
-         * Add a person to the company
-         * @description MER6 (PRO-01, EX12). Only a member whose team role is `admin` adds people; a `user` gets 403 ACCESS_DENIED. It makes a merchant account for the person (phone not verified, no password) and adds it to the company with the role given; the person chooses a password with the reset flow on that phone (`createPasswordReset`) and then signs in as usual. No SMS or e-mail is sent by this route. PROVISIONAL (team choice, MER6: the cahier does not say how a person joins a company). A phone or e-mail that already has an account gives 422 RULE_REFUSED with the field `phone` or `email` and the reason `phoneTaken` or `emailTaken` (R101), nothing written. The exception is a person removed from this same company: inviting their phone again brings the membership back with the role given (their account, name, e-mail and password are kept; the `name` and `email` sent are ignored), so a wrong removal can be undone. An e-mail that belongs to that same removed person is not `emailTaken`. A person removed before they ever used the account (`removeTeamMember` erased it) is a new person: the invite makes a new account with the `name` and `email` sent. Invites are limited per company (429 TOO_MANY_ATTEMPTS with Retry-After; PROVISIONAL value 20 per company per rolling hour), so the route cannot be used to probe many phones or e-mails. Idempotent by key (R202): a replay is not counted again.
+         * Invite a person into the company
+         * @description MER6 (PRO-01, EX12), SEC2. Only a member whose team role is `admin` invites people; a `user` gets 403 ACCESS_DENIED. It makes an invitation, not an account, and holds no phone number: a normal sign-up with that phone works as if nobody had invited it. The answer is the same whether or not the phone or the e-mail has an account (`status` `invited`). The person gets one SMS, in the admin's language, with the name of the company and the address of the join page, where they prove the phone and choose a password (`openTeamInvitations`, `acceptTeamInvitation`). The invitation lasts 7 days (PROVISIONAL). One phone gets 3 of these SMS at most in 24 h, whatever the company (PROVISIONAL): past that the invitation is made and no SMS leaves. Refusals, with nothing written, all about what the admin's own list shows: 422 RULE_REFUSED with the field `phone` and the reason `phoneTaken` when the phone is that of a current member of this company, or `alreadyInvited` when it has a live invitation of this company (`removeTeamMember` cancels it). A person removed from this same company comes back at once: inviting their phone again brings the membership back with the role given (`status` `member`; their account, name, e-mail and password are kept, the `name` and `email` sent are ignored), so a wrong removal can be undone. Invites are limited per company (429 TOO_MANY_ATTEMPTS with Retry-After; PROVISIONAL value 20 per company per rolling hour). Idempotent by key (R202): a replay is not counted again.
          */
         post: operations["inviteTeamMember"];
         delete?: never;
@@ -3069,14 +3069,14 @@ export interface paths {
         post?: never;
         /**
          * Remove a person from the company
-         * @description MER6 (PRO-01, EX12). Only an `admin`; a `user` gets 403 ACCESS_DENIED. The membership is ended, not erased (regles.md:219: no physical deletion), and the person's sessions end: their next requests answer 401 AUTH_REQUIRED and a new sign-in is refused like an unknown account, until an admin invites their phone again (`inviteTeamMember` brings the membership back). Orders they placed stay the company's. An invited person who never used the account (no password, no Google identity, phone not verified) also has their identity erased as in R105, so their phone and e-mail are free again (R101). Removing the last `admin` (oneself included) gives 409 STATE_CONFLICT with the field `role` and the reason `lastAdmin`. A person of another company answers 404; removing a removed member again answers 204.
+         * @description MER6 (PRO-01, EX12). Only an `admin`; a `user` gets 403 ACCESS_DENIED. The membership is ended, not erased (regles.md:219: no physical deletion), and the person's sessions end: their next requests answer 401 AUTH_REQUIRED and a new sign-in is refused like an unknown account, until an admin invites their phone again (`inviteTeamMember` brings the membership back). Orders they placed stay the company's. An invitation (SEC2) is canceled: the person's name, phone and e-mail are erased, and it can no longer be accepted; canceling it again answers 204, and one already accepted or past its date 404. A person who never used an account made for them (no password, no Google identity, phone not verified) also has their identity erased as in R105, so their phone and e-mail are free again (R101). Removing the last `admin` (oneself included) gives 409 STATE_CONFLICT with the field `role` and the reason `lastAdmin`. A person of another company answers 404; removing a removed member again answers 204.
          */
         delete: operations["removeTeamMember"];
         options?: never;
         head?: never;
         /**
          * Change the role of a team member
-         * @description MER6 (PRO-01, EX12). Only an `admin` of the company; a `user` gets 403 ACCESS_DENIED. A person of another company, or a removed member, answers 404. The company keeps at least one `admin`: making the last one a `user` gives 409 STATE_CONFLICT with the field `role` and the reason `lastAdmin`. The new role counts from the person's next request.
+         * @description MER6 (PRO-01, EX12). Only an `admin` of the company; a `user` gets 403 ACCESS_DENIED. A person of another company, or a removed member, answers 404. The company keeps at least one `admin`: making the last one a `user` gives 409 STATE_CONFLICT with the field `role` and the reason `lastAdmin`. The new role counts from the person's next request. On an invitation it is the role the person will have.
          */
         patch: operations["updateTeamMember"];
         trace?: never;
@@ -5854,6 +5854,46 @@ export interface paths {
          * @description ADM4 (CMD-04, R207). Opérations and Admin, the roles that prepare the prices (DR15). It switches approved values on or off, for every new price from that moment; it never changes an amount or a ceiling (`createSettingChange`, approved by Direction). A quote already made keeps its surcharges until it expires (R205), and so does the order made from it (an edit: `editOrder`). `rain` and `demand` apply while they are on; `night` applies while it is on, to an order whose pickup slot starts in the night hours in Africa/Tunis (Helmi, 22 Dec 2026: the pickup slot decides). PROVISIONAL: the cahier names neither who switches nor how, and it is the start of the slot that counts. Switching on is refused with 422 RULE_REFUSED on `active`, reason `surchargeIncomplete`, while an amount, a ceiling or a night hour is missing (R207: a name and a ceiling before the validation), and reason `amountAboveCeiling` when an amount is above its ceiling. A call that changes nothing answers 200 and writes nothing; a change is written to the audit log with the value before and after.
          */
         patch: operations["updateSurcharge"];
+        trace?: never;
+    };
+    "/v1/team-invitations/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Join the company with a password
+         * @description SEC2 (PRO-01, R101). Makes the person's account inside the company, with the role and the name of the invitation, and signs them in. The phone counts as verified. The e-mail of the invitation goes on the account, not verified, unless another account has it. Refusals, with nothing written: 422 RULE_REFUSED with the field `password` and the reason `passwordTooShort`, the field `phone_check_id` and the reason `invalid`, or the field `phone` and the reason `phoneTaken` when the phone already has an account (R101); 404 when the invitation is not live for this phone. These four come before the proof is used up. Limited per IP (429).
+         */
+        post: operations["acceptTeamInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/team-invitations/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read the invitations of a phone just proved by a code
+         * @description SEC2 (PRO-01, R101). The join page calls it once the person has proved the phone (`createPhoneCheck` and `verifyPhoneCheck`, purpose `teamJoin`). It lists the live invitations of that phone, oldest first, and an empty list when there is none (canceled, expired, or never invited). The proof is looked at, not used up: `acceptTeamInvitation` uses it. Refusals: 422 RULE_REFUSED with the field `phone_check_id` and the reason `invalid` (no proof of this phone for this purpose), answered before anything about the phone; the field `phone` and the reason `phoneTaken` when the phone already has an account (R101: one phone, one account). Limited per IP (429).
+         */
+        post: operations["openTeamInvitations"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/ticket-attachments": {
@@ -11487,8 +11527,11 @@ export interface components {
          * @description Proof that a code was verified for a phone and a purpose. Valid for a short time and used once.
          */
         PhoneCheckId: string;
-        /** @enum {string} */
-        PhoneCheckPurpose: "order" | "signUp" | "reset" | "googlePhone" | "appSignIn";
+        /**
+         * @description `teamJoin` (SEC2, PRO-01): a person invited into a company proves their phone on the join page.
+         * @enum {string}
+         */
+        PhoneCheckPurpose: "order" | "signUp" | "reset" | "googlePhone" | "appSignIn" | "teamJoin";
         PhoneCheckRequest: {
             phone: components["schemas"]["PhoneE164"];
             purpose: components["schemas"]["PhoneCheckPurpose"];
@@ -13782,6 +13825,30 @@ export interface components {
         };
         /** @description Matricule fiscal (PRO-01). PROVISIONAL (the cahier gives no format): Latin letters, digits, spaces, `/`, `.` and `-`, with at least one digit. Trimmed. */
         TaxNumberInput: string | null;
+        TeamInvitation: {
+            company_name: string;
+            /** Format: date-time */
+            expires_at: string;
+            id: components["schemas"]["ResourceId"];
+            role: components["schemas"]["TeamRole"];
+        };
+        TeamInvitationAccept: {
+            invitation_id: components["schemas"]["ResourceId"];
+            locale: components["schemas"]["Locale"];
+            /**
+             * Format: password
+             * @description The minimum length is checked from the settings; a short one gives RULE_REFUSED `passwordTooShort`.
+             */
+            password: string;
+            phone: components["schemas"]["PhoneE164"];
+            phone_check_id: components["schemas"]["PhoneCheckId"];
+            /** @constant */
+            terms_accepted: true;
+        };
+        TeamInvitationsOpen: {
+            phone: components["schemas"]["PhoneE164"];
+            phone_check_id: components["schemas"]["PhoneCheckId"];
+        };
         TeamInvite: {
             /**
              * Format: email
@@ -13793,16 +13860,30 @@ export interface components {
             role: components["schemas"]["TeamRole"];
         };
         TeamMember: {
+            /** @description The member's account. For an invitation, its own id, which is no account's; `updateTeamMember` and `removeTeamMember` take both. */
             account_id: components["schemas"]["ResourceId"];
             /** Format: email */
             email: string | null;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description The end of the invitation; null for a member.
+             */
+            expires_at: string | null;
+            /**
+             * Format: date-time
+             * @description When the person joined, or was invited.
+             */
             joined_at: string;
             name: string | null;
-            /** @description False while the person has no password: an invited person who has not chosen one yet (they do it with the reset flow on their phone, `createPasswordReset`), or a person who signs in with Google only. */
+            /** @description False while the person has no password: an invitation, a person whose account GOFAST staff made and who has not chosen one yet (`createPasswordReset`), or a person who signs in with Google only. */
             password_set: boolean;
             phone: components["schemas"]["PhoneE164"];
             role: components["schemas"]["TeamRole"];
+            /**
+             * @description SEC2 (PRO-01). `invited`: the person has not accepted. The invitation makes no account, and nothing here says whether the phone has one. It leaves the list when it is accepted (the person is then a `member`), canceled or past `expires_at`.
+             * @enum {string}
+             */
+            status: "member" | "invited";
         };
         TeamMemberChange: {
             role: components["schemas"]["TeamRole"];
@@ -14697,7 +14778,7 @@ export interface components {
         LossDeclarationId: string;
         /** @description The id of a maintenance. */
         MaintenanceId: string;
-        /** @description The account of the team member. */
+        /** @description The `account_id` of the team list, that of a member or of an invitation. */
         MemberAccountId: string;
         MerchantQuoteId: string;
         /** @description The id of a typed mileage reading. */
@@ -16683,7 +16764,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The account of the team member. */
+                /** @description The `account_id` of the team list, that of a member or of an invitation. */
                 account_id: components["parameters"]["MemberAccountId"];
                 id: components["parameters"]["CustomerRecordId"];
             };
@@ -20058,7 +20139,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Added. A replay with the same key and content answers 201 with the same body. */
+            /** @description Invited, or back in the team. A replay with the same key and content answers 201 with the same body. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -20081,7 +20162,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The account of the team member. */
+                /** @description The `account_id` of the team list, that of a member or of an invitation. */
                 account_id: components["parameters"]["MemberAccountId"];
             };
             cookie?: never;
@@ -20108,7 +20189,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The account of the team member. */
+                /** @description The `account_id` of the team list, that of a member or of an invitation. */
                 account_id: components["parameters"]["MemberAccountId"];
             };
             cookie?: never;
@@ -25154,6 +25235,64 @@ export interface operations {
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    acceptTeamInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamInvitationAccept"];
+            };
+        };
+        responses: {
+            /** @description The account exists, is in the company, and is signed in. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["RuleRefused"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    openTeamInvitations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamInvitationsOpen"];
+            };
+        };
+        responses: {
+            /** @description The live invitations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamInvitation"][];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            422: components["responses"]["RuleRefused"];
+            429: components["responses"]["TooManyAttempts"];
             500: components["responses"]["InternalError"];
         };
     };

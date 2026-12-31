@@ -262,6 +262,10 @@
       "proApiShopify": {
         "title": "Shopify app | __BRAND__",
         "description": "Install the __BRAND__ app on your Shopify shop."
+      },
+      "joinTeam": {
+        "title": "Join a team | __BRAND__",
+        "description": "Accept a company's invitation on __BRAND__."
       }
     },
     "cityPage": {
@@ -1570,7 +1574,20 @@
       "changePhone": "Change number",
       "proofInvalid": "Your phone check is no longer valid. Do it again to continue with Google."
     },
-    "noJs": "This page needs JavaScript. Turn it on in your browser."
+    "noJs": "This page needs JavaScript. Turn it on in your browser.",
+    "join": {
+      "title": "Join a team",
+      "text": "Has a company invited you? Enter the phone that received the invitation.",
+      "choose": "Choose your company",
+      "invitedBy": "<company></company> invites you to its team.",
+      "submit": "Join the team",
+      "noneTitle": "No invitation for this number",
+      "none": "The invitation may have expired or been canceled. Ask the company to invite you again.",
+      "takenTitle": "This number already has an account",
+      "taken": "A number can have one account only. Sign in, or ask the company to invite another number.",
+      "restart": "Use another number",
+      "proofExpired": "The check of your number has expired. Start again."
+    }
   },
   "orders": {
     "status": {
@@ -2369,7 +2386,8 @@
       "priceChanged": "__BRAND_SHORT__: the price or fees of your recurring order of {date} changed. No order is placed without your yes: {url}",
       "notPlaced": "__BRAND_SHORT__: your recurring order of {date} could not be placed. See: {url}"
     },
-    "orderCreated": "__BRAND_SHORT__: order {tracking_number} is registered. Track it: {link}"
+    "orderCreated": "__BRAND_SHORT__: order {tracking_number} is registered. Track it: {link}",
+    "teamInvitation": "__BRAND_SHORT__: {company} invites you to join its team. To accept: {link}"
   },
   "apiEmail": {
     "campaignOptOut": "Stop receiving our offers: {link}",
@@ -5897,7 +5915,8 @@
         "weightPriceAsked": "New price asked after weighing",
         "weightPriceAccepted": "New price after weighing accepted",
         "weightPriceRefused": "New price after weighing refused",
-        "weightPriceLowered": "Price lowered after weighing"
+        "weightPriceLowered": "Price lowered after weighing",
+        "team_member_joined": "Team invitation accepted"
       },
       "entities": {
         "account": "Account",
@@ -5938,7 +5957,8 @@
         "staffFile": "HR file",
         "campaign": "Campaign",
         "merchantQuote": "Merchant quote",
-        "supplierPurchase": "Purchase"
+        "supplierPurchase": "Purchase",
+        "teamInvitation": "Team invitation"
       },
       "fields": {
         "name": "Name",
@@ -10789,7 +10809,6 @@
       "user": "User"
     },
     "roleHint": "An administrator manages the team and the pickup points, and sees the company's details. A user sees the points and places orders.",
-    "pending": "Invitation pending",
     "noName": "No name",
     "noEmail": "None",
     "manage": "Manage",
@@ -10805,13 +10824,14 @@
     "invite": {
       "open": "Invite",
       "title": "Invite a person",
-      "hint": "No message is sent. The person chooses a password with \"Forgotten password\" on this number, then signs in.",
+      "hint": "The person gets an SMS with a link. They confirm their number and choose a password, then they join the team.",
       "email": "E-mail (optional)",
-      "submit": "Add to the team",
+      "submit": "Send the invitation",
       "done": "Person added to the team.",
-      "phoneTaken": "An account already uses this number.",
-      "emailTaken": "An account already uses this e-mail address.",
-      "tooMany": "Too many invitations in a short time. Try again later."
+      "phoneTaken": "This person is already in the team.",
+      "tooMany": "Too many invitations in a short time. Try again later.",
+      "sent": "Invitation sent.",
+      "alreadyInvited": "This number already has an open invitation. Cancel it to send another one."
     },
     "role": {
       "title": "Role of <name></name>",
@@ -10825,9 +10845,15 @@
       "keep": "No, keep",
       "selfTitle": "Remove yourself from the team?",
       "selfText": "This is you. You will be signed out at once and will not be able to sign in for this company until another admin invites you again.",
-      "selfConfirm": "Yes, remove me"
+      "selfConfirm": "Yes, remove me",
+      "inviteTitle": "Cancel this invitation?",
+      "inviteText": "<name></name> will no longer be able to join the company with this invitation.",
+      "inviteConfirm": "Yes, cancel"
     },
-    "adminOnly": "Only an administrator of your company can see the team."
+    "adminOnly": "Only an administrator of your company can see the team.",
+    "invited": "Invitation sent",
+    "invitedUntil": "Valid until {date}",
+    "canceled": "Invitation canceled."
   },
   "parcelLabels": {
     "title": "Print labels",

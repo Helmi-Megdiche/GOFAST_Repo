@@ -456,6 +456,7 @@ native-speaker review before release (CLAUDE.md).
 | `apiSms.recurring.notPlaced` | __BRAND_SHORT__: تعذّر تسجيل طلبك المتكرر ليوم {date}. التفاصيل: {url} | __BRAND_SHORT__ : votre commande récurrente du {date} n'a pas pu être passée. Voir : {url} | [ ] |
 | `apiSms.recurring.priceChanged` | __BRAND_SHORT__: تغيّر سعر أو رسوم طلبك المتكرر ليوم {date}. لن يتم تسجيل أي طلب دون موافقتك: {url} | __BRAND_SHORT__ : le prix ou les frais de votre commande récurrente du {date} ont changé. Aucune commande n'est passée sans votre accord : {url} | [ ] |
 | `apiSms.slotChosen` | __BRAND_SHORT__: اختار مستلم الطرد {tracking_number} موعد توصيل جديد بتاريخ {date}، بين {from} و{to}. | __BRAND_SHORT__ : le destinataire du colis {tracking_number} a choisi une nouvelle livraison le {date}, entre {from} et {to}. | [ ] |
+| `apiSms.teamInvitation` | __BRAND_SHORT__: تدعوك {company} للانضمام إلى فريقها. للقبول: {link} | __BRAND_SHORT__ : {company} vous invite à rejoindre son équipe. Pour accepter : {link} | [ ] |
 | `apiSms.tracking` | __BRAND_SHORT__: لديك طرد قادم. رقم التتبع {tracking_number}. تابعه هنا: {link} | __BRAND_SHORT__ : un colis vous est destiné. Numéro de suivi {tracking_number}. Suivez-le ici : {link} | [ ] |
 | `apiSms.weightOver` | __BRAND_SHORT__: وزن الطرد {parcel_number} هو {measured} كغ بدل {declared} كغ المصرح بها. نعلمكم قبل الفاتورة. | __BRAND_SHORT__ : le colis {parcel_number} pèse {measured} kg, au lieu de {declared} kg déclarés. Nous vous prévenons avant la facture. | [ ] |
 | `apiSms.weightPrice` | __BRAND_SHORT__: الطرد {parcel_number} يزن {measured} كغ بدل {declared} كغ. السعر الجديد: {total}. اقبلوه من فضاء التاجر: التسليم في انتظار جوابكم. | __BRAND_SHORT__ : le colis {parcel_number} pèse {measured} kg au lieu de {declared} kg. Nouveau prix : {total}. Acceptez-le dans votre espace commerçant : la livraison attend votre réponse. | [ ] |
@@ -509,6 +510,17 @@ native-speaker review before release (CLAUDE.md).
 | `auth.googlePhone.submit` | احصل على الرمز | Recevoir le code | [ ] |
 | `auth.googlePhone.text` | يحتاجه السائق والتتبع. نتحقق منه مرة واحدة برسالة نصية. | Le livreur et le suivi en ont besoin. Nous le vérifions une seule fois par SMS. | [ ] |
 | `auth.googlePhone.title` | الخطوة الأخيرة: هاتفك | Dernière étape : votre téléphone | [ ] |
+| `auth.join.choose` | اختر مؤسستك | Choisissez votre entreprise | [ ] |
+| `auth.join.invitedBy` | تدعوك <company></company> إلى فريقها. | <company></company> vous invite dans son équipe. | [ ] |
+| `auth.join.none` | ربما انتهت صلاحية الدعوة أو أُلغيت. اطلب من المؤسسة أن تدعوك من جديد. | L'invitation a peut-être expiré ou été annulée. Demandez à l'entreprise de vous inviter à nouveau. | [ ] |
+| `auth.join.noneTitle` | لا توجد دعوة لهذا الرقم | Aucune invitation pour ce numéro | [ ] |
+| `auth.join.proofExpired` | انتهت صلاحية التحقق من رقمك. ابدأ من جديد. | La vérification de votre numéro a expiré. Recommencez. | [ ] |
+| `auth.join.restart` | استعمل رقمًا آخر | Utiliser un autre numéro | [ ] |
+| `auth.join.submit` | انضم إلى الفريق | Rejoindre l'équipe | [ ] |
+| `auth.join.taken` | لا يمكن أن يكون للرقم إلا حساب واحد. سجّل الدخول، أو اطلب من المؤسسة دعوة رقم آخر. | Un numéro ne peut avoir qu'un seul compte. Connectez-vous, ou demandez à l'entreprise d'inviter un autre numéro. | [ ] |
+| `auth.join.takenTitle` | هذا الرقم له حساب من قبل | Ce numéro a déjà un compte | [ ] |
+| `auth.join.text` | هل دعتك مؤسسة؟ أدخل رقم الهاتف الذي وصلته الدعوة. | Une entreprise vous a invité ? Indiquez le téléphone qui a reçu l'invitation. | [ ] |
+| `auth.join.title` | الانضمام إلى فريق | Rejoindre une équipe | [ ] |
 | `auth.newPassword.done` | تم حفظ كلمة المرور. يمكنك تسجيل الدخول. | Mot de passe enregistré. Vous pouvez vous connecter. | [ ] |
 | `auth.newPassword.password` | كلمة المرور الجديدة | Nouveau mot de passe | [ ] |
 | `auth.newPassword.signIn` | تسجيل الدخول | Se connecter | [ ] |
@@ -945,6 +957,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.team_api_key_created` | إنشاء مفتاح API | Clé API créée | [ ] |
 | `backoffice.audit.actions.team_api_key_revoked` | إلغاء مفتاح API | Clé API révoquée | [ ] |
 | `backoffice.audit.actions.team_member_invited` | دعوة عضو في الفريق | Membre d'équipe invité | [ ] |
+| `backoffice.audit.actions.team_member_joined` | تم قبول دعوة الفريق | Invitation d'équipe acceptée | [ ] |
 | `backoffice.audit.actions.team_member_removed` | حذف عضو من الفريق | Membre d'équipe retiré | [ ] |
 | `backoffice.audit.actions.team_role_set` | تغيير دور في الفريق | Rôle d'équipe modifié | [ ] |
 | `backoffice.audit.actions.team_webhook_created` | إضافة webhook | Webhook ajouté | [ ] |
@@ -1022,6 +1035,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.entities.staffFile` | ملف موظف | Dossier RH | [ ] |
 | `backoffice.audit.entities.supplierPurchase` | عملية شراء | Achat | [ ] |
 | `backoffice.audit.entities.surcharge` | زيادة | Majoration | [ ] |
+| `backoffice.audit.entities.teamInvitation` | دعوة إلى الفريق | Invitation d'équipe | [ ] |
 | `backoffice.audit.entities.ticket` | شكوى | Réclamation | [ ] |
 | `backoffice.audit.entities.ticketTemplate` | نموذج رد | Modèle de réponse | [ ] |
 | `backoffice.audit.entities.vehicle` | مركبة | Véhicule | [ ] |
@@ -8483,6 +8497,8 @@ native-speaker review before release (CLAUDE.md).
 | `meta.pages.home.title` | __BRAND__: توصيل سريع للوثائق والطرود | __BRAND__ : livraison express de plis et de colis | [ ] |
 | `meta.pages.installer.description` | أضف __BRAND__ إلى الشاشة الرئيسية لهاتف آيفون أو أندرويد في بضع لمسات. | Ajoutez __BRAND__ à l'écran d'accueil de votre iPhone ou de votre téléphone Android en quelques touches. | [ ] |
 | `meta.pages.installer.title` | تثبيت __BRAND__ على هاتفك \| __BRAND__ | Installer __BRAND__ sur votre téléphone \| __BRAND__ | [ ] |
+| `meta.pages.joinTeam.description` | اقبل دعوة مؤسسة على __BRAND__. | Acceptez l'invitation d'une entreprise sur __BRAND__. | [ ] |
+| `meta.pages.joinTeam.title` | الانضمام إلى فريق \| __BRAND__ | Rejoindre une équipe \| __BRAND__ | [ ] |
 | `meta.pages.merchants.description` | استورد طلباتك وتتبع كل طرد وكل مبلغ مدفوع عند الاستلام مع __BRAND__. | Importez vos commandes, suivez chaque colis et chaque contre-remboursement avec __BRAND__. | [ ] |
 | `meta.pages.merchants.title` | عرض التجار \| __BRAND__ | Offre commerçants \| __BRAND__ | [ ] |
 | `meta.pages.notice.description` | البيانات القانونية الخاصة بـ __BRAND__. | Mentions légales d'__BRAND__. | [ ] |
@@ -9628,6 +9644,7 @@ native-speaker review before release (CLAUDE.md).
 | `simulator.weighed` | هذا تقدير إلى أن يتم وزن الطرد. | Estimation tant que le colis n'est pas pesé. | [ ] |
 | `team.adminOnly` | الفريق مخصص لمسؤول في مؤسستكم. | L'équipe est réservée à un administrateur de votre entreprise. | [ ] |
 | `team.cancel` | إلغاء | Annuler | [ ] |
+| `team.canceled` | تم إلغاء الدعوة. | Invitation annulée. | [ ] |
 | `team.columns.actions` | الإجراءات | Actions | [ ] |
 | `team.columns.email` | البريد الإلكتروني | E-mail | [ ] |
 | `team.columns.name` | الاسم | Nom | [ ] |
@@ -9637,24 +9654,29 @@ native-speaker review before release (CLAUDE.md).
 | `team.error.title` | تعذّر تحميل فريقك. | Impossible de charger votre équipe. | [ ] |
 | `team.failed` | فشل الحفظ. تحقّق من القائمة ثم أعد المحاولة. | L'enregistrement a échoué. Vérifiez la liste, puis réessayez. | [ ] |
 | `team.gone` | لم يعد هذا الشخص ضمن الفريق. تم تحديث القائمة. | Cette personne ne fait plus partie de l'équipe. La liste a été mise à jour. | [ ] |
+| `team.invite.alreadyInvited` | لهذا الرقم دعوة سارية من قبل. ألغِها لإرسال دعوة أخرى. | Ce numéro a déjà une invitation en cours. Annulez-la pour en envoyer une autre. | [ ] |
 | `team.invite.done` | تمت إضافة الشخص إلى الفريق. | Personne ajoutée à l'équipe. | [ ] |
 | `team.invite.email` | البريد الإلكتروني (اختياري) | E-mail (facultatif) | [ ] |
-| `team.invite.emailTaken` | يوجد حساب بهذا البريد الإلكتروني من قبل. | Un compte existe déjà avec cette adresse e-mail. | [ ] |
-| `team.invite.hint` | لا تُرسل أي رسالة. يختار الشخص كلمة المرور عبر «نسيت كلمة المرور» بهذا الرقم ثم يسجّل الدخول. | Aucun message n'est envoyé. La personne choisit son mot de passe avec « Mot de passe oublié » sur ce numéro, puis se connecte. | [ ] |
+| `team.invite.hint` | يتلقى الشخص رسالة نصية فيها رابط. يؤكد رقمه ويختار كلمة المرور، ثم ينضم إلى الفريق. | La personne reçoit un SMS avec un lien. Elle confirme son numéro et choisit son mot de passe, puis elle rejoint l'équipe. | [ ] |
 | `team.invite.open` | دعوة | Inviter | [ ] |
-| `team.invite.phoneTaken` | يوجد حساب بهذا الرقم من قبل. | Un compte existe déjà avec ce numéro. | [ ] |
-| `team.invite.submit` | إضافة إلى الفريق | Ajouter à l'équipe | [ ] |
+| `team.invite.phoneTaken` | هذا الشخص ضمن الفريق من قبل. | Cette personne fait déjà partie de l'équipe. | [ ] |
+| `team.invite.sent` | تم إرسال الدعوة. | Invitation envoyée. | [ ] |
+| `team.invite.submit` | إرسال الدعوة | Envoyer l'invitation | [ ] |
 | `team.invite.title` | دعوة شخص | Inviter une personne | [ ] |
 | `team.invite.tooMany` | عدد كبير من الدعوات في وقت قصير. أعد المحاولة لاحقًا. | Trop d'invitations en peu de temps. Réessayez plus tard. | [ ] |
+| `team.invited` | تم إرسال الدعوة | Invitation envoyée | [ ] |
+| `team.invitedUntil` | صالحة حتى {date} | Valable jusqu'au {date} | [ ] |
 | `team.lastAdmin` | يجب أن يبقى للمؤسسة مسؤول واحد على الأقل. عيّن مسؤولاً آخر أولاً. | L'entreprise doit garder au moins un administrateur. Nommez d'abord un autre administrateur. | [ ] |
 | `team.loading` | جارٍ تحميل فريقك… | Chargement de votre équipe… | [ ] |
 | `team.manage` | إدارة | Gérer | [ ] |
 | `team.manageLabel` | إدارة {name} | Gérer {name} | [ ] |
 | `team.noEmail` | لا يوجد | Aucun | [ ] |
 | `team.noName` | بدون اسم | Sans nom | [ ] |
-| `team.pending` | الدعوة قيد الانتظار | Invitation en attente | [ ] |
 | `team.remove` | إزالة | Retirer | [ ] |
 | `team.removeDialog.confirm` | نعم، أزِل | Oui, retirer | [ ] |
+| `team.removeDialog.inviteConfirm` | نعم، ألغِها | Oui, annuler | [ ] |
+| `team.removeDialog.inviteText` | لن يتمكن <name></name> من الانضمام إلى المؤسسة بهذه الدعوة. | <name></name> ne pourra plus rejoindre l'entreprise avec cette invitation. | [ ] |
+| `team.removeDialog.inviteTitle` | إلغاء هذه الدعوة؟ | Annuler cette invitation ? | [ ] |
 | `team.removeDialog.keep` | لا، أبقِ | Non, garder | [ ] |
 | `team.removeDialog.selfConfirm` | نعم، أزلني | Oui, me retirer | [ ] |
 | `team.removeDialog.selfText` | هذا حسابك. سيتم تسجيل خروجك فورًا ولن تتمكن من تسجيل الدخول لهذه الشركة إلى أن يدعوك مسؤول آخر من جديد. | C'est vous. Vous serez déconnecté tout de suite et vous ne pourrez plus vous connecter pour cette entreprise tant qu'un autre administrateur ne vous aura pas invité à nouveau. | [ ] |

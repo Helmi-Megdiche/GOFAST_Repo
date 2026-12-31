@@ -49,6 +49,7 @@ describe("FE-09 analyticsPath", () => {
     "/en/d/abc/def",
     "/fr/connexion",
     "/fr/inscription",
+    "/fr/rejoindre",
     "/fr/code",
     "/fr/mot-de-passe",
     "/fr/mot-de-passe/nouveau",

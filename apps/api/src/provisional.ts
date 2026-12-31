@@ -52,6 +52,12 @@ export const PROVISIONAL = {
    * probe many phones or e-mails. The value is in the contract of `inviteTeamMember`.
    */
   teamInvitesPerCompany: { limit: 20, windowMs: 60 * 60_000 },
+  /** SEC2 (PRO-01), PROVISIONAL, security pass 31 Dec 2026, cahier silent: how long a team invitation can be accepted. The value is in the contract. */
+  teamInvitationDays: 7,
+  /** SEC2, PROVISIONAL, security pass 31 Dec 2026, cahier silent: the invitation SMS one phone gets, whatever the companies. In the contract too. */
+  teamInvitationSmsPerPhone: { limit: 3, windowMs: 24 * 60 * 60_000 },
+  /** SEC2, PROVISIONAL, security pass 31 Dec 2026, cahier silent: the longest company name an SMS shows. */
+  smsCompanyNameMax: 40,
   /** XA3 (PRO-07), PROVISIONAL (cahier silent): requests of the partner routes per company and key mode, reads and replays included. */
   partnerRequests: { limit: 60, windowMs: 60_000 },
   /** XC8 (PRO-08), PROVISIONAL (cahier silent): requests of the Shopify page per shop. */

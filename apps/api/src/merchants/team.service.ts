@@ -1,6 +1,7 @@
 import type { components } from "@fastgo/contract";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
+import { PROVISIONAL } from "../provisional.ts";
 import { type CompanyMoneyPort, requireCompanyAdmin } from "./company-money.ts";
 import { bad, check, type SessionsPort } from "../me/me.service.ts";
 
@@ -29,13 +30,18 @@ export type PointValue = {
 export interface TeamPort {
   /** Throws 403 unless the actor is an admin of the company now. */
   assertAdmin(actor: Actor): Promise<void>;
-  list(actor: Actor): Promise<TeamMember[]>;
+  /** The members, then the live invitations. */
+  list(actor: Actor, at: Date): Promise<TeamMember[]>;
+  /** `maySend` is asked once a new invitation is written: the SMS leaves only when it says yes. */
   invite(
     actor: Actor,
     v: { name: string; phone: string; email: string | null; role: TeamRole },
     at: Date,
+    expiresAt: Date,
+    maySend: () => Promise<boolean>,
   ): Promise<TeamMember>;
-  setRole(actor: Actor, accountId: string, role: TeamRole): Promise<TeamMember>;
+  /** `accountId`: a member's account or an invitation, here and in `remove`. */
+  setRole(actor: Actor, accountId: string, role: TeamRole, at: Date): Promise<TeamMember>;
   remove(actor: Actor, accountId: string, at: Date): Promise<void>;
   listPoints(actor: Actor): Promise<PickupPoint[]>;
   createPoint(actor: Actor, v: PointValue, at: Date): Promise<PickupPoint>;
@@ -53,6 +59,8 @@ export class TeamService {
       sessions: SessionsPort;
       /** The hourly cap of invites of the actor's company (absent in unit tests that do not test it). */
       inviteLimit?: (actor: Actor, at: Date) => Promise<{ allowed: boolean; retryAfterMs: number }>;
+      /** SEC2: whether this phone may get one more invitation SMS; it counts it. */
+      smsLimit: (phone: string, at: Date) => Promise<boolean>;
       now?: () => Date;
     },
   ) {
@@ -61,12 +69,12 @@ export class TeamService {
 
   async list(actor: Actor): Promise<TeamMember[]> {
     await requireCompanyAdmin(this.d.admins, actor);
-    return this.d.port.list(actor);
+    return this.d.port.list(actor, this.now());
   }
 
   /**
-   * Counted after the 400s and only for an admin (a `user` must not use up the company's cap), before anything tells whether a phone or
-   * e-mail has an account. A keyed replay is answered before this, so it is not counted (R202).
+   * Counted after the 400s and only for an admin (a `user` must not use up the company's cap). A keyed replay is answered before this,
+   * so it is not counted (R202). SEC2: an invitation, never an account; nothing answers whether the phone or the e-mail has one.
    */
   async invite(actor: Actor, body: TeamInviteIn): Promise<TeamMember> {
     check([...bad("name", body.name, true), ...bad("email", body.email ?? undefined, false)]);
@@ -86,11 +94,13 @@ export class TeamService {
         role: body.role,
       },
       at,
+      new Date(at.getTime() + PROVISIONAL.teamInvitationDays * 24 * 3_600_000),
+      () => this.d.smsLimit(body.phone, at),
     );
   }
 
   setRole(actor: Actor, accountId: string, role: TeamRole): Promise<TeamMember> {
-    return this.d.port.setRole(actor, accountId, role);
+    return this.d.port.setRole(actor, accountId, role, this.now());
   }
 
   /**

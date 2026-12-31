@@ -2,8 +2,8 @@ get:
   operationId: listTeamMembers
   summary: List the people of the merchant's company
   description: >-
-    MER6 (PRO-01, EX12, screen P07). Every current member of the signed-in merchant's company, oldest first; a removed member is not
-    listed. Company admin only (H5): a `user` gets 403 ACCESS_DENIED. The cahier names `company_members` and EX12 but no route: the route is an addition.
+    MER6 (PRO-01, EX12, screen P07). Every current member of the signed-in merchant's company, oldest first, then
+    its live invitations (SEC2, `status` `invited`); a removed member is not listed. Company admin only (H5): a `user` gets 403 ACCESS_DENIED. The cahier names `company_members` and EX12 but no route: the route is an addition.
   tags: [merchants]
   x-roles: [merchant]
   x-replay: none
@@ -21,19 +21,20 @@ get:
     "500": { $ref: "../responses/errors.yaml#/InternalError" }
 post:
   operationId: inviteTeamMember
-  summary: Add a person to the company
+  summary: Invite a person into the company
   description: >-
-    MER6 (PRO-01, EX12). Only a member whose team role is `admin` adds people; a `user` gets 403 ACCESS_DENIED. It makes a merchant account
-    for the person (phone not verified, no password) and adds it to the company with the role given; the person chooses a password with
-    the reset flow on that phone (`createPasswordReset`) and then signs in as usual. No SMS or e-mail is sent by this route. PROVISIONAL
-    (team choice, MER6: the cahier does not say how a person joins a company). A phone or e-mail that already has an account gives 422
-    RULE_REFUSED with the field `phone` or `email` and the reason `phoneTaken` or `emailTaken` (R101), nothing written. The exception is a
-    person removed from this same company: inviting their phone again brings the membership back with the role given (their account,
-    name, e-mail and password are kept; the `name` and `email` sent are ignored), so a wrong removal can be undone. An e-mail that
-    belongs to that same removed person is not `emailTaken`. A person removed before they ever used the account (`removeTeamMember` erased
-    it) is a new person: the invite makes a new account with the `name` and `email` sent. Invites are limited per company (429 TOO_MANY_ATTEMPTS with Retry-After;
-    PROVISIONAL value 20 per company per rolling hour), so the route cannot be used to probe many phones or
-    e-mails. Idempotent by key (R202): a replay is not counted again.
+    MER6 (PRO-01, EX12), SEC2. Only a member whose team role is `admin` invites people; a `user` gets 403 ACCESS_DENIED. It makes an
+    invitation, not an account, and holds no phone number: a normal sign-up with that phone works as if nobody had invited it. The answer
+    is the same whether or not the phone or the e-mail has an account (`status` `invited`). The person gets one SMS, in the admin's language,
+    with the name of the company and the address of the join page, where they prove the phone and choose a password
+    (`openTeamInvitations`, `acceptTeamInvitation`). The invitation lasts 7 days (PROVISIONAL). One phone gets 3 of these SMS at most in 24 h, whatever
+    the company (PROVISIONAL): past that the invitation is made and no SMS leaves.
+    Refusals, with nothing written, all about what the admin's own list shows: 422 RULE_REFUSED with the field `phone` and the reason
+    `phoneTaken` when the phone is that of a current member of this company, or `alreadyInvited` when it has a live invitation of this
+    company (`removeTeamMember` cancels it). A person removed from this same company comes back at once: inviting their phone again brings the
+    membership back with the role given (`status` `member`; their account, name, e-mail and password are kept, the `name` and `email`
+    sent are ignored), so a wrong removal can be undone. Invites are limited per company (429 TOO_MANY_ATTEMPTS with Retry-After;
+    PROVISIONAL value 20 per company per rolling hour). Idempotent by key (R202): a replay is not counted again.
   tags: [merchants]
   x-roles: [merchant]
   x-replay: key
@@ -47,7 +48,7 @@ post:
         schema: { $ref: "../schemas/team.yaml#/TeamInvite" }
   responses:
     "201":
-      description: Added. A replay with the same key and content answers 201 with the same body.
+      description: Invited, or back in the team. A replay with the same key and content answers 201 with the same body.
       content:
         application/json:
           schema: { $ref: "../schemas/team.yaml#/TeamMember" }

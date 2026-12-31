@@ -659,6 +659,7 @@ const NOINDEX_URLS = [
   "/fr/commander/hors-zone",
   "/fr/connexion",
   "/fr/inscription",
+  "/fr/rejoindre",
   "/fr/code",
   "/fr/mot-de-passe",
   "/fr/mot-de-passe/nouveau",

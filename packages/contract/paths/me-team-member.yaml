@@ -4,7 +4,8 @@ patch:
   description: >-
     MER6 (PRO-01, EX12). Only an `admin` of the company; a `user` gets 403 ACCESS_DENIED. A person of another company, or a removed member,
     answers 404. The company keeps at least one `admin`: making the last one a `user` gives 409 STATE_CONFLICT with the field `role` and the
-    reason `lastAdmin`. The new role counts from the person's next request.
+    reason `lastAdmin`. The new role counts from the person's next request. On an
+    invitation it is the role the person will have.
   tags: [merchants]
   x-roles: [merchant]
   x-replay: state
@@ -35,8 +36,9 @@ delete:
     MER6 (PRO-01, EX12). Only an `admin`; a `user` gets 403 ACCESS_DENIED. The membership is ended, not erased (regles.md:219: no
     physical deletion), and the person's sessions end: their next requests answer 401 AUTH_REQUIRED and a new sign-in is refused like an
     unknown account, until an admin invites their phone again (`inviteTeamMember` brings the membership back). Orders they placed stay the
-    company's. An invited person who never used the account (no password, no Google identity, phone not verified) also has their identity erased as in R105, so
-    their phone and e-mail are free again (R101).
+    company's. An invitation (SEC2) is canceled: the person's name, phone and e-mail are erased, and it can no longer be accepted;
+    canceling it again answers 204, and one already accepted or past its date 404. A person who never used an account made for them (no password,
+    no Google identity, phone not verified) also has their identity erased as in R105, so their phone and e-mail are free again (R101).
     Removing the last `admin` (oneself included) gives 409 STATE_CONFLICT with the field `role` and the reason `lastAdmin`. A person of
     another company answers 404; removing a removed member again answers 204.
   tags: [merchants]

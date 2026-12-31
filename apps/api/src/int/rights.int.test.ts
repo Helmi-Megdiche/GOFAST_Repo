@@ -394,6 +394,7 @@ const EXPECTED: Record<string, Expect> = {
   "core.staff_totp": { app: [], ro: "none", rls: true },
   // ADM5 (0089) RV-21: the invitations hold a token hash and an encrypted secret: no right for any login, the definers answer.
   "core.staff_invitations": { app: [], ro: "none", rls: true },
+  "core.team_invitations": { app: [], ro: "none", rls: true }, // SEC2 (0214)
   // ADM5 DR34: the role changes, read under RLS (management and admin), written by the definers of fastgo_staff_auth.
   "gestion.role_changes": { app: ["SELECT"], ro: "none", rls: true },
   // GH-26 R1 (0028): the declarations of a loss. No right for the app, the worker or the read-only login: the definers of 26a write and read.
@@ -571,6 +572,8 @@ const WORKER: Record<string, Rights> = {
   "core.pricing_settings": { t: ["SELECT"] },
   // GH-10: the purge of expired quotes (hourly): it reads the id and the expiry, and deletes; nothing else.
   "core.quotes": { t: ["DELETE"], c: { SELECT: ["expires_at", "id"] } },
+  // SEC2 (0214): the purge of the team invitations past their date; it reads nothing of the person.
+  "core.team_invitations": { t: ["DELETE"], c: { SELECT: ["expires_at", "id"] } },
   "core.idempotency_keys": { t: ["DELETE", "SELECT"] },
   // R202 (0098): the same purge for the scopes of the money entries: the expiry, and the delete.
   "gestion.entry_keys": { t: ["DELETE"], c: { SELECT: ["expires_at"] } },
@@ -885,6 +888,11 @@ const ACCOUNT_WRITER: Record<string, Rights> = {
       UPDATE: ["removed_at", "role"],
     },
   },
+  // SEC2 (0214): the team invitations; the company, the date and who invited never change.
+  "core.team_invitations": {
+    t: ["DELETE", "INSERT", "SELECT"],
+    c: { UPDATE: ["canceled_at", "email", "name", "phone_e164", "role"] },
+  },
   // XA3 (0152, PRO-07): the API keys (never deleted) and the test orders (the oldest above the cap are).
   "core.api_keys": { t: ["INSERT", "SELECT"], c: { UPDATE: ["last_used_at", "revoked_at"] } },
   "core.partner_test_orders": { t: ["DELETE", "INSERT", "SELECT"] },
@@ -921,6 +929,7 @@ const ACCOUNT_WRITER: Record<string, Rights> = {
         "full_name",
         "kind",
         "locale",
+        "password_hash", // SEC2 (0214): a person who joins a company chose it
         "phone_e164",
         "phone_proved_to_staff", // 0171 (R209)
         "phone_verified_at",

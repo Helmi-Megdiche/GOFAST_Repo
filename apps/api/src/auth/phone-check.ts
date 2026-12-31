@@ -26,6 +26,7 @@ export type Purpose =
   | "reset"
   | "googlePhone"
   | "appSignIn"
+  | "teamJoin"
   | "googleLink"
   | "emailConfirm"
   | "driverRegistration"

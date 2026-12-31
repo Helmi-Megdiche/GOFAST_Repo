@@ -185,11 +185,13 @@ describe("#733: the daily ceiling of SMS", () => {
       [PHONE, "signUp"],
       [PHONE, "order"],
       [PHONE, "googlePhone"],
+      [PHONE, "teamJoin"],
       [PHONE, "appSignIn"],
-      // SEC1: the purpose decides for these three, account or not
+      // SEC1: the purpose decides for these four, account or not
       [known, "signUp"],
       [known, "order"],
       [known, "googlePhone"],
+      [known, "teamJoin"],
       [known, "appSignIn"],
       [known, "reset"],
       // asked by the holder of an open registration or of an account; by an agent on the phone, with and without an account
@@ -206,12 +208,12 @@ describe("#733: the daily ceiling of SMS", () => {
       (kinds[phone] ??= []).push(...r.state.sent.splice(0));
     }
     expect(kinds).toEqual({
-      [PHONE]: [...Array<SmsKind>(4).fill("newPhoneCode"), "code", "code", "callerCode"],
-      [known]: [...Array<SmsKind>(3).fill("newPhoneCode"), "code", "code", "code"],
+      [PHONE]: [...Array<SmsKind>(5).fill("newPhoneCode"), "code", "code", "callerCode"],
+      [known]: [...Array<SmsKind>(4).fill("newPhoneCode"), "code", "code", "code"],
     });
     expect(
       (await q("select count(*)::int n from core.sms_sends where kind = 'newPhoneCode'")).rows[0].n,
-    ).toBe(7);
+    ).toBe(9);
   });
 
   it("SEC1 R102: a purpose the worker does not know, or none, never counts as a code to an account", async () => {

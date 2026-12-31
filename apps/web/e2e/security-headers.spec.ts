@@ -127,6 +127,7 @@ for (const url of [
   "/fr/legal/cgv",
   "/fr/connexion",
   "/fr/inscription",
+  "/fr/rejoindre",
 ]) {
   test(`GH-162: ${url} logs no CSP violation`, async ({ page }) => {
     const violations = watchCspViolations(page);

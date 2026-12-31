@@ -39,7 +39,7 @@ info:
       If Redis stops in the middle of a sign-up or a registration, the account may already exist:
       sign in then.
     - A write that carries the session cookie, and every write marked `x-opens-session: true`
-      (createSession, createAccount, createGoogleSession, createStaffSession, and createOrder, which
+      (createSession, createAccount, acceptTeamInvitation, createGoogleSession, createStaffSession, and createOrder, which
       opens the light account's session for a guest, #181) even without one,
       need an allowed Origin and a JSON body, checked first; otherwise 403 ACCESS_DENIED (#9,
       #192). The one exception to JSON is the contact form (GH-27), a multipart body on a route
@@ -128,6 +128,10 @@ paths:
     $ref: paths/phone-checks-verify.yaml
   /v1/accounts:
     $ref: paths/accounts.yaml
+  /v1/team-invitations/open:
+    $ref: paths/team-invitations-open.yaml
+  /v1/team-invitations/accept:
+    $ref: paths/team-invitations-accept.yaml
   /v1/password-resets:
     $ref: paths/password-resets.yaml
   /v1/services:

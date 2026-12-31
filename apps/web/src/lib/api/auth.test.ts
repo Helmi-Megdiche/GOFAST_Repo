@@ -768,3 +768,94 @@ describe("api auth adapter: the merchant's invoice fields (PRO-01, FIN-01)", () 
     expect(await auth.signUp(merchant, CHECK_ID)).toEqual({ status: "notVerified" });
   });
 });
+
+describe("SEC2 PRO-01 R101: joining a company", () => {
+  const INVITATION = {
+    id: "0b6f7f0e-1111-4222-8333-444455550001",
+    company_name: "Boutique Test",
+    role: "admin",
+    expires_at: "2026-11-20T09:00:00Z",
+  };
+  const input = {
+    invitationId: INVITATION.id,
+    phone: "20 123 456",
+    password: "long-enough-pass",
+    locale: "ar" as const,
+  };
+
+  it("SEC2: opens the invitations of the phone with the proof", async () => {
+    const { auth, sent } = setup(() => json(200, [INVITATION]));
+    expect(await auth.openTeamInvitations("20 123 456", CHECK_ID)).toEqual({
+      status: "ok",
+      invitations: [
+        {
+          id: INVITATION.id,
+          companyName: "Boutique Test",
+          role: "admin",
+          expiresAt: INVITATION.expires_at,
+        },
+      ],
+    });
+    expect(sent()[0]).toMatchObject({ method: "POST", path: "/v1/team-invitations/open" });
+    expect(await sent()[0]!.request.json()).toEqual({ phone: PHONE, phone_check_id: CHECK_ID });
+  });
+
+  it("SEC2: accepts with the body of the contract and signs the person in", async () => {
+    const body = me({ kind: "merchant", role: "admin", contract: "pending", user_id: "usr-9" });
+    const { auth, sent } = setup(() => json(201, body));
+    const result = await auth.acceptTeamInvitation(input, CHECK_ID);
+    expect(result).toMatchObject({ status: "created", session: { userId: "usr-9" } });
+    expect(getSession()?.role).toBe("admin");
+    expect(await sent()[0]!.request.json()).toEqual({
+      invitation_id: INVITATION.id,
+      phone: PHONE,
+      phone_check_id: CHECK_ID,
+      password: "long-enough-pass",
+      locale: "ar",
+      terms_accepted: true,
+    });
+  });
+
+  it.each([
+    ["phoneTaken", 422, refused("phone", "phoneTaken")],
+    ["notVerified", 422, refused("phone_check_id", "invalid")],
+    ["unavailable", 500, err("INTERNAL")],
+  ])("SEC2: both calls say %s", async (status, code, body) => {
+    const { auth } = setup(() => json(code, body));
+    expect(await auth.openTeamInvitations(PHONE, CHECK_ID)).toEqual({ status });
+    expect(await auth.acceptTeamInvitation(input, CHECK_ID)).toEqual({ status });
+    expect(getSession()).toBeNull();
+  });
+
+  it("SEC2: a short password, an ended invitation and a wait have their own answers", async () => {
+    const short = setup(() => json(422, refused("password", "passwordTooShort")));
+    expect(await short.auth.acceptTeamInvitation(input, CHECK_ID)).toEqual({ status: "tooShort" });
+    const ended = setup(() => json(404, err("NOT_FOUND")));
+    expect(await ended.auth.acceptTeamInvitation(input, CHECK_ID)).toEqual({ status: "gone" });
+    const wait = setup(() => json(429, err("TOO_MANY_ATTEMPTS"), { "retry-after": "60" }));
+    expect(await wait.auth.acceptTeamInvitation(input, CHECK_ID)).toEqual({
+      status: "wait",
+      retryAt: iso(NOW + 60_000),
+    });
+  });
+
+  it("SEC2: without a proof nothing is sent", async () => {
+    const { auth, fetchImpl } = setup(() => json(200, []));
+    expect(await auth.openTeamInvitations(PHONE, undefined)).toEqual({ status: "notVerified" });
+    expect(await auth.acceptTeamInvitation(input, undefined)).toEqual({ status: "notVerified" });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("SEC2: a lost answer is created only when the server says who is signed in", async () => {
+    for (const [phone, status] of [
+      [PHONE, "created"],
+      ["+21620999999", "unavailable"],
+    ]) {
+      const { auth } = setup((request) => {
+        if (request.method === "POST") throw new TypeError("cut");
+        return json(200, me({ kind: "merchant", role: "user", contract: "pending", phone }));
+      });
+      expect((await auth.acceptTeamInvitation(input, CHECK_ID)).status).toBe(status);
+    }
+  });
+});
