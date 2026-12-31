@@ -5,7 +5,7 @@ post:
     Addition to the cahier (BO-11, FE-05). One file per request, 5 MB at most, jpeg, png, webp or pdf (read from the first bytes); it is
     scanned before it is stored. A pdf is stored as a rebuilt copy that holds its pages only (what a form, a signature or a note shows is drawn on its page), without
     actions, forms or annotations; `size_bytes` and the 30 MB count the copy; one that is encrypted, cannot be read, has more than 50 pages or is a form
-    without the drawings of its fields (SEC10, PROVISIONAL) is refused after the scan with 400 `file` `pdfRefused`. A kind sent again replaces the file (the old one is erased). Order of the answers: 400 on `file`
+    without the drawings of its fields, or holds a text or a drawing added over a page without its appearance (SEC10, PROVISIONAL) is refused after the scan with 400 `file` `pdfRefused`. A kind sent again replaces the file (the old one is erased). Order of the answers: 400 on `file`
     (`required`, `tooMany`, `tooLarge`, `badType`); 422 `upload_token` `expired` (one answer for an unknown, expired or already sent
     token); 422 `file` `tooManyUploads` (30 files stored for one application, replaced files included, or 30 MB in all for the files it holds, PROVISIONAL); 503 with `file` `storageFull` (the files of the
     applications nobody has decided reached their ceiling, PROVISIONAL; before the scan, send again later); 422 `file` `infected`; 503

@@ -127,8 +127,8 @@ describe("SEC10 what is drawn", () => {
     );
   });
 
-  it("SEC10: what is hidden stays hidden: Invisible, Hidden, NoView, no size, no appearance", async () => {
-    for (const hidden of [{ F: 1 }, { F: 2 }, { F: 32 }, { Rect: [20, 30, 20, 30] }, { N: null }])
+  it("SEC10: what is hidden stays hidden: Invisible, Hidden, NoView, no size", async () => {
+    for (const hidden of [{ F: 1 }, { F: 2 }, { F: 32 }, { Rect: [20, 30, 20, 30] }])
       expect((await drawn(await page([hidden, {}]))).shown, JSON.stringify(hidden)).toEqual([RED]);
   });
 
@@ -173,6 +173,21 @@ describe("SEC10 a form that cannot be drawn as its sender saw it is refused", ()
     // The value may be said by the field above.
     await refused(page([{ ...field, Parent: { V: "Yes" } }]));
     await refused(page([{ ...field, N: undefined, states: ["Yes"], V: "Yes" }]));
+  });
+
+  it.each(["FreeText", "Ink", "Stamp", "Line", "Square", "Circle", "Polygon", "PolyLine"])(
+    "SEC10: what a person wrote or drew without a drawing of it (%s)",
+    async (Subtype) => {
+      await refused(page([{ Subtype, N: null }]));
+      // Hidden, it shows nothing.
+      expect((await drawn(await page([{ Subtype, N: null, F: 2 }]))).shown).toEqual([]);
+    },
+  );
+
+  it("SEC10: not a link, a note's icon or window, nor a marked text without a drawing", async () => {
+    const kinds = ["Link", "Popup", "Text", "Highlight", "Underline", "StrikeOut", "Squiggly"];
+    const bytes = await page(kinds.map((Subtype) => ({ Subtype, N: null })));
+    expect((await drawn(bytes)).shown).toEqual([]);
   });
 
   it("SEC10: not a field that is empty, hidden or shows nothing by itself", async () => {

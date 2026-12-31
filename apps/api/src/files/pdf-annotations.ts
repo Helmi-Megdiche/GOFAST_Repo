@@ -131,7 +131,19 @@ export function refuseUndrawnForm(document: PDFDocument): void {
     throw new PdfRefused("a form without its drawings");
 }
 
-/** What a reader shows on the screen over the page, in its order. Throws for a field that has a value and no drawing of it. */
+/** The kinds that hold what a person wrote or drew: without an appearance, a reader draws them by itself. */
+const MADE_BY_HAND = new Set(
+  ["FreeText", "Ink", "Stamp", "Line", "Square", "Circle", "Polygon", "PolyLine"].map(name),
+);
+const isFilledField = (annotation: PDFDict) =>
+  annotation.lookup(name("Subtype")) === name("Widget") &&
+  annotation.lookup(name("AS")) !== name("Off") &&
+  hasValue(annotation);
+
+/**
+ * What a reader shows on the screen over the page, in its order. Throws when what a person wrote or drew, or a field with a value, has no
+ * drawing: the copy would lose it. A link, the icon of a note and a marked text without a drawing are left out.
+ */
 export function shownOn(page: PDFPage): Shown[] {
   const list = page.node.lookup(name("Annots"));
   if (!(list instanceof PDFArray)) return [];
@@ -152,12 +164,8 @@ export function shownOn(page: PDFPage): Shown[] {
     const matrix = drawing instanceof PDFStream ? placed(rect, drawing.dict, turned) : null;
     if (appearance && matrix && drawing instanceof PDFStream)
       shown.push({ appearance, matrix, marker: isPlainHighlight(annotation, drawing.dict) });
-    else if (
-      kind === name("Widget") &&
-      annotation.lookup(name("AS")) !== name("Off") &&
-      hasValue(annotation)
-    )
-      throw new PdfRefused("a field without its drawing");
+    else if ((kind instanceof PDFName && MADE_BY_HAND.has(kind)) || isFilledField(annotation))
+      throw new PdfRefused("a field or an annotation without its drawing");
   }
   return shown;
 }

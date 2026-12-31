@@ -333,9 +333,10 @@ export const PROVISIONAL = {
    * application, claim, contact form) is stored as a rebuilt copy that holds its pages only: no action, form or annotation. What a form,
    * a signature or a note shows is drawn on its page. Links, bookmarks and tags are lost, and every layer is shown. Refused with `pdfRefused`
    * (its message says to send a printed copy or a photo): an encrypted PDF, one that cannot be read, a form without the drawings of its
-   * fields, one past a limit:
+   * fields, a text or a drawing added over a page without its appearance, one past a limit:
    * - `maxPages`: the papers asked for are a few pages; a contract or a bank statement fits. The refusal says it to the sender;
-   * - `maxBytes`: the copy, the same as for a file (the database takes no more either);
+   * - `maxBytes`: the copy, the same as for a file (the database takes no more either). So a PDF of almost 5 MB is refused when its copy is a
+   *   few bytes over;
    * - `timeoutMs`, `heapMb`, `partBytes` (one part once inflated): technical caps on the program that makes the copy. A file of 50 pages
    *   and 30,000 objects takes 1 s;
    * - `atOnce`, `waiting`, by api process, and `perIp`, how many of these places one address may hold, running or waiting, on the three

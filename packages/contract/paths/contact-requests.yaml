@@ -13,7 +13,8 @@ post:
     422 RULE_REFUSED (`tracking_code`, `trackingInvalid`); then, for a form with a file only, 503 PROVIDER_UNAVAILABLE with `file`
     `storageFull` when the files received in the last 24 hours reached their ceiling (PROVISIONAL; nothing written, the captcha answer can
     be sent again, and a form without a file is never refused); then, for a pdf, 400 VALIDATION_FAILED
-    (`file`, `pdfRefused`) when it is encrypted, cannot be read, has more than 50 pages or is a form without the drawings of its fields
+    (`file`, `pdfRefused`) when it is encrypted, cannot be read, has more than 50 pages or is a form without the drawings of its fields, or
+    holds a text or a drawing added over a page without its appearance
     (SEC10, PROVISIONAL), or 429 when too many wait to be rebuilt or two of the same
     address are not done yet (PROVISIONAL; the
     captcha answer can be sent again in both cases). Then the file is stored and the ticket is written in one transaction; 503

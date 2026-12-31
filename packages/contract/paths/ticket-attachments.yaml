@@ -10,7 +10,7 @@ post:
     `tooLarge`, `badType`); 3. 403 (account not active or without the role); 422 RULE_REFUSED on `file`, `tooManyUnsent` (20 unsent uploads
     of this account, PROVISIONAL), then 503 with `file` `storageFull` (the uploads not sent yet, of every account, reached their ceiling,
     PROVISIONAL; send again later); 4. the scan (422 `infected`, 503 with `file` `scanUnavailable`); 5. for a pdf, 400 on `file` `pdfRefused` when it is encrypted, cannot be read, has more than 50 pages or is a form
-    without the drawings of its fields (SEC10, PROVISIONAL), 429
+    without the drawings of its fields, or holds a text or a drawing added over a page without its appearance (SEC10, PROVISIONAL), 429
     when too many wait to be rebuilt or two of the same address are not done yet (PROVISIONAL); 6. the store
     (503 with `file` `storeUnavailable`). Limited per IP and in the number of uploads read at
     once (429).
