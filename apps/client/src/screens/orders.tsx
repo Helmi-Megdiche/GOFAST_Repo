@@ -224,7 +224,7 @@ function Row({ row }: { row: OrderRowData }) {
       }
     >
       <span className="flex flex-wrap gap-x-3 text-sm text-muted">
-        {row.status === "in_transit" && row.etaUtc && !row.returning ? (
+        {row.status === "in_transit" && row.etaUtc && !row.returning && !row.deliveryFailed ? (
           <span>
             <Arrives at={row.etaUtc} />
           </span>

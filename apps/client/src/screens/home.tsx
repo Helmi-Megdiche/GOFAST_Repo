@@ -268,7 +268,7 @@ function InProgress({ session }: { session: Session }) {
         />
       </div>
       <div className="flex flex-wrap items-end justify-between gap-3">
-        {row.etaUtc && !row.returning ? (
+        {row.etaUtc && !row.returning && !row.deliveryFailed ? (
           <p className="font-display text-[32px] leading-tight font-bold">
             <ArrivalTime value={row.etaUtc} />
           </p>
