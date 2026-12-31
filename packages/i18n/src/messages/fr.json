@@ -1723,7 +1723,8 @@
         },
         "failed": "Votre réponse n'a pas pu être envoyée. Réessayez.",
         "acceptedOn": "Nouveau prix accepté le <date></date>"
-      }
+      },
+      "recipientChooses": "Le destinataire choisit un nouveau créneau depuis son lien ; sans réponse, le retour commence."
     },
     "cancel": {
       "button": "Annuler la commande",
@@ -10781,8 +10782,8 @@
     "importAction": "Importer",
     "newOrder": "Nouvelle commande",
     "loading": "Chargement de vos chiffres…",
-    "failedAlert": "{count, plural, one {# colis attend une décision.} other {# colis attendent une décision.}}",
-    "failedDetail": "Livraisons ratées : nouvelle tentative ou retour.",
+    "failedAlert": "{count, plural, one {# livraison ratée.} other {# livraisons ratées.}}",
+    "failedDetail": "Le destinataire choisit un nouveau créneau depuis son lien ; sans réponse, le retour commence.",
     "inProgress": "Colis en cours",
     "toCollect": "{count, plural, one {# à collecter aujourd'hui} other {# à collecter aujourd'hui}}",
     "rate": "Taux de livraison",

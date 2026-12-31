@@ -931,7 +931,7 @@ const alertLink = (page: Page) => main(page).getByRole("link", { name: "Voir les
 test("P01 R503: the alert leads to the orders concerned", async ({ page }) => {
   const api = await fakeApi(page, { orders: [order(1), waiting(2)], failed: 1 });
   await page.goto("/fr/pro");
-  await expect(main(page)).toContainText("1 colis attend une décision.");
+  await expect(main(page)).toContainText("1 livraison ratée.");
   await alertLink(page).click();
   await page.waitForURL(new RegExp(`${WAITING.replace("?", "\\?")}$`));
   await expect(rows(page)).toHaveCount(1);
@@ -945,6 +945,8 @@ test("P01 R503: the alert leads to the orders concerned", async ({ page }) => {
   );
   await expect(page.getByRole("link", { name: "En cours", exact: true })).toBeVisible();
   await expect(page.locator("select option").first()).toHaveText("Tous les mois");
+  await page.goto(`/fr/pro/commandes/${codeOf(2)}`);
+  await expect(main(page)).toContainText("Le destinataire choisit un nouveau créneau");
 });
 
 test("R503: no failed delivery waiting says so, not to choose another month", async ({ page }) => {

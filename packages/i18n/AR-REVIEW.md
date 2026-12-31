@@ -8084,8 +8084,8 @@ native-speaker review before release (CLAUDE.md).
 | `merchantHome.error.balance` | تعذّر تحميل الرصيد المستحق. | Impossible de charger l'encours. | [ ] |
 | `merchantHome.error.figures` | تعذّر تحميل أرقامك. | Impossible de charger vos chiffres. | [ ] |
 | `merchantHome.error.retry` | إعادة المحاولة | Réessayer | [ ] |
-| `merchantHome.failedAlert` | {count, plural, one {طرد واحد ينتظر قرارًا.} two {طردان ينتظران قرارًا.} few {# طرود تنتظر قرارًا.} many {# طردًا ينتظر قرارًا.} other {# طرد ينتظر قرارًا.}} | {count, plural, one {# colis attend une décision.} other {# colis attendent une décision.}} | [ ] |
-| `merchantHome.failedDetail` | تعذّر التسليم: محاولة جديدة أو إرجاع. | Livraisons ratées : nouvelle tentative ou retour. | [ ] |
+| `merchantHome.failedAlert` | {count, plural, one {محاولة تسليم فاشلة واحدة.} two {محاولتا تسليم فاشلتان.} few {# محاولات تسليم فاشلة.} many {# محاولة تسليم فاشلة.} other {# محاولة تسليم فاشلة.}} | {count, plural, one {# livraison ratée.} other {# livraisons ratées.}} | [ ] |
+| `merchantHome.failedDetail` | يختار المستلم موعدًا جديدًا من رابطه، وإن لم يردّ يبدأ الإرجاع. | Le destinataire choisit un nouveau créneau depuis son lien ; sans réponse, le retour commence. | [ ] |
 | `merchantHome.importAction` | استيراد | Importer | [ ] |
 | `merchantHome.inProgress` | طرود جارية | Colis en cours | [ ] |
 | `merchantHome.loading` | جارٍ تحميل أرقامك… | Chargement de vos chiffres… | [ ] |
@@ -8864,6 +8864,7 @@ native-speaker review before release (CLAUDE.md).
 | `orders.detail.proofPhoto` | تم التسليم مع صورة | Remise avec photo | [ ] |
 | `orders.detail.proofSignaturePhoto` | تم التسليم مع توقيع وصورة | Remise avec signature et photo | [ ] |
 | `orders.detail.proofsFailed` | تعذّر تحميل إثبات التسليم. | Impossible de charger la preuve de remise. | [ ] |
+| `orders.detail.recipientChooses` | يختار المستلم موعدًا جديدًا من رابطه، وإن لم يردّ يبدأ الإرجاع. | Le destinataire choisit un nouveau créneau depuis son lien ; sans réponse, le retour commence. | [ ] |
 | `orders.detail.report` | الإبلاغ عن مشكلة | Signaler un problème | [ ] |
 | `orders.detail.route` | المسار | Trajet | [ ] |
 | `orders.detail.signature` | التوقيع | Signature | [ ] |
