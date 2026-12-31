@@ -8,7 +8,7 @@ post:
     NOT_FOUND; an unverified phone answers 422 RULE_REFUSED `phoneRequired` (field `phone_check_id`). The 422
     reasons are `quoteChanged` (the grid or `accepted_total_millimes` moved, RV-05; on `sender.slot`, the pickup slot does not start at the
     `pickup_start_at` of the quote, or the quote has none and this slot carries a night surcharge, ADM4), `phoneRequired`,
-    `contractRequired` (payment `account` from an account that is not a member of a company with an `approved` contract, R104, MER1), `addressMismatch` (an address is not the
+    `contractRequired` (payment `account` from an account that is not a member of a company with an `approved` contract, R104, MER1; also `parcel.cod_millimes` and `account`, see New accounts below), `addressMismatch` (an address is not the
     quoted one), `tooManyParcels`, `freightPayerRequired` (`cashDelivery` without the R607 acceptance), `returnFeeDue` (field
     `payment_mode`: a private customer with an unpaid return balance orders in cash, R605; checked before the phone proof is
     spent, and again when the order is written), `invoiceOverdue` and `creditLimitExceeded` (field `payment_mode`, payment `account`,
@@ -23,7 +23,7 @@ post:
     delivery slot or a pickup window already over; checked before the phone proof is spent),
     and `invalid` on `phone_check_id` for a spent or wrong proof (for a guest, `accountExists` is on `sender.phone`, below). Cash on delivery (`parcel.cod_millimes`, PRO-04): an array whose
     length is not the number of parcels is 400 VALIDATION_FAILED `length` on `parcel.cod_millimes`; an amount above 0 from an
-    account that is not a merchant is 422 RULE_REFUSED `codMerchantOnly`; `codAboveCeiling` (team decision #189: the cahier
+    account that is not a merchant is 422 RULE_REFUSED `codMerchantOnly`; from a company without an `approved` contract, `contractRequired` (R104); `codAboveCeiling` (team decision #189: the cahier
     only sets the ceiling per driver, R304; refusing the order is our addition) when the cash the driver collects on the order is
     above the B2B cash ceiling, an admin setting (`cash_ceiling_b2b_millimes` in the pricing settings; provisional 1 000 DT, GOFAST
     answer of 6 Nov), counted as the COD total plus the order total when
@@ -60,6 +60,13 @@ post:
     contract (R104), else 422 `contractRequired`, and within its credit (R211), else 422 `invoiceOverdue` or `creditLimitExceeded`. In a phone order `sender.phone` must be the customer account's phone (R102), else
     422 RULE_REFUSED `phoneRequired` on `sender.phone`, because staff cannot bring an SMS proof for another phone. Every phone order is
     journaled in the audit log (R805: the staff member, the order and the customer, no phone number, no name). Served from P2c (#221).
+
+    **New accounts (R104, addition):** 422 RULE_REFUSED, the first that applies. A company without an `approved` contract: `parcel.cod_millimes`
+    `contractRequired` for an amount above 0, and `account` `contractRequired` past 10 orders in 24 h. That company, and any private account (a
+    guest's included): `account` `tooManyUnconfirmed` when 3 orders already wait for their confirmation and none was ever delivered, and
+    `recipient.phone` `tooManyToRecipient` past 5 orders in 24 h for the same recipient phone. The three figures are PROVISIONAL (cahier
+    silent). Checked before the phone proof is spent, for a guest only after the right code with the proof kept, and again when the order is
+    written. Phone orders are neither refused nor counted; an approved company has none of these limits.
 
     429 TOO_MANY_ATTEMPTS with `Retry-After`: past the orders one customer places in 24 h (#733, PROVISIONAL: 30 for a private
     account, 2,000 for a company with all its members, its file imports and shop orders included; guest and phone orders and the

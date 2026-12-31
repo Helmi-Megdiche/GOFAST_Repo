@@ -28,7 +28,8 @@ post:
     an IP address or a name of a private network is 422 RULE_REFUSED on `url` with the reason `urlNotAllowed`, and the server checks the
     addresses the name leads to again at each send. 422 on `url` `alreadyExists` (the same address in the same environment) and `tooManyWebhooks`
     (5 per company, live and test together; PROVISIONAL, cahier silent). The answer is the only time the signing secret is shown (`secret`,
-    `Cache-Control: no-store`). 503 PROVIDER_UNAVAILABLE while the server has no key to seal the secrets.
+    `Cache-Control: no-store`). 422 on `mode` `contractRequired` for a `live` webhook while the company has no `approved` contract (R104); a live
+    webhook that exists already is told nothing until then. 503 PROVIDER_UNAVAILABLE while the server has no key to seal the secrets.
   tags: [merchants]
   x-roles: [merchant]
   x-replay: none

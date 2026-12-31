@@ -27,7 +27,8 @@ post:
     time the key is shown (`secret`, with `Cache-Control: no-store`): the server stores its SHA-256 hash and the last 4 characters. That is why the
     route takes no Idempotency-Key: a stored answer would keep the key readable. A call sent twice makes two keys; revoke the spare one.
     A key has no end date: it works until it is revoked. 422 RULE_REFUSED on `name` with the reason `tooManyKeys` when the company already has 10
-    working keys (PROVISIONAL, cahier silent, both).
+    working keys (PROVISIONAL, cahier silent, both), and on `mode` with the reason `contractRequired` for a `live` key while the company has no
+    `approved` contract (R104).
   tags: [merchants]
   x-roles: [merchant]
   x-replay: none
