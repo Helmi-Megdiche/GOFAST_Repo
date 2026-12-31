@@ -1,5 +1,6 @@
 import { createHash, randomInt, randomUUID } from "node:crypto";
 import type { components } from "@fastgo/contract";
+import { cleanFreeText } from "@fastgo/domain";
 import { ApiError, type FieldError } from "../../http/errors.ts";
 import { canonical } from "../../http/idempotency.ts";
 import type { Actor } from "../../http/session.ts";
@@ -324,6 +325,8 @@ export class PartnerOrdersService {
     // RV-22: PostgreSQL text cannot hold a NUL (22021): a 400 here, not a 500 from the query.
     if (q.reference !== undefined && jsonbRefuses(q.reference))
       throw new ApiError("VALIDATION_FAILED", [{ name: "reference", reason: "invalid" }]);
+    // SEC8: stored clean, so looked for clean.
+    if (q.reference !== undefined) q = { ...q, reference: cleanFreeText(q.reference) };
     if (keyModeOf(actor) === "live") {
       const page = await this.d.orders.list(actor, q);
       return { items: await this.realAll(actor, page.items), next_cursor: page.next_cursor };

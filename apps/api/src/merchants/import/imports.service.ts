@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { components } from "@fastgo/contract";
-import { checkOrderSlots } from "@fastgo/domain";
+import { checkOrderSlots, cleanFreeText } from "@fastgo/domain";
 import { sniffType } from "../../files/sniff.ts";
 import { ApiError, type FieldError } from "../../http/errors.ts";
 import { canonical } from "../../http/idempotency.ts";
@@ -156,10 +156,10 @@ function importIdOf(scope: string, fields: ImportFields, sha256: string): string
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-8${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
 
-/** A cell as the report keeps it: what the database can hold, cut to 300 characters. */
+/** A cell as the report keeps it: clean (SEC8), what the database can hold, cut to 300 characters. */
 const kept = (cell: string, max = 300): string | null =>
   Array.from(
-    cell
+    cleanFreeText(cell)
       .replaceAll("\u0000", "")
       .trim()
       .slice(0, 2 * max),

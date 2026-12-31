@@ -430,6 +430,14 @@ describe("FIN-11 readBankLines", () => {
     expect(read.skipped).toEqual([{ row: 13, reason: "amount" }]);
   });
 
+  it("SEC8: a label and a reference are read clean, Arabic as it was typed", () => {
+    const text = `${HEADER}\n01/12/2026;\u202eVIR${"\u0301".repeat(9)} \u2066مُحَمَّد\u2069;R\u200e1;1`;
+    expect(readBankLines(text, signed, TODAY).lines[0]).toMatchObject({
+      label: `VIR${"\u0301".repeat(4)} مُحَمَّد`,
+      reference: "R1",
+    });
+  });
+
   it("removes control characters and lone surrogates, cuts label and reference by characters", () => {
     const text = `${HEADER}\n01/12/2026;A\u0000B\t\tC\ud800;${"r".repeat(150)};1\n01/12/2026;${"😀".repeat(400)};  ;1`;
     const [first, second] = readBankLines(text, signed, TODAY).lines;

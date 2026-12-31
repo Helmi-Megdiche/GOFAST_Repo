@@ -218,3 +218,26 @@ describe("PRO-08 the decision on a Shopify order", () => {
     expect(slot({ ...SETTINGS, pickup_days: [] }, NOW)).toBeNull();
   });
 });
+
+describe("SEC8 the texts of a Shopify order", () => {
+  it("SEC8: go out clean, Arabic and emoji as they were typed", () => {
+    const d = run({
+      note: "قُرْبَ المَسْجِدِ \u200f❤️",
+      shippingAddress: {
+        ...order().shippingAddress!,
+        name: `\u202eSami${"\u0301".repeat(9)}`,
+        address1: "\u20661 Rue Test\u2069",
+      },
+    });
+    expect(d).toMatchObject({
+      kind: "send",
+      body: {
+        recipient: {
+          name: `Sami${"\u0301".repeat(4)}`,
+          address: "1 Rue Test, Bloc B, 1000",
+          instructions: "قُرْبَ المَسْجِدِ ❤️",
+        },
+      },
+    });
+  });
+});

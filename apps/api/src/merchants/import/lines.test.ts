@@ -73,3 +73,26 @@ describe("T08 a line", () => {
       expect(thousandths(bad), bad).toBeNull();
   });
 });
+
+describe("SEC8 the texts of a line", () => {
+  it("SEC8: are read clean, Arabic and emoji as they were typed", () => {
+    const read = line({
+      0: `\u202eAli${"\u0301".repeat(9)}`,
+      2: "\u2066 1 Rue Test \u2069",
+      3: "\u200fla medina",
+      4: "Livres\u200e",
+      7: "قُرْبَ المَسْجِدِ ❤️",
+    });
+    expect(read.errors).toEqual([]);
+    expect(read.value).toMatchObject({
+      name: `Ali${"\u0301".repeat(4)}`,
+      address: "1 Rue Test",
+      zoneId: "z1",
+      content: "Livres",
+      landmark: "قُرْبَ المَسْجِدِ ❤️",
+    });
+  });
+  it("SEC8: a required cell with nothing left is refused like an empty one", () => {
+    expect(line({ 0: "\u202e\u200f" }).errors).toEqual([{ name: "name", reason: "required" }]);
+  });
+});

@@ -15,6 +15,7 @@ let handlerRuns = 0;
 let slow = false;
 
 /** Stand-ins for the handlers of PR 4, bound to real operationIds of the contract. */
+let lastBody: unknown;
 @Controller("v1")
 class StubController {
   @Post("quotes")
@@ -26,6 +27,7 @@ class StubController {
   @Operation("createOrder")
   async order(@Body() body: { quote_id: string }) {
     handlerRuns += 1;
+    lastBody = body;
     const n = handlerRuns;
     if (slow) await new Promise((r) => setTimeout(r, 50));
     return { n, quote_id: body.quote_id };
@@ -239,6 +241,45 @@ describe("order of checks: auth 401, roles 403, validation 400, handler", () => 
       headers: as("individual:ok", "9a0b1c2d-0000-4000-8000-000000000001"),
     });
     expect(r.statusCode).toBe(201);
+    expect(handlerRuns).toBe(1);
+  });
+});
+
+describe("SEC8 the typed texts of a body", () => {
+  const typed = (name: string, text = "Rue 1") => ({
+    ...order,
+    sender: { ...order.sender, name, address: { text, landmark: "قُرْبَ المَسْجِدِ \u200f👨‍👩‍👧 ❤️" } },
+  });
+  const key = (n: number) => `8c0b1c2d-0000-4000-8000-00000000000${n}`;
+
+  it("SEC8: the handler gets them clean, and Arabic, accents and emoji as they were typed", async () => {
+    const r = await send("POST", "/v1/orders", {
+      payload: typed(`He\u0301le\u0300ne\u202e${"\u0301".repeat(50)}`, "\u2066Rue 1\u2069"),
+      headers: as("individual:sec8", key(1)),
+    });
+    expect(r.statusCode, r.body).toBe(201);
+    expect((lastBody as typeof order).sender).toMatchObject({
+      name: `He\u0301le\u0300ne${"\u0301".repeat(4)}`,
+      address: { text: "Rue 1", landmark: "قُرْبَ المَسْجِدِ 👨‍👩‍👧 ❤️" },
+      phone: "+21620000001",
+    });
+  });
+
+  it("SEC8: a text with nothing left is refused like an empty one", async () => {
+    const r = await send("POST", "/v1/orders", {
+      payload: typed("Test", "\u202e\u200f"),
+      headers: as("individual:sec8", key(2)),
+    });
+    expect(r.statusCode).toBe(400);
+    expect(r.json().error.fields).toEqual([{ name: "sender.address.text", reason: "minLength" }]);
+  });
+
+  it("SEC8: the same call sent twice is still one call", async () => {
+    handlerRuns = 0;
+    const init = { payload: typed("A\u200e B"), headers: as("individual:sec8", key(3)) };
+    const first = await send("POST", "/v1/orders", init);
+    const again = await send("POST", "/v1/orders", init);
+    expect([again.statusCode, again.json()]).toEqual([201, first.json()]);
     expect(handlerRuns).toBe(1);
   });
 });

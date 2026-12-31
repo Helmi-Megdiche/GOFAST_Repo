@@ -1,4 +1,4 @@
-import { normalizePhone } from "@fastgo/domain";
+import { cleanFreeText, normalizePhone } from "@fastgo/domain";
 import { ApiError, type FieldError } from "../../http/errors.ts";
 import { fold } from "../../text/fold.ts";
 
@@ -16,6 +16,8 @@ const NAMES = {
 } as const;
 export type Column = keyof typeof NAMES;
 export type Columns = Partial<Record<Column, number>>;
+/** SEC8: read as typed; every other column is a text, read clean (a file does not come through a body of the contract). */
+const AS_TYPED: readonly Column[] = ["phone", "weight_kg", "cod_tnd"];
 const REQUIRED: Column[] = ["name", "phone", "address", "city", "content", "weight_kg"];
 /** The longest text of a cell (the contract: `tooLong`). */
 export const MAX_CELL = 300;
@@ -90,7 +92,8 @@ export function readLine(
   /** The trimmed cell; "" for a cell already explained (empty and required, too long, a NUL). */
   const text = (name: Column, required: boolean): string => {
     const i = columns[name];
-    const v = (i === undefined ? "" : (cells[i] ?? "")).trim();
+    const cell = i === undefined ? "" : (cells[i] ?? "");
+    const v = (AS_TYPED.includes(name) ? cell : cleanFreeText(cell)).trim();
     if (v.includes("\u0000")) bad(name, "invalid");
     else if (v.length > MAX_CELL) bad(name, "tooLong");
     else if (v === "" && required) bad(name, "required");

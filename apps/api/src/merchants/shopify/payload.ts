@@ -1,5 +1,5 @@
 import type { components } from "@fastgo/contract";
-import { normalizePhone, tunisDayOf, tunisTimeToUtc } from "@fastgo/domain";
+import { cleanFreeText, normalizePhone, tunisDayOf, tunisTimeToUtc } from "@fastgo/domain";
 import { fold } from "../../text/fold.ts";
 
 export type ShopifySettings = components["schemas"]["ShopifySettings"];
@@ -71,9 +71,15 @@ export function millimes(amount: string): number {
   return Number(m[1]) * 1000 + Number(decimals.slice(0, 3)) + (decimals[3]! >= "5" ? 1 : 0);
 }
 
-/** At most `max` characters, the limits of the API. */
+/** A text of the shop, clean (SEC8: it does not come through a body of the contract), at most `max` characters, the limits of the API. */
 const cut = (text: string | null | undefined, max = 300): string =>
-  [...(text ?? "").replaceAll("\0", "").trim()].slice(0, max).join("");
+  [
+    ...cleanFreeText(text ?? "")
+      .replaceAll("\0", "")
+      .trim(),
+  ]
+    .slice(0, max)
+    .join("");
 
 /** The next pickup window in the two coming weeks, [start, end] in ms; the rule of `Payload::slot` (WooCommerce). */
 export function slot(
