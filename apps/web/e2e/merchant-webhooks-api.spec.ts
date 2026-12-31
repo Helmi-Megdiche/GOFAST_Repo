@@ -386,6 +386,18 @@ test("PRO-07 EX13: a user reads the webhooks and has no write button", async ({ 
   await expect(card(page).getByRole("button", { name: /Supprimer/ })).toHaveCount(0);
 });
 
+test("PRO-07 EX13: an IP or localhost is refused in the form, nothing is sent", async ({ page }) => {
+  const api = await fakeApi(page);
+  await open(page);
+  for (const url of ["https://127.0.0.1/x", "https://localhost/x"]) {
+    await add(page, url);
+    await expect(main(page).getByText("Cette adresse n'est pas acceptée.")).toBeVisible();
+    await expect(address(page)).toHaveValue(url);
+    await main(page).getByRole("button", { name: "Annuler" }).click();
+  }
+  expect(api.calls("POST", "/v1/me/webhooks")).toHaveLength(0);
+});
+
 test("PRO-07 EX13: a 403 says so and removes the write buttons", async ({ page }) => {
   const api = await fakeApi(page);
   await open(page);
