@@ -116,9 +116,14 @@ export const definerErrorOf = (error: unknown): ApiError | undefined => {
  * GH-272 SUI-01: the promised time of the order, from the first `picked_up` event (the lateral join `pk` of ORDER_JOINS) and the end of the
  * delivery slot, by `core.promised_at` (0086): Express and Standard by the promise settings in force at the pickup (+12 h and the next Tunis midnight as
  * installed), scheduled the slot end, null before the anchor.
- * `late` compares it with the API clock; the aliases are those of ORDER_JOINS.
+ * After a failed delivery, `core.expected_at` (0210): the window the recipient picked (R503); with none, no time is known. The customer
+ * then reads null, staff keep the promise. PROVISIONAL (cahier silent).
+ * `late` compares the staff's time with the API clock; the aliases are those of ORDER_JOINS.
  */
-const ETA_AT = sql`core.promised_at(o.service, pk.at, o.delivery_slot_end)`;
+const PROMISED_AT = sql`core.promised_at(o.service, pk.at, o.delivery_slot_end)`;
+const EXPECTED_AT = sql`core.expected_at(o.id, ${PROMISED_AT})`;
+const STAFF_ETA_AT = sql`coalesce(${EXPECTED_AT}, ${PROMISED_AT})`;
+const ETA_AT = sql`case when coalesce(core.app_role(), 'individual') in ('individual', 'merchant') then ${EXPECTED_AT} else ${STAFF_ETA_AT} end`;
 
 const ORDER_COLUMNS = sql`o.weight_tolerance_flat_g, o.weight_tolerance_flat_up_to_g, o.weight_tolerance_percent,
   o.id, o.tracking_number, o.status, o.service, o.payment_mode, o.freight_payer, o.total_millimes, o.lines,
@@ -181,7 +186,7 @@ function staffConditions(f: NonNullable<ListQuery["staff"]>): SQL[] {
     );
   if (f.late === true)
     conds.push(
-      sql`(${ETA_AT} < ${f.at.toISOString()}::timestamptz and o.status not in (${inList(FINAL_ORDER_STATES)}))`,
+      sql`(${STAFF_ETA_AT} < ${f.at.toISOString()}::timestamptz and o.status not in (${inList(FINAL_ORDER_STATES)}))`,
     );
   return conds;
 }

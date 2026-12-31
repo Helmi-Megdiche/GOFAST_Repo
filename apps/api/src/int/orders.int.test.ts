@@ -462,6 +462,7 @@ describe("definer functions", () => {
       "erase_masked_calls", // SUI-08 (0206, R105): a trigger of the account's close
       "erase_order_notes", // ZB7 (0186, R105): a trigger of the account's close
       "erase_rating_comments", // ESP-07 (0145, R105): a trigger of the account's close
+      "expected_at", // SUI-01 (0210): the time after a failed delivery, read with promised_at
       "expire_claim_uploads", // GH-413 (0110): the unsent uploads, as expire_proof_files
       "expire_documents", // GES-02 (0133)
       "expire_driver_applications", // GH-62 (0121)
@@ -785,6 +786,17 @@ describe("definer functions", () => {
         expect(f, f.proname).toMatchObject({
           owner: "fastgo_order_writer",
           app: false,
+          ro: false,
+          worker: false,
+        });
+        expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
+        continue;
+      }
+      // SUI-01 (0210): the time after a failed delivery, for the order reads, tracking, the recipient link and the dashboard.
+      if (f.proname === "expected_at") {
+        expect(f, f.proname).toMatchObject({
+          owner: "fastgo_order_writer",
+          app: true,
           ro: false,
           worker: false,
         });
