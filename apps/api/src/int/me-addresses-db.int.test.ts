@@ -56,7 +56,6 @@ describe("GH-122 RV-21: the app changes only the columns of the address book tha
   const PROTECTED_ADDRESS: Array<[string, ReturnType<typeof sql>]> = [
     ["owner_account_id", sql`owner_account_id = null`],
     ["owner_company_id", sql`owner_company_id = gen_random_uuid()`],
-    ["zone_id", sql`zone_id = null`],
     ["is_pickup_point", sql`is_pickup_point = true`],
     ["created_at", sql`created_at = now() - interval '1 day'`],
     ["id", sql`id = gen_random_uuid()`],

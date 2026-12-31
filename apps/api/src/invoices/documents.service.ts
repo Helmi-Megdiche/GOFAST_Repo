@@ -15,6 +15,11 @@ export type PdfFile = { fileName: string; pdf: Buffer };
 export interface InvoiceDocumentsPort {
   /** The payments of an invoice the actor may read, in the order they were paid. */
   payments(actor: Actor, invoiceId: string): Promise<PaymentRow[]>;
+  /** The issued credit notes of an invoice the actor reads, oldest first. */
+  issuedCreditNotesOf(
+    actor: Actor,
+    invoiceId: string,
+  ): Promise<{ number: string; issued_at: string; total_millimes: number }[]>;
   /** null when unknown, not issued, or not the caller's. */
   issuedCreditNote(
     actor: Actor,
@@ -49,7 +54,8 @@ export class InvoiceDocumentsService {
 
   async invoice(actor: Actor, id: string, lang: Lang): Promise<PdfFile> {
     await requireMoneyReader(this.d.money, actor);
-    return pdfFile(invoiceModel(await this.detail(actor, id), lang));
+    const invoice = await this.detail(actor, id);
+    return pdfFile(invoiceModel(invoice, lang, await this.d.port.issuedCreditNotesOf(actor, id)));
   }
 
   async receipt(actor: Actor, id: string, lang: Lang): Promise<PdfFile> {

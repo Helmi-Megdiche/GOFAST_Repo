@@ -63,7 +63,7 @@ export function listWebhooks(session: Session): Webhook[] {
 }
 
 /** The contract's address rules that need no network: https, a public domain name, nothing extra. */
-function addressRefusal(value: string): "invalid" | "urlNotAllowed" | null {
+export function webhookAddressRefusal(value: string): "invalid" | "urlNotAllowed" | null {
   if (!value.startsWith("https://") || value.length > WEBHOOK_URL_MAX) return "invalid";
   let url: URL;
   try {
@@ -84,7 +84,7 @@ export function createWebhook(
   input: WebhookInput,
 ): MerchantResult<CreatedWebhook> {
   if (!isAdmin(session)) return { status: "forbidden" };
-  const refused = addressRefusal(input.url);
+  const refused = webhookAddressRefusal(input.url);
   if (refused === "invalid") return { status: "invalid", fields: ["url"] };
   if (refused) return { status: refused };
   const rows = webhookRows(session.accountId);

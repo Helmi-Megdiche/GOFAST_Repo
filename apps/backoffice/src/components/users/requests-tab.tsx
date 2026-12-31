@@ -22,6 +22,7 @@ import {
   approvalState,
   approveRoleChange,
   fetchRoleChanges,
+  refuseRoleChange,
   roleChangeQuery,
   type ChangeView,
   type RoleChange,
@@ -34,9 +35,21 @@ import { useRead } from "../orders/use-read";
 import { useSession } from "../session";
 import { useUserStep } from "./shared";
 
-const STATE_TONE = { pending: "warning", approved: "success", canceled: "neutral" } as const;
+const STATE_TONE = {
+  pending: "warning",
+  approved: "success",
+  refused: "danger",
+  canceled: "neutral",
+} as const;
 
-/** The role requests (DR34, CC3): admin reads them, management approves, never its own nor about itself. */
+type Decision = "approve" | "refuse";
+const SEND = { approve: approveRoleChange, refuse: refuseRoleChange };
+const DIALOG = {
+  approve: { title: "title", text: "text", confirm: "confirm", done: "done" },
+  refuse: { title: "refuseTitle", text: "refuseText", confirm: "refuseConfirm", done: "refused" },
+} as const;
+
+/** The role requests (DR34, CC3): admin reads them, management approves or refuses, never its own nor about itself. */
 export function RequestsTab({
   view,
   version,
@@ -59,16 +72,21 @@ export function RequestsTab({
   );
   // The step lives here, outside the dialog: a cut keeps its key for the retry (R202).
   const step = useUserStep<RoleChange>();
-  const [approving, setApproving] = useState<RoleChange | null>(null);
+  const [open, setOpen] = useState<{ change: RoleChange; decision: Decision } | null>(null);
+  const approving = open?.change ?? null;
+  const words = DIALOG[open?.decision ?? "approve"];
   const close = (message: string | null) => {
     const stale = step.error !== null;
     step.setError(null);
-    setApproving(null);
+    setOpen(null);
     if (message || stale) onChanged(message);
   };
-  async function confirm(id: string) {
-    const done = await step.run(id, (client, key) => approveRoleChange(client, id, key));
-    if (done) close(r("done"));
+  async function confirm({ change, decision }: { change: RoleChange; decision: Decision }) {
+    // The decision is part of the attempt: each route needs its own key.
+    const done = await step.run(`${decision}:${change.id}`, (client, key) =>
+      SEND[decision](client, change.id, key),
+    );
+    if (done) close(r(DIALOG[decision].done));
   }
   return (
     <div className="flex flex-col gap-3">
@@ -93,9 +111,9 @@ export function RequestsTab({
             answer={answer}
             view={view}
             canApprove={canApprove}
-            onApprove={(change) => {
+            onDecide={(change, decision) => {
               onChanged(null);
-              setApproving(change);
+              setOpen({ change, decision });
             }}
           />
         )}
@@ -106,25 +124,26 @@ export function RequestsTab({
           if (approving) close(null);
         }}
         locked={step.busy}
-        title={r("title")}
+        title={r(words.title)}
         actions={
           <>
             <Button type="submit" variant="ghost" autoFocus disabled={step.busy}>
               {r("cancel")}
             </Button>
             <Button
-              onClick={() => approving && void confirm(approving.id)}
+              variant={open?.decision === "refuse" ? "danger" : "primary"}
+              onClick={() => open && void confirm(open)}
               disabled={step.busy}
               aria-busy={step.busy}
             >
-              {step.busy ? r("sending") : r("confirm")}
+              {step.busy ? r("sending") : r(words.confirm)}
             </Button>
           </>
         }
       >
         {approving ? (
           <div className="flex flex-col gap-3 text-start">
-            <p>{r("text")}</p>
+            <p>{r(words.text)}</p>
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-ink">
               <dt>{r("columns.person")}</dt>
               <dd>
@@ -143,7 +162,9 @@ export function RequestsTab({
                 <RoleName role={approving.role_after} />
               </dd>
             </dl>
-            {approving.opens_account ? <Alert tone="warning">{r("opensText")}</Alert> : null}
+            {approving.opens_account && open?.decision === "approve" ? (
+              <Alert tone="warning">{r("opensText")}</Alert>
+            ) : null}
             {step.error ? <Alert tone="error">{step.error}</Alert> : null}
           </div>
         ) : null}
@@ -162,12 +183,12 @@ function RequestsTable({
   answer,
   view,
   canApprove,
-  onApprove,
+  onDecide,
 }: {
   answer: Extract<ListAnswer<RoleChange>, { status: "ok" }>;
   view: ChangeView;
   canApprove: boolean;
-  onApprove: (change: RoleChange) => void;
+  onDecide: (change: RoleChange, decision: Decision) => void;
 }) {
   const t = useTranslations("backoffice.users.requests");
   const roles = useTranslations("backoffice.roles");
@@ -245,14 +266,24 @@ function RequestsTable({
                     className={HIDE_EMPTY}
                   >
                     {can === "approvable" ? (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        aria-label={t("approveOf", { name })}
-                        onClick={() => onApprove(change)}
-                      >
-                        {t("approve")}
-                      </Button>
+                      <span className="flex flex-wrap items-center justify-end gap-2">
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          aria-label={t("approveOf", { name })}
+                          onClick={() => onDecide(change, "approve")}
+                        >
+                          {t("approve")}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          aria-label={t("refuseOf", { name })}
+                          onClick={() => onDecide(change, "refuse")}
+                        >
+                          {t("refuse")}
+                        </Button>
+                      </span>
                     ) : can === "requester" ? (
                       <span className="text-2xs text-muted">{t("own")}</span>
                     ) : can === "self" ? (

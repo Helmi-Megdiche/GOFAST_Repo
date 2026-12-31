@@ -60,7 +60,9 @@ export const rowOf = (order: ApiOrder): OrderRow => ({
   totalMillimes: order.total_millimes,
   codTotalMillimes: order.cod_total_millimes,
   ...(order.weight_price?.status === "pending" ? { priceToAnswer: true } : {}),
-  ...(order.parcels.some((p) => p.status === "delivery_failed") ? { deliveryFailed: true } : {}),
+  ...(order.delivery_failed || order.parcels.some((p) => p.status === "delivery_failed")
+    ? { deliveryFailed: true }
+    : {}),
   returning: returningCount(order.parcels.map((p) => p.status)),
 });
 

@@ -115,7 +115,12 @@ const ttn = (
   };
 };
 
-export function invoiceModel(invoice: InvoiceDetailOut, lang: Locale): DocumentModel {
+/** `creditNotes`: the issued ones of the invoice, oldest first. */
+export function invoiceModel(
+  invoice: InvoiceDetailOut,
+  lang: Locale,
+  creditNotes: readonly Pick<CreditNoteRow, "number" | "issued_at" | "total_millimes">[] = [],
+): DocumentModel {
   const c = catalogs[lang];
   const p = c.apiPdf;
   const optional = (millimes: number | null, placeholder: string): Value =>
@@ -175,6 +180,12 @@ export function invoiceModel(invoice: InvoiceDetailOut, lang: Locale): DocumentM
       { label: p.totals.vat, value: optional(invoice.vat_millimes, c.placeholders.vat) },
       { label: p.totals.stamp, value: optional(invoice.stamp_millimes, c.placeholders.stamp) },
       { label: p.totals.total, value: money(invoice.total_millimes, lang) },
+      ...creditNotes.map((note) => ({
+        label: p.totals.creditNote
+          .replace("{number}", note.number)
+          .replace("{date}", formatDate(note.issued_at, lang)),
+        value: money(-note.total_millimes, lang),
+      })),
     ],
     settlement: [
       settlement(invoice, lang),

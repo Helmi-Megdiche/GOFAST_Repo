@@ -35,6 +35,15 @@ cat > "$BIN/getent" <<'EOF2'
 #!/usr/bin/env bash
 echo "$FAKE_GETENT STREAM $2"
 EOF2
+# FAKE_HYPHENS=1: the first four draws of random bytes read `----...` in base64url, a token the firewall would take for SQL (#697).
+cat > "$BIN/head" <<'EOF2'
+#!/usr/bin/env bash
+if [ "${FAKE_HYPHENS:-}" = 1 ] && [ "$*" = "-c 32 /dev/urandom" ]; then
+  echo x >> "$STATE/draws"
+  if [ "$(wc -l < "$STATE/draws")" -le 4 ]; then for _ in 1 2 3 4 5 6 7 8 9 10; do printf '\xfb\xef\xbe'; done; printf 'ab'; exit 0; fi
+fi
+PATH=${PATH#*:} exec head "$@"
+EOF2
 cat > "$BIN/ip" <<'EOF2'
 #!/usr/bin/env bash
 echo "2: eth0    inet ${FAKE_IP}/32 scope global eth0"
@@ -105,6 +114,8 @@ suite_on() {
     check "on: $name: the session id is in no argument, env, SQL, redis command or stderr" bash -c '[ -n "$2" ] && ! grep -aqF -- "$2" "$1/calls" "$1/env" "$1/sql" "$1/redis" "$1/stderr"' _ "$STATE" "$id"
   done
   check "on: the agent" grep -qF "('$(acc 451)', 'staff', 'agent', 'K6 agent', null, null, 'k6.agent@fastgo.example', now())" "$STATE/sql"
+  run a FAKE_HYPHENS=1 -- on local
+  check "on: a session never holds two hyphens in a row, another one is drawn" bash -c '[ "$1" = 0 ] && [ "$(wc -l < "$2/draws")" -gt 4 ] && [ "$(grep -cP "\tcookie\tsession=[A-Za-z0-9_-]{43}$" "$2/stdout")" = 21 ] && ! grep -q "session=.*--" "$2/stdout"' _ "$RC" "$STATE"
   run a FAKE_NODE_ENV=production -- on local
   check "on: a production-mode api gets the __Host- cookie name" grep -qP "^agent\tcookie\t__Host-session=" "$STATE/stdout"
   run s "$STAGING_UP" PW=x SESSION=x -- on staging
@@ -212,6 +223,7 @@ else
   twin on exported '/MUT-exported/d'
   twin off offdispatch '/MUT-offdispatch/d'
   twin off offsenders '/MUT-offsenders/d'
+  twin on hyphens 's/\[\[ .* || break # MUT-hyphens/break/'
   wait
   for f in "$TMP"/twin-*; do
     cat "$f"

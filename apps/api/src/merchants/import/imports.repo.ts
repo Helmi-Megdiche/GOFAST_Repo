@@ -53,6 +53,44 @@ export class OrderImportsRepo implements ImportsPort {
     return (row?.surcharges as ImportOut["surcharges"]) ?? null;
   }
 
+  /** PRO-02: read under the merchant (the RLS gives its company's orders), the recent orders once for the whole file. */
+  async alreadyOrdered(
+    actor: Actor,
+    recipients: Parameters<ImportsPort["alreadyOrdered"]>[1],
+    since: Date,
+    except: string[],
+  ): Promise<(string | null)[]> {
+    if (recipients.length === 0) return [];
+    const r = await this.db.withActor(actor, (tx) =>
+      tx.execute(sql`
+        with recent as materialized (
+          select o.id, o.tracking_number, o.created_at, rc.phone_e164 as phone, a.line as address,
+                 (select coalesce(sum(p.cod_millimes), 0) from core.parcels p where p.order_id = o.id) as cod
+            from core.orders o
+            join core.recipients rc on rc.id = o.recipient_id
+            join core.addresses a on a.id = rc.address_id
+           where o.owner_company_id = ${actor.accountId}::uuid and o.status <> 'canceled'
+             and o.created_at > ${since.toISOString()}::timestamptz
+             and not (o.id = any(${`{${except.join(",")}}`}::uuid[]))
+        ), latest as (
+          select distinct on (phone, address, cod) phone, address, cod, tracking_number
+            from recent order by phone, address, cod, created_at desc, id desc
+        )
+        select r.tracking_number as tracking
+          from jsonb_to_recordset(${JSON.stringify(
+            recipients.map((x, n) => ({
+              n,
+              phone: x.phone,
+              address: x.address,
+              cod: x.codMillimes,
+            })),
+          )}::jsonb) as l(n integer, phone text, address text, cod bigint)
+          left join latest r on r.phone = l.phone and r.address = l.address and r.cod = l.cod
+         order by l.n`),
+    );
+    return (r.rows as Raw[]).map((x) => (x.tracking as string | null) ?? null);
+  }
+
   /** Read under the merchant, as `surchargesOfOrders`; a fee is the order's own whatever its pickup slot became. */
   async feesOfOrders(actor: Actor, orderIds: string[]) {
     const r = await this.db.withActor(actor, (tx) =>
@@ -109,6 +147,7 @@ export class OrderImportsRepo implements ImportsPort {
           order_id: (l.order_id as string | null) ?? null,
           tracking_number: (l.tracking_number as string | null) ?? null,
           errors: l.errors as ImportLineOut["errors"],
+          already_ordered: (l.already_ordered as string | null) ?? null,
         })),
       };
     });

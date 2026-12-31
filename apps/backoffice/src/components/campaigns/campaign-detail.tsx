@@ -73,7 +73,7 @@ export function CampaignDetail({
           className="flex max-h-[60dvh] flex-col gap-4 overflow-y-auto pe-1 text-start"
         >
           <div className="flex flex-wrap items-center gap-3">
-            <CampaignStateBadge state={campaign.state} />
+            <CampaignStateBadge campaign={campaign} />
             <span>{t(`audience.${campaign.audience}`)}</span>
             <CampaignDates campaign={campaign} />
           </div>

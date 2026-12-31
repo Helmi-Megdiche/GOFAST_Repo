@@ -1,3 +1,4 @@
+import { tunisDayOf, tunisHour } from "./order/slots";
 import type { BackofficeRole } from "./rights";
 
 // BO-18 (YB1), SMS and e-mail campaigns. The cahier's matrix has no row for them, so their roles are lists here (PROVISIONAL, YB1),
@@ -13,6 +14,18 @@ export const CAMPAIGN_WRITERS = [
   "admin",
 ] as const satisfies readonly BackofficeRole[];
 export const CAMPAIGN_APPROVERS = ["management"] as const satisfies readonly BackofficeRole[];
+
+/** YB1, PROVISIONAL (team choice): campaign messages leave from `from` o'clock (included) to `to` (excluded), Africa/Tunis. */
+export const CAMPAIGN_HOURS = { from: 9, to: 18 } as const;
+export function isCampaignSendingHour(at: Date): boolean {
+  const hour = tunisHour(at.getTime());
+  return hour >= CAMPAIGN_HOURS.from && hour < CAMPAIGN_HOURS.to;
+}
+/** Sending hours are still to come, or open now, before the end of `endsOn` (a Tunis day, `YYYY-MM-DD`, included). */
+export function isCampaignSendingDayLeft(endsOn: string, at: Date): boolean {
+  const today = tunisDayOf(at.getTime());
+  return endsOn > today || (endsOn === today && tunisHour(at.getTime()) < CAMPAIGN_HOURS.to);
+}
 
 /** The bounds of the contract (schemas/campaign.yaml). */
 export const CAMPAIGN_NAME_MAX = 80;

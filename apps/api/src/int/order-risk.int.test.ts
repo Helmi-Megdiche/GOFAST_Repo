@@ -380,7 +380,7 @@ describe("R209 BO-05: what each side sees of a held order", () => {
   it("R209 BO-05: an order that waits for its address keeps the reasons too", async () => {
     const c = await refusedCustomer(3);
     const order = await place(c, {}, false);
-    expect(await stored(order.id)).toEqual(waits("repeatedRefusals"));
+    expect(await stored(order.id)).toEqual(waits("repeatedRefusals", "addressUnpinned"));
   });
 });
 
@@ -444,7 +444,7 @@ describe("R209 BO-05: the two definers", () => {
     const order = await place(owner, {}, false);
     expect(await causeOf(risk(other, order.id, new Date()))).toMatch(/order not found/);
     expect(await causeOf(hold(other, order.id, "{latePayment}"))).toMatch(/order not found/);
-    expect(await stored(order.id)).toEqual(waits());
+    expect(await stored(order.id)).toEqual(waits("addressUnpinned"));
     expect(await causeOf(hold(owner, order.id, "{somethingElse}"))).toMatch(/orders_hold_reasons/);
     const done = await place(owner);
     expect(await causeOf(hold(owner, done.id, "{latePayment}"))).toMatch(/order state conflict/);

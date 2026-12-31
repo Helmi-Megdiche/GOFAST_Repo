@@ -257,14 +257,18 @@ function InProgress({ session }: { session: Session }) {
       data-inverse
       className="flex flex-col gap-3 rounded-xl border border-hero-edge bg-hero p-4 text-on-inverse"
     >
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm">
           {t.rich("inProgress", { code: () => <Ltr mono>{row.code}</Ltr> })}
         </p>
-        <OrderStatusBadge status={row.status} returning={row.returning} />
+        <OrderStatusBadge
+          status={row.status}
+          returning={row.returning}
+          failed={row.deliveryFailed}
+        />
       </div>
       <div className="flex flex-wrap items-end justify-between gap-3">
-        {row.etaUtc && !row.returning ? (
+        {row.etaUtc && !row.returning && !row.deliveryFailed ? (
           <p className="font-display text-[32px] leading-tight font-bold">
             <ArrivalTime value={row.etaUtc} />
           </p>

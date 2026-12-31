@@ -64,7 +64,10 @@ describe("BO10 the step line of an order", () => {
   });
 
   it("marks where an order stopped", () => {
-    expect(line(order("canceled", ["received", "canceled"]))[1]).toBe("failed 2 canceled");
+    expect(line(order("canceled", ["received", "canceled"]))).toEqual(["done 0", "failed 2"]);
+    expect(
+      orderSteps(order("canceled", ["received", "confirmed", "canceled"]), NOW).map((s) => s.key),
+    ).toEqual(["created", "confirmed", "canceled"]);
     expect(line(order("lost", ["confirmed", "picked_up", "lost"]))[3]).toBe("failed 3 lost");
     expect(line(order("returned", ["confirmed", "picked_up", "in_transit", "returned"]))[4]).toBe(
       "failed 4 returned",
@@ -75,11 +78,6 @@ describe("BO10 the step line of an order", () => {
   });
 
   it("says of the steps a finished order never reached that they are not to come", () => {
-    expect(line(order("canceled", ["received", "canceled"])).slice(2)).toEqual([
-      "skipped -",
-      "skipped -",
-      "skipped -",
-    ]);
     expect(line(order("lost", ["confirmed", "picked_up", "lost"]))[4]).toBe("skipped -");
     expect(line(order("returned", ["confirmed", "picked_up", "returned"]))[3]).toBe("skipped -");
   });

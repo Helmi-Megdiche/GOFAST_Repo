@@ -931,7 +931,7 @@ const alertLink = (page: Page) => main(page).getByRole("link", { name: "Voir les
 test("P01 R503: the alert leads to the orders concerned", async ({ page }) => {
   const api = await fakeApi(page, { orders: [order(1), waiting(2)], failed: 1 });
   await page.goto("/fr/pro");
-  await expect(main(page)).toContainText("1 colis attend une décision.");
+  await expect(main(page)).toContainText("1 livraison ratée.");
   await alertLink(page).click();
   await page.waitForURL(new RegExp(`${WAITING.replace("?", "\\?")}$`));
   await expect(rows(page)).toHaveCount(1);
@@ -945,12 +945,14 @@ test("P01 R503: the alert leads to the orders concerned", async ({ page }) => {
   );
   await expect(page.getByRole("link", { name: "En cours", exact: true })).toBeVisible();
   await expect(page.locator("select option").first()).toHaveText("Tous les mois");
+  await page.goto(`/fr/pro/commandes/${codeOf(2)}`);
+  await expect(main(page)).toContainText("le destinataire choisit un nouveau créneau");
 });
 
 test("R503: no failed delivery waiting says so, not to choose another month", async ({ page }) => {
   await fakeApi(page);
   await page.goto(WAITING);
-  await expect(main(page)).toContainText("Aucune livraison ratée n'attend de décision.");
+  await expect(main(page)).toContainText("Aucune livraison ratée en cours.");
   await expect(main(page)).not.toContainText("Choisissez un autre mois");
 });
 
@@ -960,7 +962,8 @@ test("R503: the customer space ignores the failed-deliveries address", async ({ 
   await expect(rows(page)).toHaveCount(2);
   await expect(page.getByRole("link", { name: "Toutes" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("link", { name: "Livraisons ratées" })).toHaveCount(0);
-  await expect(main(page)).not.toContainText("Remise ratée");
+  // SUI-02: the customer's list says the failed delivery too.
+  await expect(main(page)).toContainText("Remise ratée");
   expect(api.lists().filter((c) => c.search.has("parcel_status"))).toEqual([]);
 });
 

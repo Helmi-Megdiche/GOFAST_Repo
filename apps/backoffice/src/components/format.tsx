@@ -24,7 +24,7 @@ export function SignedMoney({ millimes }: { millimes: number }) {
 /** Rich-text tag `<n>…</n>` of the catalogs: a number kept left-to-right inside a sentence that follows the page direction. */
 export const ltrNumber = (chunks: ReactNode) => <Ltr>{chunks}</Ltr>;
 
-/** A person's name, isolated so a Latin name keeps its own punctuation inside Arabic text. */
+/** What a person typed (a name, a company, an address, a landmark), isolated so Latin text keeps its own order inside Arabic text. */
 export function Name({ children }: { children: ReactNode }) {
   return <bdi>{children}</bdi>;
 }

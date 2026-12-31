@@ -502,6 +502,11 @@ test("help: topics filter the questions, search finds across topics", async ({ p
   await expect(page.getByText("10 minutes")).toHaveCount(0);
   await expect(page.getByText("Puis-je annuler ma commande ?")).toBeVisible();
 
+  // No question for merchants: their theme is a link to their page.
+  await expect(page.getByRole("main").getByRole("link", { name: "Commerçants" })).toHaveAttribute(
+    "href",
+    "/fr/commercants",
+  );
   await page.getByRole("button", { name: "Suivi et livraison" }).click();
   await expect(page.getByText("À quoi sert le code de remise ?")).toBeVisible();
   await expect(page.getByText("Puis-je annuler ma commande ?")).toHaveCount(0);

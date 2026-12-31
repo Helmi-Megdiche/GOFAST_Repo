@@ -66,7 +66,7 @@ test("T28 R707 FIN-08: the accountant prepares, the statement adds up with a ded
     page.waitForEvent("download"),
     page.getByRole("button", { name: "Télécharger (CSV)" }).click(),
   ]);
-  expect(download.suggestedFilename()).toContain(`gofast-releve-cod-${tuesday()}`);
+  expect(download.suggestedFilename()).toContain(`apex-delivery-releve-cod-${tuesday()}`);
   const csv = await readFile(await download.path(), "utf8");
   expect(csv).toContain("FG-7K4M-2QXP");
   expect(csv).toContain("FAC-2026-0000007;");

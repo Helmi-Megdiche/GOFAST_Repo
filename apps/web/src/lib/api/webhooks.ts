@@ -62,6 +62,8 @@ export function createApiWebhooks(client: Client): WebhooksPort {
       if (response.ok && data) {
         return { status: "ok", value: { webhook: toWebhook(data.webhook), secret: data.secret } };
       }
+      // A 403 with no answer of ours comes from the firewall in front: it refused the address, not the person.
+      if (response.status === 403 && !asErrorBody(error)) return { status: "urlNotAllowed" };
       return refusal(response.status, error);
     },
 

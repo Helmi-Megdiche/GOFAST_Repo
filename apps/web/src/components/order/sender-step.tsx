@@ -26,6 +26,7 @@ import { AddressField } from "./address-field";
 import { PickupPointPicker } from "./pickup-point-picker";
 import { SenderContact } from "./sender-contact";
 import { SavedAddressPicker } from "./saved-picker";
+import { useContinueAfterCheck } from "./use-continue-after-check";
 import { useSavedFill } from "./use-saved-fill";
 import { useSlotLabel } from "./slot-label";
 import { formClass, StepActions, StepBody, StepCard, useAppChrome } from "./step-chrome";
@@ -100,6 +101,7 @@ function SenderForm({
 }) {
   const t = useTranslations("order.sender");
   const c = useTranslations("cmd");
+  const a = useTranslations("order.address");
   const app = useAppChrome();
   const message = useErrorMessage();
   const slotLabel = useSlotLabel();
@@ -161,7 +163,7 @@ function SenderForm({
     });
   }, [subscribe, save, slots]);
 
-  const onSubmit = handleSubmit((values) => {
+  const submit = handleSubmit((values) => {
     const open = exampleAvailableSlots(now());
     // In the app no field shows a slot that has started: the first one still to come replaces it.
     const slot = open.find((item) => item.id === values.slotId) ?? (app ? open[0] : undefined);
@@ -172,6 +174,8 @@ function SenderForm({
     if (app) save((current) => ({ ...current, sender: { ...current.sender, slot } }));
     goTo(values.address.zone?.status === "out-of-zone" ? "outOfZone" : "recipient");
   });
+
+  const { waiting, onChecking, onSubmit } = useContinueAfterCheck(submit);
 
   return (
     <form noValidate onSubmit={onSubmit} className={formClass(app)}>
@@ -202,7 +206,7 @@ function SenderForm({
           onPick={(saved) => {
             // The zone is checked now: an address that left the zone goes to W17 (R201).
             picking.fill(
-              addressDraftFromSaved(saved.text, saved.landmark, saved.pin),
+              addressDraftFromSaved(saved.text, saved.landmark, saved.pin, saved.zoneId),
               { landmark: saved.landmark },
               {
                 address: addressField.onChange,
@@ -217,6 +221,7 @@ function SenderForm({
             value={addressField.value}
             onChange={addressField.onChange}
             inputRef={addressField.ref}
+            onChecking={onChecking}
             error={errors.address?.message}
             autoComplete="street-address"
           />
@@ -269,7 +274,10 @@ function SenderForm({
           </Field>
         )}
       </StepCard>
-      <StepActions start={<CancelOrder draftKey={draft.idempotencyKey} />}>
+      <StepActions
+        start={<CancelOrder draftKey={draft.idempotencyKey} />}
+        busyText={waiting ? a("checking") : undefined}
+      >
         {c("continue")}
       </StepActions>
     </form>

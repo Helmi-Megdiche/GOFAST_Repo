@@ -120,11 +120,19 @@ OrderImportLine:
         Empty unless `refused`. Each error names the column by its English name (`name`, `phone`, `address`, `city`, `content`,
         `weight_kg`, `cod_tnd`, `landmark`, `instructions`) or `order` when the refusal is about the whole order. Reasons: `required`
         (empty cell), `invalid` (not a Tunisian phone, a NUL character), `tooLong` (more than 300 characters), `notNumber`, `tooHeavy`
-        (above the maximum weight of the settings), `outOfZone` (no active délégation of that name), and any 422 reason of `createOrder`
+        (above the maximum weight of the settings), `outOfZone` (no active délégation of that name), `exampleLine` (column `name`: the
+        example line of the template was left unchanged), and any 422 reason of `createOrder`
         for the order of the line, and of `createQuote` for its price (for example `codAboveCeiling` on `cod_tnd`, `priceUnavailable` on
         `order` when the grid has no price for that service and délégation).
       type: array
       items: { $ref: "error.yaml#/FieldError" }
+    already_ordered:
+      description: >-
+        PRO-02. A warning, never a refusal: the tracking number of an order of the same company, not canceled and created in the last 24
+        hours (PROVISIONAL), with the same recipient phone, delivery address text and COD amount; null otherwise, and for a refused line.
+        Sent by the dry run and by the real import. The API always sends it; it stays out of `required` so that older answers remain valid.
+      x-cahier: addition
+      oneOf: [{ $ref: "common.yaml#/TrackingNumber" }, { type: "null" }]
 OrderImport:
   type: object
   required:

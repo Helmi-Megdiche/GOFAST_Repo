@@ -111,7 +111,8 @@ function Running({ order, driver, onChanged }: Props & { driver: DeliveryDriverV
   const chat = useRef<(() => void) | null>(null);
   const [chatShown, setChatShown] = useState(false);
   const returning = returningCount(order.parcels.map((parcel) => parcel.status));
-  const eta = order.status === "pickup_failed" || returning ? null : order.etaUtc;
+  const failed = order.parcels.some((parcel) => parcel.status === "delivery_failed");
+  const eta = order.status === "pickup_failed" || returning || failed ? null : order.etaUtc;
   const firstName = driver?.state === "onTheWay" ? driver.firstName : null;
   const words = useTranslations();
   return (
@@ -127,7 +128,7 @@ function Running({ order, driver, onChanged }: Props & { driver: DeliveryDriverV
         ) : (
           <span />
         )}
-        <OrderStatusBadge status={order.status} returning={returning} />
+        <OrderStatusBadge status={order.status} returning={returning} failed={failed} />
       </div>
       {order.lossReported ? <Alert tone="warning">{t("lossReported")}</Alert> : null}
       {firstName ? (

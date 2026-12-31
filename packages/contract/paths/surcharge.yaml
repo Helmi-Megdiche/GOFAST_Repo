@@ -8,7 +8,7 @@ patch:
     applies while it is on, to an order whose pickup slot starts in the night hours in Africa/Tunis (Helmi, 22 Dec 2026: the pickup slot decides).
     PROVISIONAL: the cahier names neither who switches nor how, and it is the start of the slot that counts.
     Switching on is refused with 422 RULE_REFUSED on `active`, reason `surchargeIncomplete`, while an amount, a ceiling or a night hour is
-    missing (R207: a name and a ceiling before the validation). A call that changes nothing answers 200 and writes nothing; a change is written
+    missing (R207: a name and a ceiling before the validation), and reason `amountAboveCeiling` when an amount is above its ceiling. A call that changes nothing answers 200 and writes nothing; a change is written
     to the audit log with the value before and after.
   tags: [pricing]
   x-roles: [operations, admin]

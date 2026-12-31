@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { randomToken } from "../auth/random-token.ts";
 import { Logger } from "@nestjs/common";
 import { sql } from "drizzle-orm";
+import { isCampaignSendingHour } from "@fastgo/domain";
 import ar from "@fastgo/i18n/ar";
 import en from "@fastgo/i18n/en";
 import fr from "@fastgo/i18n/fr";
@@ -44,18 +45,6 @@ const withWayOut = (text: string, wayOut: string, link: string, gap: string): st
   `${text}${gap}${wayOut.replace("{link}", () => link)}`;
 
 const logger = new Logger("worker");
-
-/** From 09:00 (included) to 18:00 (excluded) in Tunis. */
-const sendingHour = (at: Date): boolean => {
-  const hour = Number(
-    new Intl.DateTimeFormat("en-GB", {
-      timeZone: "Africa/Tunis",
-      hour: "2-digit",
-      hourCycle: "h23",
-    }).format(at),
-  );
-  return hour >= PROVISIONAL.campaignHours.from && hour < PROVISIONAL.campaignHours.to;
-};
 
 const endSmsPause = (db: Db) =>
   db.withWorker((tx) => tx.execute(sql`delete from core.campaign_sms_pause`));
@@ -120,7 +109,9 @@ export async function runCampaigns(
   const start = now();
   const at = start.toISOString();
   await db.withWorker((tx) =>
-    tx.execute(sql`select core.campaigns_prepare(${at}::timestamptz, ${sendingHour(start)})`),
+    tx.execute(
+      sql`select core.campaigns_prepare(${at}::timestamptz, ${isCampaignSendingHour(start)})`,
+    ),
   );
   let sent = 0;
   let emailsHeld = false;
@@ -139,7 +130,7 @@ export async function runCampaigns(
   // an SMS provider that is down would otherwise use up a try of everyone
   let smsFailures = 0;
   for (let n = 0; n < BATCH; n++) {
-    if (stopping() || !sendingHour(now())) break;
+    if (stopping() || !isCampaignSendingHour(now())) break;
     // 16 random bytes: 22 characters. Only its hash is stored, at the claim.
     const token = randomToken(16);
     const row = await db.withWorker(async (tx) => {

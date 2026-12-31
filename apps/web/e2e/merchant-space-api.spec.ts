@@ -528,6 +528,29 @@ test("T08 PRO-02: each error is explained, the good lines go with a new key and 
   });
 });
 
+test("PRO-02: lines like orders of the last 24 h are named, and creating stays possible", async ({
+  page,
+}) => {
+  await fakeApi(page);
+  await page.route("**/v1/order-imports", (route) =>
+    route.fulfill({
+      status: 201,
+      json: {
+        ...REPORT,
+        lines: REPORT.lines.map((l) =>
+          l.status === "valid" ? { ...l, already_ordered: "FG-J8RC-5MEH" } : l,
+        ),
+      },
+    }),
+  );
+  await checked(page);
+  await expect(main(page)).toContainText(
+    "2 lignes ressemblent à des commandes créées depuis moins de 24 h.",
+  );
+  await expect(main(page)).toContainText("Ligne 2 (Client Test 2) : commande FG-J8RC-5MEH");
+  await expect(button(page, CREATE)).toBeEnabled();
+});
+
 test("PRO-02 R202: a lost answer keeps the key and the bytes, and a double click sends once", async ({
   page,
 }) => {
@@ -941,7 +964,7 @@ test("P01 PRO-05: one read failing leaves the other, and retry brings it back", 
   await expect(main(page)).toContainText("123,400");
   await button(page, "Réessayer").click();
   await expect(main(page)).toContainText("75 %"); // 9 / (9 + 3)
-  await expect(main(page)).toContainText("2 colis attendent une décision.");
+  await expect(main(page)).toContainText("2 livraisons ratées.");
   await expect(main(page).getByRole("button", { name: "Traiter" })).toHaveCount(0);
 
   api.plan("GET /v1/credit-balance", { status: 500, body: err(500) });

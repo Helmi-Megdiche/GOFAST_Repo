@@ -145,7 +145,7 @@ export function OrdersList({ space }: { space: OrderSpace }) {
               name="q"
               type="search"
               defaultValue={query.q}
-              placeholder={t("searchLabel")}
+              placeholder={t("searchPlaceholder")}
               autoComplete="off"
               aria-describedby={merchant ? hintId : undefined}
               maxLength={60}
@@ -297,7 +297,6 @@ function Results({
   const m = useTranslations("merchantOrders");
   const o = useTranslations("offers");
   const account = useTranslations("account");
-  const parcel = useTranslations("parcels.status");
   // The customer's seven columns keep their look; the merchant's table sits in a card, like P05.
   const Frame = merchant ? TableCard : Fragment;
   const tight = merchant ? TIGHT : undefined;
@@ -335,7 +334,7 @@ function Results({
       </Card>
     );
   }
-  if (page.total === 0) return <Alert tone="info">{t("noResults")}</Alert>;
+  if (page.total === 0) return <Alert tone="info">{t(searched ? "noResults" : "noneHere")}</Alert>;
 
   if (phone)
     return (
@@ -399,22 +398,23 @@ function Results({
                     {o(`${row.service}.name`)}
                   </Td>
                   <Td label={t("columns.status")} className={tight}>
-                    {merchant && (row.priceToAnswer || row.deliveryFailed) ? (
+                    {merchant && row.priceToAnswer ? (
                       <span className="flex flex-col items-start gap-1 @max-cards:items-end">
-                        <OrderStatusBadge status={row.status} returning={row.returning} />
-                        {row.deliveryFailed ? (
-                          <Badge tone="warning" icon="warn">
-                            {parcel("delivery_failed")}
-                          </Badge>
-                        ) : null}
-                        {row.priceToAnswer ? (
-                          <Badge tone="warning" icon="warn">
-                            {m("priceToAnswer")}
-                          </Badge>
-                        ) : null}
+                        <OrderStatusBadge
+                          status={row.status}
+                          returning={row.returning}
+                          failed={row.deliveryFailed}
+                        />
+                        <Badge tone="warning" icon="warn">
+                          {m("priceToAnswer")}
+                        </Badge>
                       </span>
                     ) : (
-                      <OrderStatusBadge status={row.status} returning={row.returning} />
+                      <OrderStatusBadge
+                        status={row.status}
+                        returning={row.returning}
+                        failed={row.deliveryFailed}
+                      />
                     )}
                   </Td>
                   <Td label={t("columns.date")} className={cn(tight, dateFolded)}>
@@ -461,7 +461,6 @@ function PhoneRows({ rows, space }: { rows: OrdersPage["rows"]; space: OrderSpac
   const { base, merchant } = ORDER_SPACES[space];
   const t = useTranslations("orders.list");
   const m = useTranslations("merchantOrders");
-  const parcel = useTranslations("parcels.status");
   const thisYear = monthOf(new Date().toISOString()).slice(0, 4);
   return (
     <ul
@@ -475,7 +474,11 @@ function PhoneRows({ rows, space }: { rows: OrdersPage["rows"]; space: OrderSpac
           href={`${base}/${row.code}`}
           end={
             <span className="flex max-w-[46%] flex-none flex-col items-end gap-1 text-end">
-              <OrderStatusBadge status={row.status} returning={row.returning} />
+              <OrderStatusBadge
+                status={row.status}
+                returning={row.returning}
+                failed={row.deliveryFailed}
+              />
               <span className="text-sm font-semibold">
                 <Money millimes={row.totalMillimes} />
               </span>
@@ -493,11 +496,6 @@ function PhoneRows({ rows, space }: { rows: OrdersPage["rows"]; space: OrderSpac
             <span className="text-xs text-muted">
               {m("cod")} <Money millimes={row.codTotalMillimes} />
             </span>
-          ) : null}
-          {merchant && row.deliveryFailed ? (
-            <Badge tone="warning" icon="warn" className="self-start">
-              {parcel("delivery_failed")}
-            </Badge>
           ) : null}
           {merchant && row.priceToAnswer ? (
             <Badge tone="warning" icon="warn" className="self-start">

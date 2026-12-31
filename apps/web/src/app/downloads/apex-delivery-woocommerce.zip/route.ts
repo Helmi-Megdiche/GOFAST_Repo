@@ -14,7 +14,7 @@ export function GET() {
   return new Response(new Uint8Array(zip), {
     headers: {
       "Content-Type": "application/zip",
-      "Content-Disposition": 'attachment; filename="gofast-woocommerce.zip"',
+      "Content-Disposition": 'attachment; filename="apex-delivery-woocommerce.zip"',
       "X-Content-Type-Options": "nosniff",
     },
   });

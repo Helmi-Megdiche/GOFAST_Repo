@@ -314,6 +314,7 @@ def opened(r):
     host = base64.b64encode(b"admin.shopify.com/store/demo-" + text(r, r.randrange(1, 12), string.ascii_lowercase).encode()).decode().rstrip("=")
     return "?embedded=1&hmac=%s&host=%s&id_token=%s&locale=fr&session=%s&shop=demo.myshopify.com&timestamp=1798000000" % (text(r, 64, "0123456789abcdef"), host, shopify(r), text(r, 64, "0123456789abcdef"))
 SHOPIFY = {
+    "next-rsc": lambda r: ("/ar/mot-de-passe?_rsc=" + hyphens(r, text(r, 16)), {}),
     "shopify-page": lambda r: ("/fr/shopify" + opened(r), {}),
     "shopify-entry": lambda r: ("/shopify" + opened(r), {}),
     "shopify-referer": lambda r: ("/_next/static/chunks/app.js", {"Referer": "https://example.com/fr/shopify" + opened(r)}),
@@ -352,6 +353,29 @@ if start On; then
   want 403 "a script as a push secret" "$P" '{"keys":{"auth":"'"$XSS"'"}}'
   want 403 "SQL as the endpoint, beside a push secret" "$P" '{"endpoint":"'"$SQL"'","keys":{"auth":"'"$A"'"}}'
   want 403 "a push secret, and the field in the address" "$P?json.keys.auth=$Q" '{"keys":{"auth":"'"$A"'"}}'
+  # The page loaded in advance: `_rsc`, 16 characters, on any page.
+  page() { local c; c=$(code "${@:3}"); [ "$c" = "$1" ] && ok "On: $2 -> $1" || bad "On: $2 gave $c"; }
+  R=8--AkCAGeniWMF4U
+  page 200 "a page loaded in advance, two hyphens" "$(U "/ar/connexion?_rsc=$R")"
+  page 200 "the same with another field" "$(U "/fr/suivi?n=FG-ABCD-1234&_rsc=$R")"
+  page 403 "the same value in another field" "$(U "/ar/connexion?q=$R")"
+  page 403 "17 characters" "$(U "/ar/connexion?_rsc=${R}x")"
+  page 403 "the field twice" "$(U "/ar/connexion?_rsc=$R&_rsc=$Q")"
+  page 403 "SQL in the field" "$(U "/ar/connexion?_rsc=$Q")"
+  page 403 "SQL beside the field" "$(U "/ar/connexion?_rsc=$R&q=$Q")"
+  page 403 "the field with another method" -X POST "$(U "/ar/connexion?_rsc=$R")"
+  # PRO-07: the api, not the firewall, answers for an address it does not accept.
+  P=/v1/me/webhooks
+  for u in https://127.0.0.1/x https://10.0.0.5/x https://169.254.169.254/latest/meta-data/ https://boutique.example/x; do
+    want 200 "the webhook address $u" "$P" '{"url":"'"$u"'","mode":"live"}'
+  done
+  want 200 "the same from a shop's program" /v1/partner/webhooks '{"url":"https://127.0.0.1/x"}'
+  want 403 "a webhook address on another route" /v1/orders '{"url":"https://127.0.0.1/x"}'
+  want 403 "a webhook address in another field" "$P" '{"other":"https://127.0.0.1/x"}'
+  want 403 "a webhook address with another method" "$P" '{"url":"https://127.0.0.1/x"}' PUT
+  want 403 "SQL as a webhook address" "$P" '{"url":"'"$SQL"'"}'
+  want 403 "a script as a webhook address" "$P" '{"url":"'"$XSS"'"}'
+  want 403 "a file as a webhook address" "$P" '{"url":"'"$FILE"'"}'
   P=/v1/me/push-devices
   want 200 "an app's push token with two hyphens" "$P" '{"token":"'"$A"'"}'
   want 200 "the same token when notifications are turned off" "$P" '{"token":"'"$A"'"}' DELETE

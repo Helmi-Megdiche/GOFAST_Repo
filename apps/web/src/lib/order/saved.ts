@@ -1,7 +1,7 @@
 import { usesApi } from "../api/domains";
 import type { SavedRecipient } from "../data/address-book";
 import { checkZone } from "../data/zones";
-import type { ZoneResult, Pin } from "@fastgo/domain";
+import { typedAddress, type ZoneResult, type Pin } from "@fastgo/domain";
 import { isDraftLocked, loadDraft, updateDraft, type AddressDraft } from "./draft";
 
 /**
@@ -13,12 +13,14 @@ export async function addressDraftFromSaved(
   text: string,
   landmark: string,
   pin?: Pin | null,
+  zoneId?: string | null,
 ): Promise<AddressDraft> {
   if (usesApi("pricing")) {
-    // Api (GH-158): the book stores no délégation, so it is picked by hand, never guessed. A saved
-    // pin decides it (R201): the form runs that zone check.
+    // Api (GH-158): a saved pin decides the délégation (R201), else the saved one does; either way
+    // the form runs the zone check. With neither, it is picked by hand, never guessed.
     const draft = { text, landmark, confirmed: false, pin: null, zone: null };
-    return pin ? { ...draft, pin, pinText: text.trim(), zoneId: undefined } : draft;
+    if (pin) return { ...draft, pin, pinText: text.trim(), zoneId: undefined };
+    return zoneId ? typedAddress({ ...draft, zoneId }, text) : draft;
   }
   return { ...confirmedText(text, await checkZone(text)), landmark };
 }
@@ -42,7 +44,12 @@ export const confirmedText = (text: string, zone: ZoneResult | null) => ({
  * for an order answer, or for its account, is not touched (R202, GH-143): /commander opens it as it is.
  */
 export async function seedFromSavedRecipient(recipient: SavedRecipient): Promise<void> {
-  const address = await addressDraftFromSaved(recipient.address, recipient.landmark, recipient.pin);
+  const address = await addressDraftFromSaved(
+    recipient.address,
+    recipient.landmark,
+    recipient.pin,
+    recipient.zoneId,
+  );
   if (isDraftLocked() || loadDraft()?.pendingSubmit) return;
   updateDraft((draft) => ({
     ...draft,

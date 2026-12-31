@@ -7,7 +7,7 @@ import type { ParcelTypeCode } from "@fastgo/domain";
 import { DelegationSelect } from "@/components/order/delegation-select";
 import { useSlotLabel } from "@/components/order/slot-label";
 import { pricingPort } from "@/lib/data";
-import { IMPORT_MAX_BYTES, type ImportRequest } from "@/lib/data/order-import";
+import { IMPORT_MAX_BYTES, type ImportRequest, TEMPLATE_FILE } from "@/lib/data/order-import";
 import { now } from "@/lib/order/clock";
 import { exampleAvailableSlots } from "@/lib/order/example-data";
 import type { ImportSetup, Notice } from "./import-flow";
@@ -15,7 +15,7 @@ import { ImportNotice } from "./import-report";
 
 const OTHER = "other";
 const PARCEL_TYPES: ParcelTypeCode[] = ["document", "small", "medium", "large"];
-export const TEMPLATE_HREF = "/templates/modele-import-apex-delivery.xlsx";
+export const TEMPLATE_HREF = `/templates/${TEMPLATE_FILE}`;
 
 export type FormValues = {
   /** The bytes, read when the file is chosen, so both sends carry the same ones. */

@@ -73,6 +73,8 @@ function useLineErrors() {
   const t = useTranslations("merchantImport");
   return (error: OrderImportLine["errors"][number]) => {
     const keys = lineErrorKeys(error);
+    // A sentence of its own: it needs no column.
+    if (keys.reason === "exampleLine") return t("reason.exampleLine");
     return t("lineError", {
       column: t(`field.${keys.column}`),
       reason: t(`reason.${keys.reason}`),
@@ -123,6 +125,29 @@ function RefusedTable({ lines, action }: { lines: OrderImportLine[]; action?: Re
         </TBody>
       </Table>
     </Card>
+  );
+}
+
+/** PRO-02: lines that look like orders of the last 24 h. A warning only: creating stays possible. */
+function AlreadyOrdered({ lines }: { lines: OrderImportLine[] }) {
+  const t = useTranslations("merchantImport");
+  const flagged = lines.filter((line) => line.status === "valid" && line.already_ordered);
+  if (flagged.length === 0) return null;
+  return (
+    <Alert tone="warning">
+      <span className="flex flex-col gap-1">
+        <strong>{t("alreadyOrdered", { count: flagged.length })}</strong>
+        {flagged.map((line) => (
+          <span key={line.line}>
+            {t.rich("alreadyOrderedLine", {
+              n: () => <Ltr>{line.line}</Ltr>,
+              name: () => <bdi>{line.recipient_name}</bdi>,
+              code: () => <Ltr mono>{line.already_ordered}</Ltr>,
+            })}
+          </span>
+        ))}
+      </span>
+    </Alert>
   );
 }
 
@@ -221,6 +246,8 @@ export function ImportReportView({
       </p>
       <ImportNotice notice={notice} />
       {lost ? <Alert tone="warning">{t("errors.lost")}</Alert> : null}
+      {/* After a lost answer the "orders of the last 24 h" may be this very import's own. */}
+      {lost ? null : <AlreadyOrdered lines={report.lines} />}
       <div className="flex flex-wrap gap-3">
         <Button onClick={onCreate} disabled={busy || report.valid_count === 0} aria-busy={busy}>
           {busy ? t("creating") : lost ? t("resend") : t("create", { count: report.valid_count })}

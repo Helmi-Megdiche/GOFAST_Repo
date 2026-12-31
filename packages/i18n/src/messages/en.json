@@ -53,15 +53,15 @@
       },
       "order": {
         "title": "Order | __BRAND__",
-        "description": "Online ordering is coming soon."
+        "description": "Order the delivery of a document or a parcel online."
       },
       "signIn": {
         "title": "Sign in | __BRAND__",
-        "description": "Signing in to your account is coming soon."
+        "description": "Sign in to your __BRAND__ account."
       },
       "signUp": {
         "title": "Create an account | __BRAND__",
-        "description": "Account creation is coming soon."
+        "description": "Create your __BRAND__ account."
       },
       "orderSender": {
         "title": "Order: sender | __BRAND__",
@@ -672,7 +672,9 @@
       "title": "A problem?",
       "cta": "Contact __BRAND_SHORT__"
     },
-    "parcelLine": "Parcel <n></n>: {status}"
+    "parcelLine": "Parcel <n></n>: {status}",
+    "timeAfterPickup": "The time will be given once the parcel is picked up.",
+    "timeUnknown": "The time is not known yet."
   },
   "zones": {
     "title": "Areas served",
@@ -1381,7 +1383,8 @@
         "title": "This number already has an account.",
         "text": "Sign in to finish the order. Your draft is kept.",
         "signIn": "Sign in",
-        "googleText": "Sign in with your password, then verify your e-mail in your profile. You can use Google after that."
+        "googleText": "Sign in with your password, then verify your e-mail in your profile. You can use Google after that.",
+        "signInText": "Sign in."
       }
     },
     "confirmation": {
@@ -1509,7 +1512,8 @@
       "billingAddress": "Billing address (optional)",
       "invoiceHint": "The tax number and the address are printed on your invoices. You can fill them in later on your company page.",
       "companyRefused": "The tax number or the billing address was refused, so the account was not created. Start the sign-up again. Both fields are optional: you can fill them in later on your company page.",
-      "backToForm": "Back to sign-up"
+      "backToForm": "Back to sign-up",
+      "createdTitle": "Account created"
     },
     "code": {
       "title": "Enter the code you received",
@@ -1633,14 +1637,16 @@
       "emptyText": "Your orders will show here.",
       "order": "Order a delivery",
       "noResults": "No order matches your search.",
-      "noFailedDelivery": "No failed delivery is waiting for a decision.",
+      "noFailedDelivery": "No failed delivery at the moment.",
       "error": {
         "title": "We could not load your orders.",
         "retry": "Try again"
       },
       "loading": "Loading your orders…",
       "viewOf": "Details of order {code}",
-      "trackOf": "Track order {code}"
+      "trackOf": "Track order {code}",
+      "searchPlaceholder": "No. or name",
+      "noneHere": "No orders here."
     },
     "detail": {
       "title": "My order",
@@ -1731,7 +1737,8 @@
         },
         "failed": "Your answer could not be sent. Try again.",
         "acceptedOn": "New price accepted on <date></date>"
-      }
+      },
+      "recipientChooses": "If a try is left, the recipient chooses a new time from their link. Otherwise, or without an answer, the return starts."
     },
     "cancel": {
       "button": "Cancel the order",
@@ -1844,7 +1851,7 @@
       },
       "loading": "Loading your orders…",
       "orderLine": "{count, plural, one {# parcel} other {# parcels}} · {service}",
-      "seeDetailOf": "See the details of order {code}",
+      "seeDetailOf": "See details of order {code}",
       "install": {
         "title": "Add __BRAND_SHORT__ to your phone",
         "text": "Open it like an app from your home screen.",
@@ -2361,7 +2368,8 @@
     "recurring": {
       "priceChanged": "__BRAND_SHORT__: the price or fees of your recurring order of {date} changed. No order is placed without your yes: {url}",
       "notPlaced": "__BRAND_SHORT__: your recurring order of {date} could not be placed. See: {url}"
-    }
+    },
+    "orderCreated": "__BRAND_SHORT__: order {tracking_number} is registered. Track it: {link}"
   },
   "apiEmail": {
     "campaignOptOut": "Stop receiving our offers: {link}",
@@ -2594,7 +2602,9 @@
           "status": "Status",
           "created": "Created",
           "total": "Total incl. VAT",
-          "cod": "COD"
+          "cod": "COD",
+          "driver": "Driver",
+          "delay": "Time"
         },
         "route": "{from} → {to}",
         "pagination": "Order pages",
@@ -2670,7 +2680,12 @@
         "applyDates": "Apply",
         "statusOne": "Status: {state}",
         "statusSeveral": "Status ({count})",
-        "none": "No order yet."
+        "none": "No order yet.",
+        "duration": "{hours, plural, =0 {<n>{minutes}</n> min} other {<n>{hours}</n> h <n>{mm}</n>}}",
+        "delay": {
+          "left": "<time></time> left",
+          "late": "−<time></time>"
+        }
       },
       "detail": {
         "back": "Orders",
@@ -2686,7 +2701,12 @@
         "addressUnconfirmed": "An address has no pin on the map: an agent must check it before confirmation.",
         "holdReasons": {
           "latePayment": "This customer has a late payment: check before confirming.",
-          "repeatedRefusals": "Some of this customer's orders were refused at delivery recently: check before confirming."
+          "repeatedRefusals": "Some of this customer's orders were refused at delivery recently: check before confirming.",
+          "phoneUnverified": "The customer's phone was not verified when ordering: check before confirming.",
+          "addressUnpinned": "An address had no pin on the map when ordering: check before confirming.",
+          "amountAboveLimit": "The total is above the amount confirmed automatically: check before confirming.",
+          "autoConfirmOff": "Automatic confirmation is not on: an agent confirms.",
+          "priceMissing": "A line of the price has no amount: check before confirming."
         },
         "canceled": "Canceled on <date></date>",
         "cancelFee": {
@@ -2877,7 +2897,10 @@
           "deliverySlotOver": "This order's delivery slot is already over. A new window is not possible: cancel the order.",
           "submit": "Give this window",
           "busy": "Sending…",
-          "keep": "Back"
+          "keep": "Back",
+          "slotPast": "This window is already over. Choose a date and times to come.",
+          "slotEndBeforeStart": "The end must be after the start.",
+          "slotAfterDelivery": "The pickup would start after the delivery slot ends. Choose an earlier window."
         },
         "assign": "Assign",
         "decide": "Handle the failure"
@@ -2892,7 +2915,20 @@
         "openLabel": "View order {code}",
         "confirmLabel": "Confirm order {code}",
         "confirmShort": "Confirm",
-        "order": "Newest first."
+        "order": "Newest first.",
+        "why": "Why here",
+        "waiting": "Waiting",
+        "refuse": "Refuse",
+        "refuseLabel": "Refuse order {code}",
+        "reasons": {
+          "latePayment": "Late payment",
+          "repeatedRefusals": "Recent refusals",
+          "phoneUnverified": "Phone not verified",
+          "addressUnpinned": "Address without a pin",
+          "amountAboveLimit": "High amount",
+          "autoConfirmOff": "Automatic confirmation off",
+          "priceMissing": "Incomplete price"
+        }
       },
       "phoneOrder": {
         "title": "Phone order",
@@ -4101,7 +4137,8 @@
         "late": "Late",
         "lateDetail": "Out of <n>{count}</n> in progress",
         "failedPickups": "Failed pickups",
-        "failedDeliveries": "Failed deliveries"
+        "failedDeliveries": "Failed deliveries",
+        "noDelivery": "No finished delivery"
       },
       "hours": {
         "title": "Orders per hour",
@@ -5470,7 +5507,7 @@
         "access": "Access",
         "remove": "Remove access",
         "give": "Give access back",
-        "removeText": "{name} will no longer be able to sign in and their sessions will end.",
+        "removeText": "<name></name> will no longer be able to sign in and their sessions will end.",
         "removeConfirm": "Confirm removal",
         "keep": "Keep access",
         "own": "This is your account: another administrator changes your role or your access.",
@@ -5508,12 +5545,14 @@
           "pending": "Pending",
           "approved": "Approved",
           "canceled": "Canceled",
-          "all": "All"
+          "all": "All",
+          "refused": "Refused"
         },
         "state": {
           "pending": "Pending",
           "approved": "Approved",
-          "canceled": "Canceled"
+          "canceled": "Canceled",
+          "refused": "Refused"
         },
         "empty": "No request in this view.",
         "columns": {
@@ -5540,7 +5579,13 @@
         "confirm": "Approve the role",
         "sending": "Sending…",
         "done": "Role approved.",
-        "change": "{before} → {after}"
+        "change": "{before} → {after}",
+        "refuse": "Refuse",
+        "refuseOf": "Refuse the role of {name}",
+        "refuseTitle": "Refuse the role",
+        "refuseText": "The account does not change. The request is closed.",
+        "refuseConfirm": "Refuse the role",
+        "refused": "Request refused."
       },
       "matrix": {
         "region": "Rights matrix by role",
@@ -5742,6 +5787,7 @@
         "priceListPrepared": "Price grid prepared",
         "refundEntered": "Refund entered",
         "roleChange_approved": "Role change approved",
+        "roleChange_refused": "Role change refused",
         "settingChangeApproved": "Setting change approved",
         "settingChangeRequested": "Setting change requested",
         "signin_google": "Sign-in with Google",
@@ -5843,7 +5889,14 @@
         "settingChangeWithdrawn": "Setting change withdrawn",
         "cashDeclaredForDriver": "Cash declared in the driver's place",
         "cashClosedUnconfirmed": "Cash closed without the driver's confirmation",
-        "parcel_recovered": "Parcel recovered"
+        "parcel_recovered": "Parcel recovered",
+        "account_app_created": "Account created in the app",
+        "signin_app": "Signed in on the app",
+        "contact_fileRefused": "File of a contact message refused",
+        "weightPriceAsked": "New price asked after weighing",
+        "weightPriceAccepted": "New price after weighing accepted",
+        "weightPriceRefused": "New price after weighing refused",
+        "weightPriceLowered": "Price lowered after weighing"
       },
       "entities": {
         "account": "Account",
@@ -6069,7 +6122,8 @@
         "payment_method_check": "Cheque"
       },
       "listSeparator": ", ",
-      "shift": "{day} <start></start> to <end></end>, {count, plural, =0 {no zone} one {# zone} other {# zones}}"
+      "shift": "{day} <start></start> to <end></end>, {count, plural, =0 {no zone} one {# zone} other {# zones}}",
+      "points": "{count, plural, one {# point} other {# points}}"
     },
     "invitation": {
       "title": "Activate your account",
@@ -6248,7 +6302,13 @@
         "none": "None",
         "attached": "Attached file",
         "unscanned": "The antivirus checks this file on its first opening.",
-        "infected": "The antivirus refused this file: it was erased."
+        "infected": "The antivirus refused this file: it was erased.",
+        "request": "Request",
+        "types": {
+          "question": "Question",
+          "quote": "Quote",
+          "claim": "Claim"
+        }
       },
       "order": {
         "title": "Order",
@@ -6684,7 +6744,8 @@
           "incomplete": "A value is missing: the surcharge cannot be switched on.",
           "forbidden": "Your role is not allowed to do this.",
           "invalid": "The information sent is not valid.",
-          "unavailable": "The service is not responding. Try again."
+          "unavailable": "The service is not responding. Try again.",
+          "amountAboveCeiling": "The amount is above the ceiling. Ask for a change first."
         },
         "ask": "Ask for a change"
       },
@@ -6948,7 +7009,9 @@
           "mapHelp": "Tap the map to place the marker on the head office, then drag it.",
           "mapLabel": "Map: head office",
           "pin": "Head office marker. The arrow keys move it, with Shift to go faster."
-        }
+        },
+        "amountAboveCeiling": "The amount cannot be above the ceiling in force.",
+        "ceilingBelowAmount": "The ceiling cannot be below the amount in force."
       },
       "requests": {
         "viewsLabel": "Filter the requests",
@@ -7018,7 +7081,8 @@
         "notFound": "Not found. Reload the page.",
         "keyReused": "This request was already sent with other content. Reload the page.",
         "busy": "The request is still running. Try again in a moment.",
-        "unavailable": "The service is not responding. Try again."
+        "unavailable": "The service is not responding. Try again.",
+        "amountAboveCeiling": "The amount would be above its ceiling."
       },
       "feesNote": "Orders and quotes already made keep the amounts they announced. The cancellation fee applies to the next cancellations.",
       "autoDispatchNote": "An empty value switches automatic dispatch off: you offer each order yourself.",
@@ -8955,7 +9019,8 @@
         "sending": "Sending",
         "done": "Sent",
         "ended": "Ended",
-        "stopped": "Stopped"
+        "stopped": "Stopped",
+        "startsFrom": "Starts from {hour}:00"
       },
       "channel": {
         "sms": "SMS",
@@ -10561,7 +10626,8 @@
       "total": "Total incl. tax",
       "paid": "Total paid",
       "due": "Amount due",
-      "credited": "Credited amount (incl. tax)"
+      "credited": "Credited amount (incl. tax)",
+      "creditNote": "Credit note {number} of {date}"
     },
     "statusLabel": "Payment status",
     "status": {
@@ -10743,7 +10809,10 @@
       "title": "Remove this person?",
       "text": "<name></name> will no longer act for the company. Orders already placed stay with the company.",
       "confirm": "Yes, remove",
-      "keep": "No, keep"
+      "keep": "No, keep",
+      "selfTitle": "Remove yourself from the team?",
+      "selfText": "This is you. You will be signed out at once and will not be able to sign in for this company until another admin invites you again.",
+      "selfConfirm": "Yes, remove me"
     },
     "adminOnly": "Only an administrator of your company can see the team."
   },
@@ -10786,8 +10855,8 @@
     "importAction": "Import",
     "newOrder": "New order",
     "loading": "Loading your figures…",
-    "failedAlert": "{count, plural, one {# parcel needs a decision.} other {# parcels need a decision.}}",
-    "failedDetail": "Failed deliveries: a new attempt or a return.",
+    "failedAlert": "{count, plural, one {# failed delivery.} other {# failed deliveries.}}",
+    "failedDetail": "If a try is left, the recipient chooses a new time from their link. Otherwise, or without an answer, the return starts.",
     "inProgress": "Parcels in progress",
     "toCollect": "{count, plural, one {# to collect today} other {# to collect today}}",
     "rate": "Delivery rate",
@@ -10946,10 +11015,13 @@
       "quoteChanged": "price or fees changed, check it again",
       "unknown": "line refused",
       "accountSuspended": "account suspended: contact __BRAND_SHORT__",
-      "dailyLimit": "limit of orders in 24 hours reached"
+      "dailyLimit": "limit of orders in 24 hours reached",
+      "exampleLine": "Example line: delete it."
     },
     "required": "(required)",
-    "surcharge": "{name} surcharge of <amount></amount> per order, capped at <ceiling></ceiling>."
+    "surcharge": "{name} surcharge of <amount></amount> per order, capped at <ceiling></ceiling>.",
+    "alreadyOrdered": "{count, plural, one {# line looks like an order created less than 24 h ago.} other {# lines look like orders created less than 24 h ago.}}",
+    "alreadyOrderedLine": "Line <n></n> (<name></name>): order <code></code>"
   },
   "merchantCod": {
     "title": "Your money, parcel by parcel",

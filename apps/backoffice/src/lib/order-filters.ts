@@ -162,6 +162,19 @@ export function lateMinutes(
   return late > 0 ? Math.max(1, Math.floor(late / 60_000)) : null;
 }
 
+/** BO-03: the minutes to the promised time (negative once late); null when there is none to hold to (no time, or a finished order). */
+export function minutesToPromise(
+  order: { eta_at: string | null; status: OrderStatus },
+  now: Date,
+): number | null {
+  const late = lateMinutes(order, now);
+  if (late !== null) return -late;
+  // A failed pickup waits for a new window: its promised time says nothing.
+  if (order.eta_at === null || FINAL_ORDER_STATES.includes(order.status)) return null;
+  if (order.status === "pickup_failed") return null;
+  return Math.floor((new Date(order.eta_at).getTime() - now.getTime()) / 60_000);
+}
+
 export const goNext = (f: OrderFilters, nextCursor: string): OrderFilters => ({
   ...f,
   cursors: [...f.cursors, nextCursor],

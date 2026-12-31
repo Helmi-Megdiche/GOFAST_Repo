@@ -16,6 +16,7 @@ import {
   endFlow,
   handoffGoogleFlow,
   holdGoogleFlow,
+  holdTypedEmail,
   patchGoogleFlow,
   setGoogleNotice,
   type AuthFlow,
@@ -36,6 +37,16 @@ export function CodePage({ next }: { next: string | null }) {
   const router = useRouter();
   const locale = useLocale();
   const [flow, setFlow] = useState<AuthFlow | null | undefined>(undefined);
+  // The account exists now: the page is no longer about a code (title, heading and focus).
+  const [created, setCreated] = useState(false);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const s = useTranslations("auth.signUp");
+  useEffect(() => {
+    if (!created) return;
+    // The page's title is "… | brand": its first part changes.
+    document.title = document.title.replace(/^[^|]*/, `${s("createdTitle")} `);
+    titleRef.current?.focus();
+  }, [created, s]);
 
   useEffect(() => {
     const found = currentFlow();
@@ -57,7 +68,11 @@ export function CodePage({ next }: { next: string | null }) {
     setFlow(found);
   }, [router, next]);
 
-  const heading = <h1 className="text-d3">{t("title")}</h1>;
+  const heading = (
+    <h1 ref={titleRef} tabIndex={-1} className="text-d3 outline-none">
+      {created ? s("createdTitle") : t("title")}
+    </h1>
+  );
   if (!flow) return heading;
 
   const signInHref = `/${locale}/connexion${next ? `?next=${encodeURIComponent(safeNext(next))}` : ""}`;
@@ -100,6 +115,9 @@ export function CodePage({ next }: { next: string | null }) {
   const purpose =
     flow.kind === "signUp" ? "signUp" : flow.kind === "reset" ? "reset" : "googlePhone";
 
+  // Only a sign-up reached from the order flow has a draft to speak of.
+  const fromOrder = safeNext(flow.next || next).startsWith("/commander");
+
   async function onVerified(checkId?: string): Promise<ReactNode | void> {
     if (!flow) return;
     if (flow.kind === "reset") {
@@ -117,7 +135,8 @@ export function CodePage({ next }: { next: string | null }) {
         { ...flow.account, phone, locale: locale as Locale },
         checkId,
       );
-      if (created.status === "phoneTaken") return <AccountExists signInHref={signInHref} />;
+      if (created.status === "phoneTaken")
+        return <AccountExists fromOrder={fromOrder} signInHref={signInHref} />;
       if (created.status === "companyRefused") {
         endFlow();
         return <CompanyRefused href={withNext("/inscription", next)} />;
@@ -137,6 +156,9 @@ export function CodePage({ next }: { next: string | null }) {
       }
       if (typedEmail) {
         endFlow();
+        const session = getSession();
+        if (session) holdTypedEmail(session.accountId, flow.account.email);
+        setCreated(true);
         return <EmailLater onContinue={() => router.push(destination())} />;
       }
       finish();

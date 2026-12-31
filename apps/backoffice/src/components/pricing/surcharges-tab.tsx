@@ -15,6 +15,7 @@ import {
   type SurchargeRefusal,
   type SurchargeValue,
 } from "@/lib/surcharges";
+import type { CeilingPair } from "@/lib/settings";
 import { ConfirmDialog } from "../confirm-dialog";
 import { Money } from "../format";
 import { LINK, useRole } from "../merchants/shared";
@@ -25,6 +26,15 @@ import { useSettingName } from "../settings/shared";
 import { useStepWith } from "../use-step";
 import { useForbidden } from "./use-forbidden";
 import { useFocusBack } from "../use-focus-back";
+
+/** R207: what a new amount or ceiling is compared with. */
+const pairOf = (s: Surcharge, setting: string): CeilingPair | undefined => {
+  if (setting === `${s.code}_surcharge_millimes`)
+    return { side: "amount", other: s.ceiling_millimes };
+  if (setting === `${s.code}_ceiling_millimes`)
+    return { side: "ceiling", other: s.amount_millimes };
+  return undefined;
+};
 
 /** The technical bounds of a surcharge value (contract `SurchargeSettingName`). */
 const BOUNDS = {
@@ -100,7 +110,12 @@ export function SurchargesTab({ onForbidden }: { onForbidden: () => void }) {
                 canAskChange(role)
                   ? (value) => {
                       setNotice(null);
-                      setAsking({ ...value, nullable: false, ...BOUNDS[value.unit] });
+                      setAsking({
+                        ...value,
+                        nullable: false,
+                        ...BOUNDS[value.unit],
+                        pair: pairOf(surcharge, value.setting),
+                      });
                     }
                   : undefined
               }

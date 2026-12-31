@@ -144,7 +144,15 @@ while read -r a b; do [ -z "$a" ] || FACT[$a]=$b; done <<< "$facts"
 [[ "${FACT[orders]:-}" =~ ^[0-9]+$ ]] || zap_refuse "cannot count the orders"
 
 b64url() { base64 | tr '+/' '-_' | tr -d '=\n'; }
-random() { head -c 32 /dev/urandom | b64url; }
+# As the api's randomToken: never two hyphens in a row, or the firewall takes the session for SQL (942100) and refuses that account (#697).
+random() {
+  local token
+  while :; do
+    token=$(head -c 32 /dev/urandom | b64url) || return 1
+    [[ "$token" == *--* ]] || break # MUT-hyphens
+  done
+  printf '%s' "$token"
+}
 session_key() { printf 'sess:%s' "$(printf '%s' "$1" | openssl dgst -sha256 -binary | b64url)"; }
 
 rows="('$AGENT', 'staff', 'agent', 'K6 agent', null, null, 'k6.agent@fastgo.example', now())"

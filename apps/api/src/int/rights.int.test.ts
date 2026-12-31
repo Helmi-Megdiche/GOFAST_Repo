@@ -198,7 +198,7 @@ const EXPECTED: Record<string, Expect> = {
         "owner_company_id",
         "zone_id",
       ],
-      UPDATE: ["archived_at", "is_default", "label", "landmark", "line", "location"],
+      UPDATE: ["archived_at", "is_default", "label", "landmark", "line", "location", "zone_id"],
     },
     ro: "no-hash",
     rls: true,

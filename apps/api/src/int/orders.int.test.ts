@@ -616,6 +616,7 @@ describe("definer functions", () => {
       "refresh_weight_price", // RA9 (0126): internal
       "refuse_driver_application", // GH-62 (0121)
       "refuse_mission",
+      "refuse_role_change",
       "rehash_password",
       "release_driver_work", // WA5 (0202)
       "release_unproved_email", // 0103 (#213): internal, owned by fastgo_account_writer, called by definers only
@@ -686,6 +687,7 @@ describe("definer functions", () => {
       "set_verified_email", // 0103 (#213): owned by fastgo_account_writer, called by the app
       "shopify_actor", // XC8 (0208): owned by fastgo_account_writer
       "sms_held_alert", // ZA8 (0195): the worker only
+      "sms_order_payload", // CMD-06 (0209): the confirmation SMS, read by the worker
       "sms_recurring_payload", // CMD-11 (0181): read by the worker
       "sms_slot_payload", // GH-38 SUI-03 (0057): the sender's SMS, read by the worker
       "sms_tracking_payload",
@@ -1293,6 +1295,7 @@ describe("definer functions", () => {
           "accept_staff_invitation",
           "approve_role_change",
           "create_staff_user",
+          "refuse_role_change",
           "resend_staff_invitation",
           "staff_invitation_open",
           "staff_invitation_sendable",
@@ -1344,6 +1347,7 @@ describe("definer functions", () => {
         "webhook_enqueue_weight_price",
         "save_push_device", // APP-04 (0160)
         "save_push_subscription",
+        "sms_order_payload", // CMD-06 (0209)
         "sms_slot_payload", // GH-38 SUI-03 (0057)
         "sms_recurring_payload", // CMD-11 (0181)
         "recurring_orders_due", // CMD-11 (0181)
@@ -1554,6 +1558,7 @@ describe("definer functions", () => {
           "webhook_enqueue_status", // XA4: the trigger functions, nobody calls them
           "webhook_enqueue_test",
           "webhook_enqueue_weight_price",
+          "sms_order_payload", // CMD-06: the worker only
           "sms_slot_payload", // GH-38 SUI-03: the worker only
           "sms_recurring_payload", // CMD-11: the worker only
           "recurring_orders_due", // CMD-11: the worker only
@@ -1654,6 +1659,7 @@ describe("definer functions", () => {
           f.proname === "sms_held_alert" || // ZA8 (0195)
           f.proname === "push_payload" || // CLX6 (0135)
           f.proname === "drop_push_subscription" ||
+          f.proname === "sms_order_payload" ||
           f.proname === "sms_slot_payload" ||
           f.proname === "sms_recurring_payload" || // CMD-11 (0181)
           f.proname === "recurring_orders_due" ||

@@ -53,15 +53,15 @@
       },
       "order": {
         "title": "اطلب الآن | __BRAND__",
-        "description": "الطلب عبر الإنترنت قريبًا."
+        "description": "اطلب توصيل وثيقة أو طرد عبر الإنترنت."
       },
       "signIn": {
         "title": "تسجيل الدخول | __BRAND__",
-        "description": "تسجيل الدخول إلى حسابك قريبًا."
+        "description": "سجّل الدخول إلى حسابك في __BRAND__."
       },
       "signUp": {
         "title": "إنشاء حساب | __BRAND__",
-        "description": "إنشاء الحساب قريبًا."
+        "description": "أنشئ حسابك في __BRAND__."
       },
       "orderSender": {
         "title": "الطلب: المرسل | __BRAND__",
@@ -672,7 +672,9 @@
       "title": "هل من مشكلة؟",
       "cta": "تواصل مع __BRAND_SHORT__"
     },
-    "parcelLine": "الطرد <n></n>: {status}"
+    "parcelLine": "الطرد <n></n>: {status}",
+    "timeAfterPickup": "سيتم تحديد الوقت بعد استلام الطرد من المرسل.",
+    "timeUnknown": "الوقت غير معروف بعد."
   },
   "zones": {
     "title": "المناطق المشمولة",
@@ -1302,7 +1304,7 @@
       "parcel": "الطرد",
       "proof": "الإثبات",
       "person": "{name}، {address}",
-      "parcelSummary": "{type, select, document {{count, plural, one {مظروف واحد} two {مظروفان} few {# مظاريف} many {# مظروفًا} other {# مظروف}}} small {{count, plural, one {طرد صغير واحد} two {طردان صغيران} few {# طرود صغيرة} many {# طردًا صغيرًا} other {# طرد صغير}}} medium {{count, plural, one {طرد متوسط واحد} two {طردان متوسطان} few {# طرود متوسطة} many {# طردًا متوسطًا} other {# طرد متوسط}}} large {{count, plural, one {طرد كبير واحد} two {طردان كبيران} few {# طرود كبيرة} many {# طردًا كبيرًا} other {# طرد كبير}}} other {{count, plural, one {طرد واحد} two {طردان} few {# طرود} many {# طردًا} other {# طرد}}}}، <w>{weight} كغ</w>{packaging, select, yes {، تغليف __BRAND__} other {}}{fragile, select, yes {، هش} other {}}",
+      "parcelSummary": "{type, select, document {{count, plural, one {مظروف واحد} two {مظروفان} few {# مظاريف} many {# مظروفًا} other {# مظروف}}} small {{count, plural, one {طرد صغير واحد} two {طردان صغيران} few {# طرود صغيرة} many {# طردًا صغيرًا} other {# طرد صغير}}} medium {{count, plural, one {طرد متوسط واحد} two {طردان متوسطان} few {# طرود متوسطة} many {# طردًا متوسطًا} other {# طرد متوسط}}} large {{count, plural, one {طرد كبير واحد} two {طردان كبيران} few {# طرود كبيرة} many {# طردًا كبيرًا} other {# طرد كبير}}} other {{count, plural, one {طرد واحد} two {طردان} few {# طرود} many {# طردًا} other {# طرد}}}}، <w>{weight}</w> كغ{packaging, select, yes {، تغليف __BRAND__} other {}}{fragile, select, yes {، هش} other {}}",
       "proofs": {
         "codeOrPhotoPosition": "رمز يُرسل إلى المستلم، أو صورة مع الموقع",
         "codeOrSignaturePhoto": "رمز يُرسل إلى المستلم، أو توقيع وصورة",
@@ -1381,7 +1383,8 @@
         "title": "لهذا الرقم حساب بالفعل.",
         "text": "سجّل الدخول لإتمام الطلب. مسودتك محفوظة.",
         "signIn": "تسجيل الدخول",
-        "googleText": "سجّل الدخول بكلمة المرور ثم تحقق من بريدك الإلكتروني في ملفك الشخصي. بعد ذلك يمكنك استخدام Google."
+        "googleText": "سجّل الدخول بكلمة المرور ثم تحقق من بريدك الإلكتروني في ملفك الشخصي. بعد ذلك يمكنك استخدام Google.",
+        "signInText": "سجّل الدخول."
       }
     },
     "confirmation": {
@@ -1509,7 +1512,8 @@
       "billingAddress": "عنوان الفوترة (اختياري)",
       "invoiceHint": "يُطبع المعرّف الجبائي والعنوان على فواتيركم. يمكنكم إضافتهما لاحقًا في صفحة مؤسستكم.",
       "companyRefused": "رُفض المعرّف الجبائي أو عنوان الفوترة، فلم يُنشأ الحساب. أعيدوا التسجيل. هذان الحقلان اختياريان، ويمكنكم ملؤهما لاحقًا في صفحة مؤسستكم.",
-      "backToForm": "العودة إلى التسجيل"
+      "backToForm": "العودة إلى التسجيل",
+      "createdTitle": "تم إنشاء الحساب"
     },
     "code": {
       "title": "أدخل الرمز الذي وصلك",
@@ -1570,7 +1574,7 @@
   },
   "orders": {
     "status": {
-      "received": "تم الاستلام",
+      "received": "تم تسجيل الطلب",
       "confirmed": "مؤكَّد",
       "assigned": "تم الإسناد",
       "pickup_failed": "تعذّر الاستلام",
@@ -1633,14 +1637,16 @@
       "emptyText": "ستظهر طلباتك هنا.",
       "order": "اطلب توصيلة",
       "noResults": "لا يوجد طلب يطابق بحثك.",
-      "noFailedDelivery": "لا توجد تسليمات متعذّرة تنتظر قرارًا.",
+      "noFailedDelivery": "لا توجد محاولات تسليم فاشلة حاليًا.",
       "error": {
         "title": "تعذّر تحميل طلباتك.",
         "retry": "إعادة المحاولة"
       },
       "loading": "جارٍ تحميل طلباتك…",
-      "viewOf": "تفاصيل الطلب {code}",
-      "trackOf": "تتبّع الطلب {code}"
+      "viewOf": "التفاصيل الخاصة بالطلب {code}",
+      "trackOf": "تتبّع الطلب {code}",
+      "searchPlaceholder": "الرقم أو الاسم",
+      "noneHere": "لا توجد طلبات هنا."
     },
     "detail": {
       "title": "طلبي",
@@ -1731,7 +1737,8 @@
         },
         "failed": "تعذّر إرسال ردك. أعد المحاولة.",
         "acceptedOn": "تم قبول السعر الجديد في <date></date>"
-      }
+      },
+      "recipientChooses": "إذا بقيت محاولة، يختار المستلم موعدًا جديدًا من رابطه. وإلا، أو إن لم يردّ، يبدأ الإرجاع."
     },
     "cancel": {
       "button": "إلغاء الطلب",
@@ -1844,7 +1851,7 @@
       },
       "loading": "جارٍ تحميل طلباتك…",
       "orderLine": "{count, plural, zero {لا طرود} one {طرد واحد} two {طردان} few {# طرود} many {# طردًا} other {# طرد}} · {service}",
-      "seeDetailOf": "عرض تفاصيل الطلب {code}",
+      "seeDetailOf": "عرض التفاصيل للطلب {code}",
       "install": {
         "title": "أضف __BRAND_SHORT__ إلى هاتفك",
         "text": "افتحه مثل أي تطبيق من شاشتك الرئيسية.",
@@ -2361,7 +2368,8 @@
     "recurring": {
       "priceChanged": "__BRAND_SHORT__: تغيّر سعر أو رسوم طلبك المتكرر ليوم {date}. لن يتم تسجيل أي طلب دون موافقتك: {url}",
       "notPlaced": "__BRAND_SHORT__: تعذّر تسجيل طلبك المتكرر ليوم {date}. التفاصيل: {url}"
-    }
+    },
+    "orderCreated": "__BRAND_SHORT__: تم تسجيل طلبك {tracking_number}. تابعه: {link}"
   },
   "apiEmail": {
     "campaignOptOut": "للتوقف عن تلقي عروضنا: {link}",
@@ -2594,7 +2602,9 @@
           "status": "الحالة",
           "created": "تاريخ الإنشاء",
           "total": "المجموع بعد الضريبة",
-          "cod": "عند الاستلام"
+          "cod": "عند الاستلام",
+          "driver": "السائق",
+          "delay": "الأجل"
         },
         "route": "{from} ← {to}",
         "pagination": "صفحات الطلبات",
@@ -2670,7 +2680,12 @@
         "applyDates": "تطبيق",
         "statusOne": "الحالة: {state}",
         "statusSeveral": "الحالة ({count})",
-        "none": "لا توجد طلبات حتى الآن."
+        "none": "لا توجد طلبات حتى الآن.",
+        "duration": "{hours, plural, =0 {<n>{minutes}</n> دق} other {<n>{hours}</n> س <n>{mm}</n>}}",
+        "delay": {
+          "left": "بقي <time></time>",
+          "late": "متأخرة <time></time>"
+        }
       },
       "detail": {
         "back": "الطلبات",
@@ -2686,7 +2701,12 @@
         "addressUnconfirmed": "أحد العناوين بلا موقع على الخريطة: يجب أن يتحقق منه وكيل قبل التأكيد.",
         "holdReasons": {
           "latePayment": "على هذا العميل دفعة متأخرة: تحقّق قبل التأكيد.",
-          "repeatedRefusals": "رُفضت مؤخرًا طلبات لهذا العميل عند التسليم: تحقّق قبل التأكيد."
+          "repeatedRefusals": "رُفضت مؤخرًا طلبات لهذا العميل عند التسليم: تحقّق قبل التأكيد.",
+          "phoneUnverified": "لم يكن هاتف العميل مؤكَّدًا عند الطلب: تحقّق قبل التأكيد.",
+          "addressUnpinned": "كان أحد العنوانين دون علامة على الخريطة عند الطلب: تحقّق قبل التأكيد.",
+          "amountAboveLimit": "المجموع يتجاوز المبلغ الذي يؤكَّد آليًا: تحقّق قبل التأكيد.",
+          "autoConfirmOff": "التأكيد الآلي غير مفعّل: يؤكّد أحد الأعوان.",
+          "priceMissing": "أحد سطور السعر دون مبلغ: تحقّق قبل التأكيد."
         },
         "canceled": "أُلغي في <date></date>",
         "cancelFee": {
@@ -2877,7 +2897,10 @@
           "deliverySlotOver": "انتهت فترة التسليم المحددة لهذا الطلب. لا يمكن تحديد نافذة جديدة: ألغِ الطلب.",
           "submit": "تحديد هذه النافذة",
           "busy": "جارٍ الإرسال…",
-          "keep": "رجوع"
+          "keep": "رجوع",
+          "slotPast": "انتهت هذه الفترة. اختر تاريخًا وساعات قادمة.",
+          "slotEndBeforeStart": "يجب أن تكون النهاية بعد البداية.",
+          "slotAfterDelivery": "سيبدأ الاستلام بعد انتهاء فترة التوصيل. اختر فترة أبكر."
         },
         "assign": "تعيين",
         "decide": "معالجة التعذّر"
@@ -2892,7 +2915,20 @@
         "openLabel": "عرض الطلب {code}",
         "confirmLabel": "تأكيد الطلب {code}",
         "confirmShort": "تأكيد",
-        "order": "الأحدث أولاً."
+        "order": "الأحدث أولاً.",
+        "why": "سبب وجوده هنا",
+        "waiting": "الانتظار",
+        "refuse": "رفض",
+        "refuseLabel": "رفض الطلب {code}",
+        "reasons": {
+          "latePayment": "دفعة متأخرة",
+          "repeatedRefusals": "حالات رفض حديثة",
+          "phoneUnverified": "هاتف غير مؤكَّد",
+          "addressUnpinned": "عنوان دون علامة على الخريطة",
+          "amountAboveLimit": "مبلغ مرتفع",
+          "autoConfirmOff": "التأكيد الآلي معطّل",
+          "priceMissing": "السعر غير مكتمل"
+        }
       },
       "phoneOrder": {
         "title": "طلب عبر الهاتف",
@@ -4101,7 +4137,8 @@
         "late": "متأخرة",
         "lateDetail": "من أصل <n>{count}</n> قيد التنفيذ",
         "failedPickups": "عمليات جمع فاشلة",
-        "failedDeliveries": "عمليات تسليم فاشلة"
+        "failedDeliveries": "عمليات تسليم فاشلة",
+        "noDelivery": "لا يوجد توصيل منتهٍ"
       },
       "hours": {
         "title": "الطلبات حسب الساعة",
@@ -5470,7 +5507,7 @@
         "access": "الوصول",
         "remove": "سحب الوصول",
         "give": "إعادة الوصول",
-        "removeText": "لن يتمكن {name} من الدخول وستُغلق جلساته.",
+        "removeText": "لن يتمكن <name></name> من الدخول وستُغلق جلساته.",
         "removeConfirm": "تأكيد السحب",
         "keep": "الإبقاء على الوصول",
         "own": "هذا حسابك: يغيّر دورك أو وصولك مسؤول آخر.",
@@ -5508,12 +5545,14 @@
           "pending": "في الانتظار",
           "approved": "المصادق عليها",
           "canceled": "الملغاة",
-          "all": "الكل"
+          "all": "الكل",
+          "refused": "المرفوضة"
         },
         "state": {
           "pending": "في الانتظار",
           "approved": "مصادق عليه",
-          "canceled": "ملغى"
+          "canceled": "ملغى",
+          "refused": "مرفوض"
         },
         "empty": "لا يوجد طلب في هذا العرض.",
         "columns": {
@@ -5540,7 +5579,13 @@
         "confirm": "المصادقة على الدور",
         "sending": "جارٍ الإرسال…",
         "done": "تمت المصادقة على الدور.",
-        "change": "{before} ← {after}"
+        "change": "{before} ← {after}",
+        "refuse": "رفض",
+        "refuseOf": "رفض دور {name}",
+        "refuseTitle": "رفض الدور",
+        "refuseText": "لا يتغيّر الحساب. يُغلق الطلب.",
+        "refuseConfirm": "رفض الدور",
+        "refused": "رُفض الطلب."
       },
       "matrix": {
         "region": "مصفوفة الصلاحيات حسب الدور",
@@ -5742,6 +5787,7 @@
         "priceListPrepared": "إعداد جدول أسعار",
         "refundEntered": "تسجيل استرجاع مبلغ",
         "roleChange_approved": "المصادقة على تغيير الدور",
+        "roleChange_refused": "رفض تغيير الدور",
         "settingChangeApproved": "المصادقة على تغيير إعداد",
         "settingChangeRequested": "طلب تغيير إعداد",
         "signin_google": "دخول عبر Google",
@@ -5843,7 +5889,14 @@
         "settingChangeWithdrawn": "سُحب طلب تغيير إعداد",
         "cashDeclaredForDriver": "تصريح بالنقود مكان السائق",
         "cashClosedUnconfirmed": "إغلاق الصندوق دون تأكيد السائق",
-        "parcel_recovered": "استرجاع طرد"
+        "parcel_recovered": "استرجاع طرد",
+        "account_app_created": "إنشاء حساب في التطبيق",
+        "signin_app": "تسجيل الدخول في التطبيق",
+        "contact_fileRefused": "رُفض ملف رسالة اتصال",
+        "weightPriceAsked": "طلب سعر جديد بعد الوزن",
+        "weightPriceAccepted": "قبول السعر الجديد بعد الوزن",
+        "weightPriceRefused": "رفض السعر الجديد بعد الوزن",
+        "weightPriceLowered": "تخفيض السعر بعد الوزن"
       },
       "entities": {
         "account": "حساب",
@@ -6069,7 +6122,8 @@
         "payment_method_check": "شيك"
       },
       "listSeparator": "، ",
-      "shift": "{day} من <start></start> إلى <end></end>، {count, plural, =0 {بلا منطقة} one {منطقة واحدة} two {منطقتان} few {# مناطق} many {# منطقة} other {# منطقة}}"
+      "shift": "{day} من <start></start> إلى <end></end>، {count, plural, =0 {بلا منطقة} one {منطقة واحدة} two {منطقتان} few {# مناطق} many {# منطقة} other {# منطقة}}",
+      "points": "{count, plural, one {نقطة واحدة} two {نقطتان} few {# نقاط} many {# نقطة} other {# نقطة}}"
     },
     "invitation": {
       "title": "تفعيل حسابك",
@@ -6248,7 +6302,13 @@
         "none": "لا يوجد",
         "attached": "ملف مرفق",
         "unscanned": "يفحص مضاد الفيروسات هذا الملف عند فتحه لأول مرة.",
-        "infected": "رفض مضاد الفيروسات هذا الملف: تم مسحه."
+        "infected": "رفض مضاد الفيروسات هذا الملف: تم مسحه.",
+        "request": "الطلب",
+        "types": {
+          "question": "سؤال",
+          "quote": "عرض سعر",
+          "claim": "شكوى"
+        }
       },
       "order": {
         "title": "الطلبية",
@@ -6684,7 +6744,8 @@
           "incomplete": "توجد قيمة ناقصة: لا يمكن تفعيل الزيادة.",
           "forbidden": "دورك لا يسمح بهذا الإجراء.",
           "invalid": "المعلومات المرسلة غير صالحة.",
-          "unavailable": "الخدمة لا تستجيب. أعد المحاولة."
+          "unavailable": "الخدمة لا تستجيب. أعد المحاولة.",
+          "amountAboveCeiling": "المبلغ يتجاوز السقف. اطلب تغييرًا أولًا."
         },
         "ask": "طلب تغيير"
       },
@@ -6948,7 +7009,9 @@
           "mapHelp": "المس الخريطة لوضع العلامة على المقر، ثم اسحبها.",
           "mapLabel": "الخريطة: المقر",
           "pin": "علامة المقر. تحرّكها مفاتيح الأسهم، ومع Shift تتحرك أسرع."
-        }
+        },
+        "amountAboveCeiling": "لا يمكن أن يتجاوز المبلغ السقف المعمول به.",
+        "ceilingBelowAmount": "لا يمكن أن يكون السقف أقل من المبلغ المعمول به."
       },
       "requests": {
         "viewsLabel": "تصفية الطلبات",
@@ -7018,7 +7081,8 @@
         "notFound": "العنصر غير موجود. حدّث الصفحة.",
         "keyReused": "أُرسل هذا الطلب من قبل بمحتوى آخر. أعد تحميل الصفحة.",
         "busy": "الطلب لا يزال قيد المعالجة. أعد المحاولة بعد لحظات.",
-        "unavailable": "الخدمة لا تستجيب. أعد المحاولة."
+        "unavailable": "الخدمة لا تستجيب. أعد المحاولة.",
+        "amountAboveCeiling": "سيتجاوز المبلغ سقفه."
       },
       "feesNote": "تحتفظ الطلبات وعروض الأسعار السابقة بالمبالغ المعلنة. تُطبَّق رسوم الإلغاء على عمليات الإلغاء القادمة.",
       "autoDispatchNote": "القيمة الفارغة توقف التوزيع الآلي: أنت تقترح كل طلب.",
@@ -8955,7 +9019,8 @@
         "sending": "جارٍ الإرسال",
         "done": "أُرسلت",
         "ended": "انتهت",
-        "stopped": "موقوفة"
+        "stopped": "موقوفة",
+        "startsFrom": "ينطلق ابتداءً من الساعة {hour}"
       },
       "channel": {
         "sms": "رسائل قصيرة",
@@ -10561,7 +10626,8 @@
       "total": "المجموع باحتساب الأداءات",
       "paid": "المبلغ المدفوع",
       "due": "المبلغ المتبقي",
-      "credited": "مبلغ الإشعار (باحتساب الأداءات)"
+      "credited": "مبلغ الإشعار (باحتساب الأداءات)",
+      "creditNote": "إشعار دائن {number} بتاريخ {date}"
     },
     "statusLabel": "حالة الخلاص",
     "status": {
@@ -10743,7 +10809,10 @@
       "title": "إزالة هذا الشخص؟",
       "text": "لن يتمكن <name></name> من التصرف باسم المؤسسة. تبقى الطلبات السابقة للمؤسسة.",
       "confirm": "نعم، أزِل",
-      "keep": "لا، أبقِ"
+      "keep": "لا، أبقِ",
+      "selfTitle": "هل تريد إزالة نفسك من الفريق؟",
+      "selfText": "هذا حسابك. سيتم تسجيل خروجك فورًا ولن تتمكن من تسجيل الدخول لهذه الشركة إلى أن يدعوك مسؤول آخر من جديد.",
+      "selfConfirm": "نعم، أزلني"
     },
     "adminOnly": "الفريق مخصص لمسؤول في مؤسستكم."
   },
@@ -10786,8 +10855,8 @@
     "importAction": "استيراد",
     "newOrder": "طلب جديد",
     "loading": "جارٍ تحميل أرقامك…",
-    "failedAlert": "{count, plural, one {طرد واحد ينتظر قرارًا.} two {طردان ينتظران قرارًا.} few {# طرود تنتظر قرارًا.} many {# طردًا ينتظر قرارًا.} other {# طرد ينتظر قرارًا.}}",
-    "failedDetail": "تعذّر التسليم: محاولة جديدة أو إرجاع.",
+    "failedAlert": "{count, plural, one {محاولة تسليم فاشلة واحدة.} two {محاولتا تسليم فاشلتان.} few {# محاولات تسليم فاشلة.} many {# محاولة تسليم فاشلة.} other {# محاولة تسليم فاشلة.}}",
+    "failedDetail": "إذا بقيت محاولة، يختار المستلم موعدًا جديدًا من رابطه. وإلا، أو إن لم يردّ، يبدأ الإرجاع.",
     "inProgress": "طرود جارية",
     "toCollect": "{count, plural, one {طرد واحد للاستلام اليوم} two {طردان للاستلام اليوم} few {# طرود للاستلام اليوم} many {# طردًا للاستلام اليوم} other {# طرد للاستلام اليوم}}",
     "rate": "نسبة التسليم",
@@ -10946,10 +11015,13 @@
       "quoteChanged": "تغيّر السعر أو الرسوم، يجب التحقّق من جديد",
       "unknown": "السطر مرفوض",
       "accountSuspended": "الحساب موقوف: اتصل بـ __BRAND_SHORT__",
-      "dailyLimit": "بلغت الحد الأقصى للطلبات خلال 24 ساعة"
+      "dailyLimit": "بلغت الحد الأقصى للطلبات خلال 24 ساعة",
+      "exampleLine": "سطر المثال: احذفه."
     },
     "required": "(إجباري)",
-    "surcharge": "رسوم إضافية ({name}) بقيمة <amount></amount> لكل طلبية، بحد أقصى <ceiling></ceiling>."
+    "surcharge": "رسوم إضافية ({name}) بقيمة <amount></amount> لكل طلبية، بحد أقصى <ceiling></ceiling>.",
+    "alreadyOrdered": "{count, plural, one {سطر واحد يشبه طلبًا أُنشئ منذ أقل من 24 ساعة.} two {سطران يشبهان طلبين أُنشئا منذ أقل من 24 ساعة.} few {# أسطر تشبه طلبات أُنشئت منذ أقل من 24 ساعة.} many {# سطرًا يشبه طلبات أُنشئت منذ أقل من 24 ساعة.} other {# سطر يشبه طلبات أُنشئت منذ أقل من 24 ساعة.}}",
+    "alreadyOrderedLine": "السطر <n></n> (<name></name>): الطلب <code></code>"
   },
   "merchantCod": {
     "title": "أموالك، طردًا بطرد",

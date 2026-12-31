@@ -1,10 +1,16 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
+import { CAMPAIGN_HOURS } from "@fastgo/domain";
 import type { Locale } from "@fastgo/i18n";
 import { Alert, Badge, KeyValue, Ltr, type BadgeTone } from "@fastgo/ui";
 import type { OneAnswer } from "@/lib/answers";
-import type { Campaign, CampaignReach, CampaignState } from "@/lib/campaigns";
+import {
+  waitsForHours,
+  type Campaign,
+  type CampaignReach,
+  type CampaignState,
+} from "@/lib/campaigns";
 import { DateOnly } from "../format";
 import { Loading, ReadError } from "../orders/read-states";
 
@@ -22,9 +28,20 @@ const TONES: Record<CampaignState, BadgeTone> = {
   ended: "neutral",
   stopped: "danger",
 };
-export function CampaignStateBadge({ state }: { state: CampaignState }) {
+export function CampaignStateBadge({
+  campaign,
+}: {
+  campaign: Pick<Campaign, "state" | "sms_counts" | "email_counts" | "ends_on">;
+}) {
   const t = useTranslations("backoffice.campaigns.state");
-  return <Badge tone={TONES[state]}>{t(state)}</Badge>;
+  const { state } = campaign;
+  return (
+    <Badge tone={TONES[state]} className="whitespace-normal!">
+      {waitsForHours(campaign, new Date())
+        ? t("startsFrom", { hour: String(CAMPAIGN_HOURS.from) })
+        : t(state)}
+    </Badge>
+  );
 }
 
 export function CampaignDates({ campaign }: { campaign: Pick<Campaign, "starts_on" | "ends_on"> }) {

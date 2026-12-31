@@ -359,6 +359,13 @@ describe("ESP-05 R603: the credit note PDF", () => {
     for (const w of [a, sc, ops, cpt])
       expectPdf(await get(`/v1/credit-notes/${id}/pdf`, w.cookie), name);
     expectPdf(await get(`/v1/credit-notes/${id}/pdf?lang=ar`, a.cookie), name);
+    // ESP-05: the invoice's PDF lists it, read under the customer's own rights
+    const listed = await new InvoiceDocumentsRepo(appDb).issuedCreditNotesOf(
+      { userId: a.id, accountId: a.id, role: "individual" },
+      inv,
+    );
+    expect(listed.map((n) => n.total_millimes)).toEqual([500]);
+    expect((await get(`/v1/invoices/${inv}/pdf?lang=ar`, a.cookie)).statusCode).toBe(200);
     const other = await get(`/v1/credit-notes/${id}/pdf`, b.cookie);
     expect(other.statusCode).toBe(404);
     expect(error(other)).toEqual(

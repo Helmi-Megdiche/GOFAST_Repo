@@ -9,6 +9,7 @@ import {
   emailDays,
   emptyCampaignForm,
   isDirty,
+  waitsForHours,
   parseCampaignForm,
   totalOf,
   wayOutSite,
@@ -149,5 +150,26 @@ describe("BO-18 refusals", () => {
     expect(campaignRefusalField("pastDate")).toBe("endsOn");
     expect(campaignRefusalField("endsInvalid")).toBe("endsOn");
     expect(campaignRefusalField("notDraft")).toBeNull();
+  });
+});
+
+describe("YB1 sending, with nothing sent, outside the hours", () => {
+  const none = { waiting: 5, sent: 0, failed: 0, skipped: 0 };
+  const campaign = {
+    state: "sending" as const,
+    sms_counts: none,
+    email_counts: none,
+    ends_on: "2026-12-10",
+  };
+  const night = new Date("2026-12-09T23:50:00Z"); // 00:50 in Tunis
+  it("waits for the hours, and not once something left or inside them", () => {
+    expect(waitsForHours(campaign, night)).toBe(true);
+    expect(waitsForHours(campaign, new Date("2026-12-10T10:00:00Z"))).toBe(false);
+    expect(waitsForHours({ ...campaign, sms_counts: { ...none, sent: 1 } }, night)).toBe(false);
+    expect(waitsForHours({ ...campaign, state: "scheduled" as const }, night)).toBe(false);
+  });
+  it("does not promise a start after the last hour of the last day", () => {
+    expect(waitsForHours(campaign, new Date("2026-12-10T17:30:00Z"))).toBe(false);
+    expect(waitsForHours(campaign, new Date("2026-12-09T17:30:00Z"))).toBe(true);
   });
 });

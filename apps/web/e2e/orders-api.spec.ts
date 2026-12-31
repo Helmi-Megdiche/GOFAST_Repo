@@ -870,12 +870,13 @@ test("SUI-01 GH-272: the ETA of a promise today shows the time only", async ({ p
   await expect(page.locator("main p.font-display")).not.toContainText(/20\d\d/);
 });
 
-test("SUI-01 GH-272: a null ETA (not picked up yet) shows the placeholder, not a time", async ({
+test("SUI-01 GH-272: a null ETA (not picked up yet) says when the time comes, no placeholder", async ({
   page,
 }) => {
   await fakeApi(page, {
     [`GET /v1/tracking/${CODE}`]: () => ({ status: 200, body: tracking({ eta_at: null }) }),
   });
   await page.goto(`/fr/suivi?n=${CODE}`);
-  await expect(page.locator("main p.font-display")).toHaveText("[HEURE]");
+  await expect(page.getByText("L'heure sera indiquée une fois le colis collecté.")).toBeVisible();
+  await expect(page.locator("main")).not.toContainText("[HEURE]");
 });

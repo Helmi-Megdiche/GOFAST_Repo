@@ -300,6 +300,10 @@ test.describe("C02 my orders", () => {
     await expect(page).toHaveURL(/mois=2026-10/);
     await expect(rows(page)).toHaveCount(1);
     await expect(rows(page).first()).toContainText("FG-5A1M-0014");
+
+    // Nothing typed: an empty month does not speak of a search.
+    await page.goto("/fr/compte/commandes?mois=2025-01");
+    await expect(page.getByText("Aucune commande ici.")).toBeVisible();
   });
 
   test("a canceled order shows under Toutes only", async ({ page }) => {

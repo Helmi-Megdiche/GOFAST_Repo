@@ -73,7 +73,7 @@ for (const role of ["management", "operations", "accountant", "admin"] as const)
     await page.goto(`/fr/rapports/satisfaction${PERIOD}`);
     await expect(main(page).getByRole("table")).toHaveCount(5);
     const files = await threeFiles(page, () => sent);
-    const name = "gofast-rapport-satisfaction-2026-12-01-2026-12-15";
+    const name = "apex-delivery-rapport-satisfaction-2026-12-01-2026-12-15";
     expect([files.csv.name, files.excel.name, files.pdfFile.name]).toEqual(
       ["csv", "xlsx", "pdf"].map((extension) => `${name}.${extension}`),
     );

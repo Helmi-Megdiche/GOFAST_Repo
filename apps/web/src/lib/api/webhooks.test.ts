@@ -90,6 +90,9 @@ describe("webhooks", () => {
       fields: ["url"],
     });
     expect(await make(403, err("ACCESS_DENIED"))).toEqual({ status: "forbidden" });
+    // The firewall's own 403 is plain text: the address is refused, not the admin's right.
+    const blocked = setup(() => new Response("Forbidden", { status: 403 })).port;
+    expect(await blocked.createWebhook(SESSION, INPUT)).toEqual({ status: "urlNotAllowed" });
     expect(await make(503, err("PROVIDER_UNAVAILABLE"))).toEqual({ status: "unavailable" });
     await expect(make(503, {})).rejects.toBeInstanceOf(ServerError);
     await expect(make(500, err("INTERNAL"))).rejects.toBeInstanceOf(ServerError);

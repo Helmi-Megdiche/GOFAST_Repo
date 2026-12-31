@@ -717,6 +717,7 @@ function Review({
         // CMD-03: the same card as on the code step.
         <div role="alert">
           <AccountExists
+            fromOrder
             signInHref={`/${locale}/connexion?next=${encodeURIComponent(STEP_PATHS.review)}`}
           />
         </div>

@@ -127,3 +127,22 @@ describe("R503: buildOrdersPage under deliveryFailed", () => {
     expect(buildOrdersPage(rows, q, { found: rows[1] }).total).toBe(0);
   });
 });
+
+describe("SUI-02: a failed delivery and the chip of failures", () => {
+  it("'Échecs et retours' keeps an order under way whose delivery failed", () => {
+    const rows: OrderRow[] = [
+      {
+        code: "FG-5A1C-0001",
+        recipientName: "Amel B.",
+        service: "standard",
+        status: "in_transit",
+        createdAt: "2026-11-10T08:00:00Z",
+        totalMillimes: 9_000,
+        codTotalMillimes: 0,
+        deliveryFailed: true,
+      },
+    ];
+    const page = buildOrdersPage(rows, { filter: "failed", month: null, q: "", page: 1 });
+    expect(page.rows.map((row) => row.code)).toEqual(["FG-5A1C-0001"]);
+  });
+});

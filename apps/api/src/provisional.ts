@@ -1,3 +1,5 @@
+import { CAMPAIGN_HOURS } from "@fastgo/domain";
+
 /**
  * Values GOFAST has not confirmed yet (docs/spec/reponses-gofast.md). Each one is read from the
  * settings in the end (admin-editable); until then this file is the only place they live, and the
@@ -37,6 +39,8 @@ export const PROVISIONAL = {
    * the header and the empty lines not counted.
    */
   importMaxBytes: 10 * 1024 * 1024,
+  /** PRO-02, PROVISIONAL: how far back an import line is compared with the company's orders (`already_ordered`). */
+  importDuplicateHours: 24,
   importMaxLines: 1000,
   /**
    * MER5 review S2 (technical cap, provisional, #189): imports per merchant user, dry runs included; each one may write 1 000 quotes
@@ -235,7 +239,7 @@ export const PROVISIONAL = {
   /** BO-18 (YB1), PROVISIONAL (team choice): the most campaign e-mails of the day's limit (50 of 300), all campaigns together. */
   emailCampaignShare: [1, 6],
   /** BO-18 (YB1), PROVISIONAL (team choice): campaign messages leave from `from` o'clock (included) to `to` (excluded), Africa/Tunis. */
-  campaignHours: { from: 9, to: 18 },
+  campaignHours: CAMPAIGN_HOURS,
   /** BO-18 (YB1), PROVISIONAL (team choice): after this many SMS failures in a row, a pass sends no more SMS; its e-mails go on. */
   campaignSmsFailuresInARow: 3,
   /**

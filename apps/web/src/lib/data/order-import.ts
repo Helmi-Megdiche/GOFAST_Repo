@@ -11,6 +11,9 @@ import type { OrderImportPort } from "./ports";
 export type OrderImportReport = components["schemas"]["OrderImport"];
 export type OrderImportLine = components["schemas"]["OrderImportLine"];
 
+/** The name of the template a merchant downloads. */
+export const TEMPLATE_FILE = "modele-import-apex-delivery.xlsx";
+
 /** The limit of the contract: 10 MB. */
 export const IMPORT_MAX_BYTES = 10_485_760;
 
@@ -68,6 +71,7 @@ export type ImportResult =
 
 /** The mock reads no file: it answers the same three example lines. Fake names and codes. */
 function mockReport(request: ImportRequest): OrderImportReport {
+  if (request.fileName === TEMPLATE_FILE) return templateReport(request);
   const done = !request.dryRun;
   const line = (
     n: number,
@@ -115,6 +119,34 @@ function mockReport(request: ImportRequest): OrderImportReport {
           { name: "phone", reason: "invalid" },
           { name: "city", reason: "outOfZone" },
         ],
+      },
+    ],
+  };
+}
+
+/** The template sent back unchanged holds its example line only, which is refused. */
+function templateReport(request: ImportRequest): OrderImportReport {
+  return {
+    id: "00000000-0000-4000-8000-000000000701",
+    file_name: request.fileName,
+    dry_run: request.dryRun,
+    created_at: new Date().toISOString(),
+    line_count: 1,
+    valid_count: 0,
+    refused_count: 1,
+    total_millimes: 0,
+    announced_fees: null,
+    surcharges: [],
+    lines: [
+      {
+        line: 2,
+        status: "refused",
+        recipient_name: "EXEMPLE - à supprimer",
+        city: "La Marsa",
+        price_millimes: null,
+        order_id: null,
+        tracking_number: null,
+        errors: [{ name: "name", reason: "exampleLine" }],
       },
     ],
   };

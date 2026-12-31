@@ -90,7 +90,7 @@ test("PRO-08: a member downloads the WooCommerce extension as a zip", async ({ p
   await main(page).getByRole("link", { name: "Connecter", exact: true }).click();
   const link = main(page).getByRole("link", { name: "Télécharger l'extension" });
   const [download] = await Promise.all([page.waitForEvent("download"), link.click()]);
-  expect(download.suggestedFilename()).toBe("gofast-woocommerce.zip");
+  expect(download.suggestedFilename()).toBe("apex-delivery-woocommerce.zip");
   const response = await page.request.get((await link.getAttribute("href"))!);
   expect(response.status()).toBe(200);
   expect(response.headers()["content-type"]).toBe("application/zip");

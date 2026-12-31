@@ -53,15 +53,15 @@
       },
       "order": {
         "title": "Commander | __BRAND__",
-        "description": "La commande en ligne arrive bientôt."
+        "description": "Commandez la livraison d'un document ou d'un colis en ligne."
       },
       "signIn": {
         "title": "Connexion | __BRAND__",
-        "description": "La connexion à votre compte arrive bientôt."
+        "description": "Connectez-vous à votre compte __BRAND__."
       },
       "signUp": {
         "title": "Créer un compte | __BRAND__",
-        "description": "La création de compte arrive bientôt."
+        "description": "Créez votre compte __BRAND__."
       },
       "orderSender": {
         "title": "Commander : expéditeur | __BRAND__",
@@ -672,7 +672,9 @@
       "title": "Un problème ?",
       "cta": "Contacter __BRAND_SHORT__"
     },
-    "parcelLine": "Colis <n></n> : {status}"
+    "parcelLine": "Colis <n></n> : {status}",
+    "timeAfterPickup": "L'heure sera indiquée une fois le colis collecté.",
+    "timeUnknown": "L'heure n'est pas encore connue."
   },
   "zones": {
     "title": "Zones desservies",
@@ -1381,7 +1383,8 @@
         "title": "Ce numéro a déjà un compte.",
         "text": "Connectez-vous pour terminer la commande. Votre brouillon est gardé.",
         "signIn": "Se connecter",
-        "googleText": "Connectez-vous avec votre mot de passe, puis vérifiez votre e-mail dans votre profil. Vous pourrez ensuite utiliser Google."
+        "googleText": "Connectez-vous avec votre mot de passe, puis vérifiez votre e-mail dans votre profil. Vous pourrez ensuite utiliser Google.",
+        "signInText": "Connectez-vous."
       }
     },
     "confirmation": {
@@ -1509,7 +1512,8 @@
       "billingAddress": "Adresse de facturation (facultatif)",
       "invoiceHint": "Le matricule et l'adresse sont imprimés sur vos factures. Vous pourrez les remplir plus tard sur la page de votre entreprise.",
       "companyRefused": "Le matricule fiscal ou l'adresse de facturation a été refusé : le compte n'est pas créé. Recommencez l'inscription. Ces deux champs sont facultatifs, vous pourrez les remplir plus tard sur la page de votre entreprise.",
-      "backToForm": "Revenir à l'inscription"
+      "backToForm": "Revenir à l'inscription",
+      "createdTitle": "Compte créé"
     },
     "code": {
       "title": "Saisissez le code reçu",
@@ -1633,14 +1637,16 @@
       "emptyText": "Vos commandes apparaîtront ici.",
       "order": "Commander",
       "noResults": "Aucune commande ne correspond à votre recherche.",
-      "noFailedDelivery": "Aucune livraison ratée n'attend de décision.",
+      "noFailedDelivery": "Aucune livraison ratée en cours.",
       "error": {
         "title": "Impossible de charger vos commandes.",
         "retry": "Réessayer"
       },
       "loading": "Chargement de vos commandes…",
       "viewOf": "Détail de la commande {code}",
-      "trackOf": "Suivre la commande {code}"
+      "trackOf": "Suivre la commande {code}",
+      "searchPlaceholder": "N° ou nom",
+      "noneHere": "Aucune commande ici."
     },
     "detail": {
       "title": "Ma commande",
@@ -1731,7 +1737,8 @@
         },
         "failed": "Votre réponse n'a pas pu être envoyée. Réessayez.",
         "acceptedOn": "Nouveau prix accepté le <date></date>"
-      }
+      },
+      "recipientChooses": "S'il reste un essai, le destinataire choisit un nouveau créneau depuis son lien. Sinon, ou sans réponse, le retour commence."
     },
     "cancel": {
       "button": "Annuler la commande",
@@ -2361,7 +2368,8 @@
     "recurring": {
       "priceChanged": "__BRAND_SHORT__ : le prix ou les frais de votre commande récurrente du {date} ont changé. Aucune commande n'est passée sans votre accord : {url}",
       "notPlaced": "__BRAND_SHORT__ : votre commande récurrente du {date} n'a pas pu être passée. Voir : {url}"
-    }
+    },
+    "orderCreated": "__BRAND_SHORT__ : commande {tracking_number} enregistrée. Suivez-la : {link}"
   },
   "apiEmail": {
     "campaignOptOut": "Ne plus recevoir nos offres : {link}",
@@ -2594,7 +2602,9 @@
           "status": "Statut",
           "created": "Créée le",
           "total": "Total TTC",
-          "cod": "Contre-remb."
+          "cod": "Contre-remb.",
+          "driver": "Livreur",
+          "delay": "Délai"
         },
         "route": "{from} → {to}",
         "pagination": "Pages des commandes",
@@ -2670,7 +2680,12 @@
         "applyDates": "Appliquer",
         "statusOne": "Statut : {state}",
         "statusSeveral": "Statut ({count})",
-        "none": "Aucune commande pour le moment."
+        "none": "Aucune commande pour le moment.",
+        "duration": "{hours, plural, =0 {<n>{minutes}</n> min} other {<n>{hours}</n> h <n>{mm}</n>}}",
+        "delay": {
+          "left": "<time></time> restantes",
+          "late": "−<time></time>"
+        }
       },
       "detail": {
         "back": "Commandes",
@@ -2686,7 +2701,12 @@
         "addressUnconfirmed": "Une adresse n'a pas de repère sur la carte : un agent doit la vérifier avant la confirmation.",
         "holdReasons": {
           "latePayment": "Ce client a un paiement en retard : vérifiez avant de confirmer.",
-          "repeatedRefusals": "Des commandes de ce client ont été refusées à la livraison récemment : vérifiez avant de confirmer."
+          "repeatedRefusals": "Des commandes de ce client ont été refusées à la livraison récemment : vérifiez avant de confirmer.",
+          "phoneUnverified": "Le téléphone du client n'était pas vérifié à la commande : vérifiez avant de confirmer.",
+          "addressUnpinned": "Une adresse n'avait pas de repère sur la carte à la commande : vérifiez avant de confirmer.",
+          "amountAboveLimit": "Le total dépasse le montant confirmé automatiquement : vérifiez avant de confirmer.",
+          "autoConfirmOff": "La confirmation automatique n'est pas activée : un agent confirme.",
+          "priceMissing": "Une ligne du prix n'a pas de montant : vérifiez avant de confirmer."
         },
         "canceled": "Annulée le <date></date>",
         "cancelFee": {
@@ -2877,7 +2897,10 @@
           "deliverySlotOver": "Le créneau de livraison de cette commande est déjà passé. Une nouvelle fenêtre n'est pas possible : annulez la commande.",
           "submit": "Donner cette fenêtre",
           "busy": "Envoi…",
-          "keep": "Retour"
+          "keep": "Retour",
+          "slotPast": "Cette fenêtre est déjà passée. Choisissez une date et des heures à venir.",
+          "slotEndBeforeStart": "La fin doit être après le début.",
+          "slotAfterDelivery": "La collecte commencerait après la fin du créneau de livraison. Choisissez une fenêtre plus tôt."
         },
         "assign": "Affecter",
         "decide": "Traiter l'échec"
@@ -2892,7 +2915,20 @@
         "openLabel": "Voir la commande {code}",
         "confirmLabel": "Confirmer la commande {code}",
         "confirmShort": "Confirmer",
-        "order": "Les plus récentes d'abord."
+        "order": "Les plus récentes d'abord.",
+        "why": "Pourquoi ici",
+        "waiting": "Attente",
+        "refuse": "Refuser",
+        "refuseLabel": "Refuser la commande {code}",
+        "reasons": {
+          "latePayment": "Paiement en retard",
+          "repeatedRefusals": "Refus récents",
+          "phoneUnverified": "Téléphone non vérifié",
+          "addressUnpinned": "Adresse sans repère",
+          "amountAboveLimit": "Montant élevé",
+          "autoConfirmOff": "Confirmation automatique désactivée",
+          "priceMissing": "Prix incomplet"
+        }
       },
       "phoneOrder": {
         "title": "Commande par téléphone",
@@ -4101,7 +4137,8 @@
         "late": "En retard",
         "lateDetail": "Sur <n>{count}</n> en cours",
         "failedPickups": "Collectes ratées",
-        "failedDeliveries": "Livraisons ratées"
+        "failedDeliveries": "Livraisons ratées",
+        "noDelivery": "Aucune livraison terminée"
       },
       "hours": {
         "title": "Commandes par heure",
@@ -5470,7 +5507,7 @@
         "access": "Accès",
         "remove": "Retirer l'accès",
         "give": "Rendre l'accès",
-        "removeText": "{name} ne pourra plus se connecter et ses sessions seront fermées.",
+        "removeText": "<name></name> ne pourra plus se connecter et ses sessions seront fermées.",
         "removeConfirm": "Confirmer le retrait",
         "keep": "Garder l'accès",
         "own": "C'est votre compte : un autre administrateur change votre rôle ou votre accès.",
@@ -5508,12 +5545,14 @@
           "pending": "En attente",
           "approved": "Validées",
           "canceled": "Annulées",
-          "all": "Toutes"
+          "all": "Toutes",
+          "refused": "Refusées"
         },
         "state": {
           "pending": "En attente",
           "approved": "Validée",
-          "canceled": "Annulée"
+          "canceled": "Annulée",
+          "refused": "Refusée"
         },
         "empty": "Aucune demande dans cette vue.",
         "columns": {
@@ -5540,7 +5579,13 @@
         "confirm": "Valider le rôle",
         "sending": "Envoi…",
         "done": "Rôle validé.",
-        "change": "{before} → {after}"
+        "change": "{before} → {after}",
+        "refuse": "Refuser",
+        "refuseOf": "Refuser le rôle de {name}",
+        "refuseTitle": "Refuser le rôle",
+        "refuseText": "Le compte ne change pas. La demande est close.",
+        "refuseConfirm": "Refuser le rôle",
+        "refused": "Demande refusée."
       },
       "matrix": {
         "region": "Matrice des droits par rôle",
@@ -5742,6 +5787,7 @@
         "priceListPrepared": "Préparation d'une grille de prix",
         "refundEntered": "Saisie d'un remboursement",
         "roleChange_approved": "Changement de rôle validé",
+        "roleChange_refused": "Changement de rôle refusé",
         "settingChangeApproved": "Changement de paramètre validé",
         "settingChangeRequested": "Changement de paramètre demandé",
         "signin_google": "Connexion avec Google",
@@ -5843,7 +5889,14 @@
         "settingChangeWithdrawn": "Changement de paramètre retiré",
         "cashDeclaredForDriver": "Espèces déclarées à la place du livreur",
         "cashClosedUnconfirmed": "Caisse fermée sans confirmation du livreur",
-        "parcel_recovered": "Colis récupéré"
+        "parcel_recovered": "Colis récupéré",
+        "account_app_created": "Compte créé dans l'application",
+        "signin_app": "Connexion dans l'application",
+        "contact_fileRefused": "Fichier d'un message de contact refusé",
+        "weightPriceAsked": "Nouveau prix demandé après pesée",
+        "weightPriceAccepted": "Nouveau prix après pesée accepté",
+        "weightPriceRefused": "Nouveau prix après pesée refusé",
+        "weightPriceLowered": "Prix baissé après pesée"
       },
       "entities": {
         "account": "Compte",
@@ -6069,7 +6122,8 @@
         "payment_method_check": "Chèque"
       },
       "listSeparator": ", ",
-      "shift": "{day} de <start></start> à <end></end>, {count, plural, =0 {aucune zone} one {# zone} other {# zones}}"
+      "shift": "{day} de <start></start> à <end></end>, {count, plural, =0 {aucune zone} one {# zone} other {# zones}}",
+      "points": "{count, plural, one {# point} other {# points}}"
     },
     "invitation": {
       "title": "Activer votre compte",
@@ -6248,7 +6302,13 @@
         "none": "Aucun",
         "attached": "Fichier joint",
         "unscanned": "L'antivirus vérifie ce fichier à la première ouverture.",
-        "infected": "L'antivirus a refusé ce fichier : il a été effacé."
+        "infected": "L'antivirus a refusé ce fichier : il a été effacé.",
+        "request": "Demande",
+        "types": {
+          "question": "Question",
+          "quote": "Devis",
+          "claim": "Réclamation"
+        }
       },
       "order": {
         "title": "Commande",
@@ -6684,7 +6744,8 @@
           "incomplete": "Une valeur manque : la majoration ne peut pas être activée.",
           "forbidden": "Votre rôle n'a pas le droit d'effectuer cette action.",
           "invalid": "Les informations envoyées ne sont pas valides.",
-          "unavailable": "Le service ne répond pas. Réessayez."
+          "unavailable": "Le service ne répond pas. Réessayez.",
+          "amountAboveCeiling": "Le montant dépasse le plafond. Demandez d'abord un changement."
         },
         "ask": "Demander un changement"
       },
@@ -6948,7 +7009,9 @@
           "mapHelp": "Touchez la carte pour placer le repère sur le siège, puis faites-le glisser.",
           "mapLabel": "Carte : siège",
           "pin": "Repère du siège. Les flèches le déplacent, avec Maj pour aller plus vite."
-        }
+        },
+        "amountAboveCeiling": "Le montant ne peut pas dépasser le plafond en vigueur.",
+        "ceilingBelowAmount": "Le plafond ne peut pas être inférieur au montant en vigueur."
       },
       "requests": {
         "viewsLabel": "Filtrer les demandes",
@@ -7018,7 +7081,8 @@
         "notFound": "Élément introuvable. Actualisez la page.",
         "keyReused": "Cette demande a déjà été envoyée avec un autre contenu. Rechargez la page.",
         "busy": "La demande est encore en cours. Réessayez dans un instant.",
-        "unavailable": "Le service ne répond pas. Réessayez."
+        "unavailable": "Le service ne répond pas. Réessayez.",
+        "amountAboveCeiling": "Le montant dépasserait son plafond."
       },
       "feesNote": "Les commandes et les devis déjà faits gardent les montants annoncés. Les frais d'annulation s'appliquent aux prochaines annulations.",
       "autoDispatchNote": "Une valeur vide désactive le dispatch automatique : vous proposez chaque commande.",
@@ -8955,7 +9019,8 @@
         "sending": "Envoi en cours",
         "done": "Envoyée",
         "ended": "Terminée",
-        "stopped": "Arrêtée"
+        "stopped": "Arrêtée",
+        "startsFrom": "Partira à partir de {hour} h"
       },
       "channel": {
         "sms": "SMS",
@@ -10561,7 +10626,8 @@
       "total": "Total TTC",
       "paid": "Total réglé",
       "due": "Reste à régler",
-      "credited": "Montant de l'avoir (TTC)"
+      "credited": "Montant de l'avoir (TTC)",
+      "creditNote": "Avoir {number} du {date}"
     },
     "statusLabel": "Statut de règlement",
     "status": {
@@ -10743,7 +10809,10 @@
       "title": "Retirer cette personne ?",
       "text": "<name></name> ne pourra plus agir pour l'entreprise. Les commandes passées restent à l'entreprise.",
       "confirm": "Oui, retirer",
-      "keep": "Non, garder"
+      "keep": "Non, garder",
+      "selfTitle": "Vous retirer de l'équipe ?",
+      "selfText": "C'est vous. Vous serez déconnecté tout de suite et vous ne pourrez plus vous connecter pour cette entreprise tant qu'un autre administrateur ne vous aura pas invité à nouveau.",
+      "selfConfirm": "Oui, me retirer"
     },
     "adminOnly": "L'équipe est réservée à un administrateur de votre entreprise."
   },
@@ -10786,8 +10855,8 @@
     "importAction": "Importer",
     "newOrder": "Nouvelle commande",
     "loading": "Chargement de vos chiffres…",
-    "failedAlert": "{count, plural, one {# colis attend une décision.} other {# colis attendent une décision.}}",
-    "failedDetail": "Livraisons ratées : nouvelle tentative ou retour.",
+    "failedAlert": "{count, plural, one {# livraison ratée.} other {# livraisons ratées.}}",
+    "failedDetail": "S'il reste un essai, le destinataire choisit un nouveau créneau depuis son lien. Sinon, ou sans réponse, le retour commence.",
     "inProgress": "Colis en cours",
     "toCollect": "{count, plural, one {# à collecter aujourd'hui} other {# à collecter aujourd'hui}}",
     "rate": "Taux de livraison",
@@ -10946,10 +11015,13 @@
       "quoteChanged": "prix ou frais changés, à vérifier à nouveau",
       "unknown": "ligne refusée",
       "accountSuspended": "compte suspendu : contactez __BRAND_SHORT__",
-      "dailyLimit": "limite de commandes en 24 heures atteinte"
+      "dailyLimit": "limite de commandes en 24 heures atteinte",
+      "exampleLine": "Ligne d'exemple : supprimez-la."
     },
     "required": "(obligatoire)",
-    "surcharge": "Majoration {name} de <amount></amount> par commande, plafonnée à <ceiling></ceiling>."
+    "surcharge": "Majoration {name} de <amount></amount> par commande, plafonnée à <ceiling></ceiling>.",
+    "alreadyOrdered": "{count, plural, one {# ligne ressemble à une commande créée depuis moins de 24 h.} other {# lignes ressemblent à des commandes créées depuis moins de 24 h.}}",
+    "alreadyOrderedLine": "Ligne <n></n> (<name></name>) : commande <code></code>"
   },
   "merchantCod": {
     "title": "Votre argent, colis par colis",

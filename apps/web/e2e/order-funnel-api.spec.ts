@@ -8,6 +8,7 @@ import {
   fillParcel,
   fillRecipient,
   fillSender,
+  openContact,
   payAndAccept,
   start,
   textbox,
@@ -132,6 +133,30 @@ test("GH-164 R201 W11: a 429 on the zone check shows the limit text, and a retry
   await expect(page.getByRole("status").filter({ hasText: /desservie/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Réessayer" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Adresse desservie." })).toBeVisible();
+});
+
+test("CMD-02 W11: Continuer pressed during the zone check waits for the answer, then goes on", async ({
+  page,
+}) => {
+  await fakeApi(page);
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  await page.route("**/v1/zone-checks", async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await start(page);
+  await typeAddress(page, "Adresse de collecte", "Avenue Habib Bourguiba");
+  await openContact(page);
+  await textbox(page, "Votre nom").fill("Yasmine K.");
+  await textbox(page, "Téléphone").fill("20 000 001");
+  await page.getByLabel("Créneau de collecte").selectOption({ index: 1 });
+  await page.getByRole("button", { name: "Continuer" }).click();
+  const busy = page.getByRole("button", { name: /Vérification/ });
+  await expect(busy).toHaveAttribute("aria-disabled", "true");
+  await expect(page).toHaveURL(/\/commander\/expediteur$/);
+  answer();
+  await expect(page).toHaveURL(/\/commander\/destinataire$/);
 });
 
 async function toService(page: Page) {

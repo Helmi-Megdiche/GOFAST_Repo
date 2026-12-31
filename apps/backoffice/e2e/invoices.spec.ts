@@ -129,6 +129,32 @@ test("DR25 A19 screenshots, A20 and A21 at 1440 px in fr and ar", async ({ page 
   }
 });
 
+test("A21 at 1440 px the Action column shows, in fr, ar and en: the table does not scroll", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page, invoiceApi(), "accountant");
+  for (const locale of LOCALES) {
+    await page.goto(`/${locale.code}/reglements`);
+    await expect(page.getByText("VIR-88213").first()).toBeVisible();
+    const table = page.locator("main table").first();
+    const hidden = await table.evaluate((t) => t.scrollWidth - t.parentElement!.clientWidth);
+    expect(hidden, locale.code).toBeLessThanOrEqual(0);
+  }
+});
+
+test("A21: saving with a number no invoice has keeps saying so, not that the format is wrong", async ({
+  page,
+}) => {
+  await signIn(page, invoiceApi(), "accountant");
+  await page.goto("/fr/reglements?facture=FAC-2026-9999999");
+  const unknown = page.getByText("Aucune facture ne porte ce numéro.");
+  await expect(unknown).toBeVisible();
+  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await expect(unknown).toBeVisible();
+  await expect(page.getByText(/Saisissez un numéro de facture/)).toHaveCount(0);
+});
+
 // ---- A19 --------------------------------------------------------------------------------------------------------------------------
 
 test("FIN-07: Non réglées lists unpaid and partial invoices only, the chip is in the address and Avoirs lists credit notes", async ({
@@ -1636,7 +1662,7 @@ test(`${RA17} the accountant downloads every page of the filter, with the values
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Exporter" }).click();
   const file = await download;
-  expect(file.suggestedFilename()).toBe("gofast-factures-2026-12-04.csv");
+  expect(file.suggestedFilename()).toBe("apex-delivery-factures-2026-12-04.csv");
   const text = await readFile((await file.path())!, "utf8");
   expect(text.startsWith("\uFEFF")).toBe(true);
   const lines = text.slice(1, -2).split("\r\n");

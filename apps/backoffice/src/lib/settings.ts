@@ -381,6 +381,15 @@ export const pendingFor = (
     (c) => changeState(c) === "pending" && c.setting === setting && c.contract_id === contractId,
   );
 
+/** R207: the other value in force of a surcharge: the ceiling of an amount, or the amount of a ceiling. */
+export type CeilingPair = { side: "amount" | "ceiling"; other: number | null };
+
+/** Whether `value` would put the amount above its ceiling. No check while one of the two is unset. */
+export const aboveCeiling = (pair: CeilingPair, value: number | null): boolean =>
+  value !== null &&
+  pair.other !== null &&
+  (pair.side === "amount" ? value > pair.other : pair.other > value);
+
 // ---- Refusals -------------------------------------------------------------------------------------------------------------------
 
 const REASONS = [
@@ -390,6 +399,7 @@ const REASONS = [
   "unchanged",
   "required",
   "invalid",
+  "amountAboveCeiling",
 ] as const;
 /** A key of `backoffice.settings.errors`. */
 export type SettingRefusal =

@@ -3869,7 +3869,7 @@ export interface paths {
         put?: never;
         /**
          * Give a failed pickup a new window
-         * @description B2, DR10, R7. An order in `pickup_failed` goes back to `confirmed` with a new pickup window, and waits for a new assignment. The window is checked by the one rule of the slots (the same as when an order is created), with the delivery slot stored on the order and the server clock: it must end after it starts, not be over, and for a `scheduled` order start before its delivery slot ends. Replay by state: an order already `confirmed` with this window answers 200 again with no new event. Refusals, with nothing written: 422 RULE_REFUSED, reason `slotInvalid` on `slot`, or on `service.slot` when the stored delivery slot of a `scheduled` order is already over (the order needs a new delivery slot, which this route does not change: staff cancel instead); 409 STATE_CONFLICT, reason `staleFrom` (the order is not in `from`).
+         * @description B2, DR10, R7. An order in `pickup_failed` goes back to `confirmed` with a new pickup window, and waits for a new assignment. The window is checked by the one rule of the slots (the same as when an order is created), with the delivery slot stored on the order and the server clock: it must end after it starts, not be over, and for a `scheduled` order start before its delivery slot ends. Replay by state: an order already `confirmed` with this window answers 200 again with no new event. Refusals, with nothing written: 422 RULE_REFUSED, reason `slotPast` (the window has ended), `slotEndBeforeStart` (it does not end after it starts, or a date the API cannot keep) or `slotAfterDelivery` (it starts at or after the end of the delivery window of a scheduled order) on `slot`, and `slotInvalid` on `service.slot` when the stored delivery slot of a `scheduled` order is already over (the order needs a new delivery slot, which this route does not change: staff cancel instead); 409 STATE_CONFLICT, reason `staleFrom` (the order is not in `from`).
          */
         post: operations["rescheduleOrder"];
         delete?: never;
@@ -5074,9 +5074,29 @@ export interface paths {
         put?: never;
         /**
          * Approve a role that carries an accounting right
-         * @description ADM5 (DR34, CC3). Management approves a `pending` change. Never the person who asked (403 SAME_ACTOR, reason `requestedBySelf`) nor the person it is for (403 SAME_ACTOR, reason `ownAccount`), before the state and before anything is written. The role of the approver is read again when the change is applied, so of two managers who approve each other's removal at once the second gets 403 ACCESS_DENIED. The role counts at once. When `opens_account` is true the account opens too: `active` when the person had finished an invitation, else `invited`, and the invitation leaves now. Written in the audit log with the role before and after (R805). Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT with the field `status` and the reason `notPending` (approved or canceled), `lastAdmin` (the change would leave no admin who can sign in), or `lastManagement` (it would leave no `management` account that can sign in); 409 KEY_REUSED when the key was used with other content.
+         * @description ADM5 (DR34, CC3). Management approves a `pending` change. Never the person who asked (403 SAME_ACTOR, reason `requestedBySelf`) nor the person it is for (403 SAME_ACTOR, reason `ownAccount`), before the state and before anything is written. The role of the approver is read again when the change is applied, so of two managers who approve each other's removal at once the second gets 403 ACCESS_DENIED. The role counts at once. When `opens_account` is true the account opens too: `active` when the person had finished an invitation, else `invited`, and the invitation leaves now. Written in the audit log with the role before and after (R805). Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT with the field `status` and the reason `notPending` (approved, canceled or refused), `lastAdmin` (the change would leave no admin who can sign in), or `lastManagement` (it would leave no `management` account that can sign in); 409 KEY_REUSED when the key was used with other content.
          */
         post: operations["approveRoleChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/role-changes/{id}/refuse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refuse a role that carries an accounting right
+         * @description ADM5 (DR34, CC3). Management refuses a `pending` change. As for the approval, never the person who asked (403 SAME_ACTOR, reason `requestedBySelf`) nor the person it is for (403 SAME_ACTOR, reason `ownAccount`), before the state and before anything is written. The account does not move: an invitation that is refused gives no access. Final: a new request is made instead. Written in the audit log (R805). Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT with the field `status` and the reason `notPending` (approved, canceled or refused); 409 KEY_REUSED when the key was used with other content.
+         */
+        post: operations["refuseRoleChange"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5251,7 +5271,7 @@ export interface paths {
         put?: never;
         /**
          * Ask for a change of a ceiling, a rate or a threshold
-         * @description ADM3 (DR34). Admin asks for a new value of one setting, or of the credit ceiling of one approved merchant contract (R211). Nothing changes until management approves it (`approveSettingChange`). Several requests may wait for the same setting; once one is approved the others are `outdated`. A pending request can be refused (`refuseSettingChange`) or withdrawn (`withdrawSettingChange`). The step is written in the audit log (R805). Idempotent by key (R202). Refusals, with nothing written: 400 when `contract_id` is missing for `credit_limit_millimes` (reason `required`) or sent with another setting (reason `invalid`), or when `value` is outside the bounds of the setting or null for a setting that is not `nullable` (reason `invalid`; `credit_limit_millimes` is not nullable, 0 is allowed and only the technical bound of `SettingValue` applies); 400 too (field `value`, reason `invalid`) when a `confirm_alert_express_minutes` or `confirm_alert_standard_minutes` value would not keep Express strictly sooner than the other delay in force; 400 for `texts`: missing for `forbidden_objects` (reason `required`), sent with another setting, or holding a character the database cannot store (reason `invalid`), and a `value` other than null with `forbidden_objects` (reason `invalid`); for `head_office` (FE-12), 400 for `texts`: missing (reason `required`), longer than 300 characters or holding a control character (reason `invalid`), for `point`: missing with `texts` (reason `required`) or sent with null `texts` (reason `invalid`), and for a `value` other than null (reason `invalid`); 400 (field `point`, reason `invalid`) for a `point` with another setting; 404 when the contract is unknown; 409 STATE_CONFLICT, reason `notApproved` (the contract is a draft or has ended); 422 when `value` is the value in force (reason `unchanged`); 409 KEY_REUSED when the key was used with other content.
+         * @description ADM3 (DR34). Admin asks for a new value of one setting, or of the credit ceiling of one approved merchant contract (R211). Nothing changes until management approves it (`approveSettingChange`). Several requests may wait for the same setting; once one is approved the others are `outdated`. A pending request can be refused (`refuseSettingChange`) or withdrawn (`withdrawSettingChange`). The step is written in the audit log (R805). Idempotent by key (R202). Refusals, with nothing written: 400 when `contract_id` is missing for `credit_limit_millimes` (reason `required`) or sent with another setting (reason `invalid`), or when `value` is outside the bounds of the setting, would leave a surcharge above its ceiling (reason `amountAboveCeiling`, R207), or is null for a setting that is not `nullable` (reason `invalid`; `credit_limit_millimes` is not nullable, 0 is allowed and only the technical bound of `SettingValue` applies); 400 too (field `value`, reason `invalid`) when a `confirm_alert_express_minutes` or `confirm_alert_standard_minutes` value would not keep Express strictly sooner than the other delay in force; 400 for `texts`: missing for `forbidden_objects` (reason `required`), sent with another setting, or holding a character the database cannot store (reason `invalid`), and a `value` other than null with `forbidden_objects` (reason `invalid`); for `head_office` (FE-12), 400 for `texts`: missing (reason `required`), longer than 300 characters or holding a control character (reason `invalid`), for `point`: missing with `texts` (reason `required`) or sent with null `texts` (reason `invalid`), and for a `value` other than null (reason `invalid`); 400 (field `point`, reason `invalid`) for a `point` with another setting; 404 when the contract is unknown; 409 STATE_CONFLICT, reason `notApproved` (the contract is a draft or has ended); 422 when `value` is the value in force (reason `unchanged`); 409 KEY_REUSED when the key was used with other content.
          */
         post: operations["createSettingChange"];
         delete?: never;
@@ -5271,7 +5291,7 @@ export interface paths {
         put?: never;
         /**
          * Approve a requested change of a setting
-         * @description ADM3 (DR34, CC3, T54). Management approves a `pending` change. Never the person who asked: 403 SAME_ACTOR, reason `requestedBySelf`, before the state and before anything is written (CC3). The value is in force at once, for the whole platform (provisional, ADM3: no start date). A new delivery promise counts for the orders picked up from then on; an order picked up before keeps its promised time. A new credit ceiling replaces the one of the running contract, which keeps its other terms and its price grid. The step is written in the audit log with the value before and after (R805). Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notPending` (already approved, refused or withdrawn), `outdated` (another change was approved since the request, or the value in force is no longer the one it was made against) or `notApproved` (the contract has ended). `outdated` also answers a delay before the confirmation alert (R210) that no longer keeps Express strictly sooner than the other services, because the other delay changed since the request (this one can be temporary: the field `outdated` of the change stays false); 409 KEY_REUSED when the key was used with other content.
+         * @description ADM3 (DR34, CC3, T54). Management approves a `pending` change. Never the person who asked: 403 SAME_ACTOR, reason `requestedBySelf`, before the state and before anything is written (CC3). The value is in force at once, for the whole platform (provisional, ADM3: no start date). A new delivery promise counts for the orders picked up from then on; an order picked up before keeps its promised time. A new credit ceiling replaces the one of the running contract, which keeps its other terms and its price grid. The step is written in the audit log with the value before and after (R805). Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notPending` (already approved, refused or withdrawn), `outdated` (another change was approved since the request, or the value in force is no longer the one it was made against), `amountAboveCeiling` (R207, a surcharge would pass its ceiling) or `notApproved` (the contract has ended). `outdated` also answers a delay before the confirmation alert (R210) that no longer keeps Express strictly sooner than the other services, because the other delay changed since the request (this one can be temporary: the field `outdated` of the change stays false); 409 KEY_REUSED when the key was used with other content.
          */
         post: operations["approveSettingChange"];
         delete?: never;
@@ -5831,7 +5851,7 @@ export interface paths {
         head?: never;
         /**
          * Switch a surcharge on or off
-         * @description ADM4 (CMD-04, R207). Opérations and Admin, the roles that prepare the prices (DR15). It switches approved values on or off, for every new price from that moment; it never changes an amount or a ceiling (`createSettingChange`, approved by Direction). A quote already made keeps its surcharges until it expires (R205), and so does the order made from it (an edit: `editOrder`). `rain` and `demand` apply while they are on; `night` applies while it is on, to an order whose pickup slot starts in the night hours in Africa/Tunis (Helmi, 22 Dec 2026: the pickup slot decides). PROVISIONAL: the cahier names neither who switches nor how, and it is the start of the slot that counts. Switching on is refused with 422 RULE_REFUSED on `active`, reason `surchargeIncomplete`, while an amount, a ceiling or a night hour is missing (R207: a name and a ceiling before the validation). A call that changes nothing answers 200 and writes nothing; a change is written to the audit log with the value before and after.
+         * @description ADM4 (CMD-04, R207). Opérations and Admin, the roles that prepare the prices (DR15). It switches approved values on or off, for every new price from that moment; it never changes an amount or a ceiling (`createSettingChange`, approved by Direction). A quote already made keeps its surcharges until it expires (R205), and so does the order made from it (an edit: `editOrder`). `rain` and `demand` apply while they are on; `night` applies while it is on, to an order whose pickup slot starts in the night hours in Africa/Tunis (Helmi, 22 Dec 2026: the pickup slot decides). PROVISIONAL: the cahier names neither who switches nor how, and it is the start of the slot that counts. Switching on is refused with 422 RULE_REFUSED on `active`, reason `surchargeIncomplete`, while an amount, a ceiling or a night hour is missing (R207: a name and a ceiling before the validation), and reason `amountAboveCeiling` when an amount is above its ceiling. A call that changes nothing answers 200 and writes nothing; a change is written to the audit log with the value before and after.
          */
         patch: operations["updateSurcharge"];
         trace?: never;
@@ -8003,7 +8023,7 @@ export interface components {
         };
         DashboardCount: number;
         DashboardCounts: {
-            /** @description Per order, over the orders whose final status event (order event, `subject_type = 'order'`, `to_status` `delivered`, `partially_delivered`, `returned` or `lost`) has `occurred_at` in the period: `part` = delivered + partially_delivered, `whole` = those four. `canceled` is excluded. Customer refusals are to be excluded too: the reason `recipientRefused` exists (0028_dispatch_a.sql:65) but nothing writes it yet, so this stays null until P1c gives the failure reason. */
+            /** @description Per order, over the orders whose final status event (order event, `subject_type = 'order'`, `to_status` `delivered`, `partially_delivered`, `returned` or `lost`) has `occurred_at` in the period: `part` = delivered + partially_delivered, `whole` = those four. `canceled` is excluded. An order whose last parcel delivery failure has the reason `recipientRefused` is left out of both `part` and `whole`. Null only when `whole` is 0. */
             delivery_success: components["schemas"]["DashboardRatio"] | null;
             /** @description Status events with `subject_type = 'parcel'` and `to_status` `delivery_failed` and `occurred_at` in [`period_start`, `period_end`). Each failure counts: a parcel that fails twice counts twice. */
             failed_deliveries: components["schemas"]["DashboardCount"];
@@ -8017,11 +8037,11 @@ export interface components {
             on_time_delivery: components["schemas"]["DashboardRatio"] | null;
             orders_created: components["schemas"]["OrdersCreated"];
         };
-        /** @description Active driver accounts by state. A driver counts as available when on duty and last seen (`driver_devices.last_seen_at`) within the presence window, an admin setting [À FIXER]. `available` and `offline` are null until that setting exists; `on_run` is always computable. */
+        /** @description Active driver accounts by state, with the dispatch's own presence rule: a driver is seen when a phone made a request (`driver_devices.last_seen_at`), or a position arrived, within the presence window (the admin setting `driver_presence_seconds`). A driver on a run counts in `on_run` only. An iPhone driver on duty whose position is lost is in none of the three, since the dispatch cannot give them a mission. `available` and `offline` are null only while that setting is empty; `on_run` is always computable. */
         DashboardDrivers: {
-            /** @description On duty, seen within the presence window and with no accepted or arrived mission. Null until the presence window setting exists. */
+            /** @description On duty, seen within the presence window, not an iPhone with a lost position, and with no accepted or arrived mission. Null while the presence window setting is empty. */
             available: components["schemas"]["DashboardCount"] | null;
-            /** @description Off duty, or not seen within the presence window. Null until the presence window setting exists. */
+            /** @description Off duty, or not seen within the presence window, and not on a run. Null while the presence window setting is empty. */
             offline: components["schemas"]["DashboardCount"] | null;
             /** @description Distinct drivers with a mission in `accepted` or `arrived`, whatever their duty or last-seen state (on_run even if off duty). Always computable, never null. */
             on_run: components["schemas"]["DashboardCount"];
@@ -8246,7 +8266,7 @@ export interface components {
             /** @description What the mission of this order would collect. */
             to_collect_millimes: components["schemas"]["Money"];
         };
-        /** @description All active driver accounts, ranked. Order: `eligible` first, then `free` before `busy`, then the fewest `active_missions`, then the nearest (`distance_m`, null last), then `name`. Automatic dispatch (BO-15) uses the same order. Not paged: the fleet is small and the screen ranks it whole. */
+        /** @description All active driver accounts, ranked. Order: `eligible` first, then those on duty, then those off duty; inside each group `free` before `busy`, then the fewest `active_missions`, then the nearest (`distance_m`, null last), then `name`. Automatic dispatch (BO-15) ranks the eligible drivers in the same order. Not paged: the fleet is small and the screen ranks it whole. */
         DispatchDriverList: {
             items: components["schemas"]["DispatchDriver"][];
         };
@@ -10665,6 +10685,8 @@ export interface components {
             /** @description The COD of the parcels that are not `canceled` (PRO-04): the sum of their `cod_millimes`, the amount to collect from the recipient for the goods, on top of the freight when it is due at delivery. A delivered parcel still counts. 0 when the order has no COD, and 0 once the order is canceled (each parcel keeps its own `cod_millimes`). Never part of `total_millimes` or of GOFAST's revenue (R708). */
             cod_total_millimes: components["schemas"]["Money"];
             created_at: components["schemas"]["UtcTimestamp"];
+            /** @description SUI-02. True while at least one parcel of the order is `delivery_failed`. The API always sends it; it stays out of `required` so that older answers remain valid. */
+            delivery_failed?: boolean;
             /** @description CMD-06: the delivery window the customer chose for a `scheduled` order; null for any other service. Optional until the API sends it (WA3). */
             delivery_slot?: components["schemas"]["TimeWindow"] | null;
             /** @description The délégation of the pickup address, copied from the quote. */
@@ -10689,6 +10711,8 @@ export interface components {
             service: components["schemas"]["ServiceCode"];
             /** @description BO-03. Null for a customer or merchant; for staff, the channel, the driver and the active mission. Detail only (`getOrder`), not in list items. Sent by the API from P2 (#221); until then it is absent, so it is not in `required` yet. */
             staff?: components["schemas"]["OrderStaff"] | null;
+            /** @description BO-03, BO-05, R209. For staff only, in the list (`listOrders`): the driver and why the order waits. Absent for a customer or merchant. */
+            staff_summary?: components["schemas"]["OrderStaffSummary"];
             status: components["schemas"]["OrderStatus"];
             /** @description R204, R207: the surcharges inside the `surcharge` line, by name, as the price was accepted. Their amounts add up to that line. Empty when the order has none, or when it was made without their names: the line then stands alone. Optional until the API sends it (WA3). */
             surcharges?: components["schemas"]["AppliedSurcharges"];
@@ -10697,6 +10721,8 @@ export interface components {
             /** @description R208 (RA9). The new price of a merchant's order after a parcel was weighed above the tolerance: waiting, refused or accepted. Null for a private customer (who is only told, R208), when no price was asked, when the weight was corrected since, and when a price nobody accepted no longer matters (the heavy parcels went back, or the order is over). Only the customer and staff read it. The API always sends it; it stays out of `required` so that older answers remain valid. */
             weight_price?: components["schemas"]["WeightPrice"] | null;
         };
+        /** @description `latePayment` (an overdue invoice or an unpaid return fee), `repeatedRefusals` (recipients refused several of the customer's orders recently), `phoneUnverified` (the customer's phone was not verified before this order), `addressUnpinned` (an address had no map pin), `amountAboveLimit` (the total is above `auto_confirm_max_millimes`), `autoConfirmOff` (that setting is empty) and `priceMissing` (a line of the price has no amount). An order created before this list kept only the first two. */
+        OrderHoldReasons: ("latePayment" | "repeatedRefusals" | "phoneUnverified" | "addressUnpinned" | "amountAboveLimit" | "autoConfirmOff" | "priceMissing")[];
         OrderImport: {
             /** @description RA13 (R504, R505). The fees that may be added later to EACH order of the file, never part of `total_millimes`. P03 shows them before the merchant confirms; every order created by this import keeps these amounts, whatever the settings become. Null only on a report written before the import announced them. */
             announced_fees: components["schemas"]["AnnouncedFees"] | null;
@@ -10759,9 +10785,11 @@ export interface components {
             service: "express" | "standard";
         };
         OrderImportLine: {
+            /** @description PRO-02. A warning, never a refusal: the tracking number of an order of the same company, not canceled and created in the last 24 hours (PROVISIONAL), with the same recipient phone, delivery address text and COD amount; null otherwise, and for a refused line. Sent by the dry run and by the real import. The API always sends it; it stays out of `required` so that older answers remain valid. */
+            already_ordered?: components["schemas"]["TrackingNumber"] | null;
             /** @description The `ville` cell as written (trimmed); null when empty. */
             city: string | null;
-            /** @description Empty unless `refused`. Each error names the column by its English name (`name`, `phone`, `address`, `city`, `content`, `weight_kg`, `cod_tnd`, `landmark`, `instructions`) or `order` when the refusal is about the whole order. Reasons: `required` (empty cell), `invalid` (not a Tunisian phone, a NUL character), `tooLong` (more than 300 characters), `notNumber`, `tooHeavy` (above the maximum weight of the settings), `outOfZone` (no active délégation of that name), and any 422 reason of `createOrder` for the order of the line, and of `createQuote` for its price (for example `codAboveCeiling` on `cod_tnd`, `priceUnavailable` on `order` when the grid has no price for that service and délégation). */
+            /** @description Empty unless `refused`. Each error names the column by its English name (`name`, `phone`, `address`, `city`, `content`, `weight_kg`, `cod_tnd`, `landmark`, `instructions`) or `order` when the refusal is about the whole order. Reasons: `required` (empty cell), `invalid` (not a Tunisian phone, a NUL character), `tooLong` (more than 300 characters), `notNumber`, `tooHeavy` (above the maximum weight of the settings), `outOfZone` (no active délégation of that name), `exampleLine` (column `name`: the example line of the template was left unchanged), and any 422 reason of `createOrder` for the order of the line, and of `createQuote` for its price (for example `codAboveCeiling` on `cod_tnd`, `priceUnavailable` on `order` when the grid has no price for that service and délégation). */
             errors: components["schemas"]["FieldError"][];
             /** @description The line number in the file, the header being line 1, so the merchant finds the line in the spreadsheet. */
             line: number;
@@ -10999,8 +11027,8 @@ export interface components {
             channel: "web" | "phone" | "api";
             /** @description The driver of the active mission. Not null as soon as a mission is `proposed`. Null when there is no active mission. */
             driver: components["schemas"]["OrderStaffDriver"] | null;
-            /** @description Why the system left the order to an agent instead of confirming it (R209, BO-05), as found at the creation of the order: `latePayment` (an overdue invoice or an unpaid return fee) and `repeatedRefusals` (recipients refused several of the customer's orders recently). Empty when there is none. No amount. Only for the roles that confirm an order (DR05: Agent, Opérations, Admin); always empty for the other staff roles. */
-            hold_reasons: ("latePayment" | "repeatedRefusals")[];
+            /** @description Why the system left the order to an agent instead of confirming it (R209, BO-05), as found at the creation of the order. Empty when there is none. No amount. Only for the roles that confirm an order (DR05: Agent, Opérations, Admin); always empty for the other staff roles. */
+            hold_reasons: components["schemas"]["OrderHoldReasons"];
             /** @description CMD-11, BO-10. The recurring order this order was placed by (by itself, or after the customer's yes to a day), with the customer record it belongs to. Null for any other order. The API always sends it; it stays out of `required` so that older answers remain valid. */
             recurring_order?: components["schemas"]["OrderStaffRecurring"] | null;
         };
@@ -11023,6 +11051,12 @@ export interface components {
         OrderStaffRecurring: {
             customer_record_id: components["schemas"]["ResourceId"];
             id: components["schemas"]["ResourceId"];
+        };
+        OrderStaffSummary: {
+            /** @description The driver of the active pickup or delivery mission; null when there is none. */
+            driver_name: string | null;
+            /** @description The same values as `OrderStaff.hold_reasons`, under the same rule of roles; empty unless the order is `received`. */
+            hold_reasons: components["schemas"]["OrderHoldReasons"];
         };
         /**
          * @description States of the order (docs/spec/regles.md, "États d'une commande").
@@ -12540,10 +12574,10 @@ export interface components {
             next_cursor: string | null;
         };
         /**
-         * @description `canceled`: overtaken before the approval, by another role asked for the same person or because the account was disabled.
+         * @description `canceled`: overtaken before the approval, by another role asked for the same person or because the account was disabled. `refused`: management said no (DR34); final.
          * @enum {string}
          */
-        RoleChangeStatus: "pending" | "approved" | "canceled";
+        RoleChangeStatus: "pending" | "approved" | "canceled" | "refused";
         Round: {
             driver: components["schemas"]["RoundDriverRef"] | null;
             /** @description False once the day of the round is over (Africa/Tunis). Every write is then refused with `roundOver`. */
@@ -12768,6 +12802,8 @@ export interface components {
             /** @description The map pin kept with the address, null when none. */
             pin: components["schemas"]["Pin"] | null;
             text: string;
+            /** @description CMD-02. The délégation of the address; null when none is known. The API always sends it; it stays out of `required` so that older answers remain valid. */
+            zone_id?: components["schemas"]["ResourceId"] | null;
         };
         SavedAddressInput: {
             label: string;
@@ -12776,6 +12812,8 @@ export interface components {
             /** @description The map pin (CMD-02). A value replaces the stored pin; null removes it. When omitted, the stored pin is kept only if the address text (`text`, trimmed) is unchanged, otherwise it is removed (R209). On a new row, omitted means none. */
             pin?: components["schemas"]["Pin"] | null;
             text: string;
+            /** @description CMD-02. An active délégation, else 422 `outOfZone` on `zone_id`; null removes it. When omitted, the stored one is kept if the address text (`text`, trimmed) is unchanged, else it is found from the map pin when the API can, else it is null. */
+            zone_id?: components["schemas"]["ResourceId"] | null;
         };
         SavedRecipient: {
             address: string;
@@ -12787,6 +12825,8 @@ export interface components {
             phone: components["schemas"]["PhoneE164"];
             /** @description The map pin kept with the address, null when none. */
             pin: components["schemas"]["Pin"] | null;
+            /** @description CMD-02. The délégation of the address; null when none is known. The API always sends it; it stays out of `required` so that older answers remain valid. */
+            zone_id?: components["schemas"]["ResourceId"] | null;
         };
         SavedRecipientInput: {
             address: string;
@@ -12797,6 +12837,8 @@ export interface components {
             phone: components["schemas"]["PhoneE164"];
             /** @description The map pin (CMD-02). A value replaces the stored pin; null removes it. When omitted, the stored pin is kept only if the address text (`address`, trimmed) is unchanged, otherwise it is removed (R209). On a new row, omitted means none. */
             pin?: components["schemas"]["Pin"] | null;
+            /** @description CMD-02. An active délégation, else 422 `outOfZone` on `zone_id`; null removes it. When omitted, the stored one is kept if the address text (`address`, trimmed) is unchanged, else it is found from the map pin when the API can, else it is null. */
+            zone_id?: components["schemas"]["ResourceId"] | null;
         };
         /** @description Prices, cut-off times, limits and fees are null until GOFAST sets them; the pages then show the placeholder ([PRIX], [HEURE], [LIMITE], [TARIF]). Nothing is invented. */
         ServiceCatalog: {
@@ -19242,6 +19284,7 @@ export interface operations {
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
+            422: components["responses"]["RuleRefused"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -19298,6 +19341,7 @@ export interface operations {
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["RuleRefused"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -19870,6 +19914,7 @@ export interface operations {
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
+            422: components["responses"]["RuleRefused"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -19926,6 +19971,7 @@ export interface operations {
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["RuleRefused"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -20882,8 +20928,10 @@ export interface operations {
                 customer_record_id?: components["schemas"]["ResourceId"];
                 /** @description Staff only. From P2 (#221), a customer who sends it gets 400 VALIDATION_FAILED `staffOnly`. Keeps the orders whose active mission (proposed, accepted or arrived) belongs to this driver. */
                 driver_id?: components["schemas"]["ResourceId"];
-                /** @description First creation date to keep, a UTC date. */
+                /** @description First creation date to keep, an Africa/Tunis day. */
                 from?: string;
+                /** @description SUI-02. `true`, with `status`: also keeps the orders that have a parcel `delivery_failed`, whatever their status (the status list OR a failed parcel). Without `status` it changes nothing. */
+                include_delivery_failed?: "true" | "false";
                 /** @description Staff only. From P2 (#221), a customer who sends it gets 400 VALIDATION_FAILED `staffOnly`. With `true`, keeps the orders whose `eta_at` is past and that are not in a final state (`delivered`, `partially_delivered`, `returned`, `lost`, `canceled`), at the API clock. No threshold is added. An order with a null `eta_at` is never late (GH-272). `false` or absent: no filter. */
                 late?: boolean;
                 /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
@@ -20896,7 +20944,7 @@ export interface operations {
                 service?: components["schemas"]["ServiceCode"][];
                 /** @description Repeatable. Keeps the orders in any of these states. */
                 status?: components["schemas"]["OrderStatus"][];
-                /** @description Last creation date to keep, a UTC date. */
+                /** @description Last creation date to keep, an Africa/Tunis day. */
                 to?: string;
                 /** @description Exact tracking number. */
                 tracking?: components["schemas"]["TrackingNumber"];
@@ -23578,6 +23626,37 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description The change is `approved`. A replay with the same key answers 200 with the same body. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleChange"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDeniedOrSameActor"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    refuseRoleChange: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. 409 STATE_CONFLICT with the field `request` and the reason `answerLost` (#438): the first call with this key wrote something and its answer could not be kept; nothing is done again; read the list or the item before sending with a new key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["RoleChangeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The change is `refused`. A replay with the same key answers 200 with the same body. */
             200: {
                 headers: {
                     [name: string]: unknown;

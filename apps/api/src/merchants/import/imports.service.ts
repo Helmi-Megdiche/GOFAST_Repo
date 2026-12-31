@@ -52,6 +52,16 @@ export type ImportsPort = {
     orderIds: string[],
     pickupStart: string,
   ): Promise<AppliedSurchargeOut[] | null>;
+  /**
+   * PRO-02: for each recipient asked, the tracking number of an order of the company like it (phone, delivery address text, COD), not
+   * canceled and created after `since`; null for none. `except`: the orders of this import.
+   */
+  alreadyOrdered(
+    actor: Actor,
+    recipients: { phone: string; address: string; codMillimes: number }[],
+    since: Date,
+    except: string[],
+  ): Promise<(string | null)[]>;
   /** R504, R505: the later fees kept by an order of an earlier call of this import (`core.orders`); null when there is none. */
   feesOfOrders(actor: Actor, orderIds: string[]): Promise<AnnouncedFees | null>;
   record(
@@ -165,6 +175,8 @@ type Line = {
   out: ImportLineOut;
   /** Set while the line still has its order to create. */
   body?: OrderCreate;
+  /** PRO-02: what the line is compared with for `already_ordered`. */
+  like?: { phone: string; address: string; codMillimes: number };
   /** R504, R505: the fees of the quote `body` is bound to, which its order will keep. */
   fees?: AnnouncedFees;
 };
@@ -303,6 +315,7 @@ export class OrderImportsService {
         order_id: null,
         tracking_number: null,
         errors: [],
+        already_ordered: null,
       };
       const done = earlier.get(row.line);
       if (done) {
@@ -341,11 +354,22 @@ export class OrderImportsService {
           out: { ...out, status: "valid", price_millimes: body.accepted_total_millimes },
           body,
           fees: priced.fees,
+          like: { phone: value.phone, address: value.address, codMillimes: value.codMillimes },
         });
       } catch (error) {
         lines.push({ out: { ...out, errors: lineErrors(error) } });
       }
     }
+
+    // PRO-02: a warning only, read before anything of this file is created.
+    const priced = lines.filter((l) => l.like);
+    const known = await this.d.port.alreadyOrdered(
+      actor,
+      priced.map((l) => l.like!),
+      new Date(at.getTime() - PROVISIONAL.importDuplicateHours * 3_600_000),
+      made,
+    );
+    priced.forEach((l, i) => (l.out = { ...l.out, already_ordered: known[i] ?? null }));
 
     if (!dryRun) {
       const total = lines.reduce((sum, l) => sum + (l.out.price_millimes ?? 0), 0);
@@ -370,6 +394,7 @@ export class OrderImportsService {
             ...line.out,
             status: "refused",
             price_millimes: null,
+            already_ordered: null,
             errors: [{ name: "order", reason: "quoteChanged" }],
           };
           delete line.body;
@@ -389,6 +414,7 @@ export class OrderImportsService {
             ...line.out,
             status: "refused",
             price_millimes: null,
+            already_ordered: null,
             errors: lineErrors(error),
           };
         }

@@ -238,6 +238,10 @@ describe("T08 PRO-02: the good lines pass and every bad line is explained", () =
       "select count(*)::int as n from core.outbox where topic = 'email.orderConfirmation'",
     );
     expect(mail.rows[0].n).toBe(0);
+    const confirmations = await q(
+      "select count(*)::int as n from core.outbox where topic = 'sms.orderCreated'",
+    );
+    expect(confirmations.rows[0].n).toBe(0);
     expect((await read(m, report.id)).json()).toEqual(report);
   });
 
@@ -832,5 +836,67 @@ describe("PRO-02 PRO-03 CMD-02: the pin of the pickup point the file sends from"
   ];
   it.each(NONE)("no pin: %s", async (_, setup) => {
     expect((await run(setup)).map((r) => r.x)).toEqual([null, null]);
+  });
+});
+
+describe("PRO-02: lines already ordered, and the example line of the template", () => {
+  const warned = (r: Res) => r.json().lines.map((l: any) => [l.status, l.already_ordered]);
+
+  it("warns on a line like an order of the last 24 hours (phone, address, COD), in the dry run and the real import", async () => {
+    const m = await merchant();
+    const first = await send(m, csvOf(GOOD_COD));
+    expect(warned(first)).toEqual([["created", null]]);
+    const tracking = first.json().lines[0].tracking_number as string;
+    const again = csvOf(
+      GOOD_COD,
+      GOOD_COD.replace("12,345", "12,346"), // another COD
+      GOOD_COD.replace("2 Rue Test", "22 Rue Test"), // another address
+      GOOD_COD.replace("999 102", "999 107"), // another phone
+    );
+    const dry = await send(m, again, { dry_run: "true" });
+    expect(warned(dry)).toEqual([
+      ["valid", tracking],
+      ["valid", null],
+      ["valid", null],
+      ["valid", null],
+    ]);
+    expect((await read(m, dry.json().id)).json()).toEqual(dry.json());
+    // a warning only: the order is created
+    expect(warned(await send(m, csvOf(GOOD_COD)))).toEqual([["created", tracking]]);
+    // another company's orders are not seen
+    expect(warned(await send(await merchant(), csvOf(GOOD_COD), { dry_run: "true" }))).toEqual([
+      ["valid", null],
+    ]);
+  });
+
+  it("an older or a canceled order does not warn", async () => {
+    const m = await merchant();
+    const sent = await send(m, csvOf(GOOD, GOOD_COD));
+    const [old, canceled] = sent.json().lines.map((l: any) => l.order_id as string);
+    await q("set session_replication_role = replica");
+    await q("update core.orders set created_at = now() - interval '25 hours' where id = $1", [old]);
+    await q("set session_replication_role = origin");
+    await q(
+      "update core.orders set status = 'canceled', canceled_at = now(), cancel_fee = 'none' where id = $1",
+      [canceled],
+    );
+    expect(warned(await send(m, csvOf(GOOD, GOOD_COD), { dry_run: "true" }))).toEqual([
+      ["valid", null],
+      ["valid", null],
+    ]);
+  });
+
+  it("refuses the example line of the template left as it is", async () => {
+    const m = await merchant();
+    const res = await send(
+      m,
+      csvOf("EXEMPLE - à supprimer;+216 20 000 000;1 Rue de l'Exemple;alpha;Vêtements;1,5;0;;"),
+      { dry_run: "true" },
+    );
+    expect(res.json().lines[0]).toMatchObject({
+      status: "refused",
+      errors: [{ name: "name", reason: "exampleLine" }],
+      already_ordered: null,
+    });
   });
 });

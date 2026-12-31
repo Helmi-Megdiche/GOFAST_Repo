@@ -573,7 +573,13 @@ export type BookResult<T> =
   | { status: "notFound" }
   | { status: "forbidden" };
 /** `pin` (CMD-02): a value replaces it, null removes it; omitted, it stays only with the same text. */
-export type AddressInput = { label: string; text: string; landmark: string; pin?: Pin | null };
+export type AddressInput = {
+  label: string;
+  text: string;
+  landmark: string;
+  pin?: Pin | null;
+  zoneId?: string | null;
+};
 /** `locale` is sent only when given: the stored language stays otherwise. */
 export type RecipientInput = {
   name: string;
@@ -582,6 +588,7 @@ export type RecipientInput = {
   landmark: string;
   locale?: Locale;
   pin?: Pin | null;
+  zoneId?: string | null;
 };
 
 export interface AddressBookPort {

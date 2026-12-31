@@ -283,7 +283,12 @@ function Found({ token, initial, onDead }: { token: string; initial: View; onDea
       <RecipientRatingCard token={token} link={link} onLink={setLink} />
 
       {ended ? (
-        <Button as={Link} href="/contact" variant="secondary">
+        <Button
+          as={Link}
+          // FE-06: the form opens as a claim on this parcel. The number only, never the link's token.
+          href={{ pathname: "/contact", query: { type: "reclamation", n: link.trackingNumber } }}
+          variant="secondary"
+        >
           {t("report")}
         </Button>
       ) : null}
@@ -312,14 +317,18 @@ function Found({ token, initial, onDead }: { token: string; initial: View; onDea
             <Card tone="orange" className="flex flex-col gap-1">
               <p className="text-sm">{t("code")}</p>
               {codes.map((c) => (
-                <p
-                  key={c.position}
-                  className="text-code text-h4 font-bold [&>[data-testid]]:tracking-[0.2em]"
-                >
-                  {codes.length > 1
-                    ? t.rich("codeParcel", { n: () => <span dir="ltr">{c.position}</span> })
-                    : null}{" "}
-                  <span dir="ltr" data-testid="delivery-code">
+                <p key={c.position} className="flex flex-col">
+                  {codes.length > 1 ? (
+                    <span className="text-sm whitespace-nowrap">
+                      {t.rich("codeParcel", { n: () => <span dir="ltr">{c.position}</span> })}
+                    </span>
+                  ) : null}
+                  {/* Only the code is large and monospace: never the words, Arabic ones above all. */}
+                  <span
+                    dir="ltr"
+                    data-testid="delivery-code"
+                    className="self-start text-code text-h4 font-bold tracking-[0.2em]"
+                  >
                     {c.deliveryCode}
                   </span>
                 </p>

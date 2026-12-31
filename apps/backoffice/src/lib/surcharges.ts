@@ -35,11 +35,13 @@ export const isComplete = (s: Surcharge): boolean =>
   surchargeValues(s).every((v) => v.value !== null);
 
 /** A key of `backoffice.pricing.surcharges.errors`. */
-export type SurchargeRefusal = "incomplete" | "forbidden" | "invalid";
+export type SurchargeRefusal = "incomplete" | "amountAboveCeiling" | "forbidden" | "invalid";
 
 export function surchargeRefusalOf(status: number, body: unknown): SurchargeRefusal | null {
   const error = (body as { error?: { fields?: { reason?: string }[] } } | undefined)?.error;
   if ((error?.fields ?? []).some((f) => f.reason === "surchargeIncomplete")) return "incomplete";
+  if ((error?.fields ?? []).some((f) => f.reason === "amountAboveCeiling"))
+    return "amountAboveCeiling";
   if (status === 403) return "forbidden";
   return status === 400 || status === 422 ? "invalid" : null;
 }

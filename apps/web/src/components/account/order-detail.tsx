@@ -250,6 +250,10 @@ function Found({
                 </p>
               ) : null,
             )}
+            {/* R503: the merchant has nothing to decide, so say who does. */}
+            {merchant && failed.length > 0 ? (
+              <p className="text-sm">{t("recipientChooses")}</p>
+            ) : null}
             <p className="text-sm text-muted sm:hidden">{summary}</p>
           </OrderHero>
           {order.lossReported ? <Alert tone="warning">{t("lossReported")}</Alert> : null}

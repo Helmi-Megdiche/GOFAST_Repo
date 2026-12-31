@@ -114,7 +114,7 @@ const utcDate = (year: number, month: number, day: number) =>
 const PERIOD_DAYS = 30;
 
 export type Period = {
-  /** `from` and `to` of GET /v1/orders: UTC days, both included. */
+  /** `from` and `to` of GET /v1/orders: Tunis days, both included. */
   from: string;
   to: string;
   /** The API's days are wider than the period: this says which rows belong to it. */
@@ -188,6 +188,8 @@ export function buildOrdersPage(
     if (query.filter === "all") return true;
     // The flag, not the source's word for it (RV-32): a lost server filter shows no other order.
     if (query.filter === "deliveryFailed") return row.deliveryFailed === true;
+    // SUI-02: a failed delivery is one of the "échecs", whatever the order's state says.
+    if (query.filter === "failed" && row.deliveryFailed) return true;
     return states[query.filter].includes(row.status);
   };
   const matching = all.filter(

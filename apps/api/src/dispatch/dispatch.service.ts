@@ -4,6 +4,7 @@ import {
   checkLossValidation,
   checkOrderMove,
   checkOrderSlots,
+  isStorableTimestamp,
   checkParcelMove,
   checkUnassign,
   exceedsWeightTolerance,
@@ -289,6 +290,15 @@ export const assignDecision =
     };
   };
 
+/** R505: why the domain's rule refused a new pickup window, for the back office to say. */
+function pickupRefusal(slot: { start_at: string; end_at: string }, at: number) {
+  const start = Date.parse(slot.start_at);
+  const end = Date.parse(slot.end_at);
+  if (!isStorableTimestamp(slot.start_at) || !isStorableTimestamp(slot.end_at) || end <= start)
+    return "slotEndBeforeStart";
+  return end <= at ? "slotPast" : "slotAfterDelivery";
+}
+
 /** The staff moves of the incidents (26a). Every rule is the domain's; this class orders the checks and maps the refusals. */
 export class DispatchService {
   private readonly now: () => Date;
@@ -433,7 +443,9 @@ export class DispatchService {
         if (wrong.some((w) => w.name === "service.slot"))
           throw new ApiError("RULE_REFUSED", [{ name: "service.slot", reason: "slotInvalid" }]);
         if (wrong.some((w) => w.name === "sender.slot"))
-          throw new ApiError("RULE_REFUSED", [{ name: "slot", reason: "slotInvalid" }]);
+          throw new ApiError("RULE_REFUSED", [
+            { name: "slot", reason: pickupRefusal(body.slot, this.now().getTime()) },
+          ]);
         return {
           kind: "reschedule",
           from: f.orderStatus,

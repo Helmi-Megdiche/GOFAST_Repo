@@ -18,6 +18,7 @@ import { useSession } from "@/lib/data/use-session";
 import { checkingStep } from "@/lib/order/confirmation-step";
 import { placedHere } from "@/lib/order/placed-here";
 import { StepBusy } from "./busy";
+import { StepHeading } from "./step-heading";
 import { useAppChrome } from "./step-chrome";
 
 type Result = { status: "error" } | { status: "ready"; order: OrderConfirmation | null };
@@ -33,6 +34,7 @@ type Result = { status: "error" } | { status: "ready"; order: OrderConfirmation 
 export function Confirmation({ heading }: { heading: ReactNode }) {
   const t = useTranslations("order.confirmation");
   const tError = useTranslations("orders.detail");
+  const tCanceled = useTranslations("orders.cancel");
   const locale = useLocale();
   const app = useAppChrome();
   const params = useSearchParams();
@@ -88,6 +90,14 @@ export function Confirmation({ heading }: { heading: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown]);
 
+  // The tab's title follows: "… | brand", its first part changes, as on the code page.
+  const canceledTitle = tCanceled("canceled.title");
+  const isCanceled =
+    stored?.result.status === "ready" && stored.result.order?.status === "canceled";
+  useEffect(() => {
+    if (isCanceled) document.title = document.title.replace(/^[^|]*/, `${canceledTitle} `);
+  }, [isCanceled, canceledTitle]);
+
   if (guestPlaced) return <GuestPlaced heading={heading} code={code} />;
 
   // A new read of the same account and number keeps the order it shows until the answer arrives.
@@ -127,6 +137,25 @@ export function Confirmation({ heading }: { heading: ReactNode }) {
   }
 
   const { pickup, slipHref, cancelOffer } = order;
+  if (order.status === "canceled") {
+    // Nothing is placed any more: no tick, no tracking, no slip (also after a reload).
+    return (
+      <Frame app={app !== null}>
+        <div className="flex flex-col gap-2">
+          <StepHeading>{tCanceled("canceled.title")}</StepHeading>
+          <OrderNumber code={order.code} />
+        </div>
+        <CanceledNotice cancel={order.cancel} titled={false} />
+        {app ? (
+          <HomeButton />
+        ) : (
+          <Button as={Link} href="/commander" size="lg">
+            {t("newOrder")}
+          </Button>
+        )}
+      </Frame>
+    );
+  }
   const checking = checkingStep(order.status);
   return (
     <Frame app={app !== null}>
@@ -168,9 +197,7 @@ export function Confirmation({ heading }: { heading: ReactNode }) {
         </div>
       )}
       {/* CMD-08: the same cancel as on C03, for the signed-in sender. */}
-      {cancelOffer === null ? null : order.status === "canceled" ? (
-        <CanceledNotice cancel={order.cancel} />
-      ) : (
+      {cancelOffer === null ? null : (
         <CancelPlacedOrder
           code={order.code}
           offer={cancelOffer}
@@ -220,7 +247,6 @@ function AppActions({ code, slip }: { code: string; slip: string | null }) {
 
 /** The check mark, the title and the order number. */
 function Placed({ heading, code }: { heading: ReactNode; code: string }) {
-  const t = useTranslations("order.confirmation");
   return (
     <>
       <span className="flex size-16 motion-safe:animate-pop items-center justify-center rounded-full bg-success-light text-success">
@@ -228,17 +254,24 @@ function Placed({ heading, code }: { heading: ReactNode; code: string }) {
       </span>
       <div className="flex flex-col gap-2">
         {heading}
-        <p className="text-lead">
-          {t.rich("number", {
-            code: () => (
-              <Ltr mono className="font-semibold text-ink">
-                {code}
-              </Ltr>
-            ),
-          })}
-        </p>
+        <OrderNumber code={code} />
       </div>
     </>
+  );
+}
+
+function OrderNumber({ code }: { code: string }) {
+  const t = useTranslations("order.confirmation");
+  return (
+    <p className="text-lead">
+      {t.rich("number", {
+        code: () => (
+          <Ltr mono className="font-semibold text-ink">
+            {code}
+          </Ltr>
+        ),
+      })}
+    </p>
   );
 }
 

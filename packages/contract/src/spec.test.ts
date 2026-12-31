@@ -272,6 +272,7 @@ describe("operations", () => {
       "approvePromoCode",
       "approveSettingChange",
       "approveRoleChange",
+      "refuseRoleChange",
     ]);
   });
 
@@ -4092,7 +4093,7 @@ describe("BO-01 dashboard (26d)", () => {
   it("what cannot be computed yet is nullable and says why", () => {
     const counts = (n: string) => props("DashboardCounts")[n];
     expect(nullable(counts("delivery_success"))).toBe(true);
-    expect(String(counts("delivery_success")?.description)).toMatch(/P1c/);
+    expect(String(counts("delivery_success")?.description)).toMatch(/Null only when `whole` is 0/);
     // "Late" follows GOFAST's promises (Helmi, 15 Dec, dashboard card A): late is always computable, on_time_delivery is null only with no delivery.
     expect(nullable(counts("late"))).toBe(false);
     expect(counts("late")).toMatchObject({ $ref: "#/components/schemas/DashboardCount" });
@@ -4411,10 +4412,21 @@ describe("GH-221 staff orders: list, detail and phone order (BO-03, BO-04, DR04,
 
   it("R209 BO-05: staff read why the system left an order to an agent; no amount", () => {
     const reasons = (schemas.OrderStaff as Json).properties as Record<string, Json>;
-    expect(reasons.hold_reasons).toMatchObject({
+    expect(reasons.hold_reasons).toMatchObject({ "x-cahier": "addition" });
+    expect(schemas.OrderHoldReasons).toMatchObject({
       type: "array",
-      items: { type: "string", enum: ["latePayment", "repeatedRefusals"] },
-      "x-cahier": "addition",
+      items: {
+        type: "string",
+        enum: [
+          "latePayment",
+          "repeatedRefusals",
+          "phoneUnverified",
+          "addressUnpinned",
+          "amountAboveLimit",
+          "autoConfirmOff",
+          "priceMissing",
+        ],
+      },
     });
     expect(String(reasons.hold_reasons?.description)).toMatch(/R209/);
   });

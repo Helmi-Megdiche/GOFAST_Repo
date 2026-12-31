@@ -308,3 +308,14 @@ describe("CMD-02: the map pin on the wire", () => {
     });
   });
 });
+
+describe("CMD-02: the délégation of a saved address", () => {
+  const input = { label: "Bureau", text: "12 Avenue Habib Bourguiba", landmark: "" };
+
+  it("is sent as zone_id and read back as zoneId", async () => {
+    const { calls, book } = setup(() => json(201, address({ zone_id: "zone-1" })));
+    const result = await book.createAddress(SESSION, { ...input, zoneId: "zone-1" });
+    expect(JSON.parse(calls[0]!.body)).toEqual({ ...input, zone_id: "zone-1" });
+    expect(result).toMatchObject({ status: "ok", value: { zoneId: "zone-1" } });
+  });
+});

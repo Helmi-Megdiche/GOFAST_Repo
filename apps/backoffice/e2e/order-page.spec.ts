@@ -152,6 +152,13 @@ test("BO10 A03 at 1440 the states stand beside the title and the buttons hold on
   expect((await box(orange(page))).y).toBe(first.y);
 });
 
+test("BO10 A03 in Arabic a Latin address and name keep their own order", async ({ page }) => {
+  await open(page, ORDER_A, "agent");
+  await page.goto(`/ar/commandes/${ORDER_A.id}`);
+  await expect(page.locator("main bdi", { hasText: ORDER_A.sender.address! })).toBeVisible();
+  await expect(page.locator("main bdi", { hasText: ORDER_A.sender.name! }).first()).toBeVisible();
+});
+
 test("BO10 failed pickup: a new window, in the dialog of A09", async ({ page }) => {
   await open(page, ORDER_MAY_HAVE_FEE);
   await expect(orange(page)).toHaveText(["Nouvelle fenêtre"]);
@@ -178,6 +185,10 @@ test("BO10 nothing waits, or a role that may not: no orange; the slip and the ca
     "href",
     `tel:${ORDER_A.sender.phone}`,
   );
+  await page.unroute("**/v1/**");
+  await open(page, { ...ORDER_A, address_unconfirmed: true });
+  await expect(page.getByRole("list", { name: "Avancement de la commande" })).toBeVisible();
+  await expect(page.getByText(/n'a pas de repère sur la carte/)).toHaveCount(0);
   await page.unroute("**/v1/**");
   await open(page, ORDER_RECEIVED, "logistics");
   await expect(orange(page)).toHaveCount(0);

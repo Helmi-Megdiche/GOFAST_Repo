@@ -142,6 +142,7 @@ test("DR33: manage sends only what changed, and access is removed after a second
   dialog = await manage("Sana G.");
   await dialog.getByRole("button", { name: "Retirer l'accès" }).click();
   expect(patches()).toEqual([{ role: "logistics" }]);
+  await expect(dialog).toContainText("Sana G. ne pourra plus se connecter");
   await dialog.getByRole("button", { name: "Confirmer le retrait" }).click();
   await expect(page.getByText("Accès retiré.")).toBeVisible();
   expect(patches().at(-1)).toEqual({ active: false });
@@ -281,6 +282,19 @@ test("DR34 CC3: management approves after a confirmation, a retry keeps the key"
   expect(keys[0]).toBe(keys[1]);
 });
 
+test("DR34: management refuses a role request after a confirmation", async ({ page }) => {
+  const users = usersApi();
+  const api = await fakeApi(page, { me: me("management"), handlers: [users.handler] });
+  await page.goto("/fr/utilisateurs");
+  await page.getByRole("button", { name: "Refuser le rôle de Hana T." }).click();
+  const dialog = page.getByRole("dialog", { name: "Refuser le rôle" });
+  await dialog.getByRole("button", { name: "Refuser le rôle" }).click();
+  await expect(page.getByText("Demande refusée.")).toBeVisible();
+  const sent = api.calls.filter((c) => c.path.endsWith("/refuse"));
+  expect(sent).toHaveLength(1);
+  expect(sent[0]!.headers["idempotency-key"]).toBeTruthy();
+});
+
 test("DR34 CC3: the requester and the person get the reason, not a button", async ({ page }) => {
   const users = usersApi();
   users.state.changes = [
@@ -321,6 +335,16 @@ for (const locale of LOCALES)
       await expect(page.locator('tr[data-right="DR36"]')).toBeVisible();
       await checkPage(page, locale);
     });
+
+test("BO-01 the e-mail label of a card at 360 px in Arabic stays in one piece", async ({
+  page,
+}) => {
+  await page.setViewportSize(VIEWPORTS[1]);
+  await open(page, "admin", "/ar/utilisateurs");
+  const label = page.locator("tbody tr").first().getByText("البريد الإلكتروني");
+  await expect(label).toBeVisible();
+  expect(await label.evaluate((e) => getComputedStyle(e).wordBreak)).toBe("normal");
+});
 
 for (const [locale, invite, manage, approve] of [
   [LOCALES[0], "Inviter", "Gérer Sana G.", "Valider le rôle de Hana T."],

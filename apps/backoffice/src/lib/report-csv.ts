@@ -1,4 +1,5 @@
 import { csvFile } from "@fastgo/domain";
+import { FILE_PREFIX } from "./file-name";
 
 // BO-17 T31: the frame of the CSV files of A29. One tidy row per line, each starting with the period of the report.
 
@@ -14,4 +15,4 @@ export function tidyCsv(report: Period, headers: string[], lines: string[][]): s
 }
 
 export const csvFileName = (kind: string, { from, to }: Period): string =>
-  `gofast-rapport-${kind}-${from}-${to}.csv`;
+  `${FILE_PREFIX}-rapport-${kind}-${from}-${to}.csv`;

@@ -114,7 +114,9 @@ describe("initialForm", () => {
       instructions: "",
       smsLocale: "",
     });
-    expect(f.weights).toEqual(["2.5", "0.5"]);
+    expect(f.weights).toEqual(["2,5", "0,5"]);
+    expect(initialForm(ORDER, "ar").weights).toEqual(["2,5", "0,5"]);
+    expect(initialForm(ORDER, "en").weights).toEqual(["2.5", "0.5"]);
     expect(f.parcelType).toBe("small");
     expect(f.fragile).toBe(true);
     expect(f.packaging).toBe("");

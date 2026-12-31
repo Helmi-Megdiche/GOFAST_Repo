@@ -331,7 +331,7 @@ test("R101 RV-33: removing oneself signs out even when DELETE /v1/sessions fails
   api.plan("DELETE /v1/sessions", { status: 500, body: err(500) });
   await openTeam(page);
   await main(page).getByRole("button", { name: "Retirer Nour Hamdi" }).click();
-  await dialog(page).getByRole("button", { name: "Oui, retirer" }).click();
+  await dialog(page).getByRole("button", { name: "Oui, me retirer" }).click();
   await expect(page).toHaveURL(/\/fr\/connexion/);
   expect(api.calls("DELETE", "/v1/sessions")).toHaveLength(1);
   await expect.poll(() => page.evaluate(() => localStorage.getItem("fg.mock.session"))).toBeNull();
@@ -385,7 +385,7 @@ test("EX12: role change and removal; the last admin is refused inline", async ({
     status: 409,
     body: err(409, [{ name: "role", reason: "lastAdmin" }]),
   });
-  await dialog(page).getByRole("button", { name: "Oui, retirer" }).click();
+  await dialog(page).getByRole("button", { name: "Oui, me retirer" }).click();
   await expect(main(page).getByText("doit garder au moins un administrateur")).toBeVisible();
   await expect(row(page, "Nour Hamdi")).toBeVisible();
 

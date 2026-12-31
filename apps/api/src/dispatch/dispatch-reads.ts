@@ -289,6 +289,9 @@ export class DispatchReads {
           ),
         )
       ).rows as Row[];
+      // Assignable first, then on duty, then off duty; a stable sort keeps the definer's rank inside each group.
+      const group = (r: Row) => (r.eligible ? 0 : r.on_duty ? 1 : 2);
+      rows.sort((a, b) => group(a) - group(b));
       return {
         items: rows.map((r) => ({
           driver_id: r.driver_id as string,

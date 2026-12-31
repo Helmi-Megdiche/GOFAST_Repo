@@ -13,7 +13,7 @@ import type { OrderStatus, ParcelStatus } from "./states";
  */
 export type PublicTracking = {
   status: OrderStatus;
-  /** null until a delivery time is known (a new order): the page shows [HEURE]. */
+  /** null until a delivery time is known (a new order): the page says it in words. */
   etaUtc: string | null;
   /** The order's own events, oldest first. */
   history: { status: OrderStatus; atUtc: string }[];

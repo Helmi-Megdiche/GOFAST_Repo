@@ -31,7 +31,7 @@ native-speaker review before release (CLAUDE.md).
 | `account.home.owed` | المبلغ المتبقي للسداد في حسابك. | Montant restant à régler sur votre compte. | [ ] |
 | `account.home.seeAll` | عرض الكل | Tout voir | [ ] |
 | `account.home.seeDetail` | عرض التفاصيل | Voir le détail | [ ] |
-| `account.home.seeDetailOf` | عرض تفاصيل الطلب {code} | Voir le détail de la commande {code} | [ ] |
+| `account.home.seeDetailOf` | عرض التفاصيل للطلب {code} | Voir le détail de la commande {code} | [ ] |
 | `account.home.seeInvoices` | عرض فواتيري | Voir mes factures | [ ] |
 | `account.home.settled` | لا مبالغ مستحقة عليك. | Vous êtes à jour. | [ ] |
 | `account.home.slots.frequentRecipients` | المستلمون المتكررون | Destinataires fréquents | [ ] |
@@ -422,6 +422,7 @@ native-speaker review before release (CLAUDE.md).
 | `apiPdf.title.creditNote` | إشعار دائن | Avoir | [ ] |
 | `apiPdf.title.invoice` | فاتورة | Facture | [ ] |
 | `apiPdf.title.receipt` | وصل خلاص | Reçu de paiement | [ ] |
+| `apiPdf.totals.creditNote` | إشعار دائن {number} بتاريخ {date} | Avoir {number} du {date} | [ ] |
 | `apiPdf.totals.credited` | مبلغ الإشعار (باحتساب الأداءات) | Montant de l'avoir (TTC) | [ ] |
 | `apiPdf.totals.due` | المبلغ المتبقي | Reste à régler | [ ] |
 | `apiPdf.totals.paid` | المبلغ المدفوع | Total réglé | [ ] |
@@ -450,6 +451,7 @@ native-speaker review before release (CLAUDE.md).
 | `apiSms.departure` | __BRAND_SHORT__: السائق في الطريق إليك مع الطرد {tracking_number}. | __BRAND_SHORT__ : le livreur est en route avec votre colis {tracking_number}. | [ ] |
 | `apiSms.invoiceReminderDueToday` | __BRAND_SHORT__: يحلّ أجل الفاتورة {number} اليوم. المبلغ المتبقي للدفع: {amount}. | __BRAND_SHORT__ : la facture {number} arrive à échéance aujourd'hui. Reste à payer : {amount}. | [ ] |
 | `apiSms.invoiceReminderOverdue` | __BRAND_SHORT__: حلّ أجل الفاتورة {number} منذ {date}. المبلغ المتبقي للدفع: {amount}. | __BRAND_SHORT__ : la facture {number} est échue depuis le {date}. Reste à payer : {amount}. | [ ] |
+| `apiSms.orderCreated` | __BRAND_SHORT__: تم تسجيل طلبك {tracking_number}. تابعه: {link} | __BRAND_SHORT__ : commande {tracking_number} enregistrée. Suivez-la : {link} | [ ] |
 | `apiSms.phoneOrderCode` | __BRAND_SHORT__: رمزك هو {code}، صالح لمدة {minutes} دقائق. أعطه فقط لوكيل __BRAND_SHORT__ الذي يسجل طلبك على الهاتف. | __BRAND_SHORT__ : votre code est {code}, valable {minutes} minutes. Donnez-le seulement à l'agent __BRAND_SHORT__ qui prend votre commande au téléphone. | [ ] |
 | `apiSms.recurring.notPlaced` | __BRAND_SHORT__: تعذّر تسجيل طلبك المتكرر ليوم {date}. التفاصيل: {url} | __BRAND_SHORT__ : votre commande récurrente du {date} n'a pas pu être passée. Voir : {url} | [ ] |
 | `apiSms.recurring.priceChanged` | __BRAND_SHORT__: تغيّر سعر أو رسوم طلبك المتكرر ليوم {date}. لن يتم تسجيل أي طلب دون موافقتك: {url} | __BRAND_SHORT__ : le prix ou les frais de votre commande récurrente du {date} ont changé. Aucune commande n'est passée sans votre accord : {url} | [ ] |
@@ -531,6 +533,7 @@ native-speaker review before release (CLAUDE.md).
 | `auth.signUp.billingAddress` | عنوان الفوترة (اختياري) | Adresse de facturation (facultatif) | [ ] |
 | `auth.signUp.companyRefused` | رُفض المعرّف الجبائي أو عنوان الفوترة، فلم يُنشأ الحساب. أعيدوا التسجيل. هذان الحقلان اختياريان، ويمكنكم ملؤهما لاحقًا في صفحة مؤسستكم. | Le matricule fiscal ou l'adresse de facturation a été refusé : le compte n'est pas créé. Recommencez l'inscription. Ces deux champs sont facultatifs, vous pourrez les remplir plus tard sur la page de votre entreprise. | [ ] |
 | `auth.signUp.created` | تم إنشاء الحساب. | Compte créé. | [ ] |
+| `auth.signUp.createdTitle` | تم إنشاء الحساب | Compte créé | [ ] |
 | `auth.signUp.email` | البريد الإلكتروني (اختياري) | E-mail (facultatif) | [ ] |
 | `auth.signUp.emailLater` | تم إنشاء الحساب. لم تتم إضافة بريدك الإلكتروني بعد: يمكنك تأكيده لاحقًا برمز يُرسل إلى هذا العنوان. | Compte créé. Votre e-mail n'est pas encore ajouté : vous pourrez le confirmer plus tard, avec un code envoyé à cette adresse. | [ ] |
 | `auth.signUp.emailLaterConfirm` | تأكيد بريدي الإلكتروني | Confirmer mon e-mail | [ ] |
@@ -798,6 +801,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.alerts.title` | التنبيهات | Alertes | [ ] |
 | `backoffice.alerts.today` | اليوم | Aujourd'hui | [ ] |
 | `backoffice.alerts.yesterday` | أمس | Hier | [ ] |
+| `backoffice.audit.actions.account_app_created` | إنشاء حساب في التطبيق | Compte créé dans l'application | [ ] |
 | `backoffice.audit.actions.account_claimLight` | استرجاع حساب مبسّط | Reprise d'un compte léger | [ ] |
 | `backoffice.audit.actions.account_closed` | إغلاق حساب | Fermeture de compte | [ ] |
 | `backoffice.audit.actions.account_createLight` | إنشاء حساب مبسّط | Création d'un compte léger | [ ] |
@@ -836,6 +840,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.codPayoutPrepared` | إعداد تحويل أموال الدفع عند الاستلام | Reversement COD préparé | [ ] |
 | `backoffice.audit.actions.codPayoutTransferred` | تنفيذ تحويل أموال الدفع عند الاستلام | Reversement COD viré | [ ] |
 | `backoffice.audit.actions.contact_created` | استلام رسالة اتصال | Message de contact reçu | [ ] |
+| `backoffice.audit.actions.contact_fileRefused` | رُفض ملف رسالة اتصال | Fichier d'un message de contact refusé | [ ] |
 | `backoffice.audit.actions.customerLookup` | بحث عن حريف | Recherche d'un client | [ ] |
 | `backoffice.audit.actions.customer_created` | إنشاء عميل | Client créé | [ ] |
 | `backoffice.audit.actions.customer_member_account_closed` | إغلاق حساب عضو سابق | Compte d'un ancien membre fermé | [ ] |
@@ -895,6 +900,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.recurringRoundUpdated` | تعديل جولة متكررة | Tournée récurrente modifiée | [ ] |
 | `backoffice.audit.actions.refundEntered` | تسجيل استرجاع مبلغ | Saisie d'un remboursement | [ ] |
 | `backoffice.audit.actions.roleChange_approved` | المصادقة على تغيير الدور | Changement de rôle validé | [ ] |
+| `backoffice.audit.actions.roleChange_refused` | رفض تغيير الدور | Changement de rôle refusé | [ ] |
 | `backoffice.audit.actions.roundAssigned` | إسناد جولة إلى سائق | Tournée donnée à un livreur | [ ] |
 | `backoffice.audit.actions.roundCanceled` | حذف جولة | Tournée supprimée | [ ] |
 | `backoffice.audit.actions.roundCreated` | إنشاء جولة | Tournée créée | [ ] |
@@ -903,6 +909,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.settingChangeRefused` | رُفض تغيير إعداد | Changement de paramètre refusé | [ ] |
 | `backoffice.audit.actions.settingChangeRequested` | طلب تغيير إعداد | Changement de paramètre demandé | [ ] |
 | `backoffice.audit.actions.settingChangeWithdrawn` | سُحب طلب تغيير إعداد | Changement de paramètre retiré | [ ] |
+| `backoffice.audit.actions.signin_app` | تسجيل الدخول في التطبيق | Connexion dans l'application | [ ] |
 | `backoffice.audit.actions.signin_google` | دخول عبر Google | Connexion avec Google | [ ] |
 | `backoffice.audit.actions.signin_limited` | حجب الدخول (محاولات كثيرة) | Connexion bloquée (trop d'essais) | [ ] |
 | `backoffice.audit.actions.staffFile_changed` | تعديل ملف موظف | Dossier RH modifié | [ ] |
@@ -947,6 +954,10 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.vehicle_changed` | تعديل مركبة | Véhicule modifié | [ ] |
 | `backoffice.audit.actions.vehicle_created` | إضافة مركبة | Véhicule ajouté | [ ] |
 | `backoffice.audit.actions.weeklyControlChecked` | تمت المراقبة الأسبوعية | Contrôle hebdomadaire effectué | [ ] |
+| `backoffice.audit.actions.weightPriceAccepted` | قبول السعر الجديد بعد الوزن | Nouveau prix après pesée accepté | [ ] |
+| `backoffice.audit.actions.weightPriceAsked` | طلب سعر جديد بعد الوزن | Nouveau prix demandé après pesée | [ ] |
+| `backoffice.audit.actions.weightPriceLowered` | تخفيض السعر بعد الوزن | Prix baissé après pesée | [ ] |
+| `backoffice.audit.actions.weightPriceRefused` | رفض السعر الجديد بعد الوزن | Nouveau prix après pesée refusé | [ ] |
 | `backoffice.audit.actions.zone_create` | إنشاء منطقة | Zone créée | [ ] |
 | `backoffice.audit.actions.zone_update` | تعديل منطقة | Zone modifiée | [ ] |
 | `backoffice.audit.altered` | تم العبث بها | Altérée | [ ] |
@@ -1142,6 +1153,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.no` | لا | Non | [ ] |
 | `backoffice.audit.noChange` | لا توجد قيمة مسجلة | Pas de valeur enregistrée | [ ] |
 | `backoffice.audit.none` | لا شيء | Aucun | [ ] |
+| `backoffice.audit.points` | {count, plural, one {نقطة واحدة} two {نقطتان} few {# نقاط} many {# نقطة} other {# نقطة}} | {count, plural, one {# point} other {# points}} | [ ] |
 | `backoffice.audit.rejected` | هذه المرشحات غير مقبولة. | Ces filtres ne sont pas acceptés. | [ ] |
 | `backoffice.audit.retry` | أعد المحاولة | Réessayer | [ ] |
 | `backoffice.audit.roles.driver` | سائق | Livreur | [ ] |
@@ -1564,6 +1576,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.campaigns.state.ended` | انتهت | Terminée | [ ] |
 | `backoffice.campaigns.state.scheduled` | مبرمجة | Programmée | [ ] |
 | `backoffice.campaigns.state.sending` | جارٍ الإرسال | Envoi en cours | [ ] |
+| `backoffice.campaigns.state.startsFrom` | ينطلق ابتداءً من الساعة {hour} | Partira à partir de {hour} h | [ ] |
 | `backoffice.campaigns.state.stopped` | موقوفة | Arrêtée | [ ] |
 | `backoffice.campaigns.stop` | إيقاف | Arrêter | [ ] |
 | `backoffice.campaigns.stopConfirm` | إيقاف الحملة | Arrêter la campagne | [ ] |
@@ -1759,8 +1772,12 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.claims.contact.name` | الاسم | Nom | [ ] |
 | `backoffice.claims.contact.none` | لا يوجد | Aucun | [ ] |
 | `backoffice.claims.contact.phone` | الهاتف | Téléphone | [ ] |
+| `backoffice.claims.contact.request` | الطلب | Demande | [ ] |
 | `backoffice.claims.contact.title` | طلب اتصال | Demande de contact | [ ] |
 | `backoffice.claims.contact.tracking` | رمز التتبع | Code de suivi | [ ] |
+| `backoffice.claims.contact.types.claim` | شكوى | Réclamation | [ ] |
+| `backoffice.claims.contact.types.question` | سؤال | Question | [ ] |
+| `backoffice.claims.contact.types.quote` | عرض سعر | Devis | [ ] |
 | `backoffice.claims.contact.unscanned` | يفحص مضاد الفيروسات هذا الملف عند فتحه لأول مرة. | L'antivirus vérifie ce fichier à la première ouverture. | [ ] |
 | `backoffice.claims.contactCategory` | طلب اتصال | Demande de contact | [ ] |
 | `backoffice.claims.credit.amount` | المبلغ المقترح (دينار) | Montant proposé (TND) | [ ] |
@@ -2254,6 +2271,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dashboard.counts.failedPickups` | عمليات جمع فاشلة | Collectes ratées | [ ] |
 | `backoffice.dashboard.counts.late` | متأخرة | En retard | [ ] |
 | `backoffice.dashboard.counts.lateDetail` | من أصل <n>{count}</n> قيد التنفيذ | Sur <n>{count}</n> en cours | [ ] |
+| `backoffice.dashboard.counts.noDelivery` | لا يوجد توصيل منتهٍ | Aucune livraison terminée | [ ] |
 | `backoffice.dashboard.counts.onTime` | في الأجل الموعود | Dans le délai promis | [ ] |
 | `backoffice.dashboard.counts.percent` | <n>{percent} %</n> | <n>{percent} %</n> | [ ] |
 | `backoffice.dashboard.counts.ratio` | <n>{part}</n> من <n>{whole}</n> | <n>{part}</n> sur <n>{whole}</n> | [ ] |
@@ -4205,7 +4223,10 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.actions.rescheduleDialog.keep` | رجوع | Retour | [ ] |
 | `backoffice.orders.actions.rescheduleDialog.reason` | السبب (اختياري، داخلي) | Motif (facultatif, interne) | [ ] |
 | `backoffice.orders.actions.rescheduleDialog.reasonHint` | لا يظهر للعميل ولا للمستلم. | Jamais montré au client ni au destinataire. | [ ] |
+| `backoffice.orders.actions.rescheduleDialog.slotAfterDelivery` | سيبدأ الاستلام بعد انتهاء فترة التوصيل. اختر فترة أبكر. | La collecte commencerait après la fin du créneau de livraison. Choisissez une fenêtre plus tôt. | [ ] |
+| `backoffice.orders.actions.rescheduleDialog.slotEndBeforeStart` | يجب أن تكون النهاية بعد البداية. | La fin doit être après le début. | [ ] |
 | `backoffice.orders.actions.rescheduleDialog.slotInvalid` | رفض الخادم هذه النافذة. اختر نافذة أخرى. | Le serveur refuse cette fenêtre. Choisissez-en une autre. | [ ] |
+| `backoffice.orders.actions.rescheduleDialog.slotPast` | انتهت هذه الفترة. اختر تاريخًا وساعات قادمة. | Cette fenêtre est déjà passée. Choisissez une date et des heures à venir. | [ ] |
 | `backoffice.orders.actions.rescheduleDialog.start` | بداية النافذة | Début de la fenêtre | [ ] |
 | `backoffice.orders.actions.rescheduleDialog.submit` | تحديد هذه النافذة | Donner cette fenêtre | [ ] |
 | `backoffice.orders.actions.rescheduleDialog.text` | يعود الطلب إلى حالة «مؤكد» بهذه النافذة للاستلام ويرجع إلى قائمة التوزيع. | La commande repasse à « Confirmée » avec cette fenêtre de collecte et retourne dans la file du dispatch. | [ ] |
@@ -4249,7 +4270,12 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.detail.freightPayers.recipient` | المستلم | Le destinataire | [ ] |
 | `backoffice.orders.detail.freightPayers.sender` | المرسل | L'expéditeur | [ ] |
 | `backoffice.orders.detail.history` | السجل | Historique | [ ] |
+| `backoffice.orders.detail.holdReasons.addressUnpinned` | كان أحد العنوانين دون علامة على الخريطة عند الطلب: تحقّق قبل التأكيد. | Une adresse n'avait pas de repère sur la carte à la commande : vérifiez avant de confirmer. | [ ] |
+| `backoffice.orders.detail.holdReasons.amountAboveLimit` | المجموع يتجاوز المبلغ الذي يؤكَّد آليًا: تحقّق قبل التأكيد. | Le total dépasse le montant confirmé automatiquement : vérifiez avant de confirmer. | [ ] |
+| `backoffice.orders.detail.holdReasons.autoConfirmOff` | التأكيد الآلي غير مفعّل: يؤكّد أحد الأعوان. | La confirmation automatique n'est pas activée : un agent confirme. | [ ] |
 | `backoffice.orders.detail.holdReasons.latePayment` | على هذا العميل دفعة متأخرة: تحقّق قبل التأكيد. | Ce client a un paiement en retard : vérifiez avant de confirmer. | [ ] |
+| `backoffice.orders.detail.holdReasons.phoneUnverified` | لم يكن هاتف العميل مؤكَّدًا عند الطلب: تحقّق قبل التأكيد. | Le téléphone du client n'était pas vérifié à la commande : vérifiez avant de confirmer. | [ ] |
+| `backoffice.orders.detail.holdReasons.priceMissing` | أحد سطور السعر دون مبلغ: تحقّق قبل التأكيد. | Une ligne du prix n'a pas de montant : vérifiez avant de confirmer. | [ ] |
 | `backoffice.orders.detail.holdReasons.repeatedRefusals` | رُفضت مؤخرًا طلبات لهذا العميل عند التسليم: تحقّق قبل التأكيد. | Des commandes de ce client ont été refusées à la livraison récemment : vérifiez avant de confirmer. | [ ] |
 | `backoffice.orders.detail.labels` | الملصقات | Étiquettes | [ ] |
 | `backoffice.orders.detail.lineNotConfirmed` | قيد التأكيد | À confirmer | [ ] |
@@ -4397,6 +4423,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.list.columns.cod` | عند الاستلام | Contre-remb. | [ ] |
 | `backoffice.orders.list.columns.code` | الرقم | Numéro | [ ] |
 | `backoffice.orders.list.columns.created` | تاريخ الإنشاء | Créée le | [ ] |
+| `backoffice.orders.list.columns.delay` | الأجل | Délai | [ ] |
+| `backoffice.orders.list.columns.driver` | السائق | Livreur | [ ] |
 | `backoffice.orders.list.columns.offer` | العرض | Offre | [ ] |
 | `backoffice.orders.list.columns.payment` | الدفع | Règlement | [ ] |
 | `backoffice.orders.list.columns.route` | المسار | Trajet | [ ] |
@@ -4407,6 +4435,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.list.datesFrom` | منذ <date></date> | Depuis le <date></date> | [ ] |
 | `backoffice.orders.list.datesRange` | <from></from> – <to></to> | <from></from> – <to></to> | [ ] |
 | `backoffice.orders.list.datesTo` | إلى <date></date> | Jusqu'au <date></date> | [ ] |
+| `backoffice.orders.list.delay.late` | متأخرة <time></time> | −<time></time> | [ ] |
+| `backoffice.orders.list.delay.left` | بقي <time></time> | <time></time> restantes | [ ] |
+| `backoffice.orders.list.duration` | {hours, plural, =0 {<n>{minutes}</n> دق} other {<n>{hours}</n> س <n>{mm}</n>}} | {hours, plural, =0 {<n>{minutes}</n> min} other {<n>{hours}</n> h <n>{mm}</n>}} | [ ] |
 | `backoffice.orders.list.empty` | لا يوجد أي طلب يطابق هذه المعايير. | Aucune commande ne correspond à ces filtres. | [ ] |
 | `backoffice.orders.list.error` | تعذّر تحميل الطلبات. | Impossible de charger les commandes. | [ ] |
 | `backoffice.orders.list.export.busy` | جارٍ التصدير… | Export en cours… | [ ] |
@@ -4579,6 +4610,17 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.toConfirm.open` | عرض | Voir | [ ] |
 | `backoffice.orders.toConfirm.openLabel` | عرض الطلب {code} | Voir la commande {code} | [ ] |
 | `backoffice.orders.toConfirm.order` | الأحدث أولاً. | Les plus récentes d'abord. | [ ] |
+| `backoffice.orders.toConfirm.reasons.addressUnpinned` | عنوان دون علامة على الخريطة | Adresse sans repère | [ ] |
+| `backoffice.orders.toConfirm.reasons.amountAboveLimit` | مبلغ مرتفع | Montant élevé | [ ] |
+| `backoffice.orders.toConfirm.reasons.autoConfirmOff` | التأكيد الآلي معطّل | Confirmation automatique désactivée | [ ] |
+| `backoffice.orders.toConfirm.reasons.latePayment` | دفعة متأخرة | Paiement en retard | [ ] |
+| `backoffice.orders.toConfirm.reasons.phoneUnverified` | هاتف غير مؤكَّد | Téléphone non vérifié | [ ] |
+| `backoffice.orders.toConfirm.reasons.priceMissing` | السعر غير مكتمل | Prix incomplet | [ ] |
+| `backoffice.orders.toConfirm.reasons.repeatedRefusals` | حالات رفض حديثة | Refus récents | [ ] |
+| `backoffice.orders.toConfirm.refuse` | رفض | Refuser | [ ] |
+| `backoffice.orders.toConfirm.refuseLabel` | رفض الطلب {code} | Refuser la commande {code} | [ ] |
+| `backoffice.orders.toConfirm.waiting` | الانتظار | Attente | [ ] |
+| `backoffice.orders.toConfirm.why` | سبب وجوده هنا | Pourquoi ici | [ ] |
 | `backoffice.parcels.action.arrived` | وصل إلى المستودع | Arrivé au dépôt | [ ] |
 | `backoffice.parcels.action.assigned` | التوصيل جار مع <name></name> | Livraison en cours avec <name></name> | [ ] |
 | `backoffice.parcels.action.busy` | جار الإرسال… | Envoi… | [ ] |
@@ -5223,6 +5265,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.pricing.surcharges.doneOn` | تم تفعيل الزيادة. | Majoration activée. | [ ] |
 | `backoffice.pricing.surcharges.end` | نهاية الليل | Fin de la nuit | [ ] |
 | `backoffice.pricing.surcharges.error` | تعذّر تحميل الزيادات. | Impossible de charger les majorations. | [ ] |
+| `backoffice.pricing.surcharges.errors.amountAboveCeiling` | المبلغ يتجاوز السقف. اطلب تغييرًا أولًا. | Le montant dépasse le plafond. Demandez d'abord un changement. | [ ] |
 | `backoffice.pricing.surcharges.errors.forbidden` | دورك لا يسمح بهذا الإجراء. | Votre rôle n'a pas le droit d'effectuer cette action. | [ ] |
 | `backoffice.pricing.surcharges.errors.incomplete` | توجد قيمة ناقصة: لا يمكن تفعيل الزيادة. | Une valeur manque : la majoration ne peut pas être activée. | [ ] |
 | `backoffice.pricing.surcharges.errors.invalid` | المعلومات المرسلة غير صالحة. | Les informations envoyées ne sont pas valides. | [ ] |
@@ -5904,6 +5947,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.settings.cutoffsNote` | آخر ساعة للطلب، تظهر على الموقع. بالنسبة إلى العرض المجدول، في اليوم السابق للتسليم. يبقى الطلب المتأخر مقبولاً. | Dernière heure pour commander, affichée sur le site. Pour l'offre Programmée, la veille de la livraison. Une commande plus tardive reste acceptée. | [ ] |
 | `backoffice.settings.deliveryNote` | تحتفظ الطلبات السابقة بالقيم القديمة. | Les commandes déjà passées gardent les anciennes valeurs. | [ ] |
 | `backoffice.settings.error` | تعذّر تحميل الإعدادات. | Impossible de charger les paramètres. | [ ] |
+| `backoffice.settings.errors.amountAboveCeiling` | سيتجاوز المبلغ سقفه. | Le montant dépasserait son plafond. | [ ] |
 | `backoffice.settings.errors.busy` | الطلب لا يزال قيد المعالجة. أعد المحاولة بعد لحظات. | La demande est encore en cours. Réessayez dans un instant. | [ ] |
 | `backoffice.settings.errors.forbidden` | دورك لا يسمح بهذا الإجراء. | Votre rôle n'a pas le droit d'effectuer cette action. | [ ] |
 | `backoffice.settings.errors.invalid` | هذه القيمة غير مقبولة. | Cette valeur n'est pas acceptée. | [ ] |
@@ -5942,8 +5986,10 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.settings.request.addressRequired` | أدخل العنوان باللغات الثلاث. | Saisissez l'adresse dans les trois langues. | [ ] |
 | `backoffice.settings.request.addressTooLong` | يتجاوز هذا العنوان 300 حرف. | Cette adresse dépasse 300 caractères. | [ ] |
 | `backoffice.settings.request.already` | يوجد طلب بانتظار الموافقة: <value></value>. | Une demande attend déjà la validation : <value></value>. | [ ] |
+| `backoffice.settings.request.amountAboveCeiling` | لا يمكن أن يتجاوز المبلغ السقف المعمول به. | Le montant ne peut pas dépasser le plafond en vigueur. | [ ] |
 | `backoffice.settings.request.bounds` | بين <min></min> و<max></max>. | Entre <min></min> et <max></max>. | [ ] |
 | `backoffice.settings.request.cancel` | إلغاء | Annuler | [ ] |
+| `backoffice.settings.request.ceilingBelowAmount` | لا يمكن أن يكون السقف أقل من المبلغ المعمول به. | Le plafond ne peut pas être inférieur au montant en vigueur. | [ ] |
 | `backoffice.settings.request.company` | الشركة | Société | [ ] |
 | `backoffice.settings.request.current` | القيمة الحالية | Valeur actuelle | [ ] |
 | `backoffice.settings.request.disable` | إيقاف هذه القاعدة | Désactiver cette règle | [ ] |
@@ -6182,7 +6228,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.users.edit.pending` | طلب قيد الانتظار: {role} | Demande en attente : {role} | [ ] |
 | `backoffice.users.edit.remove` | سحب الوصول | Retirer l'accès | [ ] |
 | `backoffice.users.edit.removeConfirm` | تأكيد السحب | Confirmer le retrait | [ ] |
-| `backoffice.users.edit.removeText` | لن يتمكن {name} من الدخول وستُغلق جلساته. | {name} ne pourra plus se connecter et ses sessions seront fermées. | [ ] |
+| `backoffice.users.edit.removeText` | لن يتمكن <name></name> من الدخول وستُغلق جلساته. | <name></name> ne pourra plus se connecter et ses sessions seront fermées. | [ ] |
 | `backoffice.users.edit.removed` | تم سحب الوصول. | Accès retiré. | [ ] |
 | `backoffice.users.edit.requestCanceled` | تم إلغاء الطلب. لم يتغير الدور. | Demande annulée. Le rôle ne change pas. | [ ] |
 | `backoffice.users.edit.requestGone` | تغير الحساب في هذه الأثناء. أغلق هذه النافذة لإعادة قراءة دوره. | Le compte a changé entre-temps. Fermez cette fenêtre pour relire son rôle. | [ ] |
@@ -6293,11 +6339,18 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.users.requests.opens` | يفتح الوصول | Ouvre l'accès | [ ] |
 | `backoffice.users.requests.opensText` | تفتح المصادقة أيضًا الوصول إلى هذا الحساب. | La validation ouvre aussi l'accès à ce compte. | [ ] |
 | `backoffice.users.requests.own` | طلبك: يصادق عليه شخص آخر. | Votre demande : une autre personne la valide. | [ ] |
+| `backoffice.users.requests.refuse` | رفض | Refuser | [ ] |
+| `backoffice.users.requests.refuseConfirm` | رفض الدور | Refuser le rôle | [ ] |
+| `backoffice.users.requests.refuseOf` | رفض دور {name} | Refuser le rôle de {name} | [ ] |
+| `backoffice.users.requests.refuseText` | لا يتغيّر الحساب. يُغلق الطلب. | Le compte ne change pas. La demande est close. | [ ] |
+| `backoffice.users.requests.refuseTitle` | رفض الدور | Refuser le rôle | [ ] |
+| `backoffice.users.requests.refused` | رُفض الطلب. | Demande refusée. | [ ] |
 | `backoffice.users.requests.self` | هذا الطلب يخصك: يصادق عليه شخص آخر. | Cette demande vous concerne : une autre personne la valide. | [ ] |
 | `backoffice.users.requests.sending` | جارٍ الإرسال… | Envoi… | [ ] |
 | `backoffice.users.requests.state.approved` | مصادق عليه | Validée | [ ] |
 | `backoffice.users.requests.state.canceled` | ملغى | Annulée | [ ] |
 | `backoffice.users.requests.state.pending` | في الانتظار | En attente | [ ] |
+| `backoffice.users.requests.state.refused` | مرفوض | Refusée | [ ] |
 | `backoffice.users.requests.text` | يصبح الدور ساريًا فور المصادقة. | Le rôle compte dès la validation. | [ ] |
 | `backoffice.users.requests.title` | المصادقة على الدور | Valider le rôle | [ ] |
 | `backoffice.users.requests.unknown` | الاسم غير متوفر | Nom non disponible | [ ] |
@@ -6305,6 +6358,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.users.requests.views.approved` | المصادق عليها | Validées | [ ] |
 | `backoffice.users.requests.views.canceled` | الملغاة | Annulées | [ ] |
 | `backoffice.users.requests.views.pending` | في الانتظار | En attente | [ ] |
+| `backoffice.users.requests.views.refused` | المرفوضة | Refusées | [ ] |
 | `backoffice.users.requests.viewsLabel` | تصفية الطلبات | Filtrer les demandes | [ ] |
 | `backoffice.users.resend` | إعادة الإرسال | Relancer | [ ] |
 | `backoffice.users.resendOf` | إعادة إرسال الدعوة إلى {name} | Relancer l'invitation de {name} | [ ] |
@@ -8084,8 +8138,8 @@ native-speaker review before release (CLAUDE.md).
 | `merchantHome.error.balance` | تعذّر تحميل الرصيد المستحق. | Impossible de charger l'encours. | [ ] |
 | `merchantHome.error.figures` | تعذّر تحميل أرقامك. | Impossible de charger vos chiffres. | [ ] |
 | `merchantHome.error.retry` | إعادة المحاولة | Réessayer | [ ] |
-| `merchantHome.failedAlert` | {count, plural, one {طرد واحد ينتظر قرارًا.} two {طردان ينتظران قرارًا.} few {# طرود تنتظر قرارًا.} many {# طردًا ينتظر قرارًا.} other {# طرد ينتظر قرارًا.}} | {count, plural, one {# colis attend une décision.} other {# colis attendent une décision.}} | [ ] |
-| `merchantHome.failedDetail` | تعذّر التسليم: محاولة جديدة أو إرجاع. | Livraisons ratées : nouvelle tentative ou retour. | [ ] |
+| `merchantHome.failedAlert` | {count, plural, one {محاولة تسليم فاشلة واحدة.} two {محاولتا تسليم فاشلتان.} few {# محاولات تسليم فاشلة.} many {# محاولة تسليم فاشلة.} other {# محاولة تسليم فاشلة.}} | {count, plural, one {# livraison ratée.} other {# livraisons ratées.}} | [ ] |
+| `merchantHome.failedDetail` | إذا بقيت محاولة، يختار المستلم موعدًا جديدًا من رابطه. وإلا، أو إن لم يردّ، يبدأ الإرجاع. | S'il reste un essai, le destinataire choisit un nouveau créneau depuis son lien. Sinon, ou sans réponse, le retour commence. | [ ] |
 | `merchantHome.importAction` | استيراد | Importer | [ ] |
 | `merchantHome.inProgress` | طرود جارية | Colis en cours | [ ] |
 | `merchantHome.loading` | جارٍ تحميل أرقامك… | Chargement de vos chiffres… | [ ] |
@@ -8104,6 +8158,8 @@ native-speaker review before release (CLAUDE.md).
 | `merchantImport.accountBlocked.creditLimitReached` | تم بلوغ الرصيد المسموح به. | L'encours autorisé est atteint. | [ ] |
 | `merchantImport.accountBlocked.invoiceOverdue` | توجد فاتورة متأخرة: الدفع على الحساب معلّق. | Une facture est en retard : le paiement sur compte est suspendu. | [ ] |
 | `merchantImport.address` | عنوان الاستلام | Adresse d'enlèvement | [ ] |
+| `merchantImport.alreadyOrdered` | {count, plural, one {سطر واحد يشبه طلبًا أُنشئ منذ أقل من 24 ساعة.} two {سطران يشبهان طلبين أُنشئا منذ أقل من 24 ساعة.} few {# أسطر تشبه طلبات أُنشئت منذ أقل من 24 ساعة.} many {# سطرًا يشبه طلبات أُنشئت منذ أقل من 24 ساعة.} other {# سطر يشبه طلبات أُنشئت منذ أقل من 24 ساعة.}} | {count, plural, one {# ligne ressemble à une commande créée depuis moins de 24 h.} other {# lignes ressemblent à des commandes créées depuis moins de 24 h.}} | [ ] |
+| `merchantImport.alreadyOrderedLine` | السطر <n></n> (<name></name>): الطلب <code></code> | Ligne <n></n> (<name></name>) : commande <code></code> | [ ] |
 | `merchantImport.another` | استيراد ملف آخر | Importer un autre fichier | [ ] |
 | `merchantImport.changeFile` | تغيير الملف | Changer de fichier | [ ] |
 | `merchantImport.choose` | اختيار ملف | Choisir un fichier | [ ] |
@@ -8188,6 +8244,7 @@ native-speaker review before release (CLAUDE.md).
 | `merchantImport.reason.contractRequired` | يلزم عقد معتمد | contrat validé nécessaire | [ ] |
 | `merchantImport.reason.creditLimitExceeded` | يتجاوز الرصيد المسموح به | dépasse l'encours autorisé | [ ] |
 | `merchantImport.reason.dailyLimit` | بلغت الحد الأقصى للطلبات خلال 24 ساعة | limite de commandes en 24 heures atteinte | [ ] |
+| `merchantImport.reason.exampleLine` | سطر المثال: احذفه. | Ligne d'exemple : supprimez-la. | [ ] |
 | `merchantImport.reason.invalid` | قيمة غير صالحة | valeur non valide | [ ] |
 | `merchantImport.reason.invoiceOverdue` | فاتورة متأخرة: الدفع على الحساب معلّق | facture en retard : paiement sur compte suspendu | [ ] |
 | `merchantImport.reason.notNumber` | ليست عددًا (3 أرقام عشرية على الأكثر) | ce n'est pas un nombre (3 décimales au maximum) | [ ] |
@@ -8413,7 +8470,7 @@ native-speaker review before release (CLAUDE.md).
 | `meta.pages.merchants.title` | عرض التجار \| __BRAND__ | Offre commerçants \| __BRAND__ | [ ] |
 | `meta.pages.notice.description` | البيانات القانونية الخاصة بـ __BRAND__. | Mentions légales d'__BRAND__. | [ ] |
 | `meta.pages.notice.title` | البيانات القانونية \| __BRAND__ | Mentions légales \| __BRAND__ | [ ] |
-| `meta.pages.order.description` | الطلب عبر الإنترنت قريبًا. | La commande en ligne arrive bientôt. | [ ] |
+| `meta.pages.order.description` | اطلب توصيل وثيقة أو طرد عبر الإنترنت. | Commandez la livraison d'un document ou d'un colis en ligne. | [ ] |
 | `meta.pages.order.title` | اطلب الآن \| __BRAND__ | Commander \| __BRAND__ | [ ] |
 | `meta.pages.orderCode.description` | أدخل الرمز الذي وصلك برسالة نصية لتأكيد الطلب. | Saisissez le code reçu par SMS pour valider la commande. | [ ] |
 | `meta.pages.orderCode.title` | الطلب: رمز التحقق \| __BRAND__ | Commander : code de vérification \| __BRAND__ | [ ] |
@@ -8489,9 +8546,9 @@ native-speaker review before release (CLAUDE.md).
 | `meta.pages.services.title` | الخدمات والأسعار \| __BRAND__ | Services et tarifs \| __BRAND__ | [ ] |
 | `meta.pages.shopify.description` | طلبات Shopify الخاصة بك توصّلها __BRAND__. | Vos commandes Shopify livrées par __BRAND__. | [ ] |
 | `meta.pages.shopify.title` | تطبيق Shopify \| __BRAND__ | Application Shopify \| __BRAND__ | [ ] |
-| `meta.pages.signIn.description` | تسجيل الدخول إلى حسابك قريبًا. | La connexion à votre compte arrive bientôt. | [ ] |
+| `meta.pages.signIn.description` | سجّل الدخول إلى حسابك في __BRAND__. | Connectez-vous à votre compte __BRAND__. | [ ] |
 | `meta.pages.signIn.title` | تسجيل الدخول \| __BRAND__ | Connexion \| __BRAND__ | [ ] |
-| `meta.pages.signUp.description` | إنشاء الحساب قريبًا. | La création de compte arrive bientôt. | [ ] |
+| `meta.pages.signUp.description` | أنشئ حسابك في __BRAND__. | Créez votre compte __BRAND__. | [ ] |
 | `meta.pages.signUp.title` | إنشاء حساب \| __BRAND__ | Créer un compte \| __BRAND__ | [ ] |
 | `meta.pages.tracking.description` | أدخل رقم تتبع __BRAND__ لمعرفة حالة الطرد ووقت الوصول المقدّر. | Saisissez votre numéro de suivi __BRAND__ pour voir le statut et l'heure d'arrivée estimée. | [ ] |
 | `meta.pages.tracking.title` | تتبع طرد \| __BRAND__ | Suivre un colis \| __BRAND__ | [ ] |
@@ -8583,6 +8640,7 @@ native-speaker review before release (CLAUDE.md).
 | `order.address.unknown` | لم نتعرّف على العنوان. اختر اقتراحًا أو ضع علامة. | Adresse non reconnue. Choisissez une suggestion ou placez un repère. | [ ] |
 | `order.code.accountExists.googleText` | سجّل الدخول بكلمة المرور ثم تحقق من بريدك الإلكتروني في ملفك الشخصي. بعد ذلك يمكنك استخدام Google. | Connectez-vous avec votre mot de passe, puis vérifiez votre e-mail dans votre profil. Vous pourrez ensuite utiliser Google. | [ ] |
 | `order.code.accountExists.signIn` | تسجيل الدخول | Se connecter | [ ] |
+| `order.code.accountExists.signInText` | سجّل الدخول. | Connectez-vous. | [ ] |
 | `order.code.accountExists.text` | سجّل الدخول لإتمام الطلب. مسودتك محفوظة. | Connectez-vous pour terminer la commande. Votre brouillon est gardé. | [ ] |
 | `order.code.accountExists.title` | لهذا الرقم حساب بالفعل. | Ce numéro a déjà un compte. | [ ] |
 | `order.confirmation.guest.password` | اختيار كلمة مرور | Choisir un mot de passe | [ ] |
@@ -8727,7 +8785,7 @@ native-speaker review before release (CLAUDE.md).
 | `order.review.lost.text` | لا نعرف إن وصل الطلب. أعد المحاولة: لن يُنشأ مرتين. | Nous ne savons pas si la commande est arrivée. Réessayez : elle ne sera pas créée deux fois. | [ ] |
 | `order.review.lost.title` | انقطع الاتصال. | La connexion a été coupée. | [ ] |
 | `order.review.parcel` | الطرد | Colis | [ ] |
-| `order.review.parcelSummary` | {type, select, document {{count, plural, one {مظروف واحد} two {مظروفان} few {# مظاريف} many {# مظروفًا} other {# مظروف}}} small {{count, plural, one {طرد صغير واحد} two {طردان صغيران} few {# طرود صغيرة} many {# طردًا صغيرًا} other {# طرد صغير}}} medium {{count, plural, one {طرد متوسط واحد} two {طردان متوسطان} few {# طرود متوسطة} many {# طردًا متوسطًا} other {# طرد متوسط}}} large {{count, plural, one {طرد كبير واحد} two {طردان كبيران} few {# طرود كبيرة} many {# طردًا كبيرًا} other {# طرد كبير}}} other {{count, plural, one {طرد واحد} two {طردان} few {# طرود} many {# طردًا} other {# طرد}}}}، <w>{weight} كغ</w>{packaging, select, yes {، تغليف __BRAND__} other {}}{fragile, select, yes {، هش} other {}} | {type, select, document {{count, plural, one {# pli} other {# plis}}} small {{count, plural, one {# petit colis} other {# petits colis}}} medium {{count, plural, one {# colis moyen} other {# colis moyens}}} large {{count, plural, one {# colis volumineux} other {# colis volumineux}}} other {{count, plural, one {# colis} other {# colis}}}}, <w>{weight} kg</w>{packaging, select, yes {, emballage __BRAND__} other {}}{fragile, select, yes {, fragile} other {}} | [ ] |
+| `order.review.parcelSummary` | {type, select, document {{count, plural, one {مظروف واحد} two {مظروفان} few {# مظاريف} many {# مظروفًا} other {# مظروف}}} small {{count, plural, one {طرد صغير واحد} two {طردان صغيران} few {# طرود صغيرة} many {# طردًا صغيرًا} other {# طرد صغير}}} medium {{count, plural, one {طرد متوسط واحد} two {طردان متوسطان} few {# طرود متوسطة} many {# طردًا متوسطًا} other {# طرد متوسط}}} large {{count, plural, one {طرد كبير واحد} two {طردان كبيران} few {# طرود كبيرة} many {# طردًا كبيرًا} other {# طرد كبير}}} other {{count, plural, one {طرد واحد} two {طردان} few {# طرود} many {# طردًا} other {# طرد}}}}، <w>{weight}</w> كغ{packaging, select, yes {، تغليف __BRAND__} other {}}{fragile, select, yes {، هش} other {}} | {type, select, document {{count, plural, one {# pli} other {# plis}}} small {{count, plural, one {# petit colis} other {# petits colis}}} medium {{count, plural, one {# colis moyen} other {# colis moyens}}} large {{count, plural, one {# colis volumineux} other {# colis volumineux}}} other {{count, plural, one {# colis} other {# colis}}}}, <w>{weight} kg</w>{packaging, select, yes {, emballage __BRAND__} other {}}{fragile, select, yes {, fragile} other {}} | [ ] |
 | `order.review.paymentLegend` | كيف تدفع؟ | Comment réglez-vous ? | [ ] |
 | `order.review.payments.account.text` | فاتورة شهرية، للتجار المتعاقدين. | Facture mensuelle, commerçants sous contrat. | [ ] |
 | `order.review.payments.account.title` | حساب العميل | Compte client | [ ] |
@@ -8868,6 +8926,7 @@ native-speaker review before release (CLAUDE.md).
 | `orders.detail.proofPhoto` | تم التسليم مع صورة | Remise avec photo | [ ] |
 | `orders.detail.proofSignaturePhoto` | تم التسليم مع توقيع وصورة | Remise avec signature et photo | [ ] |
 | `orders.detail.proofsFailed` | تعذّر تحميل إثبات التسليم. | Impossible de charger la preuve de remise. | [ ] |
+| `orders.detail.recipientChooses` | إذا بقيت محاولة، يختار المستلم موعدًا جديدًا من رابطه. وإلا، أو إن لم يردّ، يبدأ الإرجاع. | S'il reste un essai, le destinataire choisit un nouveau créneau depuis son lien. Sinon, ou sans réponse, le retour commence. | [ ] |
 | `orders.detail.report` | الإبلاغ عن مشكلة | Signaler un problème | [ ] |
 | `orders.detail.route` | المسار | Trajet | [ ] |
 | `orders.detail.signature` | التوقيع | Signature | [ ] |
@@ -8935,19 +8994,21 @@ native-speaker review before release (CLAUDE.md).
 | `orders.list.loading` | جارٍ تحميل طلباتك… | Chargement de vos commandes… | [ ] |
 | `orders.list.monthLabel` | الشهر | Mois | [ ] |
 | `orders.list.next` | الصفحة التالية | Page suivante | [ ] |
-| `orders.list.noFailedDelivery` | لا توجد تسليمات متعذّرة تنتظر قرارًا. | Aucune livraison ratée n'attend de décision. | [ ] |
+| `orders.list.noFailedDelivery` | لا توجد محاولات تسليم فاشلة حاليًا. | Aucune livraison ratée en cours. | [ ] |
 | `orders.list.noResults` | لا يوجد طلب يطابق بحثك. | Aucune commande ne correspond à votre recherche. | [ ] |
+| `orders.list.noneHere` | لا توجد طلبات هنا. | Aucune commande ici. | [ ] |
 | `orders.list.order` | اطلب توصيلة | Commander | [ ] |
 | `orders.list.page` | الصفحة {page} من {pages} | Page {page} sur {pages} | [ ] |
 | `orders.list.pagination` | صفحات الطلبات | Pages des commandes | [ ] |
 | `orders.list.previous` | الصفحة السابقة | Page précédente | [ ] |
 | `orders.list.searchLabel` | الرقم أو المستلم | Numéro ou destinataire | [ ] |
+| `orders.list.searchPlaceholder` | الرقم أو الاسم | N° ou nom | [ ] |
 | `orders.list.searchSubmit` | بحث | Rechercher | [ ] |
 | `orders.list.title` | طلباتي | Mes commandes | [ ] |
 | `orders.list.track` | تتبّع | Suivre | [ ] |
 | `orders.list.trackOf` | تتبّع الطلب {code} | Suivre la commande {code} | [ ] |
 | `orders.list.view` | التفاصيل | Détail | [ ] |
-| `orders.list.viewOf` | تفاصيل الطلب {code} | Détail de la commande {code} | [ ] |
+| `orders.list.viewOf` | التفاصيل الخاصة بالطلب {code} | Détail de la commande {code} | [ ] |
 | `orders.status.assigned` | تم الإسناد | Attribuée | [ ] |
 | `orders.status.canceled` | ملغى | Annulée | [ ] |
 | `orders.status.confirmed` | مؤكَّد | Confirmée | [ ] |
@@ -8957,7 +9018,7 @@ native-speaker review before release (CLAUDE.md).
 | `orders.status.partially_delivered` | تم التسليم جزئيًا | Livrée en partie | [ ] |
 | `orders.status.picked_up` | تم التكفّل به | Prise en charge | [ ] |
 | `orders.status.pickup_failed` | تعذّر الاستلام | Collecte ratée | [ ] |
-| `orders.status.received` | تم الاستلام | Reçue | [ ] |
+| `orders.status.received` | تم تسجيل الطلب | Reçue | [ ] |
 | `orders.status.returned` | تمت الإعادة | Rendue | [ ] |
 | `parcelLabels.cap` | {max} طلبًا كحد أقصى في كل عملية طباعة. | {max} commandes au maximum par impression. | [ ] |
 | `parcelLabels.changed` | تغيّرت القائمة. تم تحديثها: تحقق من اختيارك. | La liste a changé. Elle a été mise à jour : vérifiez votre sélection. | [ ] |
@@ -9576,6 +9637,9 @@ native-speaker review before release (CLAUDE.md).
 | `team.remove` | إزالة | Retirer | [ ] |
 | `team.removeDialog.confirm` | نعم، أزِل | Oui, retirer | [ ] |
 | `team.removeDialog.keep` | لا، أبقِ | Non, garder | [ ] |
+| `team.removeDialog.selfConfirm` | نعم، أزلني | Oui, me retirer | [ ] |
+| `team.removeDialog.selfText` | هذا حسابك. سيتم تسجيل خروجك فورًا ولن تتمكن من تسجيل الدخول لهذه الشركة إلى أن يدعوك مسؤول آخر من جديد. | C'est vous. Vous serez déconnecté tout de suite et vous ne pourrez plus vous connecter pour cette entreprise tant qu'un autre administrateur ne vous aura pas invité à nouveau. | [ ] |
+| `team.removeDialog.selfTitle` | هل تريد إزالة نفسك من الفريق؟ | Vous retirer de l'équipe ? | [ ] |
 | `team.removeDialog.text` | لن يتمكن <name></name> من التصرف باسم المؤسسة. تبقى الطلبات السابقة للمؤسسة. | <name></name> ne pourra plus agir pour l'entreprise. Les commandes passées restent à l'entreprise. | [ ] |
 | `team.removeDialog.title` | إزالة هذا الشخص؟ | Retirer cette personne ? | [ ] |
 | `team.removeFailed` | فشلت الإزالة. أعد المحاولة. | Le retrait a échoué. Réessayez. | [ ] |
@@ -9612,6 +9676,8 @@ native-speaker review before release (CLAUDE.md).
 | `tracking.route` | من {from} إلى {to} | Départ : {from}, arrivée : {to} | [ ] |
 | `tracking.searching` | جارٍ البحث… | Recherche… | [ ] |
 | `tracking.submit` | تتبع | Suivre | [ ] |
+| `tracking.timeAfterPickup` | سيتم تحديد الوقت بعد استلام الطرد من المرسل. | L'heure sera indiquée une fois le colis collecté. | [ ] |
+| `tracking.timeUnknown` | الوقت غير معروف بعد. | L'heure n'est pas encore connue. | [ ] |
 | `tracking.title` | تتبع طرد | Suivre un colis | [ ] |
 | `tracking.unavailable.text` | تعذّرت قراءة هذا الرقم حاليًا. أعد المحاولة بعد قليل. | Nous n'avons pas pu lire ce numéro pour le moment. Réessayez dans quelques instants. | [ ] |
 | `tracking.unavailable.title` | التتبع غير متاح مؤقتًا | Suivi momentanément indisponible | [ ] |

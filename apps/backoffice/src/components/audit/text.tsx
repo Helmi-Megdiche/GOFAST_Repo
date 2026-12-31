@@ -82,6 +82,8 @@ export function useAuditText() {
         return formatDateParts(dateOnlyToInstant(v.on), locale, "date")
           .map((p) => p.text)
           .join("");
+      case "points":
+        return t("points", { count: v.count });
       case "shifts":
         return v.shifts
           .map((s) =>

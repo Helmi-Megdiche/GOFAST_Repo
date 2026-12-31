@@ -4,7 +4,7 @@ import { useId, useRef, useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
 import { Alert, Button, Card, Field, Input, RadioCard } from "@fastgo/ui";
 import type { ApiKeyMode } from "@/lib/data/api-keys";
-import { WEBHOOK_URL_MAX, type WebhookInput } from "@/lib/data/webhooks";
+import { WEBHOOK_URL_MAX, webhookAddressRefusal, type WebhookInput } from "@/lib/data/webhooks";
 
 /** What the form itself can say, under the address or above the buttons. */
 export type WebhookFieldError =
@@ -48,6 +48,9 @@ export function WebhookForm({
     const address = url.trim();
     if (address === "") return refuseUrl("required");
     if (!address.startsWith("https://")) return refuseUrl("https");
+    // An IP, localhost or a port is refused here: nothing is sent, and the form keeps what was typed.
+    const refused = webhookAddressRefusal(address);
+    if (refused) return refuseUrl(refused);
     sending.current = true;
     setBusy(true);
     const outcome = await onSave({ url: address, mode });
