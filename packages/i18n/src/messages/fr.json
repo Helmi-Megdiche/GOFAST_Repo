@@ -921,13 +921,13 @@
       "title": "Dans l'application Android __BRAND__",
       "open": "Ouvrez l'onglet {account}.",
       "tap": "En bas de la page, touchez « {close} ».",
-      "confirm": "Confirmez avec « {confirm} »."
+      "confirm": "Saisissez votre mot de passe, ou le code reçu par SMS si vous n'en avez pas, puis confirmez avec « {confirm} »."
     },
     "site": {
       "title": "Sur le site __BRAND__",
       "signIn": "Connectez-vous et ouvrez votre <link>{profile}</link>.",
       "close": "Dans « {section} », cliquez sur « {close} ».",
-      "confirm": "Confirmez avec « {confirm} ».",
+      "confirm": "Saisissez votre mot de passe, ou le code reçu par SMS si vous n'en avez pas, puis confirmez avec « {confirm} ».",
       "appOnly": "Vous n'avez utilisé que l'application ? Choisissez d'abord un mot de passe avec votre numéro de téléphone, sur la page <link>{forgot}</link>."
     },
     "refused": {
@@ -996,7 +996,8 @@
       "nameTooLong": "Le nom ne peut pas dépasser 100 caractères.",
       "messageTooLong": "Le message ne peut pas dépasser 2 000 caractères.",
       "taxNumberInvalid": "Matricule fiscal invalide : des chiffres, des lettres latines, des espaces et les signes / . -, avec au moins un chiffre.",
-      "billingAddressInvalid": "Adresse de facturation invalide."
+      "billingAddressInvalid": "Adresse de facturation invalide.",
+      "passwordTooEasy": "Ce mot de passe est trop facile à deviner. Choisissez-en un autre."
     },
     "serverErrors": {
       "attachmentTooLarge": "Le fichier dépasse 5 Mo.",
@@ -2322,7 +2323,14 @@
         "companyActiveOrder": "Votre entreprise a encore une livraison en cours. Terminez les livraisons avant de fermer votre compte.",
         "companyAmountDue": "Votre entreprise a encore une facture à payer. Payez les factures avant de fermer votre compte."
       },
-      "unknown": "Nous ne savons pas si votre compte a été fermé. Connectez-vous pour le vérifier."
+      "unknown": "Nous ne savons pas si votre compte a été fermé. Connectez-vous pour le vérifier.",
+      "password": "Votre mot de passe",
+      "wrongPassword": "Mot de passe incorrect.",
+      "codeText": "Pour confirmer que c'est bien vous, nous envoyons un code par SMS au <phone></phone>.",
+      "sendCode": "Recevoir le code",
+      "codeIntro": "Saisissez le code reçu par SMS. Votre compte sera fermé dès la confirmation.",
+      "loading": "Chargement…",
+      "loadFailed": "Impossible de vérifier votre compte pour le moment."
     }
   },
   "emailScreen": {

@@ -119,6 +119,7 @@ const me = (merchant: boolean) => ({
   contract: merchant ? "validated" : null,
   phone_verified: true,
   email_verified: false,
+  password_set: true,
   name: "Nour Hamdi",
   phone: "+21655123456",
   email: null,

@@ -12,7 +12,7 @@ import { useNow } from "@/components/order/use-now";
 import { useErrorMessage } from "@/lib/forms/use-error-message";
 import { currentFlow, endFlow } from "@/lib/auth/flow";
 import { withNext } from "@/lib/auth/next";
-import { PASSWORD_MIN_LENGTH } from "@fastgo/domain";
+import { PASSWORD_MIN_LENGTH, passwordProblem } from "@fastgo/domain";
 import { newPasswordSchema } from "@/lib/order/schemas";
 
 /** New password after W21 and W20. Proposed step: it is not in the mockup (decision 16). */
@@ -48,6 +48,12 @@ export function NewPasswordForm({ next }: { next: string | null }) {
   const submitValues = async (values: { password: string }) => {
     const flow = currentFlow();
     if (flow?.kind !== "reset" || busy.current) return;
+    // The form's schema knows the password alone: the person's own phone is compared here (R101).
+    const problem = passwordProblem(values.password, { phone: flow.phone });
+    if (problem) {
+      setError("password", { message: problem }, { shouldFocus: true });
+      return;
+    }
     busy.current = true;
     setNotice(null);
     let result;
@@ -62,6 +68,7 @@ export function NewPasswordForm({ next }: { next: string | null }) {
     } else if (result.status === "unavailable") setNotice("unavailable");
     else if (result.status === "maybeChanged") setNotice("maybeChanged");
     else if (result.status === "tooShort") setError("password", { message: "passwordTooShort" });
+    else if (result.status === "tooEasy") setError("password", { message: "passwordTooEasy" });
     else if (result.status === "notVerified") {
       router.replace(withNext("/mot-de-passe", next));
       return;
@@ -70,7 +77,7 @@ export function NewPasswordForm({ next }: { next: string | null }) {
       setDone(true);
       return;
     }
-    busy.current = false; // a retry is allowed after wait, unavailable, maybeChanged, tooShort
+    busy.current = false; // a retry is allowed after wait, unavailable, maybeChanged, tooShort, tooEasy
   };
 
   return (

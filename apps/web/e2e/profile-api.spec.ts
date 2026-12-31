@@ -3,6 +3,11 @@ import { expect, offContract, test } from "./contract";
 import { NOTIFICATIONS, uuid } from "./contract-fixtures";
 import { axe, leavesOnce, noOverflow, shot } from "./helpers";
 import type { components, ErrorBody, ErrorCode } from "@fastgo/contract";
+import ar from "@fastgo/i18n/ar";
+import en from "@fastgo/i18n/en";
+import fr from "@fastgo/i18n/fr";
+
+const CATALOG = { fr, ar, en };
 
 /**
  * The client profile on the API adapter (#20, PR 20-d): GET and PATCH /v1/me behind the `account` flag.
@@ -11,7 +16,7 @@ import type { components, ErrorBody, ErrorCode } from "@fastgo/contract";
  * Screens with no API route are hidden and say so: each has a test that fails if mock data shows (RV-28).
  */
 
-type Reply = { status: number; body?: unknown } | "abort";
+type Reply = { status: number; body?: unknown; headers?: Record<string, string> } | "abort";
 type Call = {
   method: string;
   path: string;
@@ -31,6 +36,7 @@ const meBody = (over: Record<string, unknown> = {}) => ({
   contract: null,
   phone_verified: false,
   email_verified: false,
+  password_set: true,
   name: "Nour Hamdi",
   phone: "+21655123456",
   email: null,
@@ -90,6 +96,7 @@ async function fakeApi(page: Page, on: Record<string, Handler> = {}) {
     if (reply === "abort") return route.abort("failed");
     return route.fulfill({
       status: reply.status,
+      headers: "headers" in reply ? reply.headers : undefined,
       contentType: "application/json",
       body: reply.body === undefined ? undefined : JSON.stringify(reply.body),
     });
@@ -428,6 +435,10 @@ const DRAFT_KEY = "fg.order.draft.v1";
 const stored = (page: Page, key: string) => page.evaluate((k) => localStorage.getItem(k), key);
 const CLOSE = "Fermer mon compte";
 const CONFIRM = "Oui, fermer mon compte";
+const PASSWORD = "nouveau-mdp-1";
+/** ESP-02: the dialog asks who is closing the account, once it has read whether there is a password. */
+const typePassword = (page: Page, password = PASSWORD) =>
+  page.getByRole("dialog").locator('input[name="password"]').fill(password);
 const noContent = (): Reply => ({ status: 204 });
 
 /** A real order draft (the order form saves one on its first step), so "the draft is removed" can fail. */
@@ -440,6 +451,7 @@ async function openClose(page: Page) {
   await openProfile(page);
   await main(page).getByRole("button", { name: CLOSE }).click();
   await expect(page.getByRole("dialog")).toContainText("Fermer votre compte ?");
+  await typePassword(page);
 }
 const confirmButton = (page: Page) => page.getByRole("button", { name: CONFIRM });
 
@@ -455,7 +467,7 @@ test("GH-160 R105: confirm sends one DELETE /v1/me without a key, ends the sessi
   // Still home: the page guard did not send the closed person to sign-in on the way.
   await expect(page).toHaveURL(/\/fr$/);
   expect(api.calls("DELETE /v1/me")).toEqual([
-    { method: "DELETE", path: "/v1/me", body: null, key: null },
+    { method: "DELETE", path: "/v1/me", body: { password: PASSWORD }, key: null },
   ]);
   expect(await stored(page, SESSION_KEY)).toBeNull();
   expect(await stored(page, DRAFT_KEY)).toBeNull();
@@ -595,6 +607,7 @@ for (const locale of ["fr", "ar", "en"] as const) {
       const words = REFUSALS[locale];
       await page.goto(`/${locale}/compte/profil`);
       await main(page).getByRole("button", { name: words.close }).click();
+      await typePassword(page);
       await page.getByRole("button", { name: words.confirm }).click();
       const dialog = page.getByRole("dialog");
       const [text, label] = words[reason];
@@ -705,6 +718,118 @@ test("GH-160 N3: keeping the account (Garder) sends no DELETE and clears nothing
   expect(await stored(page, SESSION_KEY)).not.toBeNull();
   expect(await stored(page, DRAFT_KEY)).not.toBeNull();
 });
+
+// SEC4 ESP-02, R105: an open session alone does not close an account.
+const refusedProof = (
+  name: string,
+  reason: string,
+  details?: { attempts_left: number },
+): Reply => ({
+  status: 422,
+  body: err("RULE_REFUSED", [{ name, reason, ...(details ? { details } : {}) }]),
+});
+
+test("SEC4 ESP-02 R105: no password sends nothing, a wrong one closes nothing, Enter confirms", async ({
+  page,
+}) => {
+  let answer = () => refusedProof("password", "wrong");
+  const api = await fakeApi(page, { "DELETE /v1/me": () => answer() });
+  await openClose(page);
+  const field = page.getByRole("dialog").getByLabel("Votre mot de passe");
+  await field.fill("");
+  await confirmButton(page).click();
+  await expect(page.getByRole("dialog")).toContainText("Ce champ est obligatoire.");
+  expect(api.calls("DELETE /v1/me")).toHaveLength(0);
+  await field.fill("pas-le-bon-mdp");
+  await confirmButton(page).click();
+  await expect(page.getByRole("dialog")).toContainText("Mot de passe incorrect.");
+  await expect(field).toHaveValue("");
+  await expect(field).toBeFocused();
+  expect(await stored(page, SESSION_KEY)).not.toBeNull();
+  answer = noContent;
+  await field.fill(PASSWORD);
+  await field.press("Enter");
+  await expect(page).toHaveURL(/\/fr$/);
+  expect(api.calls("DELETE /v1/me").map((call) => call.body)).toEqual([
+    { password: "pas-le-bon-mdp" },
+    { password: PASSWORD },
+  ]);
+});
+
+test("SEC4 ESP-02 R105: too many tries says how long to wait", async ({ page }) => {
+  await fakeApi(page, {
+    "DELETE /v1/me": () => ({
+      status: 429,
+      body: err("TOO_MANY_ATTEMPTS"),
+      headers: { "Retry-After": "900" },
+    }),
+  });
+  await openClose(page);
+  await confirmButton(page).click();
+  await expect(page.getByRole("dialog")).toContainText(
+    "Trop de tentatives. Réessayez dans 15 min.",
+  );
+});
+
+test("SEC4 ESP-02: the account cannot be read, then it can", async ({ page }) => {
+  let down = false;
+  await fakeApi(page, {
+    "GET /v1/me": () =>
+      down ? { status: 500, body: err("INTERNAL_ERROR") } : { status: 200, body: meBody() },
+  });
+  await openProfile(page);
+  down = true;
+  await main(page).getByRole("button", { name: CLOSE }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Impossible de vérifier votre compte pour le moment.");
+  await expect(confirmButton(page)).toHaveCount(0);
+  down = false;
+  await dialog.getByRole("button", { name: "Réessayer" }).click();
+  await expect(dialog.getByLabel("Votre mot de passe")).toBeVisible();
+});
+
+for (const locale of ["fr", "ar", "en"] as const) {
+  test(`SEC4 ESP-02 R105 ${locale}: an account without a password is closed with an SMS code`, async ({
+    page,
+  }) => {
+    let answer = () => refusedProof("phone_code", "wrong", { attempts_left: 4 });
+    const api = await fakeApi(page, {
+      "POST /v1/me/closing-codes": sent,
+      "DELETE /v1/me": () => answer(),
+    });
+    api.state.me = meBody({ locale, password_set: false });
+    const t = CATALOG[locale];
+    await page.goto(`/${locale}/compte/profil`);
+    await main(page).getByRole("button", { name: REFUSALS[locale].close }).click();
+    const dialog = page.getByRole("dialog");
+    // No SMS leaves before it is asked for.
+    await expect(dialog.getByRole("button", { name: t.profile.close.sendCode })).toBeVisible();
+    expect(api.calls("POST /v1/me/closing-codes")).toHaveLength(0);
+    expect(await axe(page), "axe violations").toEqual([]);
+    await shot(page, `api-close-code-ask-${locale}`);
+    await dialog.getByRole("button", { name: t.profile.close.sendCode }).click();
+    const box = dialog.getByRole("textbox");
+    await expect(box).toBeFocused();
+    expect(api.calls("POST /v1/me/closing-codes")).toHaveLength(1);
+    await box.fill("000000");
+    await dialog.getByRole("button", { name: REFUSALS[locale].confirm }).click();
+    await expect(dialog).toContainText("4");
+    await expect(box).toHaveValue("");
+    expect(await stored(page, SESSION_KEY)).not.toBeNull();
+    expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+    expect(await axe(page), "axe violations").toEqual([]);
+    await shot(page, `api-close-code-${locale}`);
+    answer = noContent;
+    await box.fill(CODE);
+    await dialog.getByRole("button", { name: REFUSALS[locale].confirm }).click();
+    await expect(page).toHaveURL(new RegExp(`/${locale}$`));
+    expect(api.calls("DELETE /v1/me").map((call) => call.body)).toEqual([
+      { phone_code: "000000" },
+      { phone_code: CODE },
+    ]);
+    expect(await stored(page, SESSION_KEY)).toBeNull();
+  });
+}
 
 // S1: the DELETE was sent but its answer is lost. GET /v1/me tells whether the account is still there.
 for (const [name, lost] of [

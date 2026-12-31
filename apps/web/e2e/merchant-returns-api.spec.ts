@@ -118,6 +118,7 @@ async function fakeApi(page: Page, role: "admin" | "user" = "admin") {
         contract: "validated",
         phone_verified: true,
         email_verified: false,
+        password_set: true,
         name: "Boutique Test",
         phone: "+21620000011",
         email: null,

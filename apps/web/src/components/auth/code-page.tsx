@@ -141,7 +141,11 @@ export function CodePage({ next }: { next: string | null }) {
         endFlow();
         return <CompanyRefused href={withNext("/inscription", next)} />;
       }
-      if (created.status === "tooShort" || created.status === "notVerified") {
+      if (
+        created.status === "tooShort" ||
+        created.status === "tooEasy" ||
+        created.status === "notVerified"
+      ) {
         endFlow();
         router.replace(withNext("/inscription", next));
         return;

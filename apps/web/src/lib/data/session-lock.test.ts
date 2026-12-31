@@ -43,6 +43,7 @@ const me = (userId: string, kind = "customer") => ({
   contract: null,
   phone_verified: true,
   email_verified: false,
+  password_set: true,
   name: "Amel Test",
   phone: "+21620123456",
   email: null,

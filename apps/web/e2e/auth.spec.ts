@@ -295,6 +295,19 @@ test("a reload on /code forgets the sign-up (the password is never stored) and g
   await expect(page).toHaveURL(/\/fr\/inscription$/);
 });
 
+test("SEC4 R101: the sign-up refuses a password that is the person's own phone", async ({
+  page,
+}) => {
+  await openForm(page, "/fr/inscription");
+  await input(page, "name").fill("Nour H.");
+  await input(page, "phone").fill(NEW_PHONE);
+  await input(page, "password").fill(NEW_PHONE);
+  await input(page, "terms").check();
+  await submit(page).click();
+  await expect(page.getByText("Ce mot de passe est trop facile à deviner.")).toBeVisible();
+  await expect(page).toHaveURL(/\/fr\/inscription$/);
+});
+
 // ── Forgotten password (W21) and the proposed new-password step ──────────────────────────────
 test("forgotten password: same next step for a known and an unknown phone, then a new password", async ({
   page,
@@ -313,6 +326,12 @@ test("forgotten password: same next step for a known and an unknown phone, then 
   await input(page, "password").fill("short");
   await submit(page).click();
   await expect(page.getByText("10 caractères au minimum.")).toBeVisible();
+  // SEC4 R101: a common one, then the phone of the account.
+  for (const easy of ["1234567890", KNOWN_PHONE]) {
+    await input(page, "password").fill(easy);
+    await submit(page).click();
+    await expect(page.getByText("Ce mot de passe est trop facile à deviner.")).toBeVisible();
+  }
   await input(page, "password").fill("a-new-long-password");
   await submit(page).click();
   await expect(

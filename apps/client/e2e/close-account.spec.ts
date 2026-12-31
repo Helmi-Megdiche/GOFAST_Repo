@@ -4,6 +4,7 @@ import {
   fill,
   h1,
   LOCALES,
+  me,
   refusal,
   signIn,
   tab,
@@ -27,6 +28,12 @@ const row = (page: Page, t: Messages) =>
 const dialog = (page: Page) => page.getByRole("dialog");
 const confirm = (page: Page, t: Messages) =>
   dialog(page).getByRole("button", { name: t.profile.close.confirm });
+const PASSWORD = "nouveau-mdp-1";
+/** The dialog asks for the password of the account, then the closing is confirmed. */
+const prove = async (page: Page, t: Messages, password = PASSWORD) => {
+  await dialog(page).getByLabel(t.profile.close.password).fill(password);
+  await confirm(page, t).click();
+};
 const token = (page: Page) => page.evaluate((key) => sessionStorage.getItem(key), TOKEN_KEY);
 /** No `?next=`: the next person to sign in does not land on a page of this one. */
 const signedOutUrl = (code: string) => new RegExp(`/${code}/connexion$`);
@@ -56,7 +63,7 @@ for (const { code } of LOCALES) {
         api.answers["DELETE /v1/me"] = () => refusal(409, reason, name, "STATE_CONFLICT");
         await openSignedIn(page, "/compte", code);
         await row(page, t).click();
-        await confirm(page, t).click();
+        await prove(page, t);
         await expect(dialog(page)).toContainText(t.profile.close.refused[reason]);
         await expect(confirm(page, t)).toHaveCount(0);
         const link = dialog(page).getByRole("link", { name: t.profile.close.refused[label] });
@@ -100,7 +107,7 @@ for (const { code } of LOCALES) {
         expect(await storage(page)).toContain(kept);
 
       await row(page, t).click();
-      await confirm(page, t).click();
+      await prove(page, t);
       await expect(page).toHaveURL(signedOutUrl(code));
       await expect(h1(page)).toHaveText(t.clientApp.signIn.title);
       expect(api.sent("DELETE /v1/me")).toHaveLength(1);
@@ -158,7 +165,7 @@ test.describe("APP-06 ESP-02 R105 closing the account, the other answers", () =>
     page,
   }) => {
     const api = await open(page, () => ({ status: 500 }));
-    await confirm(page, t).click();
+    await prove(page, t);
     await expect(dialog(page)).toContainText(t.profile.close.network);
     await expect(h1(page)).toHaveText("Amel B.");
     expect(api.sent("DELETE /v1/me")).toHaveLength(1);
@@ -172,7 +179,7 @@ test.describe("APP-06 ESP-02 R105 closing the account, the other answers", () =>
       api.answers["GET /v1/me"] = () => ({ status: 401 });
       return "lost";
     });
-    await confirm(page, t).click();
+    await prove(page, t);
     await expect(page).toHaveURL(signedOutUrl("fr"));
     await expect(h1(page)).toHaveText(t.clientApp.signIn.title);
     expect(api.sent("DELETE /v1/me")).toHaveLength(1);
@@ -184,7 +191,7 @@ test.describe("APP-06 ESP-02 R105 closing the account, the other answers", () =>
   }) => {
     let answer!: (value: Answer) => void;
     const api = await open(page, () => new Promise<Answer>((resolve) => (answer = resolve)));
-    await confirm(page, t).click();
+    await prove(page, t);
     await expect.poll(() => api.sent("DELETE /v1/me").length).toBe(1);
     await page.goBack();
     await expect(h1(page)).toHaveText(fill(t.clientApp.home.greetingName, { name: "Amel" }));
@@ -210,7 +217,7 @@ test.describe("APP-06 ESP-02 R105 closing the account, the other answers", () =>
       api.answers["DELETE /v1/me"] = () => new Promise<Answer>((resolve) => (answer = resolve));
       await openSignedIn(page, "/compte");
       await row(page, t).click();
-      await confirm(page, t).click();
+      await prove(page, t);
       await expect.poll(() => api.sent("DELETE /v1/me").length).toBe(1);
       await go(page, path);
       await expect(dialog(page)).toHaveCount(0);
@@ -223,6 +230,30 @@ test.describe("APP-06 ESP-02 R105 closing the account, the other answers", () =>
       for (const gone of ["Amel", "tok-secret", order.tracking_number, DRAFT])
         expect(left).not.toContain(gone);
     });
+
+  test("SEC4 APP-06 ESP-02 R105 an account made with a phone code closes with an SMS code", async ({
+    page,
+  }) => {
+    const api = await accountApi(page);
+    api.answers["GET /v1/me"] = () => ({ status: 200, body: { ...me(), password_set: false } });
+    api.answers["POST /v1/me/closing-codes"] = () => ({
+      status: 202,
+      body: {
+        expires_at: new Date(Date.now() + 600_000).toISOString(),
+        resend_at: new Date(Date.now() + 60_000).toISOString(),
+      },
+    });
+    api.answers["DELETE /v1/me"] = () => ({ status: 204 });
+    await signIn(page);
+    await tab(page, "fr", "account").click();
+    await row(page, t).click();
+    await dialog(page).getByRole("button", { name: t.profile.close.sendCode }).click();
+    await dialog(page).getByRole("textbox").fill("482615");
+    await confirm(page, t).click();
+    await expect(page).toHaveURL(signedOutUrl("fr"));
+    expect(api.sent("DELETE /v1/me")).toMatchObject([{ body: { phone_code: "482615" } }]);
+    expect(await token(page)).toBeNull();
+  });
 
   test("APP-06 ESP-02 signed out: no row to close an account", async ({ page }) => {
     await accountApi(page);
@@ -248,7 +279,7 @@ test.describe("APP-06 ESP-02 R105 closing the account, the other answers", () =>
     await expect(h1(page)).toHaveText(fill(t.clientApp.home.greetingName, { name: "Lina" }));
     await tab(page, "fr", "account").click();
     await row(page, t).click();
-    await confirm(page, t).click();
+    await prove(page, t, "fastgo-demo-2026");
     await expect(page).toHaveURL(signedOutUrl("fr"));
     expect(await storage(page)).not.toContain("Lina");
     // Past the mock's resend delay, then its second code for the same number.

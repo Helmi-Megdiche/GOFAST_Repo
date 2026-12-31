@@ -97,6 +97,7 @@ async function fakeApi(page: Page, opts: { role?: "admin" | "user"; webhooks?: R
           contract: "validated",
           phone_verified: true,
           email_verified: false,
+          password_set: true,
           name: "Boutique Test",
           phone: "+21620000011",
           email: null,

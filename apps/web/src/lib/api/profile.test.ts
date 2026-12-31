@@ -35,6 +35,7 @@ function me(over: Record<string, unknown> = {}) {
     contract: null,
     phone_verified: true,
     email_verified: true,
+    password_set: true,
     name: "Amel Test",
     phone: "+21698000001",
     email: "amel@example.test",
@@ -68,6 +69,9 @@ function setup(respond: (call: Call) => Promise<Response> | Response, now?: () =
 
 beforeEach(() => useMemoryStorage());
 
+/** ESP-02: the closing carries the password of the account. */
+const PROOF = { password: "fastgo-demo-2026" };
+
 describe("api profile adapter, read (GET /v1/me)", () => {
   it("200 maps every field of the person, nothing defaulted", async () => {
     const { profile, calls } = setup(() => json(200, me()));
@@ -80,6 +84,7 @@ describe("api profile adapter, read (GET /v1/me)", () => {
       notifications: { sms: true, email: false, offers: true },
       phoneVerified: true,
       emailVerified: true,
+      passwordSet: true,
     });
     expect(calls).toEqual([{ method: "GET", path: "/v1/me", body: "" }]);
   });
@@ -312,7 +317,7 @@ describe("api profile adapter, close the account (DELETE /v1/me)", () => {
       next = saveDraft(apiReadyDraft(T0), T0);
       return json(409, err("STATE_CONFLICT", [{ name: "orders", reason: "activeOrder" }]));
     });
-    await expect(profile.closeAccount(OWNER)).rejects.toBeInstanceOf(PersonLeftError);
+    await expect(profile.closeAccount(OWNER, PROOF)).rejects.toBeInstanceOf(PersonLeftError);
     expect(seen).toHaveLength(1);
     expect(loadDraft(T0)).toEqual(next);
   });
@@ -322,12 +327,86 @@ describe("api profile adapter, close the account (DELETE /v1/me)", () => {
     expect(loadDraft(T0)).not.toBeNull();
   };
 
-  it("204: DELETE /v1/me once, no body, no Idempotency-Key; the session and the draft go", async () => {
+  it("204: DELETE /v1/me once, with the password alone, no Idempotency-Key; the session and the draft go", async () => {
     const { profile, seen } = closing(() => new Response(null, { status: 204 }));
-    expect(await profile.closeAccount(OWNER)).toEqual({ status: "closed" });
-    expect(seen).toEqual([{ method: "DELETE", path: "/v1/me", body: "", key: null }]);
+    expect(await profile.closeAccount(OWNER, PROOF)).toEqual({ status: "closed" });
+    expect(seen).toEqual([
+      { method: "DELETE", path: "/v1/me", body: JSON.stringify(PROOF), key: null },
+    ]);
     expect(getSession()).toBeNull();
     expect(readJson(DRAFT_KEY)).toBeNull();
+  });
+
+  const refusedProof = (name: string, reason: string, details?: Record<string, number>) =>
+    json(422, err("RULE_REFUSED", [{ name, reason, ...(details ? { details } : {}) }]));
+
+  it.each([
+    ["a wrong password", PROOF, refusedProof("password", "wrong"), { status: "wrongPassword" }],
+    [
+      "a wrong code",
+      { phoneCode: "123456" },
+      refusedProof("phone_code", "wrong", { attempts_left: 3 }),
+      { status: "wrongCode", attemptsLeft: 3 },
+    ],
+    [
+      "an expired code",
+      { phoneCode: "123456" },
+      refusedProof("phone_code", "expired"),
+      { status: "codeExpired" },
+    ],
+    [
+      "no code sent",
+      { phoneCode: "123456" },
+      refusedProof("phone_code", "noCode"),
+      { status: "noCode" },
+    ],
+    [
+      "a password asked, a code given",
+      { phoneCode: "123456" },
+      refusedProof("password", "required"),
+      { status: "otherProof" },
+    ],
+    [
+      "a code asked, a password given",
+      PROOF,
+      refusedProof("phone_code", "required"),
+      { status: "otherProof" },
+    ],
+  ])("SEC4 ESP-02 R105 %s closes nothing and says so", async (_n, proof, answer, result) => {
+    const { profile, seen } = closing(() => answer);
+    expect(await profile.closeAccount(OWNER, proof)).toEqual(result);
+    expect(seen).toHaveLength(1);
+    expect(JSON.parse(seen[0]!.body)).toEqual(
+      "phoneCode" in proof ? { phone_code: "123456" } : proof,
+    );
+    keptEverything();
+  });
+
+  it("SEC4 ESP-02 R105 429: too many tries, with the wait of the server", async () => {
+    const { profile } = closing(
+      () => new Response(null, { status: 429, headers: { "retry-after": "900" } }),
+    );
+    const result = await profile.closeAccount(OWNER, PROOF);
+    expect(result.status).toBe("wait");
+    keptEverything();
+  });
+
+  it.each([
+    [
+      "202",
+      () => json(202, { expires_at: "2026-11-04T10:05:00Z", resend_at: "2026-11-04T10:01:00Z" }),
+      { status: "sent", expiresAt: "2026-11-04T10:05:00Z", resendAt: "2026-11-04T10:01:00Z" },
+    ],
+    [
+      "422 (it has a password)",
+      () => refusedProof("password", "required"),
+      { status: "otherProof" },
+    ],
+    ["500", () => json(500, err("INTERNAL_ERROR")), { status: "unavailable" }],
+  ])("SEC4 ESP-02 the closing code, %s", async (_n, answer, result) => {
+    const { profile, seen } = closing(answer);
+    expect(await profile.sendClosingCode(OWNER)).toEqual(result);
+    expect(seen).toMatchObject([{ method: "POST", path: "/v1/me/closing-codes" }]);
   });
 
   it("204: a draft hidden by an earlier 401 (GH-143 lock) goes too", async () => {
@@ -335,7 +414,7 @@ describe("api profile adapter, close the account (DELETE /v1/me)", () => {
     const { lockDraft } = await import("../order/draft");
     lockDraft(OWNER.userId, T0);
     expect(isDraftLocked(undefined, T0)).toBe(true);
-    await profile.closeAccount(OWNER);
+    await profile.closeAccount(OWNER, PROOF);
     expect(readJson(DRAFT_KEY)).toBeNull();
   });
 
@@ -353,7 +432,7 @@ describe("api profile adapter, close the account (DELETE /v1/me)", () => {
     const { profile } = closing(respond);
     rememberKey("key-1", "FG-7K4M-2QXP");
     rememberPlaced("FG-7K4M-2QXP");
-    await profile.closeAccount(OWNER);
+    await profile.closeAccount(OWNER, PROOF);
     expect(codeOfKey("key-1")).toBe(kept ? "FG-7K4M-2QXP" : null);
     expect(placedHere("FG-7K4M-2QXP")).toBe(kept);
     vi.unstubAllGlobals();
@@ -363,7 +442,10 @@ describe("api profile adapter, close the account (DELETE /v1/me)", () => {
     const { profile, seen } = closing(() =>
       json(409, err("STATE_CONFLICT", [{ name: "orders", reason: "activeOrder" }])),
     );
-    expect(await profile.closeAccount(OWNER)).toEqual({ status: "refused", reason: "activeOrder" });
+    expect(await profile.closeAccount(OWNER, PROOF)).toEqual({
+      status: "refused",
+      reason: "activeOrder",
+    });
     expect(seen).toHaveLength(1);
     keptEverything();
   });
@@ -372,7 +454,10 @@ describe("api profile adapter, close the account (DELETE /v1/me)", () => {
     const { profile, seen } = closing(() =>
       json(409, err("STATE_CONFLICT", [{ name: "amount_due", reason: "amountDue" }])),
     );
-    expect(await profile.closeAccount(OWNER)).toEqual({ status: "refused", reason: "amountDue" });
+    expect(await profile.closeAccount(OWNER, PROOF)).toEqual({
+      status: "refused",
+      reason: "amountDue",
+    });
     expect(seen).toHaveLength(1);
     keptEverything();
   });
@@ -381,7 +466,10 @@ describe("api profile adapter, close the account (DELETE /v1/me)", () => {
     const { profile, seen } = closing(() =>
       json(409, err("STATE_CONFLICT", [{ name: "claims", reason: "openClaim" }])),
     );
-    expect(await profile.closeAccount(OWNER)).toEqual({ status: "refused", reason: "openClaim" });
+    expect(await profile.closeAccount(OWNER, PROOF)).toEqual({
+      status: "refused",
+      reason: "openClaim",
+    });
     expect(seen).toHaveLength(1);
     keptEverything();
   });
@@ -390,7 +478,10 @@ describe("api profile adapter, close the account (DELETE /v1/me)", () => {
     const { profile, seen } = closing(() =>
       json(409, err("STATE_CONFLICT", [{ name: "role", reason: "lastAdmin" }])),
     );
-    expect(await profile.closeAccount(OWNER)).toEqual({ status: "refused", reason: "lastAdmin" });
+    expect(await profile.closeAccount(OWNER, PROOF)).toEqual({
+      status: "refused",
+      reason: "lastAdmin",
+    });
     expect(seen).toHaveLength(1);
     keptEverything();
   });
@@ -406,7 +497,7 @@ describe("api profile adapter, close the account (DELETE /v1/me)", () => {
         () => json(409, err("STATE_CONFLICT", f)),
         () => json(200, me()),
       );
-      await expect(profile.closeAccount(OWNER)).rejects.toBeInstanceOf(ServerError);
+      await expect(profile.closeAccount(OWNER, PROOF)).rejects.toBeInstanceOf(ServerError);
       keptEverything();
     },
   );
@@ -443,7 +534,7 @@ describe("api profile adapter, close the account (DELETE /v1/me)", () => {
 
   it("401: signed out, never closed; the copy and the draft are removed, not locked (B1)", async () => {
     const { profile } = closing(() => json(401, err("AUTH_REQUIRED")));
-    expect(await profile.closeAccount(OWNER)).toEqual({ status: "signedOut" });
+    expect(await profile.closeAccount(OWNER, PROOF)).toEqual({ status: "signedOut" });
     gone();
     expect(isDraftLocked(undefined, T0)).toBe(false);
   });
@@ -458,13 +549,13 @@ describe("api profile adapter, close the account (DELETE /v1/me)", () => {
         fetch: async () => json(401, err("AUTH_REQUIRED")),
       }),
     );
-    expect(await profile.closeAccount(OWNER)).toEqual({ status: "signedOut" });
+    expect(await profile.closeAccount(OWNER, PROOF)).toEqual({ status: "signedOut" });
     gone();
   });
 
   it("403: forbidden, the session and the draft stay", async () => {
     const { profile, seen } = closing(() => json(403, err("ACCESS_DENIED")));
-    expect(await profile.closeAccount(OWNER)).toEqual({ status: "forbidden" });
+    expect(await profile.closeAccount(OWNER, PROOF)).toEqual({ status: "forbidden" });
     expect(seen).toHaveLength(1);
     keptEverything();
   });
@@ -480,7 +571,7 @@ describe("api profile adapter, close the account (DELETE /v1/me)", () => {
       "%s then GET 200: the account exists, original error, nothing cleared",
       async (_n, del) => {
         const { profile, seen } = twoCalls(del, () => json(200, me()));
-        await expect(profile.closeAccount(OWNER)).rejects.toSatisfy(
+        await expect(profile.closeAccount(OWNER, PROOF)).rejects.toSatisfy(
           (e) => e instanceof ServerError || e instanceof NetworkError,
         );
         expect(methods(seen)).toEqual(["DELETE /v1/me", "GET /v1/me"]);
@@ -492,7 +583,7 @@ describe("api profile adapter, close the account (DELETE /v1/me)", () => {
       "%s then GET 401: the account is gone, signed out, draft removed, never closed",
       async (_n, del) => {
         const { profile, seen } = twoCalls(del, () => json(401, err("AUTH_REQUIRED")));
-        expect(await profile.closeAccount(OWNER)).toEqual({ status: "signedOut" });
+        expect(await profile.closeAccount(OWNER, PROOF)).toEqual({ status: "signedOut" });
         expect(methods(seen)).toEqual(["DELETE /v1/me", "GET /v1/me"]);
         gone();
       },
@@ -501,7 +592,7 @@ describe("api profile adapter, close the account (DELETE /v1/me)", () => {
     it.each(lost)("%s then the check fails too: unknown, nothing cleared", async (_n, del) => {
       for (const get of [() => "cut" as const, () => json(500, err("INTERNAL_ERROR"))]) {
         const { profile, seen } = twoCalls(del, get);
-        expect(await profile.closeAccount(OWNER)).toEqual({ status: "unknown" });
+        expect(await profile.closeAccount(OWNER, PROOF)).toEqual({ status: "unknown" });
         expect(methods(seen)).toEqual(["DELETE /v1/me", "GET /v1/me"]);
         keptEverything();
       }
@@ -512,7 +603,7 @@ describe("api profile adapter, close the account (DELETE /v1/me)", () => {
         () => json(500, err("INTERNAL_ERROR")),
         () => json(200, me()),
       );
-      await expect(profile.closeAccount(OWNER)).rejects.toMatchObject({ traceId: "tr-7" });
+      await expect(profile.closeAccount(OWNER, PROOF)).rejects.toMatchObject({ traceId: "tr-7" });
       expect(seen.filter((c) => c.method === "DELETE")).toHaveLength(1);
     });
 
@@ -521,7 +612,7 @@ describe("api profile adapter, close the account (DELETE /v1/me)", () => {
         () => json(409, err("STATE_CONFLICT")),
         () => json(200, me()),
       );
-      await expect(profile.closeAccount(OWNER)).rejects.toBeInstanceOf(ServerError);
+      await expect(profile.closeAccount(OWNER, PROOF)).rejects.toBeInstanceOf(ServerError);
       expect(methods(seen)).toEqual(["DELETE /v1/me", "GET /v1/me"]);
       keptEverything();
     });
@@ -536,7 +627,7 @@ describe("api profile adapter, close the account (DELETE /v1/me)", () => {
     ];
     for (const session of others) {
       const { profile, seen } = closing(() => new Response(null, { status: 204 }));
-      expect(await profile.closeAccount(session)).toEqual({ status: "forbidden" });
+      expect(await profile.closeAccount(session, PROOF)).toEqual({ status: "forbidden" });
       expect(profile.closeBlocker(session)).toBe("notAllowed");
       expect(seen).toEqual([]);
       keptEverything();

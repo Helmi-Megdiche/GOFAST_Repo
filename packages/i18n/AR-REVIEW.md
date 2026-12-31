@@ -6788,7 +6788,7 @@ native-speaker review before release (CLAUDE.md).
 | `clientApp.welcome.start` | ابدأ | Commencer | [ ] |
 | `clientApp.welcome.text` | يظهر السعر قبل تأكيد الطلب، وكل تسليم مثبت. | Le prix est affiché avant de commander et chaque remise est prouvée. | [ ] |
 | `clientApp.welcome.title` | أرسل طردًا في أقل من دقيقتين. | Envoyez un colis en moins de 2 minutes. | [ ] |
-| `closeAccount.app.confirm` | أكّد بالضغط على «{confirm}». | Confirmez avec « {confirm} ». | [ ] |
+| `closeAccount.app.confirm` | أدخل كلمة مرورك، أو الرمز الذي يصلك عبر رسالة قصيرة إن لم تكن لديك كلمة مرور، ثم أكّد بالضغط على «{confirm}». | Saisissez votre mot de passe, ou le code reçu par SMS si vous n'en avez pas, puis confirmez avec « {confirm} ». | [ ] |
 | `closeAccount.app.open` | افتح علامة التبويب «{account}». | Ouvrez l'onglet {account}. | [ ] |
 | `closeAccount.app.tap` | في أسفل الصفحة، المس «{close}». | En bas de la page, touchez « {close} ». | [ ] |
 | `closeAccount.app.title` | في تطبيق __BRAND__ على أندرويد | Dans l'application Android __BRAND__ | [ ] |
@@ -6815,7 +6815,7 @@ native-speaker review before release (CLAUDE.md).
 | `closeAccount.refused.title` | متى يُرفض الإغلاق | Quand la fermeture est refusée | [ ] |
 | `closeAccount.site.appOnly` | هل استعملت التطبيق فقط؟ اختر أولًا كلمة مرور برقم هاتفك، في صفحة <link>{forgot}</link>. | Vous n'avez utilisé que l'application ? Choisissez d'abord un mot de passe avec votre numéro de téléphone, sur la page <link>{forgot}</link>. | [ ] |
 | `closeAccount.site.close` | في قسم «{section}»، انقر على «{close}». | Dans « {section} », cliquez sur « {close} ». | [ ] |
-| `closeAccount.site.confirm` | أكّد بالضغط على «{confirm}». | Confirmez avec « {confirm} ». | [ ] |
+| `closeAccount.site.confirm` | أدخل كلمة مرورك، أو الرمز الذي يصلك عبر رسالة قصيرة إن لم تكن لديك كلمة مرور، ثم أكّد بالضغط على «{confirm}». | Saisissez votre mot de passe, ou le code reçu par SMS si vous n'en avez pas, puis confirmez avec « {confirm} ». | [ ] |
 | `closeAccount.site.signIn` | سجّل الدخول وافتح <link>{profile}</link>. | Connectez-vous et ouvrez votre <link>{profile}</link>. | [ ] |
 | `closeAccount.site.title` | على موقع __BRAND__ | Sur le site __BRAND__ | [ ] |
 | `closeAccount.title` | إغلاق حسابك في __BRAND__ | Fermer votre compte __BRAND__ | [ ] |
@@ -7844,6 +7844,7 @@ native-speaker review before release (CLAUDE.md).
 | `forms.errors.messageTooLong` | لا يمكن أن تتجاوز الرسالة 2000 حرف. | Le message ne peut pas dépasser 2 000 caractères. | [ ] |
 | `forms.errors.nameTooLong` | لا يمكن أن يتجاوز الاسم 100 حرف. | Le nom ne peut pas dépasser 100 caractères. | [ ] |
 | `forms.errors.parcelTypeRequired` | اختر نوع الشحنة. | Choisissez un type d'envoi. | [ ] |
+| `forms.errors.passwordTooEasy` | كلمة المرور هذه سهلة التخمين. اختر كلمة أخرى. | Ce mot de passe est trop facile à deviner. Choisissez-en un autre. | [ ] |
 | `forms.errors.passwordTooShort` | 10 أحرف على الأقل. | 10 caractères au minimum. | [ ] |
 | `forms.errors.paymentRequired` | اختر طريقة الدفع. | Choisissez un mode de paiement. | [ ] |
 | `forms.errors.phoneInvalid` | رقم غير صالح. مثال: 000 000 20 216+. | Numéro invalide. Exemple : +216 20 000 000. | [ ] |
@@ -9171,9 +9172,14 @@ native-speaker review before release (CLAUDE.md).
 | `profile.account.close` | إغلاق حسابي | Fermer mon compte | [ ] |
 | `profile.account.text` | إغلاق حسابك يمحو هويتك: الاسم والهاتف والبريد الإلكتروني. تبقى طلباتك وفواتيرك محفوظة. | Fermer votre compte efface votre identité : nom, téléphone et e-mail. Vos commandes et vos factures restent conservées. | [ ] |
 | `profile.account.title` | حسابي | Mon compte | [ ] |
+| `profile.close.codeIntro` | أدخل الرمز الذي وصلك عبر رسالة قصيرة. سيُغلق حسابك فور التأكيد. | Saisissez le code reçu par SMS. Votre compte sera fermé dès la confirmation. | [ ] |
+| `profile.close.codeText` | للتأكد من أنك أنت، نرسل رمزًا عبر رسالة قصيرة إلى <phone></phone>. | Pour confirmer que c'est bien vous, nous envoyons un code par SMS au <phone></phone>. | [ ] |
 | `profile.close.confirm` | نعم، أغلق حسابي | Oui, fermer mon compte | [ ] |
 | `profile.close.keep` | لا، أبقِ حسابي | Non, garder mon compte | [ ] |
+| `profile.close.loadFailed` | لا يمكن التحقق من حسابك حاليًا. | Impossible de vérifier votre compte pour le moment. | [ ] |
+| `profile.close.loading` | جارٍ التحميل… | Chargement… | [ ] |
 | `profile.close.network` | فشل الإغلاق. أعد المحاولة. | La fermeture a échoué. Réessayez. | [ ] |
+| `profile.close.password` | كلمة مرورك | Votre mot de passe | [ ] |
 | `profile.close.refused.activeOrder` | هناك طلب لا يزال قيد التنفيذ. يمكنك إغلاق حسابك عند انتهائه. | Une commande est encore en cours. Vous pourrez fermer votre compte quand elle sera terminée. | [ ] |
 | `profile.close.refused.amountDue` | هناك مبلغ مستحق على حسابك. سدّده قبل إغلاق حسابك. | Un montant reste à régler sur votre compte. Réglez-le avant de fermer votre compte. | [ ] |
 | `profile.close.refused.companyActiveOrder` | لا يزال لدى شركتك توصيل قيد التنفيذ. أنهوا عمليات التوصيل قبل إغلاق حسابك. | Votre entreprise a encore une livraison en cours. Terminez les livraisons avant de fermer votre compte. | [ ] |
@@ -9186,9 +9192,11 @@ native-speaker review before release (CLAUDE.md).
 | `profile.close.refused.seeOrders` | عرض طلباتي | Voir mes commandes | [ ] |
 | `profile.close.refused.seeTeam` | عرض فريقي | Voir mon équipe | [ ] |
 | `profile.close.refused.title` | لا يمكنك إغلاق حسابك حاليًا | Vous ne pouvez pas fermer votre compte pour le moment | [ ] |
+| `profile.close.sendCode` | أرسل لي الرمز | Recevoir le code | [ ] |
 | `profile.close.text` | سيُمحى اسمك وهاتفك وبريدك الإلكتروني ولن تتمكن من تسجيل الدخول بها. تبقى فواتيرك محفوظة. لا يمكن التراجع عن هذا الإجراء. | Votre nom, votre téléphone et votre e-mail seront effacés, et vous ne pourrez plus vous connecter avec. Vos factures restent conservées. Cette action est définitive. | [ ] |
 | `profile.close.title` | إغلاق حسابك؟ | Fermer votre compte ? | [ ] |
 | `profile.close.unknown` | لا نعرف ما إذا كان حسابك قد أُغلق. سجّل الدخول للتحقق. | Nous ne savons pas si votre compte a été fermé. Connectez-vous pour le vérifier. | [ ] |
+| `profile.close.wrongPassword` | كلمة المرور غير صحيحة. | Mot de passe incorrect. | [ ] |
 | `profile.error.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `profile.error.title` | تعذّر تحميل ملفك الشخصي. | Impossible de charger votre profil. | [ ] |
 | `profile.google.linked` | حساب Google مرتبط. | Un compte Google est lié. | [ ] |

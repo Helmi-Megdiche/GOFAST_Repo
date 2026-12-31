@@ -29,6 +29,7 @@ const me = (over: Record<string, unknown> = {}) => ({
   contract: null,
   phone_verified: true,
   email_verified: false,
+  password_set: true,
   name: "Nour H.",
   phone: PHONE_E164,
   email: null,

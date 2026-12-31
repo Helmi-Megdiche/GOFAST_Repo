@@ -921,13 +921,13 @@
       "title": "In the __BRAND__ Android app",
       "open": "Open the {account} tab.",
       "tap": "At the bottom of the page, tap “{close}”.",
-      "confirm": "Confirm with “{confirm}”."
+      "confirm": "Enter your password, or the code you receive by SMS if you have none, then confirm with “{confirm}”."
     },
     "site": {
       "title": "On the __BRAND__ website",
       "signIn": "Sign in and open your <link>{profile}</link>.",
       "close": "Under “{section}”, click “{close}”.",
-      "confirm": "Confirm with “{confirm}”.",
+      "confirm": "Enter your password, or the code you receive by SMS if you have none, then confirm with “{confirm}”.",
       "appOnly": "Have you only used the app? First choose a password with your phone number, on the <link>{forgot}</link> page."
     },
     "refused": {
@@ -996,7 +996,8 @@
       "nameTooLong": "The name cannot be longer than 100 characters.",
       "messageTooLong": "The message cannot be longer than 2,000 characters.",
       "taxNumberInvalid": "Invalid tax number: digits, Latin letters, spaces and / . - only, with at least one digit.",
-      "billingAddressInvalid": "Invalid billing address."
+      "billingAddressInvalid": "Invalid billing address.",
+      "passwordTooEasy": "This password is too easy to guess. Choose another one."
     },
     "serverErrors": {
       "attachmentTooLarge": "The file is larger than 5 MB.",
@@ -2322,7 +2323,14 @@
         "companyActiveOrder": "Your company still has a delivery in progress. Complete the deliveries before closing your account.",
         "companyAmountDue": "Your company still has an invoice to pay. Pay the invoices before closing your account."
       },
-      "unknown": "We do not know whether your account was closed. Sign in to check."
+      "unknown": "We do not know whether your account was closed. Sign in to check.",
+      "password": "Your password",
+      "wrongPassword": "Wrong password.",
+      "codeText": "To confirm it is you, we send a code by SMS to <phone></phone>.",
+      "sendCode": "Send me the code",
+      "codeIntro": "Enter the code you received by SMS. Your account will be closed as soon as you confirm.",
+      "loading": "Loading…",
+      "loadFailed": "We cannot check your account right now."
     }
   },
   "emailScreen": {

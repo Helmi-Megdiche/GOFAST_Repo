@@ -25,6 +25,7 @@ export function CodeVerification({
   footer,
   auth,
   intro,
+  submitLabel,
 }: {
   target: CodeTarget;
   maskedTarget: string;
@@ -36,6 +37,8 @@ export function CodeVerification({
   auth?: { port: Pick<AuthPort, "sendCode" | "verifyCode">; purpose: AuthPurpose };
   /** Replaces the "code sent to ..." line, when the phone is not known here (Google, known e-mail). */
   intro?: string;
+  /** What the right code does, when it does more than check the phone (closing an account). */
+  submitLabel?: string;
 }) {
   const t = useTranslations("auth.code");
   const tNotice = useTranslations("auth.notices");
@@ -165,7 +168,7 @@ export function CodeVerification({
         ) : null}
       </div>
       <Button type="submit" size="lg" fullWidth aria-disabled={busy || undefined}>
-        {busy ? t("verifying") : t("verify")}
+        {busy ? t("verifying") : (submitLabel ?? t("verify"))}
       </Button>
       <p className="text-sm text-muted">
         {t("notReceived")}{" "}
