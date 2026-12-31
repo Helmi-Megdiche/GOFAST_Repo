@@ -129,6 +129,12 @@ export function refuseUnlessEmpty(
   done: Done,
   deadlineMs: number | undefined,
 ): void {
+  // An unknown route says so (404), whatever the body.
+  if (req.is404) {
+    dropBody(payload, req.raw, deadlineMs);
+    done(null);
+    return;
+  }
   let finished = false;
   const finish = (err: Error | null) => {
     if (finished) return;

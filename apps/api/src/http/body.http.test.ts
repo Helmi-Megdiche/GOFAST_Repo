@@ -1,6 +1,6 @@
 import { request } from "node:http";
 import type { AddressInfo } from "node:net";
-import { Body, Controller, HttpCode, Param, Post } from "@nestjs/common";
+import { Body, Controller, Delete, HttpCode, Param, Patch, Post, Put } from "@nestjs/common";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../app.ts";
@@ -72,6 +72,7 @@ describe("SEC1 R102: a body is read as UTF-8 JSON only", () => {
     "application/json",
     "application/json; charset=utf-8",
     'Application/JSON;charset="UTF-8"',
+    "application/json; charset=utf8",
   ])("SEC1: %s is read", async (type) => {
     expect((await send(JSON_TEXT, { "content-type": type })).status).toBe(202);
     expect(ran).toEqual([BODY]);
@@ -121,6 +122,25 @@ describe("SEC1 R102: a body is read as UTF-8 JSON only", () => {
     expect(status).toBe(415);
     expect((await send(JSON_TEXT, { "content-type": "json" })).status).toBe(415);
     expect(ran).toEqual([]);
+  });
+
+  it("SEC1: an unknown route is 404 whatever the body", async () => {
+    for (const [type, payload] of [
+      ["application/x-www-form-urlencoded", "a=1"],
+      ["text/plain", "a"],
+      ["application/json", "\uFEFF{}"],
+    ] as const) {
+      const res = await app.inject({
+        method: "POST",
+        url: "/v1/nothing-here",
+        payload,
+        headers: { "content-type": type },
+      });
+      expect([type, res.statusCode]).toEqual([type, 404]);
+    }
+    const form = multipartForm({ a: "1" });
+    const res = await app.inject({ method: "POST", url: "/v1/nothing-here", ...form });
+    expect(res.statusCode).toBe(404);
   });
 
   it("SEC1: broken JSON stays a 400, and so does a key that would change an object's prototype", async () => {
@@ -207,4 +227,45 @@ describe("SEC1 R102: a route that sends a code or a message takes no request of 
     ]);
     for (const id of OWN_SITE_ONLY) expect(operations.get(id)?.roles, id).toEqual(["public"]);
   });
+});
+
+describe("SEC1 R102: valid JSON is never a 415", () => {
+  const operations = [...loadOperations().values()].filter((o) => o.body && !o.multipart);
+
+  /** One handler per route of the contract that takes JSON, at its real path: its own body limit and hooks are the app's. */
+  @Controller()
+  class EveryJsonRoute {}
+  const verbs = { post: Post, put: Put, patch: Patch, delete: Delete } as const;
+  for (const o of operations) {
+    const proto = EveryJsonRoute.prototype as unknown as Record<string, () => object>;
+    proto[o.operationId] = () => ({});
+    const descriptor = Object.getOwnPropertyDescriptor(proto, o.operationId)!;
+    const path = o.path.replaceAll("{", ":").replaceAll("}", "");
+    verbs[o.method.toLowerCase() as keyof typeof verbs](path)(proto, o.operationId, descriptor);
+    Operation(o.operationId)(proto, o.operationId, descriptor);
+  }
+
+  it("SEC1: on every route of the contract that takes JSON, in any language", async () => {
+    const every = await createApp(
+      { trustProxy: false },
+      { controllers: [EveryJsonRoute], sessions: new NoSession() },
+    );
+    try {
+      expect(operations.length).toBeGreaterThan(100);
+      const refused: string[] = [];
+      for (const o of operations) {
+        const res = await every.inject({
+          method: o.method as "POST",
+          url: o.path.replace(/\{[^}]+\}/g, "11111111-1111-4111-8111-111111111111"),
+          payload: JSON.stringify({ note: "Tunis, été, تونس, 🚚" }),
+          headers: { "content-type": "application/json" },
+        });
+        if ([404, 415].includes(res.statusCode) || res.statusCode >= 500)
+          refused.push(`${o.operationId} ${res.statusCode}`);
+      }
+      expect(refused).toEqual([]);
+    } finally {
+      await every.close();
+    }
+  }, 60_000);
 });

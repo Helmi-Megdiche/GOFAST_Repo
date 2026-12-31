@@ -1800,7 +1800,10 @@ describe("the cahier", () => {
   });
 
   it("uses the error codes of its table, plus INTERNAL_ERROR", () => {
-    const codes = [...technique.matchAll(/^\| \d{3} \| ([A-Z_]+) \|/gm)].map((m) => m[1]);
+    // VALIDATION_FAILED has two rows: 400, and 415 for a body the API does not read (SEC1)
+    const rows = [...technique.matchAll(/^\| \d{3} \| ([A-Z_]+) \|/gm)].map((m) => m[1]);
+    expect(rows).toHaveLength(12);
+    const codes = [...new Set(rows)];
     expect(codes).toHaveLength(11);
     const enumValues = schemas.ErrorCode?.enum;
     expect(enumValues).toEqual([...codes, "INTERNAL_ERROR"]);

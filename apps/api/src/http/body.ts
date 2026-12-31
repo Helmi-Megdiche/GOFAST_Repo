@@ -10,7 +10,7 @@ const CHARSET = /;\s*charset\s*=\s*"?([^";\s]*)/i;
 /** The text of a JSON body, or null when it is not UTF-8 without a mark (a NUL is UTF-16 or UTF-32: JSON has none). */
 function jsonText(contentType: string, body: Buffer): string | null {
   const charset = CHARSET.exec(contentType)?.[1];
-  if (charset !== undefined && charset.toLowerCase() !== "utf-8") return null;
+  if (charset !== undefined && !/^utf-?8$/i.test(charset)) return null;
   if (body.includes(0)) return null;
   try {
     const text = UTF8.decode(body);
@@ -32,7 +32,7 @@ export function registerJsonBodies(fastify: FastifyInstance, dropAfterMs: number
     { parseAs: "buffer" },
     (req: FastifyRequest, body: Buffer, done: Done) => {
       const text = jsonText(String(req.headers["content-type"]), body);
-      if (text === null) return done(unsupportedBody());
+      if (text === null) return done(req.is404 ? null : unsupportedBody());
       void parse(req, text, done);
     },
   );
