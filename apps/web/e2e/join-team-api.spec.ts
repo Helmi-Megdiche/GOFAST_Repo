@@ -28,6 +28,7 @@ const ME = {
   contract: "pending",
   phone_verified: true,
   email_verified: false,
+  password_set: true,
   name: "Amel Ben Ali",
   phone: PHONE_E164,
   email: null,
