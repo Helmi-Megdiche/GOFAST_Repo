@@ -141,9 +141,12 @@ export function decide(
 
   let cod = 0;
   if (!["PAID", "AUTHORIZED", "PARTIALLY_REFUNDED"].includes(paid)) {
+    // SEC8: a name of which nothing is left (a setting saved before the rule may be one) is the name of nothing.
+    const cash = fold(s.cod_payment_name);
     const toDriver =
+      cash !== "" &&
       (paid === "PENDING" || paid === "PARTIALLY_PAID") &&
-      order.paymentGatewayNames.some((n) => fold(n) === fold(s.cod_payment_name));
+      order.paymentGatewayNames.some((n) => fold(n) === cash);
     if (!toDriver) return waiting("notPaid");
     const left = order.totalOutstandingSet.shopMoney;
     if (left.currencyCode !== "TND") return refused("codCurrency");

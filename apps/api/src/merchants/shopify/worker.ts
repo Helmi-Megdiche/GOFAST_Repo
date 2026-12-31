@@ -1,4 +1,3 @@
-import { cleanFreeText } from "@fastgo/domain";
 import { Logger } from "@nestjs/common";
 import { BRAND } from "@fastgo/i18n/brand";
 import { sql } from "drizzle-orm";
@@ -6,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { type Db, pgCode } from "../../db/index.ts";
 import { recordJobError } from "../../errors/app-errors.ts";
 import { ApiError } from "../../http/errors.ts";
+import { storedText } from "../../text/stored.ts";
 import type { PartnerOrderOut, PartnerOrdersService } from "../partner/partner-orders.service.ts";
 import { type ShopifyClient, ShopifyError } from "./client.ts";
 import { decide, DELIVERED_BY_US, type ShopifyOrderData } from "./payload.ts";
@@ -233,7 +233,7 @@ export function shopifyRunner(d: ShopifyWorkerDeps) {
           return stop(row, "refused", "shopifyAccess");
         throw error;
       }
-      if (order) name = cleanFreeText(order.name.replaceAll("\0", "")); // SEC8
+      if (order) name = storedText(order.name, 300);
       const decision = decide(order, {
         settings: shop.settings,
         asked: row.asked,

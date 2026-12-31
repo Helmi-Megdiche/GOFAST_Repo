@@ -257,6 +257,26 @@ describe("SEC8 the texts of a Shopify order", () => {
     expect(reason(run(other, { cod_payment_name: marked }))).toBe("waiting:notPaid");
   });
 
+  it.each([
+    ["direction marks", "\u200f\u202e"],
+    ["accents", "\u0301\u064e"],
+    ["nothing", ""],
+  ])(
+    "SEC8 PRO-08: a payment name of %s alone is never cash on delivery, on either side",
+    (_, empty) => {
+      for (const sent of [empty, "", " ", "\u200f", "\u0301", SETTINGS.cod_payment_name])
+        for (const saved of sent === SETTINGS.cod_payment_name
+          ? [empty]
+          : [empty, SETTINGS.cod_payment_name]) {
+          const d = run(
+            { displayFinancialStatus: "PENDING", paymentGatewayNames: [sent] },
+            { cod_payment_name: saved },
+          );
+          expect(reason(d), JSON.stringify([saved, sent])).toBe("waiting:notPaid");
+        }
+    },
+  );
+
   it("SEC8: marks parted by a NUL are one run once it is gone", () => {
     const marks = "\u0301".repeat(8);
     expect(run({ note: `a${marks}\0${marks}\0${marks}` })).toMatchObject({
