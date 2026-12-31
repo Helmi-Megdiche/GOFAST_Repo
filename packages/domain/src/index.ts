@@ -10,7 +10,8 @@ export * from "./bank-statement";
 export * from "./calls";
 export * from "./campaigns";
 export * from "./cash/cash";
-export * from "./auth/password";
+// The rule itself is `@fastgo/domain/password`: it brings the list of common passwords, which no page may load for nothing.
+export * from "./auth/new-password";
 export * from "./auth/safe-next";
 export * from "./claims/attachments";
 export * from "./claims/report-delay";

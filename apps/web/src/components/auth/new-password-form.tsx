@@ -12,7 +12,7 @@ import { useNow } from "@/components/order/use-now";
 import { useErrorMessage } from "@/lib/forms/use-error-message";
 import { currentFlow, endFlow } from "@/lib/auth/flow";
 import { withNext } from "@/lib/auth/next";
-import { PASSWORD_MIN_LENGTH, passwordProblem } from "@fastgo/domain";
+import { PASSWORD_MIN_LENGTH, newPasswordProblem } from "@fastgo/domain";
 import { newPasswordSchema } from "@/lib/order/schemas";
 
 /** New password after W21 and W20. Proposed step: it is not in the mockup (decision 16). */
@@ -48,13 +48,14 @@ export function NewPasswordForm({ next }: { next: string | null }) {
   const submitValues = async (values: { password: string }) => {
     const flow = currentFlow();
     if (flow?.kind !== "reset" || busy.current) return;
+    busy.current = true;
     // The form's schema knows the password alone: the person's own phone is compared here (R101).
-    const problem = passwordProblem(values.password, { phone: flow.phone });
+    const problem = await newPasswordProblem(values.password, { phone: flow.phone });
     if (problem) {
+      busy.current = false;
       setError("password", { message: problem }, { shouldFocus: true });
       return;
     }
-    busy.current = true;
     setNotice(null);
     let result;
     try {

@@ -1,5 +1,5 @@
 import type { Locale } from "@fastgo/i18n";
-import { normalizePhone, passwordProblem } from "@fastgo/domain";
+import { newPasswordProblem, normalizePhone } from "@fastgo/domain";
 import {
   findByEmail,
   findByPhone,
@@ -63,7 +63,7 @@ export async function setNewPassword(phone: string, password: string): Promise<N
   await mockDelay();
   const target = { channel: "sms", value: phone } as const;
   if (!isTargetVerified(target, "reset")) return { status: "notVerified" };
-  const problem = passwordProblem(password, { phone });
+  const problem = await newPasswordProblem(password, { phone });
   if (problem) return { status: problem === "passwordTooShort" ? "tooShort" : "tooEasy" };
   consumeVerification(target);
   // The mock does not store passwords: an unknown phone gets the same answer and nothing changes.

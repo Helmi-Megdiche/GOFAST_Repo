@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
-import { CODE_LENGTH, CODE_VALIDITY_MS, normalizePhone, passwordProblem } from "@fastgo/domain";
+import { CODE_LENGTH, CODE_VALIDITY_MS, normalizePhone } from "@fastgo/domain";
+import { passwordProblem } from "@fastgo/domain/password";
 import type { components } from "@fastgo/contract";
 import { type Db, pgCode, type Tx } from "../db/index.ts";
 import { ApiError } from "../http/errors.ts";
