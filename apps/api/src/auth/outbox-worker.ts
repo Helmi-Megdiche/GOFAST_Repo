@@ -11,13 +11,14 @@ export const SMS_TOPIC = "sms.code";
 
 /**
  * SEC1: what each code counts as. `code` (the reserve) goes to the holder of an account or of an open driver registration. A sign-up, a guest
- * order and the Google phone step never do, whatever the phone is. For `unlessKnown`, only when the phone has no account.
+ * order, the Google phone step and the join page (SEC2) never do, whatever the phone is. For `unlessKnown`, only when the phone has no account.
  * Every purpose is listed: a new one does not compile until it has its place. `emailConfirm` is not an SMS.
  */
 const COUNTS_AS: Record<Exclude<Purpose, "emailConfirm">, SmsKind | { unlessKnown: SmsKind }> = {
   signUp: "newPhoneCode",
   order: "newPhoneCode",
   googlePhone: "newPhoneCode",
+  teamJoin: "newPhoneCode",
   appSignIn: { unlessKnown: "newPhoneCode" },
   customerPhone: { unlessKnown: "callerCode" },
   reset: "code",
