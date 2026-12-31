@@ -12050,8 +12050,6 @@ export interface components {
         /** @description A failed delivery as the recipient sees it (SUI-03, D4). */
         RecipientFailure: {
             at: components["schemas"]["UtcTimestamp"];
-            /** @description R501. True when no try is left for any parcel that is `delivery_failed`: there is no window to pick and the parcels go back to the sender. Optional in this version of the contract; the API always sends it. */
-            last_try?: boolean;
             reason_code: components["schemas"]["FailureReasonCode"];
         };
         /** @description SUI-02, R406. What the recipient sees through the personal link in the tracking SMS: their own delivery only. No sender phone, driver, position or internal note. The `delivery_code` of a parcel leaves the API in clear only here. */
@@ -12076,14 +12074,16 @@ export interface components {
             /** @description The delivery instructions given at the order (SUI-02 "consignes", `delivery_instructions`); "" when none. */
             instructions: string;
             landmark: string | null;
-            /** @description SUI-03 (D4). The latest failed delivery of a parcel of the order that is still `delivery_failed`: the reason from the R502 list and when. No note and no photo (they are staff material). Null when no parcel is `delivery_failed`, or when the only ones are to recover from a driver who disappeared (WA5). Optional in this version of the contract; the API sends it from SUI-03 on. */
+            /** @description SUI-03 (D4). The latest failed delivery of a parcel of the order that is still `delivery_failed`, or back at the depot with no try left (R501): the reason from the R502 list and when. No note and no photo (they are staff material). Null when there is no such parcel, or when the only ones are to recover from a driver who disappeared (WA5). Optional in this version of the contract; the API sends it from SUI-03 on. */
             last_failure?: components["schemas"]["RecipientFailure"] | null;
             /** @description The language of the link (R901). */
             locale: components["schemas"]["Locale"];
             /** @description The parcels of the order in position order; canceled parcels are left out. */
             parcels: {
-                /** @description The handover code to give the driver. Null when there is no code yet, when it has expired, or when the parcel is in a final state. */
+                /** @description The handover code to give the driver. Null when there is no code yet, when it has expired, when the parcel is in a final state, or when it has no try left. */
                 delivery_code: string | null;
+                /** @description R501. True for a parcel that failed its last delivery try and waits for its return, `delivery_failed` or back at the depot: it does not come any more and has no window to pick. Optional in this version of the contract; the API always sends it. */
+                no_try_left?: boolean;
                 position: number;
                 status: components["schemas"]["ParcelStatus"];
             }[];

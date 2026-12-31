@@ -24,7 +24,7 @@ import { OrderStatusBadge } from "@/components/account/order-status";
 import { EndedSummary } from "@/components/ended-summary";
 import { Link } from "@/i18n/navigation";
 import { RecipientRatingCard } from "@/components/rating/recipient-rating-card";
-import { FailureReason, RecipientFailure } from "./recipient-failure";
+import { FailureReason, LastTry, RecipientFailure } from "./recipient-failure";
 import { RecipientLanguage } from "./recipient-language";
 import { RecipientShare } from "./recipient-share";
 import { useReceiptWatch } from "./use-receipt-watch";
@@ -34,7 +34,7 @@ import { DriverBlock } from "@/components/map/driver-block";
 import { useDeliveryDriver } from "@/components/map/use-delivery-driver";
 import { ordersPort } from "@/lib/data";
 import type { RecipientLinkResult, RecipientLinkView as View } from "@/lib/data/recipient-links";
-import { FINAL_ORDER_STATES } from "@/lib/data/states";
+import { FINAL_ORDER_STATES, FINAL_PARCEL_STATES } from "@/lib/data/states";
 
 /**
  * SUI-02 (D1): what the recipient sees through the personal link of the SMS: the estimated time, the amount to pay in cash, the
@@ -153,15 +153,20 @@ function Found({ token, initial, onDead }: { token: string; initial: View; onDea
     onDead,
   });
   const receipts = link.cashReceipts;
+  // R501: a parcel whose last try failed does not come any more. While another one is still on its way, that one is the news.
+  const dead = link.parcels.filter((x) => x.noTryLeft);
+  const open = link.parcels.filter(
+    (x) => !x.noTryLeft && x.status !== "returning" && !FINAL_PARCEL_STATES.includes(x.status),
+  );
+  const nobodyComes = dead.length > 0 && open.length === 0;
+  const othersCome =
+    dead.length > 0 && open.length > 0 && open.every((x) => x.status !== "delivery_failed");
+  const failure = othersCome ? null : link.lastFailure;
   const ended = FINAL_ORDER_STATES.includes(link.status);
   // With a receipt and nothing left to pay, "nothing to pay" would repeat it.
   const showToPay = link.amountDueMillimes > 0 || receipts.length === 0;
   const driverName = driver?.state === "onTheWay" ? driver.firstName : null;
-  // R501: after the last try nobody comes any more, so there is no code to give and no address to complete.
-  const lastTry = link.lastFailure?.lastTry ?? false;
-  const codes = link.parcels.filter(
-    (x) => x.deliveryCode !== null && !(lastTry && x.status === "delivery_failed"),
-  );
+  const codes = link.parcels.filter((x) => x.deliveryCode !== null);
   // Under way only: an ended order says its sentence instead.
   const client = () =>
     link.status === "picked_up"
@@ -175,9 +180,11 @@ function Found({ token, initial, onDead }: { token: string; initial: View; onDea
   const statuses = link.parcels.map((parcel) => parcel.status);
   const returning = ended ? 0 : returningCount(statuses);
   const pickupFailed = link.status === "pickup_failed";
-  const progress =
-    link.lastFailure || returning || pickupFailed ? null : orderProgress(link.status);
-  const coming = comingStep(link.status, statuses);
+  const progress = failure || returning || pickupFailed ? null : orderProgress(link.status);
+  const coming = comingStep(
+    link.status,
+    link.parcels.map((parcel) => (parcel.noTryLeft ? "returning" : parcel.status)),
+  );
   // Each parcel by its state, once one sentence does not hold for them all.
   const each =
     statuses.length > 1 &&
@@ -190,7 +197,7 @@ function Found({ token, initial, onDead }: { token: string; initial: View; onDea
         // What changes while the page is open is read out: the state, the time, the reason.
         aria-live="polite"
         tone={
-          link.lastFailure || pickupFailed
+          failure || pickupFailed
             ? "warning"
             : ended
               ? endedTone(link.status)
@@ -200,7 +207,7 @@ function Found({ token, initial, onDead }: { token: string; initial: View; onDea
         }
         code={link.trackingNumber}
         label={
-          link.lastFailure ? (
+          failure ? (
             <Badge tone="warning" icon="warn">
               {parcels("status.delivery_failed")}
             </Badge>
@@ -217,7 +224,7 @@ function Found({ token, initial, onDead }: { token: string; initial: View; onDea
           ) : null
         }
         title={
-          link.lastFailure ? (
+          failure ? (
             <h1 className={STATUS_HERO_TITLE}>{t("failure.title")}</h1>
           ) : ended ? (
             <EndedSummary
@@ -255,8 +262,8 @@ function Found({ token, initial, onDead }: { token: string; initial: View; onDea
           </ul>
         ) : null}
         <p className="text-sm empty:hidden">
-          {link.lastFailure ? (
-            <FailureReason failure={link.lastFailure} />
+          {failure ? (
+            <FailureReason failure={failure} />
           ) : progress && link.etaUtc ? (
             sentence
           ) : null}
@@ -297,7 +304,10 @@ function Found({ token, initial, onDead }: { token: string; initial: View; onDea
         </Button>
       ) : null}
 
-      {link.lastFailure ? <RecipientFailure token={token} link={link} onLink={setLink} /> : null}
+      {dead.length > 0 ? <LastTry parcels={link.parcels} /> : null}
+      {failure && !nobodyComes ? (
+        <RecipientFailure token={token} link={link} onLink={setLink} />
+      ) : null}
 
       {showToPay || codes.length > 0 ? (
         <div
@@ -354,7 +364,7 @@ function Found({ token, initial, onDead }: { token: string; initial: View; onDea
         </p>
       </Card>
 
-      {ended || returning || lastTry ? null : (
+      {ended || returning || nobodyComes ? null : (
         <RecipientShare token={token} link={link} onLink={setLink} />
       )}
 

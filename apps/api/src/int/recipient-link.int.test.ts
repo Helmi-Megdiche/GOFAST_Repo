@@ -256,8 +256,8 @@ describe("SUI-02: what the page shows", () => {
       landmark: "Près de la mosquée test",
       instructions: "Sonner deux fois, 3e étage",
       parcels: [
-        { position: 1, status: "in_transit", delivery_code: "4821" },
-        { position: 2, status: "handed_over", delivery_code: null },
+        { position: 1, status: "in_transit", delivery_code: "4821", no_try_left: false },
+        { position: 2, status: "handed_over", delivery_code: null, no_try_left: false },
       ],
       // SUI-03: nothing failed, picked or shared
       last_failure: null,
@@ -299,7 +299,7 @@ describe("SUI-02: what the page shows", () => {
       amount_due_millimes: 0,
       landmark: null,
       instructions: "",
-      parcels: [{ position: 1, status: "in_transit", delivery_code: null }],
+      parcels: [{ position: 1, status: "in_transit", delivery_code: null, no_try_left: false }],
     });
   });
 

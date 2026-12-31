@@ -13,7 +13,7 @@ type S = components["schemas"];
 
 const NOW = new Date("2026-12-31T10:00:00Z");
 const CODE = "FG-5A1D-0601";
-const TOKEN = "Fx7kM2qPzR9tLw3NvB8cYa";
+const TOKEN = "a".repeat(22);
 const HISTORY: S["RecipientLink"]["history"] = [
   { status: "confirmed", at: "2026-12-31T07:00:00Z" },
   { status: "picked_up", at: "2026-12-31T08:00:00Z" },
@@ -119,12 +119,10 @@ for (const locale of ["fr", "ar"] as const) {
     await answer(
       page,
       link({
-        parcels: [{ position: 1, status: "delivery_failed", delivery_code: "4827" }],
-        last_failure: {
-          reason_code: "recipientAbsent",
-          at: "2026-12-31T09:55:00Z",
-          last_try: true,
-        },
+        parcels: [
+          { position: 1, status: "delivery_failed", delivery_code: null, no_try_left: true },
+        ],
+        last_failure: { reason_code: "recipientAbsent", at: "2026-12-31T09:55:00Z" },
       }),
     );
     await page.goto(`/${locale}/d/${TOKEN}`);
@@ -132,6 +130,28 @@ for (const locale of ["fr", "ar"] as const) {
     await expect(page.locator("main")).not.toContainText(words.delay);
     await expect(page.getByTestId("slot-offer")).toHaveCount(0);
     await expect(page.getByTestId("delivery-code")).toHaveCount(0);
+    expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+    expect(await axe(page), "axe violations").toEqual([]);
+  });
+
+  test(`R501 R503 one parcel with no try left does not hide the arrival of the other, ${locale} at 360px`, async ({
+    page,
+  }) => {
+    await answer(
+      page,
+      link({
+        ...WINDOW,
+        parcels: [
+          { position: 1, status: "delivery_failed", delivery_code: null, no_try_left: true },
+          { position: 2, status: "at_depot", delivery_code: null, no_try_left: false },
+        ],
+        last_failure: { reason_code: "recipientAbsent", at: "2026-12-31T09:55:00Z" },
+      }),
+    );
+    await page.goto(`/${locale}/d/${TOKEN}`);
+    await expect(page.locator("h1")).toHaveText(words.window);
+    await expect(page.getByTestId("last-try")).toContainText("1");
+    await expect(page.locator("main")).not.toContainText(words.delay);
     expect(await noOverflow(page)).toBeLessThanOrEqual(0);
     expect(await axe(page), "axe violations").toEqual([]);
   });

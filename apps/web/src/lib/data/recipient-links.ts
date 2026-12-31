@@ -45,14 +45,15 @@ export type RecipientLinkView = {
   landmark: string | null;
   /** The order's delivery instructions, "" when none. */
   instructions: string;
-  parcels: { position: number; status: ParcelStatus; deliveryCode: string | null }[];
+  parcels: {
+    position: number;
+    status: ParcelStatus;
+    deliveryCode: string | null;
+    /** R501: its last try failed, it goes back to the sender. */
+    noTryLeft: boolean;
+  }[];
   /** SUI-03 (D4): the latest failed delivery of a parcel still `delivery_failed`, null when none. */
-  lastFailure: {
-    reason: FailureReason;
-    atUtc: string;
-    /** R501: no try is left, the parcels go back to the sender. */
-    lastTry: boolean;
-  } | null;
+  lastFailure: { reason: FailureReason; atUtc: string } | null;
   /** SUI-03, R503 (D3): the windows to pick from now, null when there is nothing to pick. */
   slotOffer: SlotOffer | null;
   /** SUI-03, R503: the window already picked, with when. */
@@ -232,13 +233,18 @@ async function viewOf(
       const code = codes[p.id];
       const live =
         code && !over(p.status) && (code.expiresAt === null || Date.parse(code.expiresAt) > now);
-      return { position: p.index, status: p.status, deliveryCode: live ? code.code : null };
+      const noTryLeft = p.status === "delivery_failed" && p.attempts >= MOCK_DELIVERY_ATTEMPTS_MAX;
+      return {
+        position: p.index,
+        status: p.status,
+        deliveryCode: live && !noTryLeft ? code.code : null,
+        noTryLeft,
+      };
     }),
     lastFailure: latest
       ? {
           reason: latest.parcel.failure?.reason ?? "other",
           atUtc: new Date(latest.at).toISOString(),
-          lastTry: covered.length === 0,
         }
       : null,
     slotOffer: computeSlotOffer(

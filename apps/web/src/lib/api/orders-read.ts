@@ -406,13 +406,10 @@ function recipientLinkOf(data: ApiRecipientLink): RecipientLinkView {
       position: p.position,
       status: p.status,
       deliveryCode: p.delivery_code,
+      noTryLeft: p.no_try_left ?? false,
     })),
     lastFailure: data.last_failure
-      ? {
-          reason: data.last_failure.reason_code,
-          atUtc: data.last_failure.at,
-          lastTry: data.last_failure.last_try ?? false,
-        }
+      ? { reason: data.last_failure.reason_code, atUtc: data.last_failure.at }
       : null,
     slotOffer: data.slot_offer
       ? {

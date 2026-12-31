@@ -37,16 +37,18 @@ export function ArrivalTime({ value, from }: { value: string; from?: string | nu
 }
 
 /** "Demain, de 16 h 00 à 20 h 00": the day of the window, then its two ends. */
-export function ArrivalWindow({ from, to }: { from: string; to: string }) {
+function ArrivalWindow({ from, to }: { from: string; to: string }) {
   const t = useTranslations("arrivalTime");
-  const key = isTunisToday(from)
-    ? "window"
-    : isTunisTomorrow(from)
-      ? "windowTomorrow"
-      : "windowDay";
-  return t.rich(key, {
-    date: () => <DateTime value={from} style="date" />,
-    start: () => <DateTime value={from} style="time" />,
-    end: () => <DateTime value={to} style="time" />,
-  });
+  const day = windowDay(from);
+  return t.rich(`window${day}`, windowParts(from, to));
 }
+
+/** The end of the message key of a window: today, tomorrow, or another day with its date. */
+export const windowDay = (from: string) =>
+  isTunisToday(from) ? "" : isTunisTomorrow(from) ? "Tomorrow" : "Day";
+
+export const windowParts = (from: string, to: string) => ({
+  date: () => <DateTime value={from} style="date" />,
+  start: () => <DateTime value={from} style="time" />,
+  end: () => <DateTime value={to} style="time" />,
+});

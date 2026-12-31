@@ -461,7 +461,7 @@ native-speaker review before release (CLAUDE.md).
 | `apiSms.weightPrice` | __BRAND_SHORT__: الطرد {parcel_number} يزن {measured} كغ بدل {declared} كغ. السعر الجديد: {total}. اقبلوه من فضاء التاجر: التسليم في انتظار جوابكم. | __BRAND_SHORT__ : le colis {parcel_number} pèse {measured} kg au lieu de {declared} kg. Nouveau prix : {total}. Acceptez-le dans votre espace commerçant : la livraison attend votre réponse. | [ ] |
 | `arrivalTime.day` | قبل نهاية يوم <date></date> | Avant la fin du <date></date> | [ ] |
 | `arrivalTime.today` | قبل نهاية اليوم | Avant la fin de la journée | [ ] |
-| `arrivalTime.window` | من <start></start> إلى <end></end> | De <start></start> à <end></end> | [ ] |
+| `arrivalTime.window` | اليوم، من <start></start> إلى <end></end> | Aujourd'hui, de <start></start> à <end></end> | [ ] |
 | `arrivalTime.windowDay` | يوم <date></date>، من <start></start> إلى <end></end> | Le <date></date>, de <start></start> à <end></end> | [ ] |
 | `arrivalTime.windowTomorrow` | غدًا، من <start></start> إلى <end></end> | Demain, de <start></start> à <end></end> | [ ] |
 | `auth.code.label` | رمز من {length} أرقام | Code à {length} chiffres | [ ] |
@@ -6747,7 +6747,9 @@ native-speaker review before release (CLAUDE.md).
 | `clientApp.orders.arrives` | يصل حوالي <time></time> | Arrive vers <time></time> | [ ] |
 | `clientApp.orders.arrivesDay` | يصل قبل نهاية يوم <date></date> | Arrive avant la fin du <date></date> | [ ] |
 | `clientApp.orders.arrivesToday` | يصل قبل نهاية اليوم | Arrive avant la fin de la journée | [ ] |
-| `clientApp.orders.arrivesWindow` | الوصول: <window></window> | Arrivée : <window></window> | [ ] |
+| `clientApp.orders.arrivesWindow` | يصل من <start></start> إلى <end></end> | Arrive de <start></start> à <end></end> | [ ] |
+| `clientApp.orders.arrivesWindowDay` | يصل يوم <date></date>، من <start></start> إلى <end></end> | Arrive le <date></date>, de <start></start> à <end></end> | [ ] |
+| `clientApp.orders.arrivesWindowTomorrow` | يصل غدًا، من <start></start> إلى <end></end> | Arrive demain, de <start></start> à <end></end> | [ ] |
 | `clientApp.orders.invoice` | عرض الفاتورة | Voir la facture | [ ] |
 | `clientApp.orders.new` | توصيلة جديدة | Nouvelle livraison | [ ] |
 | `clientApp.orders.notRateable` | لا يمكن تقييم هذا التوصيل. | Cette livraison ne peut pas être notée. | [ ] |
@@ -9235,6 +9237,7 @@ native-speaker review before release (CLAUDE.md).
 | `recipientLink.failure.answerBy` | اختر موعدًا جديدًا قبل <time></time>، وإلا سيعود الطرد إلى المرسل. | Choisissez un nouveau créneau avant <time></time>, sinon le colis repart chez l'expéditeur. | [ ] |
 | `recipientLink.failure.closed` | انتهت مهلة اختيار موعد آخر. تواصل مع __BRAND__ بخصوص طردك. | Le délai pour choisir un autre créneau est passé. Contactez __BRAND__ au sujet de votre colis. | [ ] |
 | `recipientLink.failure.lastTry` | كانت هذه آخر محاولة تسليم: سيعود الطرد إلى المرسل. تواصل مع __BRAND__ بخصوص طردك. | C'était le dernier essai de livraison : le colis repart chez l'expéditeur. Contactez __BRAND__ au sujet de votre colis. | [ ] |
+| `recipientLink.failure.lastTryParcel` | الطرد <n></n>: كانت هذه آخر محاولة لتسليمه، وسيعود إلى المرسل. | Colis <n></n> : c'était son dernier essai de livraison, il repart chez l'expéditeur. | [ ] |
 | `recipientLink.failure.question` | ماذا تريد أن تفعل؟ | Que souhaitez-vous faire ? | [ ] |
 | `recipientLink.failure.reason` | السبب: {reason}، <time></time>. | Motif : {reason}, <time></time>. | [ ] |
 | `recipientLink.failure.title` | لم نتمكن من تسليم طردك. | Nous n'avons pas pu livrer votre colis. | [ ] |

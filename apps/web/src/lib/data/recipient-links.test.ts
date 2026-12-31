@@ -79,7 +79,9 @@ describe("SUI-02 T11 lookupRecipientLink (mock of GET /v1/recipient-links/:token
     expect(r.status).toBe("found");
     if (r.status !== "found") return;
     expect(r.link.trackingNumber).toBe("FG-7K4M-2QXP");
-    expect(r.link.parcels).toEqual([{ position: 1, status: "in_transit", deliveryCode: "4827" }]);
+    expect(r.link.parcels).toEqual([
+      { position: 1, status: "in_transit", deliveryCode: "4827", noTryLeft: false },
+    ]);
     expect(Object.keys(r.link).sort()).toEqual(
       [
         "address",
@@ -210,7 +212,6 @@ describe("SUI-03 the mock scenarios of the link (GET)", () => {
     expect(link.lastFailure).toEqual({
       reason: "phoneUnreachable",
       atUtc: expect.any(String),
-      lastTry: false,
     });
     expect(now - Date.parse(link.lastFailure!.atUtc)).toBeGreaterThan(0);
     expect(link.slotOffer!.windows.length).toBeGreaterThan(0);

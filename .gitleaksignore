@@ -40,3 +40,5 @@ b6f7409751de755aca0ff9b8e80f5f096a7adfcf:apps/web/e2e/recipient-link.spec.ts:gen
 # #32: made-up error id (0123456789ab) that monitoring.test.sh gives to Alertmanager's own route check. Not a secret.
 c4bada348e7a1ceed8bfc20cc3cb42b597ed0bba:infra/compose/monitoring/test/monitoring.test.sh:generic-api-key:163
 c4bada348e7a1ceed8bfc20cc3cb42b597ed0bba:infra/compose/monitoring/test/monitoring.test.sh:generic-api-key:177
+# #782: the fake recipient-link token of the mock fixtures, used in a test (since replaced). Never on a server, not a secret.
+94df253cbc3e53914d4f7beac3c633d4c9909e0e:apps/web/e2e/arrival-window-api.spec.ts:generic-api-key:16

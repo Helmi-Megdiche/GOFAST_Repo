@@ -8,7 +8,7 @@ import { OrderRow } from "@/components/account/order-row";
 import { OrderStatusBadge } from "@/components/account/order-status";
 import { OrdersPagination, useOrdersList } from "@/components/account/orders-list";
 import { DateTime, Money } from "@/components/money";
-import { ArrivalWindow } from "@/components/arrival-time";
+import { windowDay, windowParts } from "@/components/arrival-time";
 import { arrivalOf } from "@/lib/order/arrival";
 import { Link } from "@/i18n/navigation";
 import { monthOf, type OrderFilter, type OrderRow as OrderRowData } from "@/lib/data/orders-page";
@@ -245,7 +245,7 @@ function Row({ row }: { row: OrderRowData }) {
 function Arrives({ at, from }: { at: string; from?: string | null }) {
   const t = useTranslations("clientApp.orders");
   if (from) {
-    return t.rich("arrivesWindow", { window: () => <ArrivalWindow from={from} to={at} /> });
+    return t.rich(`arrivesWindow${windowDay(from)}`, windowParts(from, at));
   }
   const arrival = arrivalOf(at);
   if (arrival.kind === "endOfToday") return t("arrivesToday");
