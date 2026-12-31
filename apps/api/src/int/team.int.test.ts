@@ -203,6 +203,9 @@ describe("SEC2 PRO-01 R101: a person joins a company by their own yes", () => {
   };
   /** The proof of a phone, by the public phone check. */
   const prove = async (phone: string, purpose = "teamJoin") => {
+    // a phone waits a minute between two codes, whatever they are for (SEC1): here the minute has passed
+    const waits = await redis.keys("pcm:*");
+    if (waits.length > 0) await redis.del(...waits);
     expect((await call("POST", "/v1/phone-checks", undefined, { phone, purpose })).statusCode).toBe(
       202,
     );
@@ -278,6 +281,13 @@ describe("SEC2 PRO-01 R101: a person joins a company by their own yes", () => {
     } finally {
       later = 0;
     }
+  });
+
+  it("SEC2 SEC8 PRO-01: the invited person's name is cleaned like every typed text, before it is stored", async () => {
+    const { company, admin } = await team();
+    const { name } = await invite(admin, { name: "\u202eSalma\u200f Test\u202c" });
+    expect(name).toBe("Salma Test");
+    expect((await invitationRows(company)).map((r) => r.name)).toEqual(["Salma Test"]);
   });
 
   it("SEC2 PRO-01: the answer is the same for a phone or an e-mail with an account and without", async () => {
@@ -610,15 +620,24 @@ describe("SEC2 PRO-01 R101: a person joins a company by their own yes", () => {
     const admin = await member(company, "admin");
     const person = { name: "Invitee Unique", email: "invitee.unique@example.test" };
     const { phone, account_id } = await invite(admin, person);
+    const second = await invite(admin);
+    // canceled before the close: it has its own line already
+    const canceled = await invite(admin);
+    await q(
+      "update core.team_invitations set name = null, phone_e164 = null, email = null, canceled_at = now() where id = $1",
+      [canceled.account_id],
+    );
     const other = (await team()).admin;
     const elsewhere = await invite(other);
     const proof = await prove(phone);
     const r = await call("DELETE", "/v1/me", admin.cookie);
     expect(r.statusCode, r.body).toBe(204);
-    expect(await invitationRows(company)).toMatchObject([
-      { id: account_id, name: null, phone_e164: null, email: null },
-    ]);
-    expect((await invitationRows(company))[0]!.canceled_at).not.toBeNull();
+    const rows = await invitationRows(company);
+    expect(rows).toHaveLength(3);
+    for (const row of rows) {
+      expect(row).toMatchObject({ name: null, phone_e164: null, email: null });
+      expect(row.canceled_at).not.toBeNull();
+    }
     // the stored answer of the invite goes too (RV-18)
     for (const value of [phone, person.name, person.email])
       expect(
@@ -632,6 +651,20 @@ describe("SEC2 PRO-01 R101: a person joins a company by their own yes", () => {
     expect(await activeRoles(company)).toEqual([]);
     // another company's stay
     expect((await listed(other)).map((m) => m.account_id)).toContain(elsewhere.account_id);
+    // one audit line per ended invitation, by the person who closed, without the invited person's data (R805)
+    const lines = await q(
+      `select actor_id, actor_role, entity_id, details from gestion.audit_events
+        where action = 'team.member_removed' and entity = 'teamInvitation' and actor_id = $1 order by entity_id`,
+      [admin.id],
+    );
+    expect(lines.rows).toEqual(
+      [account_id, second.account_id].sort().map((id) => ({
+        actor_id: admin.id,
+        actor_role: "merchant",
+        entity_id: id,
+        details: { company_id: company },
+      })),
+    );
   });
 
   it("SEC2 PRO-01: a close that is refused, or that leaves an admin, ends no invitation", async () => {

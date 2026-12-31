@@ -205,6 +205,10 @@ begin
     perform set_config('app.company_id', v_company::text, true);
     delete from core.idempotency_keys k using core.team_invitations i
      where k.account_id = v_company::text and i.company_id = v_company and i.canceled_at is null and k.body ->> 'account_id' = i.id::text;
+    -- the line a cancellation leaves (team.repo.ts), one per invitation: its id and the company, nothing of the person
+    insert into gestion.audit_events (actor_id, actor_role, action, entity, entity_id, details)
+      select core.app_user_id(), core.app_role(), 'team.member_removed', 'teamInvitation', i.id::text, jsonb_build_object('company_id', v_company)
+        from core.team_invitations i where i.company_id = v_company and i.canceled_at is null order by i.created_at, i.id;
     update core.team_invitations set name = null, phone_e164 = null, email = null, canceled_at = new.closed_at
      where company_id = v_company and canceled_at is null;
   end loop;
