@@ -39,6 +39,8 @@ export const PROVISIONAL = {
    * the header and the empty lines not counted.
    */
   importMaxBytes: 10 * 1024 * 1024,
+  /** PRO-02, PROVISIONAL: how far back an import line is compared with the company's orders (`already_ordered`). */
+  importDuplicateHours: 24,
   importMaxLines: 1000,
   /**
    * MER5 review S2 (technical cap, provisional, #189): imports per merchant user, dry runs included; each one may write 1 000 quotes

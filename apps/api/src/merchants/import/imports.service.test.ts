@@ -68,6 +68,7 @@ describe("T38 ADM4: a retry after a crash keeps the surcharges its first orders 
         surchargesOfOrders: async (_a: unknown, ids: string[], at: string) =>
           ids.join() === "o1" && at === start ? [NIGHT] : null,
         feesOfOrders: async () => null,
+        alreadyOrdered: async () => [],
         record: async (_a: unknown, report: { surcharges: unknown }) => {
           recorded = report.surcharges;
         },
@@ -176,6 +177,7 @@ describe("RA13 R504 R505: the fees a file announces and keeps", () => {
         pickupPin: async () => null,
         surchargesOfOrders: async () => [],
         feesOfOrders: async (_a: unknown, ids: string[]) => (ids.join() === "o1" ? OLD : null),
+        alreadyOrdered: async () => [],
         record: async (_a: unknown, report: unknown) => {
           seen.report = report;
         },

@@ -106,7 +106,7 @@ export const settingErrorOf = (error: unknown): ApiError | undefined => {
     return new ApiError("STATE_CONFLICT", [{ name: "status", reason: hint ?? "stale" }]);
   if (code === "22023" && hint === "unchanged")
     return new ApiError("RULE_REFUSED", [{ name: "value", reason: "unchanged" }]);
-  if (code === "22023" && (hint === "invalid" || hint === "required"))
+  if (code === "22023" && (hint === "invalid" || hint === "required" || hint === "amountAboveCeiling"))
     return new ApiError("VALIDATION_FAILED", [{ name: pgDetail(error) ?? "value", reason: hint }]);
   return definerErrorOf(error);
 };
