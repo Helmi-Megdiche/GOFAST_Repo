@@ -134,6 +134,19 @@ describe("WC8 the other series", () => {
     expect(text).toContain("process_cpu_seconds_total");
   });
 
+  it("SEC1: a read of the SMS day that never ends holds no scrape past its limit, and is not asked twice", async () => {
+    const registry = createRegistry();
+    const read = vi.fn(() => new Promise<number>(() => undefined));
+    smsDayGauge(registry, read, 20);
+    dbPoolGauge(registry, () => ({ total: 3, idle: 0, waiting: 1 }));
+    for (let i = 0; i < 2; i++) {
+      const text = await registry.metrics();
+      expect(text).toContain("gofast_sms_day_used_ratio Nan");
+      expect(text).toContain('gofast_db_pool_connections{state="waiting"} 1');
+    }
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
   it("a worker job: failing flips, the last success stays at the success", async () => {
     const registry = createRegistry();
     const { onPass } = workerJobMetrics(registry);

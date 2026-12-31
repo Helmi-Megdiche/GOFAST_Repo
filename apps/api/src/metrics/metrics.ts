@@ -99,16 +99,26 @@ export function dbPoolGauge(
 }
 
 /**
- * SEC1: the part of the day's SMS ceiling already used (0 to 1), read in the database at each scrape. NaN when it cannot be read: the
- * other metrics still go out, and no rule on the value fires.
+ * SEC1: the part of the day's SMS ceiling already used (0 to 1), read in the database at each scrape. NaN when it cannot be read
+ * within `limitMs` (the pool may be full): the other metrics still go out before Prometheus gives up (10 s), and no rule on the value fires.
+ * A read still waiting is not asked a second time.
  */
-export function smsDayGauge(registry: Registry, read: () => Promise<number>): void {
+export function smsDayGauge(registry: Registry, read: () => Promise<number>, limitMs = 2000): void {
+  let reading: Promise<number> | undefined;
   new Gauge({
     name: "gofast_sms_day_used_ratio",
     help: "SMS sent in the last 24 hours, as a part of SMS_DAILY_LIMIT.",
     registers: [registry],
     async collect() {
-      this.set(await read().catch(() => Number.NaN));
+      reading ??= read()
+        .catch(() => Number.NaN)
+        .finally(() => (reading = undefined));
+      let timer: NodeJS.Timeout | undefined;
+      const late = new Promise<number>((resolve) => {
+        timer = setTimeout(() => resolve(Number.NaN), limitMs);
+      });
+      this.set(await Promise.race([reading, late]));
+      clearTimeout(timer);
     },
   });
 }
