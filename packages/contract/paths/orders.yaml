@@ -122,13 +122,20 @@ get:
       schema:
         type: array
         items: { $ref: "../schemas/common.yaml#/OrderStatus" }
+    - name: include_delivery_failed
+      in: query
+      description: >-
+        SUI-02. `true`, with `status`: also keeps the orders that have a parcel `delivery_failed`, whatever their status (the status list OR a
+        failed parcel). Without `status` it changes nothing.
+      x-cahier: addition
+      schema: { type: string, enum: ["true", "false"] }
     - name: from
       in: query
-      description: First creation date to keep, a UTC date.
+      description: First creation date to keep, an Africa/Tunis day.
       schema: { type: string, format: date }
     - name: to
       in: query
-      description: Last creation date to keep, a UTC date.
+      description: Last creation date to keep, an Africa/Tunis day.
       schema: { type: string, format: date }
     - name: tracking
       in: query

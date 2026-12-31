@@ -105,9 +105,10 @@ StaffUserUpdate:
       description: False takes the access away at once and ends the sessions. True gives it back.
 RoleChangeStatus:
   type: string
-  enum: [pending, approved, canceled]
+  enum: [pending, approved, canceled, refused]
   description: >-
-    `canceled`: overtaken before the approval, by another role asked for the same person or because the account was disabled.
+    `canceled`: overtaken before the approval, by another role asked for the same person or because the account was disabled. `refused`: management said no
+    (DR34); final.
 RoleChange:
   type: object
   required:
