@@ -220,7 +220,7 @@ test("DR10 422 slotInvalid: the server's reason is said in the step, the window 
   );
   await dialog(page).getByLabel("Fin de la fenêtre").fill("12:00");
   await expect(dialog(page)).not.toContainText("Le serveur refuse cette fenêtre");
-  await fill(page, "2026-12-15", "09:00", "11:00");
+  await fill(page, "2026-12-15", "09:00", "12:00");
   await send(page).click();
   await expect(
     page.getByRole("status").filter({ hasText: "Nouvelle fenêtre enregistrée" }),

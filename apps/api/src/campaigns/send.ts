@@ -109,7 +109,9 @@ export async function runCampaigns(
   const start = now();
   const at = start.toISOString();
   await db.withWorker((tx) =>
-    tx.execute(sql`select core.campaigns_prepare(${at}::timestamptz, ${isCampaignSendingHour(start)})`),
+    tx.execute(
+      sql`select core.campaigns_prepare(${at}::timestamptz, ${isCampaignSendingHour(start)})`,
+    ),
   );
   let sent = 0;
   let emailsHeld = false;

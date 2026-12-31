@@ -114,7 +114,9 @@ export function AtRisk({ orders }: { orders: AtRiskOrder[] }) {
                         })}
                   </span>
                 </Td>
-                <Td label={t("driver")}><Name>{o.driver_name ?? t("noDriver")}</Name></Td>
+                <Td label={t("driver")}>
+                  <Name>{o.driver_name ?? t("noDriver")}</Name>
+                </Td>
                 {acts ? <Td label={t("action")}>{action(o)}</Td> : null}
               </Tr>
             ))}

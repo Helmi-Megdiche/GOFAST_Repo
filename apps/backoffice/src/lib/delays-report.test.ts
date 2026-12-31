@@ -74,7 +74,9 @@ describe("BO-17 T31 the lines of the delays report, shared by the screen and the
     expect(lines.at(-1)).toMatch(/;zone de livraison;Zone non renseignée;2;1;[^;]+;0;1$/);
   });
   it("T31 the file is named after the report and its period", () => {
-    expect(delaysReportFileName(REPORT)).toBe("apex-delivery-rapport-delais-2026-12-01-2026-12-22.csv");
+    expect(delaysReportFileName(REPORT)).toBe(
+      "apex-delivery-rapport-delais-2026-12-01-2026-12-22.csv",
+    );
   });
   it("BO-17 reads GET /v1/reports/delays, and a refused period names its field", async () => {
     const fetch = vi.fn(async (request: Request) => {

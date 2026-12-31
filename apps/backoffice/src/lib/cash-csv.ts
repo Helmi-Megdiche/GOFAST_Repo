@@ -105,4 +105,5 @@ export function cashToCsv(
 }
 
 /** `apex-delivery-caisses-YYYY-MM-DD.csv`, the date being the Tunis one. */
-export const cashCsvFileName = (now: Date): string => `${FILE_PREFIX}-caisses-${todayTunis(now)}.csv`;
+export const cashCsvFileName = (now: Date): string =>
+  `${FILE_PREFIX}-caisses-${todayTunis(now)}.csv`;

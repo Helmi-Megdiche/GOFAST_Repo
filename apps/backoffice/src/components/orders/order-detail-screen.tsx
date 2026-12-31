@@ -172,7 +172,9 @@ function Found({
           onOutcome={onOutcome}
         />
       ) : null}
-      {order.address_unconfirmed && order.status === "received" ? <Alert tone="warning">{t("addressUnconfirmed")}</Alert> : null}
+      {order.address_unconfirmed && order.status === "received" ? (
+        <Alert tone="warning">{t("addressUnconfirmed")}</Alert>
+      ) : null}
       {order.status === "received" && order.staff?.hold_reasons.length ? (
         <Alert tone="warning">
           {order.staff.hold_reasons.map((reason) => (

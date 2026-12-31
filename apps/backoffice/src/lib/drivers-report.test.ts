@@ -100,7 +100,9 @@ describe("BO-17 T31 the lines of the drivers report, shared by the screen and th
     expect(lines[3]).toMatch(/;Nom non renseigné;1;0;[^;]+;0;0;;0;0;0;0;$/);
   });
   it("T31 the file is named after the report and its period", () => {
-    expect(driversReportFileName(REPORT)).toBe("apex-delivery-rapport-livreurs-2026-12-01-2026-12-22.csv");
+    expect(driversReportFileName(REPORT)).toBe(
+      "apex-delivery-rapport-livreurs-2026-12-01-2026-12-22.csv",
+    );
   });
   it("BO-17 reads GET /v1/reports/drivers", async () => {
     const fetch = vi.fn(async (request: Request) => {

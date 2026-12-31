@@ -90,7 +90,8 @@ type Context = { order: OrderDetail; locale: Locale; slots: Slot[] };
 /** A weight left as stored is read from the order: a stored 550 g has no text that parseWeightG accepts. */
 const weightOf = (text: string, index: number, order: OrderDetail): number | null => {
   const parcel = sortedParcels(order)[index];
-  if (parcel && text.replace(",", ".") === formatKg(parcel.weight_declared_g, "en")) return parcel.weight_declared_g;
+  if (parcel && text.replace(",", ".") === formatKg(parcel.weight_declared_g, "en"))
+    return parcel.weight_declared_g;
   return parseWeightG(text);
 };
 

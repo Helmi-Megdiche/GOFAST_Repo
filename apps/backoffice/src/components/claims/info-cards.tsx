@@ -50,7 +50,7 @@ export function ContactCard({
 }) {
   const t = useTranslations("backoffice.claims.contact");
   // FE-06: what the visitor chose in the website's form, in the form's own words.
-  const types = useTranslations("contact.form.types");
+  const types = useTranslations("backoffice.claims.contact.types");
   const file = contact.file;
   return (
     <SideCard title={t("title")}>

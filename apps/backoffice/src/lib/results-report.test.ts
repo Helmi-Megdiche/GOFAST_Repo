@@ -196,7 +196,9 @@ describe("BO-17 T31 the lines of the results report, shared by the screen and th
     expect(cells(11).slice(11)).toEqual(["7", "2", digits(t.orders.deliveredRate), "1", "4"]);
   });
   it("T31 the file is named after the report and its period", () => {
-    expect(resultsReportFileName(REPORT)).toBe("apex-delivery-rapport-reussite-2026-12-01-2026-12-22.csv");
+    expect(resultsReportFileName(REPORT)).toBe(
+      "apex-delivery-rapport-reussite-2026-12-01-2026-12-22.csv",
+    );
   });
   it("BO-17 reads GET /v1/reports/results, and a refused period names its field", async () => {
     const fetch = vi.fn(async (request: Request) => {

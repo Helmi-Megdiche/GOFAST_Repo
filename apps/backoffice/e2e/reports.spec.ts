@@ -112,7 +112,9 @@ for (const role of ["management", "operations", "accountant", "admin"] as const)
       page.waitForEvent("download"),
       exportButton(page).click(),
     ]);
-    expect(download.suggestedFilename()).toBe("apex-delivery-rapport-commandes-2026-12-01-2026-12-15.csv");
+    expect(download.suggestedFilename()).toBe(
+      "apex-delivery-rapport-commandes-2026-12-01-2026-12-15.csv",
+    );
     const text = await readFile(await download.path(), "utf8");
     expect(text.startsWith("\uFEFF")).toBe(true);
     const [header, ...rows] = parseCsv(text);

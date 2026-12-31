@@ -63,6 +63,8 @@ describe("BO-17 T31 the CSV of the orders report", () => {
     expect(text).not.toMatch(/[\u061C\u200E\u200F]/);
   });
   it("BO-17 the file is named after the period of the report", () => {
-    expect(reportFileName(REPORT)).toBe("apex-delivery-rapport-commandes-2026-12-01-2026-12-22.csv");
+    expect(reportFileName(REPORT)).toBe(
+      "apex-delivery-rapport-commandes-2026-12-01-2026-12-22.csv",
+    );
   });
 });

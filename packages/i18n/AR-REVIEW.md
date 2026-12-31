@@ -1772,6 +1772,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.claims.contact.request` | الطلب | Demande | [ ] |
 | `backoffice.claims.contact.title` | طلب اتصال | Demande de contact | [ ] |
 | `backoffice.claims.contact.tracking` | رمز التتبع | Code de suivi | [ ] |
+| `backoffice.claims.contact.types.claim` | شكوى | Réclamation | [ ] |
+| `backoffice.claims.contact.types.question` | سؤال | Question | [ ] |
+| `backoffice.claims.contact.types.quote` | عرض سعر | Devis | [ ] |
 | `backoffice.claims.contact.unscanned` | يفحص مضاد الفيروسات هذا الملف عند فتحه لأول مرة. | L'antivirus vérifie ce fichier à la première ouverture. | [ ] |
 | `backoffice.claims.contactCategory` | طلب اتصال | Demande de contact | [ ] |
 | `backoffice.claims.credit.amount` | المبلغ المقترح (دينار) | Montant proposé (TND) | [ ] |

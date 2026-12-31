@@ -40,7 +40,9 @@ export function noteRefusalOf(status: number, body: unknown): NoteRefusal | null
   if (status === 404) return "notFound";
   if (status === 409) {
     if (error?.code === "KEY_REUSED") return "keyReused";
-    return (["tooManyNotes", "accountClosed", "busy"] as const).find((r) => reasons.includes(r)) ?? null;
+    return (
+      (["tooManyNotes", "accountClosed", "busy"] as const).find((r) => reasons.includes(r)) ?? null
+    );
   }
   if (status === 400)
     return reasons.includes("required")

@@ -49,4 +49,5 @@ export function invoicesToCsv(rows: readonly InvoiceRow[], labels: InvoiceCsvLab
 }
 
 /** `apex-delivery-factures-YYYY-MM-DD.csv`, the date being the Tunis one. */
-export const invoicesCsvFileName = (now: Date): string => `${FILE_PREFIX}-factures-${todayTunis(now)}.csv`;
+export const invoicesCsvFileName = (now: Date): string =>
+  `${FILE_PREFIX}-factures-${todayTunis(now)}.csv`;
