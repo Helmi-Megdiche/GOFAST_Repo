@@ -226,6 +226,16 @@ export class UsersRepo implements UsersPort {
     });
   }
 
+  refuse(actor: Actor, id: string, when: Date): Promise<RoleChange> {
+    return this.run(actor, async (tx) => {
+      await tx.execute(sql`select core.refuse_role_change(${id}::uuid, ${at(when)})`);
+      const r = await tx.execute(
+        sql`select ${CHANGE_COLUMNS} from ${CHANGE_FROM} where c.id = ${id}::uuid`,
+      );
+      return change(r.rows[0] as Raw);
+    });
+  }
+
   async listChanges(actor: Actor, q: ChangeListQuery): Promise<RoleChangePage | "badCursor"> {
     const conds: SQL[] = [sql`true`];
     if (q.status?.length) conds.push(sql`c.status = any(${textArray(q.status)})`);

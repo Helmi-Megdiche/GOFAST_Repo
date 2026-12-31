@@ -65,6 +65,7 @@ export interface UsersPort {
   ): Promise<StaffUser>;
   resend(actor: Actor, id: string, link: Link): Promise<StaffUser>;
   approve(actor: Actor, id: string, link: Link): Promise<RoleChange>;
+  refuse(actor: Actor, id: string, at: Date): Promise<RoleChange>;
   listChanges(actor: Actor, q: ChangeListQuery): Promise<RoleChangePage | "badCursor">;
   invitation(token: string, at: Date): Promise<LiveInvitation | null>;
   /** The stored secret (the first one wins); null when the invitation is not live. */
@@ -160,6 +161,10 @@ export class UsersService {
 
   approve(actor: Actor, id: string): Promise<RoleChange> {
     return this.d.port.approve(actor, id, this.link());
+  }
+
+  refuse(actor: Actor, id: string): Promise<RoleChange> {
+    return this.d.port.refuse(actor, id, this.now());
   }
 
   async listChanges(actor: Actor, q: ChangeListQuery): Promise<RoleChangePage> {

@@ -324,3 +324,36 @@ end $$;
 
 select set_config('role', 'none', true);
 revoke create on schema core from fastgo_order_writer;
+
+-- ---- ADM5 (DR34): management refuses a role that waits for it ------------------------------------------------------------------------------
+alter table gestion.role_changes drop constraint role_changes_status_check;
+alter table gestion.role_changes add constraint role_changes_status_check check (status in ('pending', 'approved', 'canceled', 'refused'));
+
+grant create on schema core to fastgo_staff_auth;
+select set_config('role', 'fastgo_staff_auth', true);
+
+-- The same people as approve_role_change (0100). Nothing of the account moves: a refused invitation stays closed, a refused change keeps
+-- the role held.
+create function core.refuse_role_change(p_id uuid, p_at timestamptz) returns void
+  language plpgsql security definer set search_path = pg_catalog, core, pg_temp as $$
+declare
+  v_actor uuid := core.staff_actor('management');
+  c record;
+  v_before jsonb;
+begin
+  if p_at is null then raise exception 'p_at is required' using errcode = 'null_value_not_allowed'; end if;
+  select r.account_id, r.status, r.requested_by into c from gestion.role_changes r where r.id = p_id;
+  if not found then raise exception 'role change not found' using errcode = 'no_data_found'; end if;
+  if c.requested_by = v_actor then raise exception 'asked by the approver' using errcode = 'CN001', hint = 'requestedBySelf'; end if;
+  if c.account_id = v_actor then raise exception 'about the approver' using errcode = 'CN001', hint = 'ownAccount'; end if;
+  if c.status <> 'pending' then raise exception 'not pending' using errcode = '55000', hint = 'notPending'; end if;
+  v_before := core.staff_snapshot(c.account_id);
+  update gestion.role_changes set status = 'refused' where id = p_id;
+  perform core.staff_audit(v_actor, 'roleChange.refused', c.account_id,
+    jsonb_build_object('change_id', p_id, 'requested_by', c.requested_by, 'before', v_before, 'after', core.staff_snapshot(c.account_id)));
+end $$;
+revoke execute on function core.refuse_role_change(uuid, timestamptz) from public;
+grant execute on function core.refuse_role_change(uuid, timestamptz) to fastgo_app;
+
+select set_config('role', 'none', true);
+revoke create on schema core from fastgo_staff_auth;

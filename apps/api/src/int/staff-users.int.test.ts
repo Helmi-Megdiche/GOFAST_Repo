@@ -225,6 +225,8 @@ const patch = (admin: Who, id: string, body: Json) =>
   call("PATCH", `/v1/users/${id}`, admin.cookie, body);
 const approve = (who: Who, changeId: string, key?: string) =>
   call("POST", `/v1/role-changes/${changeId}/approve`, who.cookie, undefined, key);
+const refuse = (who: Who, changeId: string, key?: string) =>
+  call("POST", `/v1/role-changes/${changeId}/refuse`, who.cookie, undefined, key);
 
 describe("DR33 who may manage the staff accounts", () => {
   const refused = [
@@ -815,6 +817,54 @@ describe("DR34 CC3 a right over accounting waits for management", () => {
     expect([replay.statusCode, replay.json()]).toEqual([200, rs[won]!.json()]);
     expect((await mails()).filter((m) => m.to === user.email)).toHaveLength(1);
     expect((await approve(a, randomUUID())).statusCode).toBe(404);
+  });
+
+  it("DR34 a refused invitation: no access, no e-mail, audited; final, and asking again waits again", async () => {
+    const admin = await make("admin");
+    const boss = await make("management");
+    const user = await create(admin, { role: "accountant" });
+    const id = pending(user).id as string;
+    const key = randomUUID();
+    const r = await refuse(boss, id, key);
+    expect(r.statusCode, r.body).toBe(200);
+    expect(r.json()).toMatchObject({ status: "refused", approved_by: null, approved_at: null });
+    expect((await account(user.id)).status).toBe("closed");
+    expect((await mails()).filter((m) => m.to === user.email)).toEqual([]);
+    expect((await audits(user.id)).map((e) => e.action)).toEqual([
+      "staffUser.created",
+      "roleChange.refused",
+    ]);
+    const replay = await refuse(boss, id, key);
+    expect([replay.statusCode, replay.json()]).toEqual([200, r.json()]);
+    const notPending = [409, "STATE_CONFLICT", "status", "notPending"];
+    expect(codes(await refuse(boss, id))).toEqual(notPending);
+    expect(codes(await approve(boss, id))).toEqual(notPending);
+    const on = (await patch(admin, user.id, { active: true })).json();
+    expect(on).toMatchObject({ status: "awaiting_approval" });
+    expect(pending(on).id).not.toBe(id);
+    expect((await refuse(boss, randomUUID())).statusCode).toBe(404);
+  });
+
+  it("DR34 a refused role change keeps the role; the asker, the person and an admin may not refuse", async () => {
+    const admin = await make("admin");
+    const boss = await make("management");
+    const target = await make("management");
+    const id = pending((await patch(admin, target.id, { role: "agent" })).json()).id as string;
+    const before = await counts();
+    expect((await refuse(admin, id)).json().error.code).toBe("ACCESS_DENIED");
+    expect(codes(await refuse(target, id))).toEqual([403, "SAME_ACTOR", "status", "ownAccount"]);
+    await q("update core.accounts set role = 'management' where id = $1", [admin.id]);
+    expect(codes(await refuse(admin, id))).toEqual([
+      403,
+      "SAME_ACTOR",
+      "status",
+      "requestedBySelf",
+    ]);
+    expect(await counts()).toEqual(before);
+    expect((await refuse(boss, id)).statusCode).toBe(200);
+    expect(await account(target.id)).toMatchObject({ role: "management", status: "active" });
+    const listed = await call("GET", "/v1/role-changes?status=refused&limit=1", boss.cookie);
+    expect(listed.json().items[0]).toMatchObject({ id, status: "refused" });
   });
 
   it("DR34: another role, the held role or a disable cancels the request", async () => {

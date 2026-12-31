@@ -3822,6 +3822,27 @@ const DEFS: Record<string, Def> = {
       };
     },
   },
+  refuseRoleChange: {
+    success: 200,
+    prepare: async () => {
+      // Never the requester nor the person it is for (CC3).
+      const [asker, target] = [await invitedStaff(), await invitedStaff()];
+      const id = (
+        await q(
+          `insert into gestion.role_changes (account_id, role_before, role_after, opens_account, requested_by, requested_at)
+           values ($1, 'agent', 'accountant', false, $2, now()) returning id`,
+          [target, asker],
+        )
+      ).rows[0].id as string;
+      return {
+        method: "POST",
+        url: `/v1/role-changes/${id}/refuse`,
+        key: randomUUID(),
+        snapshot: async () =>
+          (await q("select status from gestion.role_changes where id = $1", [id])).rows[0].status,
+      };
+    },
+  },
   listSettings: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/settings" }) },
   listSettingChanges: {
     success: 200,

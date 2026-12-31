@@ -616,6 +616,7 @@ describe("definer functions", () => {
       "refresh_weight_price", // RA9 (0126): internal
       "refuse_driver_application", // GH-62 (0121)
       "refuse_mission",
+      "refuse_role_change",
       "rehash_password",
       "release_driver_work", // WA5 (0202)
       "release_unproved_email", // 0103 (#213): internal, owned by fastgo_account_writer, called by definers only
@@ -1292,6 +1293,7 @@ describe("definer functions", () => {
           "accept_staff_invitation",
           "approve_role_change",
           "create_staff_user",
+          "refuse_role_change",
           "resend_staff_invitation",
           "staff_invitation_open",
           "staff_invitation_sendable",

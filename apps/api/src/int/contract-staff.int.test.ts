@@ -137,7 +137,7 @@ describe("Schemathesis against the contract: zones, claims, accounts of staff an
   });
   it("finds no difference on the role changes, signed in as management", async () => {
     await schemathesis(
-      ["listRoleChanges", "approveRoleChange"],
+      ["listRoleChanges", "approveRoleChange", "refuseRoleChange"],
       ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
       [`Cookie: session=${await managementSession()}`, `Origin: ${ORIGIN}`],
     );
