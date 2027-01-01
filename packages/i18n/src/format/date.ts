@@ -17,6 +17,7 @@ export type DateStyle =
   | "date"
   | "mediumDate"
   | "shortDate"
+  | "numericDate"
   | "weekdayDate"
   | "time"
   | "dateTime"
@@ -28,6 +29,8 @@ const OPTIONS: Record<DateStyle, Intl.DateTimeFormatOptions> = {
   mediumDate: { day: "numeric", month: "short", year: "numeric" },
   /** "4 nov.": a day of this year, in a narrow row. */
   shortDate: { day: "numeric", month: "short" },
+  /** "30/09/2026": a day with its year, where "30 sept. 2026" is too wide. */
+  numericDate: { day: "2-digit", month: "2-digit", year: "numeric" },
   /** "mercredi 4 novembre": a day of the coming weeks. */
   weekdayDate: { weekday: "long", day: "numeric", month: "long" },
   month: { month: "long", year: "numeric" },
@@ -68,6 +71,8 @@ export function formatDate(
     timeZone: DISPLAY_TIME_ZONE,
   }).formatToParts(date);
   const text = joinDateParts(parts, locale);
+  // Arabic puts a right-to-left mark before each "/", which would turn the figures round: they stay left-to-right.
+  if (style === "numericDate") return text.replace(/\u200f/g, "");
   // French writes the time "14 h 20" (mockup). en and ar keep "14:20".
   return locale === "fr" ? text.replace(/(\d{2}):(\d{2})/, `$1${NBSP}h${NBSP}$2`) : text;
 }
@@ -97,7 +102,8 @@ export function formatDayRange(from: Date | string, to: Date | string, locale: L
 export type DatePart = { text: string; ltr: boolean };
 
 /**
- * The formatted date as pieces for display (S3). A time ("14:20") is always left-to-right. In
+ * The formatted date as pieces for display (S3). A time ("14:20") and a date in figures
+ * ("30/09/2026") are always left-to-right. In
  * Arabic the rest (day, month name, year, the word between date and time) is not: it reads in
  * Arabic order, so the day comes before the month and the date before the time. fr and en are
  * left-to-right text, so they stay one piece.
@@ -108,7 +114,7 @@ export function formatDateParts(
   style: DateStyle = "date",
 ): DatePart[] {
   const text = formatDate(value, locale, style);
-  if (locale !== "ar") return [{ text, ltr: true }];
+  if (locale !== "ar" || style === "numericDate") return [{ text, ltr: true }];
   return text
     .split(/(\d{2}:\d{2})/)
     .filter((piece) => piece !== "")

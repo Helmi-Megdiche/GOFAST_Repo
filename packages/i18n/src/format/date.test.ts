@@ -53,6 +53,14 @@ describe("formatDate", () => {
     expect(formatDate("2026-10-28T10:00:00Z", "ar", "mediumDate")).toContain("2026");
   });
 
+  it.each(["fr", "ar", "en"] as const)("%s: a date in figures, with its year", (locale) => {
+    // 23:30 UTC on 31 August is 1 September in Tunis. No "1er" in figures, no direction mark in Arabic.
+    expect(formatDate("2026-08-31T23:30:00Z", locale, "numericDate")).toBe("01/09/2026");
+    expect(formatDateParts("2026-09-30T10:00:00Z", locale, "numericDate")).toEqual([
+      { text: "30/09/2026", ltr: true },
+    ]);
+  });
+
   it("writes the first of the month 1er in French only (A25), and no other day or hour", () => {
     const first = "2027-01-01T00:01:00Z";
     expect(formatDate(first, "fr")).toBe("1er janvier 2027");

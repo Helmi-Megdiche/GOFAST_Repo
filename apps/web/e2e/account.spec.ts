@@ -210,21 +210,58 @@ test.describe("C01 dashboard", () => {
 });
 
 test.describe("C02 my orders", () => {
-  test("L2 at 360 px: one row per order, the whole row opens it; from 720 px the table", async ({
-    page,
-  }) => {
+  // CI7: the fixtures are orders of 2026. In January 2027 they are of another year, but the one moved to that month.
+  const JANUARY = "2027-01-05T09:00:00Z";
+  const NAMES = { fr: "Mes commandes", ar: "طلباتي", en: "My orders" };
+  const DATES = {
+    fr: { thisYear: "4 janv.", otherYear: "30/09/2026" },
+    ar: { thisYear: "4 جانفي", otherYear: "30/09/2026" },
+    en: { thisYear: "4 Jan", otherYear: "30/09/2026" },
+  };
+  /** The list on a phone, with an order of this year, then one of the last with the longest state and a large amount. */
+  async function phoneList(page: Page, locale: keyof typeof NAMES) {
+    await page.clock.setFixedTime(JANUARY);
     await page.setViewportSize({ width: 360, height: 740 });
     await signInAs(page, CUSTOMER);
-    await page.goto("/fr/compte/commandes");
-    const list = page.getByRole("list", { name: "Mes commandes" });
-    await expect(list.getByRole("listitem")).toHaveCount(10);
-    await expect(page.getByRole("table")).toHaveCount(0);
+    // The dashboard has written the fixtures.
+    await expect(page.locator('[data-slot="lastDeliveries"]')).toBeVisible();
+    await patchRow(page, "fg.mock.accountOrders", "FG-5A1R-0001", {
+      createdAt: "2027-01-04T09:00:00Z",
+    });
+    await patchRow(page, "fg.mock.accountOrders", "FG-5A1Y-0011", {
+      createdAt: "2026-09-30T09:00:00Z",
+      status: "partially_delivered",
+      totalMillimes: 1_234_500,
+    });
+    await page.goto(`/${locale}/compte/commandes`);
+    return page.getByRole("list", { name: NAMES[locale] });
+  }
+
+  /** Every row is one line of details under the name (72 to 76 px), and nothing runs past its box or the screen. */
+  async function expectPhoneRows(page: Page, list: Locator) {
     for (const row of await list.getByRole("link").all()) {
       const box = (await row.boundingBox())!;
       expect(box.width).toBe(360);
       expect(box.height).toBeGreaterThanOrEqual(72);
       expect(box.height).toBeLessThanOrEqual(76);
+      expect(
+        await row.evaluate((link) =>
+          [link, ...link.querySelectorAll("*")]
+            .filter((el) => el.clientWidth > 0 && el.scrollWidth > el.clientWidth)
+            .map((el) => el.textContent),
+        ),
+      ).toEqual([]);
     }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+  }
+
+  test("L2 at 360 px: one row per order, the whole row opens it; from 720 px the table", async ({
+    page,
+  }) => {
+    const list = await phoneList(page, "fr");
+    await expect(list.getByRole("listitem")).toHaveCount(10);
+    await expect(page.getByRole("table")).toHaveCount(0);
+    await expectPhoneRows(page, list);
     const first = list.getByRole("link").first();
     const code = (await first.innerText()).match(/FG-\w{4}-\w{4}/)![0];
     // The chips are one line, which scrolls.
@@ -239,6 +276,32 @@ test.describe("C02 my orders", () => {
     await expect(rows(page)).toHaveCount(10);
     await expect(list).toHaveCount(0);
   });
+
+  for (const locale of ["fr", "ar", "en"] as const) {
+    test(`L2 ${locale} at 360 px: an order of another year says its year, on a row as high as the others`, async ({
+      page,
+    }) => {
+      const list = await phoneList(page, locale);
+      await expect(list.getByRole("listitem")).toHaveCount(10);
+      const dates = DATES[locale];
+      await expect(list.getByRole("link").filter({ hasText: "FG-5A1R-0001" })).toContainText(
+        dates.thisYear,
+      );
+      await expect(list.getByRole("link").filter({ hasText: "FG-5A1R-0001" })).not.toContainText(
+        "2027",
+      );
+      await expect(list.getByRole("link").filter({ hasText: "2026" })).toHaveCount(9);
+      await expectPhoneRows(page, list);
+
+      // The oldest orders are on the second page.
+      await page.goto(`/${locale}/compte/commandes?page=2`);
+      await expect(list.getByRole("listitem")).toHaveCount(4);
+      const large = list.getByRole("link").filter({ hasText: "FG-5A1Y-0011" });
+      await expect(large).toContainText(dates.otherYear);
+      await expect(large).toContainText(/1[\s,]234[,.]500/);
+      await expectPhoneRows(page, list);
+    });
+  }
 
   test("lists the orders, 10 per page, and the chips filter through the URL", async ({ page }) => {
     await signInAs(page, CUSTOMER);
