@@ -101,7 +101,10 @@ function uploadRefusal(status: number, error: unknown): UploadResult {
     return { status: "refused", reason: "accessDenied" };
   }
   const reason = asErrorBody(error)?.error.fields?.find((f) => f.name === "file")?.reason;
-  if (status === 400 && (reason === "tooLarge" || reason === "badType")) {
+  if (
+    status === 400 &&
+    (reason === "tooLarge" || reason === "badType" || reason === "pdfRefused")
+  ) {
     return { status: "refused", reason };
   }
   if (status === 422 && (reason === "infected" || reason === "tooManyUnsent")) {

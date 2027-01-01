@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { MAX_ATTACHMENT_BYTES } from "@fastgo/domain";
 import type { Logger } from "@nestjs/common";
 import { ApiError } from "../http/errors.ts";
@@ -5,6 +6,7 @@ import type { Upload } from "../http/multipart.ts";
 import { commitUnknown } from "../db/keyed-call.ts";
 import { type FileStore, FileStoreUnavailable } from "./file-store.ts";
 import { ScanUnavailable, type VirusScanner } from "./scan.ts";
+import type { PdfCopies, PdfSender } from "./pdf-copies.ts";
 import { type AttachmentType, sniffType } from "./sniff.ts";
 
 /** The steps of an upload that the claim files (GH-413) and the files of a driver application (GH-62) share. */
@@ -19,6 +21,25 @@ export function checkSingleFile(uploads: Upload[]): { upload: Upload; type: Atta
   const type = sniffType(upload.bytes);
   if (!type) throw bad("badType");
   return { upload, type };
+}
+
+/** What is stored of an upload. */
+export type StoredFile = Pick<Upload, "bytes" | "size" | "sha256">;
+
+/**
+ * SEC10: what is stored of a file sent by somebody outside staff: for a PDF its rebuilt copy (`PdfCopies`), any other file as it came. A PDF
+ * with no copy is a 400 of its own (`pdfRefused`). After every refusal that costs less.
+ */
+export async function storedFile(
+  pdf: Pick<PdfCopies, "copy">,
+  upload: Upload,
+  type: AttachmentType,
+  sender?: PdfSender,
+): Promise<StoredFile> {
+  if (type !== "application/pdf") return upload;
+  const bytes = await pdf.copy(upload.bytes, sender);
+  if (!bytes) throw new ApiError("VALIDATION_FAILED", [{ name: "file", reason: "pdfRefused" }]);
+  return { bytes, size: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex") };
 }
 
 /** T59: the 503 of a file step names what did not answer, so that a screen says the right cause. */

@@ -7,6 +7,7 @@ import {
   CLAIM_ATTACHMENT_MAX_BYTES,
   CLAIM_ATTACHMENT_MAX_FILES,
   fileError,
+  MAX_PDF_PAGES,
 } from "@fastgo/domain";
 import { Alert, Button, Icon } from "@fastgo/ui";
 import {
@@ -182,6 +183,7 @@ export function ComposerFileList({
   onControlGone: () => void;
 }) {
   const t = useTranslations("backoffice.claims.files");
+  const formErrors = useTranslations("forms.errors");
   return (
     <>
       {state.files.length && toClient ? (
@@ -219,7 +221,9 @@ export function ComposerFileList({
                   </p>
                   {problem ? (
                     <p role="alert" className="text-xs font-medium text-danger">
-                      {t(`problem.${problem}`, { size: MAX_MB })}
+                      {problem === "pdfRefused"
+                        ? formErrors("pdfRefused", { pages: MAX_PDF_PAGES })
+                        : t(`problem.${problem}`, { size: MAX_MB })}
                     </p>
                   ) : null}
                 </div>

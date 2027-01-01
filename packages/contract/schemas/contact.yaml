@@ -83,7 +83,8 @@ ContactRequestInput:
       format: binary
       description: >-
         Optional, one file. JPEG, PNG, WebP or PDF, read from its first bytes (the file name and the declared type are not trusted):
-        another content answers 400 (`file`, `badType`). At most 5 MB (5 242 880 bytes, MAX_ATTACHMENT_BYTES): exactly 5 MB passes, one
+        another content answers 400 (`file`, `badType`). A PDF is stored as a rebuilt copy that holds its pages only, without actions, forms
+        or annotations; one that cannot be rebuilt answers 400 (`file`, `pdfRefused`). At most 5 MB (5 242 880 bytes, MAX_ATTACHMENT_BYTES): exactly 5 MB passes, one
         byte more answers 400 (`file`, `tooLarge`). A second file answers 400 (`file`, `tooMany`). The file is stored unscanned and is
         served to nobody until a virus scan says it is clean (#215).
 ContactRequestCreated:

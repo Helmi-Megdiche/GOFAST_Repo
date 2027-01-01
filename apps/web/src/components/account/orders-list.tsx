@@ -472,25 +472,26 @@ function PhoneRows({ rows, space }: { rows: OrdersPage["rows"]; space: OrderSpac
           key={row.code}
           row={row}
           href={`${base}/${row.code}`}
-          end={
-            <span className="flex max-w-[46%] flex-none flex-col items-end gap-1 text-end">
-              <OrderStatusBadge
-                status={row.status}
-                returning={row.returning}
-                failed={row.deliveryFailed}
-              />
-              <span className="text-sm font-semibold">
-                <Money millimes={row.totalMillimes} />
-              </span>
-            </span>
+          beside={
+            <OrderStatusBadge
+              status={row.status}
+              returning={row.returning}
+              failed={row.deliveryFailed}
+            />
           }
         >
-          <span className="flex flex-wrap gap-x-2 text-xs text-muted">
-            <Ltr mono>{row.code}</Ltr>
-            <DateTime
-              value={row.createdAt}
-              style={monthOf(row.createdAt).startsWith(thisYear) ? "shortDate" : "mediumDate"}
-            />
+          {/* One line at 360 px: the whole width, and the day of another year in figures. */}
+          <span className="flex items-baseline justify-between gap-2 text-xs">
+            <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-muted">
+              <Ltr mono>{row.code}</Ltr>
+              <DateTime
+                value={row.createdAt}
+                style={monthOf(row.createdAt).startsWith(thisYear) ? "shortDate" : "numericDate"}
+              />
+            </span>
+            <span className="flex-none font-semibold">
+              <Money millimes={row.totalMillimes} />
+            </span>
           </span>
           {merchant && row.codTotalMillimes > 0 ? (
             <span className="text-xs text-muted">

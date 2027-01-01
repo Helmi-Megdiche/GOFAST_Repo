@@ -13,7 +13,8 @@ import type { Upload } from "../http/multipart.ts";
 import { PROVISIONAL } from "../provisional.ts";
 import { type FileStore, FileStoreUnavailable } from "../files/file-store.ts";
 import { sniffType } from "../files/sniff.ts";
-import { forgetObject } from "../files/upload.ts";
+import { type PdfCopies, pdfCopies } from "../files/pdf-copies.ts";
+import { forgetObject, storedFile } from "../files/upload.ts";
 import type { UploadCeiling } from "../files/upload-ceiling.ts";
 import type { CaptchaChallenge, CaptchaVerifier } from "./captcha.ts";
 import { isRedisLost } from "../auth/redis.ts";
@@ -52,7 +53,8 @@ export interface Limiter {
   undo(key: string): Promise<void>;
 }
 
-export type Ctx = { ip: string };
+/** `ended`: the sender has left. */
+export type Ctx = { ip: string; ended?: AbortSignal };
 
 const secs = (ms: number) => Math.max(1, Math.ceil(ms / 1000));
 const hasNul = (text: string) => text.includes("\u0000");
@@ -71,7 +73,8 @@ export function nameProblem(name: string): "invalid" | "minLength" | "maxLength"
  * 1. 400: the text rules the contract cannot say (blank, NUL), and the file's type read from its first bytes (`badType`);
  * 2. 429 per IP; 3. 422 `captcha` `failed` (the answer is spent here, single use); 4. 422 `tracking_code` `trackingInvalid`;
  * 5. the receipt is counted per address (FE-06: past the limit the ticket opens with no e-mail);
- * 6. the file goes to the store (503 when it is down, or `file` `storageFull` when the ceiling of #497 is reached), then one definer writes everything; if that fails, the object is deleted.
+ * 6. a PDF is rebuilt (SEC10: 400 `pdfRefused` when it cannot be, 429 when too many wait), the only costly step, so after every refusal above;
+ * 7. the file goes to the store (503 when it is down, or `file` `storageFull` when the ceiling of #497 is reached), then one definer writes everything; if that fails, the object is deleted.
  * Counters that cannot be read (Redis) are 503 (#241).
  * A refusal after the captcha gives the answer back, and the receipt's count with it (RV-22: nothing that cannot be undone before the last check), so the person can
  * send the same form again.
@@ -86,6 +89,8 @@ export class ContactService {
       captcha: CaptchaVerifier;
       /** #497: what the files of the last 24 hours may hold. */
       ceiling: Pick<UploadCeiling, "check">;
+      /** SEC10: the copy of a PDF; the tests pass theirs. */
+      pdf?: Pick<PdfCopies, "copy">;
       limiter: Limiter;
       /** Keyed hash of the IP (Keys.mac): no IP is readable in Redis. */
       mac: (scope: string, value: string) => string;
@@ -184,14 +189,15 @@ export class ContactService {
       );
       receiptKey = key;
 
-      // 6. The file, then the definer.
+      // 6 and 7. The file, then the definer.
       let file: ContactRow["file"] = null;
       if (upload && mimeType) {
         // 503: a form with no file is never refused; the captcha answer is given back below.
         await this.d.ceiling.check("contact", upload.size);
+        const stored = await storedFile(this.d.pdf ?? pdfCopies(), upload, mimeType, ctx);
         const key = this.d.files.newKey("contact");
         try {
-          await this.d.files.put(key, upload.bytes, mimeType);
+          await this.d.files.put(key, stored.bytes, mimeType);
         } catch (error) {
           // The store may have kept the object even though its answer was lost (timeout): try to remove it (review S3).
           await this.d.files
@@ -200,7 +206,7 @@ export class ContactService {
           if (error instanceof FileStoreUnavailable) throw new ApiError("PROVIDER_UNAVAILABLE");
           throw error;
         }
-        file = { key, mimeType, size: upload.size, sha256: upload.sha256 };
+        file = { key, mimeType, size: stored.size, sha256: stored.sha256 };
       }
       let created: { ref: string; receivedAt: Date };
       try {

@@ -1,6 +1,9 @@
 import { createHash, randomBytes } from "node:crypto";
 import { type Page, type Route } from "@playwright/test";
 import type { components } from "@fastgo/contract";
+import ar from "@fastgo/i18n/ar";
+import en from "@fastgo/i18n/en";
+import fr from "@fastgo/i18n/fr";
 import { expect, offContract, test } from "./contract";
 import { axe, noOverflow, openBeforeScripts, openForm, watchCspViolations } from "./helpers";
 
@@ -14,6 +17,7 @@ type Field = components["schemas"]["FieldError"];
 type Reply =
   { status: number; body?: unknown; headers?: Record<string, string> } | "abort" | "lost";
 
+const CATALOG = { fr, ar, en };
 const KINDS = ["cin", "licence", "registration", "insurance", "vehicle_photo", "bank_details"];
 const WEB_KINDS = ["cin", "licence", "registration", "insurance", "vehiclePhoto", "bankDetails"];
 const DRAFT_KEY = "fg-driver-application";
@@ -298,6 +302,27 @@ for (const lang of ["fr", "ar", "en"] as const) {
 }
 
 for (const lang of ["fr", "ar", "en"] as const) {
+  test(`SEC10 FE-05 ${lang}: a PDF that cannot be taken says why and what to send`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 900 });
+    const api = await open(page, lang);
+    await fill(page);
+    await solve(page, lang);
+    api.next.upload.push({
+      status: 400,
+      body: err("VALIDATION_FAILED", [{ name: "file", reason: "pdfRefused" }]),
+    });
+    await picker(page, "licence").setInputFiles(pdf("permis.pdf"));
+    await expect(state(page, "licence")).toHaveText(
+      CATALOG[lang].forms.errors.pdfRefused.replace("{pages}", "50"),
+    );
+    expect(await axe(page)).toEqual([]);
+    expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+    await pickAll(page, ["licence"]);
+    await expect(card(page, "licence")).toHaveAttribute("data-state", "stored");
+  });
+
   test(`FE-05 ${lang}: a too big, a wrong and an infected file say so, and another one is sent`, async ({
     page,
   }) => {

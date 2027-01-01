@@ -7,7 +7,7 @@ import type { UploadResult } from "../data/claims";
  * then uploaded at once, strictly one at a time (a phone's uplink; the API reads a body for 60 s at
  * most). The send waits with `settle`.
  */
-export type RefusedReason = "tooLarge" | "badType" | "infected" | "accessDenied";
+export type RefusedReason = "tooLarge" | "badType" | "pdfRefused" | "infected" | "accessDenied";
 export type FailedReason = "unavailable" | "wait" | "expired" | "tooManyUnsent";
 
 export type AttachmentState =

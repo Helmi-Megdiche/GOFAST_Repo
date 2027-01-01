@@ -997,7 +997,8 @@
       "messageTooLong": "The message cannot be longer than 2,000 characters.",
       "taxNumberInvalid": "Invalid tax number: digits, Latin letters, spaces and / . - only, with at least one digit.",
       "billingAddressInvalid": "Invalid billing address.",
-      "passwordTooEasy": "This password is too easy to guess. Choose another one."
+      "passwordTooEasy": "This password is too easy to guess. Choose another one.",
+      "pdfRefused": "We cannot take this PDF: it is protected by a password, has more than {pages} pages, is damaged, or is a form to print to PDF first. Send a copy printed to PDF, or a photo."
     },
     "serverErrors": {
       "attachmentTooLarge": "The file is larger than 5 MB.",

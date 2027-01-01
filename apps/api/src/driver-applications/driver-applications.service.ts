@@ -17,7 +17,15 @@ import { countDriverStaffWrite } from "../driver/registration.service.ts";
 import type { FileReader, FileStore } from "../files/file-store.ts";
 import { FileStoreUnavailable } from "../files/file-store.ts";
 import type { VirusScanner } from "../files/scan.ts";
-import { checkSingleFile, forgetObject, putOrForget, scanOrUnavailable } from "../files/upload.ts";
+import { type PdfCopies, pdfCopies, type PdfSender } from "../files/pdf-copies.ts";
+import {
+  checkSingleFile,
+  forgetObject,
+  putOrForget,
+  scanOrUnavailable,
+  type StoredFile,
+  storedFile,
+} from "../files/upload.ts";
 import type { UploadCeiling } from "../files/upload-ceiling.ts";
 import { TIMED_CURSOR } from "../http/cursor.ts";
 import { ApiError, type FieldError } from "../http/errors.ts";
@@ -106,6 +114,8 @@ export class DriverApplicationsService {
       captcha: CaptchaVerifier;
       /** #497: what all the public uploads of an area may hold. */
       ceiling: UploadCeiling;
+      /** SEC10: the copy of a PDF; the tests pass theirs. */
+      pdf?: Pick<PdfCopies, "copy">;
       limiter: RateLimiter;
       /** Keyed hash of the IP (Keys.mac): no IP is readable in Redis. */
       mac: (scope: string, value: string) => string;
@@ -163,15 +173,16 @@ export class DriverApplicationsService {
   async addDocument(
     input: { upload_token: string; kind: DriverApplicationKind },
     uploads: Upload[],
+    sender?: PdfSender,
   ): Promise<Schemas["DriverApplicationDocumentStored"]> {
     const { upload, type } = checkSingleFile(uploads);
     const hash = tokenHash(input.upload_token);
     // SEC8: the size goes with the dry run too, so a file over the total of the application is refused before the scan.
     // #502: the dry run gives this upload its turn; the write gives it back, so a slow scan cannot replace a file received later.
-    const write = async (key: string | null, turn: string | null) => {
+    const write = async (key: string | null, turn: string | null, file: StoredFile = upload) => {
       const r = await this.noActor<{ o_outcome: string; o_turn: string | null }>(
         sql`select * from core.add_driver_application_file(${hash}, ${input.kind}, ${key}, ${key ? type : null},
-              ${upload.size}::integer, ${key ? upload.sha256 : null},
+              ${file.size}::integer, ${key ? file.sha256 : null},
               ${this.now().toISOString()}::timestamptz, ${turn}::bigint)`,
       );
       if (r.o_outcome === "expired") throw expired();
@@ -184,10 +195,11 @@ export class DriverApplicationsService {
     await this.d.ceiling.check("driverApplications", upload.size);
     if ((await scanOrUnavailable(this.d.scanner, upload.bytes)) === "infected")
       throw new ApiError("RULE_REFUSED", [{ name: "file", reason: "infected" }]);
+    const file = await storedFile(this.d.pdf ?? pdfCopies(), upload, type, sender);
     const key = this.d.files.newKey(PREFIX);
-    await putOrForget(this.d.files, key, upload.bytes, type, this.log, "application upload");
+    await putOrForget(this.d.files, key, file.bytes, type, this.log, "application upload");
     try {
-      await write(key, turn);
+      await write(key, turn, file);
     } catch (error) {
       // A refusal of the definer wrote nothing. Any other error may come from a COMMIT the server kept: log the key first.
       if (!(error instanceof ApiError))
@@ -197,7 +209,7 @@ export class DriverApplicationsService {
       await forgetObject(this.d.files, key, this.log, "application upload", error);
       throw error;
     }
-    return { kind: input.kind, content_type: type, size_bytes: upload.size };
+    return { kind: input.kind, content_type: type, size_bytes: file.size };
   }
 
   async submit(

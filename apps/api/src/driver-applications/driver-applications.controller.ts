@@ -16,6 +16,7 @@ import {
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { contentDisposition } from "../files/content-disposition.ts";
 import { Operation } from "../http/operation.ts";
+import { requestEnded } from "../http/request-ended.ts";
 import { DriverApplicationsService } from "./driver-applications.service.ts";
 
 type Schemas = components["schemas"];
@@ -43,8 +44,12 @@ export class DriverApplicationsController {
   addDocument(
     @Body() body: { upload_token: string; kind: DriverApplicationKind },
     @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<Schemas["DriverApplicationDocumentStored"]> {
-    return this.applications.addDocument(body, req.uploads ?? []);
+    return this.applications.addDocument(body, req.uploads ?? [], {
+      ip: req.ip,
+      ended: requestEnded(reply),
+    });
   }
 
   @Post("driver-applications")

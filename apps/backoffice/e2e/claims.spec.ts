@@ -1354,6 +1354,16 @@ test("BO-12: a new ticket waits for its uploads; a refused file blocks until it 
   expect(sent(fake, "POST", "/v1/tickets")[0]!.body).not.toHaveProperty("attachment_ids");
 });
 
+test("SEC10 BO-12: a PDF that cannot be taken says why and what to send", async ({ page }) => {
+  const { api } = await signIn(page, "agent");
+  await fillNewTicket(page);
+  api.state.refuseUpload = [400, "pdfRefused"];
+  await attach(page, pdf("contrat.pdf"));
+  await expect(pickedRow(page, "contrat.pdf")).toContainText(
+    frCatalog.forms.errors.pdfRefused.replace("{pages}", "50"),
+  );
+});
+
 test("R202 BO-12: a new ticket's lost upload is retried; an expired one is sent again", async ({
   page,
 }) => {

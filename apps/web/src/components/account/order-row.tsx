@@ -21,13 +21,16 @@ const TONES: Record<BadgeTone, string> = {
 export function OrderRow({
   row,
   href,
+  beside,
   end,
   children,
 }: {
   row: Order;
   href: string;
-  /** The status, and what goes with it. */
-  end: ReactNode;
+  /** The status, on the line of the name: the lines under it have the whole width. */
+  beside?: ReactNode;
+  /** The status, in a column of its own beside all the lines. */
+  end?: ReactNode;
   /** Under the name of the recipient. */
   children: ReactNode;
 }) {
@@ -46,9 +49,14 @@ export function OrderRow({
           <Icon name={look.icon} />
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <bdi className="self-start font-medium wrap-anywhere">
-            {row.recipientName === CLOSED_ACCOUNT_NAME ? account("closedName") : row.recipientName}
-          </bdi>
+          <span className="flex items-start justify-between gap-3">
+            <bdi className="min-w-0 font-medium wrap-anywhere">
+              {row.recipientName === CLOSED_ACCOUNT_NAME
+                ? account("closedName")
+                : row.recipientName}
+            </bdi>
+            {beside}
+          </span>
           {children}
         </span>
         {end}

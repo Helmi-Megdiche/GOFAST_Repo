@@ -59,6 +59,7 @@ export function PaperCard({
         return required ? message("documentRequired") : undefined;
       case "refused":
         if (state.reason === "infected") return t("errors.infected");
+        if (state.reason === "pdfRefused") return message("pdfRefused");
         return message(state.reason === "tooLarge" ? "attachmentTooLarge" : "attachmentBadType");
       case "failed": {
         if (state.reason === "tooManyUploads")

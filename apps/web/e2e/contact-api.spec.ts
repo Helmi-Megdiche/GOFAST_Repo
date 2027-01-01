@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { type Page, type Route } from "@playwright/test";
 import { expect, offContract, test } from "./contract";
 import ar from "@fastgo/i18n/ar";
+import fr from "@fastgo/i18n/fr";
 import type { components } from "@fastgo/contract";
 import { axe, noOverflow, openForm, watchCspViolations } from "./helpers";
 
@@ -343,6 +344,27 @@ test("FE-06 a full file store (503 storageFull) is said on the attachment, in Fr
       "Nous ne pouvons pas recevoir de fichier pour le moment. Envoyez votre message sans fichier, ou réessayez plus tard.",
     ),
   ).toBeVisible();
+  expect(api.posts).toHaveLength(1);
+});
+
+test("SEC10 FE-06: a PDF that cannot be taken says why and what to send, on the attachment", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  await openForm(page, "/fr/contact");
+  await fill(page);
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "devis.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4 fake"),
+  });
+  await solve(page);
+  api.next.push({
+    status: 400,
+    body: err("VALIDATION_FAILED", [{ name: "file", reason: "pdfRefused" }]),
+  });
+  await send(page).click();
+  await expect(page.getByText(fr.forms.errors.pdfRefused.replace("{pages}", "50"))).toBeVisible();
   expect(api.posts).toHaveLength(1);
 });
 

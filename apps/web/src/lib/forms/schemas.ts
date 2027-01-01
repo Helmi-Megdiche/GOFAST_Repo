@@ -20,6 +20,7 @@ export type FormErrorCode =
   | "attachmentTooLarge"
   | "attachmentStorageFull"
   | "attachmentBadType"
+  | "pdfRefused"
   | "documentRequired"
   | "captchaRequired"
   | "nameTooLong"

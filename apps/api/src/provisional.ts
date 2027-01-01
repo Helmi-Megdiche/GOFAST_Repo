@@ -1,4 +1,10 @@
-import { CAMPAIGN_HOURS, MAX_DRIVER_APPLICATION_BYTES, NEW_ACCOUNT_LIMITS } from "@fastgo/domain";
+import {
+  CAMPAIGN_HOURS,
+  MAX_ATTACHMENT_BYTES,
+  MAX_DRIVER_APPLICATION_BYTES,
+  MAX_PDF_PAGES,
+  NEW_ACCOUNT_LIMITS,
+} from "@fastgo/domain";
 
 /**
  * Values GOFAST has not confirmed yet (docs/spec/reponses-gofast.md). Each one is read from the
@@ -322,6 +328,32 @@ export const PROVISIONAL = {
   driverApplicationUploadsMaxInFlightPerIp: 3,
   driverApplicationMaxStoredUploads: 30,
   driverApplicationMaxStoredBytes: MAX_DRIVER_APPLICATION_BYTES,
+  /**
+   * SEC10 (FE-05, ESP-06, FE-06), PROVISIONAL, security pass 31 Dec 2026, cahier silent: a PDF sent by somebody outside staff (driver
+   * application, claim, contact form) is stored as a rebuilt copy that holds its pages only: no action, form or annotation. What a form,
+   * a signature or a note shows is drawn on its page. Links, bookmarks and tags are lost, and every layer is shown. Refused with `pdfRefused`
+   * (its message says to send a printed copy or a photo): an encrypted PDF, one that cannot be read, a form without the drawings of its
+   * fields, a text or a drawing added over a page without its appearance, one past a limit:
+   * - `maxPages`: the papers asked for are a few pages; a contract or a bank statement fits. The refusal says it to the sender;
+   * - `maxBytes`: the copy, the same as for a file (the database takes no more either). So a PDF of almost 5 MB is refused when its copy is a
+   *   few bytes over;
+   * - `timeoutMs`, `heapMb`, `partBytes` (one part once inflated): technical caps on the program that makes the copy. A file of 50 pages
+   *   and 30,000 objects takes 1 s;
+   * - `atOnce`, `waiting`, by api process, and `perIp`, how many of these places one address may hold, running or waiting, on the three
+   *   routes together (an IPv6 address counts by its /64): past them 429 with `retryAfterSeconds`. Together fewer
+   *   than the upload places of each route (8), which a PDF keeps while it waits: a photo always finds one.
+   */
+  pdfCopy: {
+    maxPages: MAX_PDF_PAGES,
+    maxBytes: MAX_ATTACHMENT_BYTES,
+    timeoutMs: 4_000,
+    heapMb: 128,
+    partBytes: 16 * 1024 ** 2,
+    atOnce: 2,
+    waiting: 4,
+    perIp: 2,
+    retryAfterSeconds: 5,
+  },
   /**
    * RB4 (BO-11), PROVISIONAL (cahier silent): a driver's paper is "to renew" this many days before its last valid day (A12 "Sous 30 jours").
    * The contract states it (`DriverPaperRenewal`).

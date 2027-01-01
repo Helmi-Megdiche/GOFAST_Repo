@@ -5,6 +5,7 @@ import type { Db } from "../db/index.ts";
 import { pgCode, pgHint } from "../db/retry.ts";
 import { cleanFileName } from "../files/file-name.ts";
 import { type FileReader, type FileStore, FileStoreUnavailable } from "../files/file-store.ts";
+import { type PdfCopies, pdfCopies, type PdfSender } from "../files/pdf-copies.ts";
 import type { VirusScanner } from "../files/scan.ts";
 import {
   checkSingleFile,
@@ -12,6 +13,8 @@ import {
   forgetObject,
   putOrForget,
   scanOrUnavailable,
+  type StoredFile,
+  storedFile,
 } from "../files/upload.ts";
 import type { UploadCeiling } from "../files/upload-ceiling.ts";
 import { ApiError } from "../http/errors.ts";
@@ -47,6 +50,8 @@ export class ClaimAttachmentsService {
       scanner: VirusScanner;
       /** #497: what all the files waiting to be sent may hold. */
       ceiling: UploadCeiling;
+      /** SEC10: the copy of a PDF; the tests pass theirs. */
+      pdf?: Pick<PdfCopies, "copy">;
       now?: () => Date;
     },
   ) {
@@ -64,25 +69,26 @@ export class ClaimAttachmentsService {
     }
   }
 
-  async create(actor: Actor, uploads: Upload[]): Promise<TicketAttachment> {
+  async create(actor: Actor, uploads: Upload[], sender?: PdfSender): Promise<TicketAttachment> {
     const { upload, type } = checkSingleFile(uploads);
     const name = cleanFileName(upload.name, type);
-    const write = (file: { key: string } | null) =>
+    const write = (file: (StoredFile & { key: string }) | null) =>
       this.row<{ o_file: string }>(
         actor,
         sql`select o_file from core.create_claim_upload(${file?.key ?? null}, ${file ? type : null},
-              ${file ? upload.size : null}::integer, ${file ? upload.sha256 : null}, ${file ? name : null},
+              ${file?.size ?? null}::integer, ${file?.sha256 ?? null}, ${file ? name : null},
               ${this.now().toISOString()}::timestamptz)`,
       );
 
     await write(null);
     await this.d.ceiling.check("claimUploads", upload.size);
     if ((await scanOrUnavailable(this.d.scanner, upload.bytes)) === "infected") throw refusedFile();
+    const file = await storedFile(this.d.pdf ?? pdfCopies(), upload, type, sender);
     const key = this.d.files.newKey("claim");
-    await putOrForget(this.d.files, key, upload.bytes, type, this.log, "claim upload");
+    await putOrForget(this.d.files, key, file.bytes, type, this.log, "claim upload");
     try {
-      const { o_file } = await write({ key });
-      return { id: o_file, name, content_type: type, size_bytes: upload.size };
+      const { o_file } = await write({ ...file, key });
+      return { id: o_file, name, content_type: type, size_bytes: file.size };
     } catch (error) {
       // The error may come from a COMMIT the server kept (a cut connection): log the key first.
       this.log.error(

@@ -7851,6 +7851,7 @@ native-speaker review before release (CLAUDE.md).
 | `forms.errors.passwordTooEasy` | كلمة المرور هذه سهلة التخمين. اختر كلمة أخرى. | Ce mot de passe est trop facile à deviner. Choisissez-en un autre. | [ ] |
 | `forms.errors.passwordTooShort` | 10 أحرف على الأقل. | 10 caractères au minimum. | [ ] |
 | `forms.errors.paymentRequired` | اختر طريقة الدفع. | Choisissez un mode de paiement. | [ ] |
+| `forms.errors.pdfRefused` | لا يمكننا قبول ملف PDF هذا: هو محمي بكلمة مرور، أو يتجاوز {pages} صفحة، أو تالف، أو استمارة يجب طباعتها بصيغة PDF أولًا. أرسل نسخة مطبوعة بصيغة PDF أو صورة. | Nous ne pouvons pas prendre ce PDF : il est protégé par un mot de passe, fait plus de {pages} pages, est abîmé, ou c'est un formulaire à imprimer d'abord en PDF. Envoyez une copie imprimée en PDF, ou une photo. | [ ] |
 | `forms.errors.phoneInvalid` | رقم غير صالح. مثال: 000 000 20 216+. | Numéro invalide. Exemple : +216 20 000 000. | [ ] |
 | `forms.errors.required` | هذا الحقل إلزامي. | Ce champ est obligatoire. | [ ] |
 | `forms.errors.serviceRequired` | اختر خدمة. | Choisissez un service. | [ ] |

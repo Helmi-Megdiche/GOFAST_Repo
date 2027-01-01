@@ -374,6 +374,24 @@ for (const [locale, t] of LOCALES) {
       });
     }
 
+    test("SEC10 ESP-06: a PDF that cannot be taken says why and what to send", async ({ page }) => {
+      await page.setViewportSize({ width: 360, height: 800 });
+      await fakeApi(page, {
+        [UPLOAD]: () => refuse(400, "VALIDATION_FAILED", "file", "pdfRefused"),
+      });
+      await openNew(page, locale, t);
+      await picker(page).setInputFiles({
+        name: "contrat.pdf",
+        mimeType: "application/pdf",
+        buffer: Buffer.from("%PDF-1.4 fake"),
+      });
+      await expect(row(page, "contrat.pdf")).toContainText(
+        fill(t.forms.errors.pdfRefused, { pages: "50" }),
+      );
+      expect(await axe(page)).toEqual([]);
+      expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+    });
+
     test("EX10: a file too large, of a wrong kind or refused by the antivirus blocks the send until removed", async ({
       page,
     }) => {
