@@ -173,6 +173,10 @@ describe("SEC10 what is drawn", () => {
   it("SEC10: a content that ends inside a text or an image is refused when something is drawn over it", async () => {
     for (const content of [
       ...["BT (a) Tj", "BI /W 1 ID abc", "BI /W 1", "(a", "<41", "[(a)", "/P <</A 1"],
+      // Closed by the end of something else, or by nothing.
+      ...["[ >>", "/P << ]", "[ << ] >>", "1 ]", ">>"],
+      // A command inside a value or the keys of an image.
+      ...["[ q ] Q .5 0 0 .5 0 0 cm", "/P <</A 1 q >> BDC Q", "BT [ET]", "BI q ID abc EI Q"],
       // The end of an image is not sure enough to take a command away after it.
       "BI /W 1 ID abc EI Q",
     ]) {
@@ -266,6 +270,43 @@ describe("SEC10 a form that cannot be drawn as its sender saw it is refused", ()
       { ...kid, states: ["Two", "Off"], AS: "Two" },
     ]);
     expect((await drawn(await set)).shown).toEqual([`% Off\n${RED}`, `% Two\n${RED}`]);
+  });
+
+  it("SEC10: a value written as a text names a drawing as a name does, by its place in the list of options too", async () => {
+    const { PDFString } = await import("@cantoo/pdf-lib");
+    const [yes, zero, red] = ["Yes", "0", "Red"].map((t) => PDFString.of(t));
+    const box = { ...field, N: undefined, FT: "Btn", states: ["Yes", "Off"] };
+    await refused(page([{ ...box, V: yes }]));
+    await refused(page([{ ...box, Parent: { V: yes } }]));
+    const Opt = [red, PDFString.of("Blue")];
+    const first = { ...box, states: ["0", "Off"] };
+    const second = { ...box, states: ["1", "Off"] };
+    await refused(page([{ ...first, Parent: { V: zero, Opt } }]));
+    await refused(page([{ ...first, Parent: { V: red, Opt } }]));
+    // It names another box, or none.
+    for (const V of [red, PDFString.of("Off")])
+      expect((await drawn(await page([{ ...second, Parent: { V, Opt } }]))).shown).toEqual([
+        `% Off\n${RED}`,
+      ]);
+    // With its state there is no doubt.
+    expect((await drawn(await page([{ ...box, V: yes, AS: "Yes" }]))).shown).toEqual([
+      `% Yes\n${RED}`,
+    ]);
+  });
+
+  it("SEC10: a button without a state that has a ticked drawing only, whatever its value", async () => {
+    const box = { ...field, N: undefined, FT: "Btn", states: ["Yes"] };
+    for (const over of [{}, { V: "Off" }, { V: "Other" }])
+      await refused(page([{ ...box, ...over }]));
+    expect((await drawn(await page([{ ...box, AS: "Off" }]))).shown).toEqual([]);
+  });
+
+  it("SEC10: a choice said by its place in the list only", async () => {
+    await refused(page([{ ...field, FT: "Ch", I: [1] }]));
+    for (const over of [{ I: [] }, { I: [1], N: undefined }, { I: [1], FT: "Tx" }])
+      expect((await drawn(await page([{ ...field, FT: "Ch", ...over }]))).shown).toEqual(
+        "N" in over ? [RED] : [],
+      );
   });
 
   it("SEC10: a text or a choice with a value is never excused by a state", async () => {
